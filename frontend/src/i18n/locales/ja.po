@@ -6491,6 +6491,12 @@ msgstr "注文を読み込めませんでした"
 
 #. Panel status.
 #, fuzzy
+msgctxt "orders.mayNeedAttention"
+msgid "{count, plural, one {# listing may be off the last market snapshot} other {# listings may be off the last market snapshot}} · check live before repricing"
+msgstr "{count, plural, one {# 件の出品が最新の市場スナップショットとずれている可能性があります} other {# 件の出品が最新の市場スナップショットとずれている可能性があります}} · 価格を変える前にライブ確認"
+
+#. Panel status.
+#, fuzzy
 msgctxt "orders.needAttention"
 msgid "{issues} of {count, plural, one {# listing needs} other {# listings need}} attention · fixes apply immediately"
 msgstr "{count, plural, other {# 件の出品}}のうち {issues} 件に確認が必要 · 修正はすぐに反映されます"
@@ -6824,12 +6830,6 @@ msgctxt "orders.cancelDelete"
 msgid "Cancel delete"
 msgstr "削除をキャンセル"
 
-#. Tooltip.
-#, fuzzy
-msgctxt "orders.repriceTitle"
-msgid "Update this listing to {price}p per unit on warframe.market"
-msgstr "warframe.market のこの出品を1個 {price}p に更新"
-
 #. Fix button.
 #. Max 10 characters.
 #, fuzzy
@@ -7005,16 +7005,18 @@ msgctxt "orders.health.kept"
 msgid "sells copies you keep"
 msgstr "保持するコピーを出品中"
 
-#. Health cell: price above the last market snapshot.
+#. Health cell: price above the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "above market ({pct}% cut, snapshot)"
 msgctxt "orders.drift.over"
-msgid "above market ({pct}% cut, snapshot)"
+msgid "may be above market ({pct}% cut by the snapshot)"
 msgstr "相場より高い（{pct}% 値下げ、データ基準）"
 
-#. Health cell: price below the last market snapshot.
+#. Health cell: price below the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "under market ({pct}% raise, snapshot)"
 msgctxt "orders.drift.under"
-msgid "under market ({pct}% raise, snapshot)"
+msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "相場より安い（{pct}% 値上げ、データ基準）"
 
 #. Tooltip.
@@ -7356,18 +7358,6 @@ msgstr "公開状態を更新できませんでした：{error}"
 msgctxt "orders.lotTooHigh"
 msgid "Suggested lot total exceeds the listing price limit. Review the lot on WFM."
 msgstr "提案されたロット合計が出品価格の上限を超えています。WFM でロットを確認してください。"
-
-#. Toast.
-#, fuzzy
-msgctxt "orders.repricedLot"
-msgid "{item} repriced to {total}p per lot ({unit}p / unit)."
-msgstr "{item} を1ロット {total}p（1個 {unit}p）に変更しました。"
-
-#. Toast.
-#, fuzzy
-msgctxt "orders.repriceFailed"
-msgid "Couldn't reprice: {error}"
-msgstr "価格を変更できませんでした：{error}"
 
 #. Toast.
 #, fuzzy
@@ -8693,6 +8683,12 @@ msgstr "3時間ごとに更新されるマーケットのスナップショッ�
 msgctxt "offer.copy"
 msgid "Copy whisper"
 msgstr "ウィスパーをコピー"
+
+#. Button on a price watch hit that is no longer listed.
+#, fuzzy
+msgctxt "offer.dismissGone"
+msgid "Dismiss"
+msgstr "閉じる"
 
 #. Button.
 #, fuzzy

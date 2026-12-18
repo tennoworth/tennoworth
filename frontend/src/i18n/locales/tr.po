@@ -6491,6 +6491,12 @@ msgstr "siparişler yüklenemedi"
 
 #. Panel status.
 #, fuzzy
+msgctxt "orders.mayNeedAttention"
+msgid "{count, plural, one {# listing may be off the last market snapshot} other {# listings may be off the last market snapshot}} · check live before repricing"
+msgstr "{count, plural, one {# ilan son piyasa anlık görüntüsünden sapmış olabilir} other {# ilan son piyasa anlık görüntüsünden sapmış olabilir}} · fiyatı değiştirmeden önce canlı kontrol et"
+
+#. Panel status.
+#, fuzzy
 msgctxt "orders.needAttention"
 msgid "{issues} of {count, plural, one {# listing needs} other {# listings need}} attention · fixes apply immediately"
 msgstr "{count, plural, one {# ilandan {issues} tanesi ilgi bekliyor} other {# ilandan {issues} tanesi ilgi bekliyor}} · düzeltmeler hemen uygulanır"
@@ -6824,12 +6830,6 @@ msgctxt "orders.cancelDelete"
 msgid "Cancel delete"
 msgstr "Silmeyi iptal et"
 
-#. Tooltip.
-#, fuzzy
-msgctxt "orders.repriceTitle"
-msgid "Update this listing to {price}p per unit on warframe.market"
-msgstr "Bu ilanı warframe.market'te birim başına {price}p olarak güncelle"
-
 #. Fix button.
 #. Max 10 characters.
 #, fuzzy
@@ -7005,16 +7005,18 @@ msgctxt "orders.health.kept"
 msgid "sells copies you keep"
 msgstr "sakladığın kopyaları satıyor"
 
-#. Health cell: price above the last market snapshot.
+#. Health cell: price above the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "above market ({pct}% cut, snapshot)"
 msgctxt "orders.drift.over"
-msgid "above market ({pct}% cut, snapshot)"
+msgid "may be above market ({pct}% cut by the snapshot)"
 msgstr "pazarın üzerinde (%{pct} indirim, veri)"
 
-#. Health cell: price below the last market snapshot.
+#. Health cell: price below the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "under market ({pct}% raise, snapshot)"
 msgctxt "orders.drift.under"
-msgid "under market ({pct}% raise, snapshot)"
+msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "pazarın altında (%{pct} artış, veri)"
 
 #. Tooltip.
@@ -7356,18 +7358,6 @@ msgstr "Görünürlük güncellenemedi: {error}"
 msgctxt "orders.lotTooHigh"
 msgid "Suggested lot total exceeds the listing price limit. Review the lot on WFM."
 msgstr "Önerilen parti toplamı ilan fiyat sınırını aşıyor. Partiyi WFM'de gözden geçir."
-
-#. Toast.
-#, fuzzy
-msgctxt "orders.repricedLot"
-msgid "{item} repriced to {total}p per lot ({unit}p / unit)."
-msgstr "{item} yeniden fiyatlandı: parti başına {total}p (birim başına {unit}p)."
-
-#. Toast.
-#, fuzzy
-msgctxt "orders.repriceFailed"
-msgid "Couldn't reprice: {error}"
-msgstr "Yeniden fiyatlanamadı: {error}"
 
 #. Toast.
 #, fuzzy
@@ -8693,6 +8683,12 @@ msgstr "Üç saatte bir yenilenen pazar verisinden: en ucuz satış fiyatının 
 msgctxt "offer.copy"
 msgid "Copy whisper"
 msgstr "Fısıltıyı kopyala"
+
+#. Button on a price watch hit that is no longer listed.
+#, fuzzy
+msgctxt "offer.dismissGone"
+msgid "Dismiss"
+msgstr "Kapat"
 
 #. Button.
 #, fuzzy

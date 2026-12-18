@@ -1001,7 +1001,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
       </div>
     </div>
   {/if}
-  <WatchOfferBanner onwatches={() => filters.setView('watches')} />
+  <WatchOfferBanner onwatches={effectiveView === 'watches' ? undefined : () => filters.setView('watches')} />
   <!-- Kept out of first run and of trading, where it would compete with the task. -->
   <CrashNotice bind:outcome={crashOutcome} active={crashActive} take={() => transport.takeCrashNotice()} onreview={openFeedback} />
   <PriceSharingPrompt {transport} session={prompts} active={promptsActive && effectiveView !== 'settings'} onsettings={() => { settingsSection = 'price-sharing'; filters.setView('settings'); }} />

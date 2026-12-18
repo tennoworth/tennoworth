@@ -111,6 +111,7 @@
       {#if controller.phase === 'loading' || controller.phase === 'idle'}{t(controller.orders.length > 0 ? 'orders.refreshing' : 'orders.fetching')}
       {:else if controller.phase === 'locked'}{t('orders.unlockRequired')}
       {:else if controller.phase === 'error'}{t('orders.couldNotLoad')}
+      {:else if controller.counts.issues === 0 && controller.queue.length > 0}{t('orders.mayNeedAttention', { count: controller.queue.length })}
       {:else if controller.queue.length > 0}{t('orders.needAttention', { issues: controller.counts.issues, count: controller.orders.length })}{liveAt ? t('orders.livePricesFrom', { time: liveAt }) : ''}{#if partlyChecked}{t('orders.quantitiesSome', { count: controller.measured.count, total: controller.measured.of })}{/if}
       {:else if controller.liveTop.quotes.size > 0}{t('orders.noIssuesLive', { count: controller.orders.length })}{liveAt ? t('orders.at', { time: liveAt }) : ''}{#if partlyChecked}{t('orders.quantitiesSome', { count: controller.measured.count, total: controller.measured.of })}{/if}
       {:else if partlyChecked && controller.measured.count === 0}{t('orders.nothingFlagged')}{t('orders.quantitiesSome', { count: 0, total: controller.measured.of })}
@@ -197,7 +198,7 @@
             {@const busy = controller.busyIds.has(o.id)}
             {@const live = controller.liveTop.quotes.size > 0 ? controller.liveForOrder(o) : null}
             {@const issues = controller.queue.filter((q) => q.id === o.id)}
-            <tr class:busy class:attn={issues.length > 0} class:confirming={controller.confirmId === o.id || (controller.healthConfirmId === o.id && issues.length > 0)}>
+            <tr class:busy class:attn={issues.some((q) => q.kind === 'health')} class:confirming={controller.confirmId === o.id || (controller.healthConfirmId === o.id && issues.length > 0)}>
               <td class="l"><span class="item-id">{#if o.slug}<ItemArt slug={o.slug} name={controller.itemName(o)} />{/if}<span>{controller.itemName(o)}{#if controller.itemTier(o)}<span class="muted">{' · '}{controller.itemTier(o)}</span>{/if}</span></span></td>
               <td class="l act fix">
                 {#each issues as q (q.key)}
@@ -211,7 +212,8 @@
                     {@const keepRules = controller.keepRulesFor(q.h)}
                     {#if keepRules}<button class="btn xs ghost" onclick={keepRules} title={controller.healthWhy(q.h)} aria-label={t('orders.keepRulesFor', { item: controller.itemLabel(o) })}>{t('orders.action.keepRules')}</button>{/if}
                   {:else}
-                    <button class="btn xs" onclick={() => controller.reprice(q.d)} disabled={unconfirmed} use:waiting={busy} title={t('orders.repriceTitle', { price: q.d.suggested })}>{t('orders.action.reprice')}</button>
+                    <!-- A snapshot price is days old: the fix is offered once a live check confirms it. -->
+                    <button class="btn xs" onclick={controller.checkLive} use:waiting={controller.liveTop.phase === 'running'} title={t('orders.checkLiveTitle')}>{t('orders.checkLive')}</button>
                   {/if}
                 {/each}
               </td>
@@ -263,7 +265,7 @@
                       {/if}
                     </span>
                   {:else}
-                    <span class="issue" class:warn={q.d.kind === 'overpriced'} title={controller.driftWhy(q.d)}>
+                    <span class="issue maybe" title={controller.driftWhy(q.d)}>
                       <span class="to">{Number(q.d.listed.toFixed(2))}p → <b>{q.d.suggested}p</b></span>
                       {t(q.d.kind === 'overpriced' ? 'orders.drift.over' : 'orders.drift.under', { pct: Math.round(q.d.delta_pct * 100) })}
                       {#if q.d.thin}<span class="tag thin" title={t('orders.thinTitle', { volume: LIQUID_VOL })}>{t('orders.thin')}</span>{/if}
@@ -341,6 +343,8 @@
   td.health-cell { font-family: var(--font-body); font-size: var(--text-caption); white-space: normal; color: var(--muted); }
   td.health-cell .issue { display: block; }
   td.health-cell .issue.warn { color: var(--warn); }
+  /* A verdict from the snapshot, not a live check: shown as one not to fully trust. */
+  td.health-cell .issue.maybe { padding-left: var(--s2); border-left: 2px dashed var(--warn); }
   td.health-cell .issue.bad { color: var(--bad); }
   td.health-cell .to { font-family: var(--font-mono); color: var(--muted); margin-right: var(--s1); }
   td.health-cell .to b { color: var(--fg); font-weight: 600; }

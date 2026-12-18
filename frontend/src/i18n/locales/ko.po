@@ -6491,6 +6491,12 @@ msgstr "주문을 불러오지 못함"
 
 #. Panel status.
 #, fuzzy
+msgctxt "orders.mayNeedAttention"
+msgid "{count, plural, one {# listing may be off the last market snapshot} other {# listings may be off the last market snapshot}} · check live before repricing"
+msgstr "{count, plural, one {등록 #건이 최근 시장 스냅샷과 다를 수 있습니다} other {등록 #건이 최근 시장 스냅샷과 다를 수 있습니다}} · 가격 변경 전에 실시간 확인"
+
+#. Panel status.
+#, fuzzy
 msgctxt "orders.needAttention"
 msgid "{issues} of {count, plural, one {# listing needs} other {# listings need}} attention · fixes apply immediately"
 msgstr "{count, plural, other {등록 #개 중}} {issues}개 확인 필요 · 수정은 즉시 적용됩니다"
@@ -6824,12 +6830,6 @@ msgctxt "orders.cancelDelete"
 msgid "Cancel delete"
 msgstr "삭제 취소"
 
-#. Tooltip.
-#, fuzzy
-msgctxt "orders.repriceTitle"
-msgid "Update this listing to {price}p per unit on warframe.market"
-msgstr "warframe.market에서 이 등록을 개당 {price}p로 수정"
-
 #. Fix button.
 #. Max 10 characters.
 #, fuzzy
@@ -7005,16 +7005,18 @@ msgctxt "orders.health.kept"
 msgid "sells copies you keep"
 msgstr "보관할 사본을 판매 중"
 
-#. Health cell: price above the last market snapshot.
+#. Health cell: price above the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "above market ({pct}% cut, snapshot)"
 msgctxt "orders.drift.over"
-msgid "above market ({pct}% cut, snapshot)"
+msgid "may be above market ({pct}% cut by the snapshot)"
 msgstr "시세보다 높음 ({pct}% 인하, 스냅샷)"
 
-#. Health cell: price below the last market snapshot.
+#. Health cell: price below the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "under market ({pct}% raise, snapshot)"
 msgctxt "orders.drift.under"
-msgid "under market ({pct}% raise, snapshot)"
+msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "시세보다 낮음 ({pct}% 인상, 스냅샷)"
 
 #. Tooltip.
@@ -7356,18 +7358,6 @@ msgstr "공개 여부를 바꾸지 못했습니다: {error}"
 msgctxt "orders.lotTooHigh"
 msgid "Suggested lot total exceeds the listing price limit. Review the lot on WFM."
 msgstr "추천 묶음 합계가 등록 가격 한도를 넘습니다. WFM에서 묶음을 확인하세요."
-
-#. Toast.
-#, fuzzy
-msgctxt "orders.repricedLot"
-msgid "{item} repriced to {total}p per lot ({unit}p / unit)."
-msgstr "{item} 가격을 묶음당 {total}p(개당 {unit}p)로 수정했습니다."
-
-#. Toast.
-#, fuzzy
-msgctxt "orders.repriceFailed"
-msgid "Couldn't reprice: {error}"
-msgstr "가격을 수정하지 못했습니다: {error}"
 
 #. Toast.
 #, fuzzy
@@ -8693,6 +8683,12 @@ msgstr "세 시간마다 갱신되는 시장 스냅샷 기준입니다. 최저 �
 msgctxt "offer.copy"
 msgid "Copy whisper"
 msgstr "귓속말 복사"
+
+#. Button on a price watch hit that is no longer listed.
+#, fuzzy
+msgctxt "offer.dismissGone"
+msgid "Dismiss"
+msgstr "닫기"
 
 #. Button.
 #, fuzzy

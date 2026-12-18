@@ -483,6 +483,10 @@ leave no copy to lower to; it opens the Keep editor as Review the goal does.
 Gaming Mode's Orders row does the same with its one action. While the crafting
 goal does not resolve, such a row offers nothing, since no saved rule can
 change it.
+A price drift read from the market snapshot is not a fix either: the cell
+says "may be above market" on the dashed `--warn` edge, the row has no action
+edge and does not count as needing a fix, and its button is Check live. Only
+a live check's verdict offers Reprice.
 What a listing holds is the desktop's verdict on it against the last scan.
 A verdict the app can vouch for (it watched every trade since the scan) is a
 fix. One it cannot is advice: the health cell says "may" ("may be more than
@@ -1087,7 +1091,10 @@ banner in the shared `general-banner` pattern with the action edge, like the
 update banner: who and what at which price, the whisper in mono so it can be
 selected, Copy whisper, Watches and Dismiss. It says how long ago the order was
 seen, rechecks warframe.market once when the app comes to the front, and says
-whether the order is still there; it leaves after 15 minutes. The desktop
+whether the order is still there; it leaves after 15 minutes. Once the
+recheck finds the order gone, Dismiss is the primary action and Copy whisper a
+plain one, in Gaming Mode too; on the Watches view the banner drops its
+Watches button. The desktop
 preview takes `&sample=watch-offer` (and `watch-offer-gone`) to show it.
 
 Keep native window behavior and Windows/Linux constraints explicit. If native

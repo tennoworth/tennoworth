@@ -6491,6 +6491,12 @@ msgstr "не удалось загрузить заказы"
 
 #. Panel status.
 #, fuzzy
+msgctxt "orders.mayNeedAttention"
+msgid "{count, plural, one {# listing may be off the last market snapshot} other {# listings may be off the last market snapshot}} · check live before repricing"
+msgstr "{count, plural, one {# объявление может расходиться с последним снимком рынка} few {# объявления могут расходиться с последним снимком рынка} many {# объявлений могут расходиться с последним снимком рынка} other {# объявления могут расходиться с последним снимком рынка}} · проверьте вживую перед сменой цены"
+
+#. Panel status.
+#, fuzzy
 msgctxt "orders.needAttention"
 msgid "{issues} of {count, plural, one {# listing needs} other {# listings need}} attention · fixes apply immediately"
 msgstr "Требуют внимания: {issues} из {count, plural, one {# лота} few {# лотов} many {# лотов} other {# лота}} · исправления применяются сразу"
@@ -6824,12 +6830,6 @@ msgctxt "orders.cancelDelete"
 msgid "Cancel delete"
 msgstr "Отменить удаление"
 
-#. Tooltip.
-#, fuzzy
-msgctxt "orders.repriceTitle"
-msgid "Update this listing to {price}p per unit on warframe.market"
-msgstr "Изменить цену этого лота на warframe.market на {price}p за единицу"
-
 #. Fix button.
 #. Max 10 characters.
 #, fuzzy
@@ -7005,16 +7005,18 @@ msgctxt "orders.health.kept"
 msgid "sells copies you keep"
 msgstr "продаёт копии, которые вы оставляете"
 
-#. Health cell: price above the last market snapshot.
+#. Health cell: price above the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "above market ({pct}% cut, snapshot)"
 msgctxt "orders.drift.over"
-msgid "above market ({pct}% cut, snapshot)"
+msgid "may be above market ({pct}% cut by the snapshot)"
 msgstr "выше рынка (снизить на {pct}%, снимок)"
 
-#. Health cell: price below the last market snapshot.
+#. Health cell: price below the last market snapshot, not yet checked live.
 #, fuzzy
+#| msgid "under market ({pct}% raise, snapshot)"
 msgctxt "orders.drift.under"
-msgid "under market ({pct}% raise, snapshot)"
+msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "ниже рынка (поднять на {pct}%, снимок)"
 
 #. Tooltip.
@@ -7356,18 +7358,6 @@ msgstr "Не удалось изменить видимость: {error}"
 msgctxt "orders.lotTooHigh"
 msgid "Suggested lot total exceeds the listing price limit. Review the lot on WFM."
 msgstr "Предлагаемая сумма лота превышает предел цены. Проверьте лот на WFM."
-
-#. Toast.
-#, fuzzy
-msgctxt "orders.repricedLot"
-msgid "{item} repriced to {total}p per lot ({unit}p / unit)."
-msgstr "Новая цена - {item}: {total}p за лот ({unit}p / шт.)."
-
-#. Toast.
-#, fuzzy
-msgctxt "orders.repriceFailed"
-msgid "Couldn't reprice: {error}"
-msgstr "Не удалось изменить цену: {error}"
 
 #. Toast.
 #, fuzzy
@@ -8693,6 +8683,12 @@ msgstr "Из снимка рынка, обновляемого каждые тр
 msgctxt "offer.copy"
 msgid "Copy whisper"
 msgstr "Копировать сообщение"
+
+#. Button on a price watch hit that is no longer listed.
+#, fuzzy
+msgctxt "offer.dismissGone"
+msgid "Dismiss"
+msgstr "Закрыть"
 
 #. Button.
 #, fuzzy
