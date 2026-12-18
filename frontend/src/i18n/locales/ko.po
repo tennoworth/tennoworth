@@ -4495,7 +4495,7 @@ msgctxt "sets.healthy"
 msgid "Healthy set volume."
 msgstr "세트 거래량 양호."
 
-#. Explanation. Keep <bad> and <good> around the prices; they colour them.
+#. Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.
 #, fuzzy
 msgctxt "sets.buy"
 msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
@@ -14834,8 +14834,8 @@ msgstr "가격은 얼마나 최신인가요?"
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.prices.a"
-msgid "Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old, amber under 24 h, red after."
-msgstr "운영 서버가 3시간마다 warframe.market을 수집해 그 결과인 <code>market.json</code>을 바로 제공합니다. “시장 데이터” 옆의 점은 스냅샷이 4시간 이내면 초록색, 24시간 이내면 주황색, 그 이후면 빨간색입니다."
+msgid "Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old and plain under 24 h; after that an amber “stale” tag takes its place."
+msgstr "운영 서버가 3시간마다 warframe.market을 수집해 그 결과인 <code>market.json</code>을 바로 제공합니다. “시장 데이터” 옆의 점은 스냅샷이 4시간 이내면 초록색, 24시간 이내면 무채색이며, 그 이후에는 주황색 “오래됨” 태그로 바뀝니다."
 
 #. Question. WFM = warframe.market.
 #, fuzzy

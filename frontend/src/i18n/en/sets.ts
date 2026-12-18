@@ -31,7 +31,7 @@ export const SETS = {
   'sets.thin': m('thin · {count}', 'Volume cell: few sets traded.', 12),
   'sets.thinSr': m(' sets in 48 hours; expect to wait for a buyer', 'Screen reader text after the number. Keep the leading space.'),
   'sets.healthy': m('Healthy set volume.', 'Tooltip.'),
-  'sets.buy': m('Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>.', 'Explanation. Keep <bad> and <good> around the prices; they colour them.'),
+  'sets.buy': m('Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>.', 'Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.'),
   'sets.uplift': m('{count, plural, one {That is <good>+{uplift}p potential uplift</good> versus listing your # owned part for {parts}p.} other {That is <good>+{uplift}p potential uplift</good> versus listing your # owned parts for {parts}p.}}', 'Explanation. Keep <good> around the gain.'),
   'sets.instantGain': m('Selling instantly to the {bid}p top bid would be <good>+{amount}p</good> versus those parts.', 'Explanation. Keep <good>.'),
   'sets.instantLoss': m('Selling instantly to the {bid}p top bid would be <bad>−{amount}p</bad> versus those parts.', 'Explanation. Keep <bad>.'),

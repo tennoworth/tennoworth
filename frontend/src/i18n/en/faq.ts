@@ -41,7 +41,7 @@ export const FAQ = {
   'faq.count.policy': m('the security policy', 'Link text.'),
   'faq.count.a2after': m(' for the hosting boundary.', 'After the link. Keep the leading space.'),
   'faq.prices.q': m('How current are the prices?', 'Question.'),
-  'faq.prices.a': m('Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old, amber under 24 h, red after.', answer),
+  'faq.prices.a': m('Our production box scrapes warframe.market every 3 hours and serves the resulting <code>market.json</code> directly. The dot next to “Market data” is green if the snapshot is under 4 h old and plain under 24 h; after that an amber “stale” tag takes its place.', answer),
   'faq.list.q': m('How do I list items on WFM?', 'Question. WFM = warframe.market.'),
   'faq.list.a1': m('Listing is a <b>desktop app</b> feature. Install the desktop app (Windows + Linux), scan your account, and use <b>List on WFM</b> from the Sell view. The first time, you sign in on warframe.market’s own page in a separate window, so TennoWorth never sees your password. The resulting sign-in token is saved encrypted and never leaves your machine, so later launches don’t ask again.', answer + ' Use the translated button and view names.'),
   'faq.list.a2': m('This informational site can’t list: it has no account, no token, and no way to reach warframe.market on your behalf.', answer),
