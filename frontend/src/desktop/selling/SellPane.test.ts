@@ -273,6 +273,21 @@ it('shows the filtered sellable count against the whole inventory', () => {
   expect(screen.getByRole('group', { name: 'Sell summary' }).textContent).toMatch(/Sellable\s*\d+ of 480/);
 });
 
+// Missing data is not zero: with no row's copies known the totals are
+// unknown, and while they calculate they are pending, never "Unavailable".
+it('marks totals unknown when no copies are placed, and pending while they calculate', async () => {
+  const view = renderPane({ allSellable: 480, results: [row({ quantity_unknown: true })] });
+  const summary = () => screen.getByRole('group', { name: 'Sell summary' });
+  expect(summary().textContent).not.toContain('100p');
+  expect(summary().textContent).not.toContain('of 480');
+  expect(summary().querySelectorAll('[title="Unknown until the copies you can sell are known"]')).toHaveLength(2);
+  await view.rerender({ results: [row()] });
+  expect(summary().textContent).toContain('100p');
+  await view.rerender({ calculationPending: true });
+  expect(summary().textContent).not.toContain('Unavailable');
+  expect(summary().querySelectorAll('[title="Calculating…"]')).toHaveLength(2);
+});
+
 it('hides the total when the filters show every sellable item', () => {
   renderPane({ allSellable: null });
   expect(screen.getByRole('group', { name: 'Sell summary' }).textContent).not.toMatch(/ of \d/);

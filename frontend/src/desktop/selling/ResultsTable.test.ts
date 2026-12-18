@@ -295,3 +295,52 @@ describe('rank and size', () => {
     expect([...container.querySelectorAll('.quantity-note')].map((note) => note.textContent?.trim())).toEqual(['/ sell 6', '/ sell 2']);
   });
 });
+
+// Missing is not zero: a value the snapshot or the allocation does not give
+// is a dash with its reason, never a 0 a player would read as worthless.
+describe('unknown values', () => {
+  const columns = ['name', 'low_sell', 'top_buy', 'sell_score', 'potential_plat', 'raw_value'];
+  const cell = (container: HTMLElement, key: string) => container.querySelector(`tbody td.col-${key}`)!;
+
+  it('shows a missing ask and bid as a reasoned dash', () => {
+    const { container } = render(ResultsTable, { results: [{ ...ROW, low_sell: 0, top_buy: 0 }], deltas: new Map(), visibleColumns: columns });
+    expect(cell(container, 'low_sell').querySelector('[title="No sell orders in this snapshot"]')?.textContent).toContain('-');
+    expect(cell(container, 'top_buy').querySelector('[title="No buy orders in this snapshot"]')?.textContent).toContain('-');
+    expect(cell(container, 'low_sell').textContent).not.toMatch(/\b0\b/);
+  });
+
+  it('shows Priority, Stack value and Raw value as unknown when no allocation places the copies', () => {
+    const { container } = render(ResultsTable, { results: [{ ...ROW, quantity_unknown: true }], deltas: new Map(), visibleColumns: columns });
+    for (const key of ['sell_score', 'potential_plat', 'raw_value']) {
+      expect(cell(container, key).querySelector('[title="Unknown until the copies you can sell are known"]'), key).not.toBeNull();
+      expect(cell(container, key).textContent, key).not.toMatch(/\d/);
+    }
+  });
+
+  // Nothing left to sell at a known 40p ask is a real 0; only a row with no
+  // price at all is missing.
+  it('keeps a real zero raw value apart from a missing price', () => {
+    const { container, unmount } = render(ResultsTable, { results: [{ ...ROW, sellable: 0, low_sell: 40, low5_avg: 40, raw_value: 0 }], deltas: new Map(), visibleColumns: columns });
+    expect(cell(container, 'raw_value').querySelector('.missing')).toBeNull();
+    expect(cell(container, 'raw_value').textContent).toMatch(/\b0\b/);
+    unmount();
+    const none = render(ResultsTable, { results: [{ ...ROW, low_sell: 0, low5_avg: 0, avg_price: 0, raw_value: 0 }], deltas: new Map(), visibleColumns: columns });
+    expect(cell(none.container, 'raw_value').querySelector('[title="No sell orders in this snapshot"]')).not.toBeNull();
+  });
+
+  it('gives a missing ducat value its reason', () => {
+    const { container, unmount } = render(ResultsTable, { results: [{ ...ROW, ducats: null, plat_per_100d: null }], deltas: new Map(), visibleColumns: ['name', 'ducats', 'plat_per_100d'] });
+    for (const key of ['ducats', 'plat_per_100d']) expect(cell(container, key).querySelector('[title="Baro Ki’Teer does not take this item for ducats"]'), key).not.toBeNull();
+    unmount();
+    // Ducats but no price: nothing to divide, which is not Baro refusing it.
+    const priced = render(ResultsTable, { results: [{ ...ROW, ducats: 45, plat_per_100d: null }], deltas: new Map(), visibleColumns: ['name', 'ducats', 'plat_per_100d'] });
+    expect(cell(priced.container, 'plat_per_100d').querySelector('[title="No sell orders in this snapshot"]')).not.toBeNull();
+  });
+
+  it('shows the values once the copies are known', () => {
+    const { container } = render(ResultsTable, { results: [ROW], deltas: new Map(), visibleColumns: columns });
+    expect(cell(container, 'low_sell').textContent).toContain('10');
+    expect(cell(container, 'sell_score').textContent).toContain('20');
+    expect(container.querySelector('tbody [title]')?.getAttribute('title') ?? '').not.toContain('Unknown');
+  });
+});

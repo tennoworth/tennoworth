@@ -109,9 +109,10 @@ function rowSet(
   advice?: Map<string, Verdict>,
   nativeFacts?: ReadonlyMap<string, ScoredInventoryFact>,
   availability?: ReadonlyMap<string, number>,
+  unknown?: ReadonlySet<string>,
 ): Held {
   const module = native();
-  const inputs = [owned, market, advice, nativeFacts, availability];
+  const inputs = [owned, market, advice, nativeFacts, availability, unknown];
   const at = held.findIndex(h => h.module === module && h.inputs.every((input, i) => input === inputs[i]));
   if (at >= 0) {
     const [hit] = held.splice(at, 1);
@@ -130,6 +131,7 @@ function rowSet(
         };
       }
       if (availability) rows[i]!.allocation = jsNumber(availability.get(key) ?? 0);
+      if (unknown?.has(key)) rows[i]!.quantity_unknown = true;
     });
   }
   const set: Held = { module, inputs, joined, id: call({ op: 'sell_rows_put', input: { tags, rows } }) };
@@ -139,7 +141,7 @@ function rowSet(
   return set;
 }
 
-function buildRow({ key, rec, m, variant }: Joined, market: Market | null | undefined, fact: ScoredInventoryFact, native: { sellable: number; potential_plat: number; raw_value: number; timing: ScoredInventoryFact['timing'] }, verdict?: Verdict) {
+function buildRow({ key, rec, m, variant }: Joined, market: Market | null | undefined, fact: ScoredInventoryFact, native: { sellable: number; potential_plat: number; raw_value: number; timing: ScoredInventoryFact['timing']; quantity_unknown: boolean }, verdict?: Verdict) {
   const { clearing_price: row_price, sell_score, patience, ducats, plat_per_100d,
     medians_7d: medians, median_90d, delta_90d_pct, demand } = fact;
   const tags = Array.isArray(m.tags) ? m.tags : [];
@@ -176,6 +178,7 @@ function buildRow({ key, rec, m, variant }: Joined, market: Market | null | unde
     // is this pile worth at current listings", no liquidity discounting
     // (that's sell_score's job).
     raw_value: native.raw_value,
+    quantity_unknown: native.quantity_unknown,
     sell_score,
     patience,
     crowded: crowdedBook(m),
@@ -215,8 +218,10 @@ export function computeResults(
   availability?: ReadonlyMap<string, number>,
   sort: TableSort = BEST_FIRST,
   deltas?: ReadonlyMap<string, number>,
+  // Rows whose copies nothing places: their values are unknown.
+  unknown?: ReadonlySet<string>,
 ) {
-  const { joined, id } = rowSet(owned, market, advice, nativeFacts, availability);
+  const { joined, id } = rowSet(owned, market, advice, nativeFacts, availability, unknown);
   if (joined.length === 0) return [];
   const order = {
     sort: { key: sort.key, descending: sort.dir === -1 },

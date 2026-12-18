@@ -14,6 +14,7 @@ export const SELL = {
   'sell.sellableTitleOfAll': m('Items you can sell now among the rows these filters show, of {all, number} across the whole inventory (the sidebar count).', 'Tooltip on the Sellable total when filters hide some items.'),
   'sell.ofAll': m(' of {all, number}', 'After the sellable count: " of 1,234" items in the whole inventory. Keep the leading space if your language uses one.'),
   'sell.unavailable': m('Unavailable', 'In place of a total that could not be calculated.', 14),
+  'sell.calculatingTotal': m('Calculating…', 'Tooltip and screen reader text of the … shown in place of a total while it is calculated.'),
   'sell.stackValue': m('Stack value', 'Totals row label: the platinum value of everything sellable. Shown in capitals.', 18),
   'sell.estimatedValue': m('Estimated value', 'Totals row label before listings are checked. Shown in capitals.', 18),
   'sell.knownEstimatedValue': m('Known estimated value', 'Totals row label when some items have no estimate. Shown in capitals.', 24),
