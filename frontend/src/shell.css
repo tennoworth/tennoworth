@@ -201,11 +201,10 @@
     font-variant-numeric: tabular-nums;
   }
   /* The activity cell: one place for scans, sends and live checks. Busy is
-     the caution hue, a finished result good, a failure bad; the words carry
-     the meaning, the square only repeats it. */
+     ink like an idle cell, a finished result good, a failure bad; the words
+     carry the meaning, the square only repeats it. */
   .statusbar .cell.act[data-shell] { background: var(--panel-2); border-left: 1px solid var(--border); white-space: nowrap; text-transform: none; letter-spacing: 0; color: var(--fg); }
   .statusbar .cell.act .dot[data-shell] { background: var(--fg); }
-  .statusbar .cell.act.busy .dot[data-shell] { background: var(--warn); }
   .statusbar .cell.act.done .dot[data-shell] { background: var(--good); }
   .statusbar .cell.act.bad[data-shell] { color: var(--bad); }
   .statusbar .cell.act.bad .dot[data-shell] { background: var(--bad); }
@@ -235,7 +234,6 @@
   .statusbar .cell.act[data-shell] { flex-wrap: nowrap; }
   .statusbar .cell.act .act-label[data-shell] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .statusbar .cell .note[data-shell] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-  .statusbar .cell .ducat[data-shell] { color: var(--ducat); }
   .statusbar .cell a[data-shell] { color: var(--accent); text-decoration: none; }
   .statusbar .cell:not(.site-menu) a + a[data-shell] { margin-left: var(--s2); }
   .project-link[data-shell] {
@@ -359,10 +357,10 @@
   }
   .nav-item .badge.unread[data-shell] { color: var(--on-ink); background: var(--ink-bar); font-weight: 600; }
   .nav-item .badge.when[data-shell] { color: var(--muted); border-color: transparent; background: transparent; font-weight: 400; }
-  .nav-item .badge.warn[data-shell] { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, var(--border)); }
+  .nav-item .badge.fix[data-shell] { color: var(--fg); border-color: var(--fg); font-weight: 600; }
   .nav-item .badge.here[data-shell] {
-    color: var(--ducat);
-    border-color: color-mix(in srgb, var(--ducat) 40%, var(--border));
+    color: var(--fg);
+    border-color: var(--border);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
@@ -412,7 +410,7 @@
     padding: 0 2px; line-height: 1.1; font-size: var(--text-caption); font-variant-numeric: tabular-nums;
   }
   .shell[data-sidebar="rail"] .nav-item .badge.when[data-shell] { display: none; }
-  .shell[data-sidebar="rail"] .nav-item .badge.here[data-shell] { font-size: 0; width: 7px; height: 7px; padding: 0; top: 6px; right: 10px; background: var(--ducat); }
+  .shell[data-sidebar="rail"] .nav-item .badge.here[data-shell] { font-size: 0; width: 7px; height: 7px; padding: 0; top: 6px; right: 10px; background: var(--fg); }
   .shell[data-sidebar="rail"] .sfoot[data-shell] { align-items: center; padding-left: 0; padding-right: 0; }
   .shell[data-sidebar="rail"] .sfoot .project-links[data-shell] { align-items: center; }
   .shell[data-sidebar="rail"] .sfoot .project-link[data-shell],
@@ -780,9 +778,15 @@
     background: var(--muted);
     display: inline-block;
   }
+  /* Old data is a caution, not a failure: only a refresh or send that broke
+     takes the red dot. */
   .dot.fresh[data-shell]   { background: var(--good); }
-  .dot.aging[data-shell]   { background: var(--warn); }
-  .dot.stale[data-shell]   { background: var(--bad); }
+  .dot.aging[data-shell]   { background: var(--fg); }
+  /* Stale is a hollow dashed square, so it differs from the failed dot by shape
+     as well as hue. A dashed circle this small breaks into arcs in WebKit;
+     straight dashed sides draw the same in every engine. */
+  .dot.stale[data-shell]   { width: 9px; height: 9px; border-radius: 0; background: transparent; border: 1px dashed var(--warn); box-sizing: border-box; }
+  .dot.failed[data-shell]  { background: var(--bad); }
 
   /* Card / row scaffolding */
 
@@ -838,9 +842,7 @@
     padding: 1px var(--s1);
     font-family: var(--font-mono);
   }
-  .kind-near-complete[data-shell]       { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
-  .kind-complete-with-extras[data-shell] { color: var(--good);   border-color: color-mix(in srgb, var(--good)   40%, var(--border)); }
-  .kind-extras[data-shell]              { color: var(--warn);   border-color: color-mix(in srgb, var(--warn)   40%, var(--border)); }
+  :is(.kind-near-complete, .kind-complete-with-extras, .kind-extras)[data-shell] { color: var(--fg); }
   .set-liq[data-shell] {
     font-size: var(--text-caption);
     letter-spacing: 0.04em;
@@ -849,28 +851,24 @@
     font-family: var(--font-mono);
   }
   .set-liq.moving[data-shell] { color: var(--muted); }
-  .set-liq.thin[data-shell]   { color: var(--warn); }
-  .set-liq.cold[data-shell]   { color: var(--bad); }
+  .set-liq:is(.thin, .cold)[data-shell] { color: var(--warn); border: 1px dashed var(--warn); }
   .reco-detail[data-shell] { font-size: var(--text-control); margin: 0; line-height: 1.5; }
   .reco-detail strong[data-shell] { color: var(--fg); font-weight: 600; }
   .reco-detail b { color: var(--fg); font-weight: 600; }
-  .bad-text[data-shell] { color: var(--bad); }
 
   .tag.advice[data-shell] { cursor: help; }
 
-  /* Baro card. Quiet by default (countdown mode); flips to a warm-gold
-     border when Baro is actively visiting so the user can't miss the
-     window. Sibling-card pattern, same shape as set-recos / relic-planner. */
+  /* Baro card. Quiet by default (countdown mode); takes the ink edge while
+     Baro is visiting so the user can't miss the window. */
   .baro-card[data-shell] {
     padding: var(--s3) var(--inset);
   }
   /* The edge marks the visit window only; the countdown state stays quiet. */
   .baro-card.here[data-shell] {
-    border-left: 3px solid var(--ducat);
-    background: color-mix(in srgb, var(--ducat) 6%, var(--panel));
+    border-left: 3px solid var(--fg);
   }
   .baro-icon[data-shell] {
-    color: var(--ducat);
+    color: var(--fg);
     font-size: var(--text-metric-lg);
     line-height: 1;
   }
@@ -931,15 +929,19 @@
   .rarity[data-shell] { font-weight: 600; font-size: var(--text-caption); text-align: center; }
   .rarity-common[data-shell]   { color: var(--muted); }
   .rarity-uncommon[data-shell] { color: var(--accent); }
-  .rarity-rare[data-shell]     { color: var(--warn); }
-  .rarity-legendary[data-shell] { color: var(--good); }
+  .rarity-rare[data-shell],
+  .rarity-legendary[data-shell] { color: var(--fg); }
 
-  /* Pending-batch banner - draws the eye with a left-border accent so the
-     user doesn't miss that an interrupted batch is recoverable. */
+  /* Pending-batch banner: the edge follows the phase. A batch to resume is an
+     action (ink), a failure is red, and only listings whose outcome is
+     unknown take the dashed caution; resuming and done keep a plain edge. */
   .card.pending-banner[data-shell] {
-    border-left: 3px solid var(--warn);
+    border-left: 3px solid var(--border);
     padding-left: calc(var(--inset) - 3px);
   }
+  .card.pending-banner.act[data-shell] { border-left-color: var(--fg); }
+  .card.pending-banner.failed[data-shell] { border-left-color: var(--bad); }
+  .card.pending-banner.uncertain[data-shell] { border-left: 3px dashed var(--warn); }
   .ok-text[data-shell] { color: var(--good); }
   .bad[data-shell] { color: var(--bad); }
   .warn[data-shell] { color: var(--warn); }

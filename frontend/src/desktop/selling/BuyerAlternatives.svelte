@@ -66,7 +66,7 @@
   {#if error}
     <p class="ui-notice" data-tone="bad" role="alert">{error}</p>
   {:else if !loading && comparison.error}
-    <p class="ui-notice" data-tone="warn" role="status">{t(`buyers.error.${comparison.error}`)}</p>
+    <p class="ui-notice" data-tone={comparison.error === 'stale' ? 'warn' : comparison.error === 'locked' ? undefined : 'bad'} role="status">{t(`buyers.error.${comparison.error}`)}</p>
   {:else if !loading && comparison.error === null}
     <p class="ui-notice" role="status">{t('buyers.coverage', { covered: comparison.covered, quantity, value: comparison.value, uncovered: comparison.uncovered })}</p>
     <p>{t(comparison.gap >= 0 ? 'buyers.gapLess' : 'buyers.gapMore', { covered: comparison.covered, ask: comparison.askValue, gap: Math.abs(comparison.gap) })}</p>

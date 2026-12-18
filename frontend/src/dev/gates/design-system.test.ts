@@ -313,3 +313,108 @@ describe('rail surfaces', () => {
     expect(specificity('html[data-look="yorha"] :is(.wrap.tw > .rail, dialog.cryptobox:not(.x) header) .btn:not(.link):hover:not(:disabled)')).toEqual([0, 8, 1]);
   });
 });
+
+describe('one meaning per colour', () => {
+  const rules = (css: string) =>
+    [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ selector: selector.trim().replace(/\s+/g, ' '), body }));
+  const decls = (body: string) => [...body.matchAll(/(?:^|[;\s])([a-z-]+)\s*:\s*([^;]+)/g)].map(([, prop, value]) => ({ prop, value: value.trim() }));
+
+  // Amber means "don't fully trust this", and its edge is dashed so the
+  // caution never rests on hue alone. Declarations are read in order, so a
+  // side's own shorthand without a dash makes that side solid again whatever
+  // came before; the dash has to end up on every side the amber is drawn on.
+  // Amber handed to a custom property is flagged too, since whatever reads the
+  // property cannot be checked here, and so are an amber underline that is not
+  // dashed and an amber fill with no dashed outline beside it.
+  const edgeProp = /^(border|outline)(?:-(left|right|top|bottom|inline-start|inline-end|block-start|block-end))?(?:-(color|style|width))?$/;
+  const physical: Record<string, string> = { 'inline-start': 'left', 'inline-end': 'right', 'block-start': 'top', 'block-end': 'bottom' };
+  const sidesOf = (base: string, side: string | undefined) =>
+    base === 'outline' ? ['outline'] : side ? [physical[side] ?? side] : ['left', 'right', 'top', 'bottom'];
+  function solidCautionEdges(css: string): string[] {
+    const found: string[] = [];
+    for (const { selector, body } of rules(css)) {
+      const all = decls(body);
+      const dashed = new Map<string, boolean>();
+      const amber = new Map<string, boolean>();
+      for (const { prop, value } of all) {
+        const edge = edgeProp.exec(prop);
+        if (!edge) continue;
+        // A shorthand resets the style and colour it does not name; -color,
+        // -style and -width leave the others.
+        if (edge[3] === 'style' || !edge[3]) for (const side of sidesOf(edge[1], edge[2])) dashed.set(side, /\bdashed\b/.test(value));
+        if (edge[3] === 'color' || !edge[3]) for (const side of sidesOf(edge[1], edge[2])) amber.set(side, value.includes('var(--warn)'));
+      }
+      const underlineDashed = all.some(({ prop, value }) => /^text-decoration(-style)?$/.test(prop) && /\bdashed\b/.test(value));
+      const strokeDashed = all.some(({ prop, value }) => prop === 'stroke-dasharray' && !/^(none|0)$/.test(value));
+      const strokeAmber = all.some(({ prop, value }) => prop === 'stroke' && value.includes('var(--warn)'));
+      // A fill is a caution only with a dashed amber outline around it.
+      const dashedAmberOutline = [...dashed].some(([side, isDashed]) => isDashed && amber.get(side)) || (strokeAmber && strokeDashed);
+      for (const { prop, value } of all) {
+        if (!value.includes('var(--warn)')) continue;
+        const edge = edgeProp.exec(prop);
+        const solid = edge ? sidesOf(edge[1], edge[2]).some((side) => !dashed.get(side))
+          : /^text-decoration/.test(prop) ? !underlineDashed
+          : prop === 'stroke' ? !strokeDashed
+          : /^(background(-color)?|fill)$/.test(prop) ? !dashedAmberOutline
+          : prop.startsWith('--') || prop === 'box-shadow';
+        if (solid) found.push(`${selector} { ${prop}: ${value} }`);
+      }
+    }
+    return found;
+  }
+
+  // Which way a number moved is shown by ▲▼ and signs in ink, never by hue.
+  function colouredDirections(css: string): string[] {
+    return rules(css)
+      .filter(({ selector }) => /\.(up|down|trend|delta|dispo-move|end)\b/.test(selector))
+      .filter(({ body }) => decls(body).some(({ prop, value }) => /^(color|fill|background(-color)?)$/.test(prop) && /var\(--(good|bad|warn)\)/.test(value)))
+      .map(({ selector }) => selector);
+  }
+
+  for (const [file, css] of [...scaleSheets, ['src/shell.css', withoutComments(sharedSheets['src/shell.css'])] as [string, string]]) {
+    it(`${file.split('/').at(-1)} keeps each status hue to its one meaning`, () => {
+      expect(css.includes('--ducat'), 'ducats are ink; the unit or the word carries the meaning').toBe(false);
+      expect(solidCautionEdges(css), 'an amber edge is dashed; an inset shadow cannot be, so use .caution-edge').toEqual([]);
+      expect(colouredDirections(css), 'direction is ink').toEqual([]);
+    });
+  }
+
+  it('sees the shapes it has to catch', () => {
+    expect(solidCautionEdges('.a { border-left: 3px solid var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.a { box-shadow: inset 3px 0 0 var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.a { border-color: var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.a { border-left: 3px dashed var(--warn); }')).toEqual([]);
+    expect(solidCautionEdges('.a { border-color: var(--warn); border-style: dashed; }')).toEqual([]);
+    expect(solidCautionEdges('.a { color: var(--warn); }')).toEqual([]);
+    // Amber reaching an edge through a custom property.
+    expect(solidCautionEdges('[data-kind="x"] { --k: var(--warn); }')).toHaveLength(1);
+    // A dash on one side does not excuse a solid amber edge on another.
+    expect(solidCautionEdges('.a { border-left: 3px dashed var(--border); border-top: 2px solid var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.a { border-left-style: dashed; border-color: var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.a { border-style: dashed; border-left-color: var(--warn); }')).toEqual([]);
+    expect(solidCautionEdges('.a { border-left-style: dashed; border-left-color: var(--warn); }')).toEqual([]);
+    expect(solidCautionEdges('.a { outline: 1px dashed var(--warn); }')).toEqual([]);
+    // A side's own solid shorthand after a dashed `border`.
+    expect(solidCautionEdges('.a { border: 1px dashed var(--border); border-left: 3px solid var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.a { border-left: 3px solid var(--warn); border-left-style: dashed; }')).toEqual([]);
+    // An amber underline is dashed.
+    expect(solidCautionEdges('.a { text-decoration: underline solid var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.a { text-decoration: underline dashed var(--warn); }')).toEqual([]);
+    // An amber fill needs a dashed outline beside it.
+    expect(solidCautionEdges('.dot.stale { background: var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.dot.stale { background: transparent; border: 1px dashed var(--warn); }')).toEqual([]);
+    // The dashed side has to be the amber one.
+    expect(solidCautionEdges('.x { background: var(--warn); border-bottom: 1px dashed var(--border); }')).toHaveLength(1);
+    expect(solidCautionEdges('.x { background: var(--warn); border: 1px dashed var(--warn); }')).toEqual([]);
+    // SVG paint: an amber stroke is dashed, and an amber fill sits inside one.
+    expect(solidCautionEdges('.end { stroke: var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.end { stroke: var(--warn); stroke-dasharray: 2 2; }')).toEqual([]);
+    expect(solidCautionEdges('.end { fill: var(--warn); }')).toHaveLength(1);
+    expect(solidCautionEdges('.end { fill: var(--warn); stroke: var(--warn); stroke-dasharray: 2 2; }')).toEqual([]);
+    expect(colouredDirections('.trend.down { color: var(--bad); }')).toHaveLength(1);
+    expect(colouredDirections('table.tw .up, table.tw .good { color: var(--good); }')).toHaveLength(1);
+    expect(colouredDirections('.end.up { fill: var(--good); }')).toHaveLength(1);
+    expect(colouredDirections('.trend.up { color: var(--fg); }')).toEqual([]);
+    expect(colouredDirections('.uptime { color: var(--good); }')).toEqual([]);
+  });
+});

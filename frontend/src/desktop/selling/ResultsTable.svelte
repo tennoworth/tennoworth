@@ -591,7 +591,7 @@
     {/if}
   {:else if col.key === 'ducats'}
     {#if r.ducats != null}
-      <span class="ducat-num">{r.ducats}</span>
+      {r.ducats}
       {#if r.plat_per_100d != null && r.plat_per_100d <= DUCAT_DEAL_PLAT_PER_100D}
         <span class="ducat-badge" title={t('table.dealTitle')}>{t('table.deal')}</span>
       {/if}
@@ -600,7 +600,7 @@
     {/if}
   {:else if col.key === 'plat_per_100d'}
     {#if r.plat_per_100d != null}
-      <span class={r.plat_per_100d <= DUCAT_DEAL_PLAT_PER_100D ? 'ducat-num' : ''}>{fmt(r.plat_per_100d, col.key)}</span>
+      {fmt(r.plat_per_100d, col.key)}
     {:else}
       <span class="muted">-</span>
     {/if}
@@ -615,7 +615,7 @@
     {/if}
   {:else if col.key === 'medians_7d'}
     {#if hasSparkline(r.medians_7d)}
-      <Sparkline class="sparkline" series={r.medians_7d} baseline={r.median_90d} trend={r.delta_90d_pct}
+      <Sparkline class="sparkline" series={r.medians_7d} baseline={r.median_90d}
         title={r.median_90d != null ? t('table.sparkTitleBaseline', { values: r.medians_7d.join(', '), median: r.median_90d }) : t('table.sparkTitle', { values: r.medians_7d.join(', ') })} />
     {:else}
       <span class="muted">-</span>
@@ -963,7 +963,7 @@
   /* Mirrors the reason cell's own minimum height (SellPane's .rs). */
   .picks-table.pending .ph-line { display: flex; align-items: center; min-height: var(--row); }
   .picks-table.pending .ph.btn-ph { width: 2.75rem; height: var(--ctl-xs); background: transparent; border: 1px dotted var(--hairline); }
-  .held { color: var(--warn); font-size: var(--text-caption); white-space: nowrap; }
+  .held { color: var(--fg); font-size: var(--text-caption); white-space: nowrap; }
   .held .btn { margin-left: var(--s1); }
   tr.pick.receipt td { background: var(--panel-2); }
   .count { color: var(--muted); font-size: var(--text-caption); white-space: nowrap; }
@@ -1101,8 +1101,7 @@
   td a:hover { color: var(--accent); text-decoration: underline; }
   .arrow { color: var(--accent); }
   .delta { font-weight: 500; }
-  .delta.up   { color: var(--good); }
-  .delta.down { color: var(--bad); }
+  .delta:is(.up, .down) { color: var(--fg); }
   .delta.zero { color: var(--muted); }
 
   /* Owned column: a "(N kept)" / "(N leveled)" suffix only appears once
@@ -1114,9 +1113,9 @@
     color: var(--muted);
   }
   /* Leveled gear cannot be traded at all (a game rule, not a preference like
-     Keep copies), so it gets a distinct, warmer tint. */
+     Keep copies), so it reads in ink above the muted kept count. */
   .leveled-note {
-    color: var(--warn);
+    color: var(--fg);
   }
 
   th.nosort { cursor: default; }
@@ -1126,8 +1125,7 @@
     font-size: var(--text-caption);
     font-weight: 500;
   }
-  .trend.up   { color: var(--good); }
-  .trend.down { color: var(--bad); }
+  .trend:is(.up, .down) { color: var(--fg); }
   .trend.flat { color: var(--muted); }
 
   /* Raw-value column: the total leads; the per-unit ask average rides along as
@@ -1139,10 +1137,8 @@
     color: var(--accent);
   }
 
-  /* Ducat column treatment. Warm-gold tint on the number itself so the domain
-     signal reads at a glance; a quiet "deal" badge rather than a row-level
-     highlight (which would compete with sell_score sorting). */
-  .ducat-num { color: var(--ducat); }
+  /* A quiet "deal" badge rather than a row-level highlight, which would
+     compete with sell_score sorting. The column name says ducats. */
   .ducat-badge {
     display: inline-block;
     margin-left: var(--s1);
@@ -1152,7 +1148,7 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
     border: 1px solid currentColor;
-    color: var(--ducat);
+    color: var(--fg);
     border-radius: var(--radius-tag);
     font-family: var(--font-mono);
     vertical-align: middle;

@@ -253,7 +253,7 @@
       <span class="thin-hist" title={t('market.thinHelp')}>{t('market.thin')}</span>
     {/if}
   {:else if hasSparkline(r.medians_7d)}
-    <Sparkline series={r.medians_7d} width={w} height={h} baseline={r.median90} trend={r.deltaPct}
+    <Sparkline series={r.medians_7d} width={w} height={h} baseline={r.median90}
       title={r.median90 != null ? t('market.sparkMedian', { values: r.medians_7d.join(', '), median: r.median90 }) : t('market.spark', { values: r.medians_7d.join(', ') })} />
   {:else}
     <span class="faint">-</span>

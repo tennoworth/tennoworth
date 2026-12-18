@@ -167,7 +167,7 @@
                 {row.item}
               </span>
             </th>
-            <td class="num ducat">{row.ducats == null ? '-' : count(row.ducats)}</td>
+            <td class="num">{row.ducats == null ? '-' : count(row.ducats)}</td>
             <td class="num muted">{credits(row.credits)}</td>
             <td class="num">{row.price == null ? '-' : `${plat(row.price, { useGrouping: false })}p`}</td>
             <td class="num muted">{row.baseline == null ? '-' : `${plat(row.baseline, { useGrouping: false })}p`}</td>
@@ -245,8 +245,10 @@
   .budget {
     max-width: 32rem;
   }
+  /* A shortfall is a fact to plan around, not doubt, so it is ink with weight. */
   .short {
-    color: var(--warn);
+    color: var(--fg);
+    font-weight: 600;
   }
   .stale {
     color: var(--warn);
@@ -305,9 +307,6 @@
   .muted {
     color: var(--muted);
   }
-  .ducat {
-    color: var(--ducat);
-  }
 
   .tag {
     margin-inline-start: 0;
@@ -350,7 +349,6 @@
     flex: 1 1 auto;
   }
   .pick-d {
-    color: var(--ducat);
     font-variant-numeric: tabular-nums;
   }
   .pick-p {

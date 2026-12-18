@@ -74,8 +74,8 @@ export function presenceProblem(status: PresenceStatus): string | null {
   }
 }
 
-export function presenceMark(status: PresenceStatus): PresenceChoice | 'warn' {
-  return status.problem === 'not_verified' || !status.status ? 'warn' : status.status;
+export function presenceMark(status: PresenceStatus): PresenceChoice | 'act' {
+  return status.problem === 'not_verified' || !status.status ? 'act' : status.status;
 }
 
 /** Status changes are possible: signed in, connected, and not refused for the account. */

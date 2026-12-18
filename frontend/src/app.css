@@ -63,7 +63,6 @@
   --radius-ctl: 5px;      /* buttons, chips, segmented */
   --radius-input: 4px;    /* text/number inputs, code */
   --radius-tag: 3px;      /* status tags, badges */
-  --radius-pill: 999px;   /* the two ledger/orders pills */
   /* Inner-divider style: `1px var(--rule) var(--hairline)`. Outer container
      edges stay solid in every look. */
   --rule: solid;
@@ -156,6 +155,8 @@ html[data-layout="gaming"] :focus { outline: 3px solid var(--fg); outline-offset
   transform: translateY(-50%); background: currentColor;
 }
 :root :is(.gm-row, .gm-card):focus::after { left: var(--s2); }
+/* The inset outline covers a row's meaning edge, so the edge moves inside it. */
+:root:root .gm-row:focus:is(.action-edge, .caution-edge)::before { left: 3px; }
 @media (forced-colors: active) {
   :root:root :is(.gm-row, .gm-card, .gm-action, .gm-tab):focus { outline-color: Highlight; }
   :root :is(.gm-row, .gm-card, .gm-action, .gm-tab):focus::after { forced-color-adjust: none; background: Highlight; }
@@ -178,9 +179,8 @@ html[data-look="yorha"] {
   /* Status hues clear 4.5:1 on --panel-2 too: tags sit on header, hover and
      filter rows, not only on --panel. */
   --good: #235746;      /* 5.7:1 on panel, 4.8:1 on panel-2 */
-  --warn: #6A4A16;      /* 5.6:1 on panel, 4.7:1 on panel-2 */
+  --warn: #5C4707;      /* 6.1:1 on panel, 5.2:1 on panel-2 */
   --bad: #98201D;       /* 5.7:1 on panel, 4.8:1 on panel-2 */
-  --ducat: #6A4A16;
   /* Vaulted is market fact, not status: a cool slate so it cannot read as
      good/warn/bad. 6.1:1 on panel, 5.1:1 on panel-2. */
   --vault: #3F4A66;
@@ -208,7 +208,7 @@ html[data-look="yorha"] {
   --font-ui: "IBM Plex Math", "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
   --font-body: "IBM Plex Math", "IBM Plex Sans", "IBM Plex Sans Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "IBM Plex Math", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --radius-lg: 0; --radius-panel: 0; --radius-ctl: 0; --radius-input: 0; --radius-tag: 0; --radius-pill: 0;
+  --radius-lg: 0; --radius-panel: 0; --radius-ctl: 0; --radius-input: 0; --radius-tag: 0;
   --rule: solid;
   --rule-ink: var(--hairline);
   /* Windows cast a flat, offset ink shadow: depth without blur or glow. */
@@ -238,9 +238,8 @@ html[data-look="yorha"][data-mode="dark"] {
   --faint: #8A7F66;     /* decorative only - 3.9:1 on panel */
   --accent: #D3C7A6;    /* = ink; active state is inversion, not a hue */
   --good: #84AE85;      /* 6.2:1 on panel */
-  --warn: #CBA05A;      /* 6.5:1 on panel */
+  --warn: #E0B040;      /* 7.7:1 on panel, 6.8:1 on panel-2 */
   --bad: #F18C85;       /* 6.5:1 on panel */
-  --ducat: #CBA05A;
   --vault: #A9B2CE;     /* 7.4:1 on panel, 6.4:1 on panel-2 */
   --routine: #C49ABD;   /* 6.4:1 on panel, 5.6:1 on panel-2 */
   --ink-bar: #C0B187;   /* the bar is now rag */
@@ -268,17 +267,18 @@ html[data-look="yorha"][data-mode="dark"] {
 }
 
 /* The game HUD needs a stable dark surface even when the desktop uses paper.
-   The in-game notice shares the reward card's palette. */
+   The in-game notice shares the reward card's palette. Its hues keep the
+   app's meanings: good is the pick worth taking, warning is the app's dark
+   caution amber, and prices and action edges are ink. */
 html.game-notice-surface,
 html.relic-overlay-surface {
   --reward-surface: #1e1913f2;
   --reward-fg: #D3C7A6;
   --reward-muted: #A3977A;
   --reward-border: #87775B;
-  --reward-value: #CBA05A;
   --reward-good: #84AE85;
-  --reward-warning: #CF8360;
-  --reward-on-value: #1E1913;
+  --reward-warning: #E0B040;
+  --reward-on-flag: #1E1913;
 }
 
 /* ==========================================================================
@@ -451,7 +451,7 @@ dialog.cryptobox footer {
   border: none;
 }
 
-/* .muted and .warn-banner are global because they are written as if they
+/* .muted and .action-banner are global because they are written as if they
    already were. Four components - ExportImportDialogs, ListingReviewModal,
    MyOrdersPanel, WfmAuthDialogs - mark up
    class="muted" without declaring the rule, and Svelte's per-component
@@ -467,8 +467,8 @@ dialog.cryptobox footer {
   color: var(--muted);
   font-size: var(--text-control);
 }
-.warn-banner {
-  border-left: 3px solid var(--bad);
+.action-banner {
+  border-left: 3px solid var(--fg);
   padding: var(--s2) var(--s3);
   font-size: var(--text-control);
   color: var(--fg);
@@ -658,7 +658,7 @@ table th[data-hot] { color: var(--fg); box-shadow: inset 0 -2px 0 var(--fg); }
   font: var(--text-caption)/var(--leading-body) var(--font-body);
   color: var(--muted);
 }
-table.tw td.reason.warn { color: var(--warn); }
+table.tw td.reason.fix { color: var(--fg); font-weight: 600; }
 table.tw td.reason.bad { color: var(--bad); }
 
 @media (max-width: 35rem) {
@@ -707,20 +707,22 @@ table.tw .g1 { border-left: 1px dashed var(--border); }
 table.tw th.you, table.tw td.you { background-color: color-mix(in srgb, var(--accent) 7%, transparent); color: var(--fg); }
 table.tw td.you.score { font-weight: 600; }
 table.tw th.you.y1, table.tw td.you.y1 { border-left: 1px solid var(--accent); }
-table.tw .up, table.tw .good { color: var(--good); }
-table.tw .down, table.tw .bad { color: var(--bad); }
+/* Direction is ink: the ▲▼ or the sign says which way a number moved, since a
+   move is not a verdict. Green and red stay for gains and failures. */
+table.tw .up, table.tw .down { color: var(--fg); }
+table.tw .good { color: var(--good); }
+table.tw .bad { color: var(--bad); }
 table.tw .flat, table.tw .muted { color: var(--muted); font-size: inherit; }
 table.tw .faint { color: var(--muted); }
-table.tw .ducat { color: var(--ducat); }
 table.tw .unit { color: var(--muted); font-size: var(--text-caption); margin-left: 1px; }
 table.tw .kept { color: var(--muted); font-size: var(--text-caption); margin-left: var(--s1); }
-table.tw td .type { font-family: var(--font-body); color: var(--good); }
-table.tw td .type.buy { color: var(--accent); }
+table.tw td .type { font-family: var(--font-body); color: var(--fg); }
 /* Sparklines: 60×18 in accent, inheriting the dim rule. */
 table.tw .spark, table.tw .sparkline { color: var(--accent); vertical-align: middle; }
 table.tw tr.dim .spark { color: var(--faint); }
-/* Vis pill in the orders table. */
-table.tw .vis { font: 600 var(--text-caption)/1rem var(--font-mono); border: 1px solid currentColor; border-radius: var(--radius-tag); padding: 0 var(--s1); color: var(--good); letter-spacing: 0.06em; }
+/* The orders table's visibility toggle: a status word on a control outline,
+   so it reads as the button it is rather than as an advice tag. */
+table.tw .vis { display: inline-block; font: 600 var(--text-caption)/1rem var(--font-ui); text-transform: uppercase; letter-spacing: 0.1em; border: 1px solid var(--border); border-radius: var(--radius-ctl); background: var(--panel-2); padding: 0 var(--s2); color: var(--fg); }
 table.tw .vis.off { color: var(--muted); }
 /* Pending destructive row - the two-tap delete's armed state. */
 table.tw tr.confirming td { background-color: color-mix(in srgb, var(--bad) 6%, transparent); }
@@ -729,8 +731,8 @@ table.tw tr.busy td { color: var(--muted); }
 
 /* Inline status tags: an outline in the tag's own colour, never a fill. The
    border style carries the kind as well as the hue: solid = advice (what to
-   do), dotted = fact (what it is). Red is not a tag colour - vaulted is market
-   fact, and --bad is reserved for invalid data and blocked calculations. */
+   do), dotted = fact (what it is), dashed = caution (don't fully trust it).
+   Red is not a tag colour: it means something broke. */
 .tag {
   display: inline-block;
   padding: 0 var(--s1); margin-inline-start: var(--s2);
@@ -739,17 +741,15 @@ table.tw tr.busy td { color: var(--muted); }
   border: 1px solid currentColor; border-radius: var(--radius-tag);
   vertical-align: middle; color: var(--muted);
 }
-/* Advice */
+/* Advice: green only when it says act now; waiting is a verdict in ink. */
 .tag:is(.peak, .flip, .advice-sell_now, .roll-sellable, .set-wins) { color: var(--good); }
-.tag:is(.hold, .drop, .advice-hold, .roll-almost) { color: var(--warn); }
-.tag.deal { color: var(--ducat); }
-/* Stale data is a caution to act on (refresh), so it takes the solid edge. */
-.tag.stale { color: var(--warn); }
+.tag:is(.hold, .drop, .advice-hold, .roll-almost, .deal) { color: var(--fg); }
 /* Facts */
-.tag:is(.vaulted, .soon, .vaulting-soon, .aug, .augment, .thin, .unpriced, .relic-tag, .auto, .set) { border-style: dotted; }
+.tag:is(.vaulted, .soon, .vaulting-soon, .aug, .augment, .unpriced, .relic-tag, .auto, .set) { border-style: dotted; }
 .tag.vaulted { color: var(--vault); }
-.tag:is(.soon, .vaulting-soon, .thin) { color: var(--warn); }
-.tag:is(.aug, .augment) { color: var(--fg); }
+.tag:is(.soon, .vaulting-soon, .aug, .augment) { color: var(--fg); }
+/* Cautions: old data and a thin market make the price less trustworthy. */
+.tag:is(.stale, .thin) { color: var(--warn); border-style: dashed; }
 /* Buttons on the three heights: .btn 28 · .btn.xs 24 · .btn.lg 32. */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s1);
@@ -779,7 +779,7 @@ table.tw tr.busy td { color: var(--muted); }
 /* Opt-in patterns keep migration independent of feature-specific selectors. */
 .ui-stack { display: flex; flex-direction: column; gap: var(--stack); min-width: 0; }
 .ui-panel { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-panel); padding: var(--s3) var(--inset); display: flex; flex-direction: column; gap: var(--stack); min-width: 0; }
-.ui-panel.warn-banner { border-left: 3px solid var(--warn); }
+.ui-panel.action-banner, .ui-notice.action-banner { border-left: 3px solid var(--fg); }
 .ui-panel > header { display: flex; align-items: center; justify-content: flex-start; gap: var(--s2); flex-wrap: wrap; }
 .ui-panel > header h2 { margin: 0; font-size: var(--text-heading); line-height: var(--leading-control); }
 /* Related context and actions stay beside the view title rather than at the opposite window edge. */
@@ -793,11 +793,10 @@ table.tw tr.busy td { color: var(--muted); }
 .ui-totals .k { font: 600 var(--text-caption)/1 var(--font-ui); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .ui-totals .v { font: 600 var(--text-control)/1rem var(--font-mono); font-variant-numeric: tabular-nums; color: var(--fg); }
 .ui-totals .v .unit { font-size: var(--text-caption); color: var(--muted); margin-left: 1px; }
-.ui-totals .v.up { color: var(--good); }
+.ui-totals .v.good { color: var(--good); }
 .ui-totals .d { font: var(--text-caption)/1rem var(--font-mono); font-variant-numeric: tabular-nums; }
-.ui-totals .d.up { color: var(--good); }
-.ui-totals .d.down { color: var(--bad); }
-.ui-totals > .cell.attn .k, .ui-totals > .cell.attn .v { color: var(--warn); }
+.ui-totals .d:is(.up, .down) { color: var(--fg); }
+.ui-totals > .cell.attn .k, .ui-totals > .cell.attn .v { color: var(--fg); font-weight: 600; }
 @media (max-width: 35rem) { .view-header > .vh-end, .view-header > .vh-end > .ui-totals { flex: 1 1 100%; margin-left: 0; } .ui-totals > .cell { flex: 1 1 auto; } }
 .view-header h2 { margin: 0; color: var(--fg); font-size: var(--text-heading); font-weight: 600; line-height: var(--leading-control); letter-spacing: -.01em; text-transform: none; }
 /* Reading surfaces share one edge; analytical tables retain the workspace. */
@@ -877,12 +876,23 @@ table.tw tr.busy td { color: var(--muted); }
 .ui-select-list > li[aria-selected="true"][data-active]::before { background: var(--on-ink); }
 .ui-notice { margin: 0; padding: var(--s2) var(--s3); border: 1px var(--rule) var(--rule-ink); border-left: 3px solid var(--border); color: var(--fg); background: var(--panel); overflow-wrap: anywhere; }
 .ui-notice[data-tone="good"] { border-left-color: var(--good); }
-.ui-notice[data-tone="warn"] { border-left-color: var(--warn); }
+.ui-notice[data-tone="warn"] { border-left: 3px dashed var(--warn); }
 .ui-notice[data-tone="bad"] { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 8%, var(--panel)); }
 .ui-notice[data-tone="bad"] strong { color: var(--bad); }
-/* A notice that is one line of a panel keeps the panel's box and takes only
-   the semantic edge; inset so the text does not shift. */
-.wrap.tw > .line[data-tone="warn"] { box-shadow: inset 3px 0 0 var(--warn); }
+/* Caution is amber and dashed, so it never rests on hue alone. An element that
+   owns a left border dashes it; one whose text or row rule must not move (a
+   notice that is one line of a panel, a table row's first cell) takes
+   .caution-edge, drawn over its left side without taking width. Something to
+   act on takes .action-edge the same way, solid and ink. */
+:is(.caution-edge, .action-edge, .wrap.tw > .line[data-tone="warn"]) { position: relative; }
+.action-edge::before {
+  content: ""; position: absolute; inset-block: 0; inset-inline-start: 0;
+  border-inline-start: 3px solid var(--fg); pointer-events: none;
+}
+:is(.caution-edge, .wrap.tw > .line[data-tone="warn"])::before {
+  content: ""; position: absolute; inset-block: 0; inset-inline-start: 0;
+  border-inline-start: 3px dashed var(--warn); pointer-events: none;
+}
 /* The one single-choice control: joined buttons, faded inner rules, and the
    selected option is the ink inversion - the same "selected" as the active nav
    item. Works for aria-pressed toggles, radio groups and tab lists alike.
@@ -974,7 +984,7 @@ html[data-look="yorha"] .summary .cell .k { font-weight: 500; letter-spacing: 0.
 html[data-look="yorha"] .nav-item.active { background: var(--ink-bar); color: var(--on-ink); border-left-color: var(--ink-bar); }
 html[data-look="yorha"] .nav-item.active .badge { color: var(--on-ink); border-color: transparent; background: transparent; }
 html[data-look="yorha"] .nav-item.active .badge.unread { color: var(--ink-bar); background: var(--on-ink); }
-html[data-look="yorha"] .nav-item.active .badge.warn { color: var(--on-ink); border-color: var(--on-ink); }
+html[data-look="yorha"] .nav-item.active .badge.fix { color: var(--on-ink); border-color: var(--on-ink); }
 html[data-look="yorha"] .nav-item.active .badge.here { color: var(--on-ink); border-color: var(--on-ink); }
 html[data-look="yorha"] .nav-item { border-left-width: 2px; }
 html[data-look="yorha"] .list-cta,
@@ -1053,13 +1063,17 @@ html[data-look="yorha"] .summary .cell .k { font-weight: 500; letter-spacing: 0.
 .notification-entry { display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4) var(--inset); border-bottom: 1px var(--rule) var(--rule-ink); overflow-wrap: anywhere; }
 .notification-entry.unread { background: var(--panel-2); }
 
-/* Calendar event kinds: the 3px edge carries the kind, dashed when the date is an estimate. */
-[data-kind="official"] { --k: var(--warn); }
+/* Calendar event kinds: the 3px edge tells kinds apart, dashed when the date is
+   an estimate. Kinds are not status, so they take ink tones and the two
+   non-status hues. Several kinds share a tone, so a kind is always named in
+   words beside its edge; only a phone's single-day marks go wordless, and the
+   day panel names them. */
+[data-kind="official"] { --k: var(--fg); }
 [data-kind="event"] { --k: var(--border); }
-[data-kind="baro"] { --k: var(--ducat); }
+[data-kind="baro"] { --k: var(--fg); }
 [data-kind="resurgence"] { --k: var(--fg); }
 [data-kind="vault"] { --k: var(--vault); }
-[data-kind="notice"] { --k: var(--good); }
+[data-kind="notice"] { --k: var(--muted); }
 [data-kind="routine"] { --k: var(--routine); }
 [data-kind="deal"] { --k: var(--muted); }
 [data-kind="nightwave"] { --k: var(--muted); }

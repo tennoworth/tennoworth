@@ -271,7 +271,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     {#if allowance?.reason}<p class="muted">{allowance.reason}</p>{/if}
     {#if error}<p class="ui-notice" data-tone="bad" role="alert">{error}</p>{/if}
     {#if !loading && allowance?.remaining === 0}
-      <p class="ui-notice" data-tone="warn">{t('session.noTrades')}</p>
+      <p class="ui-notice">{t('session.noTrades')}</p>
     {/if}
   </section>
 
@@ -297,7 +297,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     {#if planningError}<p class="ui-notice" data-tone="bad" role="alert">{t('session.planError', { error: planningError })}</p>{/if}
     {#if priceNote}<p role="status">{priceNote}</p>{/if}
     {#if display.target != null}
-      <p class="ui-notice" data-tone={display.shortfall === 0 ? 'good' : 'warn'}>
+      <p class="ui-notice" data-tone={display.shortfall === 0 ? 'good' : undefined}>
         {display.shortfall === 0 ? t('session.covered') : t('session.short', { amount: display.shortfall?.toLocaleString(formatLocale()) ?? '' })}
       </p>
     {/if}

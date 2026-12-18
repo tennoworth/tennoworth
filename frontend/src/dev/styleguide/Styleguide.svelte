@@ -141,7 +141,7 @@
   let dialog: HTMLDialogElement;
   let tokenDialog: HTMLDialogElement;
   let swatches = $state<{ token: string; value: string }[]>([]);
-  const tokens = ['--bg', '--panel', '--panel-2', '--fg', '--muted', '--border', '--accent', '--good', '--warn', '--bad', '--ducat', '--vault', '--routine', '--row-selected', '--row-selected-hover'];
+  const tokens = ['--bg', '--panel', '--panel-2', '--fg', '--muted', '--border', '--accent', '--good', '--warn', '--bad', '--vault', '--routine', '--row-selected', '--row-selected-hover'];
   const rows = [
     { name: 'Ivara Prime Neuroptics Blueprint', owned: 4, price: 15, note: '2 copies kept · sample inventory' },
     { name: 'Pyrana Prime Set', owned: 30, price: 95, note: 'Existing visible order · sample inventory' },
@@ -244,12 +244,17 @@
   {/if}
 
   <section class="wrap tw" aria-labelledby="states-title">
-    <div class="rail"><h3 id="states-title">04 / Meaning without color dependence</h3></div>
+    <div class="rail"><h3 id="states-title">04 / One meaning per colour</h3></div>
     <div class="specimens ui-stack">
+      <p>Green is worth acting on or money gained, amber is don't fully trust this, red is something broke, and ink is everything else. A word or shape always carries the meaning; caution is dashed as well as amber.</p>
       <p class="ui-notice" data-tone="good"><strong>Saved.</strong> The sample draft is ready for review.</p>
       <p class="ui-notice" data-tone="warn"><strong>Estimated allowance.</strong> Trades may have happened while monitoring was unavailable. Scan again to confirm the remaining count.</p>
       <p class="ui-notice" data-tone="bad"><strong>Could not refresh prices.</strong> Last known values remain visible; check their age before listing.</p>
       <p class="ui-notice"><strong>Unknown is not zero.</strong> A missing market observation cannot support a price claim.</p>
+      <div class="card ui-panel action-banner general-banner"><div class="gb-body"><strong>Update available.</strong> The ink action edge offers a next step; it is not a warning.</div></div>
+      <p class="meaning-row"><span class="k">Advice</span><span class="tag advice-sell_now">Sell now</span><span class="tag hold">Hold</span><span class="k">Facts</span><span class="tag vaulted">Vaulted</span><span class="tag soon">Soon</span><span class="k">Cautions</span><span class="tag stale">Stale</span><span class="tag thin">Thin</span></p>
+      <div class="edge-rows" role="list" aria-label="Row edges"><p role="listitem" class="action-edge">Pyrana Prime Set · 90p → 55p, above the lowest other ask. A fix the app vouches for takes the ink <code>.action-edge</code>.</p><p role="listitem" class="caution-edge">Saryn Prime Set · may be more than you own. A verdict the app can't vouch for takes the dashed <code>.caution-edge</code>.</p></div>
+      <p class="meaning-row"><span class="k">Direction</span><span class="numeric">▲12%</span><span class="numeric">▼8%</span><span class="k">Money</span><span><span class="numeric gain">+45p</span> sold</span><span><span class="numeric">−20p</span> bought</span></p>
     </div>
   </section>
   <section class="wrap tw ui-reading" aria-labelledby="panel-title">
@@ -282,7 +287,7 @@
     <section class="wrap tw ui-reading" aria-label="Gaming Mode tabs"><div class="rail" onclickcapture={(event) => { (event.target as HTMLElement).closest('button')?.focus(); }}><GamingTabs section="sell" onshow={() => undefined} /></div><div class="body"><p>Gaming Mode's sections: Sell now is selected, the rail's inversion as in every single-choice group. Click another tab to put the controller cursor on it: a thick outline and the cursor square, never a fill, so where you are never looks like what is chosen. The same cursor marks every pad-focused row and action.</p></div></section>{/if}
   {#if dataState === 'app-icon'}<section class="wrap tw ui-reading" aria-labelledby="app-icon-title"><div class="rail"><h3 id="app-icon-title">App icon setting</h3></div><AppIconSetting appIcon={sampleAppIcon} /></section>{/if}
   {#if dataState === 'calendar'}<CalendarView market={calendarSample} now={calendarNow} surface="desktop" loadAnnouncements={async () => calendarFeed} extra={calendarRoutines} onopenroutines={() => {}} />{/if}
-  {#if dataState === 'presence'}<section class="wrap tw ui-reading" aria-labelledby="presence-title"><div class="rail"><h3 id="presence-title">Trade presence</h3></div><p class="presence-marks"><span><PresenceMark kind="ingame" />Online in game</span><span><PresenceMark kind="online" />Online</span><span><PresenceMark kind="invisible" />Invisible</span><span><PresenceMark kind="warn" />Needs action</span></p><PresenceSettings presence={samplePresence} /></section>{/if}
+  {#if dataState === 'presence'}<section class="wrap tw ui-reading" aria-labelledby="presence-title"><div class="rail"><h3 id="presence-title">Trade presence</h3></div><p class="presence-marks"><span><PresenceMark kind="ingame" />Online in game</span><span><PresenceMark kind="online" />Online</span><span><PresenceMark kind="invisible" />Invisible</span><span><PresenceMark kind="act" />Needs action</span></p><PresenceSettings presence={samplePresence} /></section>{/if}
   {#if dataState === 'frame'}
     <section class="ui-panel public-prose" aria-label="Public selling guide reference">
       <ItemHistory slug="example_prime_part" load={async () => ({ start:'2026-01-01', through:'2026-01-03', days:3, generated_at:'2026-01-04T00:00:00Z', missing_days:['2026-01-02'], items:{example_prime_part:{median:[7,null,8],volume:[2,0,3]}} })} />
@@ -302,7 +307,7 @@
     <section class="view-header"><h2>My orders</h2><p class="lede">Your active warframe.market listings, fetched live from the desktop app.</p><div class="vh-end"><button class="btn primary" onclick={() => message = 'Check live is the view’s primary action.'}>Check live</button></div></section>
   </section>{/if}
   {#if dataState === 'sell'}<section class="ui-stack"><h2>Sortable analytical table</h2><p>Headers are sort buttons that announce their order; the Column guide explains every visible column. In Visual, an item's picture opens the picture viewer and its name opens warframe.market.</p><ResultsTable results={sortedSellSample} bind:sort={sellSort} /><ItemArtViewer loadText={async () => ({ description: 'Reloading drains up to half your Health based on ammo created.', stats: ['+20% Critical Chance and Critical Damage for every 20 Health drained.', 'Capped at 360%.'], ranks: [10, 12, 14, 16, 18, 20].map((pct) => [`+${pct}% Critical Chance and Critical Damage for every 20 Health drained.`, 'Capped at 360%.']), drain: 2 })} /></section>{/if}
-  {#if dataState === 'review'}<section class="ui-panel ui-stack"><h2>Listing review</h2><p>A caution keeps Send on: an amber border, described but valid. A value the send would refuse is marked invalid in red, says what would pass, and the footer repeats the first reason beside the disabled Send.</p><div><button class="btn" onclick={() => (reviewOpen = true)}>Preview listing review</button></div></section><ReviewSample bind:open={reviewOpen} />{/if}
+  {#if dataState === 'review'}<section class="ui-panel ui-stack"><h2>Listing review</h2><p>A caution keeps Send on: a dashed amber border, described but valid. A value the send would refuse is marked invalid in red, says what would pass, and the footer repeats the first reason beside the disabled Send.</p><div><button class="btn" onclick={() => (reviewOpen = true)}>Preview listing review</button></div></section><ReviewSample bind:open={reviewOpen} />{/if}
   {#if dataState === 'updates'}<section class="ui-panel ui-stack"><h2>Changes across installed versions</h2><p>One plain-English summary combines skipped releases, with a version history beneath it.</p><button class="btn" onclick={() => notesRef?.open()}>Preview what’s new</button></section>{/if}
   {#if dataState === 'updates'}<UpdateNotes bind:this={notesRef} services={notesServices} />{/if}
   {#if dataState === 'token'}<section class="ui-panel ui-stack"><h2>Fallback sign-in</h2><p>When the in-app window cannot load warframe.market, the login dialog asks for the browser's session cookie and shows these steps.</p><div><button class="btn" onclick={() => tokenDialog.showModal()}>Preview token sign-in</button></div></section>{/if}
@@ -340,6 +345,12 @@
   p { margin: 0; }
   .intro { max-width: 76ch; color: var(--muted); }
   .specimens { padding: var(--inset); }
+  .edge-rows { display: grid; gap: var(--s1); }
+  .edge-rows > p { margin: 0; padding: var(--s2) var(--s3); border: 1px solid var(--border); background: var(--panel); }
+  .meaning-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: 0; }
+  .meaning-row > .k { font: 600 var(--text-caption)/1rem var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .meaning-row .tag { margin-inline-start: 0; }
+  .meaning-row .gain { color: var(--good); }
   .numeric, code { font-family: var(--font-mono); }
   .swatches { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--s3); padding: var(--inset); border-bottom: 1px var(--rule) var(--hairline); }
   .swatch { display: grid; grid-template-columns: var(--s6) minmax(0, 1fr); gap: var(--s1) var(--s2); align-items: center; }

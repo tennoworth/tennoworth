@@ -130,7 +130,7 @@
                 </td>
                 <td>
                   {#if hasSparkline(r.medians_7d)}
-                    <Sparkline series={r.medians_7d} baseline={r.median90} trend={r.deltaPct} />
+                    <Sparkline series={r.medians_7d} baseline={r.median90} />
                   {:else}<span class="faint">-</span>{/if}
                 </td>
                 <td>{r.vol.toLocaleString()}</td>

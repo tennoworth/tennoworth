@@ -222,7 +222,7 @@
   .gm-view { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.5; }
   .gaming :global(.gm-section) { display: flex; flex-direction: column; gap: var(--s3); height: 100%; min-height: 0; }
   .gaming :global(.gm-section > .gm-list) { flex: 1; min-height: 0; }
-  .gaming :global(.gm-notice) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--border); box-shadow: inset 3px 0 0 var(--warn); background: var(--panel); }
+  .gaming :global(.gm-notice) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--border); background: var(--panel); }
   .gaming :global(.gm-notice[data-tone='bad']) { box-shadow: inset 3px 0 0 var(--bad); }
   .gaming :global(.gm-notice p) { margin: 0; flex: 1 1 20rem; }
   .gaming :global(.gm-head) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
@@ -246,7 +246,8 @@
   }
   .gaming :global(.gm-row:disabled) { cursor: default; border-style: dotted; }
   .gaming :global(.gm-row.static) { cursor: default; }
-  .gaming :global(.gm-row.issue) { box-shadow: inset 3px 0 0 var(--warn); }
+  /* A watch that hit is something to act on: the ink action edge. */
+  .gaming :global(.gm-row.hit) { box-shadow: inset 3px 0 0 var(--fg); }
   .gaming :global(.gm-main) { display: grid; gap: 0.125rem; flex: 1; min-width: 0; }
   .gaming :global(.gm-name) { font-weight: 600; overflow-wrap: anywhere; }
   .gaming :global(.gm-sub) { color: var(--muted); font-size: var(--text-caption); }

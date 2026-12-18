@@ -77,9 +77,9 @@
     {/if}
   </header>
   {#if status && !status.path}
-    <div class="gm-notice"><p><Rich text={t('ledger.noLog')} /></p></div>
+    <div class="gm-notice caution-edge"><p><Rich text={t('ledger.noLog')} /></p></div>
   {:else if paused}
-    <div class="gm-notice" role="status"><p><Rich text={'ledger' in paused ? t('ledger.pausedSave') : t('ledger.pausedRead', { reason: paused.log.error })} /></p></div>
+    <div class="gm-notice" data-tone="bad" role="status"><p><Rich text={'ledger' in paused ? t('ledger.pausedSave') : t('ledger.pausedRead', { reason: paused.log.error })} /></p></div>
   {/if}
   {#if loadError}
     <div class="gm-empty"><p role="alert">{t('ledger.loadFailed', { error: loadError })}</p></div>
