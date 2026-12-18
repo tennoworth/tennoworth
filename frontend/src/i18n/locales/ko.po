@@ -7694,6 +7694,12 @@ msgctxt "orders.fixFailed"
 msgid "Couldn't fix {item}: {error}"
 msgstr "{item} 수정 실패: {error}"
 
+#. Toast after Fix all. {total} is at least 2; {items} is a comma-separated list of item names.
+#, fuzzy
+msgctxt "orders.fixAllFailed"
+msgid "Couldn't fix {count} of {total} listings: {items}. They stay in the Fix column."
+msgstr "{total}개 중 {count}개 등록을 수정하지 못했습니다: {items}. 수정 열에 남아 있습니다."
+
 #. Scan error.
 #, fuzzy
 msgctxt "inventory.notFound"
@@ -12909,6 +12915,13 @@ msgstr "바로 도착"
 msgctxt "routine.progress"
 msgid "{done} of {total} complete"
 msgstr "{total}개 중 {done}개 완료"
+
+#. Mark under a ticked checklist item. Shown in capitals.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "routine.completed"
+msgid "Completed"
+msgstr "완료"
 
 #. Checklist period.
 #. Max 9 characters.

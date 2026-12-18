@@ -347,8 +347,11 @@
           </tr>
         </thead>
         <tbody>
-          {#each rows as row (row.key)}
+          {#each rows as row, ri (row.key)}
             {@const r = row.riven}
+            <!-- Row buttons take the weapon and stats into their names, so a
+                 list of one weapon's rivens does not read as the same button. -->
+            {@const rowName = `riven-${ri}-weapon riven-${ri}-stats`}
             {@const change = dispoChangeFor(r.slug, market?.rivens)}
             {@const band = bandText(r)}
             {@const query = queryOf(row)}
@@ -356,9 +359,9 @@
               <td class="l top">
                 <div class="weapon">
                   {#if r.veiled}
-                    <span class="veiled" title={t('riven.veiledHelp')}>{t('riven.veiled')}</span>
+                    <span class="veiled" id="riven-{ri}-weapon" title={t('riven.veiledHelp')}>{t('riven.veiled')}</span>
                   {:else}
-                    <strong>{r.weaponName ?? t('riven.unknownWeapon')}</strong>
+                    <strong id="riven-{ri}-weapon">{r.weaponName ?? t('riven.unknownWeapon')}</strong>
                     {#if r.pol}<span class="pol" title={t('riven.polarity')}>{polaritySymbol(r.pol)}</span>{/if}
                   {/if}
                 </div>
@@ -367,6 +370,8 @@
                 <div class="acts">
                   <button
                     class="btn ghost xs"
+                    id="riven-{ri}-comps"
+                    aria-labelledby="riven-{ri}-comps {rowName}"
                     onclick={() => showComps(row)}
                     disabled={!r.slug}
                     use:busy={compsBusy !== null}
@@ -376,7 +381,7 @@
                     {t(query != null && compsBusy === query.key ? 'riven.fetching' : openRow === row.key ? 'riven.hideComps' : 'riven.comps')}
                   </button>
                   {#if band}
-                    <button class="btn ghost xs" aria-expanded={openOffer === row.key} onclick={() => (openOffer = openOffer === row.key ? null : row.key)}>
+                    <button class="btn ghost xs" id="riven-{ri}-offer" aria-labelledby="riven-{ri}-offer {rowName}" aria-expanded={openOffer === row.key} onclick={() => (openOffer = openOffer === row.key ? null : row.key)}>
                       {t(openOffer === row.key ? 'riven.hideOffer' : 'riven.offer')}
                     </button>
                   {/if}
@@ -412,9 +417,9 @@
               </td>
               <td class="l top">
                 {#if r.veiled}
-                  <span class="muted why" title={t('riven.veiledStats')}>{t('riven.challenge')}</span>
+                  <span class="muted why" id="riven-{ri}-stats" title={t('riven.veiledStats')}>{t('riven.challenge')}</span>
                 {:else}
-                  <ul class="stats" title={t('riven.statsHelp')}>
+                  <ul class="stats" id="riven-{ri}-stats" title={t('riven.statsHelp')}>
                     {#each row.stats as stat, si (si)}
                       <li class="stat" class:neg={!stat.positive} class:unknown={stat.slug == null}><span class="sign">{stat.positive ? '+' : '−'}</span>{statName(stat.label)}{#if stat.spliced}<span class="spliced">{t('riven.spliced')}</span>{/if}</li>
                     {/each}

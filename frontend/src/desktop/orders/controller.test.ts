@@ -566,3 +566,72 @@ it('reads the verdicts again after a listing is deleted', async () => {
   await settle();
   expect(desktopOrderVerdicts.mock.calls.length).toBeGreaterThan(before);
 });
+
+it('fades a price over the cap, and a working edit clears only that order’s price error', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    const updateOrder = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ status: 'ok' });
+    const c = setup({ updateOrder });
+    await vi.advanceTimersByTimeAsync(0);
+    c.startEdit(c.orders[0]);
+    c.editValue = 99_999_999;
+    await c.saveEdit(c.orders[0]);
+    expect(c.toasts).toEqual([expect.objectContaining({ kind: 'error', about: 'one:price' })]);
+    await vi.advanceTimersByTimeAsync(4500);
+    expect(c.toasts).toEqual([]);
+
+    c.editValue = 30;
+    await c.saveEdit(c.orders[0]);
+    expect(c.toasts).toEqual([expect.objectContaining({ kind: 'error', about: 'one:price' })]);
+    await c.saveEdit(c.orders[0]);
+    expect(c.toasts).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('keeps a visibility error when the same order’s price is changed', async () => {
+  const updateOrder = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ status: 'ok' });
+  const c = setup({ updateOrder });
+  await settle();
+  await c.toggleVisible(c.orders[0]);
+  c.startEdit(c.orders[0]);
+  c.editValue = 30;
+  await c.saveEdit(c.orders[0]);
+  expect(c.toasts).toEqual([expect.objectContaining({ kind: 'error', about: 'one:visibility' })]);
+  await c.toggleVisible(c.orders[0]);
+  expect(c.toasts).toEqual([]);
+});
+
+it('reports Fix all failures once, with their count and names', async () => {
+  const market = { items: {
+    primed_flow: { price_basis: 'unit', low5_avg: 15, avg: 15, low_sell: 15, top_buy: 0, vol: 40, ratio: 1, buys: 0, sells: 0 },
+    arcane_energize: { price_basis: 'unit', low5_avg: 15, avg: 15, low_sell: 15, top_buy: 0, vol: 40, ratio: 1, buys: 0, sells: 0 },
+    vitality: { price_basis: 'unit', low5_avg: 15, avg: 15, low_sell: 15, top_buy: 0, vol: 40, ratio: 1, buys: 0, sells: 0 },
+  } };
+  const listings = [
+    { ...order, platinum: 18 },
+    { ...order, id: 'two', slug: 'arcane_energize', name: 'Arcane Energize', platinum: 18 },
+    { ...order, id: 'three', slug: 'vitality', name: 'Vitality', platinum: 18 },
+  ];
+  const quotes = listings.map((o) => ({ slug: o.slug, rank: 0, low_sell: 15, top_buy: null, sells: [15, 16], buys: [] }));
+  const { controller: c, updateOrder } = priced(listings, quotes, market);
+  updateOrder.mockImplementation(async (id: string) => (id === 'two' ? { status: 'ok' } : Promise.reject(new Error('rejected'))));
+  await settle();
+  await c.checkLive();
+  flushSync();
+  expect(c.health).toHaveLength(3);
+  await c.fixAllPrices();
+  flushSync();
+  const errors = c.toasts.filter((toast) => toast.kind === 'error');
+  expect(errors).toEqual([expect.objectContaining({ about: 'fix-all', text: "Couldn't fix 2 of 3 listings: Primed Flow, Vitality. They stay in the Fix column." })]);
+  expect(c.health.map((issue) => issue.id).sort()).toEqual(['one', 'three']);
+
+  // Fixing the rows it named one by one clears the summary.
+  updateOrder.mockResolvedValue({ status: 'ok' });
+  for (const id of ['one', 'three']) {
+    await c.applyFix(c.health.find((issue) => issue.id === id)!);
+    flushSync();
+    expect(c.toasts.some((toast) => toast.kind === 'error')).toBe(id === 'one');
+  }
+});

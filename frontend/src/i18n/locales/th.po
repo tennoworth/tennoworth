@@ -7694,6 +7694,12 @@ msgctxt "orders.fixFailed"
 msgid "Couldn't fix {item}: {error}"
 msgstr "แก้ {item} ไม่ได้: {error}"
 
+#. Toast after Fix all. {total} is at least 2; {items} is a comma-separated list of item names.
+#, fuzzy
+msgctxt "orders.fixAllFailed"
+msgid "Couldn't fix {count} of {total} listings: {items}. They stay in the Fix column."
+msgstr "แก้รายการขายไม่ได้ {count} จาก {total} รายการ: {items} รายการเหล่านี้ยังอยู่ในคอลัมน์แก้ไข"
+
 #. Scan error.
 #, fuzzy
 msgctxt "inventory.notFound"
@@ -12909,6 +12915,13 @@ msgstr "Baro จะมา"
 msgctxt "routine.progress"
 msgid "{done} of {total} complete"
 msgstr "เสร็จ {done} จาก {total}"
+
+#. Mark under a ticked checklist item. Shown in capitals.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "routine.completed"
+msgid "Completed"
+msgstr "เสร็จแล้ว"
 
 #. Checklist period.
 #. Max 9 characters.

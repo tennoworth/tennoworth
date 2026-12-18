@@ -98,11 +98,12 @@ test('keyboard: arming carries focus to the confirmation, and cancelling hands i
   await remove.focus();
   await page.keyboard.press('Enter');
 
-  const confirm = queue.getByRole('button', { name: 'Confirm' });
-  await expect(confirm).toBeFocused();
-  await expect(confirm).toHaveCSS('outline-style', 'solid');
+  // Focus lands on the safe choice; a held or doubled Enter keeps the order.
+  const cancel = queue.getByRole('button', { name: 'Cancel delete' });
+  await expect(cancel).toBeFocused();
+  await expect(cancel).toHaveCSS('outline-style', 'solid');
+  await expect(queue.getByRole('button', { name: 'Confirm' })).toBeVisible();
 
-  await queue.getByRole('button', { name: 'Cancel delete' }).focus();
   await page.keyboard.press('Enter');
   await expect(remove).toBeFocused();
   // The listing survived the round trip.

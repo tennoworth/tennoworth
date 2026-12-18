@@ -15,7 +15,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
 
 import { untrack } from 'svelte';
 import { tierText } from '../../ui/format';
-import { t } from '../../i18n/i18n.svelte';
+import { formatLocale, t } from '../../i18n/i18n.svelte';
 import { isDefaultRule } from '../settings/pricing.svelte';
 import { ruleText } from '../settings/price-rule-text';
 
@@ -192,8 +192,9 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
       assertOrderOk(await input.transport.updateOrder(o.id, { visible: !o.visible }));
       o.visible = !o.visible;
       orders = [...orders];
+      toastQueue.resolve(`${o.id}:visibility`);
     } catch (e) {
-      pushToast(t('orders.toggleFailed', { error: humanError(e) }), 'error');
+      pushToast(t('orders.toggleFailed', { error: humanError(e) }), 'error', { about: `${o.id}:visibility` });
     } finally {
       markBusy(o.id, false);
     }
@@ -208,13 +209,13 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     const newPrice = Number(editValue);
     if (!newPrice || newPrice < 1) return;
     if (newPrice > MAX_PLATINUM) {
-      pushToast(t('orders.priceCap', { price: newPrice, cap: MAX_PLATINUM }), 'error');
+      pushToast(t('orders.priceCap', { price: newPrice, cap: MAX_PLATINUM }), 'error', { about: `${o.id}:price`, fade: true });
       return;
     }
     // The edited value is the lot total, so the per-unit floor scales with the lot.
     const floor = orderLotPrice(MIN_PLATINUM, o.per_trade) ?? MIN_PLATINUM;
     if (newPrice < floor) {
-      pushToast(t('orders.priceFloor', { price: newPrice, floor }), 'error');
+      pushToast(t('orders.priceFloor', { price: newPrice, floor }), 'error', { about: `${o.id}:price`, fade: true });
       return;
     }
     markBusy(o.id, true);
@@ -223,8 +224,9 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
       o.platinum = newPrice;
       orders = [...orders];
       editingId = null;
+      toastQueue.resolve(`${o.id}:price`);
     } catch (e) {
-      pushToast(t('orders.updateFailed', { error: humanError(e) }), 'error');
+      pushToast(t('orders.updateFailed', { error: humanError(e) }), 'error', { about: `${o.id}:price` });
     } finally {
       markBusy(o.id, false);
     }
@@ -240,9 +242,10 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     try {
       await input.transport.deleteOrder(o.id);
       orders = orders.filter((x) => x.id !== o.id);
-      pushToast(t('orders.deleted', { item: itemName(o) }));
+      // The order is gone, so no error about any of its actions still applies.
+      pushToast(t('orders.deleted', { item: itemName(o) }), 'success', { about: o.id });
     } catch (e) {
-      pushToast(t('orders.deleteFailed', { error: humanError(e) }), 'error');
+      pushToast(t('orders.deleteFailed', { error: humanError(e) }), 'error', { about: `${o.id}:delete` });
     } finally {
       markBusy(o.id, false);
     }
@@ -269,9 +272,11 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
       const ok = confirmed.size;
       pushToast(
         t(visible ? 'orders.madeVisible' : 'orders.madeHidden', { count: ok }),
+        'success',
+        { about: 'bulk-visibility' },
       );
     } catch (e) {
-      pushToast(t('orders.visibilityFailed', { error: humanError(e) }), 'error');
+      pushToast(t('orders.visibilityFailed', { error: humanError(e) }), 'error', { about: 'bulk-visibility' });
     } finally {
       bulkBusy = false;
       input.onchanged?.();
@@ -423,9 +428,12 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   };
   const QUANTITY_FIX: Partial<Record<HealthIssue['kind'], QuantityKind>> = { 'not-owned': 'not_owned', 'excess-qty': 'excess', 'kept-qty': 'kept' };
 
-  async function applyFix(issue: HealthIssue): Promise<void> {
+  /** Applies one fix. `report` off is for Fix all, which reports its
+   *  failures together; the result says whether this one worked. */
+  async function applyFix(issue: HealthIssue, report = true): Promise<boolean> {
     const o = orders.find((x) => x.id === issue.id);
-    if (!o) return;
+    if (!o) return false;
+    const about = `${issue.id}:fix`;
     markBusy(issue.id, true);
     try {
       const quantityKind = QUANTITY_FIX[issue.kind];
@@ -437,26 +445,31 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
           assertOrderOk(await input.transport.applyQuantityFix(issue.id, quantityKind, issue.suggested));
         } catch (e) {
           if (e instanceof DesktopCmdError && e.code === 'verdict_changed') {
-            pushToast(t('orders.scanNoLongerHolds', { item: issue.name }), 'error');
+            if (report) pushToast(t('orders.scanNoLongerHolds', { item: issue.name }), 'error', { about });
             loadVerdicts();
-            return;
+            return false;
           }
           throw e;
         }
-        pushToast(issue.kind === 'not-owned' ? t('orders.deleted', { item: issue.name }) : t('orders.qtySet', { item: issue.name, count: issue.suggested }));
+        pushToast(issue.kind === 'not-owned' ? t('orders.deleted', { item: issue.name }) : t('orders.qtySet', { item: issue.name, count: issue.suggested }), 'success', { about: issue.kind === 'not-owned' ? issue.id : about });
         await loadOrders();
-        return;
+        return true;
       }
       if (issue.kind === 'overpriced' || issue.kind === 'underbid' || issue.kind === 'underpriced') {
         const p = issue.suggestedLot ?? orderLotPrice(Math.max(MIN_PLATINUM, issue.suggested), o.per_trade);
         if (p == null || p > MAX_PLATINUM) throw new Error(t('orders.lotTooHigh'));
         assertOrderOk(await input.transport.updateOrder(issue.id, { platinum: p }));
         o.platinum = p;
-        pushToast(t('orders.repriced', { item: issue.name, total: p }));
+        pushToast(t('orders.repriced', { item: issue.name, total: p }), 'success', { about });
+        // The Fix all summary names the rows it left; once each has been
+        // fixed on its own, it no longer applies.
+        if (fixAllLeft.delete(issue.id) && fixAllLeft.size === 0) toastQueue.resolve('fix-all');
       }
       orders = [...orders];
+      return true;
     } catch (e) {
-      pushToast(t('orders.fixFailed', { item: issue.name, error: humanError(e) }), 'error');
+      if (report) pushToast(t('orders.fixFailed', { item: issue.name, error: humanError(e) }), 'error', { about });
+      return false;
     } finally {
       markBusy(issue.id, false);
     }
@@ -465,14 +478,22 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   /** Apply every PRICE fix (match lowest ask / meet the bid). Quantity and
    *  delete fixes stay one-click-each - those change what's for sale - and so
    *  does raising an underpriced ask: a raise slows a sale the player may have
-   *  priced low on purpose. */
+   *  priced low on purpose. Failures are reported once, with their count:
+   *  one error at a time would otherwise show only the last of them. The
+   *  failed rows keep their Fix button. */
+  let fixAllLeft = new Set<string>();
   async function fixAllPrices(): Promise<void> {
     if (fixAllBusy) return;
     fixAllBusy = true;
     try {
-      for (const issue of health.filter((i) => i.kind === 'overpriced' || i.kind === 'underbid')) {
-        await applyFix(issue);
+      const issues = health.filter((i) => i.kind === 'overpriced' || i.kind === 'underbid');
+      const failed: string[] = [];
+      fixAllLeft = new Set();
+      for (const issue of issues) {
+        if (!(await applyFix(issue, false))) { failed.push(issue.name); fixAllLeft.add(issue.id); }
       }
+      if (failed.length) pushToast(t('orders.fixAllFailed', { count: failed.length, total: issues.length, items: new Intl.ListFormat(formatLocale(), { type: 'unit' }).format(failed) }), 'error', { about: 'fix-all' });
+      else toastQueue.resolve('fix-all');
     } finally {
       fixAllBusy = false;
     }

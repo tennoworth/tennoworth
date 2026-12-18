@@ -5,6 +5,7 @@
   import PromptBanner from '../prompts/PromptBanner.svelte';
   import type { PromptSession } from '../prompts/prompt-session.svelte';
   import { PRICE_SHARING_PROMPT } from '../prompts/policies';
+  import { busy, focusLater } from '../../ui/keyboard-actions';
   let { transport, session, active, onsettings }: {
     transport: DesktopCapabilities;
     session: PromptSession;
@@ -17,6 +18,7 @@
   let saving = $state(false);
   let error = $state('');
   let enabledHere = $state(false);
+  let settingsButton = $state<HTMLButtonElement>();
   // Re-read on each return from Settings, which may have changed the consent.
   $effect(() => {
     if (!active) return;
@@ -32,6 +34,7 @@
       if (preference.enabled) {
         enabledHere = true;
         session.finish(PRICE_SHARING_PROMPT.id);
+        focusLater(() => settingsButton, { ifDropped: true });
       } else {
         error = t('prices.turnOnFailed');
       }
@@ -51,9 +54,9 @@
     {#if error}<p class="bad" role="alert">{error}</p>{/if}
     {#snippet actions()}
       {#if !enabledHere}
-        <button type="button" class="btn primary" onclick={enable} disabled={saving}>{t(saving ? 'prices.turningOn' : 'prices.share')}</button>
+        <button type="button" class="btn primary" onclick={enable} use:busy={saving}>{t(saving ? 'prices.turningOn' : 'prices.share')}</button>
       {/if}
-      <button type="button" class="btn" onclick={onsettings}>{t(enabledHere ? 'prices.settings' : 'prices.whatIsSent')}</button>
+      <button type="button" class="btn" bind:this={settingsButton} onclick={onsettings}>{t(enabledHere ? 'prices.settings' : 'prices.whatIsSent')}</button>
     {/snippet}
   </PromptBanner>
 {/if}

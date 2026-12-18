@@ -273,9 +273,12 @@ import type { PresenceController } from '../presence/presence.svelte';
         {/if}
       </div>
     {:else}
+      <!-- The live region is always in the page, so the first activity is read
+           out too; the visible cell repeats it for sight only. -->
+      <span data-shell class="act-live" role="status" aria-live="polite">{activity?.current?.label ?? ''}</span>
       {#if activity?.current}
-        <div data-shell class="cell act {activity.current.tone}" role="status" aria-live="polite">
-          <span data-shell class="dot" aria-hidden="true"></span>
+        <div data-shell class="cell act {activity.current.tone}" aria-hidden="true">
+          <span data-shell class="dot"></span>
           <span data-shell class="act-label" title={activity.current.label}>{activity.current.label}</span>
         </div>
       {/if}

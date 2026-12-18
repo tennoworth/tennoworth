@@ -48,6 +48,21 @@
     });
   });
   onDestroy(() => controller.dispose());
+  // An error's `about` is `<order id>:<action>`; when the player is done with
+  // it, focus returns to that row's control for the action, so a retry is one
+  // key away. With no such control left it falls back to the view, never to
+  // another of the row's buttons, which may be a delete.
+  const ACTION_CONTROL: Record<string, string> = { price: '.price-input, .edit', visibility: '.visbtn', delete: '.delete', fix: 'td.fix button:not(.bad)' };
+  function toastSubject(about: string | undefined): HTMLElement | null {
+    const enabled = ':not(:disabled)';
+    if (about === 'fix-all') return document.querySelector<HTMLElement>(`.fix-all${enabled}`);
+    if (about === 'bulk-visibility') return document.querySelector<HTMLElement>(`.bulk-visibility${enabled}`);
+    const [id, action] = (about ?? '').split(':');
+    const row = [...document.querySelectorAll<HTMLElement>('.orders-table tr[data-row]')].find((el) => el.dataset.row === id);
+    if (!row) return null;
+    const control = ACTION_CONTROL[action];
+    return control ? row.querySelector<HTMLElement>(control.split(', ').map((c) => `${c}${enabled}`).join(', ')) : null;
+  }
   function focusIf(node: HTMLElement, should: boolean): void {
     if (should) node.focus();
   }
@@ -129,7 +144,7 @@
     </span>
     <span class="grow"></span>
     {#if controller.healthSummary.overpriced + controller.healthSummary.underbid > 1}
-      <button class="btn" onclick={controller.fixAllPrices} disabled={unconfirmed} use:waiting={controller.fixAllBusy} title={controller.fixAllTitle}>{t('orders.fixAll')}</button>
+      <button class="btn fix-all" onclick={controller.fixAllPrices} disabled={unconfirmed} use:waiting={controller.fixAllBusy} title={controller.fixAllTitle}>{t('orders.fixAll')}</button>
     {/if}
   </div>
   {#if controller.health.length > 0}
@@ -159,13 +174,13 @@
     </span>
     <input class="input order-search" use:searchShortcut type="text" placeholder={t('orders.filterPlaceholder')} aria-label={t('orders.filterLabel')} bind:value={controller.nameFilter} />
     <button
-      class="btn ghost"
+      class="btn ghost bulk-visibility"
       onclick={() => controller.bulkSetVisible(true)}
       disabled={controller.bulkBusy || unconfirmed || controller.orders.every((o) => o.visible == null || o.visible)}
       title={t('orders.allVisibleTitle')}
     >{t('orders.allVisible')}</button>
     <button
-      class="btn ghost"
+      class="btn ghost bulk-visibility"
       onclick={() => controller.bulkSetVisible(false)}
       disabled={controller.bulkBusy || unconfirmed || controller.orders.every((o) => o.visible == null || !o.visible)}
       title={t('orders.allHiddenTitle')}
@@ -219,14 +234,17 @@
                  may have miscounted, or a drift read off the snapshot, where the
                  cheapest ask could be the player's own. -->
             {@const unsure = issues.length > 0 && issues.every((q) => q.kind !== 'health' || controller.uncertain(q.h))}
-            <tr class:busy class:confirming>
+            <tr data-row={o.id} class:busy class:confirming>
               <td class="l" class:action-edge={issues.length > 0 && !confirming && !unsure} class:caution-edge={unsure && !confirming}><span class="item-id">{#if o.slug}<ItemArt slug={o.slug} name={controller.itemName(o)} />{/if}<span>{controller.itemName(o)}{#if controller.itemTier(o)}<span class="muted">{' · '}{controller.itemTier(o)}</span>{/if}</span></span></td>
               <td class="l act fix">
                 {#each issues as q (q.key)}
                   {#if q.kind === 'health'}
                     {#if q.h.kind === 'not-owned' && controller.healthConfirmId === q.id}
-                      <button class="btn xs bad" use:focusIf={true} onclick={() => controller.applyFix(q.h)} disabled={unconfirmed} use:waiting={busy} title={t('orders.confirmDelete')}>{t('orders.confirm')}</button>
-                      <button class="btn xs x" onclick={() => controller.cancelDelete(q.id)} title={t('orders.cancel')} aria-label={t('orders.cancelDelete')}>×</button>
+                      <!-- svelte-ignore a11y_no_static_element_interactions (Escape backs out of the confirmation.) -->
+                      <span class="confirm-pair" onkeydown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); controller.cancelDelete(q.id); } }}>
+                        <button class="btn xs bad" onclick={() => controller.applyFix(q.h)} disabled={unconfirmed} use:waiting={busy} title={t('orders.confirmDelete')}>{t('orders.confirm')}</button>
+                        <button class="btn xs x" use:focusIf={true} onclick={() => controller.cancelDelete(q.id)} title={t('orders.cancel')} aria-label={t('orders.cancelDelete')}>×</button>
+                      </span>
                     {:else if controller.canFix(q.h)}
                       <button class="btn xs" class:bad={q.h.kind === 'not-owned'} use:focusIf={controller.restoreFocusTo === q.id} onclick={() => controller.armOrFix(q.h)} disabled={unconfirmed} use:waiting={busy} title={controller.healthWhy(q.h)}>{controller.healthAction(q.h)}</button>
                     {/if}
@@ -308,8 +326,8 @@
                 {#if controller.confirmId === o.id}
                   <!-- svelte-ignore a11y_no_static_element_interactions (Escape backs out of the confirmation.) -->
                   <span class="confirm-pair" onkeydown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancelRemove(o.id); } }}>
-                    <button class="btn xs bad" use:focusIf={true} onclick={() => confirmRemove(o, index)} disabled={unconfirmed} use:waiting={busy} title={t('orders.confirmDelete')} aria-label={t('orders.confirmDeleteItem', { item: controller.itemLabel(o) })}>{t('orders.confirm')}</button>
-                    <button class="btn xs x" onclick={() => cancelRemove(o.id)} title={t('orders.cancel')} aria-label={t('orders.cancelDelete')}>×</button>
+                    <button class="btn xs bad" onclick={() => confirmRemove(o, index)} disabled={unconfirmed} use:waiting={busy} title={t('orders.confirmDelete')} aria-label={t('orders.confirmDeleteItem', { item: controller.itemLabel(o) })}>{t('orders.confirm')}</button>
+                    <button class="btn xs x" use:focusIf={true} onclick={() => cancelRemove(o.id)} title={t('orders.cancel')} aria-label={t('orders.cancelDelete')}>×</button>
                   </span>
                 {:else}
                   <button class="btn xs x delete" data-order={o.id} onclick={() => controller.removeOne(o)} disabled={unconfirmed} use:waiting={busy} title={t('orders.delete')} aria-label={t('orders.deleteItem', { item: controller.itemLabel(o) })}>✕</button>
@@ -331,7 +349,7 @@
   {/if}
 </section>
 
-<Toast toasts={controller.toasts} ondismiss={controller.dismissToast} />
+<Toast toasts={controller.toasts} ondismiss={controller.dismissToast} subject={toastSubject} />
 
 <style>
   /* Bars may wrap on a narrow desk (the seg + filter + three buttons). */

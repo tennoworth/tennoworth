@@ -136,11 +136,11 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
       if (disposed) return;
       loadGeneration++;
       watches = next;
-      pushToast(t('watches.watching', { item: picked.name, sign: side === 'sell' ? '≤' : '≥', price: threshold }));
+      pushToast(t('watches.watching', { item: picked.name, sign: side === 'sell' ? '≤' : '≥', price: threshold }), 'success', { about: 'add' });
       clearPick();
       focusLater(() => document.getElementById('watch-item'));
     } catch (e) {
-      pushToast(humanError(e), 'error');
+      pushToast(humanError(e), 'error', { about: 'add' });
     } finally {
       adding = false;
     }
@@ -155,17 +155,25 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
       if (disposed) return;
       loadGeneration++;
       watches = next;
-      pushToast(t('watches.stopped', { item: w.name }));
+      pushToast(t('watches.stopped', { item: w.name }), 'success', { about: `${w.id}:remove` });
       // The row is gone: the next watch's Remove, or the item field, takes focus.
       focusLater(() => {
         const left = [...document.querySelectorAll<HTMLElement>('.watchlist .remove-watch')];
         return left[Math.min(row, left.length - 1)] ?? document.getElementById('watch-item');
       });
     } catch (e) {
-      pushToast(humanError(e), 'error');
+      pushToast(humanError(e), 'error', { about: `${w.id}:remove` });
     } finally {
       const next = new Set(busyIds); next.delete(w.id); busyIds = next;
     }
+  }
+
+  // Focus returns to the control a dismissed error was about.
+  function toastSubject(about: string | undefined): HTMLElement | null {
+    if (about === 'add') return document.getElementById('watch-item');
+    if (about === 'check') return document.querySelector<HTMLElement>('.watchlist .check-now');
+    const id = about?.split(':')[0];
+    return [...document.querySelectorAll<HTMLElement>('.watchlist .remove-watch')].find((el) => el.dataset.watch === id) ?? null;
   }
 
   async function checkNow(): Promise<void> {
@@ -177,10 +185,10 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
       for (const o of out) next.set(o.id, o);
       lastOutcomes = next;
       const hits = out.filter((o) => o.satisfied).length;
-      pushToast(hits ? t('watches.satisfied', { count: hits }) : t('watches.noneSatisfied'), hits ? 'success' : 'info');
+      pushToast(hits ? t('watches.satisfied', { count: hits }) : t('watches.noneSatisfied'), hits ? 'success' : 'info', { about: 'check' });
       await load();
     } catch (e) {
-      pushToast(humanError(e), 'error');
+      pushToast(humanError(e), 'error', { about: 'check' });
     } finally {
       checking = false;
     }
@@ -211,7 +219,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
   <header class="view-header">
     <h2>{t('watches.title')}</h2><p class="lede">{t('watches.lede')}</p>
     <div class="vh-end">
-      <button class="btn ghost" onclick={checkNow} disabled={watches.length === 0} use:busy={checking}
+      <button class="btn ghost check-now" onclick={checkNow} disabled={watches.length === 0} use:busy={checking}
         title={t('watches.checkTitle')}>
         {t(checking ? 'watches.checking' : 'watches.checkNow')}
       </button>
@@ -318,7 +326,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
 
   </section>
   <BargainsPanel {market} />
-  <Toast toasts={toastQueue.toasts} ondismiss={toastQueue.dismiss} />
+  <Toast toasts={toastQueue.toasts} ondismiss={toastQueue.dismiss} subject={toastSubject} />
 </section>
 
 <style>

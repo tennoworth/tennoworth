@@ -73,7 +73,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   let priceSources = $state<Record<string, string>>({});
   let buyerSelection = $state<SessionRow | null>(null);
   const buyerButton = (key: string) => () => [...document.querySelectorAll<HTMLElement>('.compare-buyers')].find((el) => el.dataset.row === key);
-  // The comparison opens below the table; focus goes to it so it is seen and
+  // The comparison opens in a row under its item; focus goes to it so it is
   // read, and back to the row's button when it closes.
   function compareBuyers(row: SessionRow) {
     buyerSelection = { ...row };
@@ -155,6 +155,13 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   let retained = $state<SessionPlan | null>(null);
   $effect(() => { if (plan.rows.length > 0) retained = plan; });
   let display = $derived(cap === 0 && retained ? retained : plan);
+  // A comparison whose row leaves the batch, or comes back, moves to its new
+  // place and fetches again; focus inside it follows to its title.
+  let buyerInBatch = $derived(!!buyerSelection && display.rows.some((row) => row.key === buyerSelection?.key));
+  $effect(() => {
+    void buyerInBatch;
+    untrack(() => { if (buyerSelection) focusLater(() => document.querySelector<HTMLElement>('.buyer-alternatives h3'), { ifDropped: true }); });
+  });
   let allowance = $derived(sessionData?.allowance);
   // Why Review batch is off, said beside it. The listing block and a failed
   // plan have notices of their own; an empty batch says why below.
@@ -362,6 +369,16 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
                 {/if}</td>
                 <td>{row.bid == null ? t('session.unknown') : `${Number(row.bid.toFixed(2))}p`}</td><td>{(row.quantity - (row.listed ?? 0)) * row.platinum}p</td><td class="reason">{row.reason}{#if row.price_off?.off != null}<span class="caution-note">{t(row.price_off.off < 0 ? 'session.cautionUnder' : 'session.cautionOver', { pct: Math.abs(row.price_off.off), avg: Number(row.price_off.reference.toFixed(2)) })}</span>{/if}</td>
               </tr>
+              {#if buyerSelection?.key === row.key}
+                <tr class="drawer-row">
+                  <td colspan="8">
+                    {#key buyerSelection}
+                      <BuyerAlternatives slug={buyerSelection.slug} name={buyerSelection.name} quantity={buyerSelection.quantity}
+                        ask={buyerSelection.platinum} onclose={closeBuyers} />
+                    {/key}
+                  </td>
+                </tr>
+              {/if}
             {/each}
           </tbody>
         </table></div>
@@ -384,7 +401,8 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     {/if}
     </div>
   </section>
-  {#if buyerSelection}
+  <!-- A comparison whose row left the batch (a smaller budget) stays open below it. -->
+  {#if buyerSelection && !buyerInBatch}
     {#key buyerSelection}
       <BuyerAlternatives slug={buyerSelection.slug} name={buyerSelection.name} quantity={buyerSelection.quantity}
         ask={buyerSelection.platinum} onclose={closeBuyers} />
@@ -407,6 +425,11 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   .session-table th.l:first-child { width: 100%; min-width: 9rem; }
   .session-table th.l:last-child { width: auto; min-width: 8rem; }
   .reason { min-width: 18rem; white-space: normal; font-family: var(--font-body); }
+  .session-table tr.drawer-row > td { background-color: var(--panel-2); height: auto; padding: 0; overflow: visible; text-align: left; font-family: var(--font-body); white-space: normal; }
+  /* The comparison keeps to the visible box while the session table scrolls
+     sideways; its own buyer table scrolls inside it. */
+  .scroll { container-type: inline-size; }
+  .drawer-row td > :global(.buyer-alternatives) { position: sticky; left: 0; box-sizing: border-box; width: 100cqi; max-width: 100cqi; margin: 0; }
   /* Fitting lets every column give way, and the Item column takes the slack;
      the Why column keeps room for its reason and a price caution, so neither
      stretches the row. */

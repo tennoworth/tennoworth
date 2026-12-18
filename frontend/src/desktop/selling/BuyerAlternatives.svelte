@@ -93,7 +93,6 @@
 
 <style>
   h3 { margin: 0; font-size: var(--text-section); scroll-margin: var(--s4); }
-  h3:focus { outline: none; }
   p { margin: 0; }
   table { min-width: 38rem; }
 </style>

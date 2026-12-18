@@ -111,6 +111,14 @@ import type { TradeReading } from '../../contracts/generated/web';
     };
   });
 
+  // Focus returns to the control a dismissed save error was about.
+  function toastSubject(about: string | undefined): HTMLElement | null {
+    if (about === 'auto-close') return document.getElementById('ledger-auto-close');
+    if (about === 'outcomes') return document.getElementById('ledger-outcomes');
+    const id = about?.split(':')[0];
+    return id ? historyEl?.querySelector<HTMLElement>(`button.edit[data-trade="${id}"]`) ?? null : null;
+  }
+
   async function toggleAutoClose(): Promise<void> {
     if (savingAutoClose) return;
     savingAutoClose = true;
@@ -118,8 +126,9 @@ import type { TradeReading } from '../../contracts/generated/web';
     try {
       await desktopSetAutoClose(next);
       autoClose = next;
+      toastQueue.resolve('auto-close');
     } catch (e) {
-      pushToast(tr('ledger.saveFailed', { error: humanError(e) }), 'error');
+      pushToast(tr('ledger.saveFailed', { error: humanError(e) }), 'error', { about: 'auto-close' });
     } finally {
       savingAutoClose = false;
     }
@@ -131,8 +140,9 @@ import type { TradeReading } from '../../contracts/generated/web';
     try {
       await desktopSetListingOutcomes(!outcomes.enabled);
       outcomes = await desktopListingOutcomes();
+      toastQueue.resolve('outcomes');
     } catch (e) {
-      pushToast(tr('ledger.saveFailed', { error: humanError(e) }), 'error');
+      pushToast(tr('ledger.saveFailed', { error: humanError(e) }), 'error', { about: 'outcomes' });
     } finally {
       savingOutcomes = false;
     }
@@ -203,8 +213,9 @@ import type { TradeReading } from '../../contracts/generated/web';
       await desktopSetTradeReading(t.id, reading);
       await load();
       closeEditor();
+      toastQueue.resolve(`${t.id}:reading`);
     } catch (e) {
-      pushToast(tr('ledger.saveFailed', { error: humanError(e) }), 'error');
+      pushToast(tr('ledger.saveFailed', { error: humanError(e) }), 'error', { about: `${t.id}:reading` });
     } finally {
       savingReading = false;
     }
@@ -422,7 +433,7 @@ import type { TradeReading } from '../../contracts/generated/web';
   {/if}
 
   </section>
-  <Toast toasts={toastQueue.toasts} ondismiss={toastQueue.dismiss} />
+  <Toast toasts={toastQueue.toasts} ondismiss={toastQueue.dismiss} subject={toastSubject} />
 </section>
 
 <style>

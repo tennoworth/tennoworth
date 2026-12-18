@@ -7694,6 +7694,12 @@ msgctxt "orders.fixFailed"
 msgid "Couldn't fix {item}: {error}"
 msgstr "{item} を修正できませんでした：{error}"
 
+#. Toast after Fix all. {total} is at least 2; {items} is a comma-separated list of item names.
+#, fuzzy
+msgctxt "orders.fixAllFailed"
+msgid "Couldn't fix {count} of {total} listings: {items}. They stay in the Fix column."
+msgstr "{total} 件中 {count} 件の出品を修正できませんでした: {items}。修正列に残っています。"
+
 #. Scan error.
 #, fuzzy
 msgctxt "inventory.notFound"
@@ -12909,6 +12915,13 @@ msgstr "Baro 到着"
 msgctxt "routine.progress"
 msgid "{done} of {total} complete"
 msgstr "{total} 件中 {done} 件完了"
+
+#. Mark under a ticked checklist item. Shown in capitals.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "routine.completed"
+msgid "Completed"
+msgstr "完了"
 
 #. Checklist period.
 #. Max 9 characters.

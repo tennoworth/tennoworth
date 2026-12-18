@@ -2,6 +2,7 @@
   import { onMount, tick, untrack } from 'svelte';
   import type { UpdateNotesServices, UpdateNotesStatus } from '../../contracts/update';
   import { t } from '../../i18n/i18n.svelte';
+  import { focusLater } from '../../ui/keyboard-actions';
   let { services, ready = false, blocked = false, onautomatic }: {
     services: UpdateNotesServices; ready?: boolean; blocked?: boolean;
     /** Whether this launch's automatic notes are waiting, absent, or dismissed. */
@@ -85,6 +86,7 @@
     requested = false;
     dialog.close();
     if (returnFocus?.isConnected && returnFocus !== document.body) returnFocus.focus();
+    else focusLater();
     void saveAcknowledgement();
     if (automatic) onautomatic?.('dismissed');
   }
@@ -131,7 +133,7 @@
           <section class="change-group" class:action-needed={group.kind === 'action'}>
             <h3>{group.name}</h3>
             {#each group.changes as change (change.id)}
-              <article class="change"><h4>{change.title}{#if change.platforms.length === 1}<span class="platform">{change.platforms[0] === 'linux' ? 'Linux' : 'Windows'}</span>{/if}</h4><p>{change.body}</p></article>
+              <article class="change" lang="en"><h4>{change.title}{#if change.platforms.length === 1}<span class="platform">{change.platforms[0] === 'linux' ? 'Linux' : 'Windows'}</span>{/if}</h4><p>{change.body}</p></article>
             {/each}
           </section>
         {/if}
@@ -139,7 +141,7 @@
       {#if !data.changes.length}<p>{t('notes.noChanges')}</p>{/if}
       {#if ordinary.length > 6}<button class="btn ghost show-all" onclick={() => expanded = !expanded}>{expanded ? t('notes.highlights') : t('notes.showAll', { count: data.changes.length })}</button>{/if}
       <details class="history"><summary>{t('notes.byVersion', { count: data.releases.length })}</summary>
-        {#each data.releases as release (release.version)}<section class="release"><h3>v{release.version} <time datetime={release.date}>{release.date}</time></h3>{#if release.changes.length}<ul>{#each release.changes as change}<li><strong>{change.title}.</strong> {change.body}</li>{/each}</ul>{:else}<p>{t('notes.noPlatformChanges')}</p>{/if}</section>{/each}
+        {#each data.releases as release (release.version)}<section class="release"><h3>v{release.version} <time datetime={release.date}>{release.date}</time></h3>{#if release.changes.length}<ul lang="en">{#each release.changes as change}<li><strong>{change.title}.</strong> {change.body}</li>{/each}</ul>{:else}<p>{t('notes.noPlatformChanges')}</p>{/if}</section>{/each}
       </details>
     </div>
     <footer class="notes-footer"><p>{t('notes.readAgain')}<br><strong>{t('notes.path')}</strong></p><button class="btn primary" onclick={dismiss}>{t('notes.gotIt')}</button></footer>

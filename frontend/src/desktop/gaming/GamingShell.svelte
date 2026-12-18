@@ -249,6 +249,10 @@
     cursor: pointer;
   }
   .gaming :global(.gm-row:disabled) { cursor: default; border-style: dotted; }
+  /* A blocked pick stays readable and reachable, so the player can still walk
+     the picks; its verb is dotted, as a disabled control's edge is. */
+  .gaming :global(.gm-row[aria-disabled="true"]) { opacity: 1; cursor: default; }
+  .gaming :global(.gm-row[aria-disabled="true"] .gm-verb) { border-style: dotted; }
   .gaming :global(.gm-row.static) { cursor: default; }
   /* A watch that hit is something to act on: the ink action edge. */
   .gaming :global(.gm-row.hit) { box-shadow: inset 3px 0 0 var(--fg); }

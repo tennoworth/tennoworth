@@ -611,13 +611,13 @@
       <span class="tag-or-note">{t('sell.tagsOr')}</span>
     {/if}
     {#if tagsOpen && moreTags.length > 0}
-      <div id="all-tags" class="all-tags">
+      <!-- svelte-ignore a11y_no_static_element_interactions (Escape closes the list from any tag in it.) -->
+      <div id="all-tags" class="all-tags" onkeydown={(event) => { if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); event.stopPropagation(); setTagsOpen(false); focusLater(() => document.querySelector<HTMLElement>('.tagchips > button.tags-more')); } }}>
         <!-- Clear and the OR note keep their space here, so picking a tag never
              pushes the list down. -->
         <div class="tags-narrow-row">
           <span class="shimmer-field" use:shimmer={{ mode: narrowFocused ? 'live' : 'off', pulse: narrowPulse }}>
-            <input id="tags-narrow" class="tags-narrow" type="text" placeholder={t('sell.tagsNarrow')} aria-label={t('sell.tagsNarrowLabel')} bind:value={tagQuery} onfocus={() => (narrowFocused = true)} onblur={() => (narrowFocused = false)}
-              onkeydown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); setTagsOpen(false); focusLater(() => document.querySelector<HTMLElement>('.tagchips > button.tags-more')); } }} />
+            <input id="tags-narrow" class="tags-narrow" type="text" placeholder={t('sell.tagsNarrow')} aria-label={t('sell.tagsNarrowLabel')} bind:value={tagQuery} onfocus={() => (narrowFocused = true)} onblur={() => (narrowFocused = false)} />
           </span>
           <span class="tag-or-note" class:reserved={activeTags.size < 2} aria-hidden={activeTags.size < 2}>{t('sell.tagsOr')}</span>
           <span class="tags-clear-slot" class:reserved={activeTags.size === 0} inert={activeTags.size === 0}>{@render clearTags()}</span>

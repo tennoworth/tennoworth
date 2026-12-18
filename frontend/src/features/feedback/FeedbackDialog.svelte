@@ -1,5 +1,5 @@
 <script lang="ts">
-import { untrack } from 'svelte';
+import { tick, untrack } from 'svelte';
 import { feedbackSnapshot, feedbackLink, feedbackProblems, improvementUrl, reportText, type ReportedHistory } from './feedback';
 import type { DiagnosticsCapability } from '../../contracts/diagnostics';
 import type { ClipboardCapability } from '../../contracts/desktop';
@@ -9,6 +9,8 @@ import { t } from '../../i18n/i18n.svelte';
 let { captureState, transport, services, onclosed }: { captureState: () => Parameters<typeof feedbackSnapshot>[0]; transport: Pick<DiagnosticsCapability, 'getDiagnostics' | 'componentStates'> & ClipboardCapability; services: Pick<DesktopServices, 'updateDiagnostics' | 'updateStatus' | 'desktopOpenExternalUrl'>; onclosed: () => void } = $props();
 const { updateDiagnostics, updateStatus, desktopOpenExternalUrl } = untrack(() => services);
   let feedbackDialog: HTMLDialogElement;
+  let feedbackTitle = $state<HTMLElement>();
+  let bugLink = $state<HTMLAnchorElement>();
   type Captured = { state: Parameters<typeof feedbackSnapshot>[0]; operation: Parameters<typeof feedbackSnapshot>[2]; update: Parameters<typeof feedbackSnapshot>[1]; components: Parameters<typeof feedbackSnapshot>[3]; history: ReportedHistory };
   let captured = $state.raw<Captured | null>(null);
   let includeFeedbackState = $state(true);
@@ -68,10 +70,15 @@ const { updateDiagnostics, updateStatus, desktopOpenExternalUrl } = untrack(() =
     }
   }
 
-  export function openFeedback() {
+  // A player who pressed Report a bug, or asked to review a crash report, lands
+  // on the bug option; otherwise the dialog opens on its title, choosing nothing.
+  export async function openFeedback(reason: 'general' | 'bug' = 'general') {
     feedbackFallbackKind = null;
+    const capture = captureFeedback();
+    await tick();
     feedbackDialog.showModal();
-    void captureFeedback();
+    (reason === 'bug' ? bugLink : feedbackTitle)?.focus();
+    await capture;
   }
 
   async function openFeedbackLink(event: MouseEvent, url: string | undefined, loading = false, kind: 'bug' | 'improvement' = 'bug') {
@@ -108,12 +115,12 @@ const { updateDiagnostics, updateStatus, desktopOpenExternalUrl } = untrack(() =
 <dialog data-shell bind:this={feedbackDialog} class="cryptobox feedback-dialog" aria-labelledby="feedback-title" aria-describedby="feedback-description" onclose={onclosed}>
   <form data-shell method="dialog">
     <header data-shell>
-      <h3 data-shell id="feedback-title">{t('feedback.title')}</h3>
+      <h3 data-shell id="feedback-title" tabindex="-1" bind:this={feedbackTitle}>{t('feedback.title')}</h3>
       <p data-shell id="feedback-description">{t('feedback.lede')}</p>
     </header>
     <p data-shell class="feedback-note">{t('feedback.ask')}</p>
     <div data-shell class="feedback-options">
-      <a data-shell href={bugReport?.url} aria-disabled={feedbackLoading} onclick={(event) => openFeedbackLink(event, bugReport?.url, feedbackLoading)} target="_blank" rel="noopener noreferrer">
+      <a data-shell bind:this={bugLink} href={bugReport?.url} aria-disabled={feedbackLoading} onclick={(event) => openFeedbackLink(event, bugReport?.url, feedbackLoading)} target="_blank" rel="noopener noreferrer">
         <strong data-shell>{t('feedback.bug')} <span data-shell aria-hidden="true">↗</span></strong>
         <span data-shell>{t('feedback.bugHelp')}</span>
       </a>

@@ -173,6 +173,8 @@ it.each(['manual', 'destroy'])('cancels a watch toast timer on %s dismissal', as
 });
 
 // Loading is not empty, and a failed load offers Try again beside it.
+// The panel's toast stack keeps its live regions in the page, empty until a toast arrives.
+const notice = (role: 'status' | 'alert') => screen.queryAllByRole(role).filter((el) => !el.closest('.toast-stack'));
 it('holds its place while loading, and retries a failed load from the notice', async () => {
   let answer!: (value: unknown[]) => void;
   let loads = 0;
@@ -187,17 +189,17 @@ it('holds its place while loading, and retries a failed load from the notice', a
   }), undefined);
   const view = render(WatchlistPanel, { props: { market } });
   await waitFor(() => expect(loads).toBe(1));
-  expect(screen.getByRole('status').textContent).toContain('Loading your watches');
+  expect(notice('status').map((el) => el.textContent).join()).toContain('Loading your watches');
   expect(screen.queryByText(/No watches yet/)).toBeNull();
   expect(screen.queryByText(/ of 30/)).toBeNull();
   answer([]);
   await screen.findByText(/No watches yet/);
   view.unmount();
   render(WatchlistPanel, { props: { market } });
-  expect((await screen.findByRole('alert')).textContent).toContain('Watch store offline');
+  await waitFor(() => expect(notice('alert').map((el) => el.textContent).join()).toContain('Watch store offline'));
   expect(screen.queryByText(/ of 30/)).toBeNull();
   await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await screen.findByRole('button', { name: /^Remove / });
-  expect(screen.queryByRole('alert')).toBeNull();
+  expect(notice('alert')).toEqual([]);
   expect(screen.getByText('1 of 30')).toBeTruthy();
 });

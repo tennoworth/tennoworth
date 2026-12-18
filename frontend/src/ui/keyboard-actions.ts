@@ -95,12 +95,27 @@ export function closeOnFocusOut(node: HTMLElement, options: { trigger: () => HTM
   };
 }
 
+/** Whether keyboard focus has fallen to the page: the focused control was
+ *  removed, hidden or disabled under the user. */
+function focusDropped(): boolean {
+  const active = document.activeElement as HTMLElement | null;
+  if (!active || active === document.body || active === document.documentElement || !active.isConnected) return true;
+  if ((active as HTMLButtonElement).disabled === true) return true;
+  return typeof active.checkVisibility === 'function' && !active.checkVisibility();
+}
+
 /** Focuses the first match once the DOM has caught up; for actions that
- *  remove the control the user just pressed. */
-export function focusLater(find: () => HTMLElement | null | undefined): void {
+ *  remove, hide or disable the control the user just pressed. With no match
+ *  (or no `find`), focus that fell to the page goes to the view instead.
+ *  `ifDropped` leaves focus alone when it is still somewhere usable, for work
+ *  that finishes after the user may have moved on. */
+export function focusLater(find?: () => HTMLElement | null | undefined, options: { ifDropped?: boolean } = {}): void {
   requestAnimationFrame(() => {
-    const target = find();
+    const dropped = focusDropped();
+    if (options.ifDropped && !dropped) return;
+    const target = find?.();
     if (target && target.isConnected) target.focus({ preventScroll: false });
+    else if (dropped) focusView();
   });
 }
 

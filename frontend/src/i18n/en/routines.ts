@@ -56,6 +56,7 @@ export const ROUTINES = {
   'routine.baroLeaves': m('Baro leaves', 'Clock label.'),
   'routine.baroArrives': m('Baro arrives', 'Clock label.'),
   'routine.progress': m('{done} of {total} complete', 'Progress.'),
+  'routine.completed': m('Completed', 'Mark under a ticked checklist item. Shown in capitals.', 14),
   'routine.cadence.daily': m('Daily', 'Checklist period.', 9),
   'routine.cadence.weekly': m('Weekly', 'Checklist period.', 9),
   'routine.cadence.monthly': m('Monthly', 'Checklist period.', 9),

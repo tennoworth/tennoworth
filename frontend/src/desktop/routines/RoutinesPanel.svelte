@@ -56,9 +56,24 @@
     panel?.querySelector<HTMLElement>(selector)?.focus();
   }
 
-  function startEdit(task: RoutineTask): void {
+  async function startEdit(task: RoutineTask): Promise<void> {
     editingId = task.id;
     editDraft = task.title;
+    await tick();
+    const field = panel?.querySelector<HTMLInputElement>('[data-edit-field]');
+    field?.focus();
+    field?.select();
+  }
+
+  function editKey(event: KeyboardEvent): void {
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      if (editDraft.trim() && !routine.saving) void saveEdit();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      void cancelEdit();
+    }
   }
 
   function closeEditor(): void {
@@ -118,9 +133,20 @@
     else focusIn('#routine-task');
   }
 
+  // The field keeps focus for the next item; once the list is full it is
+  // disabled, so the limit note takes focus instead.
   async function addTask(): Promise<void> {
     await routine.addCustomTask(taskDraft);
     taskDraft = '';
+    await tick();
+    focusIn(routine.taskLimitReached ? '#routine-limit' : '#routine-task');
+  }
+
+  async function addGoal(): Promise<void> {
+    if (!routine.monthlyGoalDraft.trim() || routine.goalLimitReached || routine.saving) return;
+    await routine.addMonthlyGoal(routine.monthlyGoalDraft);
+    await tick();
+    focusIn(routine.goalLimitReached ? '#routine-limit' : '#monthly-routine-goal');
   }
 
   // Reordering keeps the keyboard on the goal being moved; when a move leaves
@@ -213,10 +239,10 @@
       <div class="ui-field monthly-goal">
         <label for="monthly-routine-goal">{t('routine.addGoalLabel')}</label>
         <div class="goal-entry">
-          <input id="monthly-routine-goal" class="ui-input" maxlength={MAX_GOAL_LENGTH} bind:value={routine.monthlyGoalDraft} placeholder={t('routine.goalExample')} disabled={routine.goalLimitReached} />
-          <button class="btn ghost" type="button" disabled={!routine.monthlyGoalDraft.trim() || routine.goalLimitReached || routine.saving} onclick={() => void routine.addMonthlyGoal(routine.monthlyGoalDraft)}>{t('routine.addGoal')}</button>
+          <input id="monthly-routine-goal" class="ui-input" maxlength={MAX_GOAL_LENGTH} bind:value={routine.monthlyGoalDraft} placeholder={t('routine.goalExample')} disabled={routine.goalLimitReached} onkeydown={event => { if (event.key === 'Enter' && !event.isComposing) void addGoal(); }} />
+          <button class="btn ghost" type="button" disabled={!routine.monthlyGoalDraft.trim() || routine.goalLimitReached || routine.saving} onclick={() => void addGoal()}>{t('routine.addGoal')}</button>
         </div>
-        <span>{routine.goalLimitReached ? t('routine.goalLimit', { max: MAX_GOALS }) : t('routine.goalHelp')}</span>
+        <span id={routine.goalLimitReached ? 'routine-limit' : undefined} tabindex="-1">{routine.goalLimitReached ? t('routine.goalLimit', { max: MAX_GOALS }) : t('routine.goalHelp')}</span>
       </div>
     {/if}
 
@@ -226,7 +252,7 @@
           <li class:done={completed.has(task.id)} class:dragging={draggingId === task.id} class:drop-before={dropBefore === task.id} ondragover={event => dragOverRow(event, task.id)} ondrop={event => void dropOnRow(event, task.id)}>
             {#if editingId === task.id}
               <div class="goal-edit">
-                <input class="ui-input" aria-label={t(routine.cadence === 'monthly' ? 'routine.goalText' : 'routine.itemText')} maxlength={MAX_GOAL_LENGTH} bind:value={editDraft} />
+                <input class="ui-input" data-edit-field aria-label={t(routine.cadence === 'monthly' ? 'routine.goalText' : 'routine.itemText')} maxlength={MAX_GOAL_LENGTH} bind:value={editDraft} onkeydown={editKey} />
                 <button class="btn ghost" type="button" disabled={routine.saving || !editDraft.trim()} onclick={() => void saveEdit()}>{t(routine.cadence === 'monthly' ? 'routine.saveGoal' : 'routine.saveItem')}</button>
                 <button class="btn ghost" type="button" onclick={() => void cancelEdit()}>{t('routine.cancel')}</button>
               </div>
@@ -236,13 +262,13 @@
                   <span class="drag-handle" data-drag-handle={task.id} draggable="true" aria-hidden="true" ondragstart={event => startDrag(event, task.id)} ondragend={endDrag}>⠿</span>
                   <label>
                     <input type="checkbox" checked={completed.has(task.id)} onchange={event => void routine.toggle(task.id, event.currentTarget.checked)} />
-                    <span class="task-copy"><strong>{task.title}</strong><span>{task.detail}</span></span>
+                    <span class="task-copy"><strong>{task.title}</strong><span>{task.detail}</span>{#if completed.has(task.id)}<span class="done-mark">{t('routine.completed')}</span>{/if}</span>
                   </label>
                 </div>
                 <div class="row-actions">
                   <button class="btn ghost xs" type="button" data-move-up={task.id} aria-label={t('routine.moveUp', { goal: task.title })} disabled={routine.tasks[0]?.id === task.id} onclick={() => void moveGoal(task.id, -1)}>{t('routine.up')}</button>
                   <button class="btn ghost xs" type="button" data-move-down={task.id} aria-label={t('routine.moveDown', { goal: task.title })} disabled={routine.tasks.at(-1)?.id === task.id} onclick={() => void moveGoal(task.id, 1)}>{t('routine.down')}</button>
-                  <button class="btn ghost xs" type="button" data-edit-goal={task.id} aria-label={t('routine.edit', { goal: task.title })} onclick={() => startEdit(task)}>{t('routine.editShort')}</button>
+                  <button class="btn ghost xs" type="button" data-edit-goal={task.id} aria-label={t('routine.edit', { goal: task.title })} onclick={() => void startEdit(task)}>{t('routine.editShort')}</button>
                   {#if routine.cadence === 'monthly'}
                     <button class="btn ghost xs" type="button" data-remove-goal={task.id} aria-label={t('routine.remove', { goal: task.title })} disabled={routine.saving} onclick={() => void removeGoal(task.id)}>{t('routine.removeShort')}</button>
                   {:else}
@@ -275,10 +301,10 @@
         <div class="ui-field">
           <label for="routine-task">{t('routine.addTaskLabel')}</label>
           <div class="goal-entry">
-            <input id="routine-task" class="ui-input" maxlength={MAX_GOAL_LENGTH} bind:value={taskDraft} placeholder={t('routine.taskExample')} disabled={routine.taskLimitReached} onkeydown={event => { if (event.key === 'Enter' && taskDraft.trim()) void addTask(); }} />
+            <input id="routine-task" class="ui-input" maxlength={MAX_GOAL_LENGTH} bind:value={taskDraft} placeholder={t('routine.taskExample')} disabled={routine.taskLimitReached} onkeydown={event => { if (event.key === 'Enter' && !event.isComposing && taskDraft.trim() && !routine.saving) void addTask(); }} />
             <button class="btn ghost" type="button" disabled={!taskDraft.trim() || routine.taskLimitReached || routine.saving} onclick={() => void addTask()}>{t('routine.addTask')}</button>
           </div>
-          <span class="note">{routine.taskLimitReached ? t('routine.taskLimit', { max: MAX_TASKS }) : t('routine.taskHelp')}</span>
+          <span class="note" id={routine.taskLimitReached ? 'routine-limit' : undefined} tabindex="-1">{routine.taskLimitReached ? t('routine.taskLimit', { max: MAX_TASKS }) : t('routine.taskHelp')}</span>
         </div>
       </div>
     {/if}
@@ -361,7 +387,7 @@
   .task-copy strong { font-weight: 600; }
   .task-copy span { color: var(--muted); font-size: var(--text-control); }
   li.done .task-copy strong { text-decoration: line-through; }
-  li.done .task-copy::after { content: 'Completed'; color: var(--good); font: var(--text-caption)/var(--leading-control) var(--font-ui); text-transform: uppercase; letter-spacing: 0.04em; }
+  .task-copy .done-mark { color: var(--good); font: var(--text-caption)/var(--leading-control) var(--font-ui); text-transform: uppercase; letter-spacing: 0.04em; }
   .save-error { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
   .save-status, .empty-goal { margin: 0; }
   .routine-clocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); }

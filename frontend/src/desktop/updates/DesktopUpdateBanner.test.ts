@@ -192,3 +192,68 @@ describe('download progress', () => {
     expect(banner.textContent).not.toContain('Nothing downloads');
   });
 });
+
+describe('keyboard focus and announcements', () => {
+  const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+  it('keeps focus on Install while it runs and through to Restart', async () => {
+    let finish!: () => void;
+    mount(() => new Promise<void>((resolve) => { finish = resolve; }));
+    const install = await screen.findByRole('button', { name: 'Install update' });
+    install.focus();
+    await fireEvent.click(install);
+    await waitFor(() => expect(install.textContent).toContain('Installing'));
+    expect(install.hasAttribute('disabled')).toBe(false);
+    expect(install.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(install);
+    finish();
+    await waitFor(() => expect(install.textContent).toContain('Restart'));
+    expect(document.activeElement).toBe(install);
+  });
+
+  it('leaves the download meter out of the live region, so its ticks are not read out', async () => {
+    mount(() => new Promise<void>(() => {}));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Install update' }));
+    progress?.({ downloaded: 10, total: 100 } as UpdateProgress);
+    const meter = await screen.findByTestId('update-progress');
+    expect(meter.closest('[role="status"]')).toBeNull();
+    expect(screen.getByRole('status').textContent).toContain('Installing update');
+  });
+
+  it('ignores a held Enter, and a press that lands just after the label changed', async () => {
+    let finish!: () => void;
+    const { services } = mount(() => new Promise<void>((resolve) => { finish = resolve; }));
+    const button = await screen.findByRole('button', { name: 'Install update' });
+    const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+    button.dispatchEvent(held);
+    expect(held.defaultPrevented).toBe(true);
+
+    button.focus();
+    await fireEvent.click(button);
+    finish();
+    await waitFor(() => expect(button.textContent).toContain('Restart'));
+    await fireEvent.click(button);
+    expect(services.restartApp).not.toHaveBeenCalled();
+    // A pointer click (it carries a click count) is aimed at the new label and runs.
+    await fireEvent.click(button, { detail: 1 });
+    expect(services.restartApp).toHaveBeenCalledTimes(1);
+    services.restartApp.mockClear();
+    const now = performance.now();
+    vi.spyOn(performance, 'now').mockReturnValue(now + 400);
+    await fireEvent.click(button);
+    expect(services.restartApp).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands focus to the view when it is dismissed', async () => {
+    const main = document.createElement('main');
+    main.className = 'workspace';
+    document.body.append(main);
+    mount(async () => {});
+    const dismiss = await screen.findByRole('button', { name: 'Dismiss update notice' });
+    dismiss.focus();
+    await fireEvent.click(dismiss);
+    await frame();
+    expect(document.activeElement).toBe(main);
+    main.remove();
+  });
+});

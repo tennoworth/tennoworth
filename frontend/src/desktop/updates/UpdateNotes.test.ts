@@ -26,6 +26,20 @@ describe('installed update notes', () => {
     expect(api.acknowledgeUpdateNotes).toHaveBeenCalledWith('0.7.103');
     expect(document.querySelector('dialog')?.open).toBe(false);
   });
+  it('marks the release text as English, and sends focus to the view when the notes opened by themselves', async () => {
+    const main = document.createElement('main');
+    main.className = 'workspace';
+    document.body.append(main);
+    render(UpdateNotes, { services: services(), ready: true });
+    await waitFor(() => expect(document.querySelector('dialog')?.open).toBe(true));
+    const change = document.querySelector('.change')!;
+    expect(change.closest('[lang]')?.getAttribute('lang')).toBe('en');
+    expect(screen.getByRole('button', { name: 'Got it' }).closest('[lang]')).toBeNull();
+    (document.activeElement as HTMLElement | null)?.blur();
+    await fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    await waitFor(() => expect(document.activeElement).toBe(main));
+    main.remove();
+  });
   it('tells the prompts when automatic notes are waiting, absent or dismissed', async () => {
     const onautomatic = vi.fn();
     render(UpdateNotes, { services: services(), ready: true, onautomatic });

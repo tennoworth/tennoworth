@@ -284,7 +284,8 @@ and complete-set choice live in an in-place disclosure. Allowance uncertainty,
 scan/retry actions and failures remain visible outside that disclosure. A titled
 batch panel groups totals with live-price and review actions, followed by the
 fixed analytical table. All quantity, per-trade, price-source and buyer-comparison
-details stay available. A row plans its whole listing: it starts from the copies
+details stay available; Compare buyers opens its comparison in a row under
+the item it is about. A row plans its whole listing: it starts from the copies
 the item's live order holds, says so under the name, and its lot covers them.
 The batch and its review word trades in one line, "N new trades · M for copies
 already listed · K left today", and the batch adds a muted count of live
@@ -347,7 +348,7 @@ narrow and enlarged layouts. This is a measured layout value, not a fixed spacer
 | Fields | Persistent accessible labels, units and constraints nearby, actionable validation; placeholders are not labels. Checkboxes and radios use the shared square box in `app.css` (checked is the ink inversion); components may size it, not recolour it. Text-entry focus draws over the field's own border so it reads as one frame. Number fields hide spinner arrows; arrow keys still step. Dropdowns are `Select.svelte`, never a native `<select>`: the platform draws a native select's field and list (a white GTK box and menu on Linux) and neither takes the theme. Its field is the text input's box with a trailing ▾; its list is a menu (`--panel-2`, ink outline, offset shadow) in the top layer, opening below the field or above it when that has more room, and scrolling within the window. The chosen option is the ink inversion and the option under the keyboard or pointer carries the row cursor's square. It keeps a native select's keys (arrows, Home/End, Page Up/Down, typing to jump, Enter, Space, Tab and Escape) and its name and value for assistive technology. Name it with `labelledby` or `label`, not a wrapping `<label>`, which would read the chosen option into the name. Option labels do not repeat the field label |
 | Mode selectors | Explicit selected state and accessible semantics; descriptions remain readable when the group wraps. Single-choice groups use `.ui-segmented` (joined, faded inner rules, wraps rather than scrolls); the selected option is always the ink inversion, whether it is marked with `aria-pressed`, `aria-checked` or `aria-selected`. Mode cards that carry descriptions keep the card shape but use the same selected fill, with a title that outranks the description |
 | Prompt banners | `PromptBanner.svelte` offers something optional that is safe to ignore, such as an opt-in or a support link. It uses the neutral panel with no toned edge, because an invitation is not a warning, and says that ignoring it changes nothing. Its title names the benefit, the body states what happens, and the actions are the accept action, an optional link to the full control, and Not now. A launch shows at most one prompt, never while that launch's automatic “What’s new” is pending or open, and asks are at least a week apart across prompts. Each prompt sets its own delay, launch minimum, gap and ask limit, and may wait for an update launch for its first ask (`frontend/src/desktop/prompts/policies.ts`, highest priority first); showing it counts as an ask, so ignoring it equals Not now, and accepting retires it. Prompts stay out of first run and active trading, and step aside on the view that already holds the full control. Select Prompt banner in the living styleguide's Data state control |
-| Status and notices | Explain what happened, its consequence, and any next action; never rely on color or a transient toast alone for critical information. A 3px left edge is reserved for meaning (toned notices, toned toasts, action-needed notes, Baro's visit window): dashed `--warn` for a caution, solid `--good` or `--bad` for a gain or a failure, solid ink for an action or the visit window. A toast with nothing gained or broken (no watch hit) is info and has no edge; never nest one edged surface in another. Stale market data is a caution: a dashed `--warn` chip in the header and a warn-toned notice, not a red dot; a stale inventory dot is a hollow dashed amber square, and a refresh that failed takes the filled red dot. The pending-batch banner's edge follows its phase: ink while a batch waits to resume, dashed amber only while some listings' outcome is unknown, red when resuming or saving failed |
+| Status and notices | Explain what happened, its consequence, and any next action; never rely on color or a transient toast alone for critical information. A live region is in the page before its first message, so that message is read out; a confirmation toast is polite and fades, an error toast is an alert and stays until dismissed or until the same action succeeds, one at a time (a new error replaces it; a batch such as Fix all reports its failures in one). A price check on an edit fades like a confirmation and brings back the error it covered. When a focused error goes, focus returns to the control it was about (the row's Fix, ✎ or Remove), or to the view if that is gone; it never moves to a toast that fades. A 3px left edge is reserved for meaning (toned notices, toned toasts, action-needed notes, Baro's visit window): dashed `--warn` for a caution, solid `--good` or `--bad` for a gain or a failure, solid ink for an action or the visit window. A toast with nothing gained or broken (no watch hit) is info and has no edge; never nest one edged surface in another. Stale market data is a caution: a dashed `--warn` chip in the header and a warn-toned notice, not a red dot; a stale inventory dot is a hollow dashed amber square, and a refresh that failed takes the filled red dot. The pending-batch banner's edge follows its phase: ink while a batch waits to resume, dashed amber only while some listings' outcome is unknown, red when resuming or saving failed |
 | Tables | Preserve meaningful columns and item identity; align comparable numbers. Every table fits its pane through the shared fit steps (see Fitting tables), so the page and the table do not scroll sideways at any supported width. Overlay scrollbars hide that a table scrolls, so a scroll box holding a table that still overflows (enlarged text) fades its right edge while more columns sit beyond it, and drops the fade at the end or when the table fits; the sidebar's view list fades its bottom edge the same way on a short window. Prefer content-sized columns (no `fixed` layout) where numbers and buttons have a natural width, so the item and prose columns take the rest. An item picture and its name sit together in `.item-id`, so a long name wraps beside the picture, not under it. Pictures carry no per-image credit; their source is credited in the Item lists setting, where pictures are turned on, and in the site footer. The price a row is about (`td.price`) is ink at 600 with a quiet unit; volume and other context stay muted. A sortable header is a button inside its `th`, which carries `aria-sort`, and its column is wide enough for the label plus the sort arrow. Column explanations live in one Column guide dialog beside the Columns menu, not in per-header popovers. A table's action column sits beside the item, so Top Picks keeps List and hide in view while price and reason scroll. Select Sell table in the living styleguide's Data state control for the production pattern |
 | Sparklines | `Sparkline.svelte` draws recent medians in ink, a dotted `--faint` rule at the 90-day median, and an ink endpoint dot whose height against that rule shows the move; direction is never coloured. The baseline shares the line's scale, so its distance from the line is honest. Sell's Top picks always show a Trend column beside Low ask, whatever the table's Columns choice, because the 7-day shape helps decide between selling now and waiting. To fit, it hides first (rank 1), before Vol 48h (rank 2) |
 | Meters | `Meter.svelte` shows a share of a whole: a short label, the value in words ("9 of 14"), and an `--ink-bar` fill on one square `--panel-2` track. The words carry the value; a share with nothing to judge yet keeps an empty track and says why ("too recent"). Used for Ledger listing outcomes, Baro's ducats from spares, and the update download (bytes of the size and the current speed, then "Installing" on a full track once the installer runs). Select Meters in the living styleguide's Data state control |
@@ -416,7 +417,10 @@ Focus is never dropped to the page. Shared behaviours in
   last, such as a paused list after a failed refresh.
 - An action that removes the control it was pressed on moves focus to its
   replacement (Hide → Undo, Edit → the price field, Remove → the next row's
-  Remove) or to the view, never nowhere (`focusLater`, `focusView`).
+  Remove) or to the view, never nowhere (`focusLater`, `focusView`). Dismissing
+  a banner, prompt or notice is the same: `focusLater()` with no target sends
+  focus that fell to the page to the view, and `ifDropped` lets work that
+  finishes later move focus only if the player has not moved it.
 - A row of choice buttons is one Tab stop (`use:roving`): arrows and
   Home/End move focus without pressing, Enter or Space chooses. Radios that
   change something outside the app, such as the warframe.market status, move
@@ -426,6 +430,8 @@ Focus is never dropped to the page. Shared behaviours in
   watch, Delete an order, Sign out, Delete recent reports. The question is an
   untoned `.ui-notice` (an ink edge); only its destructive button is `bad`.
   Escape in an edited listing review asks before discarding the edits.
+- A text field that edits in place saves on Enter and cancels on Escape, and
+  an add field adds on Enter and keeps focus for the next entry.
 - A text suggestion list is a combobox: the field keeps focus, arrows move
   `aria-activedescendant`, Enter picks, Escape closes the list.
 - A date grid is one Tab stop moved with the arrows (Calendar).
@@ -529,7 +535,8 @@ border as `.ui-field` does. Its reason, with what would pass ("10p or more
 passes"), is the field's tooltip and its `aria-describedby`; a scan rank past
 the item's top rank, which has no field, turns the rank text `--bad` with its
 reason as the tooltip. The footer repeats the first one with the item
-name in `--bad` beside the disabled Send. A batch keeps the rows the Advice
+name in `--bad` beside the disabled Send. The review opens with focus on its
+title, where no single key changes the batch; Tab moves into it. A batch keeps the rows the Advice
 column says to wait on, whether the calendar or the price decided it, but
 starts them unticked with a muted "Advice: wait" line under the name, so the player overrules the advice deliberately; a row
 listed on its own starts ticked. The live column's ▲ compares the
@@ -718,7 +725,8 @@ looks the same.
 
 After a panic, `CrashNotice.svelte` offers Review report once. It uses the
 `general-banner` pattern without a toned edge, says nothing has been sent, and
-opens the normal Send feedback preview. It waits until startup has looked for
+opens the normal Send feedback preview with focus on Report a bug, since the
+player asked to review a crash report. It waits until startup has looked for
 the saved scan and stays out of trading and listing review. It may appear on
 first run, unlike other prompts, because the first scan can be what crashed, and
 it doesn't count against their limits; no other prompt appears in that launch.
@@ -1213,7 +1221,7 @@ persists (`layout`).
   (`--rail-fg` on the tab rail), drawn inside a row, which sits in a scrolling
   list, and outside a tab or action: at least 6.4:1 in light and 8:1 in dark
   against what it is drawn on. In forced colours the outline and square take
-  the system Highlight. The rule lives once, in `app.css`. Tabs sit far enough apart that a cursor beside the selected tab never touches its fill, and a selected tab reserves its bold width so selecting one moves none of the others. Opening a section, by tab, LB/RB or Page Up/Down, moves the cursor into it: its default control, else its first control, else its heading until a control arrives; the cursor never stays on a tab, which the pad cannot reach. Focus moves by
+  the system Highlight. The rule lives once, in `app.css`. Tabs sit far enough apart that a cursor beside the selected tab never touches its fill, and a selected tab reserves its bold width so selecting one moves none of the others. Opening a section, by tab, LB/RB or Page Up/Down, moves the cursor into it: its default control, else its first control, else its heading until a control arrives; the cursor never stays on a tab, which the pad cannot reach. A pick that cannot be listed yet stays readable and reachable, its verb dotted; A on it moves the cursor to the notice's action, which names what will happen, and X runs that action directly. Focus moves by
   direction to the nearest control (`spatial.ts`), and within an open dialog
   only. A, B, X and Y always mean select, back, the section's own action and
   scan; a legend along the foot names them for the section on screen.

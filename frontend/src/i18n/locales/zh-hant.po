@@ -7694,6 +7694,12 @@ msgctxt "orders.fixFailed"
 msgid "Couldn't fix {item}: {error}"
 msgstr "無法修正 {item}：{error}"
 
+#. Toast after Fix all. {total} is at least 2; {items} is a comma-separated list of item names.
+#, fuzzy
+msgctxt "orders.fixAllFailed"
+msgid "Couldn't fix {count} of {total} listings: {items}. They stay in the Fix column."
+msgstr "{total} 個掛單中有 {count} 個未能修正：{items}。它們仍在修正欄中。"
+
 #. Scan error.
 #, fuzzy
 msgctxt "inventory.notFound"
@@ -12909,6 +12915,13 @@ msgstr "Baro 抵達"
 msgctxt "routine.progress"
 msgid "{done} of {total} complete"
 msgstr "已完成 {done}／{total}"
+
+#. Mark under a ticked checklist item. Shown in capitals.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "routine.completed"
+msgid "Completed"
+msgstr "已完成"
 
 #. Checklist period.
 #. Max 9 characters.

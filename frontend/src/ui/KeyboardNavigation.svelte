@@ -152,7 +152,7 @@
 </script>
 
 <div class="keyboard-tools" class:compact>
-  <button type="button" class="btn ghost xs" onclick={() => open('help')}>Keyboard shortcuts{#if keyboard.enabled} <kbd>{keyboard.help}</kbd>{/if}</button>
+  <button type="button" class="btn ghost xs" onclick={() => open('help')}>{t('keys.title')}{#if keyboard.enabled} <kbd>{keyboard.help}</kbd>{/if}</button>
 </div>
 <dialog bind:this={dialog} class="cryptobox keyboard-dialog" aria-labelledby="keyboard-title" onclose={restoreFocus} oncancel={(event) => { event.preventDefault(); close(); }} onkeydown={dialogKey}>
   <DialogHeader titleId="keyboard-title" title={t(mode === 'help' ? 'keys.title' : 'keys.goToView')} onclose={close} />
@@ -203,7 +203,9 @@
   .keyboard-body p { margin: 0; }
   .shortcut-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); padding-block: var(--s1); border-bottom: 1px var(--rule) var(--hairline); }
   .shortcut-row > :first-child { flex: 1 1 12rem; }
-  .enable-shortcuts { display: flex; flex-direction: row; align-items: center; gap: var(--s2); }
+  /* A setting, not a field caption: the dialog's uppercase label rule does not apply. */
+  dialog.keyboard-dialog .enable-shortcuts { display: flex; flex-direction: row; align-items: center; gap: var(--s2); font: var(--text-control)/var(--leading-control) var(--font-body); letter-spacing: normal; text-transform: none; color: var(--fg); }
+  .keyboard-body > .btn { align-self: flex-start; }
   .destinations { max-height: 45dvh; overflow-y: auto; }
   .destination { display: block; width: 100%; min-height: var(--ctl-lg); text-align: start; padding: var(--s2); background: var(--panel); color: var(--fg); border: 0; border-bottom: 1px var(--rule) var(--hairline); font: inherit; cursor: pointer; }
   .destination[aria-selected="true"] { background: var(--ink-bar); color: var(--on-ink); }

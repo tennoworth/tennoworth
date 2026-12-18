@@ -315,6 +315,8 @@ it.each(['manual', 'destroy'])('cancels a ledger toast timer on %s dismissal', a
 });
 
 // Loading is not empty, and a failed load offers Try again beside it.
+// The panel's toast stack keeps its live regions in the page, empty until a toast arrives.
+const notice = (role: 'status' | 'alert') => screen.queryAllByRole(role).filter((el) => !el.closest('.toast-stack'));
 it('holds its place while loading, and retries a failed load from the notice', async () => {
   let answer!: (value: typeof trades) => void;
   let loads = 0;
@@ -329,14 +331,14 @@ it('holds its place while loading, and retries a failed load from the notice', a
   }), undefined);
   const view = render(LedgerPanel, { props: {} });
   await waitFor(() => expect(loads).toBe(1));
-  expect(screen.getByRole('status').textContent).toContain('Loading your trades');
+  expect(notice('status').map((el) => el.textContent).join()).toContain('Loading your trades');
   expect(screen.queryByText(/No trades recorded yet/)).toBeNull();
   expect(screen.queryByText(/confirmed trade/)).toBeNull();
   answer([]);
   await screen.findByText(/No trades recorded yet/);
   view.unmount();
   render(LedgerPanel, { props: {} });
-  expect((await screen.findByRole('alert')).textContent).toContain('Ledger offline');
+  await waitFor(() => expect(notice('alert').map((el) => el.textContent).join()).toContain('Ledger offline'));
   expect(screen.queryByText(/confirmed trade/)).toBeNull();
   await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await screen.findByText('Primed Flow', { selector: 'td' });
