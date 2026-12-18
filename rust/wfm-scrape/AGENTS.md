@@ -126,7 +126,10 @@ one cannot green them.
 
 `art` (`src/art.rs`) keeps the item pictures the site and the desktop show. It
 reads `market.json` and `item-art-sources.json` (which a live `build` saves
-beside the CSV from the warframestat list it already fetched), asks the
+beside the CSV from the warframestat list it already fetched) and describes
+every catalogue slug, not only the priced `items`: `items` changes with each
+sweep's volume, and a picture keyed on it went unlisted on an item's quiet
+day. It asks the
 Warframe wiki for 64px thumbnails (the lists) and the original uploads (the
 picture viewer), stores them content-named under `<publish>/item-art/`, and
 writes `<publish>/item-art.json`: `items` (slug → 64px path, which shipped
@@ -155,7 +158,14 @@ guesses the wiki's file names where warframestat records none (`<Name>.png`,
 `<Name>Mod.png` for mods) and pictures a part or set by the item its name
 starts with, dropping only the words in `COMPONENT_WORDS`. A guess never beats
 a file reached through a recorded one, so the parts pass runs before the name
-guess and prefers a recorded base; a wrong guess is a remembered 404. It runs from
+guess and prefers a recorded base. An item warframestat does not list yet is
+guessed from the name and category `path_to_info` carries for its WFM
+`gameRef`, and a new prime set by its `set_to_parts` name. Each slug gets an
+ordered list of candidates (`candidates`); `resolve` takes the first the
+state does not remember as a 404, so a wrong guess costs one request and the
+item moves to its next candidate on the following run, while a file already
+found keeps its place. A name with `&` or `'` tries the bare spelling, then
+the one that keeps them, which is the wiki's usual form. It runs from
 its own daily `tennoworth-art.timer`, never the sweep. The timer fires within
 a random hour, so a run is skipped only when the last one was under 20 hours
 ago; and when a sweep holds the output directory, `art` waits up to 30 minutes
