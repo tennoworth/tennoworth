@@ -1256,3 +1256,64 @@ test('Sell filters popover closes on Escape and returns focus to its trigger', a
   await expect(panel).toBeHidden();
   await expect(summary).toBeFocused();
 });
+
+// A control measured against what it sits on: its text on its own fill, its
+// fill against its parent's, and its focus outline against what is behind
+// the outline (its own fill when drawn inside, the parent's when outside).
+async function onRail(control: Locator) {
+  return control.evaluate((element) => {
+    const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+    const rgb = (value: string) => { canvas.clearRect(0, 0, 1, 1); canvas.fillStyle = value; canvas.fillRect(0, 0, 1, 1); return [...canvas.getImageData(0, 0, 1, 1).data]; };
+    const luminance = ([r, g, b]: number[]) => [r, g, b].map(v => v / 255)
+      .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+      .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+    const ratio = (a: number[], b: number[]) => { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+    const fillOf = (node: Element | null) => {
+      for (; node; node = node.parentElement) { const colour = rgb(getComputedStyle(node).backgroundColor); if (colour[3] > 128) return colour; }
+      return [255, 255, 255, 255];
+    };
+    const style = getComputedStyle(element);
+    const fill = fillOf(element), rail = fillOf(element.parentElement);
+    const behind = parseFloat(style.outlineOffset) < 0 ? fill : rail;
+    return {
+      text: ratio(rgb(style.color), fill),
+      fill: fill.join(),
+      fillVsRail: ratio(fill, rail),
+      outline: style.outlineStyle === 'none' || parseFloat(style.outlineWidth) === 0 ? 1 : ratio(rgb(style.outlineColor), behind),
+    };
+  });
+}
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`${scheme} controls on title rails stay readable on hover and focus`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/?preview-desktop&gaming&sample=session');
+    const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+
+    // An unselected tab under the pointer takes the rail's own tint.
+    await tab('Rewards').hover();
+    let state = await onRail(tab('Rewards'));
+    expect(state.text).toBeGreaterThanOrEqual(4.5);
+    expect(state.fillVsRail).toBeGreaterThan(1.2);
+    await page.setViewportSize({ width: 1360, height: 880 });
+    await page.goto('/?preview-desktop&sample=large');
+    await previewShell(page);
+    await page.getByRole('button', { name: 'List on WFM', exact: true }).click();
+    const close = page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).first();
+    await close.hover();
+    state = await onRail(close);
+    expect(state.text).toBeGreaterThanOrEqual(4.5);
+    expect(state.fillVsRail).toBeGreaterThan(1.2);
+    await page.keyboard.press('Escape');
+
+    await page.locator('.sidebar').getByRole('button', { name: 'Calendar', exact: true }).click();
+    await page.locator('main').getByRole('button', { name: 'Month', exact: true }).click();
+    const previous = page.locator('main .mhead button').first();
+    await previous.focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(previous).toBeFocused();
+    expect((await onRail(previous)).outline).toBeGreaterThanOrEqual(3);
+  });
+}

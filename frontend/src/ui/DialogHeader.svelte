@@ -50,7 +50,4 @@
     border-radius: var(--radius-ctl);
     cursor: pointer;
   }
-  .x:hover {
-    color: var(--fg);
-  }
 </style>
