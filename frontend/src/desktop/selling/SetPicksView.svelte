@@ -69,7 +69,7 @@ import { setAdvice } from './advice';
             <thead data-shell><tr data-shell><th data-shell class="l set-name">{t('sets.col.set')}</th><th data-shell class="l verb">{t('sets.col.do')}</th><th data-shell>{t('sets.col.value')}</th><th data-shell>{t('sets.col.volume')}</th><th data-shell class="l reco-detail">{t('sets.col.detail')}</th></tr></thead>
             <tbody data-shell>
           {#each setRecos as r, i (r.set_slug)}
-            {@const av = setAdvice(adviceMap.get(r.set_slug))}
+            {@const av = setAdvice(adviceMap.get(r.set_slug), inventory.market?.items?.[r.set_slug])}
             {@const judged = r.kind === 'near-complete' || sellsSets(r)}
             <tr data-shell>
               <td data-shell class="l set-name">

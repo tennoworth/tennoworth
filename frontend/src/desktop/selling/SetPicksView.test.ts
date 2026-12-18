@@ -4,7 +4,10 @@ import { createRawSnippet } from 'svelte';
 import { DESKTOP_CONTEXT } from '../../contracts/services';
 import type { InventoryController } from '../inventory/controller.svelte';
 import type { DomainResult } from './domain-result.svelte';
-import type { SetReco } from '../../contracts/generated/domain';
+import type { ScoredInventoryFact, SetReco, Verdict } from '../../contracts/generated/domain';
+import type { Market, OwnedRecord } from '../../contracts/data';
+import { computeResults } from '../../domain/filter-engine';
+import timing from '../../../../tests/fixtures/sell-priority/timing.json';
 import SetPicksView from './SetPicksView.svelte';
 afterEach(cleanup);
 
@@ -48,4 +51,46 @@ it('says a set without a price has nothing to compare, not that its parts win', 
   expect(unpriced.textContent).not.toContain('parts sell better');
   expect(unpriced.textContent).not.toContain("doesn't beat its parts");
   expect(unpriced.textContent).toContain('No set price to compare');
+});
+
+// A set reads the same in Set picks as on its Sell row. The Sell row is
+// scored natively; its price position here is the one the shared timing
+// fixture says the scorer gives for that market entry.
+it('gives a set the answer its Sell row gives, for a dip, a peak and a calendar override', () => {
+  const at = (name: string) => {
+    const c = timing.cases.find(x => x.name === name)!;
+    return { entry: { avg: c.price, median_now: c.price, low_sell: c.low_sell, top_buy: c.top_buy, vol: c.vol, vol_28d: c.vol_28d, donch_top_90d: c.top, donch_bot_90d: c.bot, buys: 1, sells: 1, ratio: 1 }, timing: c.expected as ScoredInventoryFact['timing'] };
+  };
+  const vaulted: Verdict = { advice: 'hold', cause: { kind: 'post_vault', days: 21 }, reasons: ['vaulted 21 d ago - the post-vault ramp typically runs for months'] };
+  const sellRow = (case_: ReturnType<typeof at>, verdict?: Verdict) => {
+    const owned = new Map<string, OwnedRecord>([['x_set|', { slug: 'x_set', name: 'X Prime Set', type: 'Set', count: 1, kept_lvl: null, leveled: 0, subtype: null }]]);
+    const fact: ScoredInventoryFact = { key: 'x_set|', sellable: 1, clearing_price: 10, sell_score: 20, patience: false, ducats: null, plat_per_100d: null, potential_plat: 20, raw_value: 20,
+      medians_7d: [], median_90d: null, delta_90d_pct: null, timing: case_.timing, demand: { usage: null, inherited: false, liquidity: 'sells-today', band: null } };
+    const filters = { minPrice: 0, minOwned: 1, typeFilter: 'all', hideAtLvl: 11, activeTags: new Set<string>(), vaultOnly: false, ducatsOnly: false, minVol: 0, minMedian: 0, typesAny: [], sparesOnly: false, adviceOnly: false };
+    const market = { items: { x_set: case_.entry } } as unknown as Market;
+    return computeResults(owned, market, filters as never, new Map([['x_set|', fact]]), new Map(verdict ? [['x_set', verdict]] : []))[0]!.row_advice;
+  };
+  const setPicksTag = (case_: ReturnType<typeof at>, verdict?: Verdict) => {
+    const reco = { kind: 'complete-with-extras', set_slug: 'x_set', set_name: 'X Prime', parts: [{ slug: 'x_a', name: 'A', count: 1, required: 1, low_sell: 5 }],
+      sets: 1, spares: [], net_plat: 10, set_wins: true } as unknown as SetReco;
+    const view = render(SetPicksView, {
+      props: { inventory: { market: { items: { x_set: case_.entry }, set_to_parts: {} }, resolved: { owned: new Map() } } as unknown as InventoryController, setSurfaceAge: null, keepSection: createRawSnippet(() => ({ render: () => '<div></div>' })), guidanceUnavailable: false,
+        setResult: { phase: 'done', error: null, value: [reco] } as unknown as DomainResult<SetReco[]>, setRecos: [reco], adviceMap: new Map(verdict ? [['x_set', verdict]] : []), onretry: () => {} },
+      context: new Map([[DESKTOP_CONTEXT, { buildPlan: vi.fn(() => new Promise(() => {})) }]]),
+    });
+    const tag = view.container.querySelector('.tag.advice')?.firstChild?.textContent ?? null;
+    view.unmount();
+    return tag;
+  };
+  const word = { sell_now: 'Sell now', wait: 'Wait' } as const;
+  const dip = at('quiet dip');
+  const peak = at('peak on heavy volume stays a peak');
+  expect(dip.timing).toBe('hold');
+  expect(peak.timing).toBe('peak');
+  const cases: [ReturnType<typeof at>, Verdict | undefined, string][] = [[dip, undefined, 'Wait'], [peak, undefined, 'Sell now'], [peak, vaulted, 'Wait']];
+  for (const [case_, verdict, expected] of cases) {
+    const sell = sellRow(case_, verdict);
+    expect(sell?.act ? word[sell.act] : null).toBe(expected);
+    expect(setPicksTag(case_, verdict)).toBe(expected);
+  }
 });

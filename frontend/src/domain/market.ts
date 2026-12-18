@@ -1,4 +1,5 @@
 import type { Market, MarketItemEntry } from '../contracts/data';
+import type { ScoringMarketEntry } from '../contracts/generated/domain';
 import type { MarketTierAnswer, MarketTierQuery } from '../contracts/generated/web';
 import { call } from './native';
 
@@ -13,6 +14,18 @@ export function lookup(market: Market | null | undefined, slug: string): MarketI
  *  The settled tier rules live in one place there, never as a TS copy. */
 export function resolveMarketTiers(queries: MarketTierQuery[]): MarketTierAnswer[] {
   return queries.length === 0 ? [] : call({ op: 'market_tiers', input: { queries } });
+}
+
+/** The fields of a snapshot entry the native scorer reads, as it reads them. */
+export function scoringEntry(m: MarketItemEntry): ScoringMarketEntry {
+  return {
+    vol: m.vol ?? null, low_sell: m.low_sell ?? null, avg: m.avg ?? null,
+    median_now: m.median_now ?? null, median_90d: m.median_90d ?? null, thin_median: m.thin_median ?? null,
+    low5_avg: m.low5_avg ?? null, ducats: m.ducats ?? null,
+    donch_top_90d: m.donch_top_90d ?? null, donch_bot_90d: m.donch_bot_90d ?? null,
+    vol_28d: m.vol_28d ?? null,
+    top_buy: m.top_buy ?? null, medians_7d: Array.isArray(m.medians_7d) ? m.medians_7d : [],
+  };
 }
 
 /** The allocation a row draws its copies from: its item's, or for ranked

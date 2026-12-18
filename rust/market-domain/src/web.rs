@@ -106,16 +106,16 @@ pub struct SellResultsQuery {
     pub deltas: Vec<f64>,
 }
 
-/// One answer for a row outside the Sell table. Set picks and Trade Session
-/// have the calendar's verdict for a set; a set built from parts is not a
-/// scored row and sends `neutral`, while Trade Session sends the timing of a
-/// set Sell scored as its own row, so its hold matches Sell's.
+/// A set's answer outside the Sell table: Set picks and Trade Session send the
+/// calendar's verdict and the set's snapshot market entry, which is what the
+/// set's Sell row is answered from.
 #[cfg(feature = "desktop-views")]
 #[derive(Debug, Clone, Deserialize, TS)]
-pub struct RowAdviceQuery {
-    /// `null` where the calendar has nothing on the row.
+pub struct SetAdviceQuery {
+    /// `null` where the calendar has nothing on the set.
     pub verdict: Option<advisor::Verdict>,
-    pub timing: crate::scoring::Timing,
+    /// `null` where the snapshot has no price for the set.
+    pub market: Option<crate::scoring::ScoringMarketEntry>,
 }
 
 /// Sell row sets held between calls. A filter change re-runs the table, the
@@ -286,12 +286,8 @@ web_operations! {
     SellResults: SellResultsQuery => Vec<sell_filter::SellResult> = |input: SellResultsQuery|
         sell_rows::with(input.rows, |set| sell_filter::sell_results(set, &input.filters, input.sort, &input.deltas)),
     #[cfg(feature = "desktop-views")]
-    RowAdvice: RowAdviceQuery => Option<sell_filter::RowAdvice> = |input: RowAdviceQuery| Ok::<_, String>(
-        sell_filter::row_advice(
-            input.verdict.as_ref().map(|v| &v.advice),
-            input.verdict.as_ref().map(|v| &v.cause),
-            &input.timing,
-        )
+    SetAdvice: SetAdviceQuery => Option<sell_filter::RowAdvice> = |input: SetAdviceQuery| Ok::<_, String>(
+        sell_filter::set_advice(input.verdict.as_ref(), input.market.as_ref())
     ),
     #[cfg(feature = "desktop-views")]
     SellTags: SellRowsQuery => Vec<sell_filter::AvailableTag> = |input: SellRowsQuery|
@@ -409,22 +405,37 @@ mod tests {
 
     #[cfg(feature = "desktop-views")]
     #[test]
-    fn set_picks_gets_the_sell_tables_answer_for_a_calendar_verdict() {
-        let answer = |advice: &str, cause: Value| {
-            call(json!({ "op": "row_advice", "input": {
-                "verdict": { "advice": advice, "cause": cause, "reasons": [] }, "timing": "neutral" } }))["result"]
+    fn set_picks_gets_the_sell_tables_answer_for_a_set() {
+        let answer = |advice: &str, cause: Value, market: Value| {
+            call(json!({ "op": "set_advice", "input": {
+                "verdict": { "advice": advice, "cause": cause, "reasons": [] }, "market": market } }))["result"]
                 .clone()
         };
         let reprint = json!({ "kind": "reprint", "until": "2026-09-01" });
         assert_eq!(
-            answer("hold", json!({ "kind": "post_vault", "days": 3 }))["act"],
+            answer(
+                "hold",
+                json!({ "kind": "post_vault", "days": 3 }),
+                Value::Null
+            )["act"],
             "wait"
         );
         assert_eq!(
-            answer("neutral", reprint),
+            answer("neutral", reprint, Value::Null),
             json!({ "act": null, "basis": "calendar", "overruled": false })
         );
-        assert_eq!(answer("neutral", json!({ "kind": "settled" })), Value::Null);
+        assert_eq!(
+            answer("neutral", json!({ "kind": "settled" }), Value::Null),
+            Value::Null
+        );
+        // The page sends the snapshot's entry as is; fields the price position
+        // does not read are ignored. A dip near the 90-day low says wait.
+        let dip = json!({ "vol": 20, "low_sell": 110, "median_now": 110, "donch_top_90d": 200,
+            "donch_bot_90d": 100, "name": "Akbolto Prime Set", "trend": "up" });
+        assert_eq!(
+            answer("neutral", json!({ "kind": "settled" }), dip),
+            json!({ "act": "wait", "basis": "price", "overruled": false })
+        );
     }
 
     #[cfg(feature = "desktop-views")]

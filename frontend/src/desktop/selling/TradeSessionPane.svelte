@@ -32,7 +32,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   import type { ScoredInventoryFact } from '../../contracts/generated/domain';
   import type { Verdict } from '../../contracts/generated/domain';
 
-  let { owned, market, advice, scanning, onscan, onreview, nativeFacts = new Map(), setFacts = new Map(), factsPhase = 'done', factsError = null, onretryFacts, availability, listingBlockReason = null, onrecheck, listingActionLabel, keep, pending, batchSaved = false, waitingSlugs = new Set(), active = true, sessionEpoch = 0 }: {
+  let { owned, market, advice, scanning, onscan, onreview, nativeFacts = new Map(), factsPhase = 'done', factsError = null, onretryFacts, availability, listingBlockReason = null, onrecheck, listingActionLabel, keep, pending, batchSaved = false, waitingSlugs = new Set(), active = true, sessionEpoch = 0 }: {
     keep?: Snippet;
     /** The interrupted-batch banner, shown here as on Sell. */
     pending?: Snippet;
@@ -46,8 +46,6 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     active?: boolean;
     owned: Map<string, OwnedRecord>; market: Market | null;
     nativeFacts?: Map<string, ScoredInventoryFact>;
-    /** Sell's scoring of its set rows, whose price position a set here shares. */
-    setFacts?: Map<string, ScoredInventoryFact>;
     /** Where the scoring behind `nativeFacts` stands: a batch planned from
      *  facts still loading, or from a failed scoring, would read as "nothing
      *  to sell" when the truth is "not calculated". */
@@ -127,7 +125,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
       key: slug, slug, name: `${market.set_to_parts?.[slug]?.name ?? slug} Set`,
       // The parts back a set's listing too, so the sets they make count it.
       owned: setReferences.find(set => set.slug === slug)?.owned ?? 0,
-      sellable: copiesFree(slug), ...listedOn(slug), leveled: 0, subtype: null, type: 'Set', hold: setAnswer(advice.get(slug), setFacts.get(`${slug}|`)?.timing)?.act === 'wait', waiting: waitingSlugs.has(slug),
+      sellable: copiesFree(slug), ...listedOn(slug), leveled: 0, subtype: null, type: 'Set', hold: setAnswer(advice.get(slug), market.items[slug])?.act === 'wait', waiting: waitingSlugs.has(slug),
       bulk: false, supported: true, components, market: { ...market.items[slug], ...livePrices[slug] } }));
     return [...parts, ...sets];
   });

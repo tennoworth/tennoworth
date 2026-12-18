@@ -244,7 +244,8 @@ under a warn notice; when a listing changes under an open review, the review
 plans the batch again, says so in one status line, keeps what was typed on
 unchanged rows, and sends nothing in that click. A set is offered only when it
 sells better than its parts, the answer Sell and Set picks give
-(`planners::sells_as_set`), with Sell's price position for its hold; its
+(`planners::sells_as_set`), and it is held on the Wait its Sell row gives
+(`sell_filter::set_advice`); its
 parts' copies go to the set first, and its row names the parts by their short
 names and what they ask together; a set left out names the parts that wait
 with it. A batch row lists at the market's clearing price, the price Sell and
@@ -806,8 +807,10 @@ of a column. Three marks on a header cell define its column, and
   `set`, vaulted, vaulting soon, relic, aug, slow seller and crowded. The
   filter chips for the price reasons read near high, dip and falling, in the
   colour of the verdict they lead to, and leave out a row whose calendar
-  answer differs. Set picks shows the same answer, from the calendar alone,
-  since a set to build has no price position yet.
+  answer differs. A set's answer comes from one native call,
+  `sell_filter::set_advice`, on the calendar's verdict and the set's own
+  price position, so its Sell row, Set picks and Trade Session cannot differ;
+  a set the snapshot does not price has the calendar's answer alone.
 - `data-key` washes the column the table is about, header included
   (`--col-key`, `--col-key-head`): Verdict on Rivens and Baro, Potential on
   Trade Session, Health on My orders, Margin on Bargains, the price being set in

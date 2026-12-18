@@ -212,15 +212,15 @@ it('offers a set only when Sell would sell it, and holds it when Sell says wait'
     medians_7d: [], median_90d: null, delta_90d_pct: null, timing: 'neutral', demand: { usage: null, inherited: false, liquidity: 'sells-today', band: null },
   });
   const entry = (low_sell: number) => ({ avg: low_sell, low_sell, top_buy: 0, vol: 30, buys: 1, sells: 1, ratio: 1 });
-  const mount = async (setAsk: number, setFacts: Map<string, ScoredInventoryFact>) => {
+  const mount = async (setAsk: number, channel: Record<string, number> = {}) => {
     services.evaluateTradeSession.mockClear();
     services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, copies: { a: copy(2), b: copy(3), x_set: copy(1) }, orders_read: true, listings: 0, bulk_slugs: [],
       set_recipes: { x_set: { a: 1, b: 2 } } });
     services.evaluateTradeSession.mockImplementation(async () => ({ ...plan('x'), rows: [] }));
     const market = { updated_at: '2026-10-02T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
-      items: { a: entry(10), b: entry(4), x_set: entry(setAsk) }, set_to_parts: { x_set: { name: 'X Prime', parts: [] } } } as unknown as Market;
+      items: { a: entry(10), b: entry(4), x_set: { ...entry(setAsk), ...channel } }, set_to_parts: { x_set: { name: 'X Prime', parts: [] } } } as unknown as Market;
     const record = (slug: string, count: number): OwnedRecord => ({ slug, name: slug, type: 'Prime', count, kept_lvl: null, leveled: 0, subtype: null });
-    const view = render(TradeSessionPane, { props: { owned: new Map([['a|', record('a', 4)], ['b|', record('b', 5)]]), market, setFacts,
+    const view = render(TradeSessionPane, { props: { owned: new Map([['a|', record('a', 4)], ['b|', record('b', 5)]]), market,
       nativeFacts: new Map([['a|', fact('a|', 4)], ['b|', fact('b|', 5)]]), advice: new Map(), scanning: false, onscan: async () => {}, onreview: vi.fn() } });
     await waitFor(() => expect(services.evaluateTradeSession.mock.calls.at(-1)?.[0].candidates.some((row: { slug: string }) => row.slug === 'a')).toBe(true));
     const set = services.evaluateTradeSession.mock.calls.at(-1)?.[0].candidates.find((row: { slug: string }) => row.slug === 'x_set');
@@ -228,9 +228,10 @@ it('offers a set only when Sell would sell it, and holds it when Sell says wait'
     return set;
   };
   // 20p against 18p of parts is under the 5p margin: Sell lists the parts.
-  expect(await mount(20, new Map())).toBeUndefined();
-  expect(await mount(30, new Map([['x_set|', { ...fact('x_set|', 1), timing: 'hold' }]]))).toMatchObject({ hold: true });
-  expect(await mount(30, new Map([['x_set|', fact('x_set|', 1)]]))).toMatchObject({ hold: false });
+  expect(await mount(20)).toBeUndefined();
+  // 30p near the bottom of a 28-100p channel is a dip: Sell's set row says wait.
+  expect(await mount(30, { median_now: 30, donch_top_90d: 100, donch_bot_90d: 28 })).toMatchObject({ hold: true });
+  expect(await mount(30, { median_now: 30, donch_top_90d: 40, donch_bot_90d: 10 })).toMatchObject({ hold: false });
 });
 
 it('keeps a typed budget within the batch cap and holds review while it does not fit', async () => {

@@ -296,6 +296,24 @@ pub fn timing(price: f64, m: &ScoringMarketEntry) -> Timing {
     }
 }
 
+/// Today's median as the scorer reads it: the 90-day median stands in on a
+/// snapshot without a current one.
+fn current_median(m: &ScoringMarketEntry) -> f64 {
+    let now = m.median_now.unwrap_or(0.0);
+    if now != 0.0 {
+        now
+    } else {
+        m.median_90d.unwrap_or(0.0)
+    }
+}
+
+/// An item's price position, from its market entry alone. A scored row and a
+/// set answered outside the Sell table both read it, so a set's Advice cannot
+/// differ between them.
+pub fn price_timing(m: &ScoringMarketEntry) -> Timing {
+    timing(current_median(m), m)
+}
+
 pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInventoryFact>, String> {
     if !request.reserve_copies.is_finite() || request.reserve_copies < 0.0 {
         return Err("Reserve must be a nonnegative number".into());
@@ -384,11 +402,7 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
             liquidity,
             band,
         };
-        let median_now = if priced.median_now != 0.0 {
-            priced.median_now
-        } else {
-            priced.median_90d
-        };
+        let median_now = current_median(m);
         let median_90d = (priced.median_90d > 0.0).then_some(priced.median_90d);
         let delta_90d_pct = median_90d
             .filter(|_| median_now != 0.0 && priced.vol >= sell_priority::LIQUID_VOL)
@@ -413,7 +427,7 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
             medians_7d: m.medians_7d.iter().copied().filter(|v| *v > 0.0).collect(),
             median_90d,
             delta_90d_pct,
-            timing: timing(median_now, m),
+            timing: price_timing(m),
             demand,
         });
     }
