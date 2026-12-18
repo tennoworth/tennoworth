@@ -3,7 +3,7 @@
 // call shape and the modes the pane offers.
 import type { MarketItemEntry } from '../contracts/data';
 import { call, jsNumber, native } from './native';
-import type { AllocatedSet, OrderQuantity, SessionBudget, SessionCopies } from '../contracts/generated/web';
+import type { AllocatedSet, OrderQuantity, PriceOff, SessionBudget, SessionCopies } from '../contracts/generated/web';
 
 export type SessionMode = 'fast' | 'per-trade' | 'clear' | 'max';
 export const SESSION_MODES: Array<{ id: SessionMode; name: string; description: string }> = [
@@ -38,6 +38,8 @@ export interface SessionCandidate {
   listed_hidden?: boolean;
   /** The verdict on that order; a flagged one is left to My orders. */
   verdict?: OrderQuantity | null;
+  /** Whether the item waits in an interrupted batch, so is not planned again. */
+  waiting?: boolean;
 }
 
 export interface SessionRow extends SessionCandidate {
@@ -48,6 +50,8 @@ export interface SessionRow extends SessionCandidate {
   trades: number;
   reason: string;
   bid: number | null;
+  /** The listing review's caution on a price more than the band under or over the 48h average. */
+  price_off?: PriceOff;
 }
 
 /** What the native Trade Session selection returns (market_domain::trade_session), with each row's market restored from its candidate. */

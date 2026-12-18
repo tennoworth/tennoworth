@@ -66,6 +66,12 @@ pub struct SessionCandidate {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(optional, as = "Option<bool>")]
     pub listed_hidden: bool,
+    /// Whether the item waits in an interrupted batch. That batch is still
+    /// to be resumed or discarded, and listing the item again beside it
+    /// would send it twice.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(optional, as = "Option<bool>")]
+    pub waiting: bool,
 }
 #[derive(Clone, Debug, Deserialize, Serialize, TS, PartialEq)]
 pub struct SessionRequest {
@@ -96,6 +102,13 @@ pub struct SessionRow {
     pub trades: u32,
     pub reason: String,
     pub bid: Option<f64>,
+    /// The listing review's caution, when the row's price is more than the
+    /// band off the 48h average, under or over it. The row lists at the
+    /// market's price either way and says so before the review does; the
+    /// player decides.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub price_off: Option<crate::review::PriceOff>,
 }
 #[derive(Clone, Debug, Deserialize, Serialize, TS, PartialEq)]
 pub struct SessionExclusion {
@@ -653,6 +666,8 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
             || counts.get(&candidate.slug) != Some(&1);
         let reason = if unsupported {
             Some("This item identity is not supported in Trade Session yet.".to_owned())
+        } else if candidate.waiting {
+            Some("Waiting in an interrupted batch - resume or discard that batch first.".to_owned())
         } else if let Some(reason) = listing_exclusion(&candidate, None) {
             Some(reason)
         } else if candidate.listed_hidden && listed_copies(&candidate) > 0.0 {
@@ -796,6 +811,7 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
                 trades: 0,
                 reason: String::new(),
                 bid,
+                price_off: crate::review::off_average(price, priced.avg),
             },
             score,
             volume,
@@ -927,7 +943,7 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
 }
 
 /// One item's copies as a Trade Session counts them.
-#[derive(Clone, Debug, Default, Deserialize, Serialize, TS, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize, TS, PartialEq)]
 pub struct SessionCopies {
     /// Copies a send may add to the item's own order; for a set, the whole
     /// sets its parts' free copies make. Null when the orders are unread.
@@ -939,6 +955,11 @@ pub struct SessionCopies {
     pub listed: Option<u32>,
     /// The copies one trade of that order moves; null when nothing is listed.
     pub listed_per_trade: Option<u32>,
+    /// That order's price per copy, when one is listed: WFM prices a lot,
+    /// so a lot of 6 at 48p lists each copy at 8p.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub listed_platinum: Option<f64>,
     /// The most the item's own order can list (see
     /// [`SessionCandidate::holds`]). Null when the orders are unread.
     pub holds: Option<u32>,
@@ -976,6 +997,16 @@ impl SessionCopies {
 pub struct LiveLot {
     pub per_trade: u32,
     pub visible: bool,
+    /// The order's price for one whole lot, as WFM stores it, so a batch
+    /// row can show what a relist moves it from.
+    #[serde(default)]
+    pub platinum: Option<u32>,
+}
+
+impl LiveLot {
+    fn unit_price(&self) -> Option<f64> {
+        crate::listing::unit_price(f64::from(self.platinum?), f64::from(self.per_trade))
+    }
 }
 
 /// A Trade Session's copies of each unranked item and each set in `recipes`
@@ -1041,6 +1072,10 @@ pub fn session_copies(
         entry.listed_per_trade =
             (listed > 0).then(|| lots.get(slug).map_or(1, |lot| lot.per_trade));
         entry.hidden = listed > 0 && lots.get(slug).is_some_and(|lot| !lot.visible);
+        entry.listed_platinum = lots
+            .get(slug)
+            .filter(|_| listed > 0)
+            .and_then(LiveLot::unit_price);
         entry.verdict = verdict(slug);
         entry.holds = Some(
             input
@@ -1077,6 +1112,10 @@ pub fn session_copies(
                 estimated,
                 listed: read.then_some(live),
                 listed_per_trade: (live > 0).then_some(1),
+                listed_platinum: lots
+                    .get(set)
+                    .filter(|_| live > 0)
+                    .and_then(LiveLot::unit_price),
                 holds: read.then(|| match held.own_sets.get(set) {
                     Some(fits) if live > 0 => *fits,
                     _ => whole(&|c| c.holds),
@@ -1432,6 +1471,31 @@ mod tests {
     }
 
     #[test]
+    fn a_relist_reads_the_lot_price_per_copy() {
+        // WFM prices a lot: 48p for a lot of 6 is 8p a copy, the unit the
+        // batch row compares it with.
+        let case = whole_listings()["copies"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["lots"].as_object().is_some_and(|l| !l.is_empty()))
+            .unwrap()
+            .clone();
+        let input: crate::holdings::HoldingsInput =
+            serde_json::from_value(case["input"].clone()).unwrap();
+        let slug = "braton_prime_barrel".to_owned();
+        let lots = BTreeMap::from([(
+            slug.clone(),
+            LiveLot {
+                per_trade: 6,
+                visible: true,
+                platinum: Some(48),
+            },
+        )]);
+        let copies = session_copies(&input, &lots, &BTreeMap::new());
+        assert_eq!(copies[&slug].listed_platinum, Some(8.0));
+    }
+    #[test]
     fn a_sessions_copies_are_counted_from_holdings() {
         for case in whole_listings()["copies"].as_array().unwrap() {
             let name = case["name"].as_str().unwrap();
@@ -1752,6 +1816,66 @@ mod tests {
         assert_eq!(chosen.rows[0].bid, None);
         assert_eq!(chosen.rows[0].platinum, 30.0);
         assert!(chosen.rows[0].reason.contains("Thin market"));
+    }
+    fn single(slug: &str, market: Value) -> SessionCandidate {
+        serde_json::from_value(serde_json::json!({
+            "key": slug, "slug": slug, "name": slug, "owned": 4, "sellable": 4, "leveled": 0,
+            "type": "Mod", "hold": false, "bulk": false, "market": market,
+        }))
+        .unwrap()
+    }
+    #[test]
+    fn a_batch_lists_at_the_market_price_and_cautions_far_from_the_average() {
+        // A crash: asks at 40p under a 100p average. The row lists at the
+        // clearing price, as Sell and My orders price it, and carries the
+        // review's caution so the player decides before sending.
+        let crash = single(
+            "crash",
+            serde_json::json!({"avg": 100, "low_sell": 40, "median_now": 40, "vol": 300, "top_buy": 0}),
+        );
+        let row = &plan(vec![crash], SessionMode::Fast, 1.0, None).rows[0];
+        assert_eq!(row.platinum, 40.0);
+        assert_eq!(
+            row.price_off
+                .as_ref()
+                .map(|off| (off.reference, off.percent, off.off)),
+            Some((100.0, 30.0, Some(-60.0)))
+        );
+        // Just past the band (7p against 10.02p is 30.14% under), the
+        // marker rounds away from it: "30%" would contradict "more than 30%".
+        let edge = crate::review::off_average(7.0, 10.02).unwrap();
+        assert_eq!(edge.off, Some(-31.0));
+        assert_eq!(
+            crate::review::off_average(13.1, 10.0).unwrap().off,
+            Some(31.0)
+        );
+        // Far above the average the same caution shows.
+        let above = single(
+            "above",
+            serde_json::json!({"avg": 30, "low_sell": 60, "median_now": 60, "vol": 300, "top_buy": 0}),
+        );
+        let row = &plan(vec![above], SessionMode::Fast, 1.0, None).rows[0];
+        assert_eq!(row.platinum, 60.0);
+        assert!(row.price_off.is_some());
+        // Within the band there is nothing to say.
+        let steady = single(
+            "steady",
+            serde_json::json!({"avg": 30, "low_sell": 28, "median_now": 28, "vol": 300, "top_buy": 0}),
+        );
+        assert!(plan(vec![steady], SessionMode::Fast, 1.0, None).rows[0]
+            .price_off
+            .is_none());
+    }
+    #[test]
+    fn an_item_waiting_in_an_interrupted_batch_is_not_planned_again() {
+        let mut waiting = single(
+            "waiting",
+            serde_json::json!({"avg": 30, "low_sell": 30, "median_now": 30, "vol": 300, "top_buy": 0}),
+        );
+        waiting.waiting = true;
+        let chosen = plan(vec![waiting], SessionMode::Fast, 4.0, None);
+        assert!(chosen.rows.is_empty());
+        assert!(chosen.excluded[0].reason.contains("interrupted batch"));
     }
     #[test]
     fn a_set_in_the_batch_keeps_its_parts_copies() {

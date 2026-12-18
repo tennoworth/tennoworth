@@ -23,7 +23,7 @@ use crate::listing::{
 use crate::math::sell_priority::{clearing_price, PricedEntry};
 use crate::page::{self, deserialize_by_reading};
 use crate::trade_session::{session_added, valid_session_lot, SessionAdded};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use ts_rs::TS;
@@ -177,7 +177,7 @@ pub enum LiveVerdict {
 }
 
 /// What a price that looks wrong was judged against.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "kebab-case")]
 pub enum PriceAnchor {
     /// The price the review suggested for the row.
@@ -187,12 +187,20 @@ pub enum PriceAnchor {
 }
 
 /// A price further than the band from what it was judged against.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
 pub struct PriceOff {
     pub anchor: PriceAnchor,
     pub reference: f64,
     /// The band, in percent, for the message.
     pub percent: f64,
+    /// How far the price is from the reference, in signed whole percent
+    /// (negative under it), for a short marker beside the price. Rounded
+    /// away from the band, so a price just past it never reads as the band
+    /// itself ("30%") while the message says "more than 30%". Set where the
+    /// marker is shown: on a Trade Session row.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub off: Option<f64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -223,6 +231,20 @@ fn off_band(platinum: f64, reference: f64) -> bool {
     reference > 0.0 && (platinum - reference).abs() > reference * PRICE_OFF_BAND
 }
 
+/// The caution on a price far from the 48h average, as a review row with no
+/// rule of its own shows it.
+pub(crate) fn off_average(platinum: f64, avg: f64) -> Option<PriceOff> {
+    off_band(platinum, avg).then(|| {
+        let off = (platinum - avg) / avg * 100.0;
+        PriceOff {
+            anchor: PriceAnchor::Average,
+            reference: avg,
+            percent: (PRICE_OFF_BAND * 100.0).round(),
+            off: Some(off.signum() * off.abs().ceil()),
+        }
+    })
+}
+
 fn price_off(platinum: f64, prefill: f64, avg: f64, own_rule: bool) -> Option<PriceOff> {
     let anchor = if off_band(platinum, prefill) {
         (PriceAnchor::Suggested, prefill)
@@ -235,6 +257,7 @@ fn price_off(platinum: f64, prefill: f64, avg: f64, own_rule: bool) -> Option<Pr
         anchor: anchor.0,
         reference: anchor.1,
         percent: (PRICE_OFF_BAND * 100.0).round(),
+        off: None,
     })
 }
 

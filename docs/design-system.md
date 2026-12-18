@@ -247,7 +247,27 @@ sells better than its parts, the answer Sell and Set picks give
 (`planners::sells_as_set`), with Sell's price position for its hold; its
 parts' copies go to the set first, and its row names the parts by their short
 names and what they ask together; a set left out names the parts that wait
-with it. Its expanded listing review scrolls as a whole in short windows
+with it. A batch row lists at the market's clearing price, the price Sell and
+My orders show. One more than 30% under or over the 48h average carries a
+one-line marker under the ask on the dashed `--warn` edge ("▼ 33%" or
+"▲ 41%", the native signed percent rounded away from the band so it never
+reads 30%), and the full caution as visible text in the Why column ("33%
+under the 48h average (29.5p): check before sending."); the player decides.
+At the first fitting step the Why column keeps 14rem, so in English and
+German at 1200x480 and 1360x880 a cautioned row is no taller than the same
+row without the caution; at the narrower steps it gives way like the other
+columns. A row that relists a live
+order shows the price change per copy ("Relists 5 · 26p → 20p"), whatever lot
+the order is listed in. Review batch says beside itself why it is off (a saved
+batch, an unknown allowance, a budget out of range); an empty batch leads with
+the reason when every item shares it (in English only, since the planner
+words its reasons in English), and the excluded list opens when it is
+short. With an interrupted batch saved, its banner shows here as on Sell, its
+items are left out of the plan, and Review batch stays off until it is resumed
+or discarded. The banner names the items it still holds ("Waiting: Primed
+Flow ×2, …") and asks before Discard in a plain inline question row, with no
+tone edge of its own and the destructive button red; Keep it takes focus,
+Escape backs out to Discard, and after a discard focus returns to the view. Its expanded listing review scrolls as a whole in short windows
 while keeping a usable table region; before/after order details must not collapse
 the editable rows. The keyboard boundary also handles focus moving to the document
 when a focused refresh button temporarily disables itself.

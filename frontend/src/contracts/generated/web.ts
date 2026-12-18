@@ -895,7 +895,15 @@ export type PriceOff = { anchor: PriceAnchor, reference: number,
 /**
  * The band, in percent, for the message.
  */
-percent: number, };
+percent: number,
+/**
+ * How far the price is from the reference, in signed whole percent
+ * (negative under it), for a short marker beside the price. Rounded
+ * away from the band, so a price just past it never reads as the band
+ * itself ("30%") while the message says "more than 30%". Set where the
+ * marker is shown: on a Trade Session row.
+ */
+off?: number, };
 
 export type PriceRule = {
 /**
@@ -1260,7 +1268,13 @@ verdict?: OrderQuantity,
  * it takes no trades today, and the plan leaves its item out: a send
  * keeps it hidden.
  */
-listed_hidden?: boolean, };
+listed_hidden?: boolean,
+/**
+ * Whether the item waits in an interrupted batch. That batch is still
+ * to be resumed or discarded, and listing the item again beside it
+ * would send it twice.
+ */
+waiting?: boolean, };
 
 export type SessionCopies = {
 /**
@@ -1281,6 +1295,11 @@ listed: number | null,
  * The copies one trade of that order moves; null when nothing is listed.
  */
 listed_per_trade: number | null,
+/**
+ * That order's price per copy, when one is listed: WFM prices a lot,
+ * so a lot of 6 at 48p lists each copy at 8p.
+ */
+listed_platinum?: number,
 /**
  * The most the item's own order can list (see
  * [`SessionCandidate::holds`]). Null when the orders are unread.
@@ -1354,7 +1373,14 @@ remaining?: number,
  */
 listings?: number, };
 
-export type SessionRow = { component_limits: { [key in string]: number }, quantity: number, per_trade: number, platinum: number, trades: number, reason: string, bid: number | null, key: string, slug: string, name: string, owned: number, sellable: number, leveled: number, subtype?: string, type: string, hold: boolean, bulk: boolean, supported?: boolean, market: unknown, components?: { [key in string]: number },
+export type SessionRow = { component_limits: { [key in string]: number }, quantity: number, per_trade: number, platinum: number, trades: number, reason: string, bid: number | null,
+/**
+ * The listing review's caution, when the row's price is more than the
+ * band off the 48h average, under or over it. The row lists at the
+ * market's price either way and says so before the review does; the
+ * player decides.
+ */
+price_off?: PriceOff, key: string, slug: string, name: string, owned: number, sellable: number, leveled: number, subtype?: string, type: string, hold: boolean, bulk: boolean, supported?: boolean, market: unknown, components?: { [key in string]: number },
 /**
  * Copies on the item's own live order. A send replaces that order, so
  * its row starts from them and `sellable` adds to them. 0 when nothing
@@ -1383,7 +1409,13 @@ verdict?: OrderQuantity,
  * it takes no trades today, and the plan leaves its item out: a send
  * keeps it hidden.
  */
-listed_hidden?: boolean, };
+listed_hidden?: boolean,
+/**
+ * Whether the item waits in an interrupted batch. That batch is still
+ * to be resumed or discarded, and listing the item again beside it
+ * would send it twice.
+ */
+waiting?: boolean, };
 
 export type SetAllocation = {
 /**

@@ -4122,9 +4122,28 @@ msgstr "알 수 없음"
 
 #. Warning.
 #, fuzzy
+#| msgid "No trades remaining. This batch is read-only; existing WFM listings are unchanged. The allowance resets at 00:00 UTC."
 msgctxt "session.noTrades"
-msgid "No trades remaining. This batch is read-only; existing WFM listings are unchanged. The allowance resets at 00:00 UTC."
+msgid "No trades left today, so no new batch is planned: every sale takes a trade. Your WFM listings stay as they are. The allowance resets at 00:00 UTC."
 msgstr "남은 거래가 없습니다. 이 묶음은 읽기 전용이며 기존 WFM 등록은 바뀌지 않습니다. 한도는 00:00 UTC에 초기화됩니다."
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.batchSaved"
+msgid "Resume or discard the interrupted batch above first."
+msgstr "먼저 위의 중단된 배치를 재개하거나 버리세요."
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.scanForAllowance"
+msgid "Scan the game to read today's trades left."
+msgstr "게임을 스캔해 오늘 남은 거래 수를 읽으세요."
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.budgetRange"
+msgid "{count, plural, one {Set a budget of 1 trade.} other {Set a budget from 1 to # trades.}}"
+msgstr "{count, plural, one {예산을 거래 1회로 정하세요.} other {예산을 거래 1~#회로 정하세요.}}"
 
 #. Panel heading.
 #, fuzzy
@@ -4174,6 +4193,38 @@ msgstr "주문을 읽지 못함 - 활성 등록은 포함되지 않음"
 msgctxt "session.listedNote"
 msgid "Relists the {listed} already listed"
 msgstr "이미 등록된 {listed}개를 다시 등록합니다"
+
+#. Marker under a batch price far below the 48h average; the Why column says it in full. Keep the arrow.
+#. Max 7 characters.
+#, fuzzy
+msgctxt "session.priceUnder"
+msgid "▼ {pct}%"
+msgstr "▼ {pct}%"
+
+#. Marker under a batch price far above the 48h average; the Why column says it in full. Keep the arrow.
+#. Max 7 characters.
+#, fuzzy
+msgctxt "session.priceOver"
+msgid "▲ {pct}%"
+msgstr "▲ {pct}%"
+
+#. In the Why column of a batch row whose price is far below the 48h average.
+#, fuzzy
+msgctxt "session.cautionUnder"
+msgid "{pct}% under the 48h average ({avg}p): check before sending."
+msgstr "48h 평균({avg}p)보다 {pct}% 낮음: 보내기 전에 확인하세요."
+
+#. In the Why column of a batch row whose price is far above the 48h average.
+#, fuzzy
+msgctxt "session.cautionOver"
+msgid "{pct}% over the 48h average ({avg}p): check it will sell before sending."
+msgstr "48h 평균({avg}p)보다 {pct}% 높음: 팔릴지 보내기 전에 확인하세요."
+
+#. Under an item name: the batch replaces its live listing of {listed} copies and changes its unit price from {from} to {to} platinum.
+#, fuzzy
+msgctxt "session.listedCut"
+msgid "Relists {listed} · {from}p → {to}p"
+msgstr "{listed}개 재등록 · {from}p → {to}p"
 
 #. Button while busy.
 #, fuzzy
@@ -4386,6 +4437,19 @@ msgstr "예상 거래 수 = 수량 ÷ 추천 거래당 개수를 묶음 전체�
 msgctxt "session.noBatch"
 msgid "No eligible batch yet. Scan the game, check protected quantities, or choose another intent."
 msgstr "아직 조건에 맞는 묶음이 없습니다. 게임을 스캔하거나, 보호 수량을 확인하거나, 다른 목적을 고르세요."
+
+#. In place of the table; reason is a sentence from the planner.
+#, fuzzy
+#| msgid "{count, plural, one {Nothing to list. # item is out: {reason}} other {Nothing to list. # items are out, the most for this reason: {reason}}}"
+msgctxt "session.noBatchBecause"
+msgid "{count, plural, one {Nothing to list: {reason}} other {Nothing to list. All # items are out: {reason}}}"
+msgstr "{count, plural, other {등록할 것이 없습니다. 아이템 #개 모두 제외: {reason}}}"
+
+#. In place of the table, above the list of items left out and their reasons.
+#, fuzzy
+msgctxt "session.noBatchMixed"
+msgid "{count, plural, one {Nothing to list. The item left out says why below.} other {Nothing to list. The # items left out say why below.}}"
+msgstr "{count, plural, one {등록할 것이 없습니다. 제외된 이유는 아래에 있습니다.} other {등록할 것이 없습니다. 제외된 #개의 이유는 아래에 있습니다.}}"
 
 #. Disclosure.
 #, fuzzy
@@ -4934,6 +4998,42 @@ msgstr "내 주문에서 확인"
 msgctxt "listing.discard"
 msgid "Discard"
 msgstr "버리기"
+
+#. Banner text; items is a list such as "Primed Flow ×2, Ash Prime Set".
+#, fuzzy
+msgctxt "listing.waitingItems"
+msgid "Waiting: {items}"
+msgstr "대기 중: {items}"
+
+#. Ends a shortened item list.
+#, fuzzy
+msgctxt "listing.moreItems"
+msgid "{count, plural, one {# more} other {# more}}"
+msgstr "{count, plural, one {외 #개} other {외 #개}}"
+
+#. Confirmation.
+#, fuzzy
+msgctxt "listing.discardAsk"
+msgid "Discard this batch? Items not sent yet stay unsent and are no longer tracked here. Listings already on WFM stay there."
+msgstr "이 배치를 버릴까요? 아직 보내지 않은 아이템은 보내지 않은 채로 남고 여기서 더 이상 추적되지 않습니다. 이미 WFM에 있는 등록은 그대로 남습니다."
+
+#. Confirmation.
+#, fuzzy
+msgctxt "listing.discardRecordAsk"
+msgid "Discard this record? Listings already on WFM stay there."
+msgstr "이 기록을 버릴까요? 이미 WFM에 있는 등록은 그대로 남습니다."
+
+#. Button.
+#, fuzzy
+msgctxt "listing.discardConfirm"
+msgid "Discard batch"
+msgstr "배치 버리기"
+
+#. Button: back out of discarding.
+#, fuzzy
+msgctxt "listing.keepBatch"
+msgid "Keep it"
+msgstr "유지"
 
 #. Banner heading.
 #, fuzzy

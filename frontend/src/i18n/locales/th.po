@@ -4122,9 +4122,28 @@ msgstr "ไม่ทราบ"
 
 #. Warning.
 #, fuzzy
+#| msgid "No trades remaining. This batch is read-only; existing WFM listings are unchanged. The allowance resets at 00:00 UTC."
 msgctxt "session.noTrades"
-msgid "No trades remaining. This batch is read-only; existing WFM listings are unchanged. The allowance resets at 00:00 UTC."
+msgid "No trades left today, so no new batch is planned: every sale takes a trade. Your WFM listings stay as they are. The allowance resets at 00:00 UTC."
 msgstr "ไม่เหลือเทรดแล้ว ชุดนี้ดูได้อย่างเดียว รายการขายบน WFM ที่มีอยู่ไม่เปลี่ยนแปลง โควตาจะรีเซ็ตเวลา 00:00 UTC"
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.batchSaved"
+msgid "Resume or discard the interrupted batch above first."
+msgstr "ทำต่อหรือยกเลิกชุดที่ค้างอยู่ด้านบนก่อน"
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.scanForAllowance"
+msgid "Scan the game to read today's trades left."
+msgstr "สแกนเกมเพื่ออ่านจำนวนเทรดที่เหลือวันนี้"
+
+#. Beside the disabled Review batch button.
+#, fuzzy
+msgctxt "session.budgetRange"
+msgid "{count, plural, one {Set a budget of 1 trade.} other {Set a budget from 1 to # trades.}}"
+msgstr "{count, plural, one {ตั้งงบ 1 เทรด} other {ตั้งงบตั้งแต่ 1 ถึง # เทรด}}"
 
 #. Panel heading.
 #, fuzzy
@@ -4174,6 +4193,38 @@ msgstr "อ่านคำสั่งซื้อขายไม่ได้ - 
 msgctxt "session.listedNote"
 msgid "Relists the {listed} already listed"
 msgstr "ลงขายใหม่ {listed} ชิ้นที่ลงไว้แล้ว"
+
+#. Marker under a batch price far below the 48h average; the Why column says it in full. Keep the arrow.
+#. Max 7 characters.
+#, fuzzy
+msgctxt "session.priceUnder"
+msgid "▼ {pct}%"
+msgstr "▼ {pct}%"
+
+#. Marker under a batch price far above the 48h average; the Why column says it in full. Keep the arrow.
+#. Max 7 characters.
+#, fuzzy
+msgctxt "session.priceOver"
+msgid "▲ {pct}%"
+msgstr "▲ {pct}%"
+
+#. In the Why column of a batch row whose price is far below the 48h average.
+#, fuzzy
+msgctxt "session.cautionUnder"
+msgid "{pct}% under the 48h average ({avg}p): check before sending."
+msgstr "ต่ำกว่าค่าเฉลี่ย 48 ชม. ({avg}p) {pct}%: ตรวจสอบก่อนส่ง"
+
+#. In the Why column of a batch row whose price is far above the 48h average.
+#, fuzzy
+msgctxt "session.cautionOver"
+msgid "{pct}% over the 48h average ({avg}p): check it will sell before sending."
+msgstr "สูงกว่าค่าเฉลี่ย 48 ชม. ({avg}p) {pct}%: ตรวจสอบว่าจะขายได้ก่อนส่ง"
+
+#. Under an item name: the batch replaces its live listing of {listed} copies and changes its unit price from {from} to {to} platinum.
+#, fuzzy
+msgctxt "session.listedCut"
+msgid "Relists {listed} · {from}p → {to}p"
+msgstr "ลงขายใหม่ {listed} ชิ้น · {from}p → {to}p"
 
 #. Button while busy.
 #, fuzzy
@@ -4386,6 +4437,19 @@ msgstr "เทรดโดยประมาณ = จำนวน ÷ ชิ้�
 msgctxt "session.noBatch"
 msgid "No eligible batch yet. Scan the game, check protected quantities, or choose another intent."
 msgstr "ยังไม่มีชุดที่เข้าเกณฑ์ สแกนเกม ตรวจจำนวนที่กันไว้ หรือเลือกจุดประสงค์อื่น"
+
+#. In place of the table; reason is a sentence from the planner.
+#, fuzzy
+#| msgid "{count, plural, one {Nothing to list. # item is out: {reason}} other {Nothing to list. # items are out, the most for this reason: {reason}}}"
+msgctxt "session.noBatchBecause"
+msgid "{count, plural, one {Nothing to list: {reason}} other {Nothing to list. All # items are out: {reason}}}"
+msgstr "{count, plural, other {ไม่มีอะไรให้ลงขาย ทั้ง # รายการถูกตัดออก: {reason}}}"
+
+#. In place of the table, above the list of items left out and their reasons.
+#, fuzzy
+msgctxt "session.noBatchMixed"
+msgid "{count, plural, one {Nothing to list. The item left out says why below.} other {Nothing to list. The # items left out say why below.}}"
+msgstr "{count, plural, one {ไม่มีอะไรให้ลงขาย เหตุผลที่ไอเทมถูกตัดออกอยู่ด้านล่าง} other {ไม่มีอะไรให้ลงขาย เหตุผลที่ไอเทม # ชิ้นถูกตัดออกอยู่ด้านล่าง}}"
 
 #. Disclosure.
 #, fuzzy
@@ -4934,6 +4998,42 @@ msgstr "ตรวจในออเดอร์ของฉัน"
 msgctxt "listing.discard"
 msgid "Discard"
 msgstr "ละทิ้ง"
+
+#. Banner text; items is a list such as "Primed Flow ×2, Ash Prime Set".
+#, fuzzy
+msgctxt "listing.waitingItems"
+msgid "Waiting: {items}"
+msgstr "รออยู่: {items}"
+
+#. Ends a shortened item list.
+#, fuzzy
+msgctxt "listing.moreItems"
+msgid "{count, plural, one {# more} other {# more}}"
+msgstr "{count, plural, one {อีก #} other {อีก #}}"
+
+#. Confirmation.
+#, fuzzy
+msgctxt "listing.discardAsk"
+msgid "Discard this batch? Items not sent yet stay unsent and are no longer tracked here. Listings already on WFM stay there."
+msgstr "ทิ้งชุดนี้หรือไม่ ไอเทมที่ยังไม่ได้ส่งจะไม่ถูกส่งและจะไม่ถูกติดตามที่นี่อีก รายการที่อยู่บน WFM แล้วจะยังอยู่ที่นั่น"
+
+#. Confirmation.
+#, fuzzy
+msgctxt "listing.discardRecordAsk"
+msgid "Discard this record? Listings already on WFM stay there."
+msgstr "ทิ้งบันทึกนี้หรือไม่ รายการที่อยู่บน WFM แล้วจะยังอยู่ที่นั่น"
+
+#. Button.
+#, fuzzy
+msgctxt "listing.discardConfirm"
+msgid "Discard batch"
+msgstr "ทิ้งชุดนี้"
+
+#. Button: back out of discarding.
+#, fuzzy
+msgctxt "listing.keepBatch"
+msgid "Keep it"
+msgstr "เก็บไว้"
 
 #. Banner heading.
 #, fuzzy

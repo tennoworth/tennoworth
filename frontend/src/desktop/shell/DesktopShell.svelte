@@ -83,7 +83,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
   import { buildMetaDrift } from '../../domain/meta-drift';
 
-  import { interruptedBatch } from '../../domain/listing-plan';
+  import { interruptedBatch, slugName } from '../../domain/listing-plan';
 
   const APP_COMMIT = __APP_COMMIT__;
   import type { StateStore } from '../../contracts/state-store';
@@ -418,6 +418,10 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let uncertainRemaining = $derived(batch?.uncertain ?? 0);
   let outstanding = $derived(pendingRemaining + uncertainRemaining);
   let ordersToFix = $derived((listing.ordersSummary?.issues ?? 0) + (listing.pendingPlan ? outstanding : 0));
+  // The items a saved batch still holds: a new batch must not list them again.
+  let waitingSlugs = $derived(new Set((listing.pendingPlan?.items ?? []).filter(item => item.status !== 'ok').map(item => item.slug)));
+  let ownedNames = $derived(new Map([...inventory.resolved.owned.values()].map(record => [record.slug, record.name])));
+  const nameOf = (slug: string) => ownedNames.get(slug) ?? slugName(slug);
 
   // Scans report in the strip's activity cell: a user scan from the moment it
   // starts, an automatic one when it lands. Both settle on what changed.
@@ -788,7 +792,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('session')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'session')}>
-      <TradeSessionPane active={effectiveView === 'session'} sessionEpoch={listing.sessionEpoch} keep={keepSection} {listingBlockReason} onrecheck={checkListingRequirements} {listingActionLabel} owned={inventory.resolved.owned} market={inventory.market} advice={adviceMap} nativeFacts={workspace.sessionFacts.value} setFacts={workspace.setFacts.value} factsPhase={workspace.sessionFacts.phase} factsError={workspace.sessionFacts.error} onretryFacts={() => workspace.calculationEpoch += 1} {availability}
+      <TradeSessionPane pending={pendingBanner} batchSaved={!!listing.pendingPlan} {waitingSlugs} active={effectiveView === 'session'} sessionEpoch={listing.sessionEpoch} keep={keepSection} {listingBlockReason} onrecheck={checkListingRequirements} {listingActionLabel} owned={inventory.resolved.owned} market={inventory.market} advice={adviceMap} nativeFacts={workspace.sessionFacts.value} setFacts={workspace.setFacts.value} factsPhase={workspace.sessionFacts.phase} factsError={workspace.sessionFacts.error} onretryFacts={() => workspace.calculationEpoch += 1} {availability}
         scanning={inventory.pullingInventory} onscan={async () => { await inventory.pullInventory(); await protection.refresh(); }} onreview={(plan, request, state) => { if (!listingQuantitiesKnown) return; listing.openListingFlow(sessionReviewRows(plan.rows, {
           snapshotId: inventory.nativeSnapshotId, session: { snapshot_id: state.allowance.snapshot_id!, utc_day: state.allowance.utc_day, budget: request.budget },
         }), request); }} />
@@ -1015,7 +1019,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 {/snippet}
 
 {#snippet pendingBanner()}
-  <PendingBatchBanner {listing} {marketAccess} onorders={() => filters.setView('orders')} />
+  <PendingBatchBanner {listing} {marketAccess} {nameOf} onorders={() => filters.setView('orders')} />
 {/snippet}
 
 <!-- Desktop only (listing needs wfm-trading's session). onauthrequired fires on

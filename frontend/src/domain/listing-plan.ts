@@ -30,3 +30,8 @@ export function interruptedBatch(plan: PendingPlan | null | undefined): Interrup
   if (items.length === 0) return null;
   return call({ op: 'interrupted_batch', input: { statuses: items.map(i => String(i.status)) } });
 }
+
+/** An item's display name from its slug, as the market names it. */
+export function slugName(slug: string): string {
+  return call({ op: 'slug_name', input: slug });
+}

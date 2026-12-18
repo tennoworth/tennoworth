@@ -305,6 +305,30 @@ describe('whole listings', () => {
     expect(screen.queryByText(/Orders not read/)).toBeNull();
   });
 
+  // A relist reprices the live order too, so the row shows the change.
+  it('shows the price a relist moves the live order from', async () => {
+    mount({ copies: { Initial: { free: 2, estimated: 5, listed: 3, listed_per_trade: 1, listed_platinum: 14, holds: 5 } }, orders_read: true, listings: 4 },
+      { trades: 1, listed_trades: 3, rows: [{ listed: 3, quantity: 4 } as Plan['rows'][number]] });
+    expect(await screen.findByText('Relists 3 · 14p → 10p')).toBeTruthy();
+  });
+
+  // A compact marker beside the price, and the caution in full in the Why
+  // column, where keyboard and touch users read it too.
+  it('says which way a cautioned price is off the average', async () => {
+    mount({ copies: { Initial: copy(2) }, orders_read: true, listings: 0 },
+      { rows: [{ price_off: { anchor: 'average', reference: 30, percent: 30, off: -67 } } as Plan['rows'][number]] });
+    expect(await screen.findByText('▼ 67%')).toBeTruthy();
+    expect(screen.getByText('67% under the 48h average (30p): check before sending.').closest('td')?.className).toContain('reason');
+  });
+
+  // WFM prices a lot; the native count gives the price per copy, so a lot of
+  // 6 at 40p reads 6.67p, never the lot's 40p.
+  it('compares a relisted lot per copy', async () => {
+    mount({ copies: { Initial: { free: 0, estimated: 12, listed: 12, listed_per_trade: 6, listed_platinum: 40 / 6, holds: 12 } }, orders_read: true, listings: 1 },
+      { trades: 0, listed_trades: 2, rows: [{ listed: 12, quantity: 12, per_trade: 6 } as Plan['rows'][number]] });
+    expect(await screen.findByText('Relists 12 · 6.67p → 10p')).toBeTruthy();
+  });
+
   it('plans from the estimate and says so while the orders are unread', async () => {
     mount({ copies: { Initial: { free: null, estimated: 5, listed: null, listed_per_trade: null, holds: null } }, orders_read: false, listings: null },
       { other_listings: null });
