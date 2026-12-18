@@ -23,6 +23,8 @@ export interface EligibilityInputs {
   protectionError: string | null;
   /** The account can make listing requests without another unlock. */
   wfmUnlocked: boolean;
+  /** A sign-in is saved, so Unlock opens it rather than asking to sign in. */
+  wfmSignedIn?: boolean;
   /** Listable rows whose copies native could not place. */
   unknown: number;
   /** Listable rows native placed without current WFM listings. */
@@ -58,7 +60,7 @@ export function listingBlockReason(inputs: EligibilityInputs): string | null {
     return t('listing.block.someUnknown');
   }
   if (!inputs.wfmUnlocked) {
-    return t('listing.block.connect');
+    return t(inputs.wfmSignedIn ? 'listing.block.unlock' : 'listing.block.connect');
   }
   if (inputs.unchecked) {
     return t('listing.block.unchecked');
@@ -79,5 +81,8 @@ export function listingAction(inputs: EligibilityInputs): ListingAction {
 const ACTION_LABEL = { scan: 'listing.action.scan', recheck: 'listing.action.recheck', keep: 'listing.action.reviewGoal', listings: 'sell.checkListings' } as const;
 
 export function listingActionLabel(inputs: EligibilityInputs): string {
-  return t(ACTION_LABEL[listingAction(inputs)]);
+  const action = listingAction(inputs);
+  // The listings check starts with the dialog the account needs, so say that.
+  if (action === 'listings' && !inputs.wfmUnlocked) return t(inputs.wfmSignedIn ? 'listing.action.unlock' : 'listing.action.signIn');
+  return t(ACTION_LABEL[action]);
 }

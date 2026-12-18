@@ -310,12 +310,12 @@
   {#if dataState === 'review'}<section class="ui-panel ui-stack"><h2>Listing review</h2><p>A caution keeps Send on: a dashed amber border, described but valid. A value the send would refuse is marked invalid in red, says what would pass, and the footer repeats the first reason beside the disabled Send.</p><div><button class="btn" onclick={() => (reviewOpen = true)}>Preview listing review</button></div></section><ReviewSample bind:open={reviewOpen} />{/if}
   {#if dataState === 'updates'}<section class="ui-panel ui-stack"><h2>Changes across installed versions</h2><p>One plain-English summary combines skipped releases, with a version history beneath it.</p><button class="btn" onclick={() => notesRef?.open()}>Preview what’s new</button></section>{/if}
   {#if dataState === 'updates'}<UpdateNotes bind:this={notesRef} services={notesServices} />{/if}
-  {#if dataState === 'token'}<section class="ui-panel ui-stack"><h2>Fallback sign-in</h2><p>When the in-app window cannot load warframe.market, the login dialog asks for the browser's session cookie and shows these steps.</p><div><button class="btn" onclick={() => tokenDialog.showModal()}>Preview token sign-in</button></div></section>{/if}
+  {#if dataState === 'token'}<section class="ui-panel ui-stack"><h2>Fallback sign-in</h2><p>When the in-app window cannot load warframe.market, the sign-in dialog asks for the browser's session cookie and shows these steps.</p><div><button class="btn" onclick={() => tokenDialog.showModal()}>Preview token sign-in</button></div></section>{/if}
 </main>
 
 <dialog class="cryptobox" bind:this={tokenDialog} aria-labelledby="token-title">
   <form method="dialog">
-    <header><h3 id="token-title">Log in to warframe.market</h3><p class="muted">Sample only. Nothing is sent or stored.</p></header>
+    <header><h3 id="token-title">Sign in to warframe.market</h3><p class="muted">Sample only. Nothing is sent or stored.</p></header>
     <label>Session token<input type="password" autocomplete="off" /></label>
     <WfmTokenGuide />
     <footer><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="confirm">Save token</button></footer>

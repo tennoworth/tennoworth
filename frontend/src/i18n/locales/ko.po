@@ -807,6 +807,30 @@ msgctxt "sell.unlockToCount"
 msgid "Unlock warframe.market to count each pick’s trades exactly."
 msgstr "warframe.market 잠금을 해제하면 추천마다 필요한 거래 수를 정확히 셉니다."
 
+#. Tooltip on the trades-left line.
+#, fuzzy
+msgctxt "sell.signInToCount"
+msgid "Sign in to warframe.market to count each pick’s trades exactly."
+msgstr "각 추천의 거래 횟수를 정확히 세려면 warframe.market에 로그인하세요."
+
+#. Under the Top picks heading while their List buttons are off.
+#, fuzzy
+msgctxt "sell.picksSignIn"
+msgid "Sign in to warframe.market to list these picks."
+msgstr "이 추천을 등록하려면 warframe.market에 로그인하세요."
+
+#. Under the Top picks heading while their List buttons are off.
+#, fuzzy
+msgctxt "sell.picksUnlock"
+msgid "Unlock warframe.market to list these picks."
+msgstr "이 추천을 등록하려면 warframe.market 잠금을 해제하세요."
+
+#. Tooltip on the trades-left line while signed in.
+#, fuzzy
+msgctxt "sell.bulkUnknown"
+msgid "warframe.market hasn’t said yet which items trade in bulk, so each pick’s trades are a range."
+msgstr "warframe.market이 아직 어떤 아이템을 묶음으로 거래하는지 알려 주지 않아 각 추천의 거래 횟수는 범위로 표시됩니다."
+
 #. Trades-left line. A player has a daily limit of trades.
 #, fuzzy
 msgctxt "sell.noTradesLeft"
@@ -961,8 +985,8 @@ msgstr "거래 {lo}–{hi}회"
 #. Tooltip on a trade range.
 #, fuzzy
 msgctxt "sell.tradeRangeTitle"
-msgid "Bulk items move up to 6 copies per trade, others one. Which this is needs an unlocked warframe.market session."
-msgstr "대량 아이템은 거래 1회에 최대 6개, 그 외는 1개씩 거래됩니다. 어느 쪽인지 알려면 warframe.market 세션 잠금을 해제해야 합니다."
+msgid "Bulk items move up to 6 copies per trade, others one. warframe.market says which while you’re signed in."
+msgstr "묶음 아이템은 거래당 최대 6개, 나머지는 1개씩 팔립니다. 로그인한 동안 warframe.market이 어느 쪽인지 알려 줍니다."
 
 #. Tag: few trades, so a buyer may take a while.
 #. Max 8 characters.
@@ -3638,11 +3662,17 @@ msgctxt "keep.details"
 msgid "Quantity details"
 msgstr "수량 상세"
 
-#. Button: sign in to warframe.market.
+#. Button: opens the warframe.market sign-in.
 #, fuzzy
-msgctxt "keep.connectWfm"
-msgid "Connect WFM"
-msgstr "WFM 연결"
+msgctxt "keep.signIn"
+msgid "Sign in to warframe.market"
+msgstr "warframe.market 로그인"
+
+#. Button: opens the saved warframe.market sign-in.
+#, fuzzy
+msgctxt "keep.unlock"
+msgid "Unlock warframe.market"
+msgstr "warframe.market 잠금 해제"
 
 #. Explanation.
 #, fuzzy
@@ -4585,11 +4615,17 @@ msgctxt "listing.block.someUnknown"
 msgid "Protection quantities are unavailable for some items. Recheck before listing."
 msgstr "일부 아이템의 보호 수량을 알 수 없습니다. 등록하기 전에 다시 확인하세요."
 
-#. Why listing is blocked. WFM = warframe.market.
+#. Why listing is blocked.
 #, fuzzy
 msgctxt "listing.block.connect"
-msgid "Connect WFM to check current listings before posting."
-msgstr "등록하기 전에 WFM을 연결해 현재 등록을 확인하세요."
+msgid "Sign in to warframe.market to check your current listings before posting."
+msgstr "등록하기 전에 현재 판매 목록을 확인하려면 warframe.market에 로그인하세요."
+
+#. Why listing is blocked: the saved sign-in is not opened yet.
+#, fuzzy
+msgctxt "listing.block.unlock"
+msgid "Unlock warframe.market to check your current listings before posting."
+msgstr "등록하기 전에 현재 판매 목록을 확인하려면 warframe.market 잠금을 해제하세요."
 
 #. Why listing is blocked.
 #, fuzzy
@@ -4617,6 +4653,20 @@ msgstr "목표 검토"
 msgctxt "listing.action.recheck"
 msgid "Recheck protection"
 msgstr "보호 수량 다시 확인"
+
+#. Button that clears the block.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "listing.action.signIn"
+msgid "Sign in to warframe.market"
+msgstr "warframe.market 로그인"
+
+#. Button that clears the block.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "listing.action.unlock"
+msgid "Unlock warframe.market"
+msgstr "warframe.market 잠금 해제"
 
 #. Review dialog warning.
 #, fuzzy
@@ -4880,14 +4930,14 @@ msgstr "양의 정수 수량과 유효한 등록 기준가를 선택하세요."
 #. Error.
 #, fuzzy
 msgctxt "buyers.error.unavailable"
-msgid "Buyer coverage is unavailable. Check buyers to try again."
-msgstr "구매자 정보를 사용할 수 없습니다. 구매자 확인을 다시 시도하세요."
+msgid "Buyer coverage is unavailable. Refresh buyers to try again."
+msgstr "구매자 정보를 사용할 수 없습니다. 구매자를 새로 고쳐 다시 시도하세요."
 
 #. Error.
 #, fuzzy
 msgctxt "buyers.error.locked"
-msgid "Unlock your WFM account, then check again to exclude your own orders."
-msgstr "WFM 계정 잠금을 해제한 뒤 다시 확인하면 내 주문이 제외됩니다."
+msgid "Unlock warframe.market, then refresh buyers to leave out your own orders."
+msgstr "내 주문을 제외하려면 warframe.market 잠금을 해제한 뒤 구매자를 새로 고치세요."
 
 #. Error.
 #, fuzzy
@@ -5708,8 +5758,8 @@ msgstr "추정 안내"
 #. Notice.
 #, fuzzy
 msgctxt "shell.estimatedNote"
-msgid "Estimates apply your keep rules. Existing WFM listings are not subtracted. Check WFM listings before posting."
-msgstr "추정치에는 보관 규칙이 적용되지만 기존 WFM 등록은 빠지지 않습니다. 등록하기 전에 WFM 등록을 확인하세요."
+msgid "Estimates apply your keep rules. Your current warframe.market listings are not subtracted until they are checked."
+msgstr "추정치에는 보관 규칙이 적용됩니다. warframe.market의 현재 판매 목록은 확인될 때까지 빼지 않습니다."
 
 #. Link to a donation page.
 #. Max 18 characters.
@@ -6387,11 +6437,17 @@ msgctxt "orders.fetching"
 msgid "Fetching orders…"
 msgstr "주문 가져오는 중…"
 
-#. Panel status.
+#. Panel status: the saved sign-in is not opened.
 #, fuzzy
 msgctxt "orders.unlockRequired"
-msgid "unlock required"
-msgstr "잠금 해제 필요"
+msgid "locked"
+msgstr "잠김"
+
+#. Panel status.
+#, fuzzy
+msgctxt "orders.signedOut"
+msgid "signed out"
+msgstr "로그아웃됨"
 
 #. Panel status.
 #, fuzzy
@@ -6622,6 +6678,30 @@ msgstr "주문을 불러오지 못했습니다: {error}"
 msgctxt "orders.unlockToSee"
 msgid "Unlock warframe.market to see your orders."
 msgstr "주문을 보려면 warframe.market 잠금을 해제하세요."
+
+#. In place of the table.
+#, fuzzy
+msgctxt "orders.signInToSee"
+msgid "Sign in to warframe.market to see your orders."
+msgstr "주문을 보려면 warframe.market에 로그인하세요."
+
+#. Button: opens the saved warframe.market sign-in.
+#, fuzzy
+msgctxt "orders.unlock"
+msgid "Unlock"
+msgstr "잠금 해제"
+
+#. Button: opens the warframe.market sign-in.
+#, fuzzy
+msgctxt "orders.signIn"
+msgid "Sign in"
+msgstr "로그인"
+
+#. Button: replaces a saved sign-in that cannot be opened.
+#, fuzzy
+msgctxt "orders.signInAgain"
+msgid "Sign in again"
+msgstr "다시 로그인"
 
 #. In place of the table.
 #, fuzzy
@@ -8772,20 +8852,26 @@ msgstr "세션 확인 중…"
 #. Account status.
 #, fuzzy
 msgctxt "settings.unlocked"
-msgid "Signed in · session unlocked"
-msgstr "로그인됨 · 세션 잠금 해제됨"
+msgid "Signed in"
+msgstr "로그인됨"
 
-#. Account status.
+#. Account status: the saved sign-in is not opened yet; Unlock opens it.
 #, fuzzy
 msgctxt "settings.locked"
-msgid "Signed in · session locked"
-msgstr "로그인됨 · 세션 잠김"
+msgid "Signed in · locked"
+msgstr "로그인됨 · 잠김"
+
+#. Summary card: signed in, but the saved sign-in is not opened yet.
+#, fuzzy
+msgctxt "settings.lockedWord"
+msgid "Locked"
+msgstr "잠김"
 
 #. Account status.
 #, fuzzy
 msgctxt "settings.signedOut"
-msgid "Not signed in"
-msgstr "로그인 안 됨"
+msgid "Signed out"
+msgstr "로그아웃됨"
 
 #. Cadence option.
 #, fuzzy
@@ -8829,17 +8915,17 @@ msgctxt "settings.notReading"
 msgid "Reward screens are not read."
 msgstr "보상 화면을 읽지 않습니다."
 
-#. Summary; line says what buyers see.
+#. Summary card while signed out.
 #, fuzzy
-msgctxt "settings.sessionUnlocked"
-msgid "{line} · session unlocked"
-msgstr "{line} · 세션 잠금 해제됨"
+msgctxt "settings.signInToUse"
+msgid "Sign in to list and show your status"
+msgstr "로그인하면 등록하고 상태를 표시할 수 있습니다"
 
-#. Summary.
+#. Summary card while the saved sign-in is locked.
 #, fuzzy
-msgctxt "settings.encryptedLogin"
-msgid "Encrypted login on this device"
-msgstr "이 기기에 암호화된 로그인 저장됨"
+msgctxt "settings.unlockToUse"
+msgid "Unlock to show or change your status"
+msgstr "잠금을 해제하면 상태를 표시하거나 바꿀 수 있습니다"
 
 #. Screen reader name of the jump links.
 #, fuzzy
@@ -9094,33 +9180,56 @@ msgstr "계정 세션"
 
 #. Setting help.
 #, fuzzy
-#| msgid "Logging out removes the encrypted login saved on this device, forgets its remembered unlock key, and discards any interrupted local listing batch. Your listings on warframe.market are not changed."
 msgctxt "settings.logoutHelp"
-msgid "Logging out removes the encrypted login saved on this device and forgets its remembered unlock key. Resume or discard a saved listing batch first. Your listings on warframe.market are not changed."
-msgstr "로그아웃하면 이 기기에 저장된 암호화 로그인과 기억된 잠금 해제 키가 삭제되고, 중단된 로컬 등록 묶음도 버려집니다. warframe.market의 등록은 바뀌지 않습니다."
+msgid "Signing out removes the encrypted sign-in saved on this device and forgets its remembered unlock key. Resume or discard a saved listing batch first. Your listings on warframe.market are not changed."
+msgstr "로그아웃하면 이 기기에 암호화해 저장한 로그인 정보를 지우고 기억한 잠금 해제 키도 잊습니다. 먼저 저장된 등록 묶음을 이어서 하거나 버리세요. warframe.market의 판매 목록은 바뀌지 않습니다."
 
-#. Setting help.
+#. Setting help while signed out.
 #, fuzzy
-msgctxt "settings.manageLogin"
-msgid "Manage the encrypted login saved on this device."
-msgstr "이 기기에 저장된 암호화 로그인을 관리합니다."
+msgctxt "settings.signInHelp"
+msgid "Sign in to list, reprice and show your status on warframe.market. The sign-in is saved encrypted on this device."
+msgstr "로그인하면 warframe.market에서 등록, 가격 조정, 상태 표시를 할 수 있습니다. 로그인 정보는 이 기기에 암호화되어 저장됩니다."
+
+#. Setting help while the saved sign-in is locked.
+#, fuzzy
+msgctxt "settings.lockedHelp"
+msgid "Your sign-in is saved on this device but not opened yet. Unlock opens it without asking for anything. Signing out removes it and forgets its unlock key; resume or discard a saved listing batch first. Your listings on warframe.market are not changed."
+msgstr "로그인 정보가 이 기기에 저장되어 있지만 아직 열리지 않았습니다. 잠금 해제는 아무것도 묻지 않고 엽니다. 로그아웃하면 정보를 지우고 잠금 해제 키도 잊습니다. 먼저 저장된 등록 묶음을 이어서 하거나 버리세요. warframe.market의 판매 목록은 바뀌지 않습니다."
+
+#. Button: opens the warframe.market sign-in.
+#, fuzzy
+msgctxt "settings.signIn"
+msgid "Sign in"
+msgstr "로그인"
+
+#. Button: opens the saved warframe.market sign-in.
+#, fuzzy
+msgctxt "settings.unlock"
+msgid "Unlock"
+msgstr "잠금 해제"
+
+#. Inline question before signing out.
+#, fuzzy
+msgctxt "settings.askLogout"
+msgid "Sign out of warframe.market on this device?"
+msgstr "이 기기에서 warframe.market 로그아웃할까요?"
 
 #. Button while busy.
 #, fuzzy
 msgctxt "settings.loggingOut"
-msgid "Logging out…"
+msgid "Signing out…"
 msgstr "로그아웃 중…"
 
-#. Button.
+#. Button that answers the sign-out question.
 #, fuzzy
 msgctxt "settings.confirmLogout"
-msgid "Confirm log out"
-msgstr "로그아웃 확인"
+msgid "Sign out now"
+msgstr "지금 로그아웃"
 
 #. Button.
 #, fuzzy
 msgctxt "settings.logout"
-msgid "Log out"
+msgid "Sign out"
 msgstr "로그아웃"
 
 #. Button.
@@ -9132,7 +9241,7 @@ msgstr "취소"
 #. Error.
 #, fuzzy
 msgctxt "settings.logoutFailed"
-msgid "Couldn’t log out: {error}"
+msgid "Couldn’t sign out: {error}"
 msgstr "로그아웃하지 못했습니다: {error}"
 
 #. Section heading and link.
@@ -9672,6 +9781,24 @@ msgstr "삭제 중…"
 msgctxt "prices.delete"
 msgid "Delete recent reports"
 msgstr "최근 보고 삭제"
+
+#. Inline question before deleting.
+#, fuzzy
+msgctxt "prices.askDelete"
+msgid "Delete this install’s reports from this week and last week? This can’t be undone."
+msgstr "이 설치본의 이번 주와 지난주 보고서를 삭제할까요? 되돌릴 수 없습니다."
+
+#. Button that answers the question.
+#, fuzzy
+msgctxt "prices.confirmDelete"
+msgid "Delete reports"
+msgstr "보고서 삭제"
+
+#. Button.
+#, fuzzy
+msgctxt "prices.cancelDelete"
+msgid "Cancel"
+msgstr "취소"
 
 #. Terms.
 #, fuzzy
@@ -10601,7 +10728,7 @@ msgstr "로그인하기 전에 warframe.market 창이 닫혔습니다."
 #. Dialog heading.
 #, fuzzy
 msgctxt "auth.loginTitle"
-msgid "Log in to warframe.market"
+msgid "Sign in to warframe.market"
 msgstr "warframe.market 로그인"
 
 #. Dialog text. WFM = warframe.market.
@@ -10610,6 +10737,12 @@ msgstr "warframe.market 로그인"
 msgctxt "auth.loginLede"
 msgid "You sign in on warframe.market’s own page - your WFM password never passes through TennoWorth. The sign-in is saved encrypted on this device, so you stay signed in."
 msgstr "로그인은 warframe.market 자체 페이지에서 하므로 WFM 비밀번호는 TennoWorth를 거치지 않습니다. 로그인 토큰은 직접 정한 암호로 이 PC에 암호화되어 저장됩니다."
+
+#. Dialog text in the paste-a-token mode.
+#, fuzzy
+msgctxt "auth.tokenLede"
+msgid "Sign in on warframe.market in your own browser, then paste its session token here. TennoWorth checks it with warframe.market and saves it encrypted on this device."
+msgstr "자신의 브라우저에서 warframe.market에 로그인한 뒤 세션 토큰을 여기에 붙여 넣으세요. TennoWorth가 warframe.market에서 확인하고 이 기기에 암호화해 저장합니다."
 
 #. Field label; the token guide refers to it.
 #, fuzzy
@@ -10727,6 +10860,36 @@ msgctxt "auth.unlocking"
 msgid "Unlocking…"
 msgstr "잠금 해제 중…"
 
+#. Unlock error on Linux. Keep the product names.
+#, fuzzy
+msgctxt "auth.keyring"
+msgid "Your system’s password store (GNOME Keyring or KWallet) didn’t answer. Start or unlock it, then Try again. Or sign in again: without a password store, TennoWorth keeps the key in a file only your user account can read."
+msgstr "시스템 비밀번호 저장소(GNOME Keyring 또는 KWallet)가 응답하지 않았습니다. 저장소를 시작하거나 잠금을 해제한 뒤 다시 시도하세요. 또는 다시 로그인하세요. 비밀번호 저장소가 없으면 TennoWorth는 내 사용자 계정만 읽을 수 있는 파일에 키를 보관합니다."
+
+#. Unlock error on Windows. Keep the product name.
+#, fuzzy
+msgctxt "auth.keyringWindows"
+msgid "Windows Credential Manager didn’t answer. Try again in a moment, or sign in again: TennoWorth then keeps the key in a file only your user account can read."
+msgstr "Windows Credential Manager가 응답하지 않았습니다. 잠시 후 다시 시도하거나 다시 로그인하세요. 그러면 TennoWorth가 내 사용자 계정만 읽을 수 있는 파일에 키를 보관합니다."
+
+#. Unlock error: the key file exists but cannot be read.
+#, fuzzy
+msgctxt "auth.keyFile"
+msgid "TennoWorth couldn’t read the file that holds the key to your saved sign-in. Sign in again to replace it."
+msgstr "TennoWorth가 저장된 로그인의 키가 든 파일을 읽지 못했습니다. 다시 로그인해 파일을 바꾸세요."
+
+#. Unlock error in the controller layout.
+#, fuzzy
+msgctxt "auth.keyringGaming"
+msgid "Steam Gaming Mode usually runs no password store, so the saved sign-in can’t be opened here. Sign in again: TennoWorth then keeps the key in a file only your user account can read."
+msgstr "Steam Gaming Mode에는 보통 비밀번호 저장소가 없어서 여기서는 저장된 로그인을 열 수 없습니다. 다시 로그인하세요. 그러면 TennoWorth가 내 사용자 계정만 읽을 수 있는 파일에 키를 보관합니다."
+
+#. Disclosure holding the system’s own error text, for a bug report.
+#, fuzzy
+msgctxt "auth.details"
+msgid "Technical details"
+msgstr "기술 세부 정보"
+
 #. Screen reader name of the browser choice.
 #, fuzzy
 msgctxt "guide.browser"
@@ -10790,8 +10953,8 @@ msgstr "위의 <b>{field}</b> 칸에 붙여넣으세요."
 #. Note.
 #, fuzzy
 msgctxt "guide.note"
-msgid "TennoWorth checks the token with warframe.market before saving it, encrypted. It signs in as you, so don’t share it. Close the tab rather than logging out of warframe.market there - logging out may end this token too."
-msgstr "TennoWorth는 토큰을 암호화해 저장하기 전에 warframe.market에서 확인합니다. 토큰은 본인으로 로그인하는 수단이므로 공유하지 마세요. 그곳에서 warframe.market 로그아웃을 하지 말고 탭만 닫으세요. 로그아웃하면 이 토큰도 만료될 수 있습니다."
+msgid "TennoWorth checks the token with warframe.market before saving it, encrypted. It signs in as you, so don’t share it. Close the tab rather than signing out of warframe.market there - signing out may end this token too."
+msgstr "TennoWorth는 토큰을 warframe.market에서 확인한 뒤 암호화해 저장합니다. 토큰은 사용자로 로그인하므로 공유하지 마세요. 그곳에서 warframe.market 로그아웃 대신 탭을 닫으세요. 로그아웃하면 이 토큰도 끝날 수 있습니다."
 
 #. Band note: the other reroll tier was used.
 #, fuzzy
@@ -13123,8 +13286,8 @@ msgstr "연결 중…"
 #. Status line.
 #, fuzzy
 msgctxt "presence.line.notVerified"
-msgid "warframe.market refused: account not verified"
-msgstr "warframe.market 거부: 인증되지 않은 계정"
+msgid "Account not verified on warframe.market"
+msgstr "warframe.market 계정 미인증"
 
 #. Status line.
 #, fuzzy
@@ -13189,8 +13352,14 @@ msgstr "warframe.market에서 설정됨"
 #. Problem.
 #, fuzzy
 msgctxt "presence.problem.notVerified"
-msgid "warframe.market refused the change: this account is not verified. Verify it on warframe.market, then choose a status again."
-msgstr "warframe.market이 변경을 거부했습니다. 이 계정은 인증되지 않았습니다. warframe.market에서 인증한 뒤 상태를 다시 고르세요."
+msgid "warframe.market only shows a status for verified accounts, and this one isn’t verified yet. Verify it on warframe.market, then sign out and back in here, or restart TennoWorth, to choose a status."
+msgstr "warframe.market은 인증된 계정에만 상태를 표시하며 이 계정은 아직 인증되지 않았습니다. warframe.market에서 인증한 뒤 여기서 로그아웃했다가 다시 로그인하거나 TennoWorth를 다시 시작해 상태를 선택하세요."
+
+#. Link to the website, where the account is verified.
+#, fuzzy
+msgctxt "presence.openWfm"
+msgid "Open warframe.market"
+msgstr "warframe.market 열기"
 
 #. Problem.
 #, fuzzy
@@ -13330,8 +13499,20 @@ msgstr "warframe.market 상태 읽는 중…"
 #. Note.
 #, fuzzy
 msgctxt "presence.locked"
-msgid "Unlock your warframe.market session to show or change your status. Until then warframe.market keeps whatever it last had."
-msgstr "상태를 표시하거나 바꾸려면 warframe.market 세션 잠금을 해제하세요. 그때까지 warframe.market은 마지막 상태를 유지합니다."
+msgid "Unlock warframe.market to show or change your status. Until then warframe.market keeps whatever it last had."
+msgstr "상태를 표시하거나 바꾸려면 warframe.market 잠금을 해제하세요. 그때까지 warframe.market은 마지막 상태를 유지합니다."
+
+#. Note while signed out.
+#, fuzzy
+msgctxt "presence.signedOut"
+msgid "Sign in to warframe.market to show or change your status."
+msgstr "상태를 표시하거나 바꾸려면 warframe.market에 로그인하세요."
+
+#. Setting help.
+#, fuzzy
+msgctxt "presence.statusHelpPlain"
+msgid "What other traders see next to your orders."
+msgstr "다른 거래자가 내 주문 옆에서 보는 상태입니다."
 
 #. Setting help; line is the status line.
 #, fuzzy
@@ -14683,10 +14864,9 @@ msgstr "PC 밖으로 절대 나가지 않는 것"
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
-#| msgid "There are no TennoWorth accounts and no inventory upload: the site only downloads the public market snapshot, and the desktop app computes every item, price join, and ranking on your machine. If you log in to warframe.market to post listings, that login token is <b>encrypted on disk</b> (AES-256-GCM) at <code>~/.config/wfminv/</code> (or the Windows equivalent), and the webview never sees it - it stays in the Rust process. The desktop app can optionally remember the unlock key in your OS keyring (KWallet, GNOME Keyring, Windows Credential Manager) - never the passphrase itself; details in SECURITY.md."
 msgctxt "faq.local.a1"
-msgid "There are no TennoWorth accounts and no inventory upload: the site only downloads the public market snapshot, and the desktop app computes every item, price join, and ranking on your machine. If you log in to warframe.market to post listings, that login token is <b>encrypted on disk</b> (AES-256-GCM) at <code>~/.config/wfminv/</code> (or the Windows equivalent), and the webview never sees it - it stays in the Rust process. The key that opens it is kept in your OS keyring (KWallet, GNOME Keyring, Windows Credential Manager), or in a file only your user can read where there is no keyring; details in SECURITY.md."
-msgstr "TennoWorth 계정도, 소지품 업로드도 없습니다. 사이트는 공개 시세 스냅샷만 내려받고, 데스크톱 앱은 모든 아이템, 가격 연결, 순위를 내 PC에서 계산합니다. 등록을 올리려고 warframe.market에 로그인하면 그 로그인 토큰은 <code>~/.config/wfminv/</code>(또는 Windows의 해당 위치)에 <b>암호화되어 디스크에 저장</b>되며(AES-256-GCM), 웹뷰는 이를 볼 수 없고 Rust 프로세스 안에만 머뭅니다. 데스크톱 앱은 선택적으로 잠금 해제 키를 OS 키링(KWallet, GNOME Keyring, Windows Credential Manager)에 기억할 수 있으며, 암호 자체는 저장하지 않습니다. 자세한 내용은 SECURITY.md에 있습니다."
+msgid "There are no TennoWorth accounts and no inventory upload: the site only downloads the public market snapshot, and the desktop app computes every item, price join, and ranking on your machine. If you sign in to warframe.market to post listings, that sign-in token is <b>encrypted on disk</b> (AES-256-GCM) at <code>~/.config/wfminv/</code> (or the Windows equivalent), and the webview never sees it - it stays in the Rust process. The key that opens it is kept in your OS keyring (KWallet, GNOME Keyring, Windows Credential Manager), or in a file only your user can read where there is no keyring; details in SECURITY.md."
+msgstr "TennoWorth 계정도, 인벤토리 업로드도 없습니다. 사이트는 공개 마켓 스냅샷만 내려받고, 데스크톱 앱은 모든 아이템, 가격 대조, 순위를 내 컴퓨터에서 계산합니다. 판매 등록을 위해 warframe.market에 로그인하면 그 로그인 토큰은 <code>~/.config/wfminv/</code>(또는 Windows의 해당 위치)에 <b>디스크에 암호화되어</b>(AES-256-GCM) 저장되며, webview는 이를 절대 보지 않고 Rust 프로세스 안에 남습니다. 이를 여는 키는 OS 키링(KWallet, GNOME Keyring, Windows Credential Manager)에, 키링이 없으면 내 사용자만 읽을 수 있는 파일에 보관됩니다. 자세한 내용은 SECURITY.md를 참고하세요."
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
@@ -15910,9 +16090,10 @@ msgid "Scanning…"
 msgstr ""
 
 #. Status.
+#, fuzzy
 msgctxt "gaming.wfmSignedIn"
-msgid "warframe.market connected"
-msgstr ""
+msgid "warframe.market signed in"
+msgstr "warframe.market 로그인됨"
 
 #. Status.
 msgctxt "gaming.wfmLocked"
@@ -15920,9 +16101,10 @@ msgid "warframe.market locked"
 msgstr ""
 
 #. Status.
+#, fuzzy
 msgctxt "gaming.wfmSignedOut"
-msgid "warframe.market not connected"
-msgstr ""
+msgid "warframe.market signed out"
+msgstr "warframe.market 로그아웃됨"
 
 #. Sell now heading line. {value} is platinum.
 msgctxt "gaming.sellSummary"
@@ -16068,16 +16250,37 @@ msgctxt "gaming.fixAll"
 msgid "Fix all prices"
 msgstr ""
 
-#. Orders when signed out or locked.
+#. Orders while the saved sign-in is locked.
+#, fuzzy
 msgctxt "gaming.ordersLocked"
-msgid "Connect warframe.market to see your listings."
-msgstr ""
+msgid "Unlock warframe.market to see your listings."
+msgstr "판매 목록을 보려면 warframe.market 잠금을 해제하세요."
+
+#. Orders while signed out.
+#, fuzzy
+msgctxt "gaming.ordersSignedOut"
+msgid "Sign in to warframe.market to see your listings."
+msgstr "판매 목록을 보려면 warframe.market에 로그인하세요."
 
 #. Button.
 #. Max 28 characters.
-msgctxt "gaming.connect"
-msgid "Connect warframe.market"
-msgstr ""
+#, fuzzy
+msgctxt "gaming.signIn"
+msgid "Sign in to warframe.market"
+msgstr "warframe.market 로그인"
+
+#. Button: replaces a saved sign-in that cannot be opened. Max 20 characters.
+#, fuzzy
+msgctxt "gaming.signInAgain"
+msgid "Sign in again"
+msgstr "다시 로그인"
+
+#. Button.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "gaming.unlock"
+msgid "Unlock warframe.market"
+msgstr "warframe.market 잠금 해제"
 
 #. Orders empty state.
 msgctxt "gaming.noOrders"
@@ -16242,6 +16445,25 @@ msgstr ""
 msgctxt "gaming.signOut"
 msgid "Sign out"
 msgstr ""
+
+#. Button, after the first press.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "gaming.confirmSignOut"
+msgid "Confirm sign out"
+msgstr "로그아웃 확인"
+
+#. Setup row help after the first press of Sign out.
+#, fuzzy
+msgctxt "gaming.signOutArmed"
+msgid "Press A again to sign out. Your listings stay up."
+msgstr "로그아웃하려면 A를 한 번 더 누르세요. 판매 목록은 그대로 남습니다."
+
+#. Setup row help; error is the reason.
+#, fuzzy
+msgctxt "gaming.signOutFailed"
+msgid "Couldn’t sign out: {error}"
+msgstr "로그아웃하지 못했습니다: {error}"
 
 #. Settings row title, shown only in Steam Gaming Mode.
 msgctxt "gaming.gamingLayout"

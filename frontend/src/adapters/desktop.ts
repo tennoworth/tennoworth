@@ -335,7 +335,7 @@ export async function desktopWfmLoginCancel(): Promise<void> {
 /**
  * Opens the saved sign-in with the key this device kept. Rejects with
  * `needs_login` when it can no longer open, `keyring_unavailable` when the
- * key store did not answer.
+ * key store did not answer, `key_file_unreadable` when only the key file failed.
  */
 export async function desktopWfmUnlock(): Promise<void> {
   try {

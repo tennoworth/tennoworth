@@ -21,7 +21,7 @@
   /** Sections whose rows name an item, so View opens its details. */
   const WITH_DETAILS: Section[] = ['sell', 'watches', 'ledger'];
 
-  let { ordersIssues, market, priceRule, bulkSlugs, liveListed, results, ready, pending, hasInventory, canList, blockReason, actionLabel, oncheck, adviceError, adviceRetrying, calculationError, marketLoadError, marketReloading, onreloadmarket, onretry, tradeAllowance, scanning, scanText, wfmStatus, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop }: {
+  let { ordersIssues, market, priceRule, bulkSlugs, liveListed, results, ready, pending, hasInventory, canList, blockReason, actionLabel, oncheck, adviceError, adviceRetrying, calculationError, marketLoadError, marketReloading, onreloadmarket, onretry, tradeAllowance, scanning, scanText, wfmStatus, ordersUnlocking = false, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop }: {
     results: SellRow[];
     ready: boolean;
     pending: boolean;
@@ -54,10 +54,12 @@
       overlayStatus(): Promise<OverlayStatus>;
     };
     ordersInput: Omit<OrdersInput, 'active'>;
+    /** The saved sign-in is being opened quietly for Orders. */
+    ordersUnlocking?: boolean;
     onlist: (rows?: SellRow | SellRow[]) => void;
     onscan: () => void;
     onauth: (code: 'needs_login' | 'needs_unlock') => void;
-    onsignout: () => void;
+    onsignout: () => Promise<void>;
     ondesktop: () => void;
   } = $props();
 
@@ -148,7 +150,7 @@
   <main class="gm-body">
     <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {results} {market} {priceRule} {bulkSlugs} {liveListed} {ready} {pending} {hasInventory} {canList} {blockReason} {actionLabel} {tradeAllowance} {adviceError} {adviceRetrying} {calculationError} {marketLoadError} {marketReloading} {onreloadmarket} {onlist} {oncheck} {onretry} /></div>
     <div class="gm-pane" hidden={section !== 'rewards'}><GamingRewards bind:this={rewards} settings={overlay} status={overlayStatus} onenable={() => void setOverlay(true)} /></div>
-    <div class="gm-pane" hidden={section !== 'orders'}><GamingOrders bind:this={orders} input={ordersInput} active={section === 'orders'} {wfmStatus} onconnect={connect} /></div>
+    <div class="gm-pane" hidden={section !== 'orders'}><GamingOrders bind:this={orders} input={ordersInput} active={section === 'orders'} {wfmStatus} unlocking={ordersUnlocking} onconnect={connect} onsignin={() => onauth('needs_login')} /></div>
     <div class="gm-pane" hidden={section !== 'watches'}><GamingWatches bind:this={watches} active={section === 'watches'} oncount={(count) => (watchCount = count)} /></div>
     <div class="gm-pane" hidden={section !== 'ledger'}><GamingLedger {market} active={section === 'ledger'} /></div>
     <div class="gm-pane" hidden={section !== 'setup'}>
@@ -276,6 +278,7 @@
     cursor: pointer;
   }
   .gaming :global(.gm-action.primary) { background: var(--ink-bar); color: var(--on-ink); border-color: var(--ink-bar); }
+  .gaming :global(.gm-action[aria-disabled="true"]) { color: var(--muted); cursor: default; }
   .gaming :global(.gm-empty) { display: grid; gap: var(--s3); justify-items: start; align-content: start; max-width: 40rem; padding: var(--s4) 0; }
   .gaming :global(.gm-empty p) { margin: 0; }
   .gaming :global(.gm-cards) { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); align-content: start; }

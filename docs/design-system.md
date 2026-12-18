@@ -394,8 +394,9 @@ Focus is never dropped to the page. Shared behaviours in
   the same way and send only on Enter, Space or a click.
 - A destructive one-key action asks inline first, with focus on the safe
   choice and Escape backing out: Clear saved scan, Clear history, Remove a
-  watch, Delete an order. Escape in an edited listing review asks before
-  discarding the edits.
+  watch, Delete an order, Sign out, Delete recent reports. The question is an
+  untoned `.ui-notice` (an ink edge); only its destructive button is `bad`.
+  Escape in an edited listing review asks before discarding the edits.
 - A text suggestion list is a combobox: the field keeps focus, arrows move
   `aria-activedescendant`, Enter picks, Escape closes the list.
 - A date grid is one Tab stop moved with the arrows (Calendar).
@@ -1067,9 +1068,17 @@ persists (`layout`).
   Watches, Ledger, Setup. LB and RB step through them; Menu opens Setup. The
   selected section's tab is the rail's inversion; a hovered tab takes
   `--rail-hover`.
+- Orders never opens a sign-in dialog, which would hold the pad on a section
+  the player is stepping through. A locked session is opened quietly once per
+  session; if that fails, the section says so and offers Unlock (the default
+  for A) and Sign in again, or Sign in when there is no saved sign-in left.
+  While the quiet attempt runs, Unlock reads Unlocking… and a press joins the
+  attempt, opening the unlock dialog with its error the moment it fails;
+  Sign in again is held until it ends.
 - Watches lists each price watch as a row: its rule, today's price and when it
   last hit. A arms Remove and a second A removes; leaving the row disarms it,
-  as Orders arms a fix. X checks every watch now. Adding a watch needs the item
+  as Orders arms a fix, and Setup arms Sign out the same way. X checks every
+  watch now. Adding a watch needs the item
   search, so it stays in the desktop layout and a tip says so.
 - When the hold/sell advice fails, Sell now shows the desktop layout's
   warning and Retry above the picks, as a `.gm-notice`, since the picks then
@@ -1388,7 +1397,11 @@ beside the trigger, as the word does inside it, so a status change never
 changes the strip's width or height.
 
 Settings shows the status first on the warframe.market summary card, with the
-session on its second line. The account panel's Trade presence group holds the
+session on its second line; while signed out or locked the card names the
+state and the step instead, and never a status the channel cannot show. The
+account words are one set everywhere: Sign in, Sign out, Unlock, Locked,
+Signed out. The status menu scrolls inside itself when the window is shorter
+than it. The account panel's Trade presence group holds the
 status as a `.ui-segmented` choice, Follow the game with the status chosen for
 when Warframe closes, and keep status for. Follow the game's description
 states warframe.market's rule that Online in game means answering and trading

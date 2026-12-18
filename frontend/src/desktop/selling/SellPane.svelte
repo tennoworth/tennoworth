@@ -64,6 +64,10 @@
     calculationErrorShown?: boolean;
     estimatedGuidance?: boolean;
     canList?: boolean;
+    /** Why listing is off, said on each pick's List; `account` when signing in or unlocking clears it. */
+    listBlock?: { reason: string; account: 'signed-out' | 'locked' | null } | null;
+    /** The warframe.market session, which decides what the trades line asks for. */
+    wfmState?: 'signed-out' | 'locked' | 'unlocked' | null;
     unavailableCount?: number;
     listingActionLabel?: string;
     oncheckListings?: () => void;
@@ -101,7 +105,7 @@
     applyPreset, setReserveCopies, toggleFiltersOpen, 
     dismissSellOnboarding, dismissKeepCopiesNudge,
     openListingFlow, receipts, onmakevisible, onopenorders,
-    pendingBanner, keep, estimatedGuidance = false, canList = true, unavailableCount = 0, listingActionLabel, oncheckListings, calculationPending = false, calculationError = null, onretryCalculation, calculationErrorShown = false,
+    pendingBanner, keep, estimatedGuidance = false, canList = true, listBlock = null, wfmState = null, unavailableCount = 0, listingActionLabel, oncheckListings, calculationPending = false, calculationError = null, onretryCalculation, calculationErrorShown = false,
   tradeAllowance = null, bulkSlugs = null, liveListed = () => 0, priceRule = null, market = null,
   }: Props = $props();
 
@@ -425,10 +429,13 @@
     <span class="muted picks-exp picks-weekend">{t(weekend === 'before' ? 'sell.weekendBefore' : 'sell.weekendDuring')}</span>
   {/if}
   {#if tradesLeft != null}
-    <span class="muted picks-trades" role="status" title={tradesLeft > 0 && !bulkSlugs ? t('sell.unlockToCount') : undefined}>
+    <span class="muted picks-trades" role="status" title={tradesLeft > 0 && !bulkSlugs ? t(wfmState === 'locked' ? 'sell.unlockToCount' : wfmState === 'signed-out' ? 'sell.signInToCount' : 'sell.bulkUnknown') : undefined}>
       {#if gauge}<span class="trade-gauge" aria-hidden="true">{#each gauge as cell}<i class={cell}></i>{/each}</span>{/if}
       <span>{#if tradesLeft === 0}{t('sell.noTradesLeft')}{:else if !bulkSlugs}{t(tradeAllowance?.confidence === 'estimated' ? 'sell.aboutTradesLeft' : 'sell.tradesLeft', { count: tradesLeft })}{:else}{t(tradeAllowance?.confidence === 'estimated' ? 'sell.usesAboutTrades' : 'sell.usesTrades', { count: tradesLeft, used: tradeSplit.used })}{/if}{#if tradeSplit.later.length}{' · '}{t('sell.afterResetCount', { count: tradeSplit.later.length })}{/if}</span>
     </span>
+  {/if}
+  {#if !canList && listBlock?.account}
+    <span class="muted picks-exp picks-blocked">{t(listBlock.account === 'locked' ? 'sell.picksUnlock' : 'sell.picksSignIn')}</span>
   {/if}
 {/snippet}
 
@@ -437,7 +444,7 @@
   <span class="cut-label">{t('sell.afterReset', { time: resetIn() })}</span>
   <span class="muted">{tradesLeft === 0 ? t('sell.noTradesLeftSentence') : ''}{t(tradeSplit.later.length === 1 ? 'sell.laterNeedOne' : 'sell.laterNeedMany', { count: tradeSplit.laterTrades })}{tradesLeft ? t('sell.moreThanFree', { count: tradesLeft - tradeSplit.used }) : ''}{t('sell.listingIsFree')}</span>
   {#if unlisted.length}
-    <button type="button" class="pick-list cut-list" disabled={!calculationReady || !canList} onclick={() => { if (calculationReady && canList) openListingFlow(unlisted); }}>{unlisted.length === 1 ? t('sell.listItNow') : t('sell.listTheseNow', { count: unlisted.length })}</button>
+    <button type="button" class="pick-list cut-list" disabled={!calculationReady || !canList} title={!canList ? listBlock?.reason : undefined} onclick={() => { if (calculationReady && canList) openListingFlow(unlisted); }}>{unlisted.length === 1 ? t('sell.listItNow') : t('sell.listTheseNow', { count: unlisted.length })}</button>
   {/if}
 {/snippet}
 
@@ -479,7 +486,7 @@
     </span>
   {:else}
   <span class="pick-actions">
-    <button class="pick-list" data-pick={p.key ?? p.slug} disabled={!calculationReady || !canList} onclick={() => { if (calculationReady && canList) openListingFlow(p); }} aria-label={t('sell.listItem', { item: p.name })}>{t('sell.list')}</button>
+    <button class="pick-list" data-pick={p.key ?? p.slug} disabled={!calculationReady || !canList} title={!canList ? listBlock?.reason : undefined} onclick={() => { if (calculationReady && canList) openListingFlow(p); }} aria-label={t('sell.listItem', { item: p.name })}>{t('sell.list')}</button>
     <button
       type="button"
       class="pick-snooze"

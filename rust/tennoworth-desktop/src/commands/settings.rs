@@ -29,9 +29,14 @@ pub async fn protection_state(
             inventory.snapshot_id,
         )
         .and_then(|()| {
-            session
-                .require_signed_in()
-                .map_err(|_| "Unlock WFM to account for your current listings.".to_string())
+            session.require_signed_in().map_err(|e| {
+                if e.code == "needs_login" {
+                    "Sign in to warframe.market to account for your current listings."
+                } else {
+                    "Unlock warframe.market to account for your current listings."
+                }
+                .to_string()
+            })
         });
         let read = signed_in
             .as_ref()

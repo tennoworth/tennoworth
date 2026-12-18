@@ -248,7 +248,7 @@ impl PresenceStatus {
 
     pub fn tray_label(&self) -> String {
         if !self.signed_in {
-            return "Status: unlock TennoWorth to change".into();
+            return "Status: unlock or sign in to warframe.market".into();
         }
         if self.problem == Some(PresenceProblem::NotVerified) {
             return "Status: refused, account not verified".into();
@@ -1350,7 +1350,10 @@ mod tests {
     #[test]
     fn the_tray_line_names_the_status() {
         let mut status = PresenceStatus::new(PresenceSettings::default());
-        assert_eq!(status.tray_label(), "Status: unlock TennoWorth to change");
+        assert_eq!(
+            status.tray_label(),
+            "Status: unlock or sign in to warframe.market"
+        );
         status.signed_in = true;
         status.status = Some(PresenceChoice::Ingame);
         assert_eq!(status.tray_label(), "Status: Online in game");
