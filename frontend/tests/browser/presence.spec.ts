@@ -15,6 +15,14 @@ async function within(page: Page, element: Locator): Promise<void> {
   expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
 }
 
+async function uncovered(element: Locator): Promise<boolean> {
+  return element.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    return hit !== null && node.contains(hit);
+  });
+}
+
 for (const theme of ['light', 'dark'] as const) {
   test(`${theme} status menu picks a status, pauses following and stays inside narrow windows`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
@@ -97,6 +105,23 @@ test('presence settings open at the account panel and keep a refused account rea
   await expect(group.getByRole('button', { name: 'Online', exact: true })).toBeDisabled();
   await expect(page.locator('.glance')).toContainText('Verify account');
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme} status menu opened in a short window keeps its last item clickable above the key legend`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.setViewportSize({ width: 1200, height: 480 });
+    await page.goto('/?preview-desktop&sample&presence=unverified');
+    await expect(page.locator('.key-legend')).toBeVisible();
+    await page.locator('.statusbar .presence .trigger').click();
+    const menu = page.locator('#presence-menu');
+    const last = menu.getByRole('button', { name: 'Presence settings →' });
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    expect(await uncovered(last), 'nothing covers the last item').toBe(true);
+    await last.click();
+    await expect(page.locator('#settings-account [aria-labelledby="set-presence"]')).toBeVisible();
+  });
+}
 
 test('a signed-out session names the step instead of a status', async ({ page }) => {
   await page.goto('/?preview-desktop&sample=logged-out');
