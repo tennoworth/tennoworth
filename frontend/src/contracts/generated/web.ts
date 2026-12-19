@@ -1655,9 +1655,15 @@ platinum: number,
  */
 prefill: number,
 /**
- * The 48-hour average, `0` when unknown.
+ * The 48-hour average, or the 90-day median when `vol` is 0; `0` when
+ * unknown.
  */
 avg: number,
+/**
+ * The 48-hour volume of the entry `avg` comes from (its rank or size):
+ * 0 means `avg` is the 90-day median.
+ */
+vol?: number | null,
 /**
  * The snapshot figures of the row's rank the rule can start from.
  */

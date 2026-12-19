@@ -35,7 +35,7 @@ export const TABLE = {
   'table.help.volume_48h.dir': m('higher = more liquid; ≥ 5 is healthy', 'Column guide: how to read Vol 48h.'),
   'table.help.ratio': m('Live buyers ÷ live sellers - a rough demand signal.', 'Column guide: Demand.'),
   'table.help.ratio.dir': m('> 1 = buyers outnumber sellers', 'Column guide: how to read Demand.'),
-  'table.help.potential_plat': m('Sellable copies × the 48 h average trade price. Optimistic - selling many copies usually clears below the average.', 'Column guide: Stack value.'),
+  'table.help.potential_plat': m('Sellable copies × the Avg price (the 48 h average, or the 90-day median for an item with no trade in 48 h). Optimistic - selling many copies usually clears below the average.', 'Column guide: Stack value.'),
   'table.help.potential_plat.dir': m('upper bound, not realistic', 'Column guide: how to read Stack value.'),
   'table.help.raw_value': m('Sellable copies × the average of the ~5 cheapest live asks (the highlighted @ price). What the stack is worth at current listings - no liquidity discount; one troll listing barely moves it.', 'Column guide: Raw value.'),
   'table.help.raw_value.dir': m('uses Sellable × Avg when no live asks are listed', 'Column guide: how to read Raw value.'),

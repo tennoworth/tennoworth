@@ -65,12 +65,12 @@ pub struct VerdictRow {
     /// The price the review suggested when it opened: what the rule produced.
     #[ts(type = "number")]
     pub prefill: Option<f64>,
-    /// The 48-hour average, `0` when unknown.
+    /// The 48-hour average, or the 90-day median when `vol` is 0; `0` when
+    /// unknown.
     #[ts(type = "number")]
     pub avg: Option<f64>,
-    /// The 48-hour volume, from `item` when the row carries its snapshot
-    /// entry; 0 means `avg` is the 90-day median.
-    #[ts(skip)]
+    /// The 48-hour volume of the entry `avg` comes from (its rank or size):
+    /// 0 means `avg` is the 90-day median.
     pub vol: Option<f64>,
     /// The snapshot figures of the row's rank the rule can start from.
     pub evidence: Option<PriceEvidence>,
@@ -126,7 +126,7 @@ impl VerdictRow {
             platinum: page::number(v, "platinum"),
             prefill: page::number(v, "prefill"),
             avg: page::number(v, "avg"),
-            vol: v.get("item").and_then(|item| page::number(item, "vol")),
+            vol: page::number(v, "vol"),
             evidence,
             median,
             live: page::object(v, "live").map(LiveBook::read),
@@ -251,7 +251,8 @@ fn off_band(platinum: f64, reference: f64) -> bool {
     reference > 0.0 && (platinum - reference).abs() > reference * PRICE_OFF_BAND
 }
 
-/// The caution on a price far from the 48h average, as a review row with no
+/// The caution on a price far from the 48h average (or the 90-day median that
+/// stands in for it), as a review row with no
 /// rule of its own shows it.
 pub(crate) fn off_average(platinum: f64, avg: f64, vol: f64) -> Option<PriceOff> {
     off_band(platinum, avg).then(|| {
@@ -1033,7 +1034,9 @@ mod tests {
 
     #[test]
     fn an_item_with_no_48h_trade_is_held_to_its_90_day_median_by_name() {
-        let row = |vol: f64| json!({ "platinum": 14, "prefill": 14, "avg": 10, "item": { "vol": vol, "avg": 10 } });
+        // A maxed copy of a mod whose rank 0 trades but whose max rank does
+        // not: the row's own volume decides, not the base item's.
+        let row = |vol: f64| json!({ "platinum": 14, "prefill": 14, "avg": 10, "vol": vol, "item": { "vol": 8, "avg": 30 } });
         let anchor = |vol: f64| one(row(vol), Value::Null, 0.0).price_off.unwrap().anchor;
         assert_eq!(anchor(0.0), PriceAnchor::Median90d);
         assert_eq!(anchor(3.0), PriceAnchor::Average);

@@ -2049,9 +2049,10 @@ msgstr "> 1 = più acquirenti che venditori"
 
 #. Column guide: Stack value.
 #, fuzzy
+#| msgid "Sellable copies × the 48 h average trade price. Optimistic - selling many copies usually clears below the average."
 msgctxt "table.help.potential_plat"
-msgid "Sellable copies × the 48 h average trade price. Optimistic - selling many copies usually clears below the average."
-msgstr "Copie vendibili × prezzo medio di scambio a 48 h. Ottimistico: vendendo molte copie di solito si scende sotto la media."
+msgid "Sellable copies × the Avg price (the 48 h average, or the 90-day median for an item with no trade in 48 h). Optimistic - selling many copies usually clears below the average."
+msgstr "Copie vendibili × prezzo medio di scambio a 48 h (la mediana a 90 giorni senza scambi in 48 h). Ottimistico: vendendo molte copie di solito si scende sotto la media."
 
 #. Column guide: how to read Stack value.
 #, fuzzy
@@ -4273,14 +4274,14 @@ msgctxt "session.listedNote"
 msgid "Relists the {listed} already listed"
 msgstr "Ripubblica le {listed} già in vendita"
 
-#. Marker under a batch price far below the 48h average; the Why column says it in full. Keep the arrow.
+#. Marker under a batch price far below the 48h average (or the 90-day median of an item with no trade in 48h); the Why column says it in full. Keep the arrow.
 #. Max 7 characters.
 #, fuzzy
 msgctxt "session.priceUnder"
 msgid "▼ {pct}%"
 msgstr "▼ {pct}%"
 
-#. Marker under a batch price far above the 48h average; the Why column says it in full. Keep the arrow.
+#. Marker under a batch price far above the 48h average (or the 90-day median of an item with no trade in 48h); the Why column says it in full. Keep the arrow.
 #. Max 7 characters.
 #, fuzzy
 msgctxt "session.priceOver"
@@ -4301,14 +4302,12 @@ msgstr "{pct}% sopra la media 48h ({avg}p): controlla che si venda prima di invi
 
 #. In the Why column of a batch row whose price is far below the 90-day median; the item had no trade in the last 48 hours, so there is no 48h average.
 #, fuzzy
-#| msgid "{pct}% under the 90-day median ({median}p), as it had no trade in 48h: check before sending."
 msgctxt "session.cautionUnderMedian"
 msgid "{pct}% under the 90-day median ({median}p): check before sending."
 msgstr "{pct}% sotto la mediana a 90 giorni ({median}p): controlla prima di inviare."
 
 #. In the Why column of a batch row whose price is far above the 90-day median; the item had no trade in the last 48 hours, so there is no 48h average.
 #, fuzzy
-#| msgid "{pct}% over the 90-day median ({median}p), as it had no trade in 48h: check it will sell before sending."
 msgctxt "session.cautionOverMedian"
 msgid "{pct}% over the 90-day median ({median}p): check it will sell before sending."
 msgstr "{pct}% sopra la mediana a 90 giorni ({median}p): controlla che si venda prima di inviare."

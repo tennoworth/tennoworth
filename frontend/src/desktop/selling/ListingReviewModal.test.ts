@@ -117,7 +117,9 @@ describe('ListingReviewModal', () => {
   // The snapshot gives an item with no trade in 48 hours its 90-day median as
   // its average, and the caution says which one it is.
   it('names the 90-day median for an item with no trade in 48h', async () => {
-    const row = (vol: number) => ({ ...rows[0], avg_price: 10, market: { vol, avg: 10, low_sell: 15, median_90d: 10 } });
+    // The row's own rank decides: rank 0 trades (market vol 8), the row's
+    // max rank had no trade in 48h.
+    const row = (vol: number) => ({ ...rows[0], avg_price: 10, volume_48h: vol, market: { vol: 8, avg: 30, low_sell: 15, median_90d: 10 } });
     for (const [vol, text] of [
       [3, 'More than 30% off the 48h average (10p) - double-check before sending'],
       [0, 'More than 30% off the 90-day median (10p); no trade in 48h - double-check before sending'],
