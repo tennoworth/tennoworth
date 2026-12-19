@@ -890,7 +890,6 @@ pub fn resolve(
     candidates(market, sources)
         .into_iter()
         .filter_map(|(slug, files)| {
-            // `checked_at` is `iso_z`, so its text order is its time order.
             let file = files
                 .iter()
                 .find(|f| missing(f).is_none())
