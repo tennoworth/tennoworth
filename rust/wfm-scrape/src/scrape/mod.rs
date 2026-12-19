@@ -606,8 +606,6 @@ pub fn analyze_item(
 /// (8.0 → "8"), the int/float split the frozen CSVs carry; the fixture
 /// comparator parses numerically regardless.
 fn fmt_num(x: f64) -> String {
-    // An empty f64 sum is -0.0 (a row kept for its monthly trades has no
-    // 48-hour days), which the CSV would carry as `-0`.
     if x == 0.0 {
         return "0".into();
     }
