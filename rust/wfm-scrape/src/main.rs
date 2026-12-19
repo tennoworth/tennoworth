@@ -285,7 +285,7 @@ fn extract_flag(args: &[String], flag: &str) -> Option<String> {
 /// Wire the `scrape` subcommand.
 ///
 /// Accepts the exact flags run-scrape.sh passes (`--filter --exclude
-/// --min-volume --out`) plus the rest of the argparse
+/// --min-volume --min-volume-28d --out`) plus the rest of the argparse
 /// surface (`--platform --limit --checkpoint-every --now`), all with matching
 /// defaults.
 /// `--fixtures-dir <DIR>` swaps live HTTP for a frozen `fixture_responses.json`
@@ -322,6 +322,15 @@ fn run_scrape_cmd(args: &[String]) -> Result<(), String> {
             .map(|s| parse_i64(s, "--min-volume"))
             .transpose()?
             .unwrap_or(5),
+        min_volume_28d: extract_flag(args, "--min-volume-28d")
+            .map(|s| {
+                s.parse::<f64>()
+                    .ok()
+                    .filter(|v| v.is_finite() && *v >= 0.0)
+                    .ok_or_else(|| format!("invalid --min-volume-28d: {s}"))
+            })
+            .transpose()?
+            .unwrap_or(0.0),
         out: PathBuf::from(extract_flag(args, "--out").unwrap_or_else(|| "wfm_results.csv".into())),
         checkpoint_every: extract_flag(args, "--checkpoint-every")
             .map(|s| parse_usize(s, "--checkpoint-every"))
