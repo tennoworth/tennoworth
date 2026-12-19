@@ -1988,9 +1988,10 @@ msgstr "dodatnia = wyfarmione, ujemna = sprzedane"
 
 #. Column guide: Avg.
 #, fuzzy
+#| msgid "Volume-weighted average across closed trades in the last 48 h."
 msgctxt "table.help.avg_price"
-msgid "Volume-weighted average across closed trades in the last 48 h."
-msgstr "Średnia ważona obrotem z zamkniętych wymian w ostatnich 48 h."
+msgid "Volume-weighted average across closed trades in the last 48 h. An item with no trade in that time shows its 90-day median instead."
+msgstr "Średnia ważona obrotem z zamkniętych wymian w ostatnich 48 h. Przedmiot bez wymian w tym czasie pokazuje medianę z 90 dni."
 
 #. Column guide: how to read Avg.
 #, fuzzy
@@ -3266,6 +3267,12 @@ msgctxt "review.priceOff"
 msgid "More than {pct}% off the 48h average ({avg}p) - double-check before sending"
 msgstr "Ponad {pct}% poniżej średniej z 48h ({avg}p) - sprawdź przed wysłaniem"
 
+#. Tooltip on a price that looks wrong, for an item with no trade in the last 48 hours, so it is judged against its 90-day median.
+#, fuzzy
+msgctxt "review.priceOffMedian"
+msgid "More than {pct}% off the 90-day median ({median}p); no trade in 48h - double-check before sending"
+msgstr "Ponad {pct}% różnicy względem mediany z 90 dni ({median}p); brak wymian w 48h - sprawdź przed wysłaniem"
+
 #. Tooltip on a price far from the one the review suggested, often a typo.
 #, fuzzy
 msgctxt "review.priceOffSuggested"
@@ -4291,6 +4298,20 @@ msgstr "{pct}% poniżej średniej 48h ({avg}p): sprawdź przed wysłaniem."
 msgctxt "session.cautionOver"
 msgid "{pct}% over the 48h average ({avg}p): check it will sell before sending."
 msgstr "{pct}% powyżej średniej 48h ({avg}p): sprawdź, czy się sprzeda, przed wysłaniem."
+
+#. In the Why column of a batch row whose price is far below the 90-day median; the item had no trade in the last 48 hours, so there is no 48h average.
+#, fuzzy
+#| msgid "{pct}% under the 90-day median ({median}p), as it had no trade in 48h: check before sending."
+msgctxt "session.cautionUnderMedian"
+msgid "{pct}% under the 90-day median ({median}p): check before sending."
+msgstr "{pct}% poniżej mediany z 90 dni ({median}p): sprawdź przed wysłaniem."
+
+#. In the Why column of a batch row whose price is far above the 90-day median; the item had no trade in the last 48 hours, so there is no 48h average.
+#, fuzzy
+#| msgid "{pct}% over the 90-day median ({median}p), as it had no trade in 48h: check it will sell before sending."
+msgctxt "session.cautionOverMedian"
+msgid "{pct}% over the 90-day median ({median}p): check it will sell before sending."
+msgstr "{pct}% powyżej mediany z 90 dni ({median}p): sprawdź, czy się sprzeda, przed wysłaniem."
 
 #. Under an item name: the batch replaces its live listing of {listed} copies and changes its unit price from {from} to {to} platinum.
 #, fuzzy

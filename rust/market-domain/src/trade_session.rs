@@ -811,7 +811,7 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
                 trades: 0,
                 reason: String::new(),
                 bid,
-                price_off: crate::review::off_average(price, priced.avg),
+                price_off: crate::review::off_average(price, priced.avg, priced.vol),
             },
             score,
             volume,
@@ -1843,10 +1843,10 @@ mod tests {
         );
         // Just past the band (7p against 10.02p is 30.14% under), the
         // marker rounds away from it: "30%" would contradict "more than 30%".
-        let edge = crate::review::off_average(7.0, 10.02).unwrap();
+        let edge = crate::review::off_average(7.0, 10.02, 5.0).unwrap();
         assert_eq!(edge.off, Some(-31.0));
         assert_eq!(
-            crate::review::off_average(13.1, 10.0).unwrap().off,
+            crate::review::off_average(13.1, 10.0, 5.0).unwrap().off,
             Some(31.0)
         );
         // Far above the average the same caution shows.

@@ -114,6 +114,22 @@ describe('ListingReviewModal', () => {
     expect(price.getAttribute('aria-invalid')).toBeNull();
   });
 
+  // The snapshot gives an item with no trade in 48 hours its 90-day median as
+  // its average, and the caution says which one it is.
+  it('names the 90-day median for an item with no trade in 48h', async () => {
+    const row = (vol: number) => ({ ...rows[0], avg_price: 10, market: { vol, avg: 10, low_sell: 15, median_90d: 10 } });
+    for (const [vol, text] of [
+      [3, 'More than 30% off the 48h average (10p) - double-check before sending'],
+      [0, 'More than 30% off the 90-day median (10p); no trade in 48h - double-check before sending'],
+    ] as const) {
+      openModal({ rows: [row(vol)] });
+      const price = screen.getByLabelText('Price for Accelerated Blast, platinum');
+      await fireEvent.input(price, { target: { value: '23' } });
+      expect(document.getElementById(price.getAttribute('aria-describedby') ?? '')?.textContent).toBe(text);
+      cleanup();
+    }
+  });
+
   // A price far from the suggestion is a caution, not a refusal: it is
   // described, not marked invalid, and Send stays on.
   it('describes a price far from its suggestion without marking it invalid', async () => {

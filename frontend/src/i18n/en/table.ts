@@ -25,7 +25,7 @@ export const TABLE = {
   'table.help.owned': m('How many copies you own in your inventory. When the "Keep copies" reserve is set above 0, the sellable count (owned minus the reserve) shows alongside it. Leveled copies (any XP) can’t be traded in-game at all, so they’re held back the same way - shown as "leveled" rather than "kept".', 'Column guide: Own.'),
   'table.help.delta': m('Change in count vs. the previous inventory you loaded.', 'Column guide: Δ.'),
   'table.help.delta.dir': m('positive = farmed, negative = sold', 'Column guide: how to read Δ.'),
-  'table.help.avg_price': m('Volume-weighted average across closed trades in the last 48 h.', 'Column guide: Avg.'),
+  'table.help.avg_price': m('Volume-weighted average across closed trades in the last 48 h. An item with no trade in that time shows its 90-day median instead.', 'Column guide: Avg.'),
   'table.help.avg_price.dir': m('noisy on low-volume items', 'Column guide: how to read Avg.'),
   'table.help.low_sell': m('Lowest current ask: the cheapest sell listing from in-game / online players.', 'Column guide: Low ask.'),
   'table.help.low_sell.dir': m('what you can realistically clear at right now', 'Column guide: how to read Low ask.'),

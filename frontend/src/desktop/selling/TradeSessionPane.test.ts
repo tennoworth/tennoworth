@@ -322,6 +322,13 @@ describe('whole listings', () => {
     expect(screen.getByText('67% under the 48h average (30p): check before sending.').closest('td')?.className).toContain('reason');
   });
 
+  it('names the 90-day median when the item had no trade in 48h', async () => {
+    mount({ copies: { Initial: copy(2) }, orders_read: true, listings: 0 },
+      { rows: [{ price_off: { anchor: 'median-90d', reference: 30, percent: 30, off: 41 } } as Plan['rows'][number]] });
+    expect(await screen.findByText('▲ 41%')).toBeTruthy();
+    expect(screen.getByText('41% over the 90-day median (30p): check it will sell before sending.')).toBeTruthy();
+  });
+
   // WFM prices a lot; the native count gives the price per copy, so a lot of
   // 6 at 40p reads 6.67p, never the lot's 40p.
   it('compares a relisted lot per copy', async () => {

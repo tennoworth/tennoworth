@@ -53,6 +53,7 @@ export const REVIEW = {
   'review.listedNote': m('{listed} already listed · the listing becomes {quantity}', 'Under an item name: copies already on the open order, and the quantity it is replaced with.'),
   'review.lotNote': m('{units} a trade · {lot}p a lot', 'Under an item name: how many copies each warframe.market trade moves, and the price of that lot.'),
   'review.priceOff': m('More than {pct}% off the 48h average ({avg}p) - double-check before sending', 'Tooltip on a price that looks wrong.'),
+  'review.priceOffMedian': m('More than {pct}% off the 90-day median ({median}p); no trade in 48h - double-check before sending', 'Tooltip on a price that looks wrong, for an item with no trade in the last 48 hours, so it is judged against its 90-day median.'),
   'review.priceOffSuggested': m('More than {pct}% off the suggested price ({price}p) - double-check before sending', 'Tooltip on a price far from the one the review suggested, often a typo.'),
   'review.refuse.price': m('A price must be a whole number from {min}p to {max}p.', 'Why Send is off, on the price field.'),
   'review.refuse.underReference': m("Far under the snapshot's lowest ask ({ask}p), so the send refuses it as a likely wrong item. {min}p or more passes.", 'Why Send is off, on the price field.'),

@@ -876,7 +876,7 @@ max_rank?: number | null,
  */
 listed: number, };
 
-export type PriceAnchor = "suggested" | "average";
+export type PriceAnchor = "suggested" | "average" | "median-90d";
 
 export type PriceBasis = "lowest-ask" | "low5-avg" | "low20-avg" | "avg-48h" | "median-90d";
 

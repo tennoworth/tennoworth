@@ -519,8 +519,9 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   function priceOffText(i: number): string | null {
     const off = plan[i]?.include ? verdicts[i]?.price_off : null;
     if (!off) return null;
-    return off.anchor === 'suggested'
-      ? t('review.priceOffSuggested', { pct: off.percent, price: off.reference })
+    if (off.anchor === 'suggested') return t('review.priceOffSuggested', { pct: off.percent, price: off.reference });
+    return off.anchor === 'median-90d'
+      ? t('review.priceOffMedian', { pct: off.percent, median: off.reference.toFixed(0) })
       : t('review.priceOff', { pct: off.percent, avg: off.reference.toFixed(0) });
   }
 

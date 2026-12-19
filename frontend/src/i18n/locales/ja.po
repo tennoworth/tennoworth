@@ -1988,9 +1988,10 @@ msgstr "プラス＝入手、マイナス＝売却"
 
 #. Column guide: Avg.
 #, fuzzy
+#| msgid "Volume-weighted average across closed trades in the last 48 h."
 msgctxt "table.help.avg_price"
-msgid "Volume-weighted average across closed trades in the last 48 h."
-msgstr "直近48時間に成立した取引の、取引量加重平均です。"
+msgid "Volume-weighted average across closed trades in the last 48 h. An item with no trade in that time shows its 90-day median instead."
+msgstr "直近48時間に成立した取引の、取引量加重平均です。その間に取引のないアイテムは、代わりに90日中央値を表示します。"
 
 #. Column guide: how to read Avg.
 #, fuzzy
@@ -3266,6 +3267,12 @@ msgctxt "review.priceOff"
 msgid "More than {pct}% off the 48h average ({avg}p) - double-check before sending"
 msgstr "48時間平均（{avg}p）と{pct}%以上の差があります。送信前に再確認してください"
 
+#. Tooltip on a price that looks wrong, for an item with no trade in the last 48 hours, so it is judged against its 90-day median.
+#, fuzzy
+msgctxt "review.priceOffMedian"
+msgid "More than {pct}% off the 90-day median ({median}p); no trade in 48h - double-check before sending"
+msgstr "90日中央値（{median}p）と{pct}%以上の差があります（48時間の取引なし）。送信前に再確認してください"
+
 #. Tooltip on a price far from the one the review suggested, often a typo.
 #, fuzzy
 msgctxt "review.priceOffSuggested"
@@ -4291,6 +4298,20 @@ msgstr "48h平均({avg}p)より{pct}%低い: 送信前に確認してくださ�
 msgctxt "session.cautionOver"
 msgid "{pct}% over the 48h average ({avg}p): check it will sell before sending."
 msgstr "48h平均({avg}p)より{pct}%高い: 売れるか送信前に確認してください。"
+
+#. In the Why column of a batch row whose price is far below the 90-day median; the item had no trade in the last 48 hours, so there is no 48h average.
+#, fuzzy
+#| msgid "{pct}% under the 90-day median ({median}p), as it had no trade in 48h: check before sending."
+msgctxt "session.cautionUnderMedian"
+msgid "{pct}% under the 90-day median ({median}p): check before sending."
+msgstr "90日中央値({median}p)より{pct}%低い: 送信前に確認してください。"
+
+#. In the Why column of a batch row whose price is far above the 90-day median; the item had no trade in the last 48 hours, so there is no 48h average.
+#, fuzzy
+#| msgid "{pct}% over the 90-day median ({median}p), as it had no trade in 48h: check it will sell before sending."
+msgctxt "session.cautionOverMedian"
+msgid "{pct}% over the 90-day median ({median}p): check it will sell before sending."
+msgstr "90日中央値({median}p)より{pct}%高い: 売れるか送信前に確認してください。"
 
 #. Under an item name: the batch replaces its live listing of {listed} copies and changes its unit price from {from} to {to} platinum.
 #, fuzzy

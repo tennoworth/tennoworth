@@ -68,6 +68,10 @@ pub struct VerdictRow {
     /// The 48-hour average, `0` when unknown.
     #[ts(type = "number")]
     pub avg: Option<f64>,
+    /// The 48-hour volume, from `item` when the row carries its snapshot
+    /// entry; 0 means `avg` is the 90-day median.
+    #[ts(skip)]
+    pub vol: Option<f64>,
     /// The snapshot figures of the row's rank the rule can start from.
     pub evidence: Option<PriceEvidence>,
     /// What the live-ask read judges a troll undercut against.
@@ -122,6 +126,7 @@ impl VerdictRow {
             platinum: page::number(v, "platinum"),
             prefill: page::number(v, "prefill"),
             avg: page::number(v, "avg"),
+            vol: v.get("item").and_then(|item| page::number(item, "vol")),
             evidence,
             median,
             live: page::object(v, "live").map(LiveBook::read),
@@ -184,6 +189,21 @@ pub enum PriceAnchor {
     Suggested,
     /// The 48-hour average, for a row with no rule of its own.
     Average,
+    /// The 90-day median, which the snapshot gives as `avg` for an item with
+    /// no trade in the last 48 hours; the player is told which one it is.
+    #[serde(rename = "median-90d")]
+    #[ts(rename = "median-90d")]
+    Median90d,
+}
+
+/// What `avg` is for a row: the 48-hour average, or the 90-day median that
+/// stands in for an item with no trade in the last 48 hours.
+fn average_anchor(vol: Option<f64>) -> PriceAnchor {
+    if vol.is_some_and(|v| v <= 0.0) {
+        PriceAnchor::Median90d
+    } else {
+        PriceAnchor::Average
+    }
 }
 
 /// A price further than the band from what it was judged against.
@@ -233,11 +253,11 @@ fn off_band(platinum: f64, reference: f64) -> bool {
 
 /// The caution on a price far from the 48h average, as a review row with no
 /// rule of its own shows it.
-pub(crate) fn off_average(platinum: f64, avg: f64) -> Option<PriceOff> {
+pub(crate) fn off_average(platinum: f64, avg: f64, vol: f64) -> Option<PriceOff> {
     off_band(platinum, avg).then(|| {
         let off = (platinum - avg) / avg * 100.0;
         PriceOff {
-            anchor: PriceAnchor::Average,
+            anchor: average_anchor(Some(vol)),
             reference: avg,
             percent: (PRICE_OFF_BAND * 100.0).round(),
             off: Some(off.signum() * off.abs().ceil()),
@@ -245,11 +265,16 @@ pub(crate) fn off_average(platinum: f64, avg: f64) -> Option<PriceOff> {
     })
 }
 
-fn price_off(platinum: f64, prefill: f64, avg: f64, own_rule: bool) -> Option<PriceOff> {
+fn price_off(
+    platinum: f64,
+    prefill: f64,
+    (avg, vol): (f64, Option<f64>),
+    own_rule: bool,
+) -> Option<PriceOff> {
     let anchor = if off_band(platinum, prefill) {
         (PriceAnchor::Suggested, prefill)
     } else if !own_rule && off_band(platinum, avg) {
-        (PriceAnchor::Average, avg)
+        (average_anchor(vol), avg)
     } else {
         return None;
     };
@@ -270,7 +295,7 @@ fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVer
         price_off(
             p,
             row.prefill.unwrap_or(0.0),
-            row.avg.unwrap_or(0.0),
+            (row.avg.unwrap_or(0.0), row.vol),
             own_rule(rule),
         )
     });
@@ -1004,6 +1029,22 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn an_item_with_no_48h_trade_is_held_to_its_90_day_median_by_name() {
+        let row = |vol: f64| json!({ "platinum": 14, "prefill": 14, "avg": 10, "item": { "vol": vol, "avg": 10 } });
+        let anchor = |vol: f64| one(row(vol), Value::Null, 0.0).price_off.unwrap().anchor;
+        assert_eq!(anchor(0.0), PriceAnchor::Median90d);
+        assert_eq!(anchor(3.0), PriceAnchor::Average);
+        assert_eq!(
+            crate::review::off_average(14.0, 10.0, 0.0).unwrap().anchor,
+            PriceAnchor::Median90d
+        );
+        assert_eq!(
+            serde_json::to_value(PriceAnchor::Median90d).unwrap(),
+            json!("median-90d")
+        );
     }
 
     #[test]

@@ -53,6 +53,8 @@ export const SESSION = {
   'session.priceOver': m('▲ {pct}%', 'Marker under a batch price far above the 48h average; the Why column says it in full. Keep the arrow.', 7),
   'session.cautionUnder': m('{pct}% under the 48h average ({avg}p): check before sending.', 'In the Why column of a batch row whose price is far below the 48h average.'),
   'session.cautionOver': m('{pct}% over the 48h average ({avg}p): check it will sell before sending.', 'In the Why column of a batch row whose price is far above the 48h average.'),
+  'session.cautionUnderMedian': m('{pct}% under the 90-day median ({median}p): check before sending.', 'In the Why column of a batch row whose price is far below the 90-day median; the item had no trade in the last 48 hours, so there is no 48h average.'),
+  'session.cautionOverMedian': m('{pct}% over the 90-day median ({median}p): check it will sell before sending.', 'In the Why column of a batch row whose price is far above the 90-day median; the item had no trade in the last 48 hours, so there is no 48h average.'),
   'session.listedCut': m('Relists {listed} · {from}p → {to}p', 'Under an item name: the batch replaces its live listing of {listed} copies and changes its unit price from {from} to {to} platinum.'),
   'session.checkingPrices': m('Checking prices…', 'Button while busy.'),
   'session.checkPrices': m('Check live prices', 'Button.'),
