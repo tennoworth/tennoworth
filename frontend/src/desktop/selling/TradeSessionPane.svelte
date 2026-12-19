@@ -28,9 +28,19 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   };
   const CONFIDENCE: Record<string, MessageKey> = { scanned: 'session.confidence.scanned', tracked: 'session.confidence.tracked', estimated: 'session.confidence.estimated', unknown: 'session.confidence.unknown' };
   const confidenceWord = (value: string) => (CONFIDENCE[value] ? t(CONFIDENCE[value]) : value);
+  /** A batch price far from what the row is judged against, in full: the 48h
+   *  average, or the 90-day median of an item with no trade in 48 hours. */
+  function cautionText(off: PriceOff): string {
+    const pct = Math.abs(off.off ?? 0);
+    const value = Number(off.reference.toFixed(2));
+    if (off.anchor === 'median-90d') {
+      return t((off.off ?? 0) < 0 ? 'session.cautionUnderMedian' : 'session.cautionOverMedian', { pct, median: value });
+    }
+    return t((off.off ?? 0) < 0 ? 'session.cautionUnder' : 'session.cautionOver', { pct, avg: value });
+  }
   import type { Market, MarketItemEntry, OwnedRecord, TradeSessionState } from '../../contracts/data';
   import type { ScoredInventoryFact } from '../../contracts/generated/domain';
-  import type { Verdict } from '../../contracts/generated/domain';
+  import type { PriceOff, Verdict } from '../../contracts/generated/domain';
 
   let { owned, market, advice, scanning, onscan, onreview, nativeFacts = new Map(), factsPhase = 'done', factsError = null, onretryFacts, availability, listingBlockReason = null, onrecheck, listingActionLabel, keep, pending, batchSaved = false, waitingSlugs = new Set(), active = true, sessionEpoch = 0 }: {
     keep?: Snippet;
@@ -367,7 +377,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
                   <!-- A compact marker keeps the narrow price cell to one line; the Why column says it in full. -->
                   <small class="caution caution-edge">{t(row.price_off.off < 0 ? 'session.priceUnder' : 'session.priceOver', { pct: Math.abs(row.price_off.off) })}</small>
                 {/if}</td>
-                <td>{row.bid == null ? t('session.unknown') : `${Number(row.bid.toFixed(2))}p`}</td><td>{(row.quantity - (row.listed ?? 0)) * row.platinum}p</td><td class="reason">{row.reason}{#if row.price_off?.off != null}<span class="caution-note">{t(row.price_off.off < 0 ? 'session.cautionUnder' : 'session.cautionOver', { pct: Math.abs(row.price_off.off), avg: Number(row.price_off.reference.toFixed(2)) })}</span>{/if}</td>
+                <td>{row.bid == null ? t('session.unknown') : `${Number(row.bid.toFixed(2))}p`}</td><td>{(row.quantity - (row.listed ?? 0)) * row.platinum}p</td><td class="reason">{row.reason}{#if row.price_off?.off != null}<span class="caution-note">{cautionText(row.price_off)}</span>{/if}</td>
               </tr>
               {#if buyerSelection?.key === row.key}
                 <tr class="drawer-row">

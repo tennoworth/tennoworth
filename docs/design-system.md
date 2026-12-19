@@ -304,6 +304,11 @@ one-line marker under the ask on the dashed `--warn` edge ("▼ 33%" or
 "▲ 41%", the native signed percent rounded away from the band so it never
 reads 30%), and the full caution as visible text in the Why column ("33%
 under the 48h average (29.5p): check before sending."); the player decides.
+An item with no trade in 48 hours has no 48h average: the snapshot gives its
+90-day median instead, and the caution names that ("33% under the 90-day
+median (12p): check before sending.", no longer than the 48h wording, so the
+row height holds); the listing review's tooltip and the Avg column guide say
+why.
 At the first fitting step the Why column keeps 14rem, so in English and
 German at 1200x480 and 1360x880 a cautioned row is no taller than the same
 row without the caution; at the narrower steps it gives way like the other
@@ -526,7 +531,8 @@ same patterns without treating illustrative mock data as production behavior.
 
 The listing review tells a caution from a refusal. A price more than 30% from
 the one the review suggested (and, on a row with no price rule of its own,
-from the 48-hour average) is a caution: a dashed amber `--warn` border and a
+from the 48-hour average, or the 90-day median it names for an item with no
+trade in 48 hours) is a caution: a dashed amber `--warn` border and a
 tooltip, described to assistive technology but not marked invalid, and Send
 stays on. A value the send would refuse (a price outside the listing caps or
 far under the snapshot's lowest ask, a quantity past what the row may list,

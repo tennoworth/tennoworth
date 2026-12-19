@@ -44,6 +44,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     used_by: UsedBy | null;
     reference_low_sell: number;
     avg: number;
+    vol: number | null;
     per_trade: number;
     bulk: boolean;
     /** Copies on the open order a send replaces; its rank stays fixed. A
@@ -123,7 +124,7 @@ export function reviewRow(row: InputRow, context: { snapshotId: number | null; b
 export function sessionReviewRows(rows: readonly SessionRow[], context: { snapshotId: number | null; session: SessionConstraint }): InputRow[] {
   return rows.map((r) => ({
     ...r, inventory_snapshot_id: context.snapshotId ?? undefined, proposed_quantity: r.quantity, clearing_price: r.platinum,
-    low_sell: r.platinum, avg_price: r.market.avg, listed: r.listed ?? 0, session: context.session,
+    low_sell: r.platinum, avg_price: r.market.avg, volume_48h: r.market.vol, listed: r.listed ?? 0, session: context.session,
   }));
 }
 
@@ -205,6 +206,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         used_by: r.used_by ?? null,
         reference_low_sell: r.low_sell || 0,
         avg: r.avg_price,
+        vol: r.volume_48h ?? null,
       };
     });
   }
@@ -416,7 +418,8 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     await liveTop.check(plan.filter((r) => r.include).map((r) => ({ slug: r.slug, rank: r.rank, subtype: r.subtype })));
   }
 
-  /** Each row's price against the 48h average (a prefill far off it deserves
+  /** Each row's price against the 48h average, or the 90-day median of an
+   *  item with no trade in 48h (a prefill far off it deserves
    *  a second look) and the live book, judged by the player's rule and
    *  tolerance, with what a click on the live ask sets. */
   let verdicts: RowVerdict[] = $derived(reviewVerdicts({
@@ -424,7 +427,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       const m = r.session ? r.market : undefined;
       const item = r.market ?? input.market?.items?.[r.slug] ?? null;
       return {
-        platinum: r.platinum, prefill: r.prefill, avg: r.avg,
+        platinum: r.platinum, prefill: r.prefill, avg: r.avg, vol: r.vol,
         item, apply_variant: r.market == null, subtype: r.subtype ?? undefined, rank: r.rank ?? undefined,
         live: liveFor(r) ?? null, session: !!r.session,
         session_market: m ? { vol: m.vol, avg: m.avg, median_now: m.median_now, median_90d: m.median_90d, thin_median: m.thin_median ?? null } : null,
@@ -519,8 +522,9 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   function priceOffText(i: number): string | null {
     const off = plan[i]?.include ? verdicts[i]?.price_off : null;
     if (!off) return null;
-    return off.anchor === 'suggested'
-      ? t('review.priceOffSuggested', { pct: off.percent, price: off.reference })
+    if (off.anchor === 'suggested') return t('review.priceOffSuggested', { pct: off.percent, price: off.reference });
+    return off.anchor === 'median-90d'
+      ? t('review.priceOffMedian', { pct: off.percent, median: off.reference.toFixed(0) })
       : t('review.priceOff', { pct: off.percent, avg: off.reference.toFixed(0) });
   }
 

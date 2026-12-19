@@ -144,7 +144,7 @@ export type PlannerOwned = { slug: string, name: string, count: number, subtype:
 
 export type PlannerRequest = { owned: Array<PlannerOwned>, market: unknown, limit: number | null, };
 
-export type PriceAnchor = "suggested" | "average";
+export type PriceAnchor = "suggested" | "average" | "median-90d";
 
 export type PriceOff = { anchor: PriceAnchor, reference: number,
 /**
