@@ -1034,8 +1034,8 @@ mod tests {
 
     #[test]
     fn an_item_with_no_48h_trade_is_held_to_its_90_day_median_by_name() {
-        // A maxed copy of a mod whose rank 0 trades but whose max rank does
-        // not: the row's own volume decides, not the base item's.
+        // The row's own volume decides, not its base item's: a ranked or
+        // sized row's avg is that tier's, and so is its volume.
         let row = |vol: f64| json!({ "platinum": 14, "prefill": 14, "avg": 10, "vol": vol, "item": { "vol": 8, "avg": 30 } });
         let anchor = |vol: f64| one(row(vol), Value::Null, 0.0).price_off.unwrap().anchor;
         assert_eq!(anchor(0.0), PriceAnchor::Median90d);
