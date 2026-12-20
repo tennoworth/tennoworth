@@ -2053,7 +2053,7 @@ mod tests {
                 crate::pipeline::csv_input::read_csv(std::str::from_utf8(&csv).unwrap()).unwrap();
             crate::pipeline::render::render_item(&parsed[0], &Default::default())
         };
-        let entry = render(&arcane, orders, stats);
+        let entry = render(&arcane, orders, stats.clone());
         assert_eq!(
             (entry.avg, entry.low5_avg, entry.low20_avg),
             (10.0, 9.2, 9.2)
@@ -2062,6 +2062,15 @@ mod tests {
         assert_eq!(
             (tier.avg, tier.low5_avg, tier.low20_avg),
             (100.0, 92.0, 92.0)
+        );
+
+        // A cliff above the risen book is still held down, but never below
+        // the cheapest ask.
+        let cliff = json!([ask(15, 0), ask(16, 0), ask(18, 0), ask(60, 0), ask(200, 0)]);
+        let entry = render(&arcane, cliff, stats);
+        assert_eq!(
+            (entry.avg, entry.low5_avg, entry.low20_avg),
+            (10.0, 15.0, 15.0)
         );
 
         // The large size of a fish rose from 2p to 10p; small held at 2p.

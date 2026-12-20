@@ -529,11 +529,14 @@ pub fn ask_baseline(avg: f64, median_90d: f64, moved: bool) -> f64 {
 /// Rebuild-path mirror of `_clamp_low5`: on a thin/steep book one cheap ask
 /// sets low_sell while the next asks cliff upward, so the 5-ask mean
 /// overstates. Clamp the HIGH side to the baseline ([`ask_baseline`]); the
-/// cliff test (`low_sell <= baseline*3`) leaves a real across-the-board rise
-/// untouched.
+/// cliff test (`low_sell <= baseline*3`) leaves an across-the-board rise past
+/// the baseline untouched. The clamped value never drops below the cheapest
+/// ask: no five asks can average less than it, and after a confirmed move
+/// the cliff test always passes, so a cliff above 15p asks on a 10p move
+/// would otherwise quote 10p and flag every live 15p listing as overpriced.
 pub fn clamp_low5(low5: f64, baseline: f64, low_sell: f64) -> f64 {
     if low5 > 0.0 && baseline > 0.0 && low5 > baseline * 3.0 && low_sell <= baseline * 3.0 {
-        baseline
+        baseline.max(low_sell)
     } else {
         low5
     }
@@ -1259,6 +1262,14 @@ mod tests {
     #[test]
     fn clamp_low5_pulls_down_a_cliff_book() {
         assert_eq!(clamp_low5(35.2, 5.0, 5.0), 5.0);
+    }
+
+    #[test]
+    fn clamp_low5_never_quotes_below_the_cheapest_ask() {
+        // A move to 10p confirmed, asks 15, 16, 18, 60, 200: mean 61.8.
+        assert_eq!(clamp_low5(61.8, 10.0, 15.0), 15.0);
+        // A crash to 10p with a cliff above it, asks 8, 9, 10, 11, 200.
+        assert_eq!(clamp_low5(47.6, 10.0, 8.0), 10.0);
     }
 
     #[test]
