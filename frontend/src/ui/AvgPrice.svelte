@@ -17,5 +17,5 @@
   .median-avg { position: relative; color: var(--muted); font-weight: 400; cursor: help; }
   /* The mark hangs in the cell's right gutter so the digits stay aligned with
      the rest of the column and the cell grows neither wider nor taller. */
-  .median-mark { position: absolute; left: 100%; font-size: var(--text-caption); }
+  .median-mark { position: absolute; left: calc(100% - 1px); font-size: var(--text-caption); }
 </style>
