@@ -99,8 +99,8 @@ fn argb32_to_rgba(
 ) -> Vec<u8> {
     let mut out = Vec::with_capacity(width * height * 4);
     for row in data.chunks(stride).take(height) {
-        for px in row.chunks_exact(4).take(width) {
-            let argb = u32::from_ne_bytes([px[0], px[1], px[2], px[3]]);
+        for px in row.as_chunks::<4>().0.iter().take(width) {
+            let argb = u32::from_ne_bytes(*px);
             let a = if opaque { 255 } else { (argb >> 24) as u8 };
             let straight = |c: u32| -> u8 {
                 let c = (c & 0xff) as u16;
@@ -199,7 +199,10 @@ fn read_stream(stream: &windows::Win32::System::Com::IStream) -> Result<Vec<u8>,
             if read == 0 {
                 break;
             }
-            png.extend_from_slice(&chunk[..read as usize]);
+            let read = chunk
+                .get(..read as usize)
+                .ok_or_else(|| "reading the picture: bad length".to_string())?;
+            png.extend_from_slice(read);
             if png.len() > MAX_PICTURE_BYTES {
                 return Err("the picture is too large".into());
             }
@@ -216,14 +219,21 @@ fn picture(png_base64: &str) -> Result<(Vec<u8>, image::RgbaImage), String> {
     let png = base64::engine::general_purpose::STANDARD
         .decode(png_base64)
         .map_err(|_| "The picture could not be read.".to_string())?;
-    let decoded = image::load_from_memory_with_format(&png, image::ImageFormat::Png)
-        .map_err(|_| "The picture could not be read.".to_string())?;
-    if decoded.width() == 0
-        || decoded.height() == 0
-        || decoded.width() > MAX_PICTURE_SIDE
-        || decoded.height() > MAX_PICTURE_SIDE
-    {
-        return Err("The picture is too large.".into());
+    // The limits refuse a PNG that claims a huge size before anything is
+    // allocated for it: a few compressed kilobytes can declare gigabytes.
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(MAX_PICTURE_SIDE);
+    limits.max_image_height = Some(MAX_PICTURE_SIDE);
+    limits.max_alloc = Some(u64::from(MAX_PICTURE_SIDE) * u64::from(MAX_PICTURE_SIDE) * 4);
+    let mut reader =
+        image::ImageReader::with_format(std::io::Cursor::new(&png), image::ImageFormat::Png);
+    reader.limits(limits);
+    let decoded = reader.decode().map_err(|e| match e {
+        image::ImageError::Limits(_) => "The picture is too large.".to_string(),
+        _ => "The picture could not be read.".to_string(),
+    })?;
+    if decoded.width() == 0 || decoded.height() == 0 {
+        return Err("The picture could not be read.".into());
     }
     Ok((png, decoded.to_rgba8()))
 }
@@ -422,6 +432,22 @@ mod tests {
         base64::engine::general_purpose::STANDARD.encode(png.into_inner())
     }
 
+    /// PNG's chunk checksum, so the test can rewrite a header and keep it valid.
+    fn crc32(bytes: &[u8]) -> u32 {
+        let mut crc = 0xffff_ffffu32;
+        for &byte in bytes {
+            crc ^= u32::from(byte);
+            for _ in 0..8 {
+                crc = if crc & 1 == 1 {
+                    (crc >> 1) ^ 0xedb8_8320
+                } else {
+                    crc >> 1
+                };
+            }
+        }
+        !crc
+    }
+
     #[test]
     fn cairo_pixels_become_straight_rgba() {
         // One opaque orange pixel and one half-transparent white one, as
@@ -449,7 +475,21 @@ mod tests {
         let jpeg_magic =
             base64::engine::general_purpose::STANDARD.encode([0xff, 0xd8, 0xff, 0xe0, 0, 0]);
         assert!(picture(&jpeg_magic).is_err());
-        assert!(picture(&png_of(MAX_PICTURE_SIDE + 1, 1)).is_err());
+        assert_eq!(
+            picture(&png_of(MAX_PICTURE_SIDE + 1, 1)).unwrap_err(),
+            "The picture is too large."
+        );
+        // A tiny PNG whose header claims 60,000 x 60,000 pixels is refused by
+        // its header, not after allocating 14 GB for it.
+        let mut bomb = base64::engine::general_purpose::STANDARD
+            .decode(png_of(1, 1))
+            .unwrap();
+        bomb[16..20].copy_from_slice(&60_000u32.to_be_bytes());
+        bomb[20..24].copy_from_slice(&60_000u32.to_be_bytes());
+        let crc = crc32(&bomb[12..29]);
+        bomb[29..33].copy_from_slice(&crc.to_be_bytes());
+        let bomb = base64::engine::general_purpose::STANDARD.encode(bomb);
+        assert_eq!(picture(&bomb).unwrap_err(), "The picture is too large.");
     }
 
     #[test]
