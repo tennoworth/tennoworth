@@ -146,7 +146,7 @@
           </tbody>
         </table>
         </div>
-        {#if rows.some((r) => avgIsMedian(r.avg, r.vol))}<div class="line"><span class="exp"><span aria-hidden="true">*</span> {t('market.medianAvg')}</span></div>{/if}
+        {#if rows.some((r) => avgIsMedian(r.avg, r.vol))}<div class="line median-note"><span class="exp"><span aria-hidden="true">*</span> {t('market.medianAvg')}</span></div>{/if}
       {/if}
       <div class="line">
         <span class="exp">Priority ranks what to list from price, likely sell-through, and a bounded DE usage weight - it is not expected plat/day. Stack value remains the unweighted value of the copies you can sell. Owned counts here are sample values; the desktop app scans the running game and fills these. Nothing is uploaded; no WFM login until you list.</span>
@@ -260,6 +260,9 @@
 </section>
 
 <style>
+  /* Avg drops at fit step 3 (data-drop="2"); its footnote goes with it. The
+     step is set by script, so the compiler cannot see it in the markup. */
+  .scroll:global(:is([data-fit="3"], [data-fit="4"])) + .median-note { display: none; }
   .handoff { scroll-margin-top: var(--s3); }
   /* Rows + CTA on the left, the comparison table in a 24rem right column. */
   .hbody { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; }
