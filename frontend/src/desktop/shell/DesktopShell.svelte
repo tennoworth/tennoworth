@@ -9,6 +9,7 @@ import { createDesktopSession } from './desktop-session.svelte';
 import { createSellWorkspace } from '../selling/sell-workspace.svelte';
 import StatusStrip from './StatusStrip.svelte';
 import FeedbackDialog from '../../features/feedback/FeedbackDialog.svelte';
+import PointAndReport from '../../features/report/PointAndReport.svelte';
 import PendingBatchBanner from '../selling/PendingBatchBanner.svelte';
 import BaroView from '../baro/BaroView.svelte';
 import MarketAnnouncement from '../../features/announcements/MarketAnnouncement.svelte';
@@ -539,6 +540,32 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let statusStripRef = $state<StatusStrip>();
   let feedbackFromMore = false;
   function openFeedback() { feedbackRef.openFeedback(); }
+  let reportRef = $state<PointAndReport>();
+  // The player points at what is wrong and posts it as a GitHub issue; the
+  // diagnostics dialog stays for crashes and sign-in failures.
+  function startReport() { void reportRef?.start(); }
+  const reportServices = {
+    captureReportPicture: () => transport.captureReportPicture(),
+    copyReportPicture: (png: string) => transport.copyReportPicture(png),
+    saveReport: (report: Parameters<typeof transport.saveReport>[0]) => transport.saveReport(report),
+    showSavedReports: () => transport.showSavedReports(),
+    openReports: () => transport.openReports(),
+    desktopOpenExternalUrl: (url: string) => notesServices.desktopOpenExternalUrl(url),
+  };
+  const osName = (platform: string | null) => (platform === 'windows' ? 'Windows' : platform === 'linux' ? 'Linux' : null);
+  function reportSurface() {
+    return { version: `${desktopAppVersion ?? 'Unknown version'} (build ${APP_COMMIT})`, os: osName(desktopPlatform) };
+  }
+  function reportContext() {
+    const state = captureFeedbackState();
+    return [
+      { key: 'App', value: `${desktopAppVersion ?? 'unknown'} (build ${APP_COMMIT})` },
+      { key: 'OS', value: [osName(desktopPlatform) ?? 'unknown', state.webview ? `WebView2 ${state.webview}` : null, state.gamingMode ? 'Gaming Mode' : null].filter(Boolean).join(' · ') },
+      { key: 'View', value: state.view },
+      { key: 'Market snapshot', value: inventory.market?.updated_at ?? 'not loaded' },
+      { key: 'Window', value: `${state.width} × ${state.height} · ${state.theme} theme` },
+    ];
+  }
   function reportBug() { feedbackRef.openFeedback('bug'); }
 
   // A scan clears its last error as it starts, which would unmount the notice
@@ -635,6 +662,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
 {#if !gamingLayout}<a class="skip-navigation" href="#workspace" onclick={(event) => { event.preventDefault(); workspaceElement?.focus(); }}>{t('shell.skip')}</a>{/if}
 
+<PointAndReport bind:this={reportRef} services={reportServices} context={reportContext} surface={reportSurface} ondiagnostics={openFeedback} onclosed={() => { if (feedbackFromMore) statusStripRef?.focusMore(); feedbackFromMore = false; }} />
 <FeedbackDialog bind:this={feedbackRef} captureState={captureFeedbackState} {transport} services={notesServices} onclosed={() => { if (feedbackFromMore) statusStripRef?.focusMore(); feedbackFromMore = false; }} />
 
 <!-- One gate for the views built on prices: while the market is really on
@@ -663,7 +691,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 {:else}
 <!-- Keep the banner region mounted while navigation or a scan changes the content. -->
 <div data-shell data-testid="desktop-mode" class={showWorkspace ? 'shell' : 'desktop-landing'} class:own-chrome={!showWorkspace && isDesktopRuntime()} bind:this={shellElement} data-sidebar={showWorkspace && sidebar.collapsed ? 'rail' : undefined} style:--sidebar={showWorkspace ? (sidebar.collapsed ? 'var(--sidebar-rail)' : `${sidebar.width}px`) : undefined}>
-  <StatusStrip keyboardTools={firstRunKeyboard} bind:this={statusStripRef} inShell={showWorkspace} {inventory} {listing} {filters} {unresolvedCount} {unresolvedSummary} {inventoryFreshness} {inventoryStaleness} {inventoryTimestamp} {marketFreshness} {marketStaleness} {baroState} {unreadNotifications} {wfmLabel} {projectLinkAnchors} onexport={() => exportImportRef?.openExport()} onimport={() => exportImportRef?.pickImport()} onclear={() => workspace.clear()} onupdates={() => updates.check({ announce: true })} onfeedback={() => { feedbackFromMore = true; openFeedback(); }} onauth={(code) => wfmAuthDialogsRef?.open(code)} {presence} {activity} chrome={isDesktopRuntime() ? windowChrome : undefined} onpresencesettings={() => { settingsSection = 'account'; filters.setView('settings'); }} />
+  <StatusStrip keyboardTools={firstRunKeyboard} bind:this={statusStripRef} inShell={showWorkspace} {inventory} {listing} {filters} {unresolvedCount} {unresolvedSummary} {inventoryFreshness} {inventoryStaleness} {inventoryTimestamp} {marketFreshness} {marketStaleness} {baroState} {unreadNotifications} {wfmLabel} {projectLinkAnchors} onexport={() => exportImportRef?.openExport()} onimport={() => exportImportRef?.pickImport()} onclear={() => workspace.clear()} onupdates={() => updates.check({ announce: true })} onfeedback={() => { feedbackFromMore = true; startReport(); }} onauth={(code) => wfmAuthDialogsRef?.open(code)} {presence} {activity} chrome={isDesktopRuntime() ? windowChrome : undefined} onpresencesettings={() => { settingsSection = 'account'; filters.setView('settings'); }} />
   {#if isDesktopRuntime() && !/Windows/.test(navigator.userAgent)}<ResizeEdges chrome={windowChrome} inset={!previewWindow} />{/if}
   {#if showWorkspace}
   <aside data-shell class="sidebar" onpointerover={showTip} onpointerleave={hideTip} onfocusin={showTip} onfocusout={hideTip}>
@@ -770,7 +798,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   </aside>
 
   {/if}
-  <main id="workspace" tabindex="-1" aria-label={t('shell.currentView')} bind:this={workspaceElement} data-shell class={showWorkspace ? 'workspace' : 'landing'} class:reading-view={['install', 'settings'].includes(effectiveView)} data-testid={!showWorkspace ? 'desktop-first-run' : undefined}>
+  <main id="workspace" tabindex="-1" aria-label={t('shell.currentView')} bind:this={workspaceElement} oncontextmenu={(event) => reportRef?.rowMenu(event)} data-shell class={showWorkspace ? 'workspace' : 'landing'} class:reading-view={['install', 'settings'].includes(effectiveView)} data-testid={!showWorkspace ? 'desktop-first-run' : undefined}>
     {@render generalBanners()}
     <svelte:boundary onerror={(_error, reset) => { resetWorkspace = reset; reportPageFailure('render_failed'); }}>
     {#if !showWorkspace}
@@ -965,7 +993,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     <nav data-shell class="project-links" aria-label={t('shell.projectLinks')}>
       {@render projectLinkAnchors()}
     </nav>
-    <button data-shell type="button" class="feedback-trigger" onclick={openFeedback}>
+    <button data-shell type="button" class="feedback-trigger" onclick={startReport}>
       <svg data-shell viewBox="0 0 24 24" aria-hidden="true"><path data-shell d="M4 4h16v12H9l-5 4V4Z" /><path data-shell d="M8 8h8M8 12h5" /></svg>
       <span data-shell class="label">{t('shell.sendFeedback')}</span>
     </button>

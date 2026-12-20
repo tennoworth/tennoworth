@@ -354,6 +354,8 @@
     { key: 'raw_value', labelKey: 'table.col.raw_value', align: 'right', width: 7, drop: 3 },
     { key: 'potential_plat', labelKey: 'table.col.potential_plat', align: 'right', width: 8.5 },
   ];
+  // What the player owns stays out of a public report's picture and facts.
+  const PRIVATE_COLUMNS = new Set<string>(['owned', 'raw_value', 'potential_plat']);
   let ALL_COLUMNS: ColumnDef[] = $derived(COLUMN_DEFS.map((c) => ({ ...c, label: t(c.labelKey) }) as ColumnDef));
   let trendColumn: ColumnDef = $derived(ALL_COLUMNS.find((c) => c.key === 'medians_7d')!);
 
@@ -776,7 +778,7 @@
               {#if i === picksCut && picksCutRow}
                 <tr class="pick-cut"><td colspan="6">{@render picksCutRow()}</td></tr>
               {/if}
-              <tr class="pick" class:receipt={pickReceipt?.(p)} class:later={picksCut != null && i >= picksCut}>
+              <tr class="pick" class:receipt={pickReceipt?.(p)} class:later={picksCut != null && i >= picksCut} data-report-item={p.slug} data-report-name={p.name || p.slug}>
                 <td class="left col-name">
                   <span class="pick-rank">{i + 1}</span>
                   {@render cell(p, columns[0], rowDelta(p))}
@@ -877,6 +879,7 @@
             class:nosort={col.noSort}
             data-group={col.group ? '' : undefined}
             data-key={sortKey === col.key ? '' : undefined}
+            data-report-private={PRIVATE_COLUMNS.has(col.key) ? '' : undefined}
             title={helpText(col.key)}
             aria-sort={col.noSort ? undefined : sortKey === col.key ? (sortDir === -1 ? 'descending' : 'ascending') : 'none'}
           >
@@ -894,9 +897,9 @@
     <tbody>
       {#each paged as r (r.key ?? r.slug)}
         {@const d = rowDelta(r)}
-        <tr class:row-dim={r.sellable <= 0}>
+        <tr class:row-dim={r.sellable <= 0} data-report-item={r.slug} data-report-name={r.name || r.slug}>
           {#each shownColumns as col (col.key)}
-            <td class="{col.align} col-{col.key}" data-group={col.group ? '' : undefined} data-key={sortKey === col.key ? '' : undefined}>{@render cell(r, col, d, adviceBesideName)}</td>
+            <td class="{col.align} col-{col.key}" data-group={col.group ? '' : undefined} data-key={sortKey === col.key ? '' : undefined} data-report-private={PRIVATE_COLUMNS.has(col.key) ? '' : undefined}>{@render cell(r, col, d, adviceBesideName)}</td>
           {/each}
         </tr>
       {/each}

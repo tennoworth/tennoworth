@@ -1,0 +1,185 @@
+/// <reference types="node" />
+import { afterEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import {
+  alreadyReported, boxMark, collectRegions, cropRect, factsMarkdown, fileDate, issueLink, MAX_LINK, privateRects,
+  regionsAt, reportText, rowFacts, type IssueFields,
+} from './report';
+
+const VIEWPORT = { w: 1360, h: 820 };
+
+// jsdom has no layout: each element gets the rectangle the test gives it.
+function place(el: Element, x: number, y: number, w: number, h: number) {
+  el.getBoundingClientRect = () => ({ x, y, width: w, height: h, left: x, top: y, right: x + w, bottom: y + h, toJSON: () => ({}) }) as DOMRect;
+}
+
+function sellTable() {
+  document.body.innerHTML = `
+    <section class="ui-panel"><h2>Sell</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Item</th><th data-report-private>Own</th><th><button>Low ask<svg><text>↓</text></svg></button></th><th>Advice</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+          <tr data-report-item="arcane_energize" data-report-name="Arcane Energize">
+            <td>Arcane Energize · rank 0</td><td data-report-private>12 / sell 12</td><td>5p<span class="sr-only"> per unit</span></td><td>Wait | dip</td><td><button>List</button></td>
+          </tr>
+        </tbody>
+      </table></div>
+    </section>`;
+  const panel = document.querySelector('section')!;
+  const row = document.querySelector('tbody tr')!;
+  const cells = Array.from(row.querySelectorAll('td'));
+  place(panel, 240, 60, 1080, 400);
+  place(document.querySelector('.scroll')!, 241, 100, 1079, 300);
+  place(document.querySelector('table')!, 241, 100, 1079, 300);
+  place(row, 241, 140, 1079, 37);
+  cells.forEach((c, i) => place(c, 241 + i * 200, 140, 200, 37));
+  document.querySelectorAll('th').forEach((th, i) => place(th, 241 + i * 200, 100, 200, 30));
+  place(document.querySelector('h2')!, 250, 64, 80, 20);
+  return { panel, row, cells };
+}
+
+afterEach(() => { document.body.innerHTML = ''; });
+
+describe('what the app knew about a row', () => {
+  it('pairs each column header with the row value, skipping buttons and never reading an inventory cell', () => {
+    const { row } = sellTable();
+    expect(rowFacts(row as HTMLTableRowElement)).toEqual([
+      { key: 'Item', value: 'Arcane Energize · rank 0' },
+      { key: 'Own', value: '', private: true },
+      { key: 'Low ask', value: '5p per unit' },
+      { key: 'Advice', value: 'Wait | dip' },
+    ]);
+  });
+
+  it('offers the row, its cells, the table and the panel, smallest first under the pointer', () => {
+    sellTable();
+    const regions = collectRegions(document.body, VIEWPORT);
+    const under = regionsAt(regions, 650, 150);
+    expect(under.map((r) => r.kind)).toEqual(['cell', 'row', 'table', 'panel']);
+    expect(under[0].name).toBe('Low ask · Arcane Energize');
+    expect(under[1].item).toEqual({ slug: 'arcane_energize', name: 'Arcane Energize' });
+    expect(under[3].name).toBe('Sell');
+  });
+
+  it('leaves out the report surface itself and anything off screen', () => {
+    const { panel } = sellTable();
+    expect(collectRegions(document.body, VIEWPORT, panel)).toEqual([]);
+    place(panel, 2000, 60, 500, 400);
+    expect(collectRegions(document.body, VIEWPORT).some((r) => r.kind === 'panel')).toBe(false);
+  });
+
+  it('finds the inventory to black out', () => {
+    sellTable();
+    expect(privateRects(document.body, VIEWPORT)).toEqual([
+      { x: 441, y: 100, w: 200, h: 30 },
+      { x: 441, y: 140, w: 200, h: 37 },
+    ]);
+  });
+
+  it('gives a dragged box the facts of the row it covers', () => {
+    sellTable();
+    const mark = boxMark({ x: 230, y: 130, w: 1100, h: 60 }, collectRegions(document.body, VIEWPORT));
+    expect(mark.kind).toBe('box');
+    expect(mark.item?.slug).toBe('arcane_energize');
+    expect(mark.facts.map((f) => f.key)).toContain('Low ask');
+  });
+});
+
+describe('the picture', () => {
+  it('crops to the marks with a margin, widened so a single row stays readable', () => {
+    const crop = cropRect([{ x: 241, y: 679, w: 1079, h: 37 }], VIEWPORT);
+    expect(crop.x).toBe(217);
+    expect(crop.w).toBe(1127);
+    expect(crop.h).toBeCloseTo(1127 / 2.4, 5);
+    expect(crop.y + crop.h).toBeLessThanOrEqual(VIEWPORT.h);
+  });
+
+  it('is the whole window without marks', () => {
+    expect(cropRect([], VIEWPORT)).toEqual({ x: 0, y: 0, ...VIEWPORT });
+  });
+});
+
+const forms = Object.fromEntries(['wrong-number', 'bug-report', 'improvement'].map((name) => [name, readFileSync(`../.github/ISSUE_TEMPLATE/${name}.yml`, 'utf8')]));
+const fieldIds = (form: string) => new Set(Array.from(form.matchAll(/^\s+id:\s*([\w-]+)/gm), (m) => m[1]));
+const inputIds = (form: string) => new Set(Array.from(form.matchAll(/type:\s*(input|textarea)\s*\n\s+id:\s*([\w-]+)/g), (m) => m[2]));
+
+function fields(over: Partial<IssueFields> = {}): IssueFields {
+  return {
+    type: 'wrong',
+    item: { slug: 'arcane_energize', name: 'Arcane Energize' },
+    subject: 'Row · Arcane Energize',
+    note: 'it sells for 7p in chat',
+    groups: [
+      { title: 'Mark 1 · Arcane Energize', facts: [{ key: 'Low ask', value: '5p' }, { key: 'Own', value: '', private: true }] },
+      { title: 'App', facts: [{ key: 'View', value: 'Sell' }] },
+    ],
+    surface: 'Desktop app',
+    version: '0.10.116 (build abc1234)',
+    os: 'Linux',
+    ...over,
+  };
+}
+
+describe('the GitHub issue', () => {
+  it('opens the Price looks wrong form with the item, the figures and the note', () => {
+    const url = new URL(issueLink(fields()).url);
+    expect(url.searchParams.get('template')).toBe('wrong-number.yml');
+    expect(url.searchParams.get('title')).toBe('Price looks wrong: Arcane Energize');
+    expect(url.searchParams.get('item')).toBe('Arcane Energize (arcane_energize)');
+    expect(url.searchParams.get('expected')).toBe('it sells for 7p in chat');
+    expect(url.searchParams.get('shown')).toContain('| Low ask | 5p |');
+    expect(url.searchParams.get('shown')).not.toContain('Own');
+  });
+
+  it('fills only fields each form has, and only text fields, which are all GitHub prefills', () => {
+    const forms_: Record<string, string> = { wrong: 'wrong-number', broke: 'bug-report', confusing: 'improvement', idea: 'improvement' };
+    for (const type of ['wrong', 'broke', 'confusing', 'idea'] as const) {
+      const url = new URL(issueLink(fields({ type })).url);
+      const form = forms[forms_[type]];
+      expect(url.searchParams.get('template')).toBe(`${forms_[type]}.yml`);
+      for (const key of url.searchParams.keys()) {
+        if (key === 'template' || key === 'title') continue;
+        expect(fieldIds(form), `${type}: ${key}`).toContain(key);
+        expect(inputIds(form), `${type}: ${key} must be a text field`).toContain(key);
+      }
+    }
+  });
+
+  it('labels a Price looks wrong issue so the site can list it as already reported', () => {
+    expect(forms['wrong-number']).toMatch(/labels:\s*\[[^\]]*wrong-number/);
+  });
+
+  it('drops the shared context before the marks when the link would be too long', () => {
+    const many = Array.from({ length: 200 }, (_, i) => ({ key: `Fact ${i}`, value: 'x'.repeat(30) }));
+    const big = fields({ groups: [{ title: 'Mark 1', facts: [{ key: 'Low ask', value: '5p' }] }, { title: 'App', facts: many }] });
+    const { url, trimmed } = issueLink(big);
+    expect(trimmed).toBe(true);
+    expect(url.length).toBeLessThanOrEqual(MAX_LINK);
+    expect(new URL(url).searchParams.get('shown')).toContain('| Low ask | 5p |');
+  });
+
+  it('keeps a table cell from breaking the markdown table', () => {
+    expect(factsMarkdown([{ title: 'Row', facts: [{ key: 'Advice', value: 'Wait | dip\nnear low' }] }])).toContain('| Advice | Wait \\| dip near low |');
+  });
+
+  it('writes the saved file without inventory, with the link to post it', () => {
+    const text = reportText(fields(), 'https://example.test/issue');
+    expect(text).toContain('Price looks wrong: Arcane Energize (arcane_energize)');
+    expect(text).toContain('Low ask: 5p');
+    expect(text).not.toContain('Own');
+    expect(text).toContain('https://example.test/issue');
+  });
+});
+
+describe('already reported', () => {
+  it('lists each open issue about the marked items once', () => {
+    const open = { generated: '', items: { caustic_scope: [{ number: 812, title: 'Price looks wrong: Caustic Scope' }] } };
+    const caustic = { slug: 'caustic_scope', name: 'Caustic Scope' };
+    expect(alreadyReported(open, [caustic, undefined, caustic])).toEqual([{ number: 812, title: 'Price looks wrong: Caustic Scope' }]);
+    expect(alreadyReported(null, [caustic])).toEqual([]);
+  });
+});
+
+it('names the saved file by the local date', () => {
+  expect(fileDate(new Date(2026, 11, 5, 23, 59))).toBe('2026-12-05');
+});

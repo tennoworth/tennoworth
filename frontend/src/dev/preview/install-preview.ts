@@ -285,6 +285,35 @@ export async function installPreview() {
       try { void navigator.clipboard?.writeText(String(args?.text)).catch(() => {}); } catch { /* best effort */ }
       return Promise.resolve(null);
     }
+    if (cmd === 'capture_report_picture') {
+      // A browser cannot photograph its own page, so the preview stands in a
+      // plain picture of the window's size; the native app sends the real one.
+      const canvas = document.createElement('canvas');
+      canvas.width = innerWidth; canvas.height = innerHeight;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        const style = getComputedStyle(document.documentElement);
+        ctx.fillStyle = style.getPropertyValue('--panel').trim() || 'gray';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = style.getPropertyValue('--muted').trim() || 'black';
+        ctx.font = '20px sans-serif';
+        ctx.fillText('Preview: the app sends a picture of its window here.', 40, 60);
+      }
+      return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? blob.arrayBuffer().then(resolve) : reject(new Error('no picture'))), 'image/png'));
+    }
+    if (cmd === 'copy_report_picture') {
+      (globalThis as Record<string, unknown>).__previewReportPicture = String(args?.pngBase64 ?? '').length;
+      return Promise.resolve(null);
+    }
+    if (cmd === 'save_report') {
+      (globalThis as Record<string, unknown>).__previewSavedReport = args;
+      const folder = '/home/tenno/Documents/TennoWorth/reports';
+      const stem = `${String(args?.date)}-report`;
+      return Promise.resolve({ folder, picture: args?.pngBase64 ? `${folder}/${stem}.png` : null, text: `${folder}/${stem}.txt` });
+    }
+    if (cmd === 'open_reports') {
+      return Promise.resolve({ generated: '2026-12-20T12:00:00Z', items: { arcane_energize: [{ number: 812, title: 'Price looks wrong: Arcane Energize' }] } });
+    }
     if (cmd === 'test_notification') return Promise.resolve('Test sent (preview).');
     if (cmd === 'update_overlay_settings') return Promise.resolve(args?.settings ?? null);
     return Promise.resolve(cmd in empties ? empties[cmd] : null);

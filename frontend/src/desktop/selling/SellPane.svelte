@@ -318,7 +318,7 @@
        the orders panel has reported; the last cell is the since-scan state
        with the session-only "Changes only" toggle. -->
   <div class="vh-end">
-  <div class="ui-totals" role="group" aria-label={t('sell.summary')}>
+  <div class="ui-totals" role="group" aria-label={t('sell.summary')} data-report-private>
     <div class="cell">
       <span class="k">{t('sell.owned')}</span>
       <span class="v">{resolved.owned.size.toLocaleString(formatLocale())}</span>

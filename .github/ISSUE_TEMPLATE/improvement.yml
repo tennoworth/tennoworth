@@ -26,3 +26,9 @@ body:
     attributes:
       label: What would help?
       description: Optional. Share an idea or example if you have one.
+  # Prefilled by the app with what the player marked; keep the id stable.
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Where in the app
+      description: Prefilled when you report from the app, with what you marked and the app version. Paste the picture it copied here (Ctrl+V).

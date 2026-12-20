@@ -17,7 +17,7 @@
 {#if watch.fresh}
   {@const fresh = watch.fresh}
   <div class="card ui-panel action-banner general-banner watch-offer" role="status" data-testid="watch-offer" data-region="notices">
-    <div class="gb-body">
+    <div class="gb-body" data-report-private>
       <strong>{t('offer.hit', { age: watch.age })}</strong>
       {t(fresh.side === 'sell' ? 'offer.sells' : 'offer.buys', { player: fresh.player, item: fresh.name, price: fresh.price, threshold: fresh.threshold })}
       <code class="whisper">{fresh.whisper}</code>
