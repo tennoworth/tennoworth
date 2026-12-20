@@ -24,10 +24,10 @@ use std::sync::Mutex;
 use serde_json::Value;
 
 use market_domain::math::{
-    avg_lowest_asks, baseline_daily_volume, canonical_subtype, clamp_low20, clamp_low5,
-    demand_ratio, drop_poisoned_rows, low_sell, rank0_orders, rank0_rows, rank_orders, rank_rows,
-    round_dp, score, series_stats, spread, subtype_rows, thin_median, top_buy, weighted_avg_48h,
-    LiveOrder, StatsDay,
+    avg_lowest_asks, baseline_daily_volume, book_confirms_move, canonical_subtype, clamp_low20,
+    clamp_low5, demand_ratio, drop_poisoned_rows, low_sell, moved_price_48h, rank0_orders,
+    rank0_rows, rank_orders, rank_rows, round_dp, score, series_stats, spread, subtype_rows,
+    thin_median, top_buy, weighted_avg_48h, LiveOrder, StatsDay,
 };
 
 use crate::coerce::{Coercions, DEFAULT_MAX_COERCIONS};
@@ -275,6 +275,11 @@ pub struct StatsStage {
     pub donch_top_90d: f64,
     pub donch_bot_90d: f64,
     pub avg_price_48h: f64,
+    /// See [`market_domain::math::moved_price_48h`]; 0 when the window did
+    /// not move. Absent on entries cached before it was recorded, which read
+    /// as no move until their next refresh.
+    #[serde(default)]
+    pub moved_48h: f64,
     /// Absent on entries cached before it was recorded, which read as no
     /// cap until their next refresh.
     #[serde(default)]
@@ -331,6 +336,8 @@ pub struct SubtypeStats {
     pub median_90d: f64,
     pub avg_price_48h: f64,
     #[serde(default)]
+    pub moved_48h: f64,
+    #[serde(default)]
     pub thin_median: f64,
 }
 
@@ -362,6 +369,7 @@ fn subtype_stats(
                 median_now,
                 median_90d,
                 avg_price_48h: weighted_avg_48h(&recent, median_90d),
+                moved_48h: moved_price_48h(&recent, median_90d),
                 thin_median: thin_median(&nineties),
             })
         })
@@ -385,7 +393,16 @@ fn subtype_row(stats: &SubtypeStats, buys: &[LiveOrder], sells: &[LiveOrder]) ->
         low5_avg: low5,
         low20_avg: clamp_low20(avg_lowest_asks(&sells, 20), low5, stats.median_90d, low),
         volume_48h: stats.volume_48h,
-        avg_price_48h: round_dp(stats.avg_price_48h, 1),
+        avg_price_48h: round_dp(
+            confirmed_avg(
+                stats.avg_price_48h,
+                stats.moved_48h,
+                stats.median_90d,
+                low,
+                low5,
+            ),
+            1,
+        ),
         median_now: round_dp(stats.median_now, 1),
         median_90d: round_dp(stats.median_90d, 1),
         thin_median: round_dp(stats.thin_median, 1),
@@ -400,6 +417,8 @@ pub struct RankedStats {
     pub median_now: f64,
     pub median_90d: f64,
     pub avg_price_48h: f64,
+    #[serde(default)]
+    pub moved_48h: f64,
     #[serde(default)]
     pub thin_median: f64,
 }
@@ -425,6 +444,7 @@ fn ranked_stats(
         median_now,
         median_90d,
         avg_price_48h: weighted_avg_48h(&recent, median_90d),
+        moved_48h: moved_price_48h(&recent, median_90d),
         thin_median: thin_median(&nineties),
     })
 }
@@ -444,7 +464,16 @@ fn ranked_row(stats: &RankedStats, buys: &[LiveOrder], sells: &[LiveOrder]) -> R
         low5_avg: low5,
         low20_avg: clamp_low20(avg_lowest_asks(&sells, 20), low5, stats.median_90d, low),
         volume_48h: stats.volume_48h,
-        avg_price_48h: round_dp(stats.avg_price_48h, 1),
+        avg_price_48h: round_dp(
+            confirmed_avg(
+                stats.avg_price_48h,
+                stats.moved_48h,
+                stats.median_90d,
+                low,
+                low5,
+            ),
+            1,
+        ),
         median_now: round_dp(stats.median_now, 1),
         median_90d: round_dp(stats.median_90d, 1),
         thin_median: round_dp(stats.thin_median, 1),
@@ -475,6 +504,7 @@ pub fn analyze_stats(
     let (median_now, median_90d, medians_7d, donch_top_90d, donch_bot_90d) =
         series_stats(&nineties);
     let avg_price_48h = weighted_avg_48h(&recent, median_90d);
+    let moved_48h = moved_price_48h(&recent, median_90d);
     let vol_28d = round_dp(baseline_daily_volume(&nineties, today), 1);
     let ranked = ranked_stats(item, &recent_all, &nineties_all, pick.as_deref());
     let subtypes = subtype_stats(item, &recent_all, &nineties_all);
@@ -494,6 +524,7 @@ pub fn analyze_stats(
         donch_top_90d,
         donch_bot_90d,
         avg_price_48h,
+        moved_48h,
         thin_median: thin_median(&nineties),
         vol_28d,
         ranked,
@@ -501,6 +532,16 @@ pub fn analyze_stats(
         traded_days: u32::try_from(traded.len()).unwrap_or(u32::MAX),
         first_traded_day: traded.first().copied(),
     }))
+}
+
+/// The 48-hour average a tier publishes: the price a real move left behind
+/// when the live book confirms it, else the filtered average.
+fn confirmed_avg(avg: f64, moved: f64, median_90d: f64, low_sell: f64, low5_avg: f64) -> f64 {
+    if book_confirms_move(moved, median_90d, low_sell, low5_avg) {
+        moved
+    } else {
+        avg
+    }
 }
 
 /// Finish an item: join the live order book onto its [`StatsStage`], or
@@ -535,12 +576,12 @@ pub fn analyze_orders(
     let live_sells = rank0_orders(&tier_sells);
 
     let volume_48h = stage.volume_48h;
-    let avg_price_48h = stage.avg_price_48h;
     let median_90d = stage.median_90d;
 
     let top = top_buy(&live_buys);
     let low = low_sell(&live_sells);
     let low5 = clamp_low5(avg_lowest_asks(&live_sells, 5), median_90d, low);
+    let avg_price_48h = confirmed_avg(stage.avg_price_48h, stage.moved_48h, median_90d, low, low5);
     let low20 = clamp_low20(avg_lowest_asks(&live_sells, 20), low5, median_90d, low);
     let ratio = demand_ratio(live_buys.len(), live_sells.len());
     let sc = score(volume_48h, avg_price_48h, ratio);
@@ -1821,6 +1862,52 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(row.ranked, None);
+    }
+
+    #[test]
+    fn a_crash_the_live_book_confirms_is_published_as_the_price() {
+        let item = CatalogItem {
+            slug: "caustic_scope".into(),
+            name: "Caustic Scope".into(),
+            tags: vec!["mod".into()],
+            ducats: None,
+            max_rank: None,
+            subtypes: vec![],
+        };
+        // A 60p mod that crashed: 1,540 trades in 48 hours near 10p.
+        let window = |price: f64, a: i64, b: i64| {
+            json!({"statistics_closed": {
+                "48hours": [
+                    {"median": price, "volume": a, "avg_price": price},
+                    {"median": price, "volume": b, "avg_price": price}
+                ],
+                "90days": [
+                    {"median": 60, "volume": 30, "avg_price": 60.0},
+                    {"median": 60, "volume": 30, "avg_price": 60.0},
+                    {"median": 60, "volume": 30, "avg_price": 60.0}
+                ]
+            }})
+        };
+        let ask = |plat: i64| json!({"type": "sell", "platinum": plat, "visible": true, "user": {"status": "ingame"}});
+        let published = |stats: Value, asks: &[i64]| {
+            let orders = Value::Array(asks.iter().map(|&p| ask(p)).collect());
+            let row = analyze_item(&item, Some(orders), Some(stats), &mut Coercions::new())
+                .unwrap()
+                .unwrap();
+            let csv = rows_to_csv(std::slice::from_ref(&row)).unwrap();
+            let parsed =
+                crate::pipeline::csv_input::read_csv(std::str::from_utf8(&csv).unwrap()).unwrap();
+            crate::pipeline::render::render_item(&parsed[0], &Default::default()).avg
+        };
+        let crash = window(10.0, 800, 740);
+        assert_eq!(published(crash.clone(), &[7, 8, 9, 10, 12]), 10.0);
+        // The book never followed: trades alone do not move the price.
+        assert_eq!(published(crash.clone(), &[55, 58, 60, 62, 65]), 60.0);
+        // One 1p troll ask is not a book that followed either.
+        assert_eq!(published(crash, &[1, 55, 58, 60, 62]), 60.0);
+        // Three 1000p sales of a 60p mod, with asks still near 60p: a scam
+        // or a typo, held at the median.
+        assert_eq!(published(window(1000.0, 2, 1), &[55, 58, 60, 62, 65]), 60.0);
     }
 
     #[test]

@@ -119,7 +119,7 @@ fn render_subtypes(row: &csv_input::CsvRow) -> BTreeMap<String, SubtypeEntry> {
         .map(|t| {
             let low5 = clamp_low5(t.low5_avg, t.median_90d, t.low_sell_price);
             let entry = SubtypeEntry {
-                avg: clamp_avg(t.avg_price_48h, t.median_90d, t.low_sell_price),
+                avg: clamp_avg(t.avg_price_48h, t.median_90d, t.low_sell_price, low5),
                 low_sell: t.low_sell_price,
                 low5_avg: low5,
                 low20_avg: clamp_low20(t.low20_avg, low5, t.median_90d, t.low_sell_price),
@@ -167,7 +167,12 @@ fn render_ranked(row: &csv_input::CsvRow) -> Option<RankedEntry> {
     let low5 = clamp_low5(parse_f64_or(&row.ranked_low5_avg, 0.0), med90, ls);
     Some(RankedEntry {
         rank,
-        avg: clamp_avg(parse_f64_or(&row.ranked_avg_price_48h, 0.0), med90, ls),
+        avg: clamp_avg(
+            parse_f64_or(&row.ranked_avg_price_48h, 0.0),
+            med90,
+            ls,
+            low5,
+        ),
         low_sell: ls,
         low5_avg: low5,
         low20_avg: clamp_low20(parse_f64_or(&row.ranked_low20_avg, 0.0), low5, med90, ls),
@@ -194,7 +199,7 @@ pub fn render_item(row: &csv_input::CsvRow, meta: &CatalogItemMeta) -> ItemEntry
     let by_subtype = render_subtypes(row);
 
     ItemEntry {
-        avg: clamp_avg(avg_raw, med90, ls),
+        avg: clamp_avg(avg_raw, med90, ls, low5),
         low_sell: ls,
         low5_avg: low5,
         low20_avg: clamp_low20(parse_f64_or(&row.low20_avg, 0.0), low5, med90, ls),
