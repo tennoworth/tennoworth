@@ -387,8 +387,8 @@ pub fn weighted_avg_48h(recent: &[StatsDay], median_90d: f64) -> f64 {
 ///
 /// [`weighted_avg_48h`] drops every day priced outside 3x of the 90-day
 /// median as a fat-finger or scam sale. A real crash or spike trips the same
-/// filter: Caustic Scope traded 1,540 times in 48 hours near 10p against a
-/// 62.5p median and was published at 62.5p. So when at least
+/// filter: in December 2026 Caustic Scope traded about 1,400 times in 48
+/// hours near 10p and was published at its 60p median. So when at least
 /// [`MIN_MOVE_TRADES`] trades sit outside the band, the window is
 /// priced against its own volume-weighted median, and a price that stays
 /// outside the band is the move. Trades alone are cheap to fake, so the
@@ -407,8 +407,6 @@ pub fn moved_price_48h(recent: &[StatsDay], median_90d: f64) -> f64 {
     if outside < MIN_MOVE_TRADES || weighted_median_price(recent) <= 0.0 {
         return 0.0;
     }
-    // Priced against its own volume-weighted median, a window lands outside
-    // the band only when most of its volume is.
     let moved = weighted_avg_48h(recent, 0.0);
     if moved > 0.0 && !in_band(moved) {
         moved
@@ -420,7 +418,7 @@ pub fn moved_price_48h(recent: &[StatsDay], median_90d: f64) -> f64 {
 /// Trades outside the 90-day band a 48-hour window needs before it can be a
 /// move rather than stray sales. Closed trades can be staged between two
 /// accounts, so a handful proves little; the real moves seen live had
-/// hundreds (Caustic Scope 1,418, Arcane Deflection 334).
+/// hundreds of trades.
 pub const MIN_MOVE_TRADES: f64 = 10.0;
 
 /// Live asks a book needs before it can confirm a move.
