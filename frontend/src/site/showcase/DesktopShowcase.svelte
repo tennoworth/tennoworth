@@ -2,8 +2,11 @@
   import { fitTable } from '../../ui/table-fit';
   import FeatureRail from './FeatureRail.svelte';
   import CopyButton from '../../ui/CopyButton.svelte';
-  import { plat, wfmItemUrl } from '../../ui/format';
+  import { wfmItemUrl } from '../../ui/format';
   import Sparkline from '../../ui/Sparkline.svelte';
+  import AvgPrice from '../../ui/AvgPrice.svelte';
+  import { avgIsMedian } from '../../domain/avg-basis';
+  import { t } from '../../i18n/i18n.svelte';
   import { hasSparkline } from '../../ui/sparkline';
   import { LINUX_INSTALL_COMMAND } from './install-command';
   import type { HandoffRow } from '../../domain/market-browse';
@@ -122,7 +125,7 @@
                   <a href={wfmItemUrl(r.slug)} target="_blank" rel="noopener noreferrer">{r.name}</a>
                   {#if r.vault === 'vaulted'}<span class="tag vaulted">vaulted</span>{:else if r.vault === 'vaulting-soon'}<span class="tag soon">soon</span>{/if}
                 </td>
-                <td class="price">{plat(r.avg)}{#if plat(r.avg) !== '-'}<span class="unit">p</span>{/if}</td>
+                <td class="price"><AvgPrice avg={r.avg} vol={r.vol} unit /></td>
                 <td>
                   {#if r.deltaPct != null && Math.abs(r.deltaPct) >= 1}
                     {#if r.deltaPct > 0}<span class="up">▲{r.deltaPct.toFixed(0)}%</span>{:else}<span class="down">▼{Math.abs(r.deltaPct).toFixed(0)}%</span>{/if}
@@ -143,6 +146,7 @@
           </tbody>
         </table>
         </div>
+        {#if rows.some((r) => avgIsMedian(r.avg, r.vol))}<div class="line"><span class="exp"><span aria-hidden="true">*</span> {t('market.medianAvg')}</span></div>{/if}
       {/if}
       <div class="line">
         <span class="exp">Priority ranks what to list from price, likely sell-through, and a bounded DE usage weight - it is not expected plat/day. Stack value remains the unweighted value of the copies you can sell. Owned counts here are sample values; the desktop app scans the running game and fills these. Nothing is uploaded; no WFM login until you list.</span>

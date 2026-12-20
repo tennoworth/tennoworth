@@ -11,7 +11,7 @@
   let median = $derived(avgIsMedian(avg, vol));
 </script>
 
-{#if median}<span class="median-avg" title={t('market.medianAvg')}>{plat(avg)}{#if unit}<span class="unit">p</span>{/if}<span class="median-mark" aria-hidden="true">*</span><span class="visually-hidden">{t('market.medianAvg')}</span></span>{:else}{plat(avg)}{#if unit && plat(avg) !== '-'}<span class="unit">p</span>{/if}{/if}
+{#if median}<span class="median-avg" title={t('market.medianAvg')}>{plat(avg)}{#if unit}<span class="unit">p</span>{/if}<span class="median-mark" aria-hidden="true">*</span><span class="visually-hidden">, {t('market.medianAvg')}</span></span>{:else}{plat(avg)}{#if unit && plat(avg) !== '-'}<span class="unit">p</span>{/if}{/if}
 
 <style>
   .median-avg { position: relative; color: var(--muted); font-weight: 400; cursor: help; }

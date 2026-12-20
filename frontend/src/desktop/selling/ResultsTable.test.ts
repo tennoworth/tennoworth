@@ -252,7 +252,7 @@ describe('an Avg that is the 90-day median', () => {
     });
     const avg = (name: string) => [...container.querySelectorAll('tbody tr')]
       .find((tr) => tr.textContent?.includes(name))!.querySelector('td.col-avg_price')!;
-    expect(avg('Quiet').querySelector('.median-avg')?.textContent).toBe('40*90-day median: no trade in the last 48 hours');
+    expect(avg('Quiet').querySelector('.median-avg')?.textContent).toBe('40*, 90-day median: no trade in the last 48 hours');
     expect(avg('Busy').querySelector('.median-avg')).toBeNull();
     expect(avg('Busy').textContent?.trim()).toBe('30');
     expect(container.querySelector('.table-note')?.textContent).toBe('* 90-day median: no trade in the last 48 hours');

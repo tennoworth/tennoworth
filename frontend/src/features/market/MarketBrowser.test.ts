@@ -171,7 +171,7 @@ describe('an Avg that is the 90-day median', () => {
     await screen.findAllByText('Thin Thing');
     const results = container.querySelector('table.results')!;
     const mark = results.querySelector('.median-avg');
-    expect(mark?.textContent).toBe('5p*90-day median: no trade in the last 48 hours');
+    expect(mark?.textContent).toBe('5p*, 90-day median: no trade in the last 48 hours');
     expect(mark?.getAttribute('title')).toBe('90-day median: no trade in the last 48 hours');
     const note = [...container.querySelectorAll('.lookup .median-note')].map((n) => n.textContent);
     expect(note).toEqual(['* 90-day median: no trade in the last 48 hours']);
