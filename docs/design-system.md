@@ -488,10 +488,10 @@ words ("No visible buy order takes your …") instead of printing sums of zero.
 A stand-in is not the figure it stands in for. An item with no trade in the
 last 48 hours has no 48-hour average, so its Avg is the 90-day median
 (`market_domain::math::avg_is_90d_median`, read against the 48h volume of
-the same rank or variant as the price). `ui/AvgPrice.svelte` draws it in
-`--muted` at weight 400 (the site's Avg is otherwise the row's ink price)
-with an asterisk hung in the cell's right gutter, so the digits stay aligned
-and the row neither widens nor grows; its tooltip and screen reader text say
+the same rank or variant as the price). `ui/AvgPrice.svelte` draws it like
+any other price, not muted: grey reads as unavailable, and the price is real.
+An asterisk hangs in the cell's right gutter, so the digits stay aligned and
+the row neither widens nor grows; its tooltip and screen reader text say
 "90-day median: no trade in the last 48 hours". A table showing one ends in a
 footnote that repeats the words after an asterisk, on the fit note's faded
 line (`.table-note` on the desktop, `.line` on the site), so a phone that has
