@@ -45,6 +45,8 @@ pub struct CsvRow {
     pub subtype_tiers: String,
     pub thin_median: String,
     pub ranked_thin_median: String,
+    pub avg_moved: String,
+    pub ranked_avg_moved: String,
 }
 
 impl CsvRow {
@@ -92,6 +94,8 @@ impl CsvRow {
             subtype_tiers: g("subtype_tiers"),
             thin_median: g("thin_median"),
             ranked_thin_median: g("ranked_thin_median"),
+            avg_moved: g("avg_moved"),
+            ranked_avg_moved: g("ranked_avg_moved"),
         }
     }
 }

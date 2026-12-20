@@ -302,10 +302,10 @@ fn scrape_keeps_expected_fixture_rows() {
     // position keep working. Quoted cells hold commas, so read the rows as CSV.
     assert!(
         csv.lines().next().unwrap().ends_with(&format!(
-            ",price_basis,low20_avg,vol_28d,{},subtype_tiers,thin_median,ranked_thin_median",
+            ",price_basis,low20_avg,vol_28d,{},subtype_tiers,thin_median,ranked_thin_median,avg_moved,ranked_avg_moved",
             RANKED_COLUMNS.join(",")
         )),
-        "low20_avg and vol_28d come before the ranked tier, then the variant tiers and the thin medians"
+        "low20_avg and vol_28d come before the ranked tier, then the variant tiers, the thin medians and the move flags"
     );
     let mut reader = csv::Reader::from_reader(csv.as_bytes());
     let headers = reader.headers().unwrap().clone();
