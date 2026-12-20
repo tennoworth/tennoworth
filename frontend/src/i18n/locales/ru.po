@@ -9825,11 +9825,12 @@ msgctxt "settings.basis.low20-avg"
 msgid "Average of the 20 lowest asks"
 msgstr "Среднее 20 самых дешёвых лотов"
 
-#. Price basis option.
+#. Price basis option. The 90-day median is used for an item with no sale in the last 48 hours.
 #, fuzzy
+#| msgid "48-hour average sale"
 msgctxt "settings.basis.avg-48h"
-msgid "48-hour average sale"
-msgstr "Средняя сделка за 48 часов"
+msgid "48-hour average sale, else 90-day median"
+msgstr "Среднее 48 ч, иначе медиана 90 дн."
 
 #. Price basis option.
 #, fuzzy

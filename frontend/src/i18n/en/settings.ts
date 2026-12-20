@@ -129,7 +129,7 @@ export const SETTINGS = {
   'settings.basis.lowest-ask': m('Lowest ask', 'Price basis option.'),
   'settings.basis.low5-avg': m('Average of the 5 lowest asks', 'Price basis option.'),
   'settings.basis.low20-avg': m('Average of the 20 lowest asks', 'Price basis option.'),
-  'settings.basis.avg-48h': m('48-hour average sale', 'Price basis option.'),
+  'settings.basis.avg-48h': m('48-hour average sale, else 90-day median', 'Price basis option. The 90-day median is used for an item with no sale in the last 48 hours.'),
   'settings.basis.median-90d': m('90-day median sale', 'Price basis option.'),
   'settings.ruleUp': m('{basis} +{offset}p', 'A price rule in words, e.g. "90-day median sale +1p".'),
   'settings.ruleDown': m('{basis} −{offset}p', 'A price rule in words, e.g. "Lowest ask −2p".'),
