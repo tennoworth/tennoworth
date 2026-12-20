@@ -12,7 +12,7 @@ use serde::Serialize;
 
 use crate::clock;
 use crate::pipeline::csv_input;
-use market_domain::math::{clamp_avg, clamp_low20, clamp_low5};
+use market_domain::math::{ask_baseline, clamp_avg, clamp_low20, clamp_low5};
 
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct CatalogItemMeta {
@@ -117,12 +117,14 @@ fn render_subtypes(row: &csv_input::CsvRow) -> BTreeMap<String, SubtypeEntry> {
     tiers
         .into_iter()
         .map(|t| {
-            let low5 = clamp_low5(t.low5_avg, t.median_90d, t.low_sell_price);
+            let avg = clamp_avg(t.avg_price_48h, t.median_90d, t.low_sell_price, t.avg_moved);
+            let base = ask_baseline(avg, t.median_90d, t.avg_moved);
+            let low5 = clamp_low5(t.low5_avg, base, t.low_sell_price);
             let entry = SubtypeEntry {
-                avg: clamp_avg(t.avg_price_48h, t.median_90d, t.low_sell_price, t.avg_moved),
+                avg,
                 low_sell: t.low_sell_price,
                 low5_avg: low5,
-                low20_avg: clamp_low20(t.low20_avg, low5, t.median_90d, t.low_sell_price),
+                low20_avg: clamp_low20(t.low20_avg, low5, base, t.low_sell_price),
                 top_buy: t.top_buy_price,
                 vol: t.volume_48h as i64,
                 ratio: t.buy_sell_ratio,
@@ -164,18 +166,21 @@ fn render_ranked(row: &csv_input::CsvRow) -> Option<RankedEntry> {
     }
     let med90 = parse_f64_or(&row.ranked_median_90d, 0.0);
     let ls = parse_f64_or(&row.ranked_low_sell_price, 0.0);
-    let low5 = clamp_low5(parse_f64_or(&row.ranked_low5_avg, 0.0), med90, ls);
+    let moved = row.ranked_avg_moved == "1";
+    let avg = clamp_avg(
+        parse_f64_or(&row.ranked_avg_price_48h, 0.0),
+        med90,
+        ls,
+        moved,
+    );
+    let base = ask_baseline(avg, med90, moved);
+    let low5 = clamp_low5(parse_f64_or(&row.ranked_low5_avg, 0.0), base, ls);
     Some(RankedEntry {
         rank,
-        avg: clamp_avg(
-            parse_f64_or(&row.ranked_avg_price_48h, 0.0),
-            med90,
-            ls,
-            row.ranked_avg_moved == "1",
-        ),
+        avg,
         low_sell: ls,
         low5_avg: low5,
-        low20_avg: clamp_low20(parse_f64_or(&row.ranked_low20_avg, 0.0), low5, med90, ls),
+        low20_avg: clamp_low20(parse_f64_or(&row.ranked_low20_avg, 0.0), low5, base, ls),
         top_buy: parse_f64_or(&row.ranked_top_buy_price, 0.0),
         vol: parse_i64_or(&row.ranked_volume_48h, 0),
         buys: parse_i64_or(&row.ranked_live_buys, 0),
@@ -195,14 +200,17 @@ pub fn render_item(row: &csv_input::CsvRow, meta: &CatalogItemMeta) -> ItemEntry
     let avg_raw = parse_f64_or(&row.avg_price_48h, 0.0);
     let med90 = parse_f64_or(&row.median_90d, 0.0);
     let ls = parse_f64_or(&row.low_sell_price, 0.0);
-    let low5 = clamp_low5(parse_f64_or(&row.low5_avg, 0.0), med90, ls);
+    let moved = row.avg_moved == "1";
+    let avg = clamp_avg(avg_raw, med90, ls, moved);
+    let base = ask_baseline(avg, med90, moved);
+    let low5 = clamp_low5(parse_f64_or(&row.low5_avg, 0.0), base, ls);
     let by_subtype = render_subtypes(row);
 
     ItemEntry {
-        avg: clamp_avg(avg_raw, med90, ls, row.avg_moved == "1"),
+        avg,
         low_sell: ls,
         low5_avg: low5,
-        low20_avg: clamp_low20(parse_f64_or(&row.low20_avg, 0.0), low5, med90, ls),
+        low20_avg: clamp_low20(parse_f64_or(&row.low20_avg, 0.0), low5, base, ls),
         top_buy: parse_f64_or(&row.top_buy_price, 0.0),
         price_basis: (row.price_basis == "unit").then_some("unit"),
         vol: parse_i64_or(&row.volume_48h, 0),

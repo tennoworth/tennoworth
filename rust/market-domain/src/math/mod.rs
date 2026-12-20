@@ -513,26 +513,40 @@ pub fn clamp_avg(avg: f64, median_90d: f64, low_sell: f64, moved: bool) -> f64 {
     }
 }
 
+/// The price the ask means are held near by [`clamp_low5`] and
+/// [`clamp_low20`]: the 90-day median, unless the live book confirmed a
+/// move. Then the median is the price the item left behind, and holding the
+/// asks to it would undo the move: Arcane Deflection rose from 2p to about
+/// 10p and its "five cheapest asks" read 2p with no ask under 4p.
+pub fn ask_baseline(avg: f64, median_90d: f64, moved: bool) -> f64 {
+    if moved {
+        avg
+    } else {
+        median_90d
+    }
+}
+
 /// Rebuild-path mirror of `_clamp_low5`: on a thin/steep book one cheap ask
 /// sets low_sell while the next asks cliff upward, so the 5-ask mean
-/// overstates. Clamp the HIGH side to the 90d median; the cliff test
-/// (`low_sell <= median*3`) leaves a real across-the-board rise untouched.
-pub fn clamp_low5(low5: f64, median_90d: f64, low_sell: f64) -> f64 {
-    if low5 > 0.0 && median_90d > 0.0 && low5 > median_90d * 3.0 && low_sell <= median_90d * 3.0 {
-        median_90d
+/// overstates. Clamp the HIGH side to the baseline ([`ask_baseline`]); the
+/// cliff test (`low_sell <= baseline*3`) leaves a real across-the-board rise
+/// untouched.
+pub fn clamp_low5(low5: f64, baseline: f64, low_sell: f64) -> f64 {
+    if low5 > 0.0 && baseline > 0.0 && low5 > baseline * 3.0 && low_sell <= baseline * 3.0 {
+        baseline
     } else {
         low5
     }
 }
 
 /// The 20-ask mean gets the same cliff clamp, but a deep book crosses the 3×
-/// line far more often than a 5-ask one, and the 90-day median it falls back
-/// to can sit below every live ask. The first live sweep published that for
+/// line far more often than a 5-ask one, and the baseline it falls back to
+/// can sit below every live ask. The first live sweep published that for
 /// 44 items (Paris Prime Grip: cheapest ask 4p, 20-ask "average" 3p). A mean
 /// of more asks can never honestly be lower than the mean of fewer, so the
 /// clamped value is floored at the (already clamped) 5-ask mean.
-pub fn clamp_low20(low20: f64, low5: f64, median_90d: f64, low_sell: f64) -> f64 {
-    clamp_low5(low20, median_90d, low_sell).max(low5)
+pub fn clamp_low20(low20: f64, low5: f64, baseline: f64, low_sell: f64) -> f64 {
+    clamp_low5(low20, baseline, low_sell).max(low5)
 }
 
 /// Highest live buy price, or 0 when there are no buys.

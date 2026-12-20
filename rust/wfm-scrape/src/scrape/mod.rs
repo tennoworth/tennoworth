@@ -24,10 +24,10 @@ use std::sync::Mutex;
 use serde_json::Value;
 
 use market_domain::math::{
-    avg_lowest_asks, baseline_daily_volume, book_confirms_move, canonical_subtype, clamp_low20,
-    clamp_low5, demand_ratio, drop_poisoned_rows, low_sell, moved_price_48h, rank0_orders,
-    rank0_rows, rank_orders, rank_rows, round_dp, score, series_stats, spread, subtype_rows,
-    thin_median, top_buy, weighted_avg_48h, LiveOrder, StatsDay,
+    ask_baseline, avg_lowest_asks, baseline_daily_volume, book_confirms_move, canonical_subtype,
+    clamp_low20, clamp_low5, demand_ratio, drop_poisoned_rows, low_sell, moved_price_48h,
+    rank0_orders, rank0_rows, rank_orders, rank_rows, round_dp, score, series_stats, spread,
+    subtype_rows, thin_median, top_buy, weighted_avg_48h, LiveOrder, StatsDay,
 };
 
 use crate::coerce::{Coercions, DEFAULT_MAX_COERCIONS};
@@ -393,13 +393,14 @@ fn subtype_row(stats: &SubtypeStats, buys: &[LiveOrder], sells: &[LiveOrder]) ->
     let buys = rank0_orders(&subtype_rows(buys, Some(stats.subtype.as_str())));
     let sells = rank0_orders(&subtype_rows(sells, Some(stats.subtype.as_str())));
     let low = low_sell(&sells);
-    let low5 = clamp_low5(avg_lowest_asks(&sells, 5), stats.median_90d, low);
     let (avg, moved) = confirmed_avg(
         stats.avg_price_48h,
         stats.moved_48h,
         stats.median_90d,
         &sells,
     );
+    let base = ask_baseline(avg, stats.median_90d, moved);
+    let low5 = clamp_low5(avg_lowest_asks(&sells, 5), base, low);
     SubtypeRow {
         subtype: stats.subtype.clone(),
         live_buys: buys.len() as i64,
@@ -408,7 +409,7 @@ fn subtype_row(stats: &SubtypeStats, buys: &[LiveOrder], sells: &[LiveOrder]) ->
         top_buy_price: top_buy(&buys),
         low_sell_price: low,
         low5_avg: low5,
-        low20_avg: clamp_low20(avg_lowest_asks(&sells, 20), low5, stats.median_90d, low),
+        low20_avg: clamp_low20(avg_lowest_asks(&sells, 20), low5, base, low),
         volume_48h: stats.volume_48h,
         avg_price_48h: round_dp(avg, 1),
         avg_moved: moved,
@@ -463,13 +464,14 @@ fn ranked_row(stats: &RankedStats, buys: &[LiveOrder], sells: &[LiveOrder]) -> R
     let buys = rank_orders(buys, stats.rank);
     let sells = rank_orders(sells, stats.rank);
     let low = low_sell(&sells);
-    let low5 = clamp_low5(avg_lowest_asks(&sells, 5), stats.median_90d, low);
     let (avg, moved) = confirmed_avg(
         stats.avg_price_48h,
         stats.moved_48h,
         stats.median_90d,
         &sells,
     );
+    let base = ask_baseline(avg, stats.median_90d, moved);
+    let low5 = clamp_low5(avg_lowest_asks(&sells, 5), base, low);
     RankedRow {
         rank: stats.rank,
         live_buys: buys.len() as i64,
@@ -477,7 +479,7 @@ fn ranked_row(stats: &RankedStats, buys: &[LiveOrder], sells: &[LiveOrder]) -> R
         top_buy_price: top_buy(&buys),
         low_sell_price: low,
         low5_avg: low5,
-        low20_avg: clamp_low20(avg_lowest_asks(&sells, 20), low5, stats.median_90d, low),
+        low20_avg: clamp_low20(avg_lowest_asks(&sells, 20), low5, base, low),
         volume_48h: stats.volume_48h,
         avg_price_48h: round_dp(avg, 1),
         avg_moved: moved,
@@ -589,14 +591,15 @@ pub fn analyze_orders(
 
     let top = top_buy(&live_buys);
     let low = low_sell(&live_sells);
-    let low5 = clamp_low5(avg_lowest_asks(&live_sells, 5), median_90d, low);
     let (avg_price_48h, avg_moved) = confirmed_avg(
         stage.avg_price_48h,
         stage.moved_48h,
         median_90d,
         &live_sells,
     );
-    let low20 = clamp_low20(avg_lowest_asks(&live_sells, 20), low5, median_90d, low);
+    let base = ask_baseline(avg_price_48h, median_90d, avg_moved);
+    let low5 = clamp_low5(avg_lowest_asks(&live_sells, 5), base, low);
+    let low20 = clamp_low20(avg_lowest_asks(&live_sells, 20), low5, base, low);
     let ratio = demand_ratio(live_buys.len(), live_sells.len());
     let sc = score(volume_48h, avg_price_48h, ratio);
 
@@ -2008,6 +2011,87 @@ mod tests {
             crate::pipeline::csv_input::read_csv(std::str::from_utf8(&csv).unwrap()).unwrap();
         let entry = crate::pipeline::render::render_item(&parsed[0], &Default::default());
         assert_eq!(entry.by_subtype["large"].avg, 2.0);
+    }
+
+    #[test]
+    fn after_a_confirmed_rise_the_cheapest_asks_are_not_held_to_the_old_median() {
+        // A 2p arcane rose to 10p (its rank 5 from 20p to 100p); the asks
+        // followed. The "five cheapest asks" price rule must quote that
+        // book, not the 2p the item left behind.
+        let arcane = CatalogItem {
+            slug: "arcane_rise".into(),
+            name: "Arcane Rise".into(),
+            tags: vec!["arcane_enhancement".into()],
+            ducats: None,
+            max_rank: Some(5),
+            subtypes: vec![],
+        };
+        let at = |median: f64, volume: i64, rank: i64| json!({"median": median, "volume": volume, "avg_price": median, "mod_rank": rank});
+        let stats = json!({"statistics_closed": {
+            "48hours": [at(10.0, 40, 0), at(100.0, 30, 5)],
+            "90days": [at(2.0, 40, 0), at(20.0, 9, 5), at(2.0, 40, 0), at(20.0, 9, 5), at(2.0, 40, 0), at(20.0, 9, 5)]
+        }});
+        let ask = |plat: i64, rank: i64| json!({"type": "sell", "platinum": plat, "rank": rank, "visible": true, "user": {"status": "ingame"}});
+        let orders = json!([
+            ask(4, 0),
+            ask(9, 0),
+            ask(10, 0),
+            ask(11, 0),
+            ask(12, 0),
+            ask(40, 5),
+            ask(90, 5),
+            ask(100, 5),
+            ask(110, 5),
+            ask(120, 5)
+        ]);
+        let render = |item: &CatalogItem, orders: Value, stats: Value| {
+            let row = analyze_item(item, Some(orders), Some(stats), &mut Coercions::new())
+                .unwrap()
+                .unwrap();
+            let csv = rows_to_csv(std::slice::from_ref(&row)).unwrap();
+            let parsed =
+                crate::pipeline::csv_input::read_csv(std::str::from_utf8(&csv).unwrap()).unwrap();
+            crate::pipeline::render::render_item(&parsed[0], &Default::default())
+        };
+        let entry = render(&arcane, orders, stats);
+        assert_eq!(
+            (entry.avg, entry.low5_avg, entry.low20_avg),
+            (10.0, 9.2, 9.2)
+        );
+        let tier = entry.ranked.expect("rank 5 tier");
+        assert_eq!(
+            (tier.avg, tier.low5_avg, tier.low20_avg),
+            (100.0, 92.0, 92.0)
+        );
+
+        // The large size of a fish rose from 2p to 10p; small held at 2p.
+        let fish = CatalogItem {
+            slug: "mawfish".into(),
+            name: "Mawfish".into(),
+            tags: vec!["fish".into()],
+            ducats: None,
+            max_rank: None,
+            subtypes: ["small", "large"].map(String::from).to_vec(),
+        };
+        let day = |median: f64, volume: i64, subtype: &str| json!({"median": median, "volume": volume, "avg_price": median, "subtype": subtype});
+        let stats = json!({"statistics_closed": {
+            "48hours": [day(2.0, 90, "small"), day(10.0, 40, "large")],
+            "90days": [day(2.0, 60, "small"), day(2.0, 60, "large"), day(2.0, 60, "small"), day(2.0, 60, "large"), day(2.0, 60, "small"), day(2.0, 60, "large")]
+        }});
+        let ask = |plat: i64, subtype: &str| json!({"type": "sell", "platinum": plat, "subtype": subtype, "visible": true, "user": {"status": "ingame"}});
+        let orders = json!([
+            ask(2, "small"),
+            ask(4, "large"),
+            ask(9, "large"),
+            ask(10, "large"),
+            ask(11, "large"),
+            ask(12, "large")
+        ]);
+        let large = &render(&fish, orders, stats).by_subtype["large"];
+        assert_eq!(
+            (large.avg, large.low5_avg, large.low20_avg),
+            (10.0, 9.2, 9.2)
+        );
     }
 
     #[test]
