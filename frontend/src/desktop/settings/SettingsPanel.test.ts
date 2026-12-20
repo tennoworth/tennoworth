@@ -684,7 +684,7 @@ describe('Suggested price rule', () => {
     const { offset } = setup();
     expect(screen.getByRole('combobox', { name: 'Suggested price' }).textContent).toContain('Lowest ask');
     expect(offset.value).toBe('0');
-    expect(screen.getByTestId('price-rule-example').textContent).toBe('Lowest ask at 20p → suggests 20p.');
+    expect(screen.getByTestId('price-rule-example').textContent).toBe('Lowest ask: 20p → suggests 20p.');
     expect(screen.queryByRole('button', { name: 'Match the lowest ask' })).toBeNull();
   });
 
@@ -696,7 +696,7 @@ describe('Suggested price rule', () => {
     await fireEvent.change(offset);
     await waitFor(() => expect(saved()).toBe('{"basis":"median-90d","offset":2}'));
     expect(pricing.healthPrefs.rule).toEqual({ basis: 'median-90d', offset: 2 });
-    expect(screen.getByTestId('price-rule-example').textContent).toBe('90-day median sale at 20p → suggests 22p.');
+    expect(screen.getByTestId('price-rule-example').textContent).toBe('90-day median sale: 20p → suggests 22p.');
     await fireEvent.click(screen.getByRole('button', { name: 'Match the lowest ask' }));
     await waitFor(() => expect(saved()).toBe('{"basis":"lowest-ask","offset":0}'));
   });

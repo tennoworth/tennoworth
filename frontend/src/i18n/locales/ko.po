@@ -9699,11 +9699,12 @@ msgctxt "settings.priceRuleHelp"
 msgid "My orders flags a sell listing priced above this and offers to reprice it here. Start from a market figure, then add or take off platinum. Nothing is repriced until you press Reprice."
 msgstr "내 주문에서 이 가격보다 높게 등록된 판매 등록을 표시하고, 여기서 가격 수정을 제안합니다. 시장 수치를 기준으로 삼고 플래티넘을 더하거나 뺄 수 있습니다. 가격 수정을 누르기 전에는 아무것도 바뀌지 않습니다."
 
-#. Worked example under the setting, e.g. "Lowest ask at 20p → suggests 21p."
+#. Worked example under the setting, e.g. "Lowest ask: 20p → suggests 21p." The colon ends the price basis name, which can itself contain a clause.
 #, fuzzy
+#| msgid "{basis} at {base}p → suggests {price}p."
 msgctxt "settings.priceRuleExample"
-msgid "{basis} at {base}p → suggests {price}p."
-msgstr "{basis} {base}p → {price}p 제안."
+msgid "{basis}: {base}p → suggests {price}p."
+msgstr "{basis}: {base}p → {price}p 제안."
 
 #. Field label: platinum added to (or taken off) the market figure.
 #, fuzzy
@@ -9825,7 +9826,7 @@ msgctxt "settings.basis.low20-avg"
 msgid "Average of the 20 lowest asks"
 msgstr "최저 판매가 20개 평균"
 
-#. Price basis option. The 90-day median is used for an item with no sale in the last 48 hours.
+#. Price basis option. The 90-day median is used for an item with no usable sale in the last 48 hours.
 #, fuzzy
 #| msgid "48-hour average sale"
 msgctxt "settings.basis.avg-48h"

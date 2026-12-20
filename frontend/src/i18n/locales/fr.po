@@ -9699,11 +9699,12 @@ msgctxt "settings.priceRuleHelp"
 msgid "My orders flags a sell listing priced above this and offers to reprice it here. Start from a market figure, then add or take off platinum. Nothing is repriced until you press Reprice."
 msgstr "Mes ordres signale une annonce de vente au-dessus de ce prix et propose de la réajuster ici. Partez d’un chiffre du marché, puis ajoutez ou retirez du platine. Rien n’est réajusté tant que vous n’appuyez pas sur Réajuster."
 
-#. Worked example under the setting, e.g. "Lowest ask at 20p → suggests 21p."
+#. Worked example under the setting, e.g. "Lowest ask: 20p → suggests 21p." The colon ends the price basis name, which can itself contain a clause.
 #, fuzzy
+#| msgid "{basis} at {base}p → suggests {price}p."
 msgctxt "settings.priceRuleExample"
-msgid "{basis} at {base}p → suggests {price}p."
-msgstr "{basis} à {base}p → suggère {price}p."
+msgid "{basis}: {base}p → suggests {price}p."
+msgstr "{basis} : {base}p → suggère {price}p."
 
 #. Field label: platinum added to (or taken off) the market figure.
 #, fuzzy
@@ -9825,7 +9826,7 @@ msgctxt "settings.basis.low20-avg"
 msgid "Average of the 20 lowest asks"
 msgstr "Moyenne des 20 prix demandés les plus bas"
 
-#. Price basis option. The 90-day median is used for an item with no sale in the last 48 hours.
+#. Price basis option. The 90-day median is used for an item with no usable sale in the last 48 hours.
 #, fuzzy
 #| msgid "48-hour average sale"
 msgctxt "settings.basis.avg-48h"
