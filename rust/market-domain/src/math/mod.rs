@@ -542,12 +542,11 @@ pub fn clamp_low5(low5: f64, baseline: f64, low_sell: f64) -> f64 {
     }
 }
 
-/// The 20-ask mean gets the same cliff clamp, but a deep book crosses the 3×
-/// line far more often than a 5-ask one, and the baseline it falls back to
-/// can sit below every live ask. The first live sweep published that for
-/// 44 items (Paris Prime Grip: cheapest ask 4p, 20-ask "average" 3p). A mean
-/// of more asks can never honestly be lower than the mean of fewer, so the
-/// clamped value is floored at the (already clamped) 5-ask mean.
+/// The 20-ask mean gets the same cliff clamp. A deep book crosses the 3×
+/// line far more often than a 5-ask one, and the clamp can then land on the
+/// cheapest ask while the 5-ask mean sits above it. A mean of more asks can
+/// never honestly be lower than the mean of fewer, so the clamped value is
+/// floored at the (already clamped) 5-ask mean.
 pub fn clamp_low20(low20: f64, low5: f64, baseline: f64, low_sell: f64) -> f64 {
     clamp_low5(low20, baseline, low_sell).max(low5)
 }
