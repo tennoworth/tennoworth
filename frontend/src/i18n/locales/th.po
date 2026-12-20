@@ -14397,9 +14397,10 @@ msgstr "เฉลี่ย"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Average of recent WFM sales"
 msgctxt "market.col.avgHelp"
-msgid "Average of recent WFM sales"
-msgstr "ค่าเฉลี่ยของการขายล่าสุดบน WFM"
+msgid "Average of WFM sales in the last 48 h. An item with no trade in that time shows its 90-day median."
+msgstr "ค่าเฉลี่ยถ่วงน้ำหนักตามปริมาณจากเทรดที่ปิดแล้วใน 48 ชม. ที่ผ่านมา ไอเทมที่ไม่มีเทรดในช่วงนั้นจะแสดงค่ามัธยฐาน 90 วันแทน"
 
 #. Column header: change against the 90-day median.
 #. Max 6 characters.
@@ -14572,9 +14573,10 @@ msgstr "หน้าผลการค้นหา"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Average of recent WFM sales - list below it to sell faster"
 msgctxt "market.col.avgSell"
-msgid "Average of recent WFM sales - list below it to sell faster"
-msgstr "ค่าเฉลี่ยของการขายล่าสุดบน WFM ลงขายต่ำกว่านี้เพื่อขายได้เร็วขึ้น"
+msgid "Average of WFM sales in the last 48 h. An item with no trade in that time shows its 90-day median. List below it to sell faster."
+msgstr "ค่าเฉลี่ยถ่วงน้ำหนักตามปริมาณจากเทรดที่ปิดแล้วใน 48 ชม. ที่ผ่านมา ไอเทมที่ไม่มีเทรดในช่วงนั้นจะแสดงค่ามัธยฐาน 90 วันแทน ลงขายต่ำกว่านี้เพื่อขายได้เร็วขึ้น"
 
 #. Column header.
 #. Max 8 characters.

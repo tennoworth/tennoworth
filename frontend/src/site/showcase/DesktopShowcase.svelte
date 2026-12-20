@@ -112,7 +112,7 @@
             <th data-drop="1">Vol 48h</th>
             <th data-drop="3" class="you y1" title="How many you own - read from your inventory by the scan">Own</th>
             <th class="you" title="Priority from price × likely sell-through × bounded DE usage; not expected plat/day">Priority</th>
-            <th class="you" title="Sellable copies × the 48 h average trade price">Stack value</th>
+            <th class="you" title="Sellable copies × the Avg price (the 48 h average, or the 90-day median for an item with no trade in 48 h)">Stack value</th>
             <th data-drop="3" class="you"></th>
           </tr></thead>
           <tbody>

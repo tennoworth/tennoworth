@@ -14397,9 +14397,10 @@ msgstr "Media"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Average of recent WFM sales"
 msgctxt "market.col.avgHelp"
-msgid "Average of recent WFM sales"
-msgstr "Media delle vendite recenti su WFM"
+msgid "Average of WFM sales in the last 48 h. An item with no trade in that time shows its 90-day median."
+msgstr "Media ponderata sul volume degli scambi conclusi nelle ultime 48 h. Un oggetto senza scambi in quel periodo mostra la sua mediana a 90 giorni."
 
 #. Column header: change against the 90-day median.
 #. Max 6 characters.
@@ -14572,9 +14573,10 @@ msgstr "Pagine dei risultati"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Average of recent WFM sales - list below it to sell faster"
 msgctxt "market.col.avgSell"
-msgid "Average of recent WFM sales - list below it to sell faster"
-msgstr "Media delle vendite recenti su WFM: metti un prezzo più basso per vendere prima"
+msgid "Average of WFM sales in the last 48 h. An item with no trade in that time shows its 90-day median. List below it to sell faster."
+msgstr "Media ponderata sul volume degli scambi conclusi nelle ultime 48 h. Un oggetto senza scambi in quel periodo mostra la sua mediana a 90 giorni. Metti un prezzo più basso per vendere prima."
 
 #. Column header.
 #. Max 8 characters.

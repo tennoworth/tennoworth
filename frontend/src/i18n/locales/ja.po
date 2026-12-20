@@ -14397,9 +14397,10 @@ msgstr "平均"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Average of recent WFM sales"
 msgctxt "market.col.avgHelp"
-msgid "Average of recent WFM sales"
-msgstr "最近の WFM での売却の平均"
+msgid "Average of WFM sales in the last 48 h. An item with no trade in that time shows its 90-day median."
+msgstr "直近48時間に成立した取引の、取引量加重平均です。その間に取引のないアイテムは、代わりに90日中央値を表示します。"
 
 #. Column header: change against the 90-day median.
 #. Max 6 characters.
@@ -14572,9 +14573,10 @@ msgstr "検索結果のページ"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Average of recent WFM sales - list below it to sell faster"
 msgctxt "market.col.avgSell"
-msgid "Average of recent WFM sales - list below it to sell faster"
-msgstr "最近の WFM での売却の平均。これより安く出品すると早く売れます"
+msgid "Average of WFM sales in the last 48 h. An item with no trade in that time shows its 90-day median. List below it to sell faster."
+msgstr "直近48時間に成立した取引の、取引量加重平均です。その間に取引のないアイテムは、代わりに90日中央値を表示します。これより安く出品すると早く売れます。"
 
 #. Column header.
 #. Max 8 characters.
