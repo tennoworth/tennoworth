@@ -240,6 +240,34 @@ describe('plat cells', () => {
   });
 });
 
+describe('an Avg that is the 90-day median', () => {
+  it('is marked, named and explained when its own 48h volume is zero', () => {
+    const { container } = render(ResultsTable, {
+      results: [
+        { ...ROW, slug: 'quiet', key: 'quiet', name: 'Quiet', avg_price: 40, volume_48h: 0 },
+        { ...ROW, slug: 'busy', key: 'busy', name: 'Busy', avg_price: 30, volume_48h: 3 },
+      ],
+      deltas: new Map(),
+      visibleColumns: ['name', 'avg_price', 'volume_48h'],
+    });
+    const avg = (name: string) => [...container.querySelectorAll('tbody tr')]
+      .find((tr) => tr.textContent?.includes(name))!.querySelector('td.col-avg_price')!;
+    expect(avg('Quiet').querySelector('.median-avg')?.textContent).toBe('40*90-day median: no trade in the last 48 hours');
+    expect(avg('Busy').querySelector('.median-avg')).toBeNull();
+    expect(avg('Busy').textContent?.trim()).toBe('30');
+    expect(container.querySelector('.table-note')?.textContent).toBe('* 90-day median: no trade in the last 48 hours');
+  });
+
+  it('adds no footnote when no row on the page is marked, or Avg is not shown', () => {
+    const quiet = { ...ROW, avg_price: 40, volume_48h: 0 };
+    const busy = render(ResultsTable, { results: [ROW], deltas: new Map(), visibleColumns: ['name', 'avg_price'] });
+    expect(busy.container.querySelector('.table-note')).toBeNull();
+    busy.unmount();
+    const hidden = render(ResultsTable, { results: [quiet], deltas: new Map(), visibleColumns: ['name', 'volume_48h'] });
+    expect(hidden.container.querySelector('.table-note')).toBeNull();
+  });
+});
+
 describe('the ducat Deal badge', () => {
   it('marks a row at the native deal line and not one just above it', () => {
     const { container } = render(ResultsTable, {

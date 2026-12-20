@@ -649,15 +649,15 @@ table td[data-key] { background-color: var(--col-key); }
 table th[data-key] { background-color: var(--col-key-head); color: var(--fg); }
 table td[data-hot] { background-color: var(--col-hot); }
 table th[data-hot] { color: var(--fg); box-shadow: inset 0 -2px 0 var(--fg); }
-.scroll[data-fit-note]::after {
-  content: attr(data-fit-note);
-  position: sticky; left: 0;
+.scroll[data-fit-note]::after, .table-note {
   display: block;
+  margin: 0;
   padding: var(--s2) var(--inset);
   border-top: 1px var(--rule) var(--hairline);
   font: var(--text-caption)/var(--leading-body) var(--font-body);
   color: var(--muted);
 }
+.scroll[data-fit-note]::after { content: attr(data-fit-note); position: sticky; left: 0; }
 table.tw td.reason.fix { color: var(--fg); font-weight: 600; }
 table.tw td.reason.bad { color: var(--bad); }
 

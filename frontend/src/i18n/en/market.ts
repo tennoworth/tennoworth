@@ -24,6 +24,7 @@ export const MARKET = {
   'market.col.item': m('Item', 'Column header.', 10),
   'market.col.avg': m('Avg', 'Column header: average price.', 6),
   'market.col.avgHelp': m('Average of WFM sales in the last 48 h. An item with no trade in that time shows its 90-day median.', 'Tooltip.'),
+  'market.medianAvg': m('90-day median: no trade in the last 48 hours', 'Said of an Avg price marked with an asterisk: its tooltip, what a screen reader reads after it, and the footnote under the table after the asterisk. The item had no trade in the last 48 hours, so Avg shows its 90-day median instead of the 48-hour average.'),
   'market.col.delta': m('Δ 90d', 'Column header: change against the 90-day median.', 6),
   'market.col.delta1y': m('Δ 1y', 'Column header: change over a year.', 6),
   'market.col.deltaHelp': m('Latest daily median vs the 90-day median', 'Tooltip.'),

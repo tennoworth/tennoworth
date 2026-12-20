@@ -159,3 +159,29 @@ describe('MarketBrowser search', () => {
     expect(screen.getByRole('columnheader', { name: 'Item · 14 matches' })).toBeTruthy();
   });
 });
+
+describe('an Avg that is the 90-day median', () => {
+  it('is marked in the search results with a footnote a phone shows without hover', async () => {
+    const quiet = {
+      ...market,
+      items: { ...market.items, thin_thing: { ...market.items.thin_thing, vol: 0 } },
+    } as unknown as Market;
+    const { container } = render(MarketBrowser, { props: { market: quiet } });
+    await fireEvent.input(screen.getByLabelText('Search items'), { target: { value: 'thin' } });
+    await screen.findAllByText('Thin Thing');
+    const results = container.querySelector('table.results')!;
+    const mark = results.querySelector('.median-avg');
+    expect(mark?.textContent).toBe('5p*90-day median: no trade in the last 48 hours');
+    expect(mark?.getAttribute('title')).toBe('90-day median: no trade in the last 48 hours');
+    const note = [...container.querySelectorAll('.lookup .median-note')].map((n) => n.textContent);
+    expect(note).toEqual(['* 90-day median: no trade in the last 48 hours']);
+  });
+
+  it('leaves an item that traded in the last 48 hours unmarked', async () => {
+    const { container } = render(MarketBrowser, { props: { market } });
+    await fireEvent.input(screen.getByLabelText('Search items'), { target: { value: 'primed' } });
+    await screen.findAllByText('Primed Flow');
+    expect(container.querySelector('.median-avg')).toBeNull();
+    expect(container.querySelector('.median-note')).toBeNull();
+  });
+});

@@ -48,6 +48,12 @@ pub extern "C" fn web_delta_pct(median_now: f64, median_90d: f64) -> f64 {
     browse::delta_pct(read(median_now), read(median_90d)).unwrap_or(f64::NAN)
 }
 
+/// Whether a row's Avg is its 90-day median (`math::avg_is_90d_median`).
+#[no_mangle]
+pub extern "C" fn web_avg_is_median(avg: f64, volume_48h: f64) -> bool {
+    market_domain::math::avg_is_90d_median(avg, volume_48h)
+}
+
 /// `stamp::freshness` on the market (0) or inventory (1) clock, epoch ms: 0 fresh,
 /// 1 aging, 2 stale.
 #[no_mangle]
@@ -208,6 +214,9 @@ mod tests {
         assert_eq!(web_delta_pct(60.0, 50.0), 20.0);
         assert!(web_delta_pct(f64::NAN, 50.0).is_nan());
         assert!(web_delta_pct(25.0, 0.0).is_nan());
+        assert!(web_avg_is_median(40.0, 0.0));
+        assert!(!web_avg_is_median(40.0, 3.0));
+        assert!(!web_avg_is_median(0.0, 0.0));
         assert!(web_bargain_holds(true, 30.0, 31.0, 38.0));
         assert!(!web_bargain_holds(true, 30.0, 31.0, f64::NAN));
         assert!(web_bargain_holds(false, 14.0, 14.0, f64::NAN));

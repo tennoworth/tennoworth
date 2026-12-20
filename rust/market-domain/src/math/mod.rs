@@ -449,6 +449,15 @@ pub fn book_confirms_move(price: f64, median_90d: f64, asks: &[f64]) -> bool {
     (price < floor && typical < floor) || (price > ceiling && typical > ceiling)
 }
 
+/// Whether a published 48h `avg` is in fact the 90-day median: with no trade
+/// in the window [`weighted_avg_48h`] has nothing to weight and returns the
+/// median, so a price beside a 48h volume of zero is that median, and the
+/// player is told so. A window whose every trade was an outlier also falls
+/// back, but its volume is not zero, so it still reads as the 48h average.
+pub fn avg_is_90d_median(avg: f64, volume_48h: f64) -> bool {
+    avg > 0.0 && volume_48h == 0.0
+}
+
 /// Trades a 48-hour window needs before, without a 90-day baseline, it is
 /// its own baseline. With two, the "median" is one of a pair and the filter
 /// then deletes the other: a 300p sale beside a 1p transfer published 1p.
@@ -983,6 +992,16 @@ mod tests {
         ));
         assert_eq!(clamp_avg(10.0, 60.0, 7.0, true), 10.0);
         assert_eq!(clamp_avg(10.0, 60.0, 55.0, false), 60.0);
+    }
+
+    #[test]
+    fn an_avg_with_no_trade_in_the_window_is_the_90_day_median() {
+        let avg = weighted_avg_48h(&[], 9.0);
+        assert_eq!(avg, 9.0);
+        assert!(avg_is_90d_median(avg, 0.0));
+        assert!(!avg_is_90d_median(10.0, 4.0));
+        // No median either: nothing is priced, so nothing is marked.
+        assert!(!avg_is_90d_median(weighted_avg_48h(&[], 0.0), 0.0));
     }
 
     #[test]

@@ -17,6 +17,7 @@ interface WebExports {
   web_result_len(): number;
   web_crowded_book(low5: number, low20: number, sells: number): number;
   web_delta_pct(medianNow: number, median90d: number): number;
+  web_avg_is_median(avg: number, volume48h: number): number;
   web_freshness(clock: number, stampMs: number, nowMs: number): number;
   web_bargain_holds(flip: boolean, seenAsk: number, ask: number, bid: number): number;
   web_order_unit_price(platinum: number, lot: number): number;
