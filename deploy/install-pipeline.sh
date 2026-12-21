@@ -154,6 +154,7 @@ $SCP -q "$ARTIFACT" "$HOST:$STAGING/tennoworth-pipeline"
 $SCP -q "$VERIFIER_ARTIFACT" "$HOST:$STAGING/wfm-policy"
 $SCP -q deploy/bin/run-scrape.sh deploy/systemd/tennoworth-scrape.service deploy/systemd/tennoworth-scrape.timer "$HOST:$STAGING/"
 $SCP -q deploy/systemd/tennoworth-art.service deploy/systemd/tennoworth-art.timer "$HOST:$STAGING/"
+$SCP -q deploy/systemd/tennoworth-open-reports.service deploy/systemd/tennoworth-open-reports.timer "$HOST:$STAGING/"
 $SCP -q deploy/bin/host-check.sh deploy/systemd/tennoworth-host-check.service deploy/systemd/tennoworth-host-check.timer "$HOST:$STAGING/"
 
 # Stage and prove the release before the live paths move: a rejected policy
@@ -169,6 +170,8 @@ install -m 0644 "$STAGING/tennoworth-scrape.service" "$RELEASES/$REVISION/tennow
 install -m 0644 "$STAGING/tennoworth-scrape.timer" "$RELEASES/$REVISION/tennoworth-scrape.timer"
 install -m 0644 "$STAGING/tennoworth-art.service" "$RELEASES/$REVISION/tennoworth-art.service"
 install -m 0644 "$STAGING/tennoworth-art.timer" "$RELEASES/$REVISION/tennoworth-art.timer"
+install -m 0644 "$STAGING/tennoworth-open-reports.service" "$RELEASES/$REVISION/tennoworth-open-reports.service"
+install -m 0644 "$STAGING/tennoworth-open-reports.timer" "$RELEASES/$REVISION/tennoworth-open-reports.timer"
 install -m 0755 "$STAGING/host-check.sh" "$RELEASES/$REVISION/host-check.sh"
 install -m 0644 "$STAGING/tennoworth-host-check.service" "$RELEASES/$REVISION/tennoworth-host-check.service"
 install -m 0644 "$STAGING/tennoworth-host-check.timer" "$RELEASES/$REVISION/tennoworth-host-check.timer"
@@ -213,6 +216,8 @@ install -m 0644 "$RELEASES/$REVISION/tennoworth-scrape.service" /etc/systemd/sys
 install -m 0644 "$RELEASES/$REVISION/tennoworth-scrape.timer" /etc/systemd/system/tennoworth-scrape.timer
 install -m 0644 "$RELEASES/$REVISION/tennoworth-art.service" /etc/systemd/system/tennoworth-art.service
 install -m 0644 "$RELEASES/$REVISION/tennoworth-art.timer" /etc/systemd/system/tennoworth-art.timer
+install -m 0644 "$RELEASES/$REVISION/tennoworth-open-reports.service" /etc/systemd/system/tennoworth-open-reports.service
+install -m 0644 "$RELEASES/$REVISION/tennoworth-open-reports.timer" /etc/systemd/system/tennoworth-open-reports.timer
 install -m 0755 "$RELEASES/$REVISION/host-check.sh" "/srv/wfm/host-check.sh"
 install -m 0644 "$RELEASES/$REVISION/tennoworth-host-check.service" /etc/systemd/system/tennoworth-host-check.service
 install -m 0644 "$RELEASES/$REVISION/tennoworth-host-check.timer" /etc/systemd/system/tennoworth-host-check.timer
@@ -250,6 +255,8 @@ $SSH "$HOST" "systemctl enable --now tennoworth-host-check.timer"
 # Item pictures: daily, and harmless before the first sweep (it exits when
 # market.json or the sources list is not there yet).
 $SSH "$HOST" "systemctl enable --now tennoworth-art.timer"
+# The open price reports list the app and the site read for "Already reported?".
+$SSH "$HOST" "systemctl enable --now tennoworth-open-reports.timer"
 # The dashboard's pipeline jobs: the job path template ships with the dashboard,
 # so only a box that has it gets the instances.
 $SSH "$HOST" "if [ -f /etc/systemd/system/tennoworth-job@.path ]; then systemctl enable --now tennoworth-job@scrape.path tennoworth-job@host-check.path; fi"

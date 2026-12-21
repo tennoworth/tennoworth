@@ -1,0 +1,28 @@
+[Unit]
+Description=List the open wrong-number issues on GitHub by item
+Wants=network-online.target
+After=network-online.target
+
+OnFailure=tennoworth-alert@%n.service
+
+[Service]
+Type=oneshot
+User=wfm
+Group=wfm
+WorkingDirectory=/srv/wfm/data/public
+# A few unauthenticated GitHub requests a run (the label, then the issue
+# pages); it fails only once the last list is six hours old, so a short
+# GitHub outage raises no alert.
+ExecStart=/srv/wfm/bin/tennoworth-pipeline open-reports --publish-dir /srv/wfm/data/public
+TimeoutStartSec=300
+Nice=10
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/srv/wfm/data/public
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6
+SystemCallFilter=@system-service
