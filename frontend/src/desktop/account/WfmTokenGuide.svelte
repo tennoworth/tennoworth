@@ -18,7 +18,7 @@
 </script>
 
 <div class="token-guide" data-testid="wfm-token-guide">
-  <div class="ui-segmented xs" role="group" aria-label={t('guide.browser')} use:roving>
+  <div class="ui-segmented xs" role="group" aria-label={t('guide.browser')} {@attach roving()}>
     <button type="button" aria-pressed={browser === 'firefox'} onclick={() => (browser = 'firefox')}>Firefox</button>
     <button type="button" aria-pressed={browser === 'chromium'} onclick={() => (browser = 'chromium')}>Chrome / Edge</button>
   </div>

@@ -50,8 +50,8 @@
     <div class="calendar-body">
     <ul>
       {#each items as item (item.id ?? item.kind + item.at + JSON.stringify(item.text))}
-        {@const words = feedWords(item.text)}
-        <li class:hot={item.affects.length > 0 && (item.affectsKnown || item.reach === 'partial-hits')}>
+        {const words = $derived(feedWords(item.text))}
+        <li class={{ hot: item.affects.length > 0 && (item.affectsKnown || item.reach === 'partial-hits') }}>
           <span class="when">{when(item)}</span>
           <span class="what">
             <Glyph name={glyphFor(GLYPH[item.kind])} />

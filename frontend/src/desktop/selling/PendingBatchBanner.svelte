@@ -50,12 +50,9 @@ let resumeErr = $derived(listing.resumeResults.filter(r => r.status !== 'ok').le
   {#if listing.pendingPlan || listing.resumePhase !== 'idle'}
     <!-- The edge follows the phase: a failure is red, a batch to resume is an
          action, and only listings whose outcome is unknown are a caution. -->
-    {@const settled = !['running', 'done', 'error'].includes(listing.resumePhase) && !!listing.pendingPlan}
-    {@const interrupted = settled && !!batch}
-    <section data-shell class="card ui-panel pending-banner"
-      class:failed={listing.resumePhase === 'error' || (settled && (!batch || !!listing.durabilityError))}
-      class:uncertain={interrupted && !listing.durabilityError && uncertainRemaining > 0}
-      class:act={interrupted && !listing.durabilityError && uncertainRemaining === 0}
+    {const settled = $derived(!['running', 'done', 'error'].includes(listing.resumePhase) && !!listing.pendingPlan)}
+    {const interrupted = $derived(settled && !!batch)}
+    <section data-shell class={['card ui-panel pending-banner', { failed: listing.resumePhase === 'error' || (settled && (!batch || !!listing.durabilityError)), uncertain: interrupted && !listing.durabilityError && uncertainRemaining > 0, act: interrupted && !listing.durabilityError && uncertainRemaining === 0 }]}
       bind:this={root}>
       {#if listing.resumePhase === 'running'}
         <div data-shell class="row">

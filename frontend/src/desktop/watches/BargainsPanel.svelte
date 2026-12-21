@@ -41,7 +41,7 @@
     <h3 id="bargains-title">{t('bargains.title')}</h3>
     <span class="exp">{t('bargains.lede')}</span>
     {#if rows.length}
-      <button type="button" class="btn xs" onclick={check} use:busy={live.phase === 'running'} title={t('bargains.checkTitle')}>
+      <button type="button" class="btn xs" onclick={check} {@attach busy(() => live.phase === 'running')} title={t('bargains.checkTitle')}>
         {#if live.phase === 'running'}{t('bargains.checking', { done: live.progress.done, total: live.progress.total })}
         {:else if live.phase === 'done'}{t('bargains.recheck')}
         {:else}{t('bargains.check')}{/if}
@@ -54,7 +54,7 @@
   {#if rows.length === 0}
     <div class="ui-notice">{t(market ? 'bargains.none' : 'bargains.noMarket')}</div>
   {:else}
-    <div class="scroll" use:fitTable>
+    <div class="scroll" {@attach fitTable}>
       <table class="tw">
         <thead>
           <tr>
@@ -68,7 +68,7 @@
         </thead>
         <tbody>
           {#each rows as b (b.slug)}
-            {@const cell = liveCell(b)}
+            {const cell = $derived(liveCell(b))}
             <tr data-report-item={b.slug} data-report-name={b.name}>
               <td class="l">
                 <a href={wfmItemUrl(b.slug)} target="_blank" rel="noopener noreferrer">{b.name}</a>

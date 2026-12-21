@@ -33,7 +33,7 @@
 </script>
 
 {#if watch.fresh}
-  {@const fresh = watch.fresh}
+  {const fresh = $derived(watch.fresh)}
   <section class="gm-offer" role="status" data-testid="gaming-watch-offer">
     <div class="gm-offer-text">
       <p class="gm-name">{t('offer.hit', { age: watch.age })} {t(fresh.side === 'sell' ? 'offer.sells' : 'offer.buys', { player: fresh.player, item: fresh.name, price: fresh.price, threshold: fresh.threshold })}</p>
@@ -46,9 +46,9 @@
     </div>
     <div class="gm-offer-actions">
       <!-- Once the recheck finds the offer gone, whispering is no longer the next step: dismissing is. -->
-      <button type="button" class="gm-action" class:primary={!gone} onclick={() => watch.copy()}>{t(watch.copied ? 'offer.copied' : 'offer.copy')}</button>
+      <button type="button" class={['gm-action', { primary: !gone }]} onclick={() => watch.copy()}>{t(watch.copied ? 'offer.copied' : 'offer.copy')}</button>
       <button type="button" class="gm-action" bind:this={phoneButton} onclick={openPhone}>{t('gaming.offerPhone')}</button>
-      <button type="button" class="gm-action" class:primary={gone} onclick={dismiss}>{t('gaming.offerDismiss')}</button>
+      <button type="button" class={['gm-action', { primary: gone }]} onclick={dismiss}>{t('gaming.offerDismiss')}</button>
     </div>
   </section>
   <dialog bind:this={dialog} class="cryptobox gm-phone" aria-labelledby="gm-phone-title" onclose={phoneClosed}>

@@ -445,7 +445,7 @@
 </script>
 
 {#if menu}
-  <div class="report-menu" role="menu" aria-label={t('report.menu.label')} bind:this={menuEl} style="left:{menu.x}px;top:{menu.y}px" tabindex="-1" onkeydown={menuKey} use:roving={':scope > button'}>
+  <div class="report-menu" role="menu" aria-label={t('report.menu.label')} bind:this={menuEl} style="left:{menu.x}px;top:{menu.y}px" tabindex="-1" onkeydown={menuKey} {@attach roving(':scope > button')}>
     {#if menu.priced}<button type="button" role="menuitem" onclick={() => chooseMenu('price')}>{t('report.menu.price')}</button>{/if}
     <button type="button" role="menuitem" onclick={() => chooseMenu('row')}>{t('report.menu.row')}</button>
   </div>
@@ -462,7 +462,7 @@
         <div class="mark" style="left:{(m.x / viewport.w) * 100}%;top:{(m.y / viewport.h) * 100}%;width:{(m.w / viewport.w) * 100}%;height:{(m.h / viewport.h) * 100}%"><span>{i + 1}</span></div>
       {/each}
       {#if hover && stage === 'pointing'}
-        <div class="hover" class:below={hover.rect.y < 28} style="left:{(hover.rect.x / viewport.w) * 100}%;top:{(hover.rect.y / viewport.h) * 100}%;width:{(hover.rect.w / viewport.w) * 100}%;height:{(hover.rect.h / viewport.h) * 100}%"><span>{hover.name}{#if under.length > 1}&nbsp; [ ] {Math.min(depth, under.length - 1) + 1}/{under.length}{/if}</span></div>
+        <div class={['hover', { below: hover.rect.y < 28 }]} style="left:{(hover.rect.x / viewport.w) * 100}%;top:{(hover.rect.y / viewport.h) * 100}%;width:{(hover.rect.w / viewport.w) * 100}%;height:{(hover.rect.h / viewport.h) * 100}%"><span>{hover.name}{#if under.length > 1}&nbsp; [ ] {Math.min(depth, under.length - 1) + 1}/{under.length}{/if}</span></div>
       {/if}
     </div>
     {#if stage === 'pointing'}
@@ -488,7 +488,7 @@
       <div class="body">
         <div class="part">
           <span class="caption" id="report-type">{t('report.type')}</span>
-          <div class="ui-segmented type-choice" role="group" aria-labelledby="report-type" use:roving>
+          <div class="ui-segmented type-choice" role="group" aria-labelledby="report-type" {@attach roving()}>
             {#each REPORT_TYPES as value (value)}
               <button type="button" aria-pressed={type === value} onclick={() => (type = value)}>{typeLabel(value)}</button>
             {/each}
@@ -502,10 +502,10 @@
             {#if crop === 'none'}
               <p class="no-picture">{t('report.noPicture')}</p>
             {:else}
-              <div class="picture" role="img" aria-label={t('report.pictureAlt')}><canvas bind:this={canvas} class:brushing onpointerdown={brushDown} onpointerup={brushUp}></canvas></div>
+              <div class="picture" role="img" aria-label={t('report.pictureAlt')}><canvas bind:this={canvas} class={{ brushing }} onpointerdown={brushDown} onpointerup={brushUp}></canvas></div>
             {/if}
             <div class="ui-toolbar">
-              <div class="ui-segmented" role="group" aria-label={t('report.crop.label')} use:roving>
+              <div class="ui-segmented" role="group" aria-label={t('report.crop.label')} {@attach roving()}>
                 <button type="button" aria-pressed={crop === 'marks'} disabled={!marks.length} onclick={() => (crop = 'marks')}>{t('report.crop.marks')}</button>
                 <button type="button" aria-pressed={crop === 'all'} onclick={() => (crop = 'all')}>{t('report.crop.all')}</button>
                 <button type="button" aria-pressed={crop === 'none'} onclick={() => (crop = 'none')}>{t('report.crop.none')}</button>
@@ -528,7 +528,7 @@
             <span class="caption">{t('report.already')}</span>
             <ul class="matches">
               {#each matches as issue (issue.number)}
-                <li><span><span class="num">#{issue.number}</span> {openedLine(issue)}</span><button type="button" class="btn" use:busy={working} onclick={() => post(issue)}>{t('report.addTo')}</button></li>
+                <li><span><span class="num">#{issue.number}</span> {openedLine(issue)}</span><button type="button" class="btn" {@attach busy(() => working)} onclick={() => post(issue)}>{t('report.addTo')}</button></li>
               {/each}
             </ul>
           </div>
@@ -542,7 +542,7 @@
                 <label class="fact">
                   <input type="checkbox" disabled={fact.private} checked={!fact.private && !unticked.has(factId(group.id, i))} onchange={(event) => toggleFact(factId(group.id, i), event.currentTarget.checked)} />
                   <span class="k">{fact.key}</span>
-                  <span class="v" class:muted={fact.private}>{fact.private ? t('report.hidden') : fact.value}</span>
+                  <span class={['v', { muted: fact.private }]}>{fact.private ? t('report.hidden') : fact.value}</span>
                 </label>
               {/each}
             {/if}
@@ -557,8 +557,8 @@
         <p class="fine">{type ? t('report.public') : t('report.pickType')}</p>
         {#if saveError}<p class="err" role="alert">{t('report.saveFailed', { error: saveError })}</p>{/if}
         <div class="actions">
-          <button type="button" class="btn lg" disabled={!type} use:busy={working} onclick={saveOnly}>{t('report.save')}</button>
-          <button type="button" class="btn primary lg" disabled={!type} use:busy={working} onclick={() => post()}>{t('report.post')}</button>
+          <button type="button" class="btn lg" disabled={!type} {@attach busy(() => working)} onclick={saveOnly}>{t('report.save')}</button>
+          <button type="button" class="btn primary lg" disabled={!type} {@attach busy(() => working)} onclick={() => post()}>{t('report.post')}</button>
         </div>
       </footer>
     </form>

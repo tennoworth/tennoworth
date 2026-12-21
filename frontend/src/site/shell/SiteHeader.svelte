@@ -97,7 +97,7 @@
   {/if}
   <span data-shell class="grow"></span>
   <nav data-shell class="cell end site-links" aria-label="Site">{@render links()}</nav>
-  <details data-shell class="cell end site-menu" bind:this={menu} use:closeOnFocusOut={{ trigger: () => summary, close: closeMenu }}>
+  <details data-shell class="cell end site-menu" bind:this={menu} {@attach closeOnFocusOut({ trigger: () => summary, close: closeMenu })}>
     <summary data-shell bind:this={summary} aria-label="Site menu">Menu<span aria-hidden="true"> ▾</span></summary>
     <nav data-shell aria-label="Site">{@render links(closeMenu)}</nav>
   </details>

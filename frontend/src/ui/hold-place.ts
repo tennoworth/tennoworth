@@ -3,6 +3,7 @@
 // without this the next tag sits somewhere else by the time the pointer gets
 // there. Growth above is absorbed by scrolling; a shrink the scroll position
 // cannot absorb is held as a gap, which later growth fills first.
+import { fromAction, type Attachment } from 'svelte/attachments';
 
 const SETTLE_MS = 1000;
 
@@ -14,9 +15,13 @@ function scroller(node: HTMLElement): HTMLElement {
   return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
 }
 
-/** `controls` selects the rows inside `node` that hold their place when used;
- *  `node` is the block that scrolls or gives way as a whole. */
-export function holdPlace(node: HTMLElement, controls = '.bar') {
+/** `controls` selects the rows inside the element that hold their place when
+ *  used; the element is the block that scrolls or gives way as a whole. */
+export function holdPlace(controls: string): Attachment<HTMLElement> {
+  return fromAction(keepRowInPlace, () => controls);
+}
+
+function keepRowInPlace(node: HTMLElement, controls: string) {
   let row: Element | null = null;
   let anchor = 0;
   let until = 0;

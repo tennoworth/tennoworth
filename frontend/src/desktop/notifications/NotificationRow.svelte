@@ -21,7 +21,7 @@
 
 <!-- Trades carry plat and the trade partner, price-watch hits a seller, the
      digest and Baro what the player holds: none of it goes into a report. -->
-<article class="notification-entry" class:unread={!entry.read} aria-label={entry.title} data-report-private={PRIVATE.has(entry.category) ? '' : undefined}>
+<article class={['notification-entry', { unread: !entry.read }]} aria-label={entry.title} data-report-private={PRIVATE.has(entry.category) ? '' : undefined}>
   <header class="entry-head">
     <div class="entry-title"><h3>{entry.title}</h3><div class="entry-meta"><span>{t(entry.read ? 'note.read' : 'note.unread')} · {t(`note.cat.${entry.category}`)}</span></div></div>
     <div class="entry-time"><time class="clock" datetime={date.iso}>{date.time}</time><span>{date.label}{date.shortDate ? ` · ${date.shortDate}` : ''}</span></div>
@@ -38,7 +38,7 @@
       {#if content.stock_count === null}
         <p>{t('note.unverified')}</p>
       {:else if content.value}
-        {@const value = content.value}
+        {const value = $derived(content.value)}
         {#if value.best.length}
           <div class="ui-stack best-value">
             <p><strong>{t('note.bestValue')}</strong> · {t(value.prices_stale ? 'note.atStale' : 'note.atSnapshot')}</p>
@@ -73,8 +73,8 @@
   {#if entry.delivery === 'failed'}<p class="ui-notice" data-tone="bad">{t('note.popupFailed')}</p>{/if}
   {#if entry.delivery === 'pending'}<p class="evidence">{t('note.popupPending')}</p>{/if}
   <div class="ui-toolbar entry-actions">
-    <button class="btn" use:pending={busy} onclick={onopen}>{t(`note.go.${entry.target}`)}</button>
-    {#if !entry.read}<button class="btn ghost" use:pending={busy} onclick={() => {
+    <button class="btn" {@attach pending(() => busy)} onclick={onopen}>{t(`note.go.${entry.target}`)}</button>
+    {#if !entry.read}<button class="btn ghost" {@attach pending(() => busy)} onclick={() => {
       // The button goes once the entry is read; its row's open action keeps focus.
       const row = document.activeElement?.closest('li');
       onread();

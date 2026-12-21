@@ -136,7 +136,7 @@
       </header>
       <div class="layout">
         <div class="stage">
-          {#if src}<img {src} class:small alt={shown.name} onerror={largeFailed} />{/if}
+          {#if src}<img {src} class={{ small }} alt={shown.name} onerror={largeFailed} />{/if}
         </div>
         <div class="facts">
           <span class="name" tabindex="0" role="textbox" aria-readonly="true" aria-label={t('art.nameLabel')}>{shown.name}</span>
@@ -160,7 +160,7 @@
                 </thead>
                 <tbody>
                   {#each ranks as effect, rank (rank)}
-                    <tr class:top={rank === ranks.length - 1}>
+                    <tr class={{ top: rank === ranks.length - 1 }}>
                       <th scope="row">{rank}</th>
                       <td class="l">{#each effect as line, i (i)}<span>{line}</span>{/each}</td>
                       {#if cost(rank) !== null}<td>{cost(rank)}</td>{/if}

@@ -153,7 +153,7 @@
         <h3 id="site-report-title">{row.name ? t('report.site.title', { name: row.name }) : t('report.site.blankTitle')}</h3>
         <button type="submit" class="btn">{t('report.close')}</button>
       </header>
-      <div class="ui-segmented type-choice" role="group" aria-label={t('report.type')} use:roving>
+      <div class="ui-segmented type-choice" role="group" aria-label={t('report.type')} {@attach roving()}>
         {#each REPORT_TYPES as value (value)}
           <button type="button" aria-pressed={type === value} onclick={() => (type = value)}>{t(TYPE_LABEL[value])}</button>
         {/each}

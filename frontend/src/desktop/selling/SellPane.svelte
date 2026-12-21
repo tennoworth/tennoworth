@@ -7,6 +7,7 @@
 
 
   import type { Snippet } from 'svelte';
+  import { fromAction } from 'svelte/attachments';
   import type { ProtectionState } from '../../contracts/protection';
   import type { Market, OwnedRecord, TradeAllowance } from '../../contracts/data';
   import type { PriceRule } from '../../domain/price-rule';
@@ -322,17 +323,17 @@
     <div class="cell">
       <span class="k">{t('sell.owned')}</span>
       <span class="v">{resolved.owned.size.toLocaleString(formatLocale())}</span>
-      {#if fmtDelta(ownedDelta)}<span class="d" class:up={(ownedDelta ?? 0) > 0} class:down={(ownedDelta ?? 0) < 0}>{fmtDelta(ownedDelta)}</span>{/if}
+      {#if fmtDelta(ownedDelta)}<span class={['d', { up: (ownedDelta ?? 0) > 0, down: (ownedDelta ?? 0) < 0 }]}>{fmtDelta(ownedDelta)}</span>{/if}
     </div>
     <div class="cell">
       <span class="k">{t(estimatedGuidance ? 'sell.opportunities' : 'sell.sellable')}</span>
       <span class="v" title={allSellable != null ? t('sell.sellableTitleOfAll', { all: allSellable }) : t('sell.sellableTitle')}>{#if calculationPending}<Missing mark="…" reason={t('sell.calculatingTotal')} />{:else if !calculationReady}{t('sell.unavailable')}{:else if quantitiesUnknown}<Missing reason={t('table.sellUnknown')} />{:else}{sellableCount.toLocaleString(formatLocale())}{#if allSellable != null && allSellable !== sellableCount}<span class="unit">{t('sell.ofAll', { all: allSellable })}</span>{/if}{/if}</span>
-      {#if calculationReady && !quantitiesUnknown && fmtDelta(sellableDelta)}<span class="d" class:up={(sellableDelta ?? 0) > 0} class:down={(sellableDelta ?? 0) < 0}>{fmtDelta(sellableDelta)}</span>{/if}
+      {#if calculationReady && !quantitiesUnknown && fmtDelta(sellableDelta)}<span class={['d', { up: (sellableDelta ?? 0) > 0, down: (sellableDelta ?? 0) < 0 }]}>{fmtDelta(sellableDelta)}</span>{/if}
     </div>
     <div class="cell">
       <span class="k">{t(unavailableCount ? 'sell.knownEstimatedValue' : estimatedGuidance ? 'sell.estimatedValue' : 'sell.stackValue')}</span>
       <span class="v">{#if calculationPending}<Missing mark="…" reason={t('sell.calculatingTotal')} />{:else if !calculationReady}{t('sell.unavailable')}{:else if quantitiesUnknown}<Missing reason={t('table.sellUnknown')} />{:else}{totalPotential.toLocaleString(formatLocale(), { maximumFractionDigits: 0 })}<span class="unit">p</span>{/if}</span>
-      {#if calculationReady && !quantitiesUnknown && fmtDelta(potentialDelta)}<span class="d" class:up={(potentialDelta ?? 0) > 0} class:down={(potentialDelta ?? 0) < 0}>{fmtDelta(potentialDelta, 'p')}</span>{/if}
+      {#if calculationReady && !quantitiesUnknown && fmtDelta(potentialDelta)}<span class={['d', { up: (potentialDelta ?? 0) > 0, down: (potentialDelta ?? 0) < 0 }]}>{fmtDelta(potentialDelta, 'p')}</span>{/if}
     </div>
     {#if ordersSummary}
       <div class="cell">
@@ -351,8 +352,7 @@
         <span><Rich text={t('sell.sinceScan', { added: sinceScan.added, changed: sinceScan.changed, removed: sinceScan.removed })} /></span>
         <button
           type="button"
-          class="changes-toggle"
-          class:on={changesOnly}
+          class={['changes-toggle', { on: changesOnly }]}
           aria-pressed={changesOnly}
           onclick={() => (changesOnly = !changesOnly)}
           title={t('sell.changesOnlyTitle')}
@@ -393,7 +393,7 @@
 {#if marketLoadError}
   <div class="ui-notice" data-tone="bad" role="alert">
     {marketLoadError}
-    {#if onreloadmarket}<button class="btn" use:busy={marketReloading} onclick={onreloadmarket}>{marketReloading ? t('sell.reloadingMarket') : t('sell.reloadMarket')}</button>{/if}
+    {#if onreloadmarket}<button class="btn" {@attach busy(() => marketReloading)} onclick={onreloadmarket}>{marketReloading ? t('sell.reloadingMarket') : t('sell.reloadMarket')}</button>{/if}
   </div>
 {:else if marketFreshness === 'stale'}
   <p class="ui-notice" data-tone="warn">
@@ -427,7 +427,7 @@
     class="muted picks-exp"
     title={t('sell.picksExplainTitle', { minScore: MIN_PICK_SCORE })}
   >{t('sell.picksExplain')}</span>
-  {@const weekend = weekendNudge(new Date())}
+  {const weekend = $derived(weekendNudge(new Date()))}
   {#if weekend}
     <span class="muted picks-exp picks-weekend">{t(weekend === 'before' ? 'sell.weekendBefore' : 'sell.weekendDuring')}</span>
   {/if}
@@ -443,7 +443,7 @@
 {/snippet}
 
 {#snippet picksCutRow()}
-  {@const unlisted = tradeSplit.later.filter((p) => !listedReceipt(p))}
+  {const unlisted = $derived(tradeSplit.later.filter((p) => !listedReceipt(p)))}
   <span class="cut-label">{t('sell.afterReset', { time: resetIn() })}</span>
   <span class="muted">{tradesLeft === 0 ? t('sell.noTradesLeftSentence') : ''}{t(tradeSplit.later.length === 1 ? 'sell.laterNeedOne' : 'sell.laterNeedMany', { count: tradeSplit.laterTrades })}{tradesLeft ? t('sell.moreThanFree', { count: tradesLeft - tradeSplit.used }) : ''}{t('sell.listingIsFree')}</span>
   {#if unlisted.length}
@@ -452,7 +452,7 @@
 {/snippet}
 
 {#snippet pickReasonCell(p: SellRow)}
-  {@const listed = listedReceipt(p)}
+  {const listed = $derived(listedReceipt(p))}
   {#if isSnoozed(p)}
     <div class="rs receipt">{t('sell.hiddenForSession')}</div>
   {:else if listed}
@@ -461,8 +461,8 @@
       {#if onopenorders}· <button type="button" class="link" data-opens-view data-pick={p.key ?? p.slug} onclick={onopenorders}>{t('sell.myOrdersLink')}</button>{/if}
     </div>
   {:else}
-  {@const [lo, hi] = pickTradeRange(p)}
-  <div class="rs" class:peak={p.timing === 'peak'}>
+  {const [lo, hi] = $derived(pickTradeRange(p))}
+  <div class={['rs', { peak: p.timing === 'peak' }]}>
     <span class="t">
       {pickReason(p)}
       {#if lo > 0 && lo === hi}
@@ -479,7 +479,7 @@
 {/snippet}
 
 {#snippet pickActionsCell(p: SellRow)}
-  {@const listed = listedReceipt(p)}
+  {const listed = $derived(listedReceipt(p))}
   {#if isSnoozed(p)}
     <span class="pick-actions"><button type="button" class="pick-list" data-pick={p.key ?? p.slug} onclick={() => undoSnooze(p.key ?? p.slug)} aria-label={t('sell.undoHiding', { item: p.name })}>{t('sell.undo')}</button></span>
   {:else if listed}
@@ -508,7 +508,7 @@
 <!-- Bar 1 · scope: presets and their hint; the table adds the name filter
      and this Filters popover at the bar's end. -->
 {#snippet scopeRow()}
-  <div class="ui-segmented presets-row" role="group" aria-label={t('sell.scopePreset')} use:roving>
+  <div class="ui-segmented presets-row" role="group" aria-label={t('sell.scopePreset')} {@attach roving()}>
     {#each PRESET_NAMES as name}
       <button
         type="button"
@@ -524,7 +524,7 @@
 {/snippet}
 
 {#snippet filtersControl()}
-  <details class="filter-disclosure" open={filtersOpen} ontoggle={toggleFiltersOpen} use:closeOnEscape>
+  <details class="filter-disclosure" open={filtersOpen} ontoggle={toggleFiltersOpen} {@attach fromAction(closeOnEscape)}>
     <summary>
       <span class="dis-label">{t('sell.filters')}</span>
       {#if activeFilterChips.length > 0}<span class="dis-count">{activeFilterChips.length}</span>{/if}
@@ -573,9 +573,7 @@
 {#snippet tagChip(tag: string, count: number)}
   <button
     type="button"
-    class="chip"
-    class:active={activeTags.has(tag)}
-    class:zero={count === 0}
+    class={['chip', { active: activeTags.has(tag), zero: count === 0 }]}
     aria-pressed={activeTags.has(tag)}
     onclick={() => toggleTag(tag)}
     title={count === 0 ? t('sell.tagNoRows') : t('sell.tagRows', { count })}
@@ -593,7 +591,7 @@
 
 {#snippet categoriesRow()}
   {#if availableTags.length > 0}
-    <div class="toolbar-group tagchips" role="group" aria-label={t('sell.itemTypes')} use:roving={':scope > button.chip, :scope > button.tags-more'}>
+    <div class="toolbar-group tagchips" role="group" aria-label={t('sell.itemTypes')} {@attach roving(':scope > button.chip, :scope > button.tags-more')}>
       {#each shownTags as [tag, count] (tag)}
         {@render tagChip(tag, count)}
       {/each}
@@ -616,14 +614,14 @@
         <!-- Clear and the OR note keep their space here, so picking a tag never
              pushes the list down. -->
         <div class="tags-narrow-row">
-          <span class="shimmer-field" use:shimmer={{ mode: narrowFocused ? 'live' : 'off', pulse: narrowPulse }}>
+          <span class="shimmer-field" {@attach shimmer(() => ({ mode: narrowFocused ? 'live' : 'off', pulse: narrowPulse }))}>
             <input id="tags-narrow" class="tags-narrow" type="text" placeholder={t('sell.tagsNarrow')} aria-label={t('sell.tagsNarrowLabel')} bind:value={tagQuery} onfocus={() => (narrowFocused = true)} onblur={() => (narrowFocused = false)} />
           </span>
-          <span class="tag-or-note" class:reserved={activeTags.size < 2} aria-hidden={activeTags.size < 2}>{t('sell.tagsOr')}</span>
-          <span class="tags-clear-slot" class:reserved={activeTags.size === 0} inert={activeTags.size === 0}>{@render clearTags()}</span>
+          <span class={['tag-or-note', { reserved: activeTags.size < 2 }]} aria-hidden={activeTags.size < 2}>{t('sell.tagsOr')}</span>
+          <span class={['tags-clear-slot', { reserved: activeTags.size === 0 }]} inert={activeTags.size === 0}>{@render clearTags()}</span>
         </div>
         {#each tagGroups as { group, tags } (group)}
-          <div class="tagset" class:wide={tags.length > 8} role="group" aria-label={t(GROUP_LABEL[group])} use:roving={':scope > button.chip'}>
+          <div class={['tagset', { wide: tags.length > 8 }]} role="group" aria-label={t(GROUP_LABEL[group])} {@attach roving(':scope > button.chip')}>
             <span class="tagset-label">{t(GROUP_LABEL[group])} <span class="chip-count">{tags.length}</span></span>
             {#each tags as [tag, count] (tag)}
               {@render tagChip(tag, count)}
@@ -639,7 +637,7 @@
 
 {#snippet narrowChips()}
   {#if activeFilterChips.length > 0}
-    <div class="toolbar-group active-filters" role="group" aria-label={t('sell.activeFilters')} use:roving>
+    <div class="toolbar-group active-filters" role="group" aria-label={t('sell.activeFilters')} {@attach roving()}>
       {#each activeFilterChips as f, index (f.key)}
         <button type="button" class="chip fchip" aria-label={t('sell.removeFilter', { filter: f.label })} title={t('sell.removeFilterTitle')} onclick={() => {
           f.clear();

@@ -7,6 +7,7 @@
 // travels back and forth (14 s each way), a narrow sheen riding ahead of it
 // that also brightens the edge rules, 4px scanlines, and sparse twinkling
 // sparks on a drifting 96x28px tile grid.
+import { fromAction, type Attachment } from 'svelte/attachments';
 
 /** idle: a quiet sweep at rest. live: the full effect. settled: lit edges only. */
 export type ShimmerMode = 'off' | 'idle' | 'live' | 'settled';
@@ -250,7 +251,11 @@ function unwatchEnvironment(): void {
  * hidden from assistive technology. Inert where canvas or observers are
  * unavailable.
  */
-export function shimmer(node: HTMLElement, initial: ShimmerParams) {
+export function shimmer(params: () => ShimmerParams): Attachment<HTMLElement> {
+  return fromAction(drawShimmer, params);
+}
+
+function drawShimmer(node: HTMLElement, initial: ShimmerParams) {
   let inst: Instance | null = null;
   let resize: ResizeObserver | null = null;
   let intersect: IntersectionObserver | null = null;

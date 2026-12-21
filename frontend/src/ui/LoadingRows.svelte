@@ -6,7 +6,7 @@
   let { label, rows = 3, framed = false }: { label: string; rows?: number; framed?: boolean } = $props();
 </script>
 
-<div class="loading-rows" class:framed>
+<div class={['loading-rows', { framed }]}>
   <p role="status">{label}</p>
   <div aria-hidden="true">
     {#each { length: rows } as _, i (i)}<div class="row"><span></span><span></span><span></span></div>{/each}

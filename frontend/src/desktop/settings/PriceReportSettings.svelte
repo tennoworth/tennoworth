@@ -90,7 +90,7 @@
       <strong>{t('prices.remove')}</strong>
       <p>{t('prices.removeHelp')}</p>
     </div>
-    <div class="ui-setting-control"><button type="button" class="btn ghost erase" disabled={!preference?.available} aria-expanded={asking} use:busy={erasing} onclick={() => (asking ? closeQuestion() : ask())}
+    <div class="ui-setting-control"><button type="button" class="btn ghost erase" disabled={!preference?.available} aria-expanded={asking} {@attach busy(() => erasing)} onclick={() => (asking ? closeQuestion() : ask())}
       onkeydown={(event) => { if (event.key === 'Escape' && asking && !erasing) { event.preventDefault(); event.stopPropagation(); closeQuestion(); } }}>{t('prices.delete')}</button></div>
   </div>
   {#if asking}
@@ -98,8 +98,8 @@
     <div class="ui-notice ui-toolbar erase-confirm" role="group" aria-labelledby="erase-question"
       onkeydown={(event) => { if (event.key === 'Escape' && !erasing) { event.preventDefault(); event.stopPropagation(); closeQuestion(); } }}>
       <span id="erase-question">{t('prices.askDelete')}</span>
-      <button type="button" class="btn bad" use:busy={erasing} onclick={erase}>{t(erasing ? 'prices.deleting' : 'prices.confirmDelete')}</button>
-      <button type="button" class="btn keep" use:busy={erasing} onclick={closeQuestion}>{t('prices.cancelDelete')}</button>
+      <button type="button" class="btn bad" {@attach busy(() => erasing)} onclick={erase}>{t(erasing ? 'prices.deleting' : 'prices.confirmDelete')}</button>
+      <button type="button" class="btn keep" {@attach busy(() => erasing)} onclick={closeQuestion}>{t('prices.cancelDelete')}</button>
     </div>
   {/if}
   {@render failure('erase')}

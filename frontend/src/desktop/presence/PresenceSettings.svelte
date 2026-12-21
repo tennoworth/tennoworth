@@ -41,9 +41,9 @@
     <div class="ui-setting-row">
       <div class="ui-setting-copy"><strong id="presence-status-label">{t('presence.status')}</strong><p>{status.problem === 'not_verified' ? t('presence.statusHelpPlain') : t('presence.statusHelp', { line: presenceLine(status) })}</p></div>
       <div class="ui-setting-control">
-        <div class="ui-segmented" role="group" aria-labelledby="presence-status-label" use:roving>
+        <div class="ui-segmented" role="group" aria-labelledby="presence-status-label" {@attach roving()}>
           {#each PRESENCE_CHOICES as choice (choice)}
-            <button type="button" aria-pressed={status.status === choice} disabled={!usable} use:pending={presence.pending !== null} onclick={() => void presence.set(choice)}>{presenceLabel(choice)}{#if presence.pending === choice}…{/if}</button>
+            <button type="button" aria-pressed={status.status === choice} disabled={!usable} {@attach pending(() => presence.pending !== null)} onclick={() => void presence.set(choice)}>{presenceLabel(choice)}{#if presence.pending === choice}…{/if}</button>
           {/each}
         </div>
       </div>
@@ -51,7 +51,7 @@
     <div class="ui-setting-row">
       <div class="ui-setting-copy"><label for="presence-follow">{t('presence.follow')}</label><p>{t('presence.followHelp')}</p><p>{t('presence.rules')}</p></div>
       <div class="ui-setting-control">
-        <label class="ui-setting-check"><input id="presence-follow" type="checkbox" checked={status.settings.followGame} use:pending={presence.savingSettings} onchange={(e) => void presence.saveSettings({ ...status.settings, followGame: e.currentTarget.checked })}><span>{t('presence.enabled')}</span></label>
+        <label class="ui-setting-check"><input id="presence-follow" type="checkbox" checked={status.settings.followGame} {@attach pending(() => presence.savingSettings)} onchange={(e) => void presence.saveSettings({ ...status.settings, followGame: e.currentTarget.checked })}><span>{t('presence.enabled')}</span></label>
         <span id="presence-closed-label" class="status">{t('presence.whenClosed')}</span>
         <Select id="presence-closed" labelledby="presence-closed-label" value={status.settings.whenClosed} options={closedChoices} disabled={presence.savingSettings || !status.settings.followGame} onchange={(choice) => void presence.saveSettings({ ...status.settings, whenClosed: choice })} />
       </div>
@@ -59,9 +59,9 @@
     <div class="ui-setting-row">
       <div class="ui-setting-copy"><strong id="presence-keep-setting">{t('presence.keepFor')}</strong><p>{t('presence.keepHelp')}{#if status.following}{' '}{t('presence.keepFollowing')}{/if}</p></div>
       <div class="ui-setting-control">
-        <div class="ui-segmented" role="group" aria-labelledby="presence-keep-setting" use:roving>
+        <div class="ui-segmented" role="group" aria-labelledby="presence-keep-setting" {@attach roving()}>
           {#each keepChoices as minutes (minutes)}
-            <button type="button" aria-pressed={!status.following && status.settings.keepForMinutes === minutes} disabled={status.following} use:pending={presence.savingSettings} onclick={() => void presence.saveSettings({ ...status.settings, keepForMinutes: minutes })}>{keepForLabel(minutes)}</button>
+            <button type="button" aria-pressed={!status.following && status.settings.keepForMinutes === minutes} disabled={status.following} {@attach pending(() => presence.savingSettings)} onclick={() => void presence.saveSettings({ ...status.settings, keepForMinutes: minutes })}>{keepForLabel(minutes)}</button>
           {/each}
         </div>
       </div>

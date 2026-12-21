@@ -1,5 +1,7 @@
+import { flushSync } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { characterKey, keyboard, readKeyboardPreferences, saveKeyboardPreferences, shortcutBlocked, watchKeyboardLayout } from './keyboard.svelte';
+import { attachTo, reactiveBox } from '../dev/testing/controller-test-root.svelte';
+import { characterKey, keyboard, readKeyboardPreferences, saveKeyboardPreferences, shortcutBlocked, tableNavigation, watchKeyboardLayout } from './keyboard.svelte';
 import type { SettingsStore } from '../contracts/state-store';
 
 beforeEach(() => { readKeyboardPreferences(); document.body.innerHTML = ''; });
@@ -77,4 +79,19 @@ describe('optional local layout discovery', () => {
       expect(keyboard.commandKey).toBe('K');
     }
   });
+});
+
+it('keeps focus on the end of a table whose name changes', () => {
+  document.body.innerHTML = '<div><table></table></div>';
+  const box = document.querySelector('div')!;
+  const label = reactiveBox('Prime items');
+  const detach = attachTo(box, tableNavigation(() => label.value));
+  document.querySelector<HTMLElement>('.skip-navigation')!.click();
+  const end = document.activeElement;
+  expect(end).toBe(box.nextElementSibling);
+  label.value = 'Other items';
+  flushSync();
+  expect(document.activeElement).toBe(end);
+  detach();
+  expect(document.body.children).toHaveLength(1);
 });

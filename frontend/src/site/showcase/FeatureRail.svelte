@@ -214,7 +214,7 @@
           aria-controls="frp-{t.id}"
           aria-selected={active === t.id}
           tabindex={active === t.id ? 0 : -1}
-          class:on={active === t.id}
+          class={{ on: active === t.id }}
           onclick={() => (active = t.id)}
           {onkeydown}
         >{t.title}</button>
@@ -230,7 +230,7 @@
           {:else}
           <p class="desc">{t.blurb}</p>
 
-          <div class="mini scroll" use:fitTable>
+          <div class="mini scroll" {@attach fitTable}>
             {#if t.id === 'sell'}
               <table class="tw">
                 <thead><tr>
@@ -260,7 +260,7 @@
                 </tr></thead>
                 <tbody>
                   {#each setParts as p (p.part)}
-                    <tr class:dim={!p.have}>
+                    <tr class={{ dim: !p.have }}>
                       <td class="l">{p.part}</td>
                       <td>{#if p.have}<span class="good">✓</span>{:else}<span class="faint">-</span>{/if}</td>
                       <td>{p.price}<span class="unit">p</span></td>
@@ -278,7 +278,7 @@
                 </tr></thead>
                 <tbody>
                   {#each relic as d (d.drop)}
-                    <tr class:dim={d.value === 0}>
+                    <tr class={{ dim: d.value === 0 }}>
                       <td class="l"><span class="rar {d.r}">{d.r}</span>{d.drop}</td>
                       <td>{d.chance}</td>
                       <td>{#if d.value}{d.value}<span class="unit">p</span>{:else}<span class="faint">-</span>{/if}</td>
@@ -298,13 +298,13 @@
                 </tr></thead>
                 <tbody>
                   {#each rivens as r (r.weapon)}
-                    <tr class:dim={r.band === '-'}>
+                    <tr class={{ dim: r.band === '-' }}>
                       <td class="l">{r.weapon}</td>
                       <td class="l stats">{r.stats}</td>
                       <td>{r.rolls}</td>
                       <td class="l">
                         {r.dispo}
-                        {#if r.move}<span class:up={r.move.startsWith('▲')} class:down={r.move.startsWith('▼')}>{r.move}</span>{/if}
+                        {#if r.move}<span class={{ up: r.move.startsWith('▲'), down: r.move.startsWith('▼') }}>{r.move}</span>{/if}
                       </td>
                       <td class="l"><span class="fg">{r.band}</span> <span class="note">{r.note}</span></td>
                     </tr>
@@ -345,10 +345,10 @@
                   {#each ledger as e (e.when)}
                     <tr>
                       <td class="l">{e.when}</td>
-                      <td class="l"><span class="type" class:buy={e.plat < 0}>{e.kind}</span></td>
+                      <td class="l"><span class={['type', { buy: e.plat < 0 }]}>{e.kind}</span></td>
                       <td class="l">{e.item}</td>
                       <td class="l">{e.who}</td>
-                      <td class:good={e.plat > 0}>{e.plat > 0 ? '+' : '−'}{Math.abs(e.plat)}<span class="unit">p</span></td>
+                      <td class={{ good: e.plat > 0 }}>{e.plat > 0 ? '+' : '−'}{Math.abs(e.plat)}<span class="unit">p</span></td>
                     </tr>
                   {/each}
                   <tr class="sum">
@@ -372,7 +372,7 @@
                       <td class="l">{o.item}</td>
                       <td class="fg">{o.listed}<span class="unit">p</span></td>
                       <td>{o.live}<span class="unit">p</span></td>
-                      <td class="reason" class:fix={o.attn}>
+                      <td class={['reason', { fix: o.attn }]}>
                         {#if o.fix}<span class="fix">{o.fix}</span>{/if}{o.why}
                       </td>
                     </tr>
@@ -390,7 +390,7 @@
                   {#each advisor as a (a.item)}
                     <tr>
                       <td class="l">{a.item}</td>
-                      <td class="l"><span class="answer" title={a.reason}><span class="say" class:sell={a.sell}>{a.verdict}</span><span class="why">{a.why}</span></span></td>
+                      <td class="l"><span class="answer" title={a.reason}><span class={['say', { sell: a.sell }]}>{a.verdict}</span><span class="why">{a.why}</span></span></td>
                     </tr>
                   {/each}
                 </tbody>

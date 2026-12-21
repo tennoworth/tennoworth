@@ -136,7 +136,7 @@
 </script>
 
 <!-- The choice is the point of the dialog, so Escape does not dismiss it; Enter continues with the cursor's language. -->
-<dialog bind:this={dialog} data-no-decode class="language-picker" class:entering={phase === 'entering'} class:closing={phase === 'closing'}
+<dialog bind:this={dialog} data-no-decode class={['language-picker', { entering: phase === 'entering', closing: phase === 'closing' }]}
   aria-labelledby="language-title" lang={i18n.tag} oncancel={(event) => event.preventDefault()}>
   <header class="rail">
     <span class="sq" aria-hidden="true"></span>
@@ -146,12 +146,12 @@
     <p class="lead"><span class="visually-hidden">{t('lang.lead')}</span><span aria-hidden="true">{scramble(t('lang.lead'), progress, frame)}</span></p>
     <p class="sub"><span class="visually-hidden">{t('lang.sub')}</span><span aria-hidden="true">{scramble(t('lang.sub'), progress, frame)}</span></p>
     <div class="grid" role="radiogroup" aria-labelledby="language-title" bind:this={grid} onkeydown={onkey} tabindex="-1">
-      <span class="mark" class:ready={mark.ready} aria-hidden="true"
+      <span class={['mark', { ready: mark.ready }]} aria-hidden="true"
         style:transform="translate({mark.x}px, {mark.y}px)" style:width="{mark.w}px" style:height="{mark.h}px"></span>
       {#each CHOICES as language (language.code)}
-        {@const on = language.code === selected.code}
+        {const on = $derived(language.code === selected.code)}
         <button type="button" role="radio" aria-checked={on} tabindex={on ? 0 : -1} data-code={language.code}
-          class:on onclick={() => void choose(language)} ondblclick={() => void confirm()}>
+          class={{ on }} onclick={() => void choose(language)} ondblclick={() => void confirm()}>
           <span class="native" lang={language.tag}>{language.native}</span>
           <span class="english" lang="en">{language.english}</span>
           {#if language.code === gameLanguage}<span class="game">{t('lang.yourGame')}</span>{/if}

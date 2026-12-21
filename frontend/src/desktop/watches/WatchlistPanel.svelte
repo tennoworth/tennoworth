@@ -219,7 +219,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
   <header class="view-header">
     <h2>{t('watches.title')}</h2><p class="lede">{t('watches.lede')}</p>
     <div class="vh-end">
-      <button class="btn ghost check-now" onclick={checkNow} disabled={watches.length === 0} use:busy={checking}
+      <button class="btn ghost check-now" onclick={checkNow} disabled={watches.length === 0} {@attach busy(() => checking)}
         title={t('watches.checkTitle')}>
         {t(checking ? 'watches.checking' : 'watches.checkNow')}
       </button>
@@ -233,7 +233,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
       <label for="watch-item">{t('watches.item')}</label>
       <div class="pick-input">
       <input
-        id="watch-item" use:searchShortcut
+        id="watch-item" {@attach searchShortcut()}
         class="ui-input"
         type="text"
         placeholder={t('watches.itemPlaceholder')}
@@ -256,7 +256,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
         {#if listShown}
           {#each results as r, i (r.slug)}
             <!-- svelte-ignore a11y_click_events_have_key_events (The field above drives the list from the keyboard.) -->
-            <li id="watch-option-{i}" role="option" aria-selected={i === active} class:active={i === active}
+            <li id="watch-option-{i}" role="option" aria-selected={i === active} class={{ active: i === active }}
               onpointerdown={(event) => event.preventDefault()} onclick={() => pick(r)}>
               <span class="name">{r.name}</span>
               <span class="muted">{plat(r.avg)}p · {r.vol}/48h</span>
@@ -273,7 +273,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
       <span>{t('watches.target')}</span>
       <input class="ui-input" type="number" min="1" bind:value={threshold} disabled={!picked} />
     </label>
-    <button type="submit" class="btn primary" disabled={!picked || threshold < 1 || atLimit} use:busy={adding}
+    <button type="submit" class="btn primary" disabled={!picked || threshold < 1 || atLimit} {@attach busy(() => adding)}
       aria-describedby={atLimit ? 'watch-limit' : undefined}>{t('watches.addButton')}</button>
   </form>
   {#if atLimit}<p class="ui-notice limit" id="watch-limit">{t('watches.limit', { count: MAX_WATCHES })}</p>{/if}
@@ -290,14 +290,14 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
   {:else if watches.length === 0}
     <div class="ui-notice">{t('watches.none')}</div>
   {:else}
-    <div class="scroll" use:fitTable>
+    <div class="scroll" {@attach fitTable}>
       <table class="tw fixed">
         <colgroup><col /><col style="width:10rem" /><col style="width:11rem" /><col style="width:8rem" /><col style="width:7rem" /></colgroup>
         <thead><tr><th class="l">{t('watches.col.item')}</th><th>{t('watches.col.condition')}</th><th>{t('watches.col.lastSeen')}</th><th>{t('watches.col.status')}</th><th>{t('watches.col.action')}</th></tr></thead>
         <tbody>
           {#each watches as w, row (w.id)}
-            {@const st = status(w)}
-            {@const o = lastOutcomes.get(w.id)}
+            {const st = $derived(status(w))}
+            {const o = $derived(lastOutcomes.get(w.id))}
             <tr>
               <td class="l">{w.name}{#if w.subtype}<span class="muted"> · {w.subtype}</span>{/if}</td>
               <td class="mono">{t(w.side === 'sell' ? 'watches.askAtMost' : 'watches.bidAtLeast')} {w.threshold}p</td>
@@ -310,7 +310,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
                 {#if confirmRemove === w.id}
                   <!-- svelte-ignore a11y_no_static_element_interactions (Escape backs out of the confirmation.) -->
                   <span class="confirm-pair" onkeydown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); confirmRemove = null; focusLater(() => document.querySelector<HTMLElement>(`.remove-watch[data-watch="${w.id}"]`)); } }}>
-                    <button class="btn xs bad" use:busy={busyIds.has(w.id)} onclick={() => remove(w, row)} aria-label={t('watches.confirmRemove', { item: w.name })}>{t('watches.remove')}</button>
+                    <button class="btn xs bad" {@attach busy(() => busyIds.has(w.id))} onclick={() => remove(w, row)} aria-label={t('watches.confirmRemove', { item: w.name })}>{t('watches.remove')}</button>
                     <button class="btn xs ghost" onclick={() => { confirmRemove = null; focusLater(() => document.querySelector<HTMLElement>(`.remove-watch[data-watch="${w.id}"]`)); }} aria-label={t('watches.keepWatching', { item: w.name })}>{t('watches.keep')}</button>
                   </span>
                 {:else}

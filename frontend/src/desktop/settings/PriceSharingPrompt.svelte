@@ -54,7 +54,7 @@
     {#if error}<p class="bad" role="alert">{error}</p>{/if}
     {#snippet actions()}
       {#if !enabledHere}
-        <button type="button" class="btn primary" onclick={enable} use:busy={saving}>{t(saving ? 'prices.turningOn' : 'prices.share')}</button>
+        <button type="button" class="btn primary" onclick={enable} {@attach busy(() => saving)}>{t(saving ? 'prices.turningOn' : 'prices.share')}</button>
       {/if}
       <button type="button" class="btn" bind:this={settingsButton} onclick={onsettings}>{t(enabledHere ? 'prices.settings' : 'prices.whatIsSent')}</button>
     {/snippet}

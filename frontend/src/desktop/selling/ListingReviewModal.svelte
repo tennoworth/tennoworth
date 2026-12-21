@@ -1,6 +1,7 @@
 <script lang="ts">
   import { fitTable } from '../../ui/table-fit';
   import { onMount, onDestroy } from 'svelte';
+  import { fromAction } from 'svelte/attachments';
   import { useDesktopServices } from '../shell/desktop-context';
   import { createListingReview, type ListingReviewInput } from './listing-review.svelte';
   import { plat, ownedBreakdown, leveledNoteTitle, keptNoteTitle, inUseNoteTitle, tierText } from '../../ui/format';
@@ -86,8 +87,8 @@
 </script>
 
 {#if open}
-  <div class="backdrop" role="dialog" aria-modal="true" aria-labelledby="rm-title" use:reviewFocus bind:this={dialogNode}>
-    <div class="modal" class:session={controller.hasSession}>
+  <div class="backdrop" role="dialog" aria-modal="true" aria-labelledby="rm-title" {@attach fromAction(reviewFocus)} bind:this={dialogNode}>
+    <div class={['modal', { session: controller.hasSession }]}>
       <DialogHeader titleId="rm-title" title={t('review.title')} onclose={controller.close} />
 
       {#if controller.reviewBlockReason && controller.phase === 'review'}<div class="ui-notice" data-tone="warn" role="status">{controller.reviewBlockReason} {#if listingBlockReason && onrecheck}<button class="btn" onclick={onrecheck}>{listingActionLabel ?? t('sell.checkListings')}</button>{:else if !listingBlockReason}<button class="btn" onclick={controller.close}>{t('review.closeReview')}</button>{/if}</div>{/if}
@@ -108,7 +109,7 @@
             <p class="ui-notice" data-tone="bad">{t('review.overSellable')}</p>
           {/if}
           {#if controller.networkError}<p class="ui-notice" data-tone="bad" role="alert">{controller.networkError}</p>{/if}
-          <button class="btn ghost" onclick={() => controller.refreshReviewOrders(false)} use:busy={controller.ordersBusy}>
+          <button class="btn ghost" onclick={() => controller.refreshReviewOrders(false)} {@attach busy(() => controller.ordersBusy)}>
             {t(controller.ordersBusy ? 'review.checkingOrders' : 'review.refreshOrders')}
           </button>
         {/if}
@@ -121,7 +122,7 @@
             class="btn ghost live-btn"
             onclick={controller.checkLivePrices}
             disabled={controller.selectedCount === 0}
-            use:busy={controller.liveTop.phase === 'running'}
+            {@attach busy(() => controller.liveTop.phase === 'running')}
             title={t('review.liveTitle')}
           >
             {#if controller.liveTop.phase === 'running'}
@@ -140,7 +141,7 @@
           {/if}
         </div>
 
-        <div class="scroll" use:fitTable oninput={() => (edited = true)} onchange={() => (edited = true)}>
+        <div class="scroll" {@attach fitTable} oninput={() => (edited = true)} onchange={() => (edited = true)}>
           <table>
             <thead>
               <tr>
@@ -157,21 +158,21 @@
             </thead>
             <tbody>
               {#each controller.plan as row, i (row.key)}
-                {@const live = controller.liveFor(row)}
-                {@const verdict = controller.verdicts[i]}
-                {@const v = verdict?.live}
-                {@const off = controller.priceOffText(i)}
-                {@const byRule = !!controller.ownRule && !row.session}
-                {@const why = controller.refusals[i] ?? {}}
+                {const live = $derived(controller.liveFor(row))}
+                {const verdict = $derived(controller.verdicts[i])}
+                {const v = $derived(verdict?.live)}
+                {const off = $derived(controller.priceOffText(i))}
+                {const byRule = $derived(!!controller.ownRule && !row.session)}
+                {const why = $derived(controller.refusals[i] ?? {})}
                 <!-- A ranked item's rank follows its name, so two rows of one item at different ranks name their controls apart. -->
-                {@const rank = row.max_rank != null || why.rank ? tierText(row.rank, null) : ''}
-                {@const label = [row.name, rank, tierText(null, row.variant)].filter(Boolean).join(' · ')}
-                <tr class:dim={!row.include}>
+                {const rank = $derived(row.max_rank != null || why.rank ? tierText(row.rank, null) : '')}
+                {const label = $derived([row.name, rank, tierText(null, row.variant)].filter(Boolean).join(' · '))}
+                <tr class={{ dim: !row.include }}>
                   <td><input type="checkbox" aria-label={t('review.includeItem', { item: label })} bind:checked={controller.plan[i].include} /></td>
                   <td>{row.name}{#if rank}<span class={why.rank ? 'refused' : 'muted'} title={why.rank}>{' · '}{rank}{#if why.rank}<span class="visually-hidden">{' '}{why.rank}</span>{/if}</span>{/if}{#if row.variant}<span class="muted">{' · '}{row.variant}</span>{/if}
                     {#if row.held}<br /><span class="muted">{t('review.adviceHold')}</span>{/if}
                     {#if !controller.hasSession}
-                      {@const lot = controller.review.lots[i] ?? 1}
+                      {const lot = $derived(controller.review.lots[i] ?? 1)}
                       {#if lot > 1 || (row.bulk && row.listed > 0)}<br /><span class="muted">{t('review.lotNote', { units: lot, lot: row.platinum * lot })}</span>{/if}
                     {/if}
                     {#if row.over_listed != null}<br /><span class="refused">{row.over_listed === 0 ? t('review.listedSold') : t('review.overListed', { listed: row.listed, cap: row.over_listed })}</span>
@@ -198,7 +199,7 @@
                       {#if why.lot}<span id="review-{i}-lot" class="visually-hidden">{why.lot}</span>{/if}</td>
                     <td>
                       {#if row.reviewed_order?.state === 'existing'}
-                        {@const prior = row.reviewed_order}
+                        {const prior = $derived(row.reviewed_order)}
                         <span>{t(prior.visible ? 'review.updateVisible' : 'review.updateHidden')}</span><br />
                         <span>{t('review.qtyChange', { from: prior.quantity, to: row.quantity, fromPrice: Number((orderUnitPrice(prior.platinum, prior.per_trade) ?? 0).toFixed(2)), toPrice: row.platinum })}</span><br />
                         <span>{t('review.lotChange', { from: prior.platinum, to: row.platinum * row.per_trade })}</span><br />
@@ -210,7 +211,7 @@
                   {/if}
                   <td class="muted">
                     {#if row.sellable < row.owned}
-                      {@const bd = ownedBreakdown(row.owned, row.sellable, row.leveled)}
+                      {const bd = $derived(ownedBreakdown(row.owned, row.sellable, row.leveled))}
                       {t('review.owned', { count: row.owned })}{#if row.in_use}{' · '}<span class="kept-note" title={inUseNoteTitle(row.in_use, row.used_by)}>{t('table.inUse', { count: row.in_use })}</span>{:else}{#if bd.leveledPart > 0}{' · '}<span class="leveled-note" title={leveledNoteTitle()}>{t('table.leveled', { count: bd.leveledPart })}</span>{/if}{#if bd.keptPart > 0}{' · '}<span class="kept-note" title={keptNoteTitle(bd.keptPart)}>{t('table.kept', { count: bd.keptPart })}</span>{/if}{/if}
                     {:else}
                       {t('review.owned', { count: row.owned })}
@@ -219,13 +220,12 @@
                   <td>
                     <input
                       type="number"
-                      class="price"
+                      class={['price', { off: !!off && !why.price }]}
                       aria-label={t('review.priceFor', { item: label })}
                       min={MIN_PLATINUM}
                       max={MAX_PLATINUM}
                       bind:value={controller.plan[i].platinum}
                       disabled={!row.include}
-                      class:off={!!off && !why.price}
                       aria-invalid={why.price ? 'true' : undefined}
                       aria-describedby={why.price || off ? `review-${i}-price` : undefined}
                       title={why.price ?? off ?? undefined}
@@ -234,14 +234,14 @@
                     {#if why.price || off}<span id="review-{i}-price" class="visually-hidden">{why.price ?? off}</span>{/if}
                   </td>
                   <td class="muted">{plat(row.avg)}</td>
-                  <td class="live-cell" class:above={v === 'above'} class:belowbid={v === 'below-bid'}>
+                  <td class={['live-cell', { above: v === 'above', belowbid: v === 'below-bid' }]}>
                     {#if !live}
                       <span class="muted">·</span>
                     {:else if live.error}
                       <span class="muted" title={live.error}>{t('review.na')}</span>
                     {:else}
                       {#if live.low_sell != null}
-                        {@const read = verdict?.ask}
+                        {const read = $derived(verdict?.ask)}
                         <button class="linkish" onclick={() => controller.useLive(i)} disabled={!row.include}
                           title={[t('review.onlineAsks', { asks: live.sells.join(', '), price: verdict?.live_price ?? live.low_sell }), read?.ignored != null ? t('review.ignoredAsk', { ask: read.ignored }) : '',
                             verdict?.live_price != null && verdict.live_price < (controller.review.bounds[i]?.min_price ?? 0) ? t('review.liveUnderReference', { ask: row.reference_low_sell, min: controller.review.bounds[i]?.min_price ?? 0 }) : ''].filter(Boolean).join(' ')}>{read?.ask ?? live.low_sell}p</button>{#if read?.ignored != null}<span class="muted skipped" aria-hidden="true">*</span>{/if}
@@ -293,7 +293,7 @@
         </p>
 <div class="spinner">{controller.cancellationRequested ? t('review.finishing') : controller.marketAccess.message ?? t('review.sending')}</div>
         {#if controller.networkError}<p class="ui-notice" data-tone="bad">{controller.networkError}</p>{/if}
-        <button class="btn stop-sending" onclick={controller.stopSending} use:busy={controller.cancellationRequested}>{t('review.stop')}</button>
+        <button class="btn stop-sending" onclick={controller.stopSending} {@attach busy(() => controller.cancellationRequested)}>{t('review.stop')}</button>
       {:else if controller.phase === 'results'}
         {#if controller.durabilityError}
           <p class="ui-notice" data-tone="bad" role="alert">{controller.durabilityError}</p>
@@ -303,13 +303,13 @@
           <Rich text={t(controller.visibilityDone ? 'review.nowVisible' : 'review.startHidden')} />
           {t('review.updatedKeep')}
         </p>
-        <div class="scroll" use:fitTable>
+        <div class="scroll" {@attach fitTable}>
           <table>
             <thead><tr><th></th><th>{t('review.col.item')}</th><th>{t('review.col.detail')}</th></tr></thead>
             <tbody>
               {#each controller.serverResults as r, i (i)}
                 <tr>
-                  <td class:ok={r.status === 'ok'} class:bad={r.status === 'error'} class:warn={r.status === 'pending' || r.status === 'uncertain_mutation'}>
+                  <td class={{ ok: r.status === 'ok', bad: r.status === 'error', warn: r.status === 'pending' || r.status === 'uncertain_mutation' }}>
                     {r.status === 'ok' ? '✓' : r.status === 'pending' || r.status === 'uncertain_mutation' ? '…' : '✗'}
                   </td>
                   <td>
@@ -332,7 +332,7 @@
           <div></div>
           <div class="actions">
             {#if controller.okCount > 0 && !controller.visibilityDone}
-              <button class="btn primary" onclick={controller.makeAllVisible} use:busy={controller.visibilityBusy}>
+              <button class="btn primary" onclick={controller.makeAllVisible} {@attach busy(() => controller.visibilityBusy)}>
                 {controller.visibilityBusy ? t('review.makingVisible') : t('review.makeVisible', { count: controller.okCount })}
               </button>
             {/if}

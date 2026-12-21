@@ -275,7 +275,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     <div class="ui-toolbar planning-controls">
       <div class="ui-field">
         <span>{t('session.goal')}</span>
-        <div class="ui-segmented modes" role="group" aria-label={t('session.intent')} use:roving>
+        <div class="ui-segmented modes" role="group" aria-label={t('session.intent')} {@attach roving()}>
           {#each SESSION_MODES as choice}
             <button aria-pressed={mode === choice.id} title={t(MODE_TEXT[choice.id][1])}
               disabled={cap === 0 && !!retained} onclick={() => mode = choice.id}>{t(MODE_TEXT[choice.id][0])}</button>
@@ -328,7 +328,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     {#if listingBlockReason}<p class="ui-notice" data-tone="warn" role="status">{listingBlockReason} {#if onrecheck}<button class="btn" onclick={onrecheck}>{listingActionLabel ?? t('sell.checkListings')}</button>{/if}</p>{/if}
     <div class="ui-toolbar">
       <h3>{t('session.summary', { listings: display.rows.length, total: display.total.toLocaleString(formatLocale()) })}</h3>
-      <button class="btn ghost" onclick={refreshPrices} disabled={planning || !!planningError || !plan.rows.length || cap === 0} use:busy={liveBusy}>
+      <button class="btn ghost" onclick={refreshPrices} disabled={planning || !!planningError || !plan.rows.length || cap === 0} {@attach busy(() => liveBusy)}>
         {t(liveBusy ? 'session.checkingPrices' : 'session.checkPrices')}
       </button>
       <button class="btn primary" disabled={!!listingBlockReason || batchSaved || loading || planning || !!planningError || !!error || !budgetFits(budget, cap) || !plan.rows.length || liveBusy}
@@ -350,7 +350,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     {/if}
     {#if display.rows.length}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard focus is needed to scroll the wide table.) -->
-      <div class="wrap tw"><div class="scroll" use:fitTable tabindex="0" role="region" aria-label={t('session.tableLabel')}>
+      <div class="wrap tw"><div class="scroll" {@attach fitTable} tabindex="0" role="region" aria-label={t('session.tableLabel')}>
         <table class="tw session-table">
           <thead><tr><th class="l">{t('session.col.item')}</th><th data-group title={t('session.col.qtyTitle')}>{t('session.col.qty')}</th><th title={t('session.col.perTradeTitle')}>{t('session.col.perTrade')}</th><th title={t('session.col.tradesTitle')}>{t('session.col.trades')}</th><th data-group>{t('session.col.ask')}</th><th data-drop="1">{t('session.col.bid')}</th><th data-group data-key>{t('session.col.potential')}</th><th class="l" data-group>{t('session.col.why')}</th></tr></thead>
           <tbody>
@@ -359,12 +359,12 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
                 <td class="l">{row.name}<small>{t('session.rowCounts', { sellable: row.sellable, owned: row.owned })}</small>
                   {#if row.listed}
                     <!-- The relist moves the live order's price too, which the player should see before sending. -->
-                    {@const from = sessionData?.copies[row.slug]?.listed_platinum}
+                    {const from = $derived(sessionData?.copies[row.slug]?.listed_platinum)}
                     <small>{from != null && Number(from.toFixed(2)) !== row.platinum ? t('session.listedCut', { listed: row.listed, from: Number(from.toFixed(2)), to: row.platinum }) : t('session.listedNote', { listed: row.listed })}</small>
                   {/if}
                   {#if row.components}
-                    {@const reference = setReferences.find(set => set.slug === row.slug)?.parts_low_sell ?? null}
-                    {@const prefix = row.name.replace(/ Set$/, ' ')}
+                    {const reference = $derived(setReferences.find(set => set.slug === row.slug)?.parts_low_sell ?? null)}
+                    {const prefix = $derived(row.name.replace(/ Set$/, ' '))}
                     <small>{t('session.perSet', { parts: Object.entries(row.components).map(([slug, count]) => {
                       const name = parts.find(part => part.slug === slug)?.name ?? slug;
                       return `${name.startsWith(prefix) ? name.slice(prefix.length) : name}${count > 1 ? ` ×${count}` : ''}`;

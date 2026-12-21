@@ -74,7 +74,7 @@
     </p>
   </header>
 
-  <div class="scroll" use:fitTable>
+  <div class="scroll" {@attach fitTable}>
     <table>
       <thead>
         <tr>
@@ -88,7 +88,7 @@
       </thead>
       <tbody>
         {#each plan.paths as path (path.kind)}
-          <tr class:best={best?.kind === path.kind}>
+          <tr class={{ best: best?.kind === path.kind }}>
             <th scope="row">{label(path.kind)}</th>
             <td class="num">
               <!-- An unknown total renders as unknown. Printing the partial sum

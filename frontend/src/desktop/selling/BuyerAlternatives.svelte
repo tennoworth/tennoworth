@@ -58,7 +58,7 @@
   onkeydown={(event) => { if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); onclose(); } }}>
   <div class="ui-toolbar">
     <h3 tabindex="-1">{t('buyers.title', { item: name, quantity })}</h3>
-    <button class="btn" onclick={refresh} use:busy={loading}>{t(loading ? 'buyers.checking' : 'buyers.refresh')}</button>
+    <button class="btn" onclick={refresh} {@attach busy(() => loading)}>{t(loading ? 'buyers.checking' : 'buyers.refresh')}</button>
     <button class="btn ghost" onclick={onclose}>{t('buyers.close')}</button>
   </div>
   <p>{t('buyers.intro', { ask })}</p>

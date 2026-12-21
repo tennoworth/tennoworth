@@ -52,7 +52,7 @@
   </div>
   <div class="ui-setting-control">
     <span class="tolerance">
-      <input id="health-tolerance" class="ui-input" type="number" step="1" min="0" max={MAX_HEALTH_TOLERANCE} value={pricing.healthPrefs.tolerance} use:busy={saving} onchange={(event) => changeTolerance(event.currentTarget)} />
+      <input id="health-tolerance" class="ui-input" type="number" step="1" min="0" max={MAX_HEALTH_TOLERANCE} value={pricing.healthPrefs.tolerance} {@attach busy(() => saving)} onchange={(event) => changeTolerance(event.currentTarget)} />
       <span class="unit">p</span>
     </span>
   </div>
@@ -66,7 +66,7 @@
   <fieldset class="ui-setting-control checks" aria-labelledby="health-checks-label">
     {#each HEALTH_KINDS as kind (kind)}
       <label class="ui-setting-check">
-        <input type="checkbox" checked={!pricing.healthPrefs.muted.includes(kind)} use:busy={saving} onchange={(event) => void toggle(kind, event.currentTarget)} />
+        <input type="checkbox" checked={!pricing.healthPrefs.muted.includes(kind)} {@attach busy(() => saving)} onchange={(event) => void toggle(kind, event.currentTarget)} />
         <span>{t(`settings.health.${kind}`)}</span>
       </label>
     {/each}

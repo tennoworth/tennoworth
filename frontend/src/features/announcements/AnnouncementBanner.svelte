@@ -16,7 +16,7 @@
   </div>
   <div class="gb-actions">
     <a class="btn xs" href={message.source_url} target="_blank" rel="noopener noreferrer">{t('note.source')}</a>
-    <button type="button" class="btn ghost xs" aria-label={t('announce.dismissNamed', { title: message.title })} disabled={!ondismiss} use:busy={saving} onclick={ondismiss}>{t('announce.dismiss')}</button>
+    <button type="button" class="btn ghost xs" aria-label={t('announce.dismissNamed', { title: message.title })} disabled={!ondismiss} {@attach busy(() => saving)} onclick={ondismiss}>{t('announce.dismiss')}</button>
   </div>
 </section>
 

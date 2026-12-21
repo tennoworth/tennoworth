@@ -257,8 +257,8 @@ import type { TradeReading } from '../../contracts/generated/web';
     <div class="vh-end">
       {#if !loadError && trades.length}
         <div class="ui-totals" role="group" aria-label={tr('ledger.summary')}>
-          <div class="cell" title={tr('ledger.soldBought', { sold: all.sales, bought: all.purchases })}><span class="k">{tr('ledger.netAllTime')}</span><span class="v" class:good={all.net > 0}>{signed(all.net)}</span></div>
-          <div class="cell" title={tr('ledger.soldBought', { sold: week.sales, bought: week.purchases })}><span class="k">{tr('ledger.last7')}</span><span class="v" class:good={week.net > 0}>{signed(week.net)}</span></div>
+          <div class="cell" title={tr('ledger.soldBought', { sold: all.sales, bought: all.purchases })}><span class="k">{tr('ledger.netAllTime')}</span><span class={['v', { good: all.net > 0 }]}>{signed(all.net)}</span></div>
+          <div class="cell" title={tr('ledger.soldBought', { sold: week.sales, bought: week.purchases })}><span class="k">{tr('ledger.last7')}</span><span class={['v', { good: week.net > 0 }]}>{signed(week.net)}</span></div>
           <div class="cell" title={tr('ledger.inOutTitle')}><span class="k">{tr('ledger.inOut')}</span><span class="v">{plat(all.platIn)}p / {plat(all.platOut)}p</span></div>
         </div>
       {/if}
@@ -284,7 +284,7 @@ import type { TradeReading } from '../../contracts/generated/web';
     {/if}
     <!-- One setting, so one line rather than a titled panel. -->
     <div class="setting-line" role="group" aria-label={tr('ledger.automation')}>
-      <label class="check" for="ledger-auto-close"><input id="ledger-auto-close" type="checkbox" checked={autoClose} onchange={toggleAutoClose} disabled={!status.path} use:busy={savingAutoClose} /> {tr('ledger.autoClose')}</label>
+      <label class="check" for="ledger-auto-close"><input id="ledger-auto-close" type="checkbox" checked={autoClose} onchange={toggleAutoClose} disabled={!status.path} {@attach busy(() => savingAutoClose)} /> {tr('ledger.autoClose')}</label>
       <span class="muted">{tr('ledger.autoCloseNote')}</span>
     </div>
   {/if}
@@ -301,14 +301,14 @@ import type { TradeReading } from '../../contracts/generated/web';
           <div class="weeks" role="img" aria-label={tr('ledger.chartLabel', { count: weeks.length })}>
             {#if weekMedian !== null && weekMedian > 0}<div class="median" style:bottom="{(weekMedian / weekMax) * 100}%"></div>{/if}
             {#each weeks as w (w.start)}
-              <div class="slot" title={weekTitle(w)}><div class="wbar" class:partial={w.partial} style:height="{(w.plat / weekMax) * 100}%"></div></div>
+              <div class="slot" title={weekTitle(w)}><div class={['wbar', { partial: w.partial }]} style:height="{(w.plat / weekMax) * 100}%"></div></div>
             {/each}
           </div>
           <div class="axis" aria-hidden="true">{#if weeks.length > 1}<span>{weekLabel(weeks[0]!.start)}</span>{/if}<span class="now">{tr('ledger.thisWeekSoFar')}</span></div>
           {#if weekMedian !== null && weekMedian > 0}<p class="caption">{tr('ledger.medianNote', { plat: plat(weekMedian) })}</p>{/if}
           <details class="table-view">
             <summary>{tr('ledger.showTable')}</summary>
-            <div class="scroll" use:fitTable>
+            <div class="scroll" {@attach fitTable}>
               <table class="tw week-table">
                 <thead><tr><th class="l" scope="col">{tr('ledger.col.week')}</th><th class="r" scope="col">{tr('ledger.col.realised')}</th><th class="r" scope="col">{tr('ledger.col.sales')}</th></tr></thead>
                 <tbody>
@@ -369,7 +369,7 @@ import type { TradeReading } from '../../contracts/generated/web';
         </div>
       {/if}
       <div class="setting-line">
-        <label class="check" for="ledger-outcomes"><input id="ledger-outcomes" type="checkbox" checked={outcomes.enabled} onchange={toggleOutcomes} use:busy={savingOutcomes} /> {tr('ledger.keepRecord')}</label>
+        <label class="check" for="ledger-outcomes"><input id="ledger-outcomes" type="checkbox" checked={outcomes.enabled} onchange={toggleOutcomes} {@attach busy(() => savingOutcomes)} /> {tr('ledger.keepRecord')}</label>
         <span class="muted">{tr('ledger.keepRecordNote')}</span>
       </div>
     </details>
@@ -381,19 +381,19 @@ import type { TradeReading } from '../../contracts/generated/web';
   {:else if trades.length === 0}
     <div class="ui-notice">{tr('ledger.empty')}</div>
   {:else}
-    <div class="scroll" use:fitTable bind:this={historyEl}>
+    <div class="scroll" {@attach fitTable} bind:this={historyEl}>
       <table class="tw fixed trade-history">
         <colgroup><col style="width:11rem" /><col style="width:6rem" /><col /><col style="width:11rem" /><col style="width:7rem" /><col style="width:8rem" /><col style="width:2.75rem" /></colgroup>
         <thead><tr><th>{tr('ledger.col.when')}</th><th>{tr('ledger.col.trade')}</th><th class="l">{tr('ledger.col.items')}</th><th class="l" data-report-private>{tr('ledger.col.with')}</th><th class="r">{tr('ledger.col.plat')}</th><th>{tr('ledger.col.listing')}</th><th></th></tr></thead>
         <tbody>
           {#each shown as { trade: t, items } (t.id)}
-            {@const out = t.reading?.hidden ?? false}
-            <tr class:left-out={out}>
+            {const out = $derived(t.reading?.hidden ?? false)}
+            <tr class={{ 'left-out': out }}>
               <td class="mono muted">{when(t.at)}</td>
               <td><span class="kind {t.kind}">{kindLabel(t.kind)}</span></td>
               <td class="l">{#each items as item, i}{i ? ', ' : ''}{item.label}{#if item.parts}{' '}<span class="parts">({item.parts})</span>{/if}{:else}-{/each}{#if t.reading}{' '}<span class="mark">· {tr(out ? 'ledger.notCounted' : 'ledger.edited')}</span>{/if}</td>
               <td class="l muted" data-report-private>{t.partner}</td>
-              <td class="mono r" class:good={t.kind === 'sale' && !out}>{platCell(t)}</td>
+              <td class={['mono r', { good: t.kind === 'sale' && !out }]}>{platCell(t)}</td>
               <td>{#if t.wfm_closed}<span class="muted" title={tr('ledger.listingUpdatedTitle')}>{tr('ledger.listingUpdated')}</span>{/if}</td>
               <td class="act"><button class="btn xs ghost edit" data-trade={t.id} aria-expanded={draft?.id === t.id} onclick={() => (draft?.id === t.id ? closeEditor() : openEditor(t))} title={tr('ledger.editTitle')} aria-label={tr('ledger.edit', { items: items.map((s) => s.label).join(', ') || '-' })}>✎</button></td>
             </tr>
@@ -409,7 +409,7 @@ import type { TradeReading } from '../../contracts/generated/web';
                         {#each draft.shares as share (share.name)}
                           <label class="share"><span>{share.name}</span><input type="number" min="0" step="1" bind:value={share.plat} aria-label={tr('ledger.shareFor', { item: share.name })} /><span class="unit">p</span></label>
                         {/each}
-                        <span class="left mono" class:bad={left !== 0} aria-live="polite">{left > 0 ? tr('ledger.sharesLeft', { plat: plat(left) }) : left < 0 ? tr('ledger.sharesOver', { plat: plat(-left) }) : tr('ledger.sharesDone', { plat: plat(t.plat) })}</span>
+                        <span class={['left mono', { bad: left !== 0 }]} aria-live="polite">{left > 0 ? tr('ledger.sharesLeft', { plat: plat(left) }) : left < 0 ? tr('ledger.sharesOver', { plat: plat(-left) }) : tr('ledger.sharesDone', { plat: plat(t.plat) })}</span>
                       </div>
                     {/if}
                     {#if hasSet(t)}
@@ -417,9 +417,9 @@ import type { TradeReading } from '../../contracts/generated/web';
                     {/if}
                     <label class="check"><input type="checkbox" bind:checked={draft.hidden} /> {tr('ledger.leaveOut')}</label>
                     <div class="actions">
-                      <button class="btn xs" onclick={() => save(t)} disabled={!canSave(t)} use:busy={savingReading}>{tr('ledger.save')}</button>
+                      <button class="btn xs" onclick={() => save(t)} disabled={!canSave(t)} {@attach busy(() => savingReading)}>{tr('ledger.save')}</button>
                       <button class="btn xs ghost" onclick={closeEditor}>{tr('ledger.cancel')}</button>
-                      {#if t.reading}<button class="btn xs ghost" onclick={() => saveReading(t, null)} use:busy={savingReading}>{tr('ledger.revert')}</button>{/if}
+                      {#if t.reading}<button class="btn xs ghost" onclick={() => saveReading(t, null)} {@attach busy(() => savingReading)}>{tr('ledger.revert')}</button>{/if}
                     </div>
                   </div>
                 </td>

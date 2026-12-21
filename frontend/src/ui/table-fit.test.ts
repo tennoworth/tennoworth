@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { attachTo } from '../dev/testing/controller-test-root.svelte';
 import { fitNote, fitStep, fitTable, hidesAt, markColumns, MAX_DROP_RANK } from './table-fit';
 
 function table(html: string): HTMLTableElement {
@@ -55,13 +56,14 @@ describe('table fit steps', () => {
   it('marks the column under the pointer, header included, and clears it on leaving', () => {
     const t = table(GROUPED);
     const box = t.parentElement!;
-    const action = fitTable(box);
+    const detach = attachTo(box, fitTable);
     t.tBodies[0]!.rows[0]!.cells[1]!.dispatchEvent(new Event('pointerover', { bubbles: true }));
     const hot = [...t.querySelectorAll('[data-hot]')].map((c) => c.textContent);
     expect(hot).toEqual(['Own', '2']);
     box.dispatchEvent(new Event('pointerleave'));
     expect(t.querySelectorAll('[data-hot]')).toHaveLength(0);
-    action.destroy();
+    detach();
+    expect(box.dataset.fit).toBeUndefined();
   });
 
   it('names what is hidden, and says nothing when nothing is', () => {

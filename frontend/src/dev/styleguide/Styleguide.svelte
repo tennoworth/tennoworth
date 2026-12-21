@@ -200,7 +200,7 @@
       <span class="edition">TennoWorth / Design system v1</span>
       <div class="ui-toolbar" role="group" aria-label="Preview theme">
         {#each ['light', 'dark'] as choice}
-          <button class="btn" class:primary={mode === choice} aria-pressed={mode === choice} onclick={() => pickTheme(choice as Mode)}>{choice === 'light' ? 'Light' : 'Dark'}</button>
+          <button class={['btn', { primary: mode === choice }]} aria-pressed={mode === choice} onclick={() => pickTheme(choice as Mode)}>{choice === 'light' ? 'Light' : 'Dark'}</button>
         {/each}
       </div>
       <a class="btn ghost" href="/?preview-desktop&sample=session">Open sample app</a>
@@ -235,7 +235,7 @@
       </div>
       <div class="mode-options" role="group" aria-label="Planning intent examples">
         {#each modes as item}
-          <button class="btn" class:primary={selected === item} aria-pressed={selected === item} onclick={() => selected = item}>{item}</button>
+          <button class={['btn', { primary: selected === item }]} aria-pressed={selected === item} onclick={() => selected = item}>{item}</button>
         {/each}
       </div>
       <p class="muted">Reading scale: supporting text, controls and data scale together on wide screens. Selection keeps its fill when hovered; focus adds an outline.</p>
@@ -261,7 +261,7 @@
       <div class="specimens ui-stack"><h2>{dataState === 'empty' ? 'No inventory yet' : 'No matching items'}</h2><p>{dataState === 'empty' ? 'Scan the game to see owned items. This reference uses sample data only.' : 'Try a shorter name or reset the filter.'}</p><div><button class="btn" onclick={() => { dataState = 'populated'; filter = ''; }}>Show sample inventory</button></div></div>
     {:else}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users must be able to scroll the wide table.) -->
-      <div class="scroll" use:fitTable tabindex="0" role="region" aria-label="Sample inventory table">
+      <div class="scroll" {@attach fitTable} tabindex="0" role="region" aria-label="Sample inventory table">
         <table class="tw fixed reference-table"><thead><tr><th scope="col" class="l">Item</th><th scope="col">Owned</th><th scope="col">Unit price</th><th scope="col" class="l" data-drop="1">Context</th></tr></thead><tbody>
           {#each visibleRows as row}
             <tr><td class="l identity">{row.name}</td><td>{row.owned}</td><td>{row.price === null ? 'Unknown' : `${row.price} p`}</td><td class="reason context">{row.note}</td></tr>
@@ -316,7 +316,7 @@
   {#if dataState === 'keyboard'}<section class="ui-panel ui-stack" aria-label="Keyboard navigation reference"><h2>Keyboard navigation</h2><p>Open the production help dialog, record a character, resize, and dismiss it. Choices in this reference do not persist.</p><KeyboardNavigation compact /></section>{/if}
   {#if dataState === 'usage'}<UsageChart sample={usageSample} />{/if}
   {#if dataState === 'meters'}<section class="wrap tw ui-reading" aria-labelledby="meters-title"><div class="rail"><h3 id="meters-title">Meters</h3></div><div class="body ui-stack"><p>A share of a whole: the words carry the value and the ink fill only shows the proportion. Nothing judged yet stays an empty track with its reason in words.</p><Meter label="Copies sold" value={9} max={14} text="9 of 14" /><Meter label="Sold in a week" value={4} max={4} text="4 of 4" /><Meter label="Sold in a day" value={0} max={0} text="too recent" /></div></section>{/if}
-  {#if dataState === 'shimmer'}<section class="wrap tw ui-reading" aria-labelledby="shimmer-title"><div class="rail"><h3 id="shimmer-title">Field shimmer</h3></div><div class="bar"><span class="lbl">Idle</span><span class="shimmer-field grow" use:shimmer={{ mode: 'idle' }}><input class="input" type="text" aria-label="Idle shimmer sample" placeholder="At rest" /></span></div><div class="bar"><span class="lbl">Live</span><span class="shimmer-field grow" use:shimmer={{ mode: 'live', sparks: true }}><input class="input" type="text" aria-label="Live shimmer sample" placeholder="Waiting for a query" /></span></div><div class="bar"><span class="lbl">Pass</span><span class="shimmer-field grow" use:shimmer={{ mode: 'settled', pulse: shimmerPulse }}><input class="input" type="text" aria-label="Settled shimmer sample" placeholder="Focused from a shortcut" /></span><button class="btn xs" onclick={() => shimmerPulse++}>Run one pass</button></div><div class="body"><p>Idle is the quiet sweep a field shows at rest. Live is the full effect while a focused field waits for input, with sparks in the dark theme only. Pass runs once when a shortcut moves focus. Reduced motion shows the lit edges alone.</p></div></section>{/if}
+  {#if dataState === 'shimmer'}<section class="wrap tw ui-reading" aria-labelledby="shimmer-title"><div class="rail"><h3 id="shimmer-title">Field shimmer</h3></div><div class="bar"><span class="lbl">Idle</span><span class="shimmer-field grow" {@attach shimmer(() => ({ mode: 'idle' }))}><input class="input" type="text" aria-label="Idle shimmer sample" placeholder="At rest" /></span></div><div class="bar"><span class="lbl">Live</span><span class="shimmer-field grow" {@attach shimmer(() => ({ mode: 'live', sparks: true }))}><input class="input" type="text" aria-label="Live shimmer sample" placeholder="Waiting for a query" /></span></div><div class="bar"><span class="lbl">Pass</span><span class="shimmer-field grow" {@attach shimmer(() => ({ mode: 'settled', pulse: shimmerPulse }))}><input class="input" type="text" aria-label="Settled shimmer sample" placeholder="Focused from a shortcut" /></span><button class="btn xs" onclick={() => shimmerPulse++}>Run one pass</button></div><div class="body"><p>Idle is the quiet sweep a field shows at rest. Live is the full effect while a focused field waits for input, with sparks in the dark theme only. Pass runs once when a shortcut moves focus. Reduced motion shows the lit edges alone.</p></div></section>{/if}
   {#if dataState === 'rails'}<section class="wrap tw ui-reading" aria-labelledby="rails-title"><div class="rail"><h3 id="rails-title">Controls on a rail</h3><span class="grow"></span><button class="btn xs" onclick={() => message = 'Rail action selected. No account request was made.'}>Rail action</button></div><div class="body"><p>Hover the rail action: a control on a rail takes the rail's own tint and text, never the paper hover or the ink inversion, and Tab gives it a ring in the rail's text colour. Every rail surface is named once in app.css.</p></div></section>
     <section class="wrap tw ui-reading" aria-label="Gaming Mode tabs"><div class="rail" onclickcapture={(event) => { (event.target as HTMLElement).closest('button')?.focus(); }}><GamingTabs section="sell" onshow={() => undefined} /></div><div class="body"><p>Gaming Mode's sections: Sell now is selected, the rail's inversion as in every single-choice group. Click another tab to put the controller cursor on it: a thick outline and the cursor square, never a fill, so where you are never looks like what is chosen. The same cursor marks every pad-focused row and action.</p></div></section>{/if}
   {#if dataState === 'app-icon'}<section class="wrap tw ui-reading" aria-labelledby="app-icon-title"><div class="rail"><h3 id="app-icon-title">App icon setting</h3></div><AppIconSetting appIcon={sampleAppIcon} /></section>{/if}
@@ -328,7 +328,7 @@
       <h2>Public selling guide</h2>
       <p>Compare the same price basis before choosing a sale. These fictional values demonstrate the public page’s reading rhythm.</p>
       <p class="ui-notice">Dated example · PC · Estimates, not live orders. Missing prices remain unavailable.</p>
-      <div class="public-table" use:tableNavigation={'Guide comparison'}><table class="tw"><thead><tr><th>Item</th><th>Required quantity</th><th>Daily median</th></tr></thead><tbody><tr><td>Example Prime ornament</td><td>2</td><td>7 p</td></tr><tr><td>Unpriced component</td><td>1</td><td>Unavailable</td></tr></tbody></table></div>
+      <div class="public-table" {@attach tableNavigation(() => 'Guide comparison')}><table class="tw"><thead><tr><th>Item</th><th>Required quantity</th><th>Daily median</th></tr></thead><tbody><tr><td>Example Prime ornament</td><td>2</td><td>7 p</td></tr><tr><td>Unpriced component</td><td>1</td><td>Unavailable</td></tr></tbody></table></div>
     </section>
     <section class="ui-panel public-prose" aria-label="Public decision summary reference">
       <h1>Bo Prime Set</h1>

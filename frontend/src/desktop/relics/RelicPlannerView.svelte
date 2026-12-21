@@ -109,7 +109,7 @@ function rarityInitial(rarity: string): string {
           <!-- One row per relic, so thirty relics compare down columns instead
                of filling thirty cards. The refinement ladder is four cells on
                one scale per row; the recommended rung is the inverted cell. -->
-          <div data-shell class="scroll" use:fitTable>
+          <div data-shell class="scroll" {@attach fitTable}>
           <table data-shell class="tw relic-table">
             <thead data-shell><tr data-shell>
               <th data-shell class="l relic-name">{t('relic.col.relic')}</th><th data-shell>{t('relic.col.own')}</th><th data-shell class="l">{t('relic.col.decision')}</th>
@@ -118,8 +118,8 @@ function rarityInitial(rarity: string): string {
             </tr></thead>
             <tbody data-shell>
             {#each relicVisible as p (p.relic_slug)}
-              {@const max = ladderMax(p.decision)}
-              {@const cracking = crackingAnyway(p)}
+              {const max = $derived(ladderMax(p.decision))}
+              {const cracking = $derived(crackingAnyway(p))}
               <tr data-shell data-report-item={p.relic_slug} data-report-name={p.relic_name}>
                 <td data-shell class="l relic-name"><span class="item-id"><ItemArt slug={p.relic_slug} name={p.relic_name} /><a data-shell href={wfmItemUrl(p.relic_slug)} target="_blank" rel="noopener noreferrer">{p.relic_name}</a></span></td>
                 <td data-shell>×{p.owned}</td>
@@ -133,18 +133,18 @@ function rarityInitial(rarity: string): string {
                   {/if}
                 </td>
                 {#each RUNGS as refinement (refinement)}
-                  {@const r = rung(p.decision, refinement)}
-                  <td data-shell class="lad" class:pick={(cracking ? 'intact' : pickedRung(p.decision)) === refinement}
+                  {const r = $derived(rung(p.decision, refinement))}
+                  <td data-shell class={['lad', { pick: (cracking ? 'intact' : pickedRung(p.decision)) === refinement }]}
                     title={r ? (r.traces ? t('relic.rungTraces', { rung: rungName(refinement), ev: decimal(r.ev, 1), traces: r.traces, perTrace: decimal(r.platPerTrace, 2) }) : t('relic.rungHelp', { rung: rungName(refinement), ev: decimal(r.ev, 1) })) : undefined}>
                     {#if r}<span data-shell class="lv">{decimal(r.ev, 1)}</span><span data-shell class="lbar" aria-hidden="true"><i data-shell style="width:{Math.max(4, (r.ev / max) * 100)}%"></i></span>{:else}<Missing reason={t('relic.noRung')} />{/if}
                   </td>
                 {/each}
                 <td data-shell class="price" title={sellsIntact(p) ? t('relic.sellAll', { count: p.owned, price: plat(p.sell_now) }) : t('relic.crackAll')}>≈{plat(advisedValue(p))}<span data-shell class="unit">p</span></td>
-                <td data-shell class:ok-text={p.sell_now > p.epp} title={t('relic.orSellHelp')}>{#if p.sell_now > 0}{plat(p.sell_now)}<span data-shell class="unit">{t('relic.each')}</span>{:else}<Missing reason={t('table.noAsk')} />{/if}</td>
+                <td data-shell class={{ 'ok-text': p.sell_now > p.epp }} title={t('relic.orSellHelp')}>{#if p.sell_now > 0}{plat(p.sell_now)}<span data-shell class="unit">{t('relic.each')}</span>{:else}<Missing reason={t('table.noAsk')} />{/if}</td>
                 <td data-shell class="l why">
                   {#if cracking && p.decision}{t('relic.yourCall', { advice: verdictText(p.decision) })}
                   {:else if p.decision}{verdictText(p.decision)}{/if}
-                  <span data-shell class:warn={p.moving_count < p.total_rewards / 2}>{t('relic.moving', { moving: p.moving_count, total: p.total_rewards })}</span>
+                  <span data-shell class={{ warn: p.moving_count < p.total_rewards / 2 }}>{t('relic.moving', { moving: p.moving_count, total: p.total_rewards })}</span>
                   <details data-shell class="relic-rewards">
                     <summary data-shell>{t('relic.topDrops')}</summary>
                     <ul data-shell>

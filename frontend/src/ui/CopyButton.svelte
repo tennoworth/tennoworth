@@ -14,7 +14,7 @@
   }
 </script>
 
-<button class="copybtn" class:copied onclick={copy} aria-label={name ?? t('ui.copyCommand', { command: text })}>
+<button class={['copybtn', { copied }]} onclick={copy} aria-label={name ?? t('ui.copyCommand', { command: text })}>
   {copied ? t('ui.copied') : label ?? t('ui.copy')}
 </button>
 

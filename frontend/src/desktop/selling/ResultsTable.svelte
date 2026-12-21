@@ -5,6 +5,7 @@
   import DemandCell from './DemandCell.svelte';
   import ColumnGuide from './ColumnGuide.svelte';
   import { untrack, type Snippet } from 'svelte';
+  import { fromAction } from 'svelte/attachments';
   import Sparkline from '../../ui/Sparkline.svelte';
   import { hasSparkline } from '../../ui/sparkline';
   import { plat, wfmItemUrl, ownedBreakdown, leveledNoteTitle, keptNoteTitle, inUseNoteTitle, tierText, loadoutNames, listNames } from '../../ui/format';
@@ -547,9 +548,9 @@
      the arsenal to trust "in use". A long list shows its first names and a
      count; Show all opens it in place. -->
 {#snippet usedByLine(r: Row, usedBy: UsedBy, rowKey: string)}
-  {@const names = loadoutNames(usedBy)}
-  {@const open = !!openUsedBy[rowKey]}
-  {@const shortened = names.length > USED_BY_CAP && !open}
+  {const names = $derived(loadoutNames(usedBy))}
+  {const open = $derived(!!openUsedBy[rowKey])}
+  {const shortened = $derived(names.length > USED_BY_CAP && !open)}
   <span class="set-parts used-by">
     {#if names.length}{t('table.usedBy', { names: listNames(shortened ? [...names.slice(0, USED_BY_CAP - 1), t('table.usedByMore', { count: names.length - USED_BY_CAP + 1 })] : names) })}{/if}{#if names.length && usedBy.unplaced}{' · '}{/if}{#if usedBy.unplaced}{t('table.unplaced', { count: usedBy.unplaced })}{/if}
     {#if names.length > USED_BY_CAP}
@@ -580,10 +581,10 @@
          is to separate two rows that look identical on price and spread. -->
     {#if r.demand}<DemandCell demand={r.demand} />{:else}<Missing reason={t('table.noUsage')} />{/if}
   {:else if col.key === 'name'}
-    {@const badges = rowBadges(r)}
-    {@const besideName = verdictBesideName || r.set ? rowAdvice(r) : null}
-    {@const cap = besideName ? BADGE_CAP - 1 : BADGE_CAP}
-    {@const rowKey = r.key ?? r.slug}
+    {const badges = $derived(rowBadges(r))}
+    {const besideName = $derived(verdictBesideName || r.set ? rowAdvice(r) : null)}
+    {const cap = $derived(besideName ? BADGE_CAP - 1 : BADGE_CAP)}
+    {const rowKey = $derived(r.key ?? r.slug)}
     <span class="name-clip">
       <ItemArt slug={r.slug} name={r.name || r.slug} />
       <span class="name-text">
@@ -598,7 +599,7 @@
           <span class="tag {b.cls}" title={b.title}>{b.label}</span>
         {/each}
         {#if badges.length > cap}
-          {@const hiddenCount = badges.length - cap}
+          {const hiddenCount = $derived(badges.length - cap)}
           <button
             type="button"
             class="tag badge-overflow-btn"
@@ -615,16 +616,16 @@
   {:else if col.key === 'owned'}
     {fmt(r.owned, col.key)}
     {#if quantityStatus}
-      {@const quantity = rowQuantity(r, allocation)}
-      {@const sellText = quantity?.estimated == null ? null : estimatedGuidance ? t('table.sellEstimated', { count: quantity.estimated }) : quantity.available ?? null}
-      {@const keepText = quantity?.protected == null ? t('table.keepUnknown') : r.in_use != null ? t('table.inUse', { count: quantity.protected }) : t('table.keep', { count: quantity.protected })}
+      {const quantity = $derived(rowQuantity(r, allocation))}
+      {const sellText = $derived(quantity?.estimated == null ? null : estimatedGuidance ? t('table.sellEstimated', { count: quantity.estimated }) : quantity.available ?? null)}
+      {const keepText = $derived(quantity?.protected == null ? t('table.keepUnknown') : r.in_use != null ? t('table.inUse', { count: quantity.protected }) : t('table.keep', { count: quantity.protected }))}
       <!-- Only the sell count on the row: with the keep count too it wrapped
            the row or was cut off. The full wording is the label. -->
       <span class="quantity-note" aria-label={t('table.sellLabel', { sell: sellText ?? t('table.sellUnavailable'), keep: keepText })} title={t('table.sellTitle', { sell: sellText ?? t('table.sellUnavailable'), keep: keepText })}>{t('table.sellNote', { sell: sellText == null ? '-' : estimatedGuidance ? `~${quantity?.estimated}` : sellText })}</span>
     {:else if r.in_use}
       <span class="kept-note">(<span title={inUseNoteTitle(r.in_use, r.used_by)}>{t('table.inUse', { count: r.in_use })}</span>)</span>
     {:else if r.sellable < r.owned}
-      {@const bd = ownedBreakdown(r.owned, r.sellable, r.leveled)}
+      {const bd = $derived(ownedBreakdown(r.owned, r.sellable, r.leveled))}
       <span class="kept-note">({#if bd.leveledPart > 0}<span class="leveled-note" title={leveledNoteTitle()}>{t('table.leveled', { count: bd.leveledPart })}</span>{/if}{#if bd.leveledPart > 0 && bd.keptPart > 0}{' · '}{/if}{#if bd.keptPart > 0}<span title={keptNoteTitle(bd.keptPart)}>{t('table.kept', { count: bd.keptPart })}</span>{/if})</span>
     {/if}
     {#if listedFor?.(r)}<span class="quantity-note listed">{t('table.listedCount', { count: listedFor(r) ?? '' })}</span>{/if}
@@ -646,14 +647,14 @@
   {:else if col.key === 'top_buy' && !(r.top_buy > 0)}
     <Missing reason={t('table.noBid')} />
   {:else if col.key === 'advice' && r.set}
-    <span class="tag set-verdict" class:set-wins={r.set.setWins} title={setVerdictTitle(r.set)}>{r.set.setWins ? t('table.set.set') : t('table.set.parts')}</span>
+    <span class={['tag set-verdict', { 'set-wins': r.set.setWins }]} title={setVerdictTitle(r.set)}>{r.set.setWins ? t('table.set.set') : t('table.set.parts')}</span>
     {#if Math.round(Math.abs(r.set.gap))}<span class="set-sub">{t('table.set.gap', { plat: Math.round(Math.abs(r.set.gap)) })}</span>{/if}
   {:else if col.key === 'advice' && r.in_sets && r.sellable === 0}
     <span class="tag set-verdict" title={t('table.set.inSetTitle', { count: r.in_sets })}>{t('table.set.inSet')}</span>
   {:else if col.key === 'advice'}
-    {@const advice = rowAdvice(r)}
+    {const advice = $derived(rowAdvice(r))}
     {#if advice}
-      <span class="advice" class:tight={fitAt > 0} title={advice.title}>
+      <span class={['advice', { tight: fitAt > 0 }]} title={advice.title}>
         {#if advice.verdict}
           <span class="verdict {advice.verdict}">{t(VERDICT_LABEL[advice.verdict])}</span>
         {:else if adviceShort && advice.note}
@@ -719,13 +720,13 @@
 {/snippet}
 
 {#snippet nameFilter()}
-  <span class="shimmer-field" use:shimmer={{ mode: filterFocused ? 'live' : 'idle', pulse: filterPulse }}>
+  <span class="shimmer-field" {@attach shimmer(() => ({ mode: filterFocused ? 'live' : 'idle', pulse: filterPulse }))}>
     <input
       id="inventory-name-filter"
       type="text"
       class="name-filter"
       placeholder={keyboard.enabled ? t('table.filterByNameKey', { key: keyboard.search }) : t('table.filterByName')}
-      use:searchShortcut={() => filterPulse += 1}
+      {@attach searchShortcut(() => filterPulse += 1)}
       aria-label={t('table.filterByNameLabel')}
       bind:value={filterDraft}
 
@@ -773,7 +774,7 @@
     </div>
     {#if picksOpen}
       {#if picks.length > 0}
-        <div class="scroll" use:fitTable use:tableNavigation={t('table.topPicksTable')}>
+        <div class="scroll" {@attach fitTable} {@attach tableNavigation(() => t('table.topPicksTable'))}>
         <table class="picks-table">
           <colgroup><col style="width:28%" /><col style="width:6.25rem" /><col style="width:5.75rem" /><col style="width:4.5rem" /><col style="width:5.5rem" /><col /></colgroup>
           <thead><tr><th class="left">{t('table.col.name')}</th><th class="left"><span class="sr-only">{t('table.actions')}</span></th><th class="right">{t('table.col.low_sell')}</th><th class="left" data-drop="1">{t('table.col.medians_7d')}</th><th class="right" data-drop="2">{t('table.col.volume_48h')}</th><th class="left">{t('table.whyListNow')}</th></tr></thead>
@@ -782,7 +783,7 @@
               {#if i === picksCut && picksCutRow}
                 <tr class="pick-cut"><td colspan="6">{@render picksCutRow()}</td></tr>
               {/if}
-              <tr class="pick" class:receipt={pickReceipt?.(p)} class:later={picksCut != null && i >= picksCut} data-report-item={p.slug} data-report-name={p.name || p.slug}>
+              <tr class={['pick', { receipt: pickReceipt?.(p), later: picksCut != null && i >= picksCut }]} data-report-item={p.slug} data-report-name={p.name || p.slug}>
                 <td class="left col-name">
                   <span class="pick-rank">{i + 1}</span>
                   {@render cell(p, columns[0], rowDelta(p))}
@@ -804,7 +805,7 @@
   </section>
 {/if}
 
-<div class="wrap results" use:holdPlace={'.scope-row, .narrow-row'}>
+<div class="wrap results" {@attach holdPlace('.scope-row, .narrow-row')}>
   {#if scope}
     <div class="bar raised scope-row">
       {@render scope()}
@@ -818,12 +819,11 @@
     {@render narrow?.()}
     <div class="pill-filters">
       {#each PILL_DEFS as p (p.key)}
-        {@const n = pillCounts.get(p.key) ?? 0}
+        {const n = $derived(pillCounts.get(p.key) ?? 0)}
         {#if n > 0 || activePills.has(p.key)}
           <button
             type="button"
-            class="tag pill-chip {p.cls}"
-            class:on={activePills.has(p.key)}
+            class={['tag pill-chip', p.cls, { on: activePills.has(p.key) }]}
             aria-pressed={activePills.has(p.key)}
             onclick={() => togglePill(p.key)}
             title={t(activePills.has(p.key) ? 'table.pillStop' : 'table.pillShow', { what: t(p.what) })}
@@ -860,7 +860,7 @@
       </div>
     {/if}
     {#if display}
-      <div class="ui-segmented density-seg" role="group" aria-label={t('table.itemLists')} use:roving>
+      <div class="ui-segmented density-seg" role="group" aria-label={t('table.itemLists')} {@attach roving()}>
         <button type="button" aria-pressed={display.value === 'visual'} onclick={() => display.set('visual')} title={t('table.visualTitle')}>{t('table.visual')}</button>
         <button type="button" aria-pressed={display.value === 'compact'} onclick={() => display.set('compact')}>{t('table.compact')}</button>
       </div>
@@ -871,16 +871,14 @@
   {#if results.length === 0 && empty}
     <div class="empty-slot">{@render empty()}</div>
   {:else}
-  <div class="scroll" use:tableNavigation={t('table.inventoryTable')} use:watchPaneWidth={(width) => (paneWidth = width)} use:columnCursor data-fit={fitAt} data-fit-note={fittedNote}>
+  <div class="scroll" {@attach tableNavigation(() => t('table.inventoryTable'))} {@attach watchPaneWidth((width) => (paneWidth = width))} {@attach columnCursor} data-fit={fitAt} data-fit-note={fittedNote}>
   <table class="fit-planned" style="min-width:{floorRem}rem">
     {@render colgroup()}
     <thead>
       <tr>
         {#each shownColumns as col (col.key)}
           <th
-            class={col.align}
-            class:active={sortKey === col.key}
-            class:nosort={col.noSort}
+            class={[col.align, { active: sortKey === col.key, nosort: col.noSort }]}
             data-group={col.group ? '' : undefined}
             data-key={sortKey === col.key ? '' : undefined}
             title={helpText(col.key)}
@@ -899,8 +897,8 @@
     </thead>
     <tbody>
       {#each paged as r (r.key ?? r.slug)}
-        {@const d = rowDelta(r)}
-        <tr class:row-dim={r.sellable <= 0} data-report-item={r.slug} data-report-name={r.name || r.slug}>
+        {const d = $derived(rowDelta(r))}
+        <tr class={{ 'row-dim': r.sellable <= 0 }} data-report-item={r.slug} data-report-name={r.name || r.slug}>
           {#each shownColumns as col (col.key)}
             <td class="{col.align} col-{col.key}" data-group={col.group ? '' : undefined} data-key={sortKey === col.key ? '' : undefined}>{@render cell(r, col, d, adviceBesideName)}</td>
           {/each}
@@ -943,7 +941,7 @@
           disabled={currentPage >= maxPage}
         >{t('table.next')}</button>
         <span class="pager-spacer"></span>
-        <div class="ui-segmented pagesize-seg" role="group" aria-label={t('table.rowsPerPage')} use:roving>
+        <div class="ui-segmented pagesize-seg" role="group" aria-label={t('table.rowsPerPage')} {@attach roving()}>
           {#each [20, 40, 60, 80, 100] as n}
             <button
               type="button"
@@ -958,7 +956,7 @@
 </div>
 {#if openBadges}
   {#key openBadges}
-    <span class="badge-overflow-popover" id={badgePopoverId} role="group" aria-label={openBadges.label} use:besideTrigger>
+    <span class="badge-overflow-popover" id={badgePopoverId} role="group" aria-label={openBadges.label} {@attach fromAction(besideTrigger)}>
       {#each openBadges.badges as b}
         <span class="tag {b.cls}" title={b.title}>{b.label}</span>
       {/each}

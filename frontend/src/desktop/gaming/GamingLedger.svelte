@@ -90,7 +90,7 @@
   {#if loadError}
     <div class="gm-notice" data-tone="bad" role="alert">
       <p>{t('ledger.loadFailed', { error: loadError })}</p>
-      <button type="button" class="gm-action" data-pad-default use:busy={retrying} onclick={retry}>{retrying ? t('ui.retrying') : t('ui.retry')}</button>
+      <button type="button" class="gm-action" data-pad-default {@attach busy(() => retrying)} onclick={retry}>{retrying ? t('ui.retrying') : t('ui.retry')}</button>
     </div>
   {:else if trades === null}
     <div class="gm-empty"><p>{t('gaming.loadingLedger')}</p></div>
@@ -99,7 +99,7 @@
   {:else}
     <ul class="gm-list" data-pad-scroll>
       {#each rows as { trade, items, item }, index (trade.id)}
-        {@const out = trade.reading?.hidden ?? false}
+        {const out = $derived(trade.reading?.hidden ?? false)}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (A row is read-only; it takes focus so the cursor shows where the player is, and View opens its item.) -->
         <li class="gm-row static" tabindex="0" data-pad-default={index === 0 ? '' : undefined}
           data-item-slug={item?.slug} data-item-name={item?.name}>

@@ -1,4 +1,5 @@
 // Small keyboard behaviours shared by many views.
+import { fromAction, type Attachment } from 'svelte/attachments';
 
 const TEXT_ENTRY = 'input:not([type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="reset"], [type="range"], [type="color"], [type="file"]), textarea';
 
@@ -6,7 +7,11 @@ const TEXT_ENTRY = 'input:not([type="checkbox"], [type="radio"], [type="button"]
  *  focus to the page in Chromium (WebView2), so the user lost their place
  *  after every save; this keeps the control focusable, announces it as
  *  unavailable and swallows activation until the work finishes. */
-export function busy(node: HTMLElement, on: boolean | undefined) {
+export function busy(on: () => boolean | undefined): Attachment<HTMLElement> {
+  return fromAction(holdWhileBusy, on);
+}
+
+function holdWhileBusy(node: HTMLElement, on: boolean | undefined) {
   const blocked = () => node.getAttribute('aria-disabled') === 'true';
   const stop = (event: Event) => { if (blocked()) { event.preventDefault(); event.stopImmediatePropagation(); } };
   const keys = (event: KeyboardEvent) => {
@@ -37,7 +42,11 @@ export function busy(node: HTMLElement, on: boolean | undefined) {
 /** One Tab stop for a row of buttons: arrows move between them, Enter or
  *  Space acts. Moving never activates, so a preset or a status is only
  *  chosen deliberately. The stop is the pressed or selected item. */
-export function roving(node: HTMLElement, selector = ':scope > button, :scope > a[href]') {
+export function roving(selector = ':scope > button, :scope > a[href]'): Attachment<HTMLElement> {
+  return fromAction(rove, () => selector);
+}
+
+function rove(node: HTMLElement, selector: string) {
   const items = () => [...node.querySelectorAll<HTMLElement>(selector)].filter((el) => el.getClientRects().length > 0);
   const current = (list: HTMLElement[]) =>
     list.find((el) => el === document.activeElement) ??
@@ -79,18 +88,22 @@ export function roving(node: HTMLElement, selector = ':scope > button, :scope > 
 
 /** Closes a popover when focus leaves both it and its trigger, so a menu
  *  tabbed away from does not stay open and hold the shortcuts. */
-export function closeOnFocusOut(node: HTMLElement, options: { trigger: () => HTMLElement | null | undefined; close: () => void }) {
-  let current = options;
+export function closeOnFocusOut(options: PopoverFocus): Attachment<HTMLElement> {
+  return fromAction(watchFocusOut, () => options);
+}
+
+interface PopoverFocus { trigger: () => HTMLElement | null | undefined; close: () => void }
+
+function watchFocusOut(node: HTMLElement, { trigger, close }: PopoverFocus) {
   const out = (event: FocusEvent) => {
     const to = event.relatedTarget as Node | null;
     // Focus moving to nothing (a click on plain page, a disabled control) is
     // handled by the popover's own outside-click rule.
-    if (!to || node.contains(to) || current.trigger()?.contains(to)) return;
-    current.close();
+    if (!to || node.contains(to) || trigger()?.contains(to)) return;
+    close();
   };
   node.addEventListener('focusout', out);
   return {
-    update(next: typeof options) { current = next; },
     destroy() { node.removeEventListener('focusout', out); },
   };
 }

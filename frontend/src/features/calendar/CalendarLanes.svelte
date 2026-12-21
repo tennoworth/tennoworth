@@ -56,17 +56,17 @@
       <span class="corner" style:grid-row="1 / 3"></span>
       {#each months as m (m.label)}<span class="mon" style:grid-column="{m.first + 2} / span {m.span}">{m.label}</span>{/each}
       {#each days as d, i (d)}
-        {@const wd = new Date(d).getUTCDay()}
-        <span class="dn" class:weekend={wd === 0 || wd === 6} class:today={d === dayStart(now)} style:grid-column={i + 2} aria-hidden="true">{new Date(d).getUTCDate()}</span>
+        {const wd = $derived(new Date(d).getUTCDay())}
+        <span class={['dn', { weekend: wd === 0 || wd === 6, today: d === dayStart(now) }]} style:grid-column={i + 2} aria-hidden="true">{new Date(d).getUTCDate()}</span>
       {/each}
       {#each lanes as lane (lane.kind)}
         <span class="lab" data-kind={lane.kind} style:grid-row="{lane.row} / span {lane.tracks}"><i></i>{kindLabel(lane.kind)}</span>
         {#each days as d, i (d)}
-          {@const wd = new Date(d).getUTCDay()}
-          <span class="col" class:week-edge={wd === 1} class:weekend={wd === 0 || wd === 6} style:--tracks={lane.tracks} style:grid-row="{lane.row} / span {lane.tracks}" style:grid-column={i + 2}></span>
+          {const wd = $derived(new Date(d).getUTCDay())}
+          <span class={['col', { 'week-edge': wd === 1, weekend: wd === 0 || wd === 6 }]} style:--tracks={lane.tracks} style:grid-row="{lane.row} / span {lane.tracks}" style:grid-column={i + 2}></span>
         {/each}
         {#each lane.placed as { event, c, track } (event.id)}
-          <button type="button" class={event.to === null ? 'pin' : 'run'} class:estimate={event.estimate} data-kind={event.kind}
+          <button type="button" class={[event.to === null ? 'pin' : 'run', { estimate: event.estimate }]} data-kind={event.kind}
             style:grid-row={lane.row + track} style:grid-column="{c.first + 2} / {c.last + 3}" aria-pressed={selected === event.id}
             aria-label="{wordsOf(event).title}, {utcDay(event.from)}" title={wordsOf(event).title} onclick={() => { selected = selected === event.id ? null : event.id; }}>
             {#if event.to !== null}{c.continued ? '◂ ' : ''}{wordsOf(event).short}{/if}

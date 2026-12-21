@@ -122,7 +122,7 @@
   {/if}
 
   {#if basket.needed > 0}
-    {@const scrapKnown = owned && !quantitiesUnavailable && !scrapLoading && !scrapError}
+    {const scrapKnown = $derived(owned && !quantitiesUnavailable && !scrapLoading && !scrapError)}
     {#if scrapKnown}
       <div class="budget">
         <Meter
@@ -145,7 +145,7 @@
   {/if}
 
   {#if valueResult.phase === 'done'}
-  <div class="scroll" use:fitTable>
+  <div class="scroll" {@attach fitTable}>
     <table>
       <thead>
         <tr>
@@ -160,7 +160,7 @@
       </thead>
       <tbody>
         {#each shown as row (row.unique ?? row.item)}
-          <tr class:top={row.verdict === 'flip'}>
+          <tr class={{ top: row.verdict === 'flip' }}>
             <th scope="row" class="name">
               <span class="name-in">
                 <Glyph name={glyphFor(market?.path_to_info?.[row.unique ?? '']?.category)} />

@@ -10,7 +10,7 @@
   const openRoutines = getContext<(() => void) | undefined>(OPEN_ROUTINES);
 </script>
 
-<div class="detail" data-kind={event.kind} class:estimate={event.estimate}>
+<div class={['detail', { estimate: event.estimate }]} data-kind={event.kind}>
   <p class="when">
     {#if event.to === null}{utcDay(event.from)}, {utcTime(event.from)} UTC <span>{t('cal.yourTime', { time: localTime(event.from) })}</span>
     {:else}{utcDay(event.from)} {utcTime(event.from)} → {utcDay(event.to)} {utcTime(event.to)} UTC{/if}

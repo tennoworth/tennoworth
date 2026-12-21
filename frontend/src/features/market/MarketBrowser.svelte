@@ -222,7 +222,7 @@
 
 {#snippet deltaCell(r: BrowseRow)}
   {#if yearMode}
-    {@const y = yearFor(r.slug)}
+    {const y = $derived(yearFor(r.slug))}
     {#if y && y.stats.deltaPct != null && Math.abs(y.stats.deltaPct) >= 1}
       {#if y.stats.deltaPct > 0}
         <span class="up" title={t('market.yearUp', { pct: y.stats.deltaPct.toFixed(0), from: y.stats.baseline, to: y.stats.latest, low: y.stats.low, high: y.stats.high })}>▲{y.stats.deltaPct.toFixed(0)}%</span>
@@ -245,7 +245,7 @@
 
 {#snippet trendCell(r: BrowseRow, w: number, h: number)}
   {#if yearMode}
-    {@const y = yearFor(r.slug)}
+    {const y = $derived(yearFor(r.slug))}
     {#if y}
       {#if hasSparkline(y.spark)}
         <Sparkline class="spark year" series={y.spark} width={w} height={h}
@@ -279,12 +279,12 @@
      item's volume is never cut. -->
 {#snippet miniTable(rows: BrowseRow[], sortedKey: 'delta' | 'avg', ducats: boolean, emptyText: string, label: string)}
   {#if rows.length}
-    <div class="scroll" use:fitTable use:tableNavigation={label}>
-    <table class="tw mini-table" class:with-ducats={ducats}>
+    <div class="scroll" {@attach fitTable} {@attach tableNavigation(() => label)}>
+    <table class={['tw mini-table', { 'with-ducats': ducats }]}>
       <thead><tr>
         <th class="l">{t('market.col.item')}</th>
-        <th class:sorted={sortedKey === 'avg'} title={t('market.col.avgHelp')}>{t('market.col.avg')}</th>
-        <th class:sorted={sortedKey === 'delta'} title={t('market.col.deltaHelp')}>{t(yearMode ? 'market.col.delta1y' : 'market.col.delta')}</th>
+        <th class={{ sorted: sortedKey === 'avg' }} title={t('market.col.avgHelp')}>{t('market.col.avg')}</th>
+        <th class={{ sorted: sortedKey === 'delta' }} title={t('market.col.deltaHelp')}>{t(yearMode ? 'market.col.delta1y' : 'market.col.delta')}</th>
         <th data-drop="1" title={t(yearMode ? 'market.col.trendYear' : 'market.col.trendWeek')}>{t('market.col.trend')}</th>
         <th data-drop="3" title={t('market.col.volHelp')}>{t('market.col.vol')}</th>
         {#if ducats}<th data-drop="2" title={t('market.col.ducatsHelp')}>{t('market.col.ducats')}</th>{/if}
@@ -313,14 +313,14 @@
 
   <section class="wrap tw lookup" aria-label={t('market.lookup')}>
     <div class="bar">
-      <span class="shimmer-field grow" use:shimmer={{ mode: searchShimmer, sparks: true }}>
+      <span class="shimmer-field grow" {@attach shimmer(() => ({ mode: searchShimmer, sparks: true }))}>
         <input
           class="input"
           type="text"
           placeholder={t('market.searchHint')}
           bind:value={query}
           oninput={() => { resultsAll = false; resultsPage = 0; scheduleQueryUrl(); }}
-          use:searchShortcut
+          {@attach searchShortcut()}
           id="item-search"
           aria-label={t('market.search')}
           onkeydown={onSearchKey}
@@ -333,7 +333,7 @@
       </span>
       <span class="exp">{t('market.searchAbout')}{#if keyboard.enabled}<span class="key-hint">{' · '}<Rich text={t('market.toFocus', { key: keyboard.search })} /></span>{/if}</span>
       {#if loadHistory}
-        <button class="btn xs ghost year-toggle" class:on={showYear} onclick={toggleYear} aria-pressed={showYear}
+        <button class={['btn xs ghost year-toggle', { on: showYear }]} onclick={toggleYear} aria-pressed={showYear}
           title={t('market.yearHelp')}>
           {t(histState === 'loading' ? 'market.loadingYear' : 'market.year')}
         </button>
@@ -346,7 +346,7 @@
     {/if}
     {#if query.trim()}
       {#if results.length}
-        <div class="scroll" use:fitTable use:tableNavigation={t('market.searchTable')}>
+        <div class="scroll" {@attach fitTable} {@attach tableNavigation(() => t('market.searchTable'))}>
         <table class="tw results" bind:this={firstResult}>
           <thead><tr>
             <th class="l">{!resultsAll && search.total > results.length ? t('market.matchesOf', { shown: results.length, total: search.total }) : t('market.matches', { count: search.total })}</th>
@@ -441,7 +441,7 @@
           </p>
         </div>
         {#if baroStock.length}
-          <div class="scroll" use:fitTable use:tableNavigation={t('market.baroTable')}>
+          <div class="scroll" {@attach fitTable} {@attach tableNavigation(() => t('market.baroTable'))}>
           <table class="tw baro-stock">
             <thead><tr>
               <th class="l">{t('market.col.item')}</th>
@@ -492,7 +492,7 @@
             <h3>{t('market.dispoTitle')}</h3>
             <span class="exp">{t('market.dispoAbout')}</span>
           </div>
-      <div class="scroll" use:fitTable use:tableNavigation={t('market.dispoTable')}>
+      <div class="scroll" {@attach fitTable} {@attach tableNavigation(() => t('market.dispoTable'))}>
       <table class="tw fixed dispo-table">
         <colgroup><col /><col style="width:8rem" /><col style="width:4rem" /><col style="width:5rem" /></colgroup>
         <thead><tr>
@@ -505,8 +505,8 @@
           {#each dispoAll ? dispoChanges : dispoChanges.slice(0, CONTEXT_PREVIEW) as c (c.slug + c.seen_at)}
             <tr>
               <td class="l">{c.name}</td>
-              <td class:up={c.to > c.from} class:down={c.to < c.from} title={t('market.dispoMove', { from: c.from.toFixed(2), to: c.to.toFixed(2) })}>{c.from.toFixed(2)} → <strong>{c.to.toFixed(2)}</strong></td>
-              <td class:up={c.to > c.from} class:down={c.to < c.from}>{dispoDelta(c.from, c.to)}</td>
+              <td class={{ up: c.to > c.from, down: c.to < c.from }} title={t('market.dispoMove', { from: c.from.toFixed(2), to: c.to.toFixed(2) })}>{c.from.toFixed(2)} → <strong>{c.to.toFixed(2)}</strong></td>
+              <td class={{ up: c.to > c.from, down: c.to < c.from }}>{dispoDelta(c.from, c.to)}</td>
               <td>{seenDate(c.seen_at)}</td>
             </tr>
           {/each}

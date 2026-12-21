@@ -257,7 +257,7 @@ import { DesktopCmdError } from '../../contracts/errors';
     {/if}
     <footer>
       <button type="button" class="btn ghost" onclick={cancelWfmLogin}>{t('auth.cancel')}</button>
-      <button type="submit" class="btn primary" use:busy={wfmAuthBusy} bind:this={wfmLoginSubmit}>
+      <button type="submit" class="btn primary" {@attach busy(() => wfmAuthBusy)} bind:this={wfmLoginSubmit}>
         {#if wfmLoginMode === 'token'}
           {t(wfmAuthBusy ? 'auth.checkingToken' : 'auth.saveToken')}
         {:else}
@@ -290,7 +290,7 @@ import { DesktopCmdError } from '../../contracts/errors';
     <footer>
       <button type="button" class="btn ghost" onclick={() => wfmUnlockDialog?.close()}>{t('auth.cancel')}</button>
       <button type="button" class="btn" onclick={goToLogin}>{t('auth.loginAgain')}</button>
-      <button type="submit" class="btn primary" use:busy={wfmAuthBusy} bind:this={wfmUnlockSubmit}>{t(wfmAuthBusy ? 'auth.unlocking' : 'auth.retry')}</button>
+      <button type="submit" class="btn primary" {@attach busy(() => wfmAuthBusy)} bind:this={wfmUnlockSubmit}>{t(wfmAuthBusy ? 'auth.unlocking' : 'auth.retry')}</button>
     </footer>
   </form>
 </dialog>
