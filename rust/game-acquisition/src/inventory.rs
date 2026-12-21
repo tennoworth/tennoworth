@@ -49,6 +49,10 @@ pub fn check_access(pid: u32) -> std::result::Result<(), ScanError> {
     clippy::disallowed_methods,
     reason = "the one sanctioned construction: the provider is installed first"
 )]
+#[allow(
+    deprecated,
+    reason = "ring has no post-quantum key exchange; the updater links it, so it stays the one provider"
+)]
 fn client_builder() -> ClientBuilder {
     let _ = rustls::crypto::ring::default_provider().install_default();
     Client::builder()

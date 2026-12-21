@@ -19,7 +19,7 @@ on:
 env:
   # Same pin as release-desktop.yml's sign step; `bun scripts/release.ts
   # check` holds every TAURI_CLI equal and on the tauri crate's line.
-  TAURI_CLI: '@tauri-apps/cli@2.12.6'
+  TAURI_CLI: '@tauri-apps/cli@2.13.1'
   TENNOWORTH_WFM_POLICY_PUBLIC_KEY: ${{ vars.TENNOWORTH_WFM_POLICY_PUBLIC_KEY }}
   # The box's live-data key. Builds carrying it accept market.json and
   # history.json only with the box's signature (services/market/cache.rs).
@@ -82,7 +82,7 @@ jobs:
       # the action would install whatever 2.x CLI npm serves that day, so it
       # runs the pinned TAURI_CLI instead. Local builds still use
       # `cargo tauri`; both drive the same tauri.conf.json.
-      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
+      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         id: tauri
         env:
           # The action reads this even on the build-only path. Under this job's
@@ -346,7 +346,7 @@ jobs:
       #
       # The AppImage bundles its own WebKitGTK runtime, which is why it needs
       # the libwayland surgery below.
-      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
+      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:
           GITHUB_TOKEN: ${{ github.token }}
           LDAI_RUNTIME_FILE: ${{ runner.temp }}/appimage-runtime

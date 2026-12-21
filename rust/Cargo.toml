@@ -45,7 +45,7 @@ jsonwebtoken = { version = "12.0", default-features = false, features = ["aws_lc
 # 1.53.3 is the first release on this line that patches RUSTSEC-2026-0386.
 tokio = { version = "1.53.3", features = ["rt-multi-thread", "macros", "time", "sync", "net", "signal"] }
 
-# chrono is unmaintained (RUSTSEC-2026-0543). Features are opt-in per crate:
+# Features are opt-in per crate:
 # market-domain compiles to wasm and reads no clock or zone database.
 jiff = { version = "1.0", default-features = false, features = ["std"] }
 # Item art: the box decodes several formats, the desktop only PNG.
@@ -76,7 +76,7 @@ regex-syntax = "0.8"
 # Minimal HTTP server for the host collectors: no request tracing, no
 # cookie/session middleware.
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
-rusqlite = { version = "0.43", features = ["bundled", "fallible_uint"] }
+rusqlite = { version = "0.44", features = ["bundled", "fallible_uint"] }
 sha2 = "0.11"
 hmac = "0.13"
 # AES-256-GCM for the WFM JWT envelope and the encrypted inventory export.

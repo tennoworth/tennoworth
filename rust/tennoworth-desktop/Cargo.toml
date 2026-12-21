@@ -94,7 +94,7 @@ strsim = "0.11"
 [target.'cfg(target_os = "windows")'.dependencies]
 # Windows keeps the capture backend used for physical validation; Linux uses
 # X11/XWayland directly, avoiding xcap's PipeWire recorder dependency.
-xcap = "0.9"
+xcap = "0.10"
 # Used for the taskbar/Alt+Tab big icon, which Tauri never sets. Must move with
 # tauri: window.hwnd() hands over tauri's HWND type.
 # Com and Shell: the memory stream WebView2 writes a report picture into.
@@ -117,16 +117,16 @@ zbus-secret-service-keyring-store = { version = "1", features = ["crypto-rust"] 
 # gnu_get_libc_version, to show the system's glibc beside the AppImage minimum.
 libc = { workspace = true }
 # Keeps the passive overlay from accepting focus when GTK maps it.
-gtk = "0.18"
+gtk = "0.19"
 # Hears when a WebKitGTK web process ends; must move with tauri: v2_40 is the
 # feature tauri already turns on.
-webkit2gtk = { version = "2", features = ["v2_40"] }
+webkit2gtk = { version = "3", features = ["v2_40"] }
 # Enumerate and capture the game's X11/XWayland window without a native Wayland
 # portal/recorder stack.
 xcb = { version = "1.7", features = ["randr"] }
 # Layer-shell gives the passive overlay compositor-owned stacking above a
 # fullscreen game; Cairo renders into Wayland shared-memory buffers.
-cairo-rs = "0.18"
+cairo-rs = "0.22"
 memmap2 = "0.9"
 rustix = { version = "1", features = ["event", "fs"] }
 wayland-client = "0.31"

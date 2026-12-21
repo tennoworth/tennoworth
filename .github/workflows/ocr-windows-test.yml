@@ -21,7 +21,7 @@ permissions:
 env:
   # Same pin as release-desktop.yml, so a test installer is built the way a
   # release is; `bun scripts/release.ts check` holds the two equal.
-  TAURI_CLI: '@tauri-apps/cli@2.12.6'
+  TAURI_CLI: '@tauri-apps/cli@2.13.1'
 
 jobs:
   build-and-probe:
@@ -53,7 +53,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Build unsigned isolated NSIS installer
-        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
         env:
           GITHUB_TOKEN: ${{ github.token }}
         with:

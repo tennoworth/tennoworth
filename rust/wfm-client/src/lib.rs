@@ -42,6 +42,10 @@ pub const HEADER_LANGUAGE: &str = "Language";
 /// providers; installing explicitly settles both whatever features the build
 /// unifies. Later calls, or a provider installed first by a dependency, leave
 /// the default as it is.
+#[allow(
+    deprecated,
+    reason = "ring has no post-quantum key exchange; the updater links it, so it stays the one provider"
+)]
 pub fn install_tls_provider() {
     let _ = rustls::crypto::ring::default_provider().install_default();
 }

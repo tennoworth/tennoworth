@@ -1,44 +1,14 @@
 # cargo-audit policy for the Rust workspace.
 #
-# Exceptions below cover upstream maintenance notices and the pinned glib
-# unsoundness advisory in the Linux desktop dependency stack.
-# Tauri is pinned to GTK3/WebKitGTK-4.1 bindings until upstream moves to
-# GTK4/webkitgtk-6; every Tauri v2 Linux app carries this exact set.
-# Revisit on each Tauri minor bump - remove entries that stop firing.
-#
 # A NEW advisory (anything not listed here) still fails CI, including any
-# real vulnerability in these same crates.
+# real vulnerability in these same crates. Remove entries that stop firing.
 
 [advisories]
 ignore = [
-    # chrono unmaintained. The workspace uses jiff; chrono stays in Cargo.lock
-    # only as an optional serde_with dependency (via tauri-utils) that no
-    # build enables. The audit workflow's "chrono stays out of the build" step
-    # fails if anything compiles it again, or once the lock no longer lists it.
-    "RUSTSEC-2026-0543", # chrono
-    # D-Bus types moved into zbus 6. Tauri plugins still require zbus 5,
-    # and the keyring Secret Service backend requires zbus 4. Revisit when
-    # those upstream consumers migrate; no standalone patched versions exist.
+    # D-Bus types moved into zbus 6. The Tauri plugins and the keyring's
+    # Secret Service backend still require zbus 5; no standalone patched
+    # versions exist. Revisit when those consumers migrate.
     "RUSTSEC-2026-0370", # zvariant
     "RUSTSEC-2026-0371", # zbus_names
     "RUSTSEC-2026-0372", # zvariant_derive
-    # gtk-rs GTK3 bindings - "no longer maintained" (2024-08 batch)
-    "RUSTSEC-2024-0411", # gdkwayland-sys
-    "RUSTSEC-2024-0412", # gdk
-    "RUSTSEC-2024-0413", # atk
-    "RUSTSEC-2024-0414", # gdkx11-sys
-    "RUSTSEC-2024-0415", # gtk
-    "RUSTSEC-2024-0416", # atk-sys
-    "RUSTSEC-2024-0417", # gdkx11
-    "RUSTSEC-2024-0418", # gdk-sys
-    "RUSTSEC-2024-0419", # gtk3-macros
-    "RUSTSEC-2024-0420", # gtk-sys
-    # transitive via the same stack
-    "RUSTSEC-2024-0370", # proc-macro-error unmaintained (via gtk3-macros)
-    "RUSTSEC-2024-0429", # glib VariantStrIter unsoundness (glib 0.18, tauri-pinned)
-    "RUSTSEC-2025-0075", # unic-char-range unmaintained (via tauri)
-    "RUSTSEC-2025-0080", # unic-common unmaintained (via tauri)
-    "RUSTSEC-2025-0081", # unic-char-property unmaintained (via tauri)
-    "RUSTSEC-2025-0098", # unic-ucd-version unmaintained (via tauri)
-    "RUSTSEC-2025-0100", # unic-ucd-ident unmaintained (via tauri)
 ]
