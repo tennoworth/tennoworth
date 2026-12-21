@@ -82,7 +82,7 @@ jobs:
       # the action would install whatever 2.x CLI npm serves that day, so it
       # runs the pinned TAURI_CLI instead. Local builds still use
       # `cargo tauri`; both drive the same tauri.conf.json.
-      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
+      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         id: tauri
         env:
           # The action reads this even on the build-only path. Under this job's
@@ -346,7 +346,7 @@ jobs:
       #
       # The AppImage bundles its own WebKitGTK runtime, which is why it needs
       # the libwayland surgery below.
-      - uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
+      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ github.token }}
           LDAI_RUNTIME_FILE: ${{ runner.temp }}/appimage-runtime
