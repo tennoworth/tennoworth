@@ -60,8 +60,9 @@ merge group's base and head; when every modified file is comment-only it stands
 every filter down,
 leaving the always-on instruction and attribution checks and the required
 gates. The detector is fail-closed: added, deleted, renamed or mode-changed
-files, binaries, unsupported file types, and changes inside raw strings or
-heredocs (which are data) keep the normal filters. It is syntactic: tests that
+files, binaries, unsupported file types, changes inside raw strings or
+heredocs (which are data), and changes to tool directives, `SAFETY:` notes or
+licence notices keep the normal filters. It is syntactic: tests that
 compare source comments with generated files, such as the TypeScript contract
 bindings, are skipped, so a doc-comment change that feeds one still needs the
 normal run or an updated generated file. A job installs

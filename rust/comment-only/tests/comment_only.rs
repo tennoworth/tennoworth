@@ -353,6 +353,59 @@ EOF\n";
 }
 
 #[test]
+fn directive_comments_are_code() {
+    let cases = [
+        ("a.test.ts", "// @ts-nocheck"),
+        ("a.ts", "// @ts-expect-error"),
+        ("a.ts", "/// <reference types=\"vite/client\" />"),
+        ("a.ts", "// @vitest-environment jsdom"),
+        ("a.ts", "// eslint-disable-next-line no-console"),
+        ("a.ts", "/*! notice */"),
+        ("a.ts", "/* @license MIT */"),
+        (
+            "a.svelte",
+            "<!-- svelte-ignore a11y_no_static_element_interactions -->",
+        ),
+        ("a.css", "/* stylelint-disable */"),
+        ("a.rs", "// SAFETY: the handle outlives the call"),
+        ("a.sh", "# shellcheck disable=SC2086"),
+    ];
+    for (path, directive) in cases {
+        let with = format!("{directive}\n\n");
+        assert!(!check(path, &with, "\n\n"), "removed: {directive}");
+        assert!(!check(path, "\n\n", &with), "added: {directive}");
+        assert!(check(path, &with, &with), "unchanged: {directive}");
+    }
+}
+
+#[test]
+fn directives_keep_their_place_while_prose_beside_them_moves() {
+    let base = "// prose\n// @ts-expect-error\na();\nb();\n";
+    assert!(check(
+        "a.ts",
+        base,
+        "// other\n// longer prose\n// @ts-expect-error\na();\nb();\n"
+    ));
+    assert!(!check(
+        "a.ts",
+        base,
+        "// prose\na();\n// @ts-expect-error\nb();\n"
+    ));
+}
+
+#[test]
+fn every_line_of_a_licence_notice_is_code() {
+    for base in [
+        "/*!\n * Copyright A\n */\nf();\n",
+        "/*\n * Copyright A\n * @license MIT\n */\nf();\n",
+    ] {
+        assert!(!check("a.ts", base, &base.replace("Copyright A", "A")));
+    }
+    let prose = "/*\n * Prose A\n */\nf();\n";
+    assert!(check("a.ts", prose, &prose.replace("Prose A", "B")));
+}
+
+#[test]
 fn unsupported_and_line_endings_fail_closed() {
     assert!(!check("docs/ci.md", "# a\n", "# b\n"));
     assert!(!check("frontend/public/market.json", "{}\n", "{}\n"));

@@ -41,9 +41,15 @@ impl Mask {
         }
     }
 
-    fn normalized(&self) -> Vec<String> {
+    fn normalized(&self, source: &str) -> Vec<String> {
+        let directives = directive_lines(source);
+        let source: Vec<&str> = source.split('\n').collect();
         let mut out = Vec::new();
         for (index, raw) in self.code.split('\n').enumerate() {
+            if directives.contains(&index) {
+                let text = source.get(index).copied().unwrap_or_default();
+                out.push(format!("D:{}", text.trim()));
+            }
             let protected = self.protected_lines.contains(&index);
             let mut line = raw.to_string();
             // A removed comment can leave the whitespace before it on a line
@@ -61,8 +67,57 @@ impl Mask {
     }
 }
 
-fn same_lines(a: &[String], b: &[String]) -> bool {
-    a == b
+const DIRECTIVES: &[&str] = &[
+    "@ts-",
+    "<reference",
+    "<amd-",
+    "@jsx",
+    "@vite-ignore",
+    "@vitest-environment",
+    "__pure__",
+    "__no_side_effects__",
+    "sourcemappingurl",
+    "svelte-ignore",
+    "eslint-",
+    "biome-ignore",
+    "prettier-ignore",
+    "stylelint-",
+    "@public",
+    "@internal",
+    "@lintignore",
+    "/*!",
+    "@license",
+    "@preserve",
+    "safety:",
+    "shellcheck",
+];
+
+fn directive_lines(source: &str) -> BTreeSet<usize> {
+    let source = source.to_ascii_lowercase();
+    let is_directive = |text: &str| DIRECTIVES.iter().any(|d| text.contains(d));
+    let mut lines: BTreeSet<usize> = source
+        .split('\n')
+        .enumerate()
+        .filter(|(_, line)| is_directive(line))
+        .map(|(index, _)| index)
+        .collect();
+    for (open, close) in [("/*", "*/"), ("<!--", "-->")] {
+        let mut line = 0;
+        let mut rest = source.as_str();
+        while let Some((before, from_open)) = rest.split_once(open) {
+            line += before.matches('\n').count();
+            let Some((body, after)) = from_open.split_once(close) else {
+                break;
+            };
+            let end = line + body.matches('\n').count();
+            if is_directive(body) || (open == "/*" && body.starts_with('!')) {
+                lines.extend(line..=end);
+            }
+            line = end;
+            rest = after;
+        }
+    }
+    lines
 }
 
 fn at(chars: &[char], i: usize) -> Option<char> {
@@ -1585,7 +1640,7 @@ pub fn is_comment_only_file(path: &str, before: &str, after: &str) -> bool {
             scan_gitignore(before, &mut old_mask) && scan_gitignore(after, &mut new_mask)
         }
     };
-    ok && same_lines(&old_mask.normalized(), &new_mask.normalized())
+    ok && old_mask.normalized(before) == new_mask.normalized(after)
 }
 
 pub struct Classification {
