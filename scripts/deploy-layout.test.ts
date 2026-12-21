@@ -708,6 +708,7 @@ describe.skipIf(process.platform === 'win32')('host-direct scrape deploy failure
     expect(calls).not.toMatch(/wfm-scrape|archive-receipt|observations-check|tennoworth-job-(scrape|host-check|readiness)\.path/);
     expect(calls).toContain('enable --now tennoworth-host-check.timer');
     expect(calls).toContain('enable --now tennoworth-art.timer');
+    expect(calls).toContain('enable --now tennoworth-open-reports.timer');
     expect(calls).toContain('enable --now tennoworth-job@scrape.path tennoworth-job@host-check.path');
     expect(calls).toContain('start tennoworth-host-check.service');
     // The dashboard's template serves both jobs; nothing is copied per job.

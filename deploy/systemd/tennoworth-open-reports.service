@@ -10,8 +10,9 @@ Type=oneshot
 User=wfm
 Group=wfm
 WorkingDirectory=/srv/wfm/data/public
-# One unauthenticated GitHub request a run; it fails only once the last list
-# is six hours old, so a short GitHub outage raises no alert.
+# A few unauthenticated GitHub requests a run (the label, then the issue
+# pages); it fails only once the last list is six hours old, so a short
+# GitHub outage raises no alert.
 ExecStart=/srv/wfm/bin/tennoworth-pipeline open-reports --publish-dir /srv/wfm/data/public
 TimeoutStartSec=300
 Nice=10

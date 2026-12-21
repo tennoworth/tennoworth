@@ -365,9 +365,9 @@ which caches it like the picture index.
 Every 15 minutes `tennoworth-pipeline open-reports` writes
 `/srv/wfm/data/public/open-reports.json`: the open GitHub issues labelled
 `wrong-number`, by the item slug the Price looks wrong form carries
-(`{generated, items: {slug: [{number, title}]}}`, newest first, five at most).
-The desktop reads it through `open_reports` and the site same-origin, for
-"Already reported?"; neither asks GitHub.
+(`{generated, items: {slug: [{number, opened}]}}`, newest first, five at most;
+never titles, which anyone can write). The report flows read it for "Already
+reported?"; no client asks GitHub.
 Freshness is attached to the evidence actually fetched. Unavailable, malformed,
 unchanged, and authoritative-empty inputs are distinct outcomes.
 

@@ -255,10 +255,6 @@ fn run_art_cmd(args: &[String], dirs: Option<&Dirs>) -> Result<(), String> {
     Ok(())
 }
 
-/// A list this old means GitHub has not been read for hours: worth an alert.
-/// A shorter outage keeps the last list, which still points at the right reports.
-const OPEN_REPORTS_STALE: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
-
 fn run_open_reports_cmd(args: &[String]) -> std::process::ExitCode {
     use wfm_scrape::open_reports;
     let Some(publish) = extract_flag(args, "--publish-dir").map(PathBuf::from) else {
@@ -272,7 +268,7 @@ fn run_open_reports_cmd(args: &[String]) -> std::process::ExitCode {
         .and_then(|fetch| open_reports::refresh(&fetch, &publish, &now));
     match result {
         Ok(count) => {
-            eprintln!("open-reports: {count} open price reports");
+            eprintln!("open-reports: {count} open wrong-number issues");
             std::process::ExitCode::SUCCESS
         }
         Err(error) => {
@@ -281,10 +277,10 @@ fn run_open_reports_cmd(args: &[String]) -> std::process::ExitCode {
                 .ok()
                 .and_then(|t| t.elapsed().ok());
             eprintln!("open-reports: {error}; keeping the last list");
-            if age.is_some_and(|age| age < OPEN_REPORTS_STALE) {
-                std::process::ExitCode::SUCCESS
-            } else {
+            if open_reports::alert_on_failure(age) {
                 std::process::ExitCode::FAILURE
+            } else {
+                std::process::ExitCode::SUCCESS
             }
         }
     }

@@ -10,6 +10,9 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 pub const FILE: &str = "open-reports.json";
+/// The label the Price looks wrong form puts on every report. Missing, the
+/// issues query answers an empty list, which would read as no open reports.
+const LABEL_URL: &str = "https://api.github.com/repos/tennoworth/tennoworth/labels/wrong-number";
 const ISSUES_URL: &str =
     "https://api.github.com/repos/tennoworth/tennoworth/issues?labels=wrong-number&state=open&per_page=100";
 /// Ten pages is a thousand open price reports: past that the list is not
@@ -17,12 +20,16 @@ const ISSUES_URL: &str =
 const MAX_PAGES: usize = 10;
 /// The app shows at most five per item; the newest are the ones to add to.
 const MAX_PER_ITEM: usize = 5;
-const MAX_TITLE_CHARS: usize = 200;
+/// A list this old means GitHub has not been read for hours: worth an alert.
+/// A shorter outage keeps the last list, which still points at the right reports.
+pub const STALE: Duration = Duration::from_secs(6 * 3600);
 
+/// An open report by number and the day it was opened. Never its title:
+/// anyone can open one, and the apps name the item themselves.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct OpenIssue {
     pub number: u32,
-    pub title: String,
+    pub opened: String,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -34,10 +41,10 @@ pub struct OpenReports {
 #[derive(Deserialize)]
 struct GithubIssue {
     number: u32,
-    title: String,
+    #[serde(default)]
+    created_at: String,
     #[serde(default)]
     body: Option<String>,
-    /// Set on pull requests, which the issues endpoint also lists.
     #[serde(default)]
     pull_request: Option<serde_json::Value>,
 }
@@ -58,7 +65,6 @@ pub fn item_slug(body: &str) -> Option<String> {
     valid.then(|| slug.to_string())
 }
 
-/// Group a page set of issues by item, newest first.
 pub fn group(pages: &[serde_json::Value], generated: &str) -> Result<OpenReports, String> {
     let mut items: BTreeMap<String, Vec<OpenIssue>> = BTreeMap::new();
     for page in pages {
@@ -68,13 +74,22 @@ pub fn group(pages: &[serde_json::Value], generated: &str) -> Result<OpenReports
             let Some(slug) = issue.body.as_deref().and_then(item_slug) else {
                 continue;
             };
-            let title: String = issue.title.trim().chars().take(MAX_TITLE_CHARS).collect();
-            if title.is_empty() {
-                continue;
-            }
+            let opened: String = issue.created_at.chars().take(10).collect();
+            let opened = if opened.len() == 10
+                && opened.chars().enumerate().all(|(i, c)| {
+                    if i == 4 || i == 7 {
+                        c == '-'
+                    } else {
+                        c.is_ascii_digit()
+                    }
+                }) {
+                opened
+            } else {
+                String::new()
+            };
             items.entry(slug).or_default().push(OpenIssue {
                 number: issue.number,
-                title,
+                opened,
             });
         }
     }
@@ -89,7 +104,6 @@ pub fn group(pages: &[serde_json::Value], generated: &str) -> Result<OpenReports
     })
 }
 
-/// The next page from GitHub's `Link` header, if any.
 fn next_page(link: Option<&str>) -> Option<String> {
     link?.split(',').find_map(|part| {
         let (url, rel) = part.split_once(';')?;
@@ -154,6 +168,7 @@ impl Fetch for LiveFetch {
 /// be read the last file stays: an older list still points players at the
 /// right reports.
 pub fn refresh(fetch: &dyn Fetch, publish: &Path, generated: &str) -> Result<usize, String> {
+    fetch.page(LABEL_URL)?;
     let mut pages = Vec::new();
     let mut url = Some(ISSUES_URL.to_string());
     while let Some(next) = url.take() {
@@ -171,14 +186,20 @@ pub fn refresh(fetch: &dyn Fetch, publish: &Path, generated: &str) -> Result<usi
     Ok(reports.items.values().map(Vec::len).sum())
 }
 
+/// Whether a failed refresh should alert: only once the last good list is
+/// stale, or when there has never been one.
+pub fn alert_on_failure(last_list_age: Option<Duration>) -> bool {
+    last_list_age.is_none_or(|age| age >= STALE)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
     use std::cell::RefCell;
 
-    fn issue(number: u32, title: &str, body: &str) -> serde_json::Value {
-        json!({"number": number, "title": title, "body": body})
+    fn issue(number: u32, created: &str, body: &str) -> serde_json::Value {
+        json!({"number": number, "title": "anything anyone wrote", "created_at": created, "body": body})
     }
 
     #[test]
@@ -201,23 +222,42 @@ mod tests {
     }
 
     #[test]
-    fn reports_group_by_item_newest_first_without_pull_requests() {
+    fn the_form_still_writes_what_the_job_reads() {
+        let form = include_str!("../../../.github/ISSUE_TEMPLATE/wrong-number.yml");
+        assert!(
+            form.contains("labels: [wrong-number]"),
+            "the label the job lists"
+        );
+        assert!(
+            LABEL_URL.ends_with("/labels/wrong-number")
+                && ISSUES_URL.contains("labels=wrong-number")
+        );
+        assert!(
+            form.contains("    id: item\n    attributes:\n      label: Item\n"),
+            "GitHub writes the label as the ### Item heading"
+        );
+    }
+
+    #[test]
+    fn reports_group_by_item_newest_first_by_number_and_day_only() {
         let mut many = (1..=8)
             .map(|n| {
                 issue(
                     n,
-                    "Price looks wrong: Lith C10",
+                    "2026-12-0{n}T10:00:00Z",
                     "### Item\n\nLith C10 Relic (lith_c10_relic)",
                 )
             })
             .collect::<Vec<_>>();
-        many.push(
-            json!({"number": 99, "title": "a PR", "body": "### Item\n\nX (x)", "pull_request": {}}),
-        );
-        many.push(issue(50, "no item", "### What happened\n\nbroke"));
+        many.push(json!({"number": 99, "created_at": "2026-12-01", "body": "### Item\n\nX (x)", "pull_request": {}}));
+        many.push(issue(
+            50,
+            "2026-12-01T00:00:00Z",
+            "### What happened\n\nbroke",
+        ));
         many.push(issue(
             51,
-            &"t".repeat(500),
+            "not a date",
             "### Item\n\nCaustic Scope (caustic_scope)",
         ));
         let reports = group(&[json!(many)], "2026-12-21T00:00:00Z").unwrap();
@@ -231,9 +271,22 @@ mod tests {
             .collect();
         assert_eq!(lith, [8, 7, 6, 5, 4]);
         assert_eq!(
-            reports.items["caustic_scope"][0].title.chars().count(),
-            MAX_TITLE_CHARS
+            reports.items["caustic_scope"],
+            [OpenIssue {
+                number: 51,
+                opened: String::new()
+            }]
         );
+        assert!(!serde_json::to_string(&reports)
+            .unwrap()
+            .contains("anyone wrote"));
+    }
+
+    #[test]
+    fn a_failed_refresh_alerts_only_once_the_list_is_stale() {
+        assert!(!alert_on_failure(Some(Duration::from_secs(3600))));
+        assert!(alert_on_failure(Some(STALE)));
+        assert!(alert_on_failure(None));
     }
 
     struct Pages(RefCell<Vec<Result<Page, String>>>, RefCell<Vec<String>>);
@@ -250,14 +303,16 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let next = "<https://api.github.com/repositories/1/issues?page=2>; rel=\"next\", <https://x/last>; rel=\"last\"";
+        let label = || Ok((json!({"name": "wrong-number"}), None));
         let pages = Pages(
             RefCell::new(vec![
+                label(),
                 Ok((
-                    json!([issue(3, "Price looks wrong: A", "### Item\n\nA (a)")]),
+                    json!([issue(3, "2026-12-20T10:00:00Z", "### Item\n\nA (a)")]),
                     Some(next.into()),
                 )),
                 Ok((
-                    json!([issue(2, "Price looks wrong: B", "### Item\n\nB (b)")]),
+                    json!([issue(2, "2026-12-19T10:00:00Z", "### Item\n\nB (b)")]),
                     None,
                 )),
             ]),
@@ -267,25 +322,29 @@ mod tests {
             refresh(&pages, dir.as_path(), "2026-12-21T00:00:00Z").unwrap(),
             2
         );
+        assert_eq!(pages.1.borrow()[0], LABEL_URL);
         assert_eq!(
-            pages.1.borrow()[1],
+            pages.1.borrow()[2],
             "https://api.github.com/repositories/1/issues?page=2"
         );
         let written = std::fs::read_to_string(dir.as_path().join(FILE)).unwrap();
         assert_eq!(
             written,
-            r#"{"generated":"2026-12-21T00:00:00Z","items":{"a":[{"number":3,"title":"Price looks wrong: A"}],"b":[{"number":2,"title":"Price looks wrong: B"}]}}"#
+            r#"{"generated":"2026-12-21T00:00:00Z","items":{"a":[{"number":3,"opened":"2026-12-20"}],"b":[{"number":2,"opened":"2026-12-19"}]}}"#
         );
 
-        let down = Pages(
-            RefCell::new(vec![Err("HTTP 403".into())]),
-            RefCell::new(vec![]),
-        );
-        assert!(refresh(&down, dir.as_path(), "2026-12-21T01:00:00Z").is_err());
-        assert_eq!(
-            std::fs::read_to_string(dir.as_path().join(FILE)).unwrap(),
-            written
-        );
+        // A missing label, or GitHub refusing, keeps the last list.
+        for failure in ["HTTP 404 (no such label)", "HTTP 403"] {
+            let down = Pages(
+                RefCell::new(vec![Err(failure.into())]),
+                RefCell::new(vec![]),
+            );
+            assert!(refresh(&down, dir.as_path(), "2026-12-21T01:00:00Z").is_err());
+            assert_eq!(
+                std::fs::read_to_string(dir.as_path().join(FILE)).unwrap(),
+                written
+            );
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

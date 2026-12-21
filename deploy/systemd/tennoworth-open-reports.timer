@@ -3,7 +3,8 @@ Description=Refresh the open price reports list every 15 minutes
 
 [Timer]
 OnCalendar=*:0/15
-# Four requests an hour stays far inside GitHub's unauthenticated limit of 60.
+# Four runs an hour, two requests each while reports fit one page, stay far
+# inside GitHub's unauthenticated limit of 60 an hour.
 RandomizedDelaySec=2m
 Persistent=true
 

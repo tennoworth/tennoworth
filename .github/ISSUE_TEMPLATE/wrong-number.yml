@@ -1,0 +1,47 @@
+name: Price looks wrong
+description: A price, average or other market figure in TennoWorth that does not match the market.
+title: "Price looks wrong: "
+labels: [wrong-number]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports are public. The app blacks out your inventory in the picture it copies; check the picture before you paste it.
+        Paste the picture the app copied into "What the app showed" (Ctrl+V), or attach a screenshot there.
+  # The app prefills every field below from the link. Keep these ids stable:
+  # installed apps link to them, and the site lists open reports by the slug
+  # in the item field.
+  - type: input
+    id: item
+    attributes:
+      label: Item
+      description: The item's name and its warframe.market id, like "Caustic Scope (caustic_scope)". Prefilled when you report from the app.
+      placeholder: Caustic Scope (caustic_scope)
+    validations:
+      required: true
+  - type: textarea
+    id: shown
+    attributes:
+      label: What the app showed
+      description: The figures on screen when you reported. Prefilled by the app.
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      description: What you see it selling for, and where (trade chat, warframe.market).
+  - type: input
+    id: surface
+    attributes:
+      label: Where did you see it?
+      description: The desktop app or the tennoworth.app website. Prefilled when you report from the app or site.
+      placeholder: Desktop app or Website
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Prefilled when you report from the app.
+  - type: input
+    id: operating-system
+    attributes:
+      label: Operating system
+      description: Prefilled when you report from the app.
