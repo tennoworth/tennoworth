@@ -234,7 +234,7 @@ export function cropRect(marks: Rect[], viewport: { w: number; h: number }, pad 
 
 export interface FactGroup { title: string; facts: Fact[] }
 
-const cellText = (s: string) => s.replace(/\|/g, '\\|').replace(/[\r\n]+/g, ' ');
+const cellText = (s: string) => s.replace(/[\\|]/g, '\\$&').replace(/[\r\n]+/g, ' ');
 
 /** The facts as GitHub markdown: one table per mark, private values left
  *  out. A mark with nothing to tabulate (a button, a panel) keeps its title,

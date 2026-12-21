@@ -232,6 +232,7 @@ describe('the GitHub issue', () => {
 
   it('keeps a table cell from breaking the markdown table', () => {
     expect(factsMarkdown([{ title: 'Row', facts: [{ key: 'Advice', value: 'Wait | dip\nnear low' }] }])).toContain('| Advice | Wait \\| dip near low |');
+    expect(factsMarkdown([{ title: 'Row', facts: [{ key: 'Note', value: 'a\\|b' }] }]), 'a backslash survives beside a pipe').toContain('| Note | a\\\\\\|b |');
   });
 
   it('writes the saved file without private facts, with the link to post it', () => {
