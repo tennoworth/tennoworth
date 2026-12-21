@@ -112,10 +112,10 @@
     unticked = next;
   }
   let typed = $derived(row && !row.name && typedItem.trim() ? find?.(typedItem.trim()) ?? null : null);
+  let facts = $derived(row ? (row.facts.length ? row.facts : typed?.facts ?? []) : []);
   let fields = $derived.by((): IssueFields | null => {
     if (!row) return null;
     const item = row.item ?? typed?.item;
-    const facts = row.facts.length ? row.facts : typed?.facts ?? [];
     const name = row.name || typed?.item.name || typedItem.trim();
     const sent = facts.filter((f, i) => !f.private && !unticked.has(factId(f, i)));
     return {
@@ -164,10 +164,10 @@
           <input class="ui-input" type="text" bind:value={typedItem} placeholder={t('report.site.itemPlaceholder')} />
         </label>
       {/if}
-      {#if row.facts.length}
+      {#if facts.length}
         <fieldset class="facts">
           <legend class="caption">{t('report.facts')}</legend>
-          {#each row.facts as fact, i (i)}
+          {#each facts as fact, i (i)}
             <label class="fact">
               <input type="checkbox" disabled={fact.private} checked={!fact.private && !unticked.has(factId(fact, i))} onchange={(e) => toggle(factId(fact, i), e.currentTarget.checked)} />
               <span class="k">{fact.key}</span><span class="v">{fact.private ? t('report.hidden') : fact.value}</span>

@@ -1,7 +1,7 @@
 <script lang="ts">
 import Introduction from '../pages/Introduction.svelte';
 import Links from '../pages/Links.svelte';
-import { ago, marketFreshness as marketFreshnessBucket } from '../../ui/format';
+import { ago, marketFreshness as marketFreshnessBucket, plat } from '../../ui/format';
 import SiteHeader from './SiteHeader.svelte';
 import SiteFooter from './SiteFooter.svelte';
 import { onMount, tick } from 'svelte';
@@ -24,16 +24,16 @@ import type { SettingsStore } from '../../contracts/state-store';
 let { theme, store }: { theme: ThemeController; store?: SettingsStore } = $props();
 const transport = new HostedTransport();
 let reportSheet = $state<SiteReportSheet>();
-function findReported(name: string) {
-  const slug = market?.catalog?.[name.toLowerCase()];
+function findReported(typed: string) {
+  const slug = market?.catalog?.[typed.replace(/\s+/g, ' ').trim().toLowerCase()];
   const entry = slug ? market?.items[slug] : undefined;
   if (!slug || !entry) return null;
+  const shown = document.querySelector<HTMLElement>(`[data-report-item="${CSS.escape(slug)}"]`)?.dataset.reportName;
   return {
-    item: { slug, name },
+    item: { slug, name: shown || typed.replace(/\s+/g, ' ').trim() },
     facts: [
-      { key: 'Avg', value: `${entry.avg}p` },
-      { key: 'Low ask', value: entry.low_sell ? `${entry.low_sell}p` : '-' },
-      { key: 'Vol 48h', value: String(entry.vol) },
+      { key: 'Avg', value: `${plat(entry.avg)}p` },
+      { key: 'Vol 48h', value: entry.vol.toLocaleString('en') },
     ],
   };
 }

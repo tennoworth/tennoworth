@@ -74,9 +74,11 @@ test('the footer opens the report for a typed item, for keyboard and screen-read
   const row = page.locator('main tbody tr[data-report-item]').first();
   const slug = (await row.getAttribute('data-report-item'))!;
   const name = (await row.getAttribute('data-report-name'))!;
-  await sheet.getByRole('textbox', { name: 'Item' }).fill(name.toLowerCase());
+  await sheet.getByRole('textbox', { name: 'Item' }).fill(`  ${name.toLowerCase().replace(' ', '  ')} `);
   const link = new URL((await sheet.getByRole('link', { name: 'Post on GitHub…' }).getAttribute('href'))!);
-  expect(link.searchParams.get('item')).toBe(`${name.toLowerCase()} (${slug})`);
+  expect(link.searchParams.get('item')).toBe(`${name} (${slug})`);
+  // What goes into the issue is what the sheet shows, and can be unticked.
+  await expect(sheet.getByRole('checkbox', { name: /^Avg/ })).toBeChecked();
   expect(link.searchParams.get('shown')).toContain('| Avg |');
   expect(link.searchParams.get('shown')).not.toContain('Row · ');
   await sheet.getByRole('textbox', { name: 'Item' }).fill('Not an item');
