@@ -827,6 +827,27 @@ describe('release signing isolation', () => {
     expect(run).toContain("-notmatch '^OCR_BOOT_PROBE_OK backend=windows-window'");
   });
 
+  test('the attestation covers the signed list, from a job with no secret and no source', () => {
+    const attest = jobs.attest as any;
+    expect(attest.needs).toBe('sign');
+    expect(attest.permissions).toEqual({ 'id-token': 'write', attestations: 'write' });
+    expect(attest.environment).toBeUndefined();
+    expect(JSON.stringify(attest)).not.toContain('secrets.');
+    expect(attest.steps.map((step: any) => String(step.uses ?? step.run).split('@')[0]))
+      .toEqual(['actions/download-artifact', 'sha256sum --strict -c SHA256SUMS', 'actions/attest']);
+    expect(attest.steps[0].with).toEqual({ name: 'signed-bundles', path: 'dist' });
+    expect(attest.steps[2].with).toEqual({ 'subject-checksums': 'dist/SHA256SUMS' });
+    for (const [name, job] of Object.entries<any>(jobs)) {
+      if (name !== 'attest') expect(job.permissions?.['id-token'], name).toBeUndefined();
+    }
+    const security = readFileSync(new URL('../SECURITY.md', import.meta.url), 'utf8');
+    // Without the ref, a file attested from any branch would verify.
+    expect(security).toContain(`gh attestation verify TennoWorth-x86_64.AppImage \\
+  --repo tennoworth/tennoworth \\
+  --signer-workflow tennoworth/tennoworth/.github/workflows/release-desktop.yml \\
+  --source-ref refs/heads/main`);
+  });
+
   test('only the sign job can read the checksum key, and every copy of its public half agrees', () => {
     const holds = (job: Job | undefined) => JSON.stringify(job ?? {}).includes('secrets.CHECKSUMS_SIGNING_KEY');
     expect(holds(jobs.sign)).toBe(true);
