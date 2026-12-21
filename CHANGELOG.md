@@ -54,6 +54,27 @@ After editing, run `bun scripts/release.ts app-notes`. Release checks and fronte
 builds reject a stale bundle. Historical releases through 0.7.1 keep their original
 format; the app explicitly identifies incomplete coverage for older upgrades.
 
+## 0.10.116 - 2026-12-21
+
+# 📣 TennoWorth Desktop 0.10.116
+
+TennoWorth Desktop 0.10.116 is ready.
+
+This release is for everyone who has seen a price that looks wrong, or a screen that misbehaves, and had no quick way to say so. Send feedback now freezes the window, lets you point at the exact cell, row or panel, and turns it into a GitHub issue with what the app knew about it. Other players' names are blacked out before anything leaves your computer, and you see the exact picture first.
+
+## Changelog (4)
+
+### Feedback
+
+- **Point at what looks wrong** Send feedback, in the sidebar and the More menu, freezes the window as a picture. Click a cell, a row or a panel to mark it, then review the picture, what the app knew and your note before anything is posted. <!-- app-note {"id":"point-and-report","kind":"improved"} -->
+- **Report a price from its row** Right-click any market row and choose This price looks wrong. The report names the item and carries the prices the row showed. <!-- app-note {"id":"report-price-from-row","kind":"improved"} -->
+- **See if it is already reported** Before you post, the review lists open reports about the same item, so you can add to one instead of opening another. <!-- app-note {"id":"already-reported","kind":"improved"} -->
+- **Post on GitHub, or keep it** Post on GitHub opens a prefilled issue and copies the picture for you to paste. Save the report keeps the picture and text under Documents/TennoWorth/reports, to share on Discord or anywhere else. Other players' names are blacked out in both. <!-- app-note {"id":"post-or-save-report","kind":"improved"} -->
+
+## Updating
+
+TennoWorth checks for updates automatically at launch and every 30 minutes while it is open. Downloads for Windows and Linux, including Steam Deck, are available in the assets below.
+
 ## 0.10.115 - 2026-12-18
 
 # 🧭 TennoWorth Desktop 0.10.115

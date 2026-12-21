@@ -1,5 +1,5 @@
 {
-  "version": "0.10.115",
+  "version": "0.10.116",
   "coverage_since": "0.7.1",
   "releases": [
     {
@@ -3124,6 +3124,56 @@
           "kind": "fixed",
           "title": "Loading is not empty",
           "body": "Views say they are loading instead of saying you have nothing, and every load or save error has Try again.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        }
+      ]
+    },
+    {
+      "version": "0.10.116",
+      "date": "2026-12-21",
+      "changes": [
+        {
+          "id": "point-and-report",
+          "kind": "improved",
+          "title": "Point at what looks wrong",
+          "body": "Send feedback, in the sidebar and the More menu, freezes the window as a picture. Click a cell, a row or a panel to mark it, then review the picture, what the app knew and your note before anything is posted.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "report-price-from-row",
+          "kind": "improved",
+          "title": "Report a price from its row",
+          "body": "Right-click any market row and choose This price looks wrong. The report names the item and carries the prices the row showed.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "already-reported",
+          "kind": "improved",
+          "title": "See if it is already reported",
+          "body": "Before you post, the review lists open reports about the same item, so you can add to one instead of opening another.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "post-or-save-report",
+          "kind": "improved",
+          "title": "Post on GitHub, or keep it",
+          "body": "Post on GitHub opens a prefilled issue and copies the picture for you to paste. Save the report keeps the picture and text under Documents/TennoWorth/reports, to share on Discord or anywhere else. Other players' names are blacked out in both.",
           "platforms": [
             "windows",
             "linux"
