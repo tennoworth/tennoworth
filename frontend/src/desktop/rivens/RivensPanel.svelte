@@ -298,7 +298,7 @@
   <h2>{t('riven.title')}</h2>
   <p class="lede">{t('riven.lede')}</p>
   <div class="vh-end">
-    <div class="ui-totals" role="group" aria-label={t('riven.summary')}>
+    <div class="ui-totals" role="group" aria-label={t('riven.summary')} data-report-private>
       <div class="cell"><span class="k">{t('riven.owned')}</span><span class="v">{rivens.length}</span></div>
       {#if rivens.length > 0}<div class="cell"><span class="k">{t('riven.sellableCount')}</span><span class="v">{counts.sellable}</span></div>{/if}
       {#if rivenStatsAge}<div class="cell"><span class="k">{t('riven.bandData')}</span><span class="v">{rivenStatsAge}</span></div>{/if}
@@ -308,7 +308,7 @@
 <section class="wrap tw rivens" data-testid="rivens-view">
   <div class="rail">
     <h3>{t('riven.ownedTitle')}</h3>
-    <span class="exp">{t('riven.ownedCount', { count: rivens.length })}</span>
+    <span class="exp" data-report-private>{t('riven.ownedCount', { count: rivens.length })}</span>
   </div>
 
   {#if byWeapon.length === 0}
@@ -539,7 +539,7 @@
                               {t(a.is_direct_sell ? 'riven.buyout' : 'riven.auctionBuyout')}
                               {#if a.top_bid != null} · {t('riven.topBid', { price: a.top_bid })}{/if}
                             </span>
-                            <span class="comp-owner" title={t('riven.wfmStatus')}>{a.owner ?? t('riven.unknown')}{#if a.owner_status}{` · ${a.owner_status}`}{/if}</span>
+                            <span class="comp-owner" title={t('riven.wfmStatus')} data-report-private>{a.owner ?? t('riven.unknown')}{#if a.owner_status}{` · ${a.owner_status}`}{/if}</span>
                             {#if pct != null}
                               <span class="similarity" title={t('riven.matchHelp')}>{t('riven.match', { pct })}</span>
                             {/if}

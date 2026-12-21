@@ -66,7 +66,7 @@ import { setAdvice } from './advice';
                compare down a column; the verb is a plain "Do" column, not a button. -->
           <div data-shell class="scroll" use:fitTable>
           <table data-shell class="tw set-table">
-            <thead data-shell><tr data-shell><th data-shell class="l set-name">{t('sets.col.set')}</th><th data-shell class="l verb">{t('sets.col.do')}</th><th data-shell>{t('sets.col.value')}</th><th data-shell>{t('sets.col.volume')}</th><th data-shell class="l reco-detail">{t('sets.col.detail')}</th></tr></thead>
+            <thead data-shell><tr data-shell><th data-shell class="l set-name">{t('sets.col.set')}</th><th data-shell class="l verb">{t('sets.col.do')}</th><th data-shell data-report-private>{t('sets.col.value')}</th><th data-shell>{t('sets.col.volume')}</th><th data-shell class="l reco-detail" data-report-private>{t('sets.col.detail')}</th></tr></thead>
             <tbody data-shell>
           {#each setRecos as r, i (r.set_slug)}
             {@const av = setAdvice(adviceMap.get(r.set_slug), inventory.market?.items?.[r.set_slug])}
@@ -76,7 +76,7 @@ import { setAdvice } from './advice';
                 <span data-shell class="rank">{i + 1}</span>
                 <ItemArt slug={r.set_slug} name={r.set_name} />
                 <a data-shell href={wfmItemUrl(r.set_slug)} target="_blank" rel="noopener noreferrer">{r.set_name}</a>
-                <span data-shell class="kind kind-{r.kind}">
+                <span data-shell class="kind kind-{r.kind}" data-report-private>
                   {#if r.kind === 'near-complete'}
                     <span data-shell data-report-private>{t('sets.ownParts', { owned: r.parts.reduce((n, p) => n + Math.min(p.count, p.required), 0), required: r.parts.reduce((n, p) => n + p.required, 0) })}</span>
                   {:else if r.kind === 'complete-with-extras'}

@@ -248,7 +248,7 @@ import type { TradeReading } from '../../contracts/generated/web';
   const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${plat(Math.abs(n))}p`;
 </script>
 
-<section class="ui-stack ledger" data-testid="ledger">
+<section class="ui-stack ledger" data-testid="ledger" data-report-private>
   <!-- Totals sit in the header strip like every other view's; the sold and
        bought counts behind them are on the history rail. -->
   <header class="view-header">

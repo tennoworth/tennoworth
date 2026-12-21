@@ -57,7 +57,7 @@
 <section class="ui-panel ui-stack buyer-alternatives" aria-label={t('buyers.panel')}
   onkeydown={(event) => { if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); onclose(); } }}>
   <div class="ui-toolbar">
-    <h3 tabindex="-1">{t('buyers.title', { item: name, quantity })}</h3>
+    <h3 tabindex="-1" data-report-private>{t('buyers.title', { item: name, quantity })}</h3>
     <button class="btn" onclick={refresh} use:busy={loading}>{t(loading ? 'buyers.checking' : 'buyers.refresh')}</button>
     <button class="btn ghost" onclick={onclose}>{t('buyers.close')}</button>
   </div>
@@ -79,7 +79,7 @@
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard focus lets users scroll every buyer column.) -->
       <div class="wrap tw" role="region" aria-label={t('buyers.tableLabel')} tabindex="0">
         <table class="tw">
-          <thead><tr><th class="l">{t('buyers.col.buyer')}</th><th>{t('buyers.col.lot')}</th><th>{t('buyers.col.covered')}</th><th>{t('buyers.col.value')}</th><th class="l">{t('buyers.col.status')}</th></tr></thead>
+          <thead><tr><th class="l" data-report-private>{t('buyers.col.buyer')}</th><th>{t('buyers.col.lot')}</th><th>{t('buyers.col.covered')}</th><th>{t('buyers.col.value')}</th><th class="l">{t('buyers.col.status')}</th></tr></thead>
           <tbody>{#each comparison.rows as row (row.order.id)}
             <tr><td class="l"><a href={`https://warframe.market/profile/${encodeURIComponent(row.order.user_slug)}`} target="_blank" rel="noopener noreferrer">{row.order.name}</a></td>
               <td>{row.order.per_trade}</td><td>{row.quantity}</td><td>{row.value}p</td><td class="l">{row.order.status} · {row.order.platform}</td></tr>

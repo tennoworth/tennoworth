@@ -15552,6 +15552,12 @@ msgctxt "report.openDiscord"
 msgid "Open Discord"
 msgstr "Discord öffnen"
 
+#. Error when the file manager could not open the folder.
+#, fuzzy
+msgctxt "report.folderFailed"
+msgid "Couldn’t open the reports folder. The files are in Documents/TennoWorth/reports."
+msgstr "Der Berichte-Ordner konnte nicht geöffnet werden. Die Dateien liegen unter Documents/TennoWorth/reports."
+
 #. Error when saving failed.
 #, fuzzy
 msgctxt "report.saveFailed"

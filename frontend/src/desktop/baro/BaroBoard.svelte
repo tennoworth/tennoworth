@@ -124,7 +124,7 @@
   {#if basket.needed > 0}
     {@const scrapKnown = owned && !quantitiesUnavailable && !scrapLoading && !scrapError}
     {#if scrapKnown}
-      <div class="budget">
+      <div class="budget" data-report-private>
         <Meter
           label={t(unavailableItems ? 'baro.knownSpares' : 'baro.yourSpares')}
           value={scrapPotential}
@@ -186,7 +186,7 @@
   {/if}
 
   {#if scrapPlan && scrapPlan.picks.length}
-    <details class="scrap">
+    <details class="scrap" data-report-private>
       <summary>{t('baro.scrapFor', { ducats: count(basket.needed) })}</summary>
       <p class="sub">
         {t('baro.scrapHelp')}

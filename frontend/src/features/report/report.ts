@@ -59,7 +59,16 @@ function visibleRect(el: Element, viewport: { w: number; h: number }): Rect | nu
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
-const isPrivate = (el: Element | null | undefined) => !!el?.closest('[data-report-private]');
+const isMarked = (el: Element | null | undefined) => !!el?.closest('[data-report-private]');
+
+/** Whether a report must leave this element out: it, an ancestor, or its
+ *  table column's header is marked private. */
+export function isPrivate(el: Element | null | undefined): boolean {
+  if (!el) return false;
+  if (isMarked(el)) return true;
+  const cell = el.closest<HTMLTableCellElement>('td, th');
+  return !!cell && cell.closest('tbody') !== null && isMarked(headerOf(cell));
+}
 
 function headerOf(cell: HTMLTableCellElement): HTMLTableCellElement | null {
   const table = cell.closest('table');
@@ -90,7 +99,9 @@ function rowName(row: HTMLTableRowElement): string {
   const item = itemOf(row);
   if (item) return item.name;
   const first = row.cells[0];
-  return short(clean(first?.querySelector('.item-id, a, strong')?.textContent ?? first?.textContent));
+  if (!first || isPrivate(first) || isPrivate(headerOf(first))) return '';
+  const named = first.querySelector('.item-id, a, strong');
+  return short(named && !isPrivate(named) ? readText(named) : readText(first));
 }
 
 function readText(el: Element, header = false): string {
@@ -266,7 +277,7 @@ function linkWith(fields: IssueFields, groups: FactGroup[]): string {
     case 'wrong':
       params.set('template', 'wrong-number.yml');
       params.set('title', title);
-      params.set('item', fields.item ? `${fields.item.name} (${fields.item.slug})` : fields.subject);
+      params.set('item', fields.item ? `${fields.item.name} (${fields.item.slug})` : fields.subject || fields.note.trim().split('\n')[0].slice(0, 120) || 'Not marked');
       if (facts) params.set('shown', facts);
       if (note) params.set('expected', note);
       break;
@@ -295,6 +306,14 @@ function linkWith(fields: IssueFields, groups: FactGroup[]): string {
 export function issueLink(fields: IssueFields): { url: string; trimmed: boolean } {
   const full = linkWith(fields, fields.groups);
   if (full.length <= MAX_LINK) return { url: full, trimmed: false };
+  // The figures are the evidence: a long note gives up its tail before they go.
+  const noteBudget = MAX_LINK / 2;
+  if (encodeURIComponent(fields.note).length > noteBudget) {
+    let n = fields.note.length;
+    while (n > 0 && encodeURIComponent(fields.note.slice(0, n)).length > noteBudget) n = Math.floor(n * 0.9);
+    const shorter = issueLink({ ...fields, note: fields.note.slice(0, n) });
+    return { url: shorter.url, trimmed: true };
+  }
   // Marks are what the report is about, so the shared context goes first.
   let groups = fields.groups.map((g) => ({ ...g, facts: [...g.facts] }));
   for (;;) {
@@ -333,10 +352,12 @@ export function reportText(fields: IssueFields, link: string): string {
 
 
 /** Open reports about the marked items, each issue once. */
-export function alreadyReported(open: OpenReports | null, items: (ReportItem | undefined)[]): OpenIssue[] {
+export function alreadyReported(open: OpenReports | null, items: (ReportItem | undefined)[]): (OpenIssue & { item: ReportItem })[] {
   if (!open) return [];
   const seen = new Set<number>();
-  return items.flatMap((item) => (item ? open.items[item.slug] ?? [] : [])).filter((issue) => !seen.has(issue.number) && !!seen.add(issue.number));
+  return items
+    .flatMap((item) => (item ? (open.items[item.slug] ?? []).map((issue) => ({ ...issue, item })) : []))
+    .filter((issue) => !seen.has(issue.number) && !!seen.add(issue.number));
 }
 
 /** Local calendar date, for the saved file's name. */

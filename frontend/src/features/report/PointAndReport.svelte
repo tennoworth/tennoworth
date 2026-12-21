@@ -53,6 +53,7 @@
   let saveError = $state<string | null>(null);
   let noBrowserUrl = $state<string | null>(null);
   let trimmed = $state(false);
+  let folderFailed = $state(false);
   let lastPng = $state<string | null>(null);
 
   let pointDialog: HTMLDialogElement;
@@ -91,7 +92,7 @@
     marks = []; hover = null; under = []; depth = 0; drag = null;
     type = initialType; crop = 'marks'; blackout = true; extra = []; brushing = false; note = '';
     unticked = new Set(); open = null; done = null; copyStatus = null; saveError = null; noBrowserUrl = null;
-    trimmed = false; lastPng = null; pictureFailed = false;
+    trimmed = false; lastPng = null; pictureFailed = false; folderFailed = false;
   }
 
   async function takePicture() {
@@ -201,6 +202,7 @@
     reviewDialog.querySelector<HTMLElement>('.type-choice button')?.focus();
   }
   async function markAgain() {
+    unticked = new Set();
     reviewDialog.close();
     stage = 'pointing';
     await tick();
@@ -219,7 +221,7 @@
   }
   let sentGroups = $derived(groups.map((g) => ({ title: g.title, facts: g.facts.filter((f, i) => !f.private && !unticked.has(factId(g.id, i))) })));
   let reportItem = $derived(marks.find((m) => m.item)?.item);
-  let matches = $derived<OpenIssue[]>(type === 'wrong' ? alreadyReported(open, marks.map((m) => m.item)) : []);
+  let matches = $derived(type === 'wrong' ? alreadyReported(open, marks.map((m) => m.item)) : []);
 
   function fields(): IssueFields {
     const s = surface();
@@ -327,7 +329,7 @@
     }
   }
   async function showFiles() {
-    try { await svc.showSavedReports(); } catch (error) { saveError = String(error); }
+    try { await svc.showSavedReports(); } catch { folderFailed = true; }
   }
   async function openLink(url: string) {
     noBrowserUrl = null;
@@ -379,8 +381,8 @@
     }
   }
 
-  function openedLine(issue: OpenIssue): string {
-    const name = reportItem?.name ?? '';
+  function openedLine(issue: OpenIssue & { item: { name: string } }): string {
+    const name = issue.item.name;
     const date = issue.opened ? new Date(`${issue.opened}T12:00:00Z`).toLocaleDateString(formatLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '';
     return date ? t('report.openedOn', { name, date }) : t('report.openedAbout', { name });
   }
@@ -392,8 +394,10 @@
 
   /** Right-click on a table row: report that row. Returns whether the menu opened. */
   export function rowMenu(event: MouseEvent): boolean {
-    if (stage !== 'idle' || (getSelection()?.toString().trim() ?? '')) return false;
+    if (stage !== 'idle') return false;
     const row = (event.target as Element | null)?.closest<HTMLTableRowElement>('tbody tr');
+    const selection = getSelection();
+    if (row && selection?.toString().trim() && selection.containsNode(row, true)) return false;
     if (!row || !row.closest('table')?.tHead || row.closest('dialog')) return false;
     event.preventDefault();
     menu = { x: event.clientX, y: event.clientY, row, priced: !!row.closest('[data-report-item]') };
@@ -591,6 +595,7 @@
           {#if done.saved}<p class="fine">{t('report.savedAlso', { path: done.saved.picture ?? done.saved.text })}</p>{/if}
         {/if}
         {#if saveError}<p class="err" role="alert">{t('report.saveFailed', { error: saveError })}</p>{/if}
+        {#if folderFailed}<p class="err" role="alert">{t('report.folderFailed')}</p>{/if}
         {#if noBrowserUrl}
           <p class="err" role="alert">{t('report.noBrowser')}</p>
           <label>{t('report.link')}<textarea class="ui-input" readonly value={noBrowserUrl}></textarea></label>

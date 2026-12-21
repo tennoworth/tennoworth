@@ -15552,6 +15552,12 @@ msgctxt "report.openDiscord"
 msgid "Open Discord"
 msgstr "Discord 열기"
 
+#. Error when the file manager could not open the folder.
+#, fuzzy
+msgctxt "report.folderFailed"
+msgid "Couldn’t open the reports folder. The files are in Documents/TennoWorth/reports."
+msgstr "보고 폴더를 열지 못했습니다. 파일은 Documents/TennoWorth/reports에 있습니다."
+
 #. Error when saving failed.
 #, fuzzy
 msgctxt "report.saveFailed"

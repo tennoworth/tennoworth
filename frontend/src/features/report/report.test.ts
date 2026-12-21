@@ -80,6 +80,16 @@ describe('what the app knew about a row', () => {
     expect(pointableRoot(document, dialog)).toBe(document.body);
   });
 
+  it('names a row without reading private text into the issue title', () => {
+    document.body.innerHTML = `<table><thead><tr><th>Item</th><th>Ask</th></tr></thead><tbody><tr><td>Ash Prime Systems<small data-report-private>5 owned</small></td><td>9p</td></tr><tr><td data-report-private>SomePlayer123</td><td>8p</td></tr></tbody></table>`;
+    const rows = Array.from(document.querySelectorAll('tbody tr'));
+    rows.forEach((r, i) => { place(r, 0, 20 + i * 20, 300, 20); Array.from(r.children).forEach((c, j) => place(c, j * 150, 20 + i * 20, 150, 20)); });
+    document.querySelectorAll('th').forEach((th, j) => place(th, j * 150, 0, 150, 20));
+    const names = collectRegions(document.body, VIEWPORT).map((r) => `${r.name} ${r.facts.map((f) => f.value).join(' ')}`).join('|');
+    expect(names).toContain('Ash Prime Systems');
+    expect(names).not.toMatch(/owned|SomePlayer123/);
+  });
+
   it('blacks out a whole column when only its header is marked', () => {
     document.body.innerHTML = `<table><thead><tr><th>Item</th><th data-report-private>Qty</th></tr></thead><tbody><tr><td>A</td><td>7</td></tr></tbody></table>`;
     const [, qtyHead] = Array.from(document.querySelectorAll('th'));
@@ -178,7 +188,7 @@ describe('the GitHub issue', () => {
     const requiredIds = (form: string) => Array.from(form.matchAll(/\n    id:\s*([\w-]+)\n(?:(?:      |    (?!id:)).*\n)*?    validations:\n      required: true/g), (m) => m[1]);
     const forms_: Record<string, string> = { wrong: 'wrong-number', broke: 'bug-report', confusing: 'improvement', idea: 'improvement' };
     for (const type of ['wrong', 'broke', 'confusing', 'idea'] as const) {
-      const url = new URL(issueLink(fields({ type, note: '', item: undefined })).url);
+      const url = new URL(issueLink(fields({ type, note: '', item: undefined, subject: '' })).url);
       for (const id of requiredIds(forms[forms_[type]])) expect(url.searchParams.get(id), `${type}: ${id}`).toBeTruthy();
     }
     expect(requiredIds(forms['wrong-number'])).toEqual(['item']);
@@ -207,6 +217,7 @@ describe('the GitHub issue', () => {
     expect(trimmed).toBe(true);
     expect(url.length).toBeLessThanOrEqual(MAX_LINK);
     expect(new URL(url).searchParams.get('expected')?.startsWith('価格がおかしい')).toBe(true);
+    expect(new URL(url).searchParams.get('shown'), 'the figures outlast the note').toContain('| Low ask | 5p |');
   });
 
   it('leaves out what is scrolled out of its pane', () => {
@@ -236,7 +247,7 @@ describe('already reported', () => {
   it('lists each open issue about the marked items once', () => {
     const open = { generated: '', items: { caustic_scope: [{ number: 812, opened: '2026-12-19' }] } };
     const caustic = { slug: 'caustic_scope', name: 'Caustic Scope' };
-    expect(alreadyReported(open, [caustic, undefined, caustic])).toEqual([{ number: 812, opened: '2026-12-19' }]);
+    expect(alreadyReported(open, [caustic, undefined, caustic])).toEqual([{ number: 812, opened: '2026-12-19', item: caustic }]);
     expect(alreadyReported(null, [caustic])).toEqual([]);
   });
 });

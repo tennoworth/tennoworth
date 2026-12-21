@@ -73,6 +73,7 @@ export const REPORT = {
   'report.savedTo': m('Saved to', 'Label before the saved file paths.'),
   'report.savedHow': m('Post both on the TennoWorth Discord, or anywhere you like. Your inventory is already blacked out.', 'Text after saving the report.'),
   'report.openDiscord': m('Open Discord', 'Button: open the TennoWorth Discord.'),
+  'report.folderFailed': m('Couldn’t open the reports folder. The files are in Documents/TennoWorth/reports.', 'Error when the file manager could not open the folder.'),
   'report.saveFailed': m('Couldn’t save the report: {error}', 'Error when saving failed.'),
   'report.noBrowser': m('Couldn’t open your browser. Copy this link into your browser to continue.', 'Error when the browser could not be opened.'),
   'report.link': m('Issue link', 'Label of the link field shown when the browser could not be opened.'),

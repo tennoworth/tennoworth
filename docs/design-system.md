@@ -1006,10 +1006,11 @@ is wrong instead of describing it, and posts it as a public GitHub issue.
 - **Private by default.** Anything marked `data-report-private` is blacked
   out in the picture (a solid `--fg` fill) and its facts read "hidden
   (inventory)", unticked and disabled: Own, Δ, Raw value and Stack value
-  (`private` on the Sell column definitions), the Sell and Ledger totals, a
-  Top pick's trade count, the Ledger's trade partner and the price-watch
-  offer. A view that shows what the player owns or another player's name
-  marks it the same way; a private column header hides its whole column, and
+  (`private` on the Sell column definitions), owned counts, earnings and
+  totals on every view (the whole Ledger), and every other player's name
+  (trade partners, buyers, sellers, riven owners, the price-watch offer).
+  A view that shows any of these marks it the same way, and
+  `report-privacy.spec.ts` walks the sample views to check; a private column header hides its whole column, and
   private text inside a public cell is left out of the facts too. A row names
   its item with `data-report-item` (the slug) and `data-report-name`, which
   the issue and "Already reported?" use. "Already reported?" names each open
