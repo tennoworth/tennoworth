@@ -1988,9 +1988,10 @@ msgstr "プラス＝入手、マイナス＝売却"
 
 #. Column guide: Avg.
 #, fuzzy
+#| msgid "Volume-weighted average across closed trades in the last 48 h."
 msgctxt "table.help.avg_price"
-msgid "Volume-weighted average across closed trades in the last 48 h."
-msgstr "直近48時間に成立した取引の、取引量加重平均です。"
+msgid "Volume-weighted average across closed trades in the last 48 h. An item with no trade in that time shows its 90-day median instead."
+msgstr "直近48時間に成立した取引の、取引量加重平均です。その間に取引のないアイテムは、代わりに90日中央値を表示します。"
 
 #. Column guide: how to read Avg.
 #, fuzzy
@@ -2048,9 +2049,10 @@ msgstr "> 1 ＝ 購入者の方が多い"
 
 #. Column guide: Stack value.
 #, fuzzy
+#| msgid "Sellable copies × the 48 h average trade price. Optimistic - selling many copies usually clears below the average."
 msgctxt "table.help.potential_plat"
-msgid "Sellable copies × the 48 h average trade price. Optimistic - selling many copies usually clears below the average."
-msgstr "売却可能数 × 48時間の平均取引価格。楽観的な値です。多数を売ると通常は平均より安くなります。"
+msgid "Sellable copies × the Avg price (the 48 h average, or the 90-day median for an item with no trade in 48 h). Optimistic - selling many copies usually clears below the average."
+msgstr "売却可能数 × 48時間の平均取引価格（48時間に取引がないアイテムは90日中央値）。楽観的な値です。多数を売ると通常は平均より安くなります。"
 
 #. Column guide: how to read Stack value.
 #, fuzzy
@@ -3266,6 +3268,12 @@ msgctxt "review.priceOff"
 msgid "More than {pct}% off the 48h average ({avg}p) - double-check before sending"
 msgstr "48時間平均（{avg}p）と{pct}%以上の差があります。送信前に再確認してください"
 
+#. Tooltip on a price that looks wrong, for an item with no trade in the last 48 hours, so it is judged against its 90-day median.
+#, fuzzy
+msgctxt "review.priceOffMedian"
+msgid "More than {pct}% off the 90-day median ({median}p); no trade in 48h - double-check before sending"
+msgstr "90日中央値（{median}p）と{pct}%以上の差があります（48時間の取引なし）。送信前に再確認してください"
+
 #. Tooltip on a price far from the one the review suggested, often a typo.
 #, fuzzy
 msgctxt "review.priceOffSuggested"
@@ -4266,14 +4274,14 @@ msgctxt "session.listedNote"
 msgid "Relists the {listed} already listed"
 msgstr "出品済みの {listed} 個を出品し直します"
 
-#. Marker under a batch price far below the 48h average; the Why column says it in full. Keep the arrow.
+#. Marker under a batch price far below the 48h average (or the 90-day median of an item with no trade in 48h); the Why column says it in full. Keep the arrow.
 #. Max 7 characters.
 #, fuzzy
 msgctxt "session.priceUnder"
 msgid "▼ {pct}%"
 msgstr "▼ {pct}%"
 
-#. Marker under a batch price far above the 48h average; the Why column says it in full. Keep the arrow.
+#. Marker under a batch price far above the 48h average (or the 90-day median of an item with no trade in 48h); the Why column says it in full. Keep the arrow.
 #. Max 7 characters.
 #, fuzzy
 msgctxt "session.priceOver"
@@ -4291,6 +4299,18 @@ msgstr "48h平均({avg}p)より{pct}%低い: 送信前に確認してくださ�
 msgctxt "session.cautionOver"
 msgid "{pct}% over the 48h average ({avg}p): check it will sell before sending."
 msgstr "48h平均({avg}p)より{pct}%高い: 売れるか送信前に確認してください。"
+
+#. In the Why column of a batch row whose price is far below the 90-day median; the item had no trade in the last 48 hours, so there is no 48h average.
+#, fuzzy
+msgctxt "session.cautionUnderMedian"
+msgid "{pct}% under the 90-day median ({median}p): check before sending."
+msgstr "90日中央値({median}p)より{pct}%低い: 送信前に確認してください。"
+
+#. In the Why column of a batch row whose price is far above the 90-day median; the item had no trade in the last 48 hours, so there is no 48h average.
+#, fuzzy
+msgctxt "session.cautionOverMedian"
+msgid "{pct}% over the 90-day median ({median}p): check it will sell before sending."
+msgstr "90日中央値({median}p)より{pct}%高い: 売れるか送信前に確認してください。"
 
 #. Under an item name: the batch replaces its live listing of {listed} copies and changes its unit price from {from} to {to} platinum.
 #, fuzzy
@@ -9679,11 +9699,12 @@ msgctxt "settings.priceRuleHelp"
 msgid "My orders flags a sell listing priced above this and offers to reprice it here. Start from a market figure, then add or take off platinum. Nothing is repriced until you press Reprice."
 msgstr "自分の注文で、これより高い売り出品を指摘し、ここで価格変更を提案します。市場の価格を基準に、プラチナを加減できます。価格変更を押すまで何も変更されません。"
 
-#. Worked example under the setting, e.g. "Lowest ask at 20p → suggests 21p."
+#. Worked example under the setting, e.g. "Lowest ask: 20p → suggests 21p." The colon ends the price basis name, which can itself contain a clause.
 #, fuzzy
+#| msgid "{basis} at {base}p → suggests {price}p."
 msgctxt "settings.priceRuleExample"
-msgid "{basis} at {base}p → suggests {price}p."
-msgstr "{basis} {base}p → {price}p を提案。"
+msgid "{basis}: {base}p → suggests {price}p."
+msgstr "{basis}：{base}p → {price}p を提案。"
 
 #. Field label: platinum added to (or taken off) the market figure.
 #, fuzzy
@@ -9805,11 +9826,12 @@ msgctxt "settings.basis.low20-avg"
 msgid "Average of the 20 lowest asks"
 msgstr "最安売値20件の平均"
 
-#. Price basis option.
+#. Price basis option. The 90-day median is used for an item with no usable sale in the last 48 hours.
 #, fuzzy
+#| msgid "48-hour average sale"
 msgctxt "settings.basis.avg-48h"
-msgid "48-hour average sale"
-msgstr "48時間の平均取引額"
+msgid "48-hour average sale, else 90-day median"
+msgstr "48時間平均、なければ90日中央値"
 
 #. Price basis option.
 #, fuzzy
@@ -14375,9 +14397,10 @@ msgstr "平均"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Average of recent WFM sales"
 msgctxt "market.col.avgHelp"
-msgid "Average of recent WFM sales"
-msgstr "最近の WFM での売却の平均"
+msgid "Average of WFM sales in the last 48 h. An item with no trade in that time shows its 90-day median."
+msgstr "直近48時間に成立した取引の、取引量加重平均です。その間に取引のないアイテムは、代わりに90日中央値を表示します。"
 
 #. Column header: change against the 90-day median.
 #. Max 6 characters.
@@ -14550,9 +14573,10 @@ msgstr "検索結果のページ"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Average of recent WFM sales - list below it to sell faster"
 msgctxt "market.col.avgSell"
-msgid "Average of recent WFM sales - list below it to sell faster"
-msgstr "最近の WFM での売却の平均。これより安く出品すると早く売れます"
+msgid "Average of WFM sales in the last 48 h. An item with no trade in that time shows its 90-day median. List below it to sell faster."
+msgstr "直近48時間に成立した取引の、取引量加重平均です。その間に取引のないアイテムは、代わりに90日中央値を表示します。これより安く出品すると早く売れます。"
 
 #. Column header.
 #. Max 8 characters.

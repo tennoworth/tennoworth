@@ -1988,9 +1988,10 @@ msgstr "pozitif = farm edildi, negatif = satıldı"
 
 #. Column guide: Avg.
 #, fuzzy
+#| msgid "Volume-weighted average across closed trades in the last 48 h."
 msgctxt "table.help.avg_price"
-msgid "Volume-weighted average across closed trades in the last 48 h."
-msgstr "Son 48 saatte kapanan takasların hacme göre ağırlıklı ortalaması."
+msgid "Volume-weighted average across closed trades in the last 48 h. An item with no trade in that time shows its 90-day median instead."
+msgstr "Son 48 saatte kapanan takasların hacme göre ağırlıklı ortalaması. Bu sürede takası olmayan bir eşya bunun yerine 90 günlük medyanını gösterir."
 
 #. Column guide: how to read Avg.
 #, fuzzy
@@ -2048,9 +2049,10 @@ msgstr "> 1 = alıcılar satıcılardan fazla"
 
 #. Column guide: Stack value.
 #, fuzzy
+#| msgid "Sellable copies × the 48 h average trade price. Optimistic - selling many copies usually clears below the average."
 msgctxt "table.help.potential_plat"
-msgid "Sellable copies × the 48 h average trade price. Optimistic - selling many copies usually clears below the average."
-msgstr "Satılabilir kopyalar × 48 saatlik ortalama takas fiyatı. İyimser - çok sayıda kopya satmak genelde ortalamanın altında kapanır."
+msgid "Sellable copies × the Avg price (the 48 h average, or the 90-day median for an item with no trade in 48 h). Optimistic - selling many copies usually clears below the average."
+msgstr "Satılabilir kopyalar × 48 saatlik ortalama takas fiyatı (48 saatte takası olmayan eşyada 90 günlük medyan). İyimser - çok sayıda kopya satmak genelde ortalamanın altında kapanır."
 
 #. Column guide: how to read Stack value.
 #, fuzzy
@@ -3266,6 +3268,12 @@ msgctxt "review.priceOff"
 msgid "More than {pct}% off the 48h average ({avg}p) - double-check before sending"
 msgstr "48 saatlik ortalamadan ({avg}p) %{pct}'dan fazla sapıyor - göndermeden önce iki kez kontrol et"
 
+#. Tooltip on a price that looks wrong, for an item with no trade in the last 48 hours, so it is judged against its 90-day median.
+#, fuzzy
+msgctxt "review.priceOffMedian"
+msgid "More than {pct}% off the 90-day median ({median}p); no trade in 48h - double-check before sending"
+msgstr "90 günlük medyandan ({median}p) %{pct}'dan fazla sapıyor; 48 saatte takas yok - göndermeden önce iki kez kontrol et"
+
 #. Tooltip on a price far from the one the review suggested, often a typo.
 #, fuzzy
 msgctxt "review.priceOffSuggested"
@@ -4266,14 +4274,14 @@ msgctxt "session.listedNote"
 msgid "Relists the {listed} already listed"
 msgstr "Zaten ilandaki {listed} kopyayı yeniden ilana koyar"
 
-#. Marker under a batch price far below the 48h average; the Why column says it in full. Keep the arrow.
+#. Marker under a batch price far below the 48h average (or the 90-day median of an item with no trade in 48h); the Why column says it in full. Keep the arrow.
 #. Max 7 characters.
 #, fuzzy
 msgctxt "session.priceUnder"
 msgid "▼ {pct}%"
 msgstr "▼ %{pct}"
 
-#. Marker under a batch price far above the 48h average; the Why column says it in full. Keep the arrow.
+#. Marker under a batch price far above the 48h average (or the 90-day median of an item with no trade in 48h); the Why column says it in full. Keep the arrow.
 #. Max 7 characters.
 #, fuzzy
 msgctxt "session.priceOver"
@@ -4291,6 +4299,18 @@ msgstr "48s ortalamasının ({avg}p) %{pct} altında: göndermeden önce kontrol
 msgctxt "session.cautionOver"
 msgid "{pct}% over the 48h average ({avg}p): check it will sell before sending."
 msgstr "48s ortalamasının ({avg}p) %{pct} üstünde: göndermeden önce satılacağını kontrol et."
+
+#. In the Why column of a batch row whose price is far below the 90-day median; the item had no trade in the last 48 hours, so there is no 48h average.
+#, fuzzy
+msgctxt "session.cautionUnderMedian"
+msgid "{pct}% under the 90-day median ({median}p): check before sending."
+msgstr "90 günlük medyanın ({median}p) %{pct} altında: göndermeden önce kontrol et."
+
+#. In the Why column of a batch row whose price is far above the 90-day median; the item had no trade in the last 48 hours, so there is no 48h average.
+#, fuzzy
+msgctxt "session.cautionOverMedian"
+msgid "{pct}% over the 90-day median ({median}p): check it will sell before sending."
+msgstr "90 günlük medyanın ({median}p) %{pct} üstünde: göndermeden önce satılacağını kontrol et."
 
 #. Under an item name: the batch replaces its live listing of {listed} copies and changes its unit price from {from} to {to} platinum.
 #, fuzzy
@@ -9679,11 +9699,12 @@ msgctxt "settings.priceRuleHelp"
 msgid "My orders flags a sell listing priced above this and offers to reprice it here. Start from a market figure, then add or take off platinum. Nothing is repriced until you press Reprice."
 msgstr "Siparişlerim, bunun üzerinde fiyatlanmış bir satış ilanını işaretler ve burada yeniden fiyatlamayı önerir. Bir pazar rakamından başla, sonra platin ekle ya da çıkar. Fiyatla düğmesine basana kadar hiçbir şey yeniden fiyatlanmaz."
 
-#. Worked example under the setting, e.g. "Lowest ask at 20p → suggests 21p."
+#. Worked example under the setting, e.g. "Lowest ask: 20p → suggests 21p." The colon ends the price basis name, which can itself contain a clause.
 #, fuzzy
+#| msgid "{basis} at {base}p → suggests {price}p."
 msgctxt "settings.priceRuleExample"
-msgid "{basis} at {base}p → suggests {price}p."
-msgstr "{basis}, {base}p iken → {price}p önerir."
+msgid "{basis}: {base}p → suggests {price}p."
+msgstr "{basis}: {base}p → {price}p önerir."
 
 #. Field label: platinum added to (or taken off) the market figure.
 #, fuzzy
@@ -9805,11 +9826,12 @@ msgctxt "settings.basis.low20-avg"
 msgid "Average of the 20 lowest asks"
 msgstr "En düşük 20 satış fiyatının ortalaması"
 
-#. Price basis option.
+#. Price basis option. The 90-day median is used for an item with no usable sale in the last 48 hours.
 #, fuzzy
+#| msgid "48-hour average sale"
 msgctxt "settings.basis.avg-48h"
-msgid "48-hour average sale"
-msgstr "48 saatlik ortalama satış"
+msgid "48-hour average sale, else 90-day median"
+msgstr "48 sa. ortalama, yoksa 90 gün medyan"
 
 #. Price basis option.
 #, fuzzy
@@ -14375,9 +14397,10 @@ msgstr "Ort."
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Average of recent WFM sales"
 msgctxt "market.col.avgHelp"
-msgid "Average of recent WFM sales"
-msgstr "Son WFM satışlarının ortalaması"
+msgid "Average of WFM sales in the last 48 h. An item with no trade in that time shows its 90-day median."
+msgstr "Son 48 saatte kapanan takasların hacme göre ağırlıklı ortalaması. Bu sürede takası olmayan bir eşya bunun yerine 90 günlük medyanını gösterir."
 
 #. Column header: change against the 90-day median.
 #. Max 6 characters.
@@ -14550,9 +14573,10 @@ msgstr "Arama sonucu sayfaları"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Average of recent WFM sales - list below it to sell faster"
 msgctxt "market.col.avgSell"
-msgid "Average of recent WFM sales - list below it to sell faster"
-msgstr "Son WFM satışlarının ortalaması - daha hızlı satmak için bunun altında ilana koy"
+msgid "Average of WFM sales in the last 48 h. An item with no trade in that time shows its 90-day median. List below it to sell faster."
+msgstr "Son 48 saatte kapanan takasların hacme göre ağırlıklı ortalaması. Bu sürede takası olmayan bir eşya bunun yerine 90 günlük medyanını gösterir. Daha hızlı satmak için bunun altında ilana koy."
 
 #. Column header.
 #. Max 8 characters.

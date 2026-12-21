@@ -21,6 +21,9 @@ export interface ListingCandidate {
   used_by?: import('./generated/domain').UsedBy | null;
   low_sell: number;
   avg_price: number;
+  /** The 48h volume of the entry `avg_price` comes from (its rank or size):
+   *  0 means that average is the 90-day median. */
+  volume_48h?: number;
   clearing_price: number;
   kept_lvl?: number | null;
   proposed_quantity?: number;

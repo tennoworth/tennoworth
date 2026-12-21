@@ -1988,9 +1988,10 @@ msgstr "บวก = ฟาร์มได้ ลบ = ขายไป"
 
 #. Column guide: Avg.
 #, fuzzy
+#| msgid "Volume-weighted average across closed trades in the last 48 h."
 msgctxt "table.help.avg_price"
-msgid "Volume-weighted average across closed trades in the last 48 h."
-msgstr "ค่าเฉลี่ยถ่วงน้ำหนักตามปริมาณจากเทรดที่ปิดแล้วใน 48 ชม. ที่ผ่านมา"
+msgid "Volume-weighted average across closed trades in the last 48 h. An item with no trade in that time shows its 90-day median instead."
+msgstr "ค่าเฉลี่ยถ่วงน้ำหนักตามปริมาณจากเทรดที่ปิดแล้วใน 48 ชม. ที่ผ่านมา ไอเทมที่ไม่มีเทรดในช่วงนั้นจะแสดงค่ามัธยฐาน 90 วันแทน"
 
 #. Column guide: how to read Avg.
 #, fuzzy
@@ -2048,9 +2049,10 @@ msgstr "> 1 = ผู้ซื้อมากกว่าผู้ขาย"
 
 #. Column guide: Stack value.
 #, fuzzy
+#| msgid "Sellable copies × the 48 h average trade price. Optimistic - selling many copies usually clears below the average."
 msgctxt "table.help.potential_plat"
-msgid "Sellable copies × the 48 h average trade price. Optimistic - selling many copies usually clears below the average."
-msgstr "จำนวนชิ้นที่ขายได้ × ราคาเทรดเฉลี่ย 48 ชม. เป็นตัวเลขในแง่ดี การขายหลายชิ้นมักได้ต่ำกว่าค่าเฉลี่ย"
+msgid "Sellable copies × the Avg price (the 48 h average, or the 90-day median for an item with no trade in 48 h). Optimistic - selling many copies usually clears below the average."
+msgstr "จำนวนชิ้นที่ขายได้ × ราคาเทรดเฉลี่ย 48 ชม. (ไอเทมที่ไม่มีเทรดใน 48 ชม. ใช้ค่ามัธยฐาน 90 วัน) เป็นตัวเลขในแง่ดี การขายหลายชิ้นมักได้ต่ำกว่าค่าเฉลี่ย"
 
 #. Column guide: how to read Stack value.
 #, fuzzy
@@ -3266,6 +3268,12 @@ msgctxt "review.priceOff"
 msgid "More than {pct}% off the 48h average ({avg}p) - double-check before sending"
 msgstr "ต่ำกว่าค่าเฉลี่ย 48 ชม. ({avg}p) เกิน {pct}% ตรวจอีกครั้งก่อนส่ง"
 
+#. Tooltip on a price that looks wrong, for an item with no trade in the last 48 hours, so it is judged against its 90-day median.
+#, fuzzy
+msgctxt "review.priceOffMedian"
+msgid "More than {pct}% off the 90-day median ({median}p); no trade in 48h - double-check before sending"
+msgstr "ต่างจากค่ามัธยฐาน 90 วัน ({median}p) เกิน {pct}% (ไม่มีเทรดใน 48 ชม.) ตรวจอีกครั้งก่อนส่ง"
+
 #. Tooltip on a price far from the one the review suggested, often a typo.
 #, fuzzy
 msgctxt "review.priceOffSuggested"
@@ -4266,14 +4274,14 @@ msgctxt "session.listedNote"
 msgid "Relists the {listed} already listed"
 msgstr "ลงขายใหม่ {listed} ชิ้นที่ลงไว้แล้ว"
 
-#. Marker under a batch price far below the 48h average; the Why column says it in full. Keep the arrow.
+#. Marker under a batch price far below the 48h average (or the 90-day median of an item with no trade in 48h); the Why column says it in full. Keep the arrow.
 #. Max 7 characters.
 #, fuzzy
 msgctxt "session.priceUnder"
 msgid "▼ {pct}%"
 msgstr "▼ {pct}%"
 
-#. Marker under a batch price far above the 48h average; the Why column says it in full. Keep the arrow.
+#. Marker under a batch price far above the 48h average (or the 90-day median of an item with no trade in 48h); the Why column says it in full. Keep the arrow.
 #. Max 7 characters.
 #, fuzzy
 msgctxt "session.priceOver"
@@ -4291,6 +4299,18 @@ msgstr "ต่ำกว่าค่าเฉลี่ย 48 ชม. ({avg}p) {pc
 msgctxt "session.cautionOver"
 msgid "{pct}% over the 48h average ({avg}p): check it will sell before sending."
 msgstr "สูงกว่าค่าเฉลี่ย 48 ชม. ({avg}p) {pct}%: ตรวจสอบว่าจะขายได้ก่อนส่ง"
+
+#. In the Why column of a batch row whose price is far below the 90-day median; the item had no trade in the last 48 hours, so there is no 48h average.
+#, fuzzy
+msgctxt "session.cautionUnderMedian"
+msgid "{pct}% under the 90-day median ({median}p): check before sending."
+msgstr "ต่ำกว่าค่ามัธยฐาน 90 วัน ({median}p) {pct}%: ตรวจสอบก่อนส่ง"
+
+#. In the Why column of a batch row whose price is far above the 90-day median; the item had no trade in the last 48 hours, so there is no 48h average.
+#, fuzzy
+msgctxt "session.cautionOverMedian"
+msgid "{pct}% over the 90-day median ({median}p): check it will sell before sending."
+msgstr "สูงกว่าค่ามัธยฐาน 90 วัน ({median}p) {pct}%: ตรวจสอบว่าจะขายได้ก่อนส่ง"
 
 #. Under an item name: the batch replaces its live listing of {listed} copies and changes its unit price from {from} to {to} platinum.
 #, fuzzy
@@ -9679,11 +9699,12 @@ msgctxt "settings.priceRuleHelp"
 msgid "My orders flags a sell listing priced above this and offers to reprice it here. Start from a market figure, then add or take off platinum. Nothing is repriced until you press Reprice."
 msgstr "ออเดอร์ของฉันจะเตือนรายการขายที่ตั้งราคาสูงกว่านี้ และเสนอให้ปรับราคาที่นี่ เริ่มจากตัวเลขของตลาด แล้วบวกหรือลบแพลทินัม จะไม่มีการปรับราคาจนกว่าคุณจะกดปรับราคา"
 
-#. Worked example under the setting, e.g. "Lowest ask at 20p → suggests 21p."
+#. Worked example under the setting, e.g. "Lowest ask: 20p → suggests 21p." The colon ends the price basis name, which can itself contain a clause.
 #, fuzzy
+#| msgid "{basis} at {base}p → suggests {price}p."
 msgctxt "settings.priceRuleExample"
-msgid "{basis} at {base}p → suggests {price}p."
-msgstr "{basis} ที่ {base}p → แนะนำ {price}p"
+msgid "{basis}: {base}p → suggests {price}p."
+msgstr "{basis}: {base}p → แนะนำ {price}p"
 
 #. Field label: platinum added to (or taken off) the market figure.
 #, fuzzy
@@ -9805,11 +9826,12 @@ msgctxt "settings.basis.low20-avg"
 msgid "Average of the 20 lowest asks"
 msgstr "ค่าเฉลี่ยราคาขายต่ำสุด 20 รายการ"
 
-#. Price basis option.
+#. Price basis option. The 90-day median is used for an item with no usable sale in the last 48 hours.
 #, fuzzy
+#| msgid "48-hour average sale"
 msgctxt "settings.basis.avg-48h"
-msgid "48-hour average sale"
-msgstr "ราคาซื้อขายเฉลี่ย 48 ชั่วโมง"
+msgid "48-hour average sale, else 90-day median"
+msgstr "เฉลี่ย 48 ชม. ถ้าไม่มีใช้มัธยฐาน 90 วัน"
 
 #. Price basis option.
 #, fuzzy
@@ -14375,9 +14397,10 @@ msgstr "เฉลี่ย"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Average of recent WFM sales"
 msgctxt "market.col.avgHelp"
-msgid "Average of recent WFM sales"
-msgstr "ค่าเฉลี่ยของการขายล่าสุดบน WFM"
+msgid "Average of WFM sales in the last 48 h. An item with no trade in that time shows its 90-day median."
+msgstr "ค่าเฉลี่ยถ่วงน้ำหนักตามปริมาณจากเทรดที่ปิดแล้วใน 48 ชม. ที่ผ่านมา ไอเทมที่ไม่มีเทรดในช่วงนั้นจะแสดงค่ามัธยฐาน 90 วันแทน"
 
 #. Column header: change against the 90-day median.
 #. Max 6 characters.
@@ -14550,9 +14573,10 @@ msgstr "หน้าผลการค้นหา"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Average of recent WFM sales - list below it to sell faster"
 msgctxt "market.col.avgSell"
-msgid "Average of recent WFM sales - list below it to sell faster"
-msgstr "ค่าเฉลี่ยของการขายล่าสุดบน WFM ลงขายต่ำกว่านี้เพื่อขายได้เร็วขึ้น"
+msgid "Average of WFM sales in the last 48 h. An item with no trade in that time shows its 90-day median. List below it to sell faster."
+msgstr "ค่าเฉลี่ยถ่วงน้ำหนักตามปริมาณจากเทรดที่ปิดแล้วใน 48 ชม. ที่ผ่านมา ไอเทมที่ไม่มีเทรดในช่วงนั้นจะแสดงค่ามัธยฐาน 90 วันแทน ลงขายต่ำกว่านี้เพื่อขายได้เร็วขึ้น"
 
 #. Column header.
 #. Max 8 characters.

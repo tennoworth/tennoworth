@@ -1988,9 +1988,10 @@ msgstr "正數 = 刷到，負數 = 賣出"
 
 #. Column guide: Avg.
 #, fuzzy
+#| msgid "Volume-weighted average across closed trades in the last 48 h."
 msgctxt "table.help.avg_price"
-msgid "Volume-weighted average across closed trades in the last 48 h."
-msgstr "過去 48 小時已成交交易的成交量加權平均價。"
+msgid "Volume-weighted average across closed trades in the last 48 h. An item with no trade in that time shows its 90-day median instead."
+msgstr "過去 48 小時已成交交易的成交量加權平均價。這段期間沒有成交的物品改為顯示 90 天中位數。"
 
 #. Column guide: how to read Avg.
 #, fuzzy
@@ -2048,9 +2049,10 @@ msgstr "> 1 = 買家多於賣家"
 
 #. Column guide: Stack value.
 #, fuzzy
+#| msgid "Sellable copies × the 48 h average trade price. Optimistic - selling many copies usually clears below the average."
 msgctxt "table.help.potential_plat"
-msgid "Sellable copies × the 48 h average trade price. Optimistic - selling many copies usually clears below the average."
-msgstr "可出售副本數 × 48 小時平均成交價。偏樂觀——大量出售通常會低於均價成交。"
+msgid "Sellable copies × the Avg price (the 48 h average, or the 90-day median for an item with no trade in 48 h). Optimistic - selling many copies usually clears below the average."
+msgstr "可出售副本數 × 48 小時平均成交價（48 小時內無成交的物品為 90 天中位數）。偏樂觀——大量出售通常會低於均價成交。"
 
 #. Column guide: how to read Stack value.
 #, fuzzy
@@ -3266,6 +3268,12 @@ msgctxt "review.priceOff"
 msgid "More than {pct}% off the 48h average ({avg}p) - double-check before sending"
 msgstr "與 48 小時均價（{avg}p）相差超過 {pct}%——送出前請再確認"
 
+#. Tooltip on a price that looks wrong, for an item with no trade in the last 48 hours, so it is judged against its 90-day median.
+#, fuzzy
+msgctxt "review.priceOffMedian"
+msgid "More than {pct}% off the 90-day median ({median}p); no trade in 48h - double-check before sending"
+msgstr "與 90 天中位數（{median}p）相差超過 {pct}%（48 小時內無成交）——送出前請再確認"
+
 #. Tooltip on a price far from the one the review suggested, often a typo.
 #, fuzzy
 msgctxt "review.priceOffSuggested"
@@ -4266,14 +4274,14 @@ msgctxt "session.listedNote"
 msgid "Relists the {listed} already listed"
 msgstr "重新上架已掛出的 {listed} 個"
 
-#. Marker under a batch price far below the 48h average; the Why column says it in full. Keep the arrow.
+#. Marker under a batch price far below the 48h average (or the 90-day median of an item with no trade in 48h); the Why column says it in full. Keep the arrow.
 #. Max 7 characters.
 #, fuzzy
 msgctxt "session.priceUnder"
 msgid "▼ {pct}%"
 msgstr "▼ {pct}%"
 
-#. Marker under a batch price far above the 48h average; the Why column says it in full. Keep the arrow.
+#. Marker under a batch price far above the 48h average (or the 90-day median of an item with no trade in 48h); the Why column says it in full. Keep the arrow.
 #. Max 7 characters.
 #, fuzzy
 msgctxt "session.priceOver"
@@ -4291,6 +4299,18 @@ msgstr "低於48小時均價（{avg}p）{pct}%：送出前請檢查。"
 msgctxt "session.cautionOver"
 msgid "{pct}% over the 48h average ({avg}p): check it will sell before sending."
 msgstr "高於48小時均價（{avg}p）{pct}%：送出前請確認能賣出。"
+
+#. In the Why column of a batch row whose price is far below the 90-day median; the item had no trade in the last 48 hours, so there is no 48h average.
+#, fuzzy
+msgctxt "session.cautionUnderMedian"
+msgid "{pct}% under the 90-day median ({median}p): check before sending."
+msgstr "低於90天中位數（{median}p）{pct}%：送出前請檢查。"
+
+#. In the Why column of a batch row whose price is far above the 90-day median; the item had no trade in the last 48 hours, so there is no 48h average.
+#, fuzzy
+msgctxt "session.cautionOverMedian"
+msgid "{pct}% over the 90-day median ({median}p): check it will sell before sending."
+msgstr "高於90天中位數（{median}p）{pct}%：送出前請確認能賣出。"
 
 #. Under an item name: the batch replaces its live listing of {listed} copies and changes its unit price from {from} to {to} platinum.
 #, fuzzy
@@ -9679,11 +9699,12 @@ msgctxt "settings.priceRuleHelp"
 msgid "My orders flags a sell listing priced above this and offers to reprice it here. Start from a market figure, then add or take off platinum. Nothing is repriced until you press Reprice."
 msgstr "「我的訂單」會標出高於此價格的出售單，並提供在此重新定價。以某個市場數字為基準，再加減白金。按下「重新定價」前不會更動任何訂單。"
 
-#. Worked example under the setting, e.g. "Lowest ask at 20p → suggests 21p."
+#. Worked example under the setting, e.g. "Lowest ask: 20p → suggests 21p." The colon ends the price basis name, which can itself contain a clause.
 #, fuzzy
+#| msgid "{basis} at {base}p → suggests {price}p."
 msgctxt "settings.priceRuleExample"
-msgid "{basis} at {base}p → suggests {price}p."
-msgstr "{basis}為 {base}p → 建議 {price}p。"
+msgid "{basis}: {base}p → suggests {price}p."
+msgstr "{basis}：{base}p → 建議 {price}p。"
 
 #. Field label: platinum added to (or taken off) the market figure.
 #, fuzzy
@@ -9805,11 +9826,12 @@ msgctxt "settings.basis.low20-avg"
 msgid "Average of the 20 lowest asks"
 msgstr "最低 20 筆賣價的平均值"
 
-#. Price basis option.
+#. Price basis option. The 90-day median is used for an item with no usable sale in the last 48 hours.
 #, fuzzy
+#| msgid "48-hour average sale"
 msgctxt "settings.basis.avg-48h"
-msgid "48-hour average sale"
-msgstr "48 小時平均成交價"
+msgid "48-hour average sale, else 90-day median"
+msgstr "48 小時均價，無成交用 90 天中位數"
 
 #. Price basis option.
 #, fuzzy
@@ -14375,9 +14397,10 @@ msgstr "均價"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Average of recent WFM sales"
 msgctxt "market.col.avgHelp"
-msgid "Average of recent WFM sales"
-msgstr "近期 WFM 成交的平均價"
+msgid "Average of WFM sales in the last 48 h. An item with no trade in that time shows its 90-day median."
+msgstr "過去 48 小時已成交交易的成交量加權平均價。這段期間沒有成交的物品改為顯示 90 天中位數。"
 
 #. Column header: change against the 90-day median.
 #. Max 6 characters.
@@ -14550,9 +14573,10 @@ msgstr "搜尋結果頁"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Average of recent WFM sales - list below it to sell faster"
 msgctxt "market.col.avgSell"
-msgid "Average of recent WFM sales - list below it to sell faster"
-msgstr "近期 WFM 成交的平均價——定價低於此值可更快賣出"
+msgid "Average of WFM sales in the last 48 h. An item with no trade in that time shows its 90-day median. List below it to sell faster."
+msgstr "過去 48 小時已成交交易的成交量加權平均價。這段期間沒有成交的物品改為顯示 90 天中位數。定價低於此值可更快賣出。"
 
 #. Column header.
 #. Max 8 characters.
