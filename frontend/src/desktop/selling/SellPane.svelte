@@ -322,17 +322,17 @@
     <div class="cell">
       <span class="k">{t('sell.owned')}</span>
       <span class="v">{resolved.owned.size.toLocaleString(formatLocale())}</span>
-      {#if fmtDelta(ownedDelta)}<span class="d" class:up={(ownedDelta ?? 0) > 0} class:down={(ownedDelta ?? 0) < 0}>{fmtDelta(ownedDelta)}</span>{/if}
+      {#if fmtDelta(ownedDelta)}<span class={['d', { up: (ownedDelta ?? 0) > 0, down: (ownedDelta ?? 0) < 0 }]}>{fmtDelta(ownedDelta)}</span>{/if}
     </div>
     <div class="cell">
       <span class="k">{t(estimatedGuidance ? 'sell.opportunities' : 'sell.sellable')}</span>
       <span class="v" title={allSellable != null ? t('sell.sellableTitleOfAll', { all: allSellable }) : t('sell.sellableTitle')}>{#if calculationPending}<Missing mark="…" reason={t('sell.calculatingTotal')} />{:else if !calculationReady}{t('sell.unavailable')}{:else if quantitiesUnknown}<Missing reason={t('table.sellUnknown')} />{:else}{sellableCount.toLocaleString(formatLocale())}{#if allSellable != null && allSellable !== sellableCount}<span class="unit">{t('sell.ofAll', { all: allSellable })}</span>{/if}{/if}</span>
-      {#if calculationReady && !quantitiesUnknown && fmtDelta(sellableDelta)}<span class="d" class:up={(sellableDelta ?? 0) > 0} class:down={(sellableDelta ?? 0) < 0}>{fmtDelta(sellableDelta)}</span>{/if}
+      {#if calculationReady && !quantitiesUnknown && fmtDelta(sellableDelta)}<span class={['d', { up: (sellableDelta ?? 0) > 0, down: (sellableDelta ?? 0) < 0 }]}>{fmtDelta(sellableDelta)}</span>{/if}
     </div>
     <div class="cell">
       <span class="k">{t(unavailableCount ? 'sell.knownEstimatedValue' : estimatedGuidance ? 'sell.estimatedValue' : 'sell.stackValue')}</span>
       <span class="v">{#if calculationPending}<Missing mark="…" reason={t('sell.calculatingTotal')} />{:else if !calculationReady}{t('sell.unavailable')}{:else if quantitiesUnknown}<Missing reason={t('table.sellUnknown')} />{:else}{totalPotential.toLocaleString(formatLocale(), { maximumFractionDigits: 0 })}<span class="unit">p</span>{/if}</span>
-      {#if calculationReady && !quantitiesUnknown && fmtDelta(potentialDelta)}<span class="d" class:up={(potentialDelta ?? 0) > 0} class:down={(potentialDelta ?? 0) < 0}>{fmtDelta(potentialDelta, 'p')}</span>{/if}
+      {#if calculationReady && !quantitiesUnknown && fmtDelta(potentialDelta)}<span class={['d', { up: (potentialDelta ?? 0) > 0, down: (potentialDelta ?? 0) < 0 }]}>{fmtDelta(potentialDelta, 'p')}</span>{/if}
     </div>
     {#if ordersSummary}
       <div class="cell">
@@ -351,8 +351,7 @@
         <span><Rich text={t('sell.sinceScan', { added: sinceScan.added, changed: sinceScan.changed, removed: sinceScan.removed })} /></span>
         <button
           type="button"
-          class="changes-toggle"
-          class:on={changesOnly}
+          class={['changes-toggle', { on: changesOnly }]}
           aria-pressed={changesOnly}
           onclick={() => (changesOnly = !changesOnly)}
           title={t('sell.changesOnlyTitle')}
@@ -462,7 +461,7 @@
     </div>
   {:else}
   {const [lo, hi] = $derived(pickTradeRange(p))}
-  <div class="rs" class:peak={p.timing === 'peak'}>
+  <div class={['rs', { peak: p.timing === 'peak' }]}>
     <span class="t">
       {pickReason(p)}
       {#if lo > 0 && lo === hi}
@@ -573,9 +572,7 @@
 {#snippet tagChip(tag: string, count: number)}
   <button
     type="button"
-    class="chip"
-    class:active={activeTags.has(tag)}
-    class:zero={count === 0}
+    class={['chip', { active: activeTags.has(tag), zero: count === 0 }]}
     aria-pressed={activeTags.has(tag)}
     onclick={() => toggleTag(tag)}
     title={count === 0 ? t('sell.tagNoRows') : t('sell.tagRows', { count })}
@@ -619,11 +616,11 @@
           <span class="shimmer-field" use:shimmer={{ mode: narrowFocused ? 'live' : 'off', pulse: narrowPulse }}>
             <input id="tags-narrow" class="tags-narrow" type="text" placeholder={t('sell.tagsNarrow')} aria-label={t('sell.tagsNarrowLabel')} bind:value={tagQuery} onfocus={() => (narrowFocused = true)} onblur={() => (narrowFocused = false)} />
           </span>
-          <span class="tag-or-note" class:reserved={activeTags.size < 2} aria-hidden={activeTags.size < 2}>{t('sell.tagsOr')}</span>
-          <span class="tags-clear-slot" class:reserved={activeTags.size === 0} inert={activeTags.size === 0}>{@render clearTags()}</span>
+          <span class={['tag-or-note', { reserved: activeTags.size < 2 }]} aria-hidden={activeTags.size < 2}>{t('sell.tagsOr')}</span>
+          <span class={['tags-clear-slot', { reserved: activeTags.size === 0 }]} inert={activeTags.size === 0}>{@render clearTags()}</span>
         </div>
         {#each tagGroups as { group, tags } (group)}
-          <div class="tagset" class:wide={tags.length > 8} role="group" aria-label={t(GROUP_LABEL[group])} use:roving={':scope > button.chip'}>
+          <div class={['tagset', { wide: tags.length > 8 }]} role="group" aria-label={t(GROUP_LABEL[group])} use:roving={':scope > button.chip'}>
             <span class="tagset-label">{t(GROUP_LABEL[group])} <span class="chip-count">{tags.length}</span></span>
             {#each tags as [tag, count] (tag)}
               {@render tagChip(tag, count)}

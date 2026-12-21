@@ -162,7 +162,7 @@ import type { PresenceController } from '../presence/presence.svelte';
        Restore / Clear) live one click deeper in the Refresh menu. With its own
        buttons the strip is also the window's title bar: drag it by anything
        that is not a control, double-click to maximize. -->
-  <header data-shell class="statusbar" class:shell-strip={inShell} class:has-chrome={!!chrome} data-tauri-drag-region={chrome ? 'deep' : undefined} use:headerClearance={inShell} use:fitOneLine={inShell}>
+  <header data-shell class={['statusbar', { 'shell-strip': inShell, 'has-chrome': !!chrome }]} data-tauri-drag-region={chrome ? 'deep' : undefined} use:headerClearance={inShell} use:fitOneLine={inShell}>
     <div data-shell class="brand">
       <h1 data-shell>TennoWorth</h1>
       {#if !inShell}<span data-shell class="sub">{t('strip.tagline')}</span>{/if}
@@ -187,9 +187,8 @@ import type { PresenceController } from '../presence/presence.svelte';
                label inside it vanished the moment it mattered and a ~10s scan
                looked like a dead click. This trigger stays on screen. -->
           <button data-shell
-            class="refresh-trigger"
+            class={['refresh-trigger', { busy: inventory.pullingInventory }]}
             bind:this={refreshTrigger}
-            class:busy={inventory.pullingInventory}
             onclick={() => (refreshOpen = !refreshOpen)}
             aria-expanded={refreshOpen}
             aria-controls="refresh-pop"

@@ -37,7 +37,7 @@
       <div class="bars" role="img" aria-label="Daily installation counts. Exact values and incomplete days are listed in the table below.">
         {#each data.days as day}
           <div class="bar-slot" title={`${day.date}: ${day.count}${day.complete ? '' : ' (incomplete)'}`}>
-            <div class="bar" class:incomplete={!day.complete} style:height={`${day.count / maximum * 100}%`}></div>
+            <div class={['bar', { incomplete: !day.complete }]} style:height={`${day.count / maximum * 100}%`}></div>
           </div>
         {/each}
       </div>

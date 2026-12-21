@@ -280,11 +280,11 @@
 {#snippet miniTable(rows: BrowseRow[], sortedKey: 'delta' | 'avg', ducats: boolean, emptyText: string, label: string)}
   {#if rows.length}
     <div class="scroll" use:fitTable use:tableNavigation={label}>
-    <table class="tw mini-table" class:with-ducats={ducats}>
+    <table class={['tw mini-table', { 'with-ducats': ducats }]}>
       <thead><tr>
         <th class="l">{t('market.col.item')}</th>
-        <th class:sorted={sortedKey === 'avg'} title={t('market.col.avgHelp')}>{t('market.col.avg')}</th>
-        <th class:sorted={sortedKey === 'delta'} title={t('market.col.deltaHelp')}>{t(yearMode ? 'market.col.delta1y' : 'market.col.delta')}</th>
+        <th class={{ sorted: sortedKey === 'avg' }} title={t('market.col.avgHelp')}>{t('market.col.avg')}</th>
+        <th class={{ sorted: sortedKey === 'delta' }} title={t('market.col.deltaHelp')}>{t(yearMode ? 'market.col.delta1y' : 'market.col.delta')}</th>
         <th data-drop="1" title={t(yearMode ? 'market.col.trendYear' : 'market.col.trendWeek')}>{t('market.col.trend')}</th>
         <th data-drop="3" title={t('market.col.volHelp')}>{t('market.col.vol')}</th>
         {#if ducats}<th data-drop="2" title={t('market.col.ducatsHelp')}>{t('market.col.ducats')}</th>{/if}
@@ -333,7 +333,7 @@
       </span>
       <span class="exp">{t('market.searchAbout')}{#if keyboard.enabled}<span class="key-hint">{' · '}<Rich text={t('market.toFocus', { key: keyboard.search })} /></span>{/if}</span>
       {#if loadHistory}
-        <button class="btn xs ghost year-toggle" class:on={showYear} onclick={toggleYear} aria-pressed={showYear}
+        <button class={['btn xs ghost year-toggle', { on: showYear }]} onclick={toggleYear} aria-pressed={showYear}
           title={t('market.yearHelp')}>
           {t(histState === 'loading' ? 'market.loadingYear' : 'market.year')}
         </button>
@@ -505,8 +505,8 @@
           {#each dispoAll ? dispoChanges : dispoChanges.slice(0, CONTEXT_PREVIEW) as c (c.slug + c.seen_at)}
             <tr>
               <td class="l">{c.name}</td>
-              <td class:up={c.to > c.from} class:down={c.to < c.from} title={t('market.dispoMove', { from: c.from.toFixed(2), to: c.to.toFixed(2) })}>{c.from.toFixed(2)} → <strong>{c.to.toFixed(2)}</strong></td>
-              <td class:up={c.to > c.from} class:down={c.to < c.from}>{dispoDelta(c.from, c.to)}</td>
+              <td class={{ up: c.to > c.from, down: c.to < c.from }} title={t('market.dispoMove', { from: c.from.toFixed(2), to: c.to.toFixed(2) })}>{c.from.toFixed(2)} → <strong>{c.to.toFixed(2)}</strong></td>
+              <td class={{ up: c.to > c.from, down: c.to < c.from }}>{dispoDelta(c.from, c.to)}</td>
               <td>{seenDate(c.seen_at)}</td>
             </tr>
           {/each}

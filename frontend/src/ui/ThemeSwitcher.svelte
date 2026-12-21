@@ -48,8 +48,8 @@
   }
 </script>
 
-<div class="theme-switcher" class:compact>
-  <div class="ui-segmented" class:xs={compact} role="radiogroup" aria-label={label ?? t('ui.colourMode')}>
+<div class={['theme-switcher', { compact }]}>
+  <div class={['ui-segmented', { xs: compact }]} role="radiogroup" aria-label={label ?? t('ui.colourMode')}>
     {#each MODES as m (m.id)}
       <button
         type="button"

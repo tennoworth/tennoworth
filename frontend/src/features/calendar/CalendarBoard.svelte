@@ -48,7 +48,7 @@
         {#each column.events as event (event.id)}
           {const ongoing = $derived(event.from <= now)}
           {const date = $derived(eventKey(event, now))}
-          <div class="tile" data-kind={event.kind} class:estimate={event.estimate}>
+          <div class={['tile', { estimate: event.estimate }]} data-kind={event.kind}>
             <button type="button" class="tile-head" aria-expanded={open === event.id} onclick={() => { open = open === event.id ? null : event.id; }}>
               <span class="date" aria-hidden="true"><span class="m">{ongoing ? t('cal.until') : utcPart(date, 'month')}</span><b>{new Date(date).getUTCDate()}</b><span class="m">{utcPart(date, 'weekday')}</span></span>
               <span class="what">

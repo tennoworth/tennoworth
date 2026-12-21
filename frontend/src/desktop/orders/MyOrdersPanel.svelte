@@ -154,7 +154,7 @@
         {#if controller.healthSummary.underbid}<span class="chip fix">{t('orders.chip.underbid', { count: controller.healthSummary.underbid })}</span>{/if}
         {#if controller.healthSummary.underpriced}<span class="chip fix">{t('orders.chip.underpriced', { count: controller.healthSummary.underpriced })}</span>{/if}
         {#if controller.healthSummary.excessQty}<span class="chip">{t('orders.chip.excess', { count: controller.healthSummary.excessQty })}</span>{/if}
-        {#if controller.healthSummary.notOwned}<span class="chip" class:bad={controller.health.some((h) => h.kind === 'not-owned' && !controller.uncertain(h))}>{t('orders.chip.notOwned', { count: controller.healthSummary.notOwned })}</span>{/if}
+        {#if controller.healthSummary.notOwned}<span class={['chip', { bad: controller.health.some((h) => h.kind === 'not-owned' && !controller.uncertain(h)) }]}>{t('orders.chip.notOwned', { count: controller.healthSummary.notOwned })}</span>{/if}
         {#if controller.healthSummary.keptQty}<span class="chip">{t('orders.chip.kept', { count: controller.healthSummary.keptQty })}</span>{/if}
         {#if controller.healthSummary.overListed}<span class="chip">{t('orders.chip.overListed', { count: controller.healthSummary.overListed })}</span>{/if}
         {#if controller.healthSummary.rankShort}<span class="chip">{t('orders.chip.rankShort', { count: controller.healthSummary.rankShort })}</span>{/if}
@@ -170,7 +170,7 @@
       <button type="button" aria-pressed={controller.show === 'sell'} onclick={() => (controller.show = 'sell')}>{t('orders.filter.sell')} <span class="n">{controller.counts.sell}</span></button>
       <button type="button" aria-pressed={controller.show === 'buy'} onclick={() => (controller.show = 'buy')}>{t('orders.filter.buy')} <span class="n">{controller.counts.buy}</span></button>
       <button type="button" aria-pressed={controller.show === 'hidden'} onclick={() => (controller.show = 'hidden')}>{t('orders.filter.hidden')} <span class="n">{controller.counts.hidden}</span></button>
-      <button type="button" class:issues={controller.counts.issues > 0} aria-pressed={controller.show === 'issues'} onclick={() => (controller.show = 'issues')}>{t('orders.filter.issues')} <span class="n">{controller.counts.issues}</span></button>
+      <button type="button" class={{ issues: controller.counts.issues > 0 }} aria-pressed={controller.show === 'issues'} onclick={() => (controller.show = 'issues')}>{t('orders.filter.issues')} <span class="n">{controller.counts.issues}</span></button>
     </span>
     <input class="input order-search" use:searchShortcut type="text" placeholder={t('orders.filterPlaceholder')} aria-label={t('orders.filterLabel')} bind:value={controller.nameFilter} />
     <button
@@ -234,8 +234,8 @@
                  may have miscounted, or a drift read off the snapshot, where the
                  cheapest ask could be the player's own. -->
             {const unsure = $derived(issues.length > 0 && issues.every((q) => q.kind !== 'health' || controller.uncertain(q.h)))}
-            <tr data-row={o.id} class:busy class:confirming data-report-item={o.slug || undefined} data-report-name={controller.itemName(o)}>
-              <td class="l" class:action-edge={issues.length > 0 && !confirming && !unsure} class:caution-edge={unsure && !confirming}><span class="item-id">{#if o.slug}<ItemArt slug={o.slug} name={controller.itemName(o)} />{/if}<span>{controller.itemName(o)}{#if controller.itemTier(o)}<span class="muted">{' · '}{controller.itemTier(o)}</span>{/if}</span></span></td>
+            <tr data-row={o.id} class={{ busy, confirming }} data-report-item={o.slug || undefined} data-report-name={controller.itemName(o)}>
+              <td class={['l', { 'action-edge': issues.length > 0 && !confirming && !unsure, 'caution-edge': unsure && !confirming }]}><span class="item-id">{#if o.slug}<ItemArt slug={o.slug} name={controller.itemName(o)} />{/if}<span>{controller.itemName(o)}{#if controller.itemTier(o)}<span class="muted">{' · '}{controller.itemTier(o)}</span>{/if}</span></span></td>
               <td class="l act fix">
                 {#each issues as q (q.key)}
                   {#if q.kind === 'health'}
@@ -246,7 +246,7 @@
                         <button class="btn xs x" use:focusIf={true} onclick={() => controller.cancelDelete(q.id)} title={t('orders.cancel')} aria-label={t('orders.cancelDelete')}>×</button>
                       </span>
                     {:else if controller.canFix(q.h)}
-                      <button class="btn xs" class:bad={q.h.kind === 'not-owned'} use:focusIf={controller.restoreFocusTo === q.id} onclick={() => controller.armOrFix(q.h)} disabled={unconfirmed} use:waiting={busy} title={controller.healthWhy(q.h)}>{controller.healthAction(q.h)}</button>
+                      <button class={['btn xs', { bad: q.h.kind === 'not-owned' }]} use:focusIf={controller.restoreFocusTo === q.id} onclick={() => controller.armOrFix(q.h)} disabled={unconfirmed} use:waiting={busy} title={controller.healthWhy(q.h)}>{controller.healthAction(q.h)}</button>
                     {/if}
                     {const keepRules = $derived(controller.keepRulesFor(q.h))}
                     {#if keepRules}<button class="btn xs ghost" onclick={keepRules} title={controller.healthWhy(q.h)} aria-label={t('orders.keepRulesFor', { item: controller.itemLabel(o) })}>{t('orders.action.keepRules')}</button>{/if}
@@ -256,7 +256,7 @@
                   {/if}
                 {/each}
               </td>
-              <td><span class="type" class:buy={o.side === 'buy'}>{o.side === 'sell' ? t('orders.side.sell') : o.side === 'buy' ? t('orders.side.buy') : o.side ?? '?'}</span></td>
+              <td><span class={['type', { buy: o.side === 'buy' }]}>{o.side === 'sell' ? t('orders.side.sell') : o.side === 'buy' ? t('orders.side.buy') : o.side ?? '?'}</span></td>
               <td>{o.quantity ?? '?'}</td>
               <td class="price">
                 {#if controller.editingId === o.id}
@@ -281,7 +281,7 @@
                 {#each issues as q (q.key)}
                   {#if q.kind === 'health'}
                     {const may = $derived(controller.uncertain(q.h))}
-                    <span class="issue" class:fix={!may && (q.h.kind === 'overpriced' || q.h.kind === 'underbid' || q.h.kind === 'underpriced')} class:may class:bad={q.h.kind === 'not-owned' && !may} title={controller.healthWhy(q.h)}>
+                    <span class={['issue', { fix: !may && (q.h.kind === 'overpriced' || q.h.kind === 'underbid' || q.h.kind === 'underpriced'), may, bad: q.h.kind === 'not-owned' && !may }]} title={controller.healthWhy(q.h)}>
                       {#if q.h.kind === 'overpriced' || q.h.kind === 'underbid' || q.h.kind === 'underpriced'}
                         <span class="to">{Number(q.h.current.toFixed(2))}p → <b>{Number(q.h.suggested.toFixed(2))}p</b></span>
                         {q.h.kind === 'overpriced' ? controller.overpricedText : q.h.kind === 'underpriced' ? controller.underpricedText : t('orders.health.underbid')}
@@ -320,7 +320,7 @@
                   use:waiting={busy}
                   title={t(o.visible == null ? 'orders.visUnknownTitle' : o.visible ? 'orders.makeHiddenTitle' : 'orders.makeVisibleTitle')}
                   aria-label={t(o.visible == null ? 'orders.visUnknown' : o.visible ? 'orders.visOn' : 'orders.visOff', { item: controller.itemLabel(o) })}
-                ><span class="vis" class:off={!o.visible}>{o.visible == null ? '?' : t(o.visible ? 'orders.on' : 'orders.off')}</span></button>
+                ><span class={['vis', { off: !o.visible }]}>{o.visible == null ? '?' : t(o.visible ? 'orders.on' : 'orders.off')}</span></button>
               </td>
               <td class="act">
                 {#if controller.confirmId === o.id}

@@ -69,7 +69,7 @@
         <thead><tr><th class="l">{t('drift.col.name')}</th><th>{t('drift.col.delta')}</th><th data-drop="3">{model.priorYear}</th><th>{model.currentYear}</th><th class="l" data-drop="1">{t('drift.category')}</th><th data-drop="2">{t('market.col.lowAsk')}</th><th data-drop="1">{t('market.col.vol')}</th></tr></thead>
         <tbody>
           {#each trim(driftRows) as row (row.slug)}
-            <tr><td class="l">{row.name}</td><td class:up={row.deltaPp >= 0} class:down={row.deltaPp < 0}><strong>{formatDeltaPp(row.deltaPp)}</strong></td><td>{share(row.priorShare)}</td><td>{share(row.currentShare)}</td><td class="l">{row.category}</td><td>{metric(row.lowSell, 'p')}</td><td>{metric(row.volume48h)}</td></tr>
+            <tr><td class="l">{row.name}</td><td class={{ up: row.deltaPp >= 0, down: row.deltaPp < 0 }}><strong>{formatDeltaPp(row.deltaPp)}</strong></td><td>{share(row.priorShare)}</td><td>{share(row.currentShare)}</td><td class="l">{row.category}</td><td>{metric(row.lowSell, 'p')}</td><td>{metric(row.volume48h)}</td></tr>
           {:else}<tr><td colspan="7" class="empty">{t(tab === 'losses' ? 'drift.noLosses' : 'drift.noGains')}</td></tr>{/each}
         </tbody>
       </table>

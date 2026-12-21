@@ -421,7 +421,7 @@
                 {:else}
                   <ul class="stats" id="riven-{ri}-stats" title={t('riven.statsHelp')}>
                     {#each row.stats as stat, si (si)}
-                      <li class="stat" class:neg={!stat.positive} class:unknown={stat.slug == null}><span class="sign">{stat.positive ? '+' : '−'}</span>{statName(stat.label)}{#if stat.spliced}<span class="spliced">{t('riven.spliced')}</span>{/if}</li>
+                      <li class={['stat', { neg: !stat.positive, unknown: stat.slug == null }]}><span class="sign">{stat.positive ? '+' : '−'}</span>{statName(stat.label)}{#if stat.spliced}<span class="spliced">{t('riven.spliced')}</span>{/if}</li>
                     {/each}
                   </ul>
                 {/if}

@@ -160,7 +160,7 @@
       </thead>
       <tbody>
         {#each shown as row (row.unique ?? row.item)}
-          <tr class:top={row.verdict === 'flip'}>
+          <tr class={{ top: row.verdict === 'flip' }}>
             <th scope="row" class="name">
               <span class="name-in">
                 <Glyph name={glyphFor(market?.path_to_info?.[row.unique ?? '']?.category)} />

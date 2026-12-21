@@ -256,7 +256,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
         {#if listShown}
           {#each results as r, i (r.slug)}
             <!-- svelte-ignore a11y_click_events_have_key_events (The field above drives the list from the keyboard.) -->
-            <li id="watch-option-{i}" role="option" aria-selected={i === active} class:active={i === active}
+            <li id="watch-option-{i}" role="option" aria-selected={i === active} class={{ active: i === active }}
               onpointerdown={(event) => event.preventDefault()} onclick={() => pick(r)}>
               <span class="name">{r.name}</span>
               <span class="muted">{plat(r.avg)}p · {r.vol}/48h</span>

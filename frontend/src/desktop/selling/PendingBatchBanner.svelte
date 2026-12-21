@@ -52,10 +52,7 @@ let resumeErr = $derived(listing.resumeResults.filter(r => r.status !== 'ok').le
          action, and only listings whose outcome is unknown are a caution. -->
     {const settled = $derived(!['running', 'done', 'error'].includes(listing.resumePhase) && !!listing.pendingPlan)}
     {const interrupted = $derived(settled && !!batch)}
-    <section data-shell class="card ui-panel pending-banner"
-      class:failed={listing.resumePhase === 'error' || (settled && (!batch || !!listing.durabilityError))}
-      class:uncertain={interrupted && !listing.durabilityError && uncertainRemaining > 0}
-      class:act={interrupted && !listing.durabilityError && uncertainRemaining === 0}
+    <section data-shell class={['card ui-panel pending-banner', { failed: listing.resumePhase === 'error' || (settled && (!batch || !!listing.durabilityError)), uncertain: interrupted && !listing.durabilityError && uncertainRemaining > 0, act: interrupted && !listing.durabilityError && uncertainRemaining === 0 }]}
       bind:this={root}>
       {#if listing.resumePhase === 'running'}
         <div data-shell class="row">

@@ -247,9 +247,9 @@
     {/if}
 
     {#if routine.tasks.length}
-      <ul class="checklist-items" class:drop-end={dropBefore === null}>
+      <ul class={['checklist-items', { 'drop-end': dropBefore === null }]}>
         {#each routine.tasks as task (task.id)}
-          <li class:done={completed.has(task.id)} class:dragging={draggingId === task.id} class:drop-before={dropBefore === task.id} ondragover={event => dragOverRow(event, task.id)} ondrop={event => void dropOnRow(event, task.id)}>
+          <li class={{ done: completed.has(task.id), dragging: draggingId === task.id, 'drop-before': dropBefore === task.id }} ondragover={event => dragOverRow(event, task.id)} ondrop={event => void dropOnRow(event, task.id)}>
             {#if editingId === task.id}
               <div class="goal-edit">
                 <input class="ui-input" data-edit-field aria-label={t(routine.cadence === 'monthly' ? 'routine.goalText' : 'routine.itemText')} maxlength={MAX_GOAL_LENGTH} bind:value={editDraft} onkeydown={editKey} />

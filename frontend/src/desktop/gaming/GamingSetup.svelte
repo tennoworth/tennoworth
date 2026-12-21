@@ -46,7 +46,7 @@
       <li>
         <button type="button" class="gm-row" role="switch" aria-checked={autoScanOn} onclick={() => onautoscan(!autoScanOn)}>
           <span class="gm-main"><span class="gm-name">{t('gaming.autoScan')}</span><span class="gm-sub">{t('gaming.autoScanHelp')}</span></span>
-          <span class="gm-switch" class:on={autoScanOn}>{autoScanOn ? t('gaming.on') : t('gaming.off')}</span>
+          <span class={['gm-switch', { on: autoScanOn }]}>{autoScanOn ? t('gaming.on') : t('gaming.off')}</span>
         </button>
       </li>
     {/if}
@@ -54,7 +54,7 @@
       <li>
         <button type="button" class="gm-row" role="switch" aria-checked={overlay.enabled} onclick={() => onoverlay(!overlay.enabled)}>
           <span class="gm-main"><span class="gm-name">{t('gaming.overlay')}</span><span class="gm-sub">{t('gaming.overlayHelp')}</span></span>
-          <span class="gm-switch" class:on={overlay.enabled}>{overlay.enabled ? t('gaming.on') : t('gaming.off')}</span>
+          <span class={['gm-switch', { on: overlay.enabled }]}>{overlay.enabled ? t('gaming.on') : t('gaming.off')}</span>
         </button>
       </li>
     {/if}

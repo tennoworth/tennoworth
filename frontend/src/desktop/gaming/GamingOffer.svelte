@@ -46,9 +46,9 @@
     </div>
     <div class="gm-offer-actions">
       <!-- Once the recheck finds the offer gone, whispering is no longer the next step: dismissing is. -->
-      <button type="button" class="gm-action" class:primary={!gone} onclick={() => watch.copy()}>{t(watch.copied ? 'offer.copied' : 'offer.copy')}</button>
+      <button type="button" class={['gm-action', { primary: !gone }]} onclick={() => watch.copy()}>{t(watch.copied ? 'offer.copied' : 'offer.copy')}</button>
       <button type="button" class="gm-action" bind:this={phoneButton} onclick={openPhone}>{t('gaming.offerPhone')}</button>
-      <button type="button" class="gm-action" class:primary={gone} onclick={dismiss}>{t('gaming.offerDismiss')}</button>
+      <button type="button" class={['gm-action', { primary: gone }]} onclick={dismiss}>{t('gaming.offerDismiss')}</button>
     </div>
   </section>
   <dialog bind:this={dialog} class="cryptobox gm-phone" aria-labelledby="gm-phone-title" onclose={phoneClosed}>

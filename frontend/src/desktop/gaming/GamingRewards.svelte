@@ -43,7 +43,7 @@
     <ul class="gm-cards">
       {#each result.slots as slot (slot.index)}
         {const plat = $derived(slot.livePlatinum ?? slot.cachedPlatinum)}
-        <li class="gm-card" class:best={slot.bestPlatinum || slot.bestDucats}>
+        <li class={['gm-card', { best: slot.bestPlatinum || slot.bestDucats }]}>
           <span class="gm-name">{slot.name ?? t('gaming.unread')}</span>
           <span class="gm-big mono">{plat != null ? plat : '-'}<span class="unit">p</span></span>
           {#if slot.ducats != null}<span class="gm-sub">{t('gaming.ducats', { count: slot.ducats })}</span>{/if}

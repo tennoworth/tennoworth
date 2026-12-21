@@ -87,7 +87,7 @@
 
 {#if open}
   <div class="backdrop" role="dialog" aria-modal="true" aria-labelledby="rm-title" use:reviewFocus bind:this={dialogNode}>
-    <div class="modal" class:session={controller.hasSession}>
+    <div class={['modal', { session: controller.hasSession }]}>
       <DialogHeader titleId="rm-title" title={t('review.title')} onclose={controller.close} />
 
       {#if controller.reviewBlockReason && controller.phase === 'review'}<div class="ui-notice" data-tone="warn" role="status">{controller.reviewBlockReason} {#if listingBlockReason && onrecheck}<button class="btn" onclick={onrecheck}>{listingActionLabel ?? t('sell.checkListings')}</button>{:else if !listingBlockReason}<button class="btn" onclick={controller.close}>{t('review.closeReview')}</button>{/if}</div>{/if}
@@ -166,7 +166,7 @@
                 <!-- A ranked item's rank follows its name, so two rows of one item at different ranks name their controls apart. -->
                 {const rank = $derived(row.max_rank != null || why.rank ? tierText(row.rank, null) : '')}
                 {const label = $derived([row.name, rank, tierText(null, row.variant)].filter(Boolean).join(' · '))}
-                <tr class:dim={!row.include}>
+                <tr class={{ dim: !row.include }}>
                   <td><input type="checkbox" aria-label={t('review.includeItem', { item: label })} bind:checked={controller.plan[i].include} /></td>
                   <td>{row.name}{#if rank}<span class={why.rank ? 'refused' : 'muted'} title={why.rank}>{' · '}{rank}{#if why.rank}<span class="visually-hidden">{' '}{why.rank}</span>{/if}</span>{/if}{#if row.variant}<span class="muted">{' · '}{row.variant}</span>{/if}
                     {#if row.held}<br /><span class="muted">{t('review.adviceHold')}</span>{/if}
@@ -219,13 +219,12 @@
                   <td>
                     <input
                       type="number"
-                      class="price"
+                      class={['price', { off: !!off && !why.price }]}
                       aria-label={t('review.priceFor', { item: label })}
                       min={MIN_PLATINUM}
                       max={MAX_PLATINUM}
                       bind:value={controller.plan[i].platinum}
                       disabled={!row.include}
-                      class:off={!!off && !why.price}
                       aria-invalid={why.price ? 'true' : undefined}
                       aria-describedby={why.price || off ? `review-${i}-price` : undefined}
                       title={why.price ?? off ?? undefined}
@@ -234,7 +233,7 @@
                     {#if why.price || off}<span id="review-{i}-price" class="visually-hidden">{why.price ?? off}</span>{/if}
                   </td>
                   <td class="muted">{plat(row.avg)}</td>
-                  <td class="live-cell" class:above={v === 'above'} class:belowbid={v === 'below-bid'}>
+                  <td class={['live-cell', { above: v === 'above', belowbid: v === 'below-bid' }]}>
                     {#if !live}
                       <span class="muted">·</span>
                     {:else if live.error}
@@ -309,7 +308,7 @@
             <tbody>
               {#each controller.serverResults as r, i (i)}
                 <tr>
-                  <td class:ok={r.status === 'ok'} class:bad={r.status === 'error'} class:warn={r.status === 'pending' || r.status === 'uncertain_mutation'}>
+                  <td class={{ ok: r.status === 'ok', bad: r.status === 'error', warn: r.status === 'pending' || r.status === 'uncertain_mutation' }}>
                     {r.status === 'ok' ? '✓' : r.status === 'pending' || r.status === 'uncertain_mutation' ? '…' : '✗'}
                   </td>
                   <td>

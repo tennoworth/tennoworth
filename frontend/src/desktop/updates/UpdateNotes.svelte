@@ -120,7 +120,7 @@
 <dialog bind:this={dialog} class="cryptobox update-notes" onkeydown={containFocus} aria-labelledby="update-notes-title" aria-describedby="update-notes-intro" oncancel={event => { event.preventDefault(); dismiss(); }}>
   {#if data}
     <header class="notes-header">
-      <div class="status-row"><span class="status-label" class:installed={!manual && !data.earlier_version_unknown}>{t(!manual && !data.earlier_version_unknown ? 'notes.installed' : 'notes.installedVersion')}</span><button class="btn ghost close-notes" aria-label={t('notes.close')} onclick={dismiss}>×</button></div>
+      <div class="status-row"><span class={['status-label', { installed: !manual && !data.earlier_version_unknown }]}>{t(!manual && !data.earlier_version_unknown ? 'notes.installed' : 'notes.installedVersion')}</span><button class="btn ghost close-notes" aria-label={t('notes.close')} onclick={dismiss}>×</button></div>
       <h2 id="update-notes-title" bind:this={title} tabindex="-1">{t('notes.title')}</h2>
       <p id="update-notes-intro">{t(data.previous_version ? 'notes.sinceLast' : 'notes.thisVersion')} {#if data.releases.length > 1}{t('notes.combined', { count: data.releases.length })}{/if}</p>
       <div class="version-strip"><span class="versions">{data.previous_version ? `v${data.previous_version} → v${data.current_version}` : `v${data.current_version}`}</span><span>{t('notes.releases', { count: data.releases.length })}</span></div>
@@ -130,7 +130,7 @@
       {#if data.partial_history}<p class="ui-notice" data-tone="warn">{t('notes.partial')} <a href="https://github.com/tennoworth/tennoworth/releases" target="_blank" rel="noopener noreferrer">{t('notes.history')}</a>.</p>{/if}
       {#each groups as group}
         {#if group.changes.length}
-          <section class="change-group" class:action-needed={group.kind === 'action'}>
+          <section class={['change-group', { 'action-needed': group.kind === 'action' }]}>
             <h3>{group.name}</h3>
             {#each group.changes as change (change.id)}
               <article class="change" lang="en"><h4>{change.title}{#if change.platforms.length === 1}<span class="platform">{change.platforms[0] === 'linux' ? 'Linux' : 'Windows'}</span>{/if}</h4><p>{change.body}</p></article>

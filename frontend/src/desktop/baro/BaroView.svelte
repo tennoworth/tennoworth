@@ -40,7 +40,7 @@ import TraderCalendar from '../../features/calendar/TraderCalendar.svelte';
         </p>
       </section>
       {@render keepSection()}
-      <section data-shell class="card ui-panel baro-card" class:here={baroState?.phase === 'here'}>
+      <section data-shell class={['card ui-panel baro-card', { here: baroState?.phase === 'here' }]}>
         <div data-shell class="row">
           <div data-shell class="src">
             <span data-shell class="baro-icon" aria-hidden="true">⌬</span>

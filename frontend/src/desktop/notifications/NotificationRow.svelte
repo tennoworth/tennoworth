@@ -21,7 +21,7 @@
 
 <!-- Trades carry plat and the trade partner, price-watch hits a seller, the
      digest and Baro what the player holds: none of it goes into a report. -->
-<article class="notification-entry" class:unread={!entry.read} aria-label={entry.title} data-report-private={PRIVATE.has(entry.category) ? '' : undefined}>
+<article class={['notification-entry', { unread: !entry.read }]} aria-label={entry.title} data-report-private={PRIVATE.has(entry.category) ? '' : undefined}>
   <header class="entry-head">
     <div class="entry-title"><h3>{entry.title}</h3><div class="entry-meta"><span>{t(entry.read ? 'note.read' : 'note.unread')} · {t(`note.cat.${entry.category}`)}</span></div></div>
     <div class="entry-time"><time class="clock" datetime={date.iso}>{date.time}</time><span>{date.label}{date.shortDate ? ` · ${date.shortDate}` : ''}</span></div>

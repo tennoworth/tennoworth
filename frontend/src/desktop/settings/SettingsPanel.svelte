@@ -329,7 +329,7 @@
       <!-- What buyers see is the everyday question. -->
       <a href="#settings-account" onclick={() => sections.reveal('account')}><span class="k">warframe.market</span><strong class="with-mark"><PresenceMark kind={presenceMark(presence.status)} />{presenceWord(presence.status)}</strong><span>{presenceLine(presence.status)}</span></a>
     {:else}
-      <a href="#settings-account" onclick={() => sections.reveal('account')}><span class="k">warframe.market</span><strong class:ok={wfmStatus?.unlocked}>{locked ? t('settings.lockedWord') : sessionText()}</strong><span>{locked ? t('settings.unlockToUse') : signedOut ? t('settings.signInToUse') : ''}</span></a>
+      <a href="#settings-account" onclick={() => sections.reveal('account')}><span class="k">warframe.market</span><strong class={{ ok: wfmStatus?.unlocked }}>{locked ? t('settings.lockedWord') : sessionText()}</strong><span>{locked ? t('settings.unlockToUse') : signedOut ? t('settings.signInToUse') : ''}</span></a>
     {/if}
   </div>
   <!-- Only sections the cards above do not already link to: each extra link
@@ -384,7 +384,7 @@
         <div class="ui-setting-copy"><label for="overlay-enabled">{t('settings.recognition')}</label><p>{t('settings.recognitionHelp')}</p>{#if overlay.enabled && overlayStatus?.lastRun}<p>{lastRunText()}</p>{/if}</div>
         <div class="ui-setting-control">
           <label class="ui-setting-check"><input id="overlay-enabled" type="checkbox" checked={overlay.enabled} use:pending={savingOverlay} onchange={(event) => saveOverlay({ ...overlay!, enabled: event.currentTarget.checked })}><span>{t('settings.enabled')}</span></label>
-          {#if overlayStatus}<span class="status" class:good={['watching', 'showing'].includes(overlayStatus.state)}>{overlayStateText(overlayStatus)}</span>{/if}
+          {#if overlayStatus}<span class={['status', { good: ['watching', 'showing'].includes(overlayStatus.state) }]}>{overlayStateText(overlayStatus)}</span>{/if}
         </div>
       </div>
       <div class="split">
@@ -431,7 +431,7 @@
       <div class="ui-setting-row">
         <div class="ui-setting-copy"><strong>{t('settings.session')}</strong><p>{t(signedOut ? 'settings.signInHelp' : locked ? 'settings.lockedHelp' : 'settings.logoutHelp')}</p></div>
         <div class="ui-setting-control">
-          <span class="status" class:ok={wfmStatus?.unlocked}>{sessionText()}</span>
+          <span class={['status', { ok: wfmStatus?.unlocked }]}>{sessionText()}</span>
           {#if signedOut}
             {#if onwfmauth}<button type="button" class="btn primary sign-in" onclick={() => onwfmauth('needs_login')}>{t('settings.signIn')}</button>{/if}
           {:else if wfmStatus}

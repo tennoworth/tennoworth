@@ -462,7 +462,7 @@
         <div class="mark" style="left:{(m.x / viewport.w) * 100}%;top:{(m.y / viewport.h) * 100}%;width:{(m.w / viewport.w) * 100}%;height:{(m.h / viewport.h) * 100}%"><span>{i + 1}</span></div>
       {/each}
       {#if hover && stage === 'pointing'}
-        <div class="hover" class:below={hover.rect.y < 28} style="left:{(hover.rect.x / viewport.w) * 100}%;top:{(hover.rect.y / viewport.h) * 100}%;width:{(hover.rect.w / viewport.w) * 100}%;height:{(hover.rect.h / viewport.h) * 100}%"><span>{hover.name}{#if under.length > 1}&nbsp; [ ] {Math.min(depth, under.length - 1) + 1}/{under.length}{/if}</span></div>
+        <div class={['hover', { below: hover.rect.y < 28 }]} style="left:{(hover.rect.x / viewport.w) * 100}%;top:{(hover.rect.y / viewport.h) * 100}%;width:{(hover.rect.w / viewport.w) * 100}%;height:{(hover.rect.h / viewport.h) * 100}%"><span>{hover.name}{#if under.length > 1}&nbsp; [ ] {Math.min(depth, under.length - 1) + 1}/{under.length}{/if}</span></div>
       {/if}
     </div>
     {#if stage === 'pointing'}
@@ -502,7 +502,7 @@
             {#if crop === 'none'}
               <p class="no-picture">{t('report.noPicture')}</p>
             {:else}
-              <div class="picture" role="img" aria-label={t('report.pictureAlt')}><canvas bind:this={canvas} class:brushing onpointerdown={brushDown} onpointerup={brushUp}></canvas></div>
+              <div class="picture" role="img" aria-label={t('report.pictureAlt')}><canvas bind:this={canvas} class={{ brushing }} onpointerdown={brushDown} onpointerup={brushUp}></canvas></div>
             {/if}
             <div class="ui-toolbar">
               <div class="ui-segmented" role="group" aria-label={t('report.crop.label')} use:roving>
@@ -542,7 +542,7 @@
                 <label class="fact">
                   <input type="checkbox" disabled={fact.private} checked={!fact.private && !unticked.has(factId(group.id, i))} onchange={(event) => toggleFact(factId(group.id, i), event.currentTarget.checked)} />
                   <span class="k">{fact.key}</span>
-                  <span class="v" class:muted={fact.private}>{fact.private ? t('report.hidden') : fact.value}</span>
+                  <span class={['v', { muted: fact.private }]}>{fact.private ? t('report.hidden') : fact.value}</span>
                 </label>
               {/each}
             {/if}

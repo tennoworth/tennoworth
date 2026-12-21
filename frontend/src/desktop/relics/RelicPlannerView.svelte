@@ -134,17 +134,17 @@ function rarityInitial(rarity: string): string {
                 </td>
                 {#each RUNGS as refinement (refinement)}
                   {const r = $derived(rung(p.decision, refinement))}
-                  <td data-shell class="lad" class:pick={(cracking ? 'intact' : pickedRung(p.decision)) === refinement}
+                  <td data-shell class={['lad', { pick: (cracking ? 'intact' : pickedRung(p.decision)) === refinement }]}
                     title={r ? (r.traces ? t('relic.rungTraces', { rung: rungName(refinement), ev: decimal(r.ev, 1), traces: r.traces, perTrace: decimal(r.platPerTrace, 2) }) : t('relic.rungHelp', { rung: rungName(refinement), ev: decimal(r.ev, 1) })) : undefined}>
                     {#if r}<span data-shell class="lv">{decimal(r.ev, 1)}</span><span data-shell class="lbar" aria-hidden="true"><i data-shell style="width:{Math.max(4, (r.ev / max) * 100)}%"></i></span>{:else}<Missing reason={t('relic.noRung')} />{/if}
                   </td>
                 {/each}
                 <td data-shell class="price" title={sellsIntact(p) ? t('relic.sellAll', { count: p.owned, price: plat(p.sell_now) }) : t('relic.crackAll')}>≈{plat(advisedValue(p))}<span data-shell class="unit">p</span></td>
-                <td data-shell class:ok-text={p.sell_now > p.epp} title={t('relic.orSellHelp')}>{#if p.sell_now > 0}{plat(p.sell_now)}<span data-shell class="unit">{t('relic.each')}</span>{:else}<Missing reason={t('table.noAsk')} />{/if}</td>
+                <td data-shell class={{ 'ok-text': p.sell_now > p.epp }} title={t('relic.orSellHelp')}>{#if p.sell_now > 0}{plat(p.sell_now)}<span data-shell class="unit">{t('relic.each')}</span>{:else}<Missing reason={t('table.noAsk')} />{/if}</td>
                 <td data-shell class="l why">
                   {#if cracking && p.decision}{t('relic.yourCall', { advice: verdictText(p.decision) })}
                   {:else if p.decision}{verdictText(p.decision)}{/if}
-                  <span data-shell class:warn={p.moving_count < p.total_rewards / 2}>{t('relic.moving', { moving: p.moving_count, total: p.total_rewards })}</span>
+                  <span data-shell class={{ warn: p.moving_count < p.total_rewards / 2 }}>{t('relic.moving', { moving: p.moving_count, total: p.total_rewards })}</span>
                   <details data-shell class="relic-rewards">
                     <summary data-shell>{t('relic.topDrops')}</summary>
                     <ul data-shell>

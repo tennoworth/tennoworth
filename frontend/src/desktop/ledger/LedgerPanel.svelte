@@ -257,8 +257,8 @@ import type { TradeReading } from '../../contracts/generated/web';
     <div class="vh-end">
       {#if !loadError && trades.length}
         <div class="ui-totals" role="group" aria-label={tr('ledger.summary')}>
-          <div class="cell" title={tr('ledger.soldBought', { sold: all.sales, bought: all.purchases })}><span class="k">{tr('ledger.netAllTime')}</span><span class="v" class:good={all.net > 0}>{signed(all.net)}</span></div>
-          <div class="cell" title={tr('ledger.soldBought', { sold: week.sales, bought: week.purchases })}><span class="k">{tr('ledger.last7')}</span><span class="v" class:good={week.net > 0}>{signed(week.net)}</span></div>
+          <div class="cell" title={tr('ledger.soldBought', { sold: all.sales, bought: all.purchases })}><span class="k">{tr('ledger.netAllTime')}</span><span class={['v', { good: all.net > 0 }]}>{signed(all.net)}</span></div>
+          <div class="cell" title={tr('ledger.soldBought', { sold: week.sales, bought: week.purchases })}><span class="k">{tr('ledger.last7')}</span><span class={['v', { good: week.net > 0 }]}>{signed(week.net)}</span></div>
           <div class="cell" title={tr('ledger.inOutTitle')}><span class="k">{tr('ledger.inOut')}</span><span class="v">{plat(all.platIn)}p / {plat(all.platOut)}p</span></div>
         </div>
       {/if}
@@ -301,7 +301,7 @@ import type { TradeReading } from '../../contracts/generated/web';
           <div class="weeks" role="img" aria-label={tr('ledger.chartLabel', { count: weeks.length })}>
             {#if weekMedian !== null && weekMedian > 0}<div class="median" style:bottom="{(weekMedian / weekMax) * 100}%"></div>{/if}
             {#each weeks as w (w.start)}
-              <div class="slot" title={weekTitle(w)}><div class="wbar" class:partial={w.partial} style:height="{(w.plat / weekMax) * 100}%"></div></div>
+              <div class="slot" title={weekTitle(w)}><div class={['wbar', { partial: w.partial }]} style:height="{(w.plat / weekMax) * 100}%"></div></div>
             {/each}
           </div>
           <div class="axis" aria-hidden="true">{#if weeks.length > 1}<span>{weekLabel(weeks[0]!.start)}</span>{/if}<span class="now">{tr('ledger.thisWeekSoFar')}</span></div>
@@ -388,12 +388,12 @@ import type { TradeReading } from '../../contracts/generated/web';
         <tbody>
           {#each shown as { trade: t, items } (t.id)}
             {const out = $derived(t.reading?.hidden ?? false)}
-            <tr class:left-out={out}>
+            <tr class={{ 'left-out': out }}>
               <td class="mono muted">{when(t.at)}</td>
               <td><span class="kind {t.kind}">{kindLabel(t.kind)}</span></td>
               <td class="l">{#each items as item, i}{i ? ', ' : ''}{item.label}{#if item.parts}{' '}<span class="parts">({item.parts})</span>{/if}{:else}-{/each}{#if t.reading}{' '}<span class="mark">· {tr(out ? 'ledger.notCounted' : 'ledger.edited')}</span>{/if}</td>
               <td class="l muted" data-report-private>{t.partner}</td>
-              <td class="mono r" class:good={t.kind === 'sale' && !out}>{platCell(t)}</td>
+              <td class={['mono r', { good: t.kind === 'sale' && !out }]}>{platCell(t)}</td>
               <td>{#if t.wfm_closed}<span class="muted" title={tr('ledger.listingUpdatedTitle')}>{tr('ledger.listingUpdated')}</span>{/if}</td>
               <td class="act"><button class="btn xs ghost edit" data-trade={t.id} aria-expanded={draft?.id === t.id} onclick={() => (draft?.id === t.id ? closeEditor() : openEditor(t))} title={tr('ledger.editTitle')} aria-label={tr('ledger.edit', { items: items.map((s) => s.label).join(', ') || '-' })}>✎</button></td>
             </tr>
@@ -409,7 +409,7 @@ import type { TradeReading } from '../../contracts/generated/web';
                         {#each draft.shares as share (share.name)}
                           <label class="share"><span>{share.name}</span><input type="number" min="0" step="1" bind:value={share.plat} aria-label={tr('ledger.shareFor', { item: share.name })} /><span class="unit">p</span></label>
                         {/each}
-                        <span class="left mono" class:bad={left !== 0} aria-live="polite">{left > 0 ? tr('ledger.sharesLeft', { plat: plat(left) }) : left < 0 ? tr('ledger.sharesOver', { plat: plat(-left) }) : tr('ledger.sharesDone', { plat: plat(t.plat) })}</span>
+                        <span class={['left mono', { bad: left !== 0 }]} aria-live="polite">{left > 0 ? tr('ledger.sharesLeft', { plat: plat(left) }) : left < 0 ? tr('ledger.sharesOver', { plat: plat(-left) }) : tr('ledger.sharesDone', { plat: plat(t.plat) })}</span>
                       </div>
                     {/if}
                     {#if hasSet(t)}

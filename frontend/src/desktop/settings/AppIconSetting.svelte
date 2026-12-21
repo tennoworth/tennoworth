@@ -18,7 +18,7 @@
   </div>
   <div class="options" role="radiogroup" aria-labelledby="app-icon-label" aria-describedby="app-icon-help">
     {#each APP_ICON_CHOICES as option (option)}
-      <label class="option" class:selected={appIcon.choice === option}>
+      <label class={['option', { selected: appIcon.choice === option }]}>
         <input
           type="radio"
           name="app-icon"

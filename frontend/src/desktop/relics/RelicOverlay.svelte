@@ -45,9 +45,7 @@
   {#if result}
     {#each result.slots as slot (slot.index)}
       <article
-        class="reward"
-        class:best={slot.bestPlatinum && slot.confidence >= RELIC_RECOMMENDATION_CONFIDENCE}
-        class:uncertain={slot.confidence < RELIC_RECOMMENDATION_CONFIDENCE}
+        class={['reward', { best: slot.bestPlatinum && slot.confidence >= RELIC_RECOMMENDATION_CONFIDENCE, uncertain: slot.confidence < RELIC_RECOMMENDATION_CONFIDENCE }]}
         style:left={`${slot.box.x * 100}%`}
         style:top={`${slot.box.y * 100}%`}
         style:width={`${slot.box.width * 100}%`}
@@ -61,7 +59,7 @@
             <b class="plat">{price(slot) == null ? '-' : `${price(slot)}p`}</b>
             <span>{slot.ducats == null ? '-d' : `${slot.ducats}d`}</span>
             <span>{slot.owned == null ? t('overlay.ownUnknown') : t('overlay.own', { count: slot.owned })}</span>
-            <span class="source" class:cached={slot.livePlatinum == null}>{t(slot.livePlatinum == null ? 'overlay.cached' : 'overlay.live')}</span>
+            <span class={['source', { cached: slot.livePlatinum == null }]}>{t(slot.livePlatinum == null ? 'overlay.cached' : 'overlay.live')}</span>
           </div>
           {#if slot.confidence < RELIC_RECOMMENDATION_CONFIDENCE}
             <span class="confidence">{t('overlay.check', { pct: Math.round(slot.confidence * 100) })}</span>

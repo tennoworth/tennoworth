@@ -646,14 +646,14 @@
   {:else if col.key === 'top_buy' && !(r.top_buy > 0)}
     <Missing reason={t('table.noBid')} />
   {:else if col.key === 'advice' && r.set}
-    <span class="tag set-verdict" class:set-wins={r.set.setWins} title={setVerdictTitle(r.set)}>{r.set.setWins ? t('table.set.set') : t('table.set.parts')}</span>
+    <span class={['tag set-verdict', { 'set-wins': r.set.setWins }]} title={setVerdictTitle(r.set)}>{r.set.setWins ? t('table.set.set') : t('table.set.parts')}</span>
     {#if Math.round(Math.abs(r.set.gap))}<span class="set-sub">{t('table.set.gap', { plat: Math.round(Math.abs(r.set.gap)) })}</span>{/if}
   {:else if col.key === 'advice' && r.in_sets && r.sellable === 0}
     <span class="tag set-verdict" title={t('table.set.inSetTitle', { count: r.in_sets })}>{t('table.set.inSet')}</span>
   {:else if col.key === 'advice'}
     {const advice = $derived(rowAdvice(r))}
     {#if advice}
-      <span class="advice" class:tight={fitAt > 0} title={advice.title}>
+      <span class={['advice', { tight: fitAt > 0 }]} title={advice.title}>
         {#if advice.verdict}
           <span class="verdict {advice.verdict}">{t(VERDICT_LABEL[advice.verdict])}</span>
         {:else if adviceShort && advice.note}
@@ -782,7 +782,7 @@
               {#if i === picksCut && picksCutRow}
                 <tr class="pick-cut"><td colspan="6">{@render picksCutRow()}</td></tr>
               {/if}
-              <tr class="pick" class:receipt={pickReceipt?.(p)} class:later={picksCut != null && i >= picksCut} data-report-item={p.slug} data-report-name={p.name || p.slug}>
+              <tr class={['pick', { receipt: pickReceipt?.(p), later: picksCut != null && i >= picksCut }]} data-report-item={p.slug} data-report-name={p.name || p.slug}>
                 <td class="left col-name">
                   <span class="pick-rank">{i + 1}</span>
                   {@render cell(p, columns[0], rowDelta(p))}
@@ -822,8 +822,7 @@
         {#if n > 0 || activePills.has(p.key)}
           <button
             type="button"
-            class="tag pill-chip {p.cls}"
-            class:on={activePills.has(p.key)}
+            class={['tag pill-chip', p.cls, { on: activePills.has(p.key) }]}
             aria-pressed={activePills.has(p.key)}
             onclick={() => togglePill(p.key)}
             title={t(activePills.has(p.key) ? 'table.pillStop' : 'table.pillShow', { what: t(p.what) })}
@@ -878,9 +877,7 @@
       <tr>
         {#each shownColumns as col (col.key)}
           <th
-            class={col.align}
-            class:active={sortKey === col.key}
-            class:nosort={col.noSort}
+            class={[col.align, { active: sortKey === col.key, nosort: col.noSort }]}
             data-group={col.group ? '' : undefined}
             data-key={sortKey === col.key ? '' : undefined}
             title={helpText(col.key)}
@@ -900,7 +897,7 @@
     <tbody>
       {#each paged as r (r.key ?? r.slug)}
         {const d = $derived(rowDelta(r))}
-        <tr class:row-dim={r.sellable <= 0} data-report-item={r.slug} data-report-name={r.name || r.slug}>
+        <tr class={{ 'row-dim': r.sellable <= 0 }} data-report-item={r.slug} data-report-name={r.name || r.slug}>
           {#each shownColumns as col (col.key)}
             <td class="{col.align} col-{col.key}" data-group={col.group ? '' : undefined} data-key={sortKey === col.key ? '' : undefined}>{@render cell(r, col, d, adviceBesideName)}</td>
           {/each}

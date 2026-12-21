@@ -151,7 +151,7 @@
   });
 </script>
 
-<div class="keyboard-tools" class:compact>
+<div class={['keyboard-tools', { compact }]}>
   <button type="button" class="btn ghost xs" onclick={() => open('help')}>{t('keys.title')}{#if keyboard.enabled} <kbd>{keyboard.help}</kbd>{/if}</button>
 </div>
 <dialog bind:this={dialog} class="cryptobox keyboard-dialog" aria-labelledby="keyboard-title" onclose={restoreFocus} oncancel={(event) => { event.preventDefault(); close(); }} onkeydown={dialogKey}>

@@ -97,14 +97,14 @@
       <div class="week">
         {#each week.days as d, i (d)}
           {const n = $derived(count(d))}
-          <button type="button" class="cell" class:out={new Date(d).getUTCMonth() !== week.month} style:grid-column={i + 1}
+          <button type="button" class={['cell', { out: new Date(d).getUTCMonth() !== week.month }]} style:grid-column={i + 1}
             data-day={d} tabindex={d === day || (!weeks.some((w) => w.days.includes(day)) && d === month) ? 0 : -1}
             onkeydown={(event) => dayKey(event, d)}
             aria-pressed={d === day} aria-label={n ? t('cal.dayEvents', { day: utcDay(d, true), count: n }) : t('cal.dayEmpty', { day: utcDay(d, true) })} onclick={() => { day = d; }}></button>
-          <span class="num" class:out={new Date(d).getUTCMonth() !== week.month} class:today={d === today} style:grid-column={i + 1} aria-hidden="true"><b>{new Date(d).getUTCDate()}</b></span>
+          <span class={['num', { out: new Date(d).getUTCMonth() !== week.month, today: d === today }]} style:grid-column={i + 1} aria-hidden="true"><b>{new Date(d).getUTCDate()}</b></span>
         {/each}
         {#each week.bars as bar (bar.event.id)}
-          <button type="button" class={bar.event.to === null ? 'ev-moment' : 'ev-run'} class:estimate={bar.event.estimate} data-kind={bar.event.kind}
+          <button type="button" class={[bar.event.to === null ? 'ev-moment' : 'ev-run', { estimate: bar.event.estimate }]} data-kind={bar.event.kind}
             style:grid-column="{bar.first + 1} / {bar.lastCol + 2}" style:grid-row={bar.lane + 2} title={wordsOf(bar.event).title} aria-label={wordsOf(bar.event).title} tabindex="-1"
             onclick={() => { day = Math.max(dayStart(bar.event.from), week.start); }}>
             {#if bar.event.to === null}<span class="tm">{utcTime(bar.event.from)}</span>{/if}<span class="ev-text">{bar.continued ? '◂ ' : ''}{wordsOf(bar.event).short}</span>
@@ -121,7 +121,7 @@
     <header><h3>{day === today ? t('cal.today') : t('cal.day')}</h3><span>{t('cal.utc')}</span></header>
     <p class="big"><b>{new Date(day).getUTCDate()}</b><span>{utcDay(day, true)}</span></p>
     {#each onDay as event (event.id)}
-      <div class="entry" data-kind={event.kind} class:estimate={event.estimate}>
+      <div class={['entry', { estimate: event.estimate }]} data-kind={event.kind}>
         <strong>{wordsOf(event).title}{#if event.estimate}<span class="tag">{t('cal.est')}</span>{/if}</strong>
         <EventDetail {event} {surface} />
       </div>

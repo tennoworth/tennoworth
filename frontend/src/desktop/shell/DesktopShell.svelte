@@ -690,7 +690,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 />
 {:else}
 <!-- Keep the banner region mounted while navigation or a scan changes the content. -->
-<div data-shell data-testid="desktop-mode" class={showWorkspace ? 'shell' : 'desktop-landing'} class:own-chrome={!showWorkspace && isDesktopRuntime()} bind:this={shellElement} data-sidebar={showWorkspace && sidebar.collapsed ? 'rail' : undefined} style:--sidebar={showWorkspace ? (sidebar.collapsed ? 'var(--sidebar-rail)' : `${sidebar.width}px`) : undefined}>
+<div data-shell data-testid="desktop-mode" class={[showWorkspace ? 'shell' : 'desktop-landing', { 'own-chrome': !showWorkspace && isDesktopRuntime() }]} bind:this={shellElement} data-sidebar={showWorkspace && sidebar.collapsed ? 'rail' : undefined} style:--sidebar={showWorkspace ? (sidebar.collapsed ? 'var(--sidebar-rail)' : `${sidebar.width}px`) : undefined}>
   <StatusStrip keyboardTools={firstRunKeyboard} bind:this={statusStripRef} inShell={showWorkspace} {inventory} {listing} {filters} {unresolvedCount} {unresolvedSummary} {inventoryFreshness} {inventoryStaleness} {inventoryTimestamp} {marketFreshness} {marketStaleness} {baroState} {unreadNotifications} {wfmLabel} {projectLinkAnchors} onexport={() => exportImportRef?.openExport()} onimport={() => exportImportRef?.pickImport()} onclear={() => workspace.clear()} onupdates={() => updates.check({ announce: true })} onfeedback={() => { feedbackFromMore = true; startReport(); }} onauth={(code) => wfmAuthDialogsRef?.open(code)} {presence} {activity} chrome={isDesktopRuntime() ? windowChrome : undefined} onpresencesettings={() => { settingsSection = 'account'; filters.setView('settings'); }} />
   {#if isDesktopRuntime() && !/Windows/.test(navigator.userAgent)}<ResizeEdges chrome={windowChrome} inset={!previewWindow} />{/if}
   {#if showWorkspace}
@@ -698,7 +698,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     <nav data-shell aria-label={t('shell.views')}>
       <div data-shell class="nav-group">
         <div data-shell class="nav-label">{t('shell.group.trade')}</div>
-        <button data-shell type="button" class="nav-item" data-testid="nav-sell" class:active={effectiveView === 'sell'} aria-current={effectiveView === 'sell' ? 'page' : undefined} onclick={() => filters.setView('sell')}>
+        <button data-shell type="button" class={['nav-item', { active: effectiveView === 'sell' }]} data-testid="nav-sell" aria-current={effectiveView === 'sell' ? 'page' : undefined} onclick={() => filters.setView('sell')}>
           <NavIcon name="sell" />
           <span data-shell class="label">{t(hasInventory ? estimatedGuidance ? 'shell.nav.opportunities' : 'shell.nav.sell' : 'shell.nav.inventory')}</span>
           <!-- Pinned to the unfiltered sellable count: with a narrow preset
@@ -707,10 +707,10 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
           {#if hasInventory}<span data-shell class="badge">{defaultFacts.phase === 'done' && !guidanceUnavailable && !sellableUnknown ? sellableCount : '-'}</span>{/if}
         </button>
         
-          <button data-shell type="button" class="nav-item" class:active={effectiveView === 'session'} aria-current={effectiveView === 'session' ? 'page' : undefined} onclick={() => filters.setView('session')}>
+          <button data-shell type="button" class={['nav-item', { active: effectiveView === 'session' }]} aria-current={effectiveView === 'session' ? 'page' : undefined} onclick={() => filters.setView('session')}>
           <NavIcon name="session" /><span data-shell class="label">{t('shell.nav.session')}</span></button>
         
-          <button data-shell type="button" class="nav-item" class:active={effectiveView === 'sets'} aria-current={effectiveView === 'sets' ? 'page' : undefined} onclick={() => filters.setView('sets')}>
+          <button data-shell type="button" class={['nav-item', { active: effectiveView === 'sets' }]} aria-current={effectiveView === 'sets' ? 'page' : undefined} onclick={() => filters.setView('sets')}>
           <NavIcon name="sets" />
             <span data-shell class="label">{t('shell.nav.sets')}</span>
             <span data-shell class="badge">{setResult.phase === 'done' ? setRecos.length : '-'}</span>
@@ -718,7 +718,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         <!-- Hidden only once the plan is known to be empty, so the nav does not
              shift when relic values arrive after the inventory. -->
         {#if relicPlan.length > 0 || relicResult.phase !== 'done' || relicResult.error}
-          <button data-shell type="button" class="nav-item" class:active={effectiveView === 'relics'} aria-current={effectiveView === 'relics' ? 'page' : undefined} onclick={() => filters.setView('relics')}>
+          <button data-shell type="button" class={['nav-item', { active: effectiveView === 'relics' }]} aria-current={effectiveView === 'relics' ? 'page' : undefined} onclick={() => filters.setView('relics')}>
           <NavIcon name="relics" />
             <span data-shell class="label">{t('shell.nav.relics')}</span>
             <span data-shell class="badge">{relicResult.phase === 'done' ? relicPlan.length : '-'}</span>
@@ -727,30 +727,30 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         <!-- Shown from the scan itself, not once prices arrive, so the nav does
              not shift when the market snapshot lands after the inventory. -->
         {#if resolvedRivens.length > 0 || (inventory.ownedRivens.length > 0 && !inventory.market)}
-          <button data-shell type="button" class="nav-item" class:active={effectiveView === 'rivens'} aria-current={effectiveView === 'rivens' ? 'page' : undefined} onclick={() => filters.setView('rivens')}>
+          <button data-shell type="button" class={['nav-item', { active: effectiveView === 'rivens' }]} aria-current={effectiveView === 'rivens' ? 'page' : undefined} onclick={() => filters.setView('rivens')}>
           <NavIcon name="rivens" />
             <span data-shell class="label">{t('shell.nav.rivens')}</span>
             <span data-shell class="badge">{resolvedRivens.length}</span>
           </button>
         {/if}
         {#if showBaroCard || (hasInventory && !inventory.market && !inventory.marketLoadError)}
-          <button data-shell type="button" class="nav-item baro-nav" class:active={effectiveView === 'baro'} aria-current={effectiveView === 'baro' ? 'page' : undefined} onclick={() => filters.setView('baro')}>
+          <button data-shell type="button" class={['nav-item baro-nav', { active: effectiveView === 'baro' }]} aria-current={effectiveView === 'baro' ? 'page' : undefined} onclick={() => filters.setView('baro')}>
           <NavIcon name="baro" />
             <span data-shell class="label">{t('shell.nav.baro')}</span>
             {#if baroState?.phase === 'here'}<span data-shell class="badge here">{t('shell.nav.baroHere')}</span>
             {:else if baroState && baroState.phase !== 'unknown'}<span data-shell class="badge when" title={t('shell.nav.baroArrives', { time: humanWindow(baroState.windowMs) })}>{humanWindow(baroState.windowMs).split(' ')[0]}</span>{/if}
           </button>
         {/if}
-        <button data-shell type="button" class="nav-item" class:active={effectiveView === 'routines'} aria-current={effectiveView === 'routines' ? 'page' : undefined} onclick={() => filters.setView('routines')}>
+        <button data-shell type="button" class={['nav-item', { active: effectiveView === 'routines' }]} aria-current={effectiveView === 'routines' ? 'page' : undefined} onclick={() => filters.setView('routines')}>
           <NavIcon name="routines" />
           <span data-shell class="label">{t('shell.nav.routines')}</span>
         </button>
-        <button data-shell type="button" class="nav-item" class:active={effectiveView === 'calendar'} aria-current={effectiveView === 'calendar' ? 'page' : undefined} onclick={() => filters.setView('calendar')}>
+        <button data-shell type="button" class={['nav-item', { active: effectiveView === 'calendar' }]} aria-current={effectiveView === 'calendar' ? 'page' : undefined} onclick={() => filters.setView('calendar')}>
           <NavIcon name="calendar" />
           <span data-shell class="label">{t('shell.nav.calendar')}</span>
         </button>
         {#if buildMetaDrift(inventory.market) || (hasInventory && !inventory.market && !inventory.marketLoadError)}
-          <button data-shell type="button" class="nav-item" class:active={effectiveView === 'meta'} aria-current={effectiveView === 'meta' ? 'page' : undefined} onclick={() => filters.setView('meta')}>
+          <button data-shell type="button" class={['nav-item', { active: effectiveView === 'meta' }]} aria-current={effectiveView === 'meta' ? 'page' : undefined} onclick={() => filters.setView('meta')}>
           <NavIcon name="meta" />
             <span data-shell class="label">{t('shell.nav.meta')}</span>
           </button>
@@ -759,20 +759,20 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
       <div data-shell class="nav-group">
         <div data-shell class="nav-label">{t('shell.group.manage')}</div>
-        <button data-shell type="button" class="nav-item" class:active={effectiveView === 'orders'} aria-current={effectiveView === 'orders' ? 'page' : undefined} onclick={() => filters.setView('orders')}>
+        <button data-shell type="button" class={['nav-item', { active: effectiveView === 'orders' }]} aria-current={effectiveView === 'orders' ? 'page' : undefined} onclick={() => filters.setView('orders')}>
           <NavIcon name="orders" />
           <span data-shell class="label">{t('shell.nav.orders')}</span>
           {#if ordersToFix > 0}<span data-shell class="badge fix" title={t('shell.nav.ordersToFix', { count: ordersToFix })}>{ordersToFix}</span>{/if}
         </button>
-        <button data-shell type="button" class="nav-item" class:active={effectiveView === 'watches'} aria-current={effectiveView === 'watches' ? 'page' : undefined} onclick={() => filters.setView('watches')}>
+        <button data-shell type="button" class={['nav-item', { active: effectiveView === 'watches' }]} aria-current={effectiveView === 'watches' ? 'page' : undefined} onclick={() => filters.setView('watches')}>
           <NavIcon name="watches" />
           <span data-shell class="label">{t('shell.nav.watches')}</span>
         </button>
-        <button data-shell type="button" class="nav-item" class:active={effectiveView === 'notifications'} aria-current={effectiveView === 'notifications' ? 'page' : undefined} onclick={() => filters.setView('notifications')}>
+        <button data-shell type="button" class={['nav-item', { active: effectiveView === 'notifications' }]} aria-current={effectiveView === 'notifications' ? 'page' : undefined} onclick={() => filters.setView('notifications')}>
           <NavIcon name="notifications" />
           <span data-shell class="label">{t('shell.nav.notifications')}</span>{#if unreadNotifications}<span data-shell class="badge unread">{unreadNotifications}</span>{/if}
         </button>
-        <button data-shell type="button" class="nav-item" class:active={effectiveView === 'ledger'} aria-current={effectiveView === 'ledger' ? 'page' : undefined} onclick={() => filters.setView('ledger')}>
+        <button data-shell type="button" class={['nav-item', { active: effectiveView === 'ledger' }]} aria-current={effectiveView === 'ledger' ? 'page' : undefined} onclick={() => filters.setView('ledger')}>
           <NavIcon name="ledger" />
           <span data-shell class="label">{t('shell.nav.ledger')}</span>
         </button>
@@ -780,11 +780,11 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
       <div data-shell class="nav-group">
         <div data-shell class="nav-label">{t('shell.group.library')}</div>
-        <button data-shell type="button" class="nav-item" class:active={effectiveView === 'install'} aria-current={effectiveView === 'install' ? 'page' : undefined} onclick={() => filters.setView('install')}>
+        <button data-shell type="button" class={['nav-item', { active: effectiveView === 'install' }]} aria-current={effectiveView === 'install' ? 'page' : undefined} onclick={() => filters.setView('install')}>
           <NavIcon name="faq" />
           <span data-shell class="label">{t('shell.nav.faq')}</span>
         </button>
-        <button data-shell type="button" class="nav-item" class:active={effectiveView === 'settings'} aria-current={effectiveView === 'settings' ? 'page' : undefined} onclick={() => filters.setView('settings')}>
+        <button data-shell type="button" class={['nav-item', { active: effectiveView === 'settings' }]} aria-current={effectiveView === 'settings' ? 'page' : undefined} onclick={() => filters.setView('settings')}>
           <NavIcon name="settings" />
           <span data-shell class="label">{t('shell.nav.settings')}</span>
         </button>
@@ -798,7 +798,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   </aside>
 
   {/if}
-  <main id="workspace" tabindex="-1" aria-label={t('shell.currentView')} bind:this={workspaceElement} oncontextmenu={(event) => reportRef?.rowMenu(event)} data-shell class={showWorkspace ? 'workspace' : 'landing'} class:reading-view={['install', 'settings'].includes(effectiveView)} data-testid={!showWorkspace ? 'desktop-first-run' : undefined}>
+  <main id="workspace" tabindex="-1" aria-label={t('shell.currentView')} bind:this={workspaceElement} oncontextmenu={(event) => reportRef?.rowMenu(event)} data-shell class={[showWorkspace ? 'workspace' : 'landing', { 'reading-view': ['install', 'settings'].includes(effectiveView) }]} data-testid={!showWorkspace ? 'desktop-first-run' : undefined}>
     {@render generalBanners()}
     <svelte:boundary onerror={(_error, reset) => { resetWorkspace = reset; reportPageFailure('render_failed'); }}>
     {#if !showWorkspace}

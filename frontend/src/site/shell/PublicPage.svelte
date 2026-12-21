@@ -122,7 +122,7 @@
         <p>Compare {heading}’s dated market median with its longer-term baseline before choosing a listing price. Check current offers and trading activity: a historical median does not guarantee a buyer.</p>
       {/if}
       {#if !decision}<p class="ui-notice">Snapshot <time datetime={data.stamp}>{formatStampUtcTime(data.stamp)}</time> · {data.platform.toUpperCase()}. Latest daily medians from warframe.market, not live orders, so they may be out of date.</p>{/if}
-      <p role="status" class:empty={!status}>{status}</p>
+      <p role="status" class={{ empty: !status }}>{status}</p>
       {#if kind === 'decisions'}
         <h2>Most traded Prime items in this snapshot</h2>
         <div class="public-table scroll" use:fitTable use:tableNavigation={'Most traded Prime items'}><table class="tw"><thead><tr><th class="l">Item</th><th>Daily median</th><th>Reported volume (48h)</th></tr></thead><tbody>

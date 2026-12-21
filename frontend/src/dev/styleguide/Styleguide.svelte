@@ -200,7 +200,7 @@
       <span class="edition">TennoWorth / Design system v1</span>
       <div class="ui-toolbar" role="group" aria-label="Preview theme">
         {#each ['light', 'dark'] as choice}
-          <button class="btn" class:primary={mode === choice} aria-pressed={mode === choice} onclick={() => pickTheme(choice as Mode)}>{choice === 'light' ? 'Light' : 'Dark'}</button>
+          <button class={['btn', { primary: mode === choice }]} aria-pressed={mode === choice} onclick={() => pickTheme(choice as Mode)}>{choice === 'light' ? 'Light' : 'Dark'}</button>
         {/each}
       </div>
       <a class="btn ghost" href="/?preview-desktop&sample=session">Open sample app</a>
@@ -235,7 +235,7 @@
       </div>
       <div class="mode-options" role="group" aria-label="Planning intent examples">
         {#each modes as item}
-          <button class="btn" class:primary={selected === item} aria-pressed={selected === item} onclick={() => selected = item}>{item}</button>
+          <button class={['btn', { primary: selected === item }]} aria-pressed={selected === item} onclick={() => selected = item}>{item}</button>
         {/each}
       </div>
       <p class="muted">Reading scale: supporting text, controls and data scale together on wide screens. Selection keeps its fill when hovered; focus adds an outline.</p>
