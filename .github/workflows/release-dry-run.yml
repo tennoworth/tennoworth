@@ -26,7 +26,8 @@ jobs:
   build:
     if: >-
       startsWith(github.head_ref, 'release/') || startsWith(github.head_ref, 'deps/') ||
-      startsWith(github.head_ref, 'dependabot/cargo/')
+      startsWith(github.head_ref, 'dependabot/cargo/') ||
+      startsWith(github.head_ref, 'dependabot/github_actions/')
     permissions:
       contents: read
     uses: ./.github/workflows/release-build.yml

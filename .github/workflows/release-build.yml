@@ -327,18 +327,18 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/appimage-runtime" "$APPIMAGE_TOOLS/runtime-x86_64"
           echo "617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46  $RUNNER_TEMP/appimage-runtime" | sha256sum -c --strict - || { echo "::error title=AppImage tools changed::the runtime does not match its pinned SHA-256"; exit 1; }
           cache="${XDG_CACHE_HOME:-$HOME/.cache}/tauri"
-          mkdir -p "$cache"
+          mkdir -p "$cache/linuxdeploy-07333c6-x86_64" "$cache/linuxdeploy-plugin-appimage-x86_64"
           cd "$cache"
           curl -fsSL -o AppRun-x86_64 "$APPIMAGE_TOOLS/AppRun-x86_64"
-          curl -fsSL -o linuxdeploy-07333c6-x86_64.AppImage "$APPIMAGE_TOOLS/linuxdeploy-x86_64.AppImage"
-          curl -fsSL -o linuxdeploy-plugin-appimage.AppImage "$APPIMAGE_TOOLS/linuxdeploy-plugin-appimage-x86_64.AppImage"
+          curl -fsSL -o linuxdeploy-07333c6-x86_64/linuxdeploy-07333c6-x86_64.AppImage "$APPIMAGE_TOOLS/linuxdeploy-x86_64.AppImage"
+          curl -fsSL -o linuxdeploy-plugin-appimage-x86_64/linuxdeploy-plugin-appimage.AppImage "$APPIMAGE_TOOLS/linuxdeploy-plugin-appimage-x86_64.AppImage"
           # Hashed before the build: Tauri zeroes three bytes of linuxdeploy.
           sha256sum -c --strict - <<'SUMS' || { echo "::error title=AppImage tools changed::a Tauri AppImage tool does not match its pinned SHA-256"; exit 1; }
           f30140a43a0a59e46db21bdefdf749b9e9f2c6946e92afabbacf98b8ae73fb4f  AppRun-x86_64
-          36a2d7e274d12e1050d0e9ecfe11d339ed54720b2bec464c286d53f8b07f5c62  linuxdeploy-07333c6-x86_64.AppImage
-          31e9f25d8f6169cd27cf443facf36232f95a47dd890b007adcda375cacc1b098  linuxdeploy-plugin-appimage.AppImage
+          36a2d7e274d12e1050d0e9ecfe11d339ed54720b2bec464c286d53f8b07f5c62  linuxdeploy-07333c6-x86_64/linuxdeploy-07333c6-x86_64.AppImage
+          31e9f25d8f6169cd27cf443facf36232f95a47dd890b007adcda375cacc1b098  linuxdeploy-plugin-appimage-x86_64/linuxdeploy-plugin-appimage.AppImage
           SUMS
-          chmod 755 AppRun-x86_64 linuxdeploy-07333c6-x86_64.AppImage linuxdeploy-plugin-appimage.AppImage
+          chmod 755 AppRun-x86_64 linuxdeploy-07333c6-x86_64/linuxdeploy-07333c6-x86_64.AppImage linuxdeploy-plugin-appimage-x86_64/linuxdeploy-plugin-appimage.AppImage
 
       # `tauri build` rather than `cargo build`: it produces the same binary at
       # target/release/tennoworth-desktop (so the glibc check below is
@@ -365,10 +365,11 @@ jobs:
       # beside them.
       - name: Check Tauri used only the seeded tools
         run: |
-          extra=$(find "${XDG_CACHE_HOME:-$HOME/.cache}/tauri" -mindepth 1 -maxdepth 1 \
-            ! -name AppRun-x86_64 ! -name linuxdeploy-07333c6-x86_64.AppImage \
-            ! -name linuxdeploy-plugin-appimage.AppImage \
-            ! -name linuxdeploy-plugin-gtk.sh ! -name linuxdeploy-plugin-gstreamer.sh -print)
+          cd "${XDG_CACHE_HOME:-$HOME/.cache}/tauri"
+          extra=$(find . -type f \
+            ! -path ./AppRun-x86_64 ! -path ./linuxdeploy-07333c6-x86_64/linuxdeploy-07333c6-x86_64.AppImage \
+            ! -path ./linuxdeploy-plugin-appimage-x86_64/linuxdeploy-plugin-appimage.AppImage \
+            ! -path ./gstreamer-1.0/x86_64/libgsttauriasset.so -print)
           [ -z "$extra" ] || { echo "::error title=Unpinned Tauri tool::Tauri fetched tools the seed step does not pin: $extra"; exit 1; }
 
       # Fails the release rather than shipping a binary that won't start on a
@@ -428,6 +429,9 @@ jobs:
           [ "$removed" -gt 0 ] || { echo "::error title=libwayland not stripped::no bundled libwayland in usr/lib - linuxdeploy behavior changed"; exit 1; }
           left=$(find squashfs-root -name 'libwayland-*.so*' -print)
           [ -z "$left" ] || { echo "::error title=libwayland still bundled::$left"; exit 1; }
+          # Tauri's media plugin for asset:// links, which the app never enables,
+          # belongs to no Debian package the notices below could quote.
+          find squashfs-root/usr/lib -name libgsttauriasset.so -delete
           # Reward titles over bright item art need Tesseract 5; a 4.x library
           # here means the build moved back to a host that ships one.
           compgen -G 'squashfs-root/usr/lib/libtesseract.so.5*' >/dev/null || { echo "::error title=Tesseract 5 not bundled::found: $(ls squashfs-root/usr/lib | grep -i tesseract || echo none)"; exit 1; }
