@@ -605,7 +605,7 @@ describe('publish-rolling-release', () => {
     // softprops at the pinned commit declares the input and defaults it to
     // false, which only warns and leaves the previous assets in place.
     const release = action.runs.steps.find((step: any) => String(step.uses).startsWith('softprops/action-gh-release@'));
-    expect(release.uses).toStartWith('softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3');
+    expect(release.uses).toStartWith('softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3');
     expect(release.with.fail_on_unmatched_files).toBe(true);
   });
 

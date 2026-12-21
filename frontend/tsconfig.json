@@ -29,6 +29,7 @@
     // fail at runtime - the one failure class this repo's gates exist for.
     "types": []
   },
+  "contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
   "include": ["src/**/*", "src/**/*.svelte"],
   "exclude": ["node_modules", "dist"]
 }

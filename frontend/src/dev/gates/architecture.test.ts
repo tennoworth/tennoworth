@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import ts from 'typescript';
+import { parseSync } from 'vite';
 import homeMarket from '../../../../tests/fixtures/public-market/home.json';
 
 const sources = import.meta.glob<string>(['../../**/*.ts', '../../**/*.svelte', '!../../**/*.test.ts', '!../../dev/**'], { query: '?raw', import: 'default', eager: true });
@@ -12,31 +12,43 @@ const DESKTOP = /^\.\.\/\.\.\/(desktop\/|adapters\/(desktop|services)\.ts$)/;
 const SITE = /^\.\.\/\.\.\/site\//;
 const under = (folder: string) => (path: string) => path.startsWith(`../../${folder}/`);
 
-function imports(source: string, runtimeOnly = false): string[] {
-  const scripts = source.includes('<script')
+function imports(path: string, source: string, runtimeOnly = false): string[] {
+  const scripts = path.endsWith('.svelte')
     ? Array.from(source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g), match => match[1])
     : [source];
-  return scripts.flatMap(script => {
-    const ast = ts.createSourceFile('source.ts', script, ts.ScriptTarget.Latest, true);
-    return ast.statements.flatMap(node => {
-      if ((!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node))
-        || !node.moduleSpecifier || !ts.isStringLiteral(node.moduleSpecifier)) return [];
-      if (runtimeOnly) {
-        if (ts.isImportDeclaration(node)) {
-          if (node.importClause?.isTypeOnly) return [];
-          const bindings = node.importClause?.namedBindings;
-          if (bindings && ts.isNamedImports(bindings) && !node.importClause?.name
-            && bindings.elements.length > 0 && bindings.elements.every(binding => binding.isTypeOnly)) return [];
-        } else {
-          if (node.isTypeOnly) return [];
-          const bindings = node.exportClause;
-          if (bindings && ts.isNamedExports(bindings) && bindings.elements.length > 0
-            && bindings.elements.every(binding => binding.isTypeOnly)) return [];
-        }
-      }
-      return [node.moduleSpecifier.text];
-    });
-  });
+  return scripts.flatMap(script => parse(path, script).body.flatMap(node => {
+    if (node.type !== 'ImportDeclaration' && node.type !== 'ExportNamedDeclaration' && node.type !== 'ExportAllDeclaration') return [];
+    if (!node.source) return [];
+    if (runtimeOnly) {
+      if ((node.type === 'ImportDeclaration' ? node.importKind : node.exportKind) === 'type') return [];
+      const kinds = node.type === 'ImportDeclaration'
+        ? node.specifiers.map(specifier => specifier.type === 'ImportSpecifier' ? specifier.importKind : 'value')
+        : node.type === 'ExportNamedDeclaration' ? node.specifiers.map(specifier => specifier.exportKind) : [];
+      if (kinds.length > 0 && kinds.every(kind => kind === 'type')) return [];
+    }
+    return [node.source.value];
+  }));
+}
+
+function parse(path: string, source: string) {
+  const { program, errors } = parseSync(path, source, { lang: 'ts', astType: 'ts' });
+  expect(errors, path).toEqual([]);
+  return program;
+}
+
+function calls(path: string, source: string): string[] {
+  const found: string[] = [];
+  function visit(node: unknown): void {
+    if (Array.isArray(node)) { node.forEach(visit); return; }
+    if (!node || typeof node !== 'object') return;
+    if ('type' in node && node.type === 'CallExpression') {
+      const { callee } = node as unknown as { callee: { start: number; end: number } };
+      found.push(source.slice(callee.start, callee.end));
+    }
+    Object.values(node).forEach(visit);
+  }
+  visit(parse(path, source));
+  return found;
 }
 
 describe('architecture boundaries', () => {
@@ -45,13 +57,7 @@ describe('architecture boundaries', () => {
     for (const [path, source] of Object.entries(sources).filter(([path]) => under('domain')(path))) {
       // Domain code reads contracts and other domain code, nothing else.
       expect((graph.get(path) ?? []).filter(dependency => !under('domain')(dependency) && !under('contracts')(dependency)), path).toEqual([]);
-      const ast = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
-      const runtimeCalls: string[] = [];
-      function visit(node: ts.Node): void {
-        if (ts.isCallExpression(node) && /^(fetch|Date\.now|localStorage\.|indexedDB\.|window\.|document\.)/.test(node.expression.getText(ast))) runtimeCalls.push(node.expression.getText(ast));
-        ts.forEachChild(node, visit);
-      }
-      visit(ast);
+      const runtimeCalls = calls(path, source).filter(call => /^(fetch|Date\.now|localStorage\.|indexedDB\.|window\.|document\.)/.test(call));
       expect(runtimeCalls, path).toEqual([]);
     }
   });
@@ -65,7 +71,7 @@ describe('architecture boundaries', () => {
       .join('\n');
     const outside: string[] = [];
     for (const [path, source] of Object.entries(sources).filter(([path]) => under('domain')(path))) {
-      for (const specifier of imports(source)) {
+      for (const specifier of imports(path, source)) {
         if (!specifier.startsWith('.')) { outside.push(`${path}: ${specifier}`); continue; }
         const target = new URL(specifier, new URL(path, 'https://source.invalid/src/dev/')).pathname;
         if (target.endsWith('.json')) {
@@ -141,7 +147,7 @@ function graph(runtimeOnly: boolean): Map<string, string[]> {
   const graph = new Map<string, string[]>();
   for (const [path, source] of Object.entries(sources)) {
     const dependencies: string[] = [];
-    for (const specifier of imports(source, runtimeOnly)) {
+    for (const specifier of imports(path, source, runtimeOnly)) {
       if (!specifier.startsWith('.')) continue;
       // Keys are relative to src/dev/gates/, two levels below src/.
       const target = '../..' + new URL(specifier, new URL(path, 'https://source.invalid/src/dev/')).pathname;
@@ -180,11 +186,11 @@ it('keeps static production imports acyclic and hosted dependencies public', () 
 it('finds dependencies in both component scripts and re-exports', () => {
   const source = `<script context="module" lang="ts">export { service } from '../../adapters/services';</script>
     <script lang="ts">import { view } from '../features/orders/view';</script>`;
-  expect(imports(source)).toEqual(['../../adapters/services', '../features/orders/view']);
+  expect(imports('source.svelte', source)).toEqual(['../../adapters/services', '../features/orders/view']);
 });
 
 it('keeps runtime side effects and value re-exports but omits type-only edges', () => {
-  expect(imports(`
+  expect(imports('source.ts', `
     import type { A } from './types-a';
     import { type B } from './types-b';
     export type * from './types-c';
@@ -194,4 +200,9 @@ it('keeps runtime side effects and value re-exports but omits type-only edges', 
     export { value, type E } from './mixed';
     export * from './public';
   `, true)).toEqual(['./side-effect', './initialize', './mixed', './public']);
+});
+
+it('finds nested calls by their source text', () => {
+  expect(calls('source.ts', "const é = '–'; function f() { return [Date.now(), g(() => fetch('/x'))]; }"))
+    .toEqual(['Date.now', 'g', 'fetch']);
 });

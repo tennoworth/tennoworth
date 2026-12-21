@@ -34,7 +34,6 @@
   "vitest": {
     "entry": ["src/dev/testing/native-setup.ts", "src/**/*.test.{ts,svelte}", "!src/dev/gates/architecture.test.ts", "!src/dev/gates/design-system.test.ts"]
   },
-  "ignore": ["src/dev/gates/architecture.test.ts", "src/dev/gates/design-system.test.ts"],
 
   // The browser suites run through ../scripts/gate-lock.ts, which hides their
   // `playwright test --config` from the plugin's package-script reading.
