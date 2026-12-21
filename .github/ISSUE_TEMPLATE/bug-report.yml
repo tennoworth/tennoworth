@@ -23,14 +23,10 @@ body:
     attributes:
       label: What happened?
       description: Describe the problem. Include any error message you saw.
-    validations:
-      required: true
   - type: textarea
     id: expected
     attributes:
       label: What did you expect?
-    validations:
-      required: true
   - type: textarea
     id: steps
     attributes:

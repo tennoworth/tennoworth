@@ -986,7 +986,8 @@ is wrong instead of describing it, and posts it as a public GitHub issue.
   open only the dialog can be marked. Marks are ink outlines with a filled ink
   number square, never amber: a mark is not a caution. A bar at the top says
   what to do, counts the marks and offers Review report, which also works with
-  no marks (the picture is then the whole window).
+  no marks (the picture is then the whole window). When the picture cannot be
+  taken, reporting goes straight to the review, whose notice says so.
 - **From a row.** A right-click on any table row opens a menu (the shared
   menu shape: `--panel-2`, ink outline, offset shadow) with "This price looks
   wrong" for a priced item and "Report this row…"; either marks that row and
@@ -1008,8 +1009,12 @@ is wrong instead of describing it, and posts it as a public GitHub issue.
   (`private` on the Sell column definitions), the Sell and Ledger totals, a
   Top pick's trade count, the Ledger's trade partner and the price-watch
   offer. A view that shows what the player owns or another player's name
-  marks it the same way. A row names its item with `data-report-item` (the
-  slug) and `data-report-name`, which the issue and "Already reported?" use.
+  marks it the same way; a private column header hides its whole column, and
+  private text inside a public cell is left out of the facts too. A row names
+  its item with `data-report-item` (the slug) and `data-report-name`, which
+  the issue and "Already reported?" use. "Already reported?" names each open
+  report by its number, the item and the day it was reported, never by the
+  issue's title, which anyone could have written.
 - **Hand-off.** Post on GitHub… opens the type's issue form prefilled (Price
   looks wrong, the bug report or the improvement form), puts the reviewed
   picture on the clipboard, and saves the picture and the report text under

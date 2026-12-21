@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import type { OpenIssue, OpenReports, ReportCapability, SavedReport } from '../../contracts/desktop';
-  import { t } from '../../i18n/i18n.svelte';
+  import { formatLocale, t } from '../../i18n/i18n.svelte';
   import type { MessageKey } from '../../i18n/en';
   import { busy, roving } from '../../ui/keyboard-actions';
   import {
@@ -72,16 +72,15 @@
     stage = 'capturing';
     reset(options.type ?? null);
     await frames();
-    viewport = { w: innerWidth, h: innerHeight };
-    const root = pointableRoot(document, pointDialog);
-    regions = collectRegions(root, viewport, reviewDialog);
-    hidden = privateRects(document.body, viewport);
-    const preset = options.row ? regions.find((r) => r.element === options.row) : undefined;
     void svc.openReports().then((value) => { open = value; }, () => { open = null; });
     await takePicture();
-    if (preset) {
-      marks = [markOf(preset)];
-      await showPoint();
+    viewport = { w: innerWidth, h: innerHeight };
+    regions = collectRegions(pointableRoot(document, pointDialog), viewport, reviewDialog);
+    hidden = privateRects(document.body, viewport);
+    const preset = options.row ? regions.find((r) => r.element === options.row) : undefined;
+    if (preset) marks = [markOf(preset)];
+    // Without a picture there is nothing to point at: the review says why.
+    if (preset || !picture) {
       await openReview();
     } else {
       await showPoint();
@@ -131,7 +130,6 @@
     ondiagnostics?.();
   }
 
-  // ---- Pointing ----
   function point(event: MouseEvent) {
     const stageRect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     return { x: ((event.clientX - stageRect.left) / stageRect.width) * viewport.w, y: ((event.clientY - stageRect.top) / stageRect.height) * viewport.h };
@@ -192,7 +190,6 @@
     return mark.kind === 'row' ? t('report.kind.row', { name: mark.name }) : mark.name;
   }
 
-  // ---- Review ----
   async function openReview() {
     stage = 'review';
     hover = null;
@@ -214,13 +211,13 @@
     const markGroups = marks.map((m, i) => ({ id: `m${i}`, title: t('report.factsGroup.mark', { n: i + 1, name: markName(m) }), facts: m.facts }));
     return [...markGroups, { id: 'app', title: t('report.factsGroup.app'), facts: stage === 'idle' ? [] : context() }];
   });
-  const factId = (group: string, fact: Fact) => `${group}|${fact.key}`;
+  const factId = (group: string, index: number) => `${group}|${index}`;
   function toggleFact(id: string, on: boolean) {
     const next = new Set(unticked);
     if (on) next.delete(id); else next.add(id);
     unticked = next;
   }
-  let sentGroups = $derived(groups.map((g) => ({ title: g.title, facts: g.facts.filter((f) => !f.private && !unticked.has(factId(g.id, f))) })));
+  let sentGroups = $derived(groups.map((g) => ({ title: g.title, facts: g.facts.filter((f, i) => !f.private && !unticked.has(factId(g.id, i))) })));
   let reportItem = $derived(marks.find((m) => m.item)?.item);
   let matches = $derived<OpenIssue[]>(type === 'wrong' ? alreadyReported(open, marks.map((m) => m.item)) : []);
 
@@ -238,7 +235,6 @@
     };
   }
 
-  // ---- The picture ----
   function token(name: string): string {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   }
@@ -311,7 +307,6 @@
     return btoa(binary);
   }
 
-  // ---- Sending ----
   async function save(png: string | null, link: string): Promise<SavedReport | null> {
     const f = fields();
     const subject = f.type === 'wrong' && f.item ? f.item.name : f.subject || 'report';
@@ -330,6 +325,9 @@
     } catch {
       copyStatus = 'failed';
     }
+  }
+  async function showFiles() {
+    try { await svc.showSavedReports(); } catch (error) { saveError = String(error); }
   }
   async function openLink(url: string) {
     noBrowserUrl = null;
@@ -381,16 +379,20 @@
     }
   }
 
+  function openedLine(issue: OpenIssue): string {
+    const name = reportItem?.name ?? '';
+    const date = issue.opened ? new Date(`${issue.opened}T12:00:00Z`).toLocaleDateString(formatLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    return date ? t('report.openedOn', { name, date }) : t('report.openedAbout', { name });
+  }
   const TYPE_LABEL: Record<ReportType, MessageKey> = { wrong: 'report.type.wrong', broke: 'report.type.broke', confusing: 'report.type.confusing', idea: 'report.type.idea' };
   const PROMPT: Record<ReportType, MessageKey> = { wrong: 'report.prompt.wrong', broke: 'report.prompt.broke', confusing: 'report.prompt.confusing', idea: 'report.prompt.idea' };
   function typeLabel(value: ReportType): string {
     return t(TYPE_LABEL[value]);
   }
 
-  // ---- Row menu ----
   /** Right-click on a table row: report that row. Returns whether the menu opened. */
   export function rowMenu(event: MouseEvent): boolean {
-    if (stage !== 'idle') return false;
+    if (stage !== 'idle' || (getSelection()?.toString().trim() ?? '')) return false;
     const row = (event.target as Element | null)?.closest<HTMLTableRowElement>('tbody tr');
     if (!row || !row.closest('table')?.tHead || row.closest('dialog')) return false;
     event.preventDefault();
@@ -476,7 +478,7 @@
     <form method="dialog" onsubmit={(event) => event.preventDefault()}>
       <header>
         <h3 id="report-title">{t('report.title')}</h3>
-        <button type="button" class="btn" onclick={markAgain}>{t('report.markAgain')}</button>
+        {#if picture}<button type="button" class="btn" onclick={markAgain}>{t('report.markAgain')}</button>{/if}
         <button type="button" class="btn" onclick={() => finish()}>{t('report.close')}</button>
       </header>
       <div class="body">
@@ -522,7 +524,7 @@
             <span class="caption">{t('report.already')}</span>
             <ul class="matches">
               {#each matches as issue (issue.number)}
-                <li><span><span class="num">#{issue.number}</span> {issue.title}</span><button type="button" class="btn" use:busy={working} onclick={() => post(issue)}>{t('report.addTo')}</button></li>
+                <li><span><span class="num">#{issue.number}</span> {openedLine(issue)}</span><button type="button" class="btn" use:busy={working} onclick={() => post(issue)}>{t('report.addTo')}</button></li>
               {/each}
             </ul>
           </div>
@@ -532,9 +534,9 @@
           {#each groups as group (group.id)}
             <div class="group">{group.title}</div>
             {#if group.facts.length}
-              {#each group.facts as fact (fact.key)}
+              {#each group.facts as fact, i (i)}
                 <label class="fact">
-                  <input type="checkbox" disabled={fact.private} checked={!fact.private && !unticked.has(factId(group.id, fact))} onchange={(event) => toggleFact(factId(group.id, fact), event.currentTarget.checked)} />
+                  <input type="checkbox" disabled={fact.private} checked={!fact.private && !unticked.has(factId(group.id, i))} onchange={(event) => toggleFact(factId(group.id, i), event.currentTarget.checked)} />
                   <span class="k">{fact.key}</span>
                   <span class="v" class:muted={fact.private}>{fact.private ? t('report.hidden') : fact.value}</span>
                 </label>
@@ -569,25 +571,26 @@
           <p class="paths">{#if done.saved?.picture}{done.saved.picture}<br />{/if}{done.saved?.text}</p>
           <p>{t('report.savedHow')}</p>
           <div class="ui-toolbar done-actions">
-            <button type="button" class="btn primary" onclick={() => svc.showSavedReports()}>{t('report.showFiles')}</button>
+            <button type="button" class="btn primary" onclick={showFiles}>{t('report.showFiles')}</button>
             <button type="button" class="btn" onclick={() => openLink(DISCORD)}>{t('report.openDiscord')}</button>
           </div>
         {:else}
           <ol class="steps">
             <li>{done.kind === 'add' ? t('report.step.openedAdd', { number: done.number ?? 0 }) : t('report.step.opened')}</li>
-            {#if lastPng}<li>{t('report.step.paste')}</li>{/if}
+            {#if lastPng && copyStatus !== 'failed'}<li>{t('report.step.paste')}</li>{/if}
             <li>{t('report.step.create')}</li>
           </ol>
           <p class="muted">{t('report.step.replies')}</p>
           <div class="ui-toolbar done-actions">
             {#if lastPng}<button type="button" class="btn" onclick={() => copyPicture(lastPng)}>{t('report.copyAgain')}</button>{/if}
             <button type="button" class="btn" onclick={() => done?.url && openLink(done.url)}>{t('report.openAgain')}</button>
-            {#if done.saved}<button type="button" class="btn ghost" onclick={() => svc.showSavedReports()}>{t('report.showFiles')}</button>{/if}
+            {#if done.saved}<button type="button" class="btn ghost" onclick={showFiles}>{t('report.showFiles')}</button>{/if}
           </div>
           <p class="status" aria-live="polite">{copyStatus === 'copied' ? t('report.copied') : copyStatus === 'failed' ? t('report.copyFailed') : ''}</p>
           {#if trimmed}<p class="fine">{t('report.trimmed')}</p>{/if}
           {#if done.saved}<p class="fine">{t('report.savedAlso', { path: done.saved.picture ?? done.saved.text })}</p>{/if}
         {/if}
+        {#if saveError}<p class="err" role="alert">{t('report.saveFailed', { error: saveError })}</p>{/if}
         {#if noBrowserUrl}
           <p class="err" role="alert">{t('report.noBrowser')}</p>
           <label>{t('report.link')}<textarea class="ui-input" readonly value={noBrowserUrl}></textarea></label>

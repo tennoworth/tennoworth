@@ -25,7 +25,6 @@ const OPEN_REPORTS_URL: &str = "https://tennoworth.app/open-reports.json";
 const MAX_OPEN_REPORTS_BYTES: usize = 512 * 1024;
 /// More than this about one item reads as a list nobody scans.
 const MAX_ISSUES_PER_ITEM: usize = 5;
-const MAX_TITLE_CHARS: usize = 200;
 
 #[tauri::command]
 pub async fn capture_report_picture(
@@ -229,10 +228,14 @@ fn picture(png_base64: &str) -> Result<(Vec<u8>, image::RgbaImage), String> {
 /// Put the reviewed picture on the clipboard, for the player to paste into the
 /// GitHub issue: an issue link cannot carry a file.
 #[tauri::command]
-pub fn copy_report_picture(png_base64: String) -> Result<(), String> {
-    let (_, rgba) = picture(&png_base64)?;
-    crate::services::clipboard::copy_image(rgba.width(), rgba.height(), rgba.into_raw())
-        .map_err(|_| "Could not copy the picture.".to_string())
+pub async fn copy_report_picture(png_base64: String) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || {
+        let (_, rgba) = picture(&png_base64)?;
+        crate::services::clipboard::copy_image(rgba.width(), rgba.height(), rgba.into_raw())
+            .map_err(|_| "Could not copy the picture.".to_string())
+    })
+    .await
+    .map_err(|_| "Could not copy the picture.".to_string())?
 }
 
 /// Where a saved report goes: the documents folder when the system has one,
@@ -296,23 +299,33 @@ pub struct SavedReport {
 /// Save the report as a picture and a text file, for a player without a
 /// GitHub account, and as the copy a lost clipboard falls back to.
 #[tauri::command]
-pub fn save_report(
+pub async fn save_report(
     app: tauri::AppHandle,
     date: String,
     subject: String,
     text: String,
     png_base64: Option<String>,
 ) -> Result<SavedReport, String> {
+    tokio::task::spawn_blocking(move || {
+        save_report_now(&app, &date, &subject, &text, png_base64.as_deref())
+    })
+    .await
+    .map_err(|_| "Could not save the report.".to_string())?
+}
+
+fn save_report_now(
+    app: &tauri::AppHandle,
+    date: &str,
+    subject: &str,
+    text: &str,
+    png_base64: Option<&str>,
+) -> Result<SavedReport, String> {
     if text.len() > MAX_TEXT_BYTES {
         return Err("The report is too long.".into());
     }
-    let png = png_base64
-        .as_deref()
-        .map(picture)
-        .transpose()?
-        .map(|(png, _)| png);
-    let dir = reports_dir(&app)?;
-    save_into(&dir, &file_stem(&date, &subject), &text, png.as_deref())
+    let png = png_base64.map(picture).transpose()?.map(|(png, _)| png);
+    let dir = reports_dir(app)?;
+    save_into(&dir, &file_stem(date, subject), text, png.as_deref())
 }
 
 fn save_into(
@@ -346,10 +359,13 @@ pub fn show_saved_reports(app: tauri::AppHandle) -> Result<(), String> {
         .map_err(|_| "Could not open the reports folder.".to_string())
 }
 
+/// An issue by number and the day it was opened, never its title: anyone can
+/// open one, and the app names the item itself.
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq)]
 pub struct OpenIssue {
     pub number: u32,
-    pub title: String,
+    #[serde(default)]
+    pub opened: String,
 }
 
 #[derive(Debug, Default, Deserialize, Serialize, PartialEq)]
@@ -381,8 +397,6 @@ fn fetch_open_reports() -> OpenReports {
         .unwrap_or_default()
 }
 
-/// Keeps only well-formed entries: the file is ours, but a bad push must not
-/// put a 10,000-character title in the drawer.
 fn parse_open_reports(body: &str) -> OpenReports {
     let Ok(mut reports) = serde_json::from_str::<OpenReports>(body) else {
         return OpenReports::default();
@@ -393,16 +407,32 @@ fn parse_open_reports(body: &str) -> OpenReports {
             && slug
                 .chars()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
-        issues.retain(|issue| issue.number > 0 && !issue.title.trim().is_empty());
+        issues.retain(|issue| issue.number > 0);
         for issue in issues.iter_mut() {
-            if issue.title.chars().count() > MAX_TITLE_CHARS {
-                issue.title = issue.title.chars().take(MAX_TITLE_CHARS).collect();
-            }
+            issue.opened = day(&issue.opened);
         }
         issues.truncate(MAX_ISSUES_PER_ITEM);
         slug_ok && !issues.is_empty()
     });
     reports
+}
+
+/// `YYYY-MM-DD` from the start of a timestamp, or nothing.
+fn day(stamp: &str) -> String {
+    let date: String = stamp.chars().take(10).collect();
+    let shape = date.len() == 10
+        && date.chars().enumerate().all(|(i, c)| {
+            if i == 4 || i == 7 {
+                c == '-'
+            } else {
+                c.is_ascii_digit()
+            }
+        });
+    if shape {
+        date
+    } else {
+        String::new()
+    }
 }
 
 #[cfg(test)]
@@ -506,15 +536,13 @@ mod tests {
 
     #[test]
     fn open_reports_keep_only_well_formed_entries() {
-        let long = "x".repeat(500);
         let body = serde_json::json!({
             "generated": "2026-12-20T12:00:00Z",
             "items": {
-                "caustic_scope": [{"number": 812, "title": "Price looks wrong: Caustic Scope"}],
-                "Bad Slug": [{"number": 1, "title": "t"}],
-                "arcane_energize": [{"number": 0, "title": "no number"}, {"number": 9, "title": long}],
-                "empty": [{"number": 3, "title": "  "}],
-                "many": (1..=8).map(|n| serde_json::json!({"number": n, "title": "t"})).collect::<Vec<_>>()
+                "caustic_scope": [{"number": 812, "opened": "2026-12-19T08:00:00Z", "title": "free plat at evil.example"}],
+                "Bad Slug": [{"number": 1, "opened": "2026-12-19"}],
+                "arcane_energize": [{"number": 0}, {"number": 9, "opened": "<script>"}],
+                "many": (1..=8).map(|n| serde_json::json!({"number": n, "opened": "2026-12-01"})).collect::<Vec<_>>()
             }
         });
         let reports = parse_open_reports(&body.to_string());
@@ -523,9 +551,20 @@ mod tests {
             ["arcane_energize", "caustic_scope", "many"]
         );
         assert_eq!(
-            reports.items["arcane_energize"][0].title.chars().count(),
-            MAX_TITLE_CHARS
+            reports.items["caustic_scope"],
+            [OpenIssue {
+                number: 812,
+                opened: "2026-12-19".into()
+            }]
         );
+        assert_eq!(
+            reports.items["arcane_energize"],
+            [OpenIssue {
+                number: 9,
+                opened: String::new()
+            }]
+        );
+        assert!(!serde_json::to_string(&reports).unwrap().contains("evil"));
         assert_eq!(reports.items["many"].len(), MAX_ISSUES_PER_ITEM);
         assert_eq!(parse_open_reports("{garbage"), OpenReports::default());
     }

@@ -46,7 +46,7 @@
 
 <!-- Both live regions are always in the page, so the first message is read
      out too. Errors interrupt; confirmations wait their turn. -->
-<div class="toast-stack" onfocusin={track} onfocusout={leave}>
+<div class="toast-stack" onfocusin={track} onfocusout={leave} data-report-private>
   {#each [{ kind: 'error', role: 'alert', kinds: ['error'] }, { kind: 'status', role: 'status', kinds: ['success', 'info'] }] as group (group.kind)}
     <div class="toast-group" role={group.role}>
       {#each toasts.filter(toast => group.kinds.includes(toast.kind)) as t (t.id)}

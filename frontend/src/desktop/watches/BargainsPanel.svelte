@@ -25,14 +25,14 @@
     void live.check(rows.map((b) => ({ slug: b.slug })));
   }
 
-  function liveCell(b: Bargain): { text: string; cls: string } {
+  function liveCell(b: Bargain): { text: string; cls: string; seller?: boolean } {
     const state = liveBargain(b, live.get({ slug: b.slug }));
     if (!state) return { text: t('bargains.notChecked'), cls: 'muted' };
     if (state.state === 'failed') return { text: t('bargains.checkFailed'), cls: 'muted' };
     if (state.state === 'gone') {
       return { text: state.ask == null ? t('bargains.goneNoAsk') : t('bargains.gone', { price: plat(state.ask) }), cls: 'muted' };
     }
-    return { text: state.seller ? t('bargains.holdsBy', { price: plat(state.ask), seller: state.seller }) : t('bargains.holds', { price: plat(state.ask) }), cls: 'good' };
+    return { text: state.seller ? t('bargains.holdsBy', { price: plat(state.ask), seller: state.seller }) : t('bargains.holds', { price: plat(state.ask) }), cls: 'good', seller: !!state.seller };
   }
 </script>
 
@@ -69,7 +69,7 @@
         <tbody>
           {#each rows as b (b.slug)}
             {@const cell = liveCell(b)}
-            <tr>
+            <tr data-report-item={b.slug} data-report-name={b.name}>
               <td class="l">
                 <a href={wfmItemUrl(b.slug)} target="_blank" rel="noopener noreferrer">{b.name}</a>
                 <span class="tag {b.kind}" title={t(b.kind === 'flip' ? 'bargains.flipWhat' : 'bargains.cheapWhat')}>{t(b.kind === 'flip' ? 'bargains.flip' : 'bargains.cheap')}</span>
@@ -78,7 +78,7 @@
               <td class="num" title={t(b.kind === 'flip' ? 'bargains.resaleBid' : 'bargains.resaleUsual')}>{plat(b.resale)}<span class="unit">p</span> <span class="muted">{t(b.kind === 'flip' ? 'bargains.bid' : 'bargains.usual')}</span></td>
               <td class="num">+{plat(b.margin)}<span class="unit">p</span></td>
               <td class="num muted">{b.vol}</td>
-              <td class="l {cell.cls}" aria-live="polite">{cell.text}</td>
+              <td class="l {cell.cls}" aria-live="polite" data-report-private={cell.seller ? '' : undefined}>{cell.text}</td>
             </tr>
           {/each}
         </tbody>

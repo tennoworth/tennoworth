@@ -15396,6 +15396,18 @@ msgctxt "report.already"
 msgid "Already reported?"
 msgstr "Уже сообщали?"
 
+#. An open report about the marked item, in the Already reported list. {date} is a short date.
+#, fuzzy
+msgctxt "report.openedOn"
+msgid "Price looks wrong: {name} · reported {date}"
+msgstr "Неверная цена: {name} · сообщено {date}"
+
+#. An open report about the marked item, when its date is unknown.
+#, fuzzy
+msgctxt "report.openedAbout"
+msgid "Price looks wrong: {name}"
+msgstr "Неверная цена: {name}"
+
 #. Button: comment on the open report instead of posting a new one.
 #, fuzzy
 msgctxt "report.addTo"

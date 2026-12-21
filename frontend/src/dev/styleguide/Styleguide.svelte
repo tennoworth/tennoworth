@@ -165,7 +165,7 @@
     async copyReportPicture() { message = 'Sample picture copied. Nothing was posted.'; },
     async saveReport() { return { folder: '/home/tenno/Documents/TennoWorth/reports', picture: '/home/tenno/Documents/TennoWorth/reports/2026-12-20-arcane-energize.png', text: '/home/tenno/Documents/TennoWorth/reports/2026-12-20-arcane-energize.txt' }; },
     async showSavedReports() { message = 'The reports folder would open here.'; },
-    async openReports() { return { generated: '2026-12-20T12:00:00Z', items: { arcane_energize: [{ number: 812, title: 'Price looks wrong: Arcane Energize' }] } }; },
+    async openReports() { return { generated: '2026-12-20T12:00:00Z', items: { arcane_energize: [{ number: 812, opened: '2026-12-18' }] } }; },
     async desktopOpenExternalUrl() { message = 'The GitHub issue would open here. Nothing was posted.'; return true; },
   };
   let dialog: HTMLDialogElement;

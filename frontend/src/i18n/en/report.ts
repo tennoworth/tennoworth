@@ -1,5 +1,6 @@
 // Point-and-report: marking part of the window and posting it as a GitHub
-// issue. The issue itself stays in English: it goes to the public tracker.
+// issue. The issue's title and its own labels stay English; the figures it
+// carries are written as the player saw them, in the app's language.
 import { m, type Source } from '../source';
 
 export const REPORT = {
@@ -46,6 +47,8 @@ export const REPORT = {
   'report.diagnosticsHint': m('A crash or a sign-in problem?', 'Lead-in before the link to the diagnostics report.'),
   'report.diagnostics': m('Report it with diagnostics instead', 'Link: open the bug report that includes the app-state snapshot.'),
   'report.already': m('Already reported?', 'Heading of the list of open reports about the marked item.'),
+  'report.openedOn': m('Price looks wrong: {name} · reported {date}', 'An open report about the marked item, in the Already reported list. {date} is a short date.'),
+  'report.openedAbout': m('Price looks wrong: {name}', 'An open report about the marked item, when its date is unknown.'),
   'report.addTo': m('Add to it instead', 'Button: comment on the open report instead of posting a new one.'),
   'report.post': m('Post on GitHub…', 'Primary button: open the GitHub issue.'),
   'report.save': m('Save the report', 'Button: save the picture and text as files.'),

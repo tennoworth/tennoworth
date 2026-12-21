@@ -281,7 +281,7 @@
       </tr></thead>
       <tbody>
         {#each rows as r (r.slug)}
-          <tr>
+          <tr data-report-item={r.slug} data-report-name={r.name}>
             <td class="l">{@render itemCell(r, !ducats)}</td>
             <td class="price">{@render price(r.avg)}</td>
             <td>{@render deltaCell(r)}</td>
@@ -350,7 +350,7 @@
           </tr></thead>
           <tbody>
             {#each results as r (r.slug)}
-              <tr>
+              <tr data-report-item={r.slug} data-report-name={r.name}>
                 <td class="l">{@render itemCell(r)}</td>
                 <td class="price">{@render price(r.avg)}</td>
                 <td>{@render deltaCell(r)}</td>
@@ -439,7 +439,7 @@
             </tr></thead>
             <tbody>
               {#each baroStockAll ? baroStock : baroStock.slice(0, BARO_PREVIEW) as s (s.name)}
-                <tr>
+                <tr data-report-item={s.slug || undefined} data-report-name={s.name}>
                   <td class="l">{#if s.slug}<a href={wfmItemUrl(s.slug)} target="_blank" rel="noopener noreferrer">{s.name}</a>{:else}{s.name}{/if}</td>
                   <td>{#if s.ducats != null}<span class="ducat">{s.ducats}</span>{:else}<span class="faint">-</span>{/if}</td>
                   <td class="price">{@render price(s.price)}</td>

@@ -117,3 +117,18 @@ test('Escape leaves point mode and returns focus; Save the report needs no accou
   expect(sent.some((c) => c.command === 'open_external_url')).toBe(false);
   expect(sent.find((c) => c.command === 'save_report')!.args.text).toContain('Idea');
 });
+
+test('without a picture, reporting goes straight to the review and says why', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.locator('.shell')).toBeVisible();
+  await page.evaluate(() => {
+    const w = window as any;
+    const original = w.__TAURI__.core.invoke;
+    w.__TAURI__.core.invoke = (command: string, args: unknown) => command === 'capture_report_picture' ? Promise.reject(new Error('no capture')) : original(command, args);
+  });
+  await page.locator('.sfoot').getByRole('button', { name: 'Send feedback', exact: true }).click();
+  const review = page.locator('dialog.report-review');
+  await expect(review).toContainText('Couldn’t take a picture of the window');
+  await expect(page.getByRole('dialog', { name: 'Point at it' }).getByRole('toolbar')).toHaveCount(0);
+  await expect(review.getByRole('button', { name: 'Mark again' })).toHaveCount(0);
+});

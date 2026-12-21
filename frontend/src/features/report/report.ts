@@ -43,8 +43,16 @@ const short = (text: string) => (text.length > MAX_TEXT ? `${text.slice(0, MAX_T
 
 function visibleRect(el: Element, viewport: { w: number; h: number }): Rect | null {
   const r = el.getBoundingClientRect();
-  const x0 = Math.max(0, r.left), y0 = Math.max(0, r.top);
-  const x1 = Math.min(viewport.w, r.right), y1 = Math.min(viewport.h, r.bottom);
+  let x0 = Math.max(0, r.left), y0 = Math.max(0, r.top);
+  let x1 = Math.min(viewport.w, r.right), y1 = Math.min(viewport.h, r.bottom);
+  // A row scrolled out of its pane is not on screen, whatever its box says.
+  for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+    const style = getComputedStyle(a);
+    if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+    const c = a.getBoundingClientRect();
+    if (style.overflowX !== 'visible') { x0 = Math.max(x0, c.left); x1 = Math.min(x1, c.right); }
+    if (style.overflowY !== 'visible') { y0 = Math.max(y0, c.top); y1 = Math.min(y1, c.bottom); }
+  }
   if (x1 - x0 < 4 || y1 - y0 < 4) return null;
   const style = getComputedStyle(el);
   if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) return null;
@@ -154,9 +162,17 @@ export function pointableRoot(doc: Document, skip?: Element | null): Element {
   return modals.at(-1) ?? doc.body;
 }
 
-/** Rectangles of inventory on screen, blacked out in the picture by default. */
+/** Rectangles of inventory on screen, blacked out in the picture by default.
+ *  A private column header hides its whole column. */
 export function privateRects(root: Element, viewport: { w: number; h: number }): Rect[] {
-  return Array.from(root.querySelectorAll('[data-report-private]')).flatMap((el) => visibleRect(el, viewport) ?? []);
+  const hidden = new Set<Element>(root.querySelectorAll('[data-report-private]'));
+  for (const th of Array.from(root.querySelectorAll<HTMLTableCellElement>('thead th[data-report-private]'))) {
+    const table = th.closest('table');
+    for (const row of Array.from(table?.tBodies ?? []).flatMap((b) => Array.from(b.rows))) {
+      for (const cell of Array.from(row.cells)) if (headerOf(cell) === th) hidden.add(cell);
+    }
+  }
+  return Array.from(hidden).flatMap((el) => visibleRect(el, viewport) ?? []);
 }
 
 const area = (r: Rect) => r.w * r.h;
@@ -250,7 +266,7 @@ function linkWith(fields: IssueFields, groups: FactGroup[]): string {
     case 'wrong':
       params.set('template', 'wrong-number.yml');
       params.set('title', title);
-      if (fields.item) params.set('item', `${fields.item.name} (${fields.item.slug})`);
+      params.set('item', fields.item ? `${fields.item.name} (${fields.item.slug})` : fields.subject);
       if (facts) params.set('shown', facts);
       if (note) params.set('expected', note);
       break;
@@ -289,7 +305,13 @@ export function issueLink(fields: IssueFields): { url: string; trimmed: boolean 
     const url = linkWith(fields, groups);
     if (url.length <= MAX_LINK) return { url, trimmed: true };
   }
-  return { url: linkWith({ ...fields, note: fields.note.slice(0, 1000) }, []), trimmed: true };
+  // Even the note alone is too long: keep as much of it as fits.
+  let lo = 0, hi = fields.note.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (linkWith({ ...fields, note: fields.note.slice(0, mid) }, []).length <= MAX_LINK) lo = mid; else hi = mid - 1;
+  }
+  return { url: linkWith({ ...fields, note: fields.note.slice(0, lo) }, []), trimmed: true };
 }
 
 export function issueUrl(number: number): string {

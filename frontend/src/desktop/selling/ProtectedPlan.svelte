@@ -133,7 +133,7 @@
     {#if controller.state && (Object.keys(controller.state.items).length || Object.keys(controller.state.ranked ?? {}).length)}
       <label class="ui-field">{t('keep.findInDetails')}<input class="ui-input" type="search" bind:value={detailSearch} oninput={() => detailLimit = 25} /></label>
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users must reach every quantity column.) -->
-      <div class="wrap tw" role="region" aria-label={t('keep.allocation')} tabindex="0">
+      <div class="wrap tw" role="region" aria-label={t('keep.allocation')} tabindex="0" data-report-private>
         <table class="tw"><thead><tr><th class="l">{t('keep.col.item')}</th><th>{t('keep.col.own')}</th><th>{t('keep.col.keep')}</th><th>{t('keep.col.listed')}</th><th>{t('keep.col.canSell')}</th></tr></thead>
         <tbody>{#each detailRows.slice(0, detailLimit) as { key, name, row } (key)}<tr><td class="l">{name}</td><td>{row.owned}</td><td>{row.protected}</td><td>{row.listed ?? t('keep.unknown')}</td><td>{row.available ?? (row.estimated == null ? t('keep.unavailableCell') : t('keep.estimated', { count: row.estimated }))}</td></tr>{/each}</tbody></table>
       </div>

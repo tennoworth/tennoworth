@@ -29,8 +29,6 @@ body:
     attributes:
       label: What did you expect?
       description: What you see it selling for, and where (trade chat, warframe.market).
-    validations:
-      required: true
   - type: input
     id: surface
     attributes:

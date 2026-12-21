@@ -12,15 +12,11 @@ body:
     attributes:
       label: What are you trying to do?
       description: Tell us about the task you want TennoWorth to help with.
-    validations:
-      required: true
   - type: textarea
     id: friction
     attributes:
       label: What gets in your way?
       description: What feels difficult, confusing, or missing today?
-    validations:
-      required: true
   - type: textarea
     id: suggestion
     attributes:

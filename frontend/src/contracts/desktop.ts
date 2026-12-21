@@ -114,7 +114,8 @@ export interface ClipboardCapability {
 }
 
 export interface SavedReport { folder: string; picture: string | null; text: string }
-export interface OpenIssue { number: number; title: string }
+/** An open issue by number and the day it was opened (YYYY-MM-DD, or empty). */
+export interface OpenIssue { number: number; opened: string }
 /** Open "price looks wrong" issues by item slug, as the site publishes them. */
 export interface OpenReports { generated: string; items: Record<string, OpenIssue[]> }
 

@@ -80,6 +80,17 @@ describe('what the app knew about a row', () => {
     expect(pointableRoot(document, dialog)).toBe(document.body);
   });
 
+  it('blacks out a whole column when only its header is marked', () => {
+    document.body.innerHTML = `<table><thead><tr><th>Item</th><th data-report-private>Qty</th></tr></thead><tbody><tr><td>A</td><td>7</td></tr></tbody></table>`;
+    const [, qtyHead] = Array.from(document.querySelectorAll('th'));
+    const [, qty] = Array.from(document.querySelectorAll('td'));
+    place(qtyHead, 100, 0, 50, 20);
+    place(qty, 100, 20, 50, 20);
+    place(document.querySelectorAll('td')[0], 0, 20, 100, 20);
+    expect(privateRects(document.body, VIEWPORT)).toContainEqual({ x: 100, y: 20, w: 50, h: 20 });
+    expect(rowFacts(document.querySelector('tbody tr') as HTMLTableRowElement)).toEqual([{ key: 'Item', value: 'A' }, { key: 'Qty', value: '', private: true }]);
+  });
+
   it('finds the inventory to black out', () => {
     sellTable();
     expect(privateRects(document.body, VIEWPORT)).toEqual([
@@ -163,6 +174,16 @@ describe('the GitHub issue', () => {
     }
   });
 
+  it('fills every required field, so GitHub never refuses Create for a note left empty', () => {
+    const requiredIds = (form: string) => Array.from(form.matchAll(/\n    id:\s*([\w-]+)\n(?:(?:      |    (?!id:)).*\n)*?    validations:\n      required: true/g), (m) => m[1]);
+    const forms_: Record<string, string> = { wrong: 'wrong-number', broke: 'bug-report', confusing: 'improvement', idea: 'improvement' };
+    for (const type of ['wrong', 'broke', 'confusing', 'idea'] as const) {
+      const url = new URL(issueLink(fields({ type, note: '', item: undefined })).url);
+      for (const id of requiredIds(forms[forms_[type]])) expect(url.searchParams.get(id), `${type}: ${id}`).toBeTruthy();
+    }
+    expect(requiredIds(forms['wrong-number'])).toEqual(['item']);
+  });
+
   it('labels a Price looks wrong issue so the site can list it as already reported', () => {
     expect(forms['wrong-number']).toMatch(/labels:\s*\[[^\]]*wrong-number/);
   });
@@ -181,6 +202,23 @@ describe('the GitHub issue', () => {
       .toBe('**Mark 1 · Türkçe**\n\n**App**\n\n| | |\n|---|---|\n| View | landing |');
   });
 
+  it('stays under the link cap even when the note alone is too long', () => {
+    const { url, trimmed } = issueLink(fields({ note: '価格がおかしい'.repeat(120) }));
+    expect(trimmed).toBe(true);
+    expect(url.length).toBeLessThanOrEqual(MAX_LINK);
+    expect(new URL(url).searchParams.get('expected')?.startsWith('価格がおかしい')).toBe(true);
+  });
+
+  it('leaves out what is scrolled out of its pane', () => {
+    document.body.innerHTML = `<div id="pane" style="overflow:auto"><table><thead><tr><th>Item</th></tr></thead><tbody><tr data-report-item="a" data-report-name="A"><td>A</td></tr></tbody></table></div>`;
+    place(document.getElementById('pane')!, 0, 0, 500, 100);
+    place(document.querySelector('table')!, 0, 0, 500, 400);
+    place(document.querySelector('th')!, 0, 0, 500, 30);
+    place(document.querySelector('tr[data-report-item]')!, 0, 300, 500, 30);
+    place(document.querySelector('td')!, 0, 300, 500, 30);
+    expect(collectRegions(document.body, VIEWPORT).filter((r) => r.kind === 'row')).toEqual([]);
+  });
+
   it('keeps a table cell from breaking the markdown table', () => {
     expect(factsMarkdown([{ title: 'Row', facts: [{ key: 'Advice', value: 'Wait | dip\nnear low' }] }])).toContain('| Advice | Wait \\| dip near low |');
   });
@@ -196,9 +234,9 @@ describe('the GitHub issue', () => {
 
 describe('already reported', () => {
   it('lists each open issue about the marked items once', () => {
-    const open = { generated: '', items: { caustic_scope: [{ number: 812, title: 'Price looks wrong: Caustic Scope' }] } };
+    const open = { generated: '', items: { caustic_scope: [{ number: 812, opened: '2026-12-19' }] } };
     const caustic = { slug: 'caustic_scope', name: 'Caustic Scope' };
-    expect(alreadyReported(open, [caustic, undefined, caustic])).toEqual([{ number: 812, title: 'Price looks wrong: Caustic Scope' }]);
+    expect(alreadyReported(open, [caustic, undefined, caustic])).toEqual([{ number: 812, opened: '2026-12-19' }]);
     expect(alreadyReported(null, [caustic])).toEqual([]);
   });
 });

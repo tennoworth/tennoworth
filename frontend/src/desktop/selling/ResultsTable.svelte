@@ -548,7 +548,7 @@
   {@const names = loadoutNames(usedBy)}
   {@const open = !!openUsedBy[rowKey]}
   {@const shortened = names.length > USED_BY_CAP && !open}
-  <span class="set-parts used-by">
+  <span class="set-parts used-by" data-report-private>
     {#if names.length}{t('table.usedBy', { names: listNames(shortened ? [...names.slice(0, USED_BY_CAP - 1), t('table.usedByMore', { count: names.length - USED_BY_CAP + 1 })] : names) })}{/if}{#if names.length && usedBy.unplaced}{' · '}{/if}{#if usedBy.unplaced}{t('table.unplaced', { count: usedBy.unplaced })}{/if}
     {#if names.length > USED_BY_CAP}
       <button

@@ -310,7 +310,7 @@ export async function installPreview() {
       return Promise.resolve({ folder, picture: args?.pngBase64 ? `${folder}/${stem}.png` : null, text: `${folder}/${stem}.txt` });
     }
     if (cmd === 'open_reports') {
-      return Promise.resolve({ generated: '2026-12-20T12:00:00Z', items: { arcane_energize: [{ number: 812, title: 'Price looks wrong: Arcane Energize' }] } });
+      return Promise.resolve({ generated: '2026-12-20T12:00:00Z', items: { arcane_energize: [{ number: 812, opened: '2026-12-18' }] } });
     }
     if (cmd === 'test_notification') return Promise.resolve('Test sent (preview).');
     if (cmd === 'update_overlay_settings') return Promise.resolve(args?.settings ?? null);
