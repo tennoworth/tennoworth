@@ -24,6 +24,19 @@ import type { SettingsStore } from '../../contracts/state-store';
 let { theme, store }: { theme: ThemeController; store?: SettingsStore } = $props();
 const transport = new HostedTransport();
 let reportSheet = $state<SiteReportSheet>();
+function findReported(name: string) {
+  const slug = market?.catalog?.[name.toLowerCase()];
+  const entry = slug ? market?.items[slug] : undefined;
+  if (!slug || !entry) return null;
+  return {
+    item: { slug, name },
+    facts: [
+      { key: 'Avg', value: `${entry.avg}p` },
+      { key: 'Low ask', value: entry.low_sell ? `${entry.low_sell}p` : '-' },
+      { key: 'Vol 48h', value: String(entry.vol) },
+    ],
+  };
+}
 function reportContext() {
   return [
     { key: 'Page', value: `${location.pathname}${location.search}` },
@@ -128,7 +141,7 @@ let marketFreshness = $derived(marketFreshnessBucket(market?.updated_at, display
 
   <Links />
   <SiteFooter home stamp={market?.updated_at ?? null} {theme} {store} shortcuts onreport={() => reportSheet?.openBlank()} />
-  <SiteReportSheet bind:this={reportSheet} context={reportContext} version={`build ${__APP_COMMIT__}`} />
+  <SiteReportSheet bind:this={reportSheet} context={reportContext} version={`build ${__APP_COMMIT__}`} find={findReported} />
 </main>
 
 {#snippet handoffPanel(rows: import('svelte').ComponentProps<typeof DesktopShowcase>['rows'])}

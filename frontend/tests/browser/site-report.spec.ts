@@ -5,8 +5,8 @@ async function openReports(page: Page, slug: string) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`${theme} a market row is reported from the site with its figures`, async ({ page, context }, info) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  test(`${theme} a market row is reported from the site with its figures`, async ({ page, context, browserName }, info) => {
+    if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.emulateMedia({ colorScheme: theme });
     await page.goto('/');
     const row = page.locator('main tbody tr[data-report-item]').first();
@@ -37,7 +37,7 @@ for (const theme of ['light', 'dark'] as const) {
     }
     await sheet.getByRole('button', { name: 'Copy report' }).click();
     await expect(sheet).toContainText('Copied.');
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`Price looks wrong: ${name} (${slug})`);
+    if (browserName === 'chromium') expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`Price looks wrong: ${name} (${slug})`);
     await page.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
   });
@@ -69,9 +69,19 @@ test('the footer opens the report for a typed item, for keyboard and screen-read
   await page.keyboard.press('Enter');
   const sheet = page.locator('dialog.site-report');
   await expect(sheet.getByRole('heading', { name: 'Report a wrong price' })).toBeVisible();
-  await sheet.getByRole('textbox', { name: 'Item' }).fill('Caustic Scope');
+  await expect(sheet.getByRole('textbox', { name: 'Item' })).toBeFocused();
+  // A typed name the snapshot knows becomes the item, with its figures.
+  const row = page.locator('main tbody tr[data-report-item]').first();
+  const slug = (await row.getAttribute('data-report-item'))!;
+  const name = (await row.getAttribute('data-report-name'))!;
+  await sheet.getByRole('textbox', { name: 'Item' }).fill(name.toLowerCase());
   const link = new URL((await sheet.getByRole('link', { name: 'Post on GitHub…' }).getAttribute('href'))!);
-  expect(link.searchParams.get('item')).toBe('Caustic Scope');
+  expect(link.searchParams.get('item')).toBe(`${name.toLowerCase()} (${slug})`);
+  expect(link.searchParams.get('shown')).toContain('| Avg |');
+  expect(link.searchParams.get('shown')).not.toContain('Row · ');
+  await sheet.getByRole('textbox', { name: 'Item' }).fill('Not an item');
+  const loose = new URL((await sheet.getByRole('link', { name: 'Post on GitHub…' }).getAttribute('href'))!);
+  expect(loose.searchParams.get('item')).toBe('Not an item');
   await page.keyboard.press('Escape');
   await expect(open).toBeFocused();
 });

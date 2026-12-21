@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import type { OpenIssue, OpenReports } from '../../contracts/desktop';
   import type { MessageKey } from '../../i18n/en';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
@@ -12,8 +12,11 @@
     /** What the page knew regardless of the row: page, snapshot, window. */
     context: () => Fact[];
     version: string;
+    /** The item a typed name means, with its snapshot figures, so a report from
+     *  the footer is grouped with the open reports about the same item. */
+    find?: (name: string) => { item: ReportItem; facts: Fact[] } | null;
   }
-  let { context, version }: Props = $props();
+  let { context, version, find }: Props = $props();
   const LONG_PRESS_MS = 550;
 
   let dialog: HTMLDialogElement;
@@ -45,7 +48,7 @@
       void fetch('/open-reports.json').then((r) => (r.ok ? r.json() : null)).then((v: OpenReports | null) => { open = v; }, () => { open = null; });
     }
     dialog.showModal();
-    dialog.querySelector<HTMLElement>('.type-choice button[aria-pressed="true"]')?.focus();
+    void tick().then(() => dialog.querySelector<HTMLElement>(target ? '.type-choice button[aria-pressed="true"]' : 'input')?.focus());
   }
 
   /** From the footer: a report with the item typed in, for keyboard and screen-reader visitors. */
@@ -54,7 +57,7 @@
   }
 
   // A pointer on a link or on selected text keeps the browser's own menu
-  // (open in a new tab, copy); the keyboard's menu key still reaches the sheet.
+  // (open in a new tab, copy).
   function rowOf(event: Event, pointer: boolean): HTMLTableRowElement | null {
     const target = event.target as Element | null;
     const tr = target?.closest<HTMLTableRowElement>('tbody tr');
@@ -65,7 +68,7 @@
     return tr;
   }
 
-  /** Right-click on a market row, or the keyboard's menu key on one. */
+  /** Right-click on a market row. */
   export function contextmenu(event: MouseEvent) {
     if (press) { clearTimeout(press.timer); press = null; }
     const kind = (event as PointerEvent).pointerType;
@@ -97,8 +100,8 @@
     if (pressed) { event.preventDefault(); event.stopPropagation(); pressed = false; }
   }
 
-  function openedLine(issue: OpenIssue): string {
-    const name = row?.item?.name ?? '';
+  function openedLine(issue: OpenIssue & { item: ReportItem }): string {
+    const name = issue.item.name;
     const date = issue.opened ? new Date(`${issue.opened}T12:00:00Z`).toLocaleDateString(formatLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '';
     return date ? t('report.openedOn', { name, date }) : t('report.openedAbout', { name });
   }
@@ -108,17 +111,21 @@
     if (on) next.delete(id); else next.add(id);
     unticked = next;
   }
+  let typed = $derived(row && !row.name && typedItem.trim() ? find?.(typedItem.trim()) ?? null : null);
   let fields = $derived.by((): IssueFields | null => {
     if (!row) return null;
-    const sent = row.facts.filter((f, i) => !f.private && !unticked.has(factId(f, i)));
+    const item = row.item ?? typed?.item;
+    const facts = row.facts.length ? row.facts : typed?.facts ?? [];
+    const name = row.name || typed?.item.name || typedItem.trim();
+    const sent = facts.filter((f, i) => !f.private && !unticked.has(factId(f, i)));
     return {
-      type, item: row.item, subject: row.name || typedItem.trim(), note,
-      groups: [{ title: `Row · ${row.name}`, facts: sent }, { title: 'Page', facts: untrack(() => context()) }],
+      type, item, subject: name, note,
+      groups: [...(name ? [{ title: row.name ? `Row · ${name}` : name, facts: sent }] : []), { title: 'Page', facts: untrack(() => context()) }],
       surface: 'Website', version, os: null,
     };
   });
   let link = $derived(fields ? issueLink(fields) : null);
-  let matches = $derived(type === 'wrong' && row?.item ? alreadyReported(open, [row.item]) : []);
+  let matches = $derived(type === 'wrong' && (row?.item ?? typed?.item) ? alreadyReported(open, [row?.item ?? typed?.item]) : []);
 
   async function copy() {
     if (!fields || !link) return;
