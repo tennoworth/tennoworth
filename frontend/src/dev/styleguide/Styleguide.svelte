@@ -51,7 +51,8 @@
     return session;
   });
   // Fictional rows for the production Sell table: sortable header buttons,
-  // the shared Column guide, and an Advice column with each kind of answer.
+  // the shared Column guide, an Advice column with each kind of answer, and an
+  // Avg that is the 90-day median.
   const sellRow = (name: string, slug: string, owned: number, low: number, vol: number, score: number, advice: Partial<SellRow> = {}): SellRow => ({
     key: slug, slug, subtype: null, name, owned, sellable: owned, leveled: 0, type: 'Upgrades', kept_lvl: null,
     ducats: null, plat_per_100d: null, avg_price: low + 1, low_sell: low, clearing_price: low, low5_avg: low, top_buy: low - 2,
@@ -64,6 +65,8 @@
     sellRow('Arcane Energize', 'arcane_energize', 12, 7, 362, 84, { timing: 'hold', crowded: true, row_advice: { act: 'wait', basis: 'price', overruled: false } }),
     sellRow('Sample Prime Systems', 'sample_prime_systems', 2, 12, 41, 40, { vault_status: 'vaulted', advice: 'hold', advice_cause: { kind: 'post_vault', days: 21 }, advice_reasons: ['vaulted 21 d ago - the post-vault ramp typically runs for months', '30 d move +4%'], row_advice: { act: 'wait', basis: 'calendar', overruled: true } }),
     sellRow('Sample long item name for wrapping', 'sample_long', 4, 4, 68, 18, { timing: 'drop', patience: true, row_advice: { act: null, basis: 'price', overruled: false } }),
+    // No trade in 48 hours: its Avg is the 90-day median, marked and footnoted.
+    sellRow('Sample quiet mod', 'sample_quiet', 3, 15, 0, 9, { row_advice: null }),
   ];
   // In the app native orders the rows (market_domain::sell_filter); these
   // fictional rows are reordered here so the sample's headers sort.
@@ -337,7 +340,7 @@
     <section class="view-header"><h2>Sell</h2><p class="lede">Items worth listing right now, ranked by priority.</p><div class="vh-end"><div class="ui-totals" role="group" aria-label="Sample totals"><div class="cell"><span class="k">Owned</span><span class="v">5</span></div><div class="cell"><span class="k">Sellable</span><span class="v">3</span><span class="d up">+1</span></div><div class="cell"><span class="k">Stack value</span><span class="v">292<span class="unit">p</span></span></div><div class="cell attn"><span class="k">Needs fixing</span><span class="v">1</span></div></div></div></section>
     <section class="view-header"><h2>My orders</h2><p class="lede">Your active warframe.market listings, fetched live from the desktop app.</p><div class="vh-end"><button class="btn primary" onclick={() => message = 'Check live is the view’s primary action.'}>Check live</button></div></section>
   </section>{/if}
-  {#if dataState === 'sell'}<section class="ui-stack"><h2>Sortable analytical table</h2><p>Headers are sort buttons that announce their order; the Column guide explains every visible column. In Visual, an item's picture opens the picture viewer and its name opens warframe.market.</p><ResultsTable results={sortedSellSample} visibleColumns={['name', 'owned', 'sell_score', 'low_sell', 'volume_48h', 'advice', 'potential_plat']} bind:sort={sellSort} /><ItemArtViewer loadText={async () => ({ description: 'Reloading drains up to half your Health based on ammo created.', stats: ['+20% Critical Chance and Critical Damage for every 20 Health drained.', 'Capped at 360%.'], ranks: [10, 12, 14, 16, 18, 20].map((pct) => [`+${pct}% Critical Chance and Critical Damage for every 20 Health drained.`, 'Capped at 360%.']), drain: 2 })} /></section>{/if}
+  {#if dataState === 'sell'}<section class="ui-stack"><h2>Sortable analytical table</h2><p>Headers are sort buttons that announce their order; the Column guide explains every visible column. In Visual, an item's picture opens the picture viewer and its name opens warframe.market. An Avg that is the 90-day median (no trade in 48 hours) carries an asterisk in its gutter, and the footnote under the table says what it is.</p><ResultsTable results={sortedSellSample} visibleColumns={['name', 'owned', 'sell_score', 'avg_price', 'low_sell', 'volume_48h', 'advice', 'potential_plat']} bind:sort={sellSort} /><ItemArtViewer loadText={async () => ({ description: 'Reloading drains up to half your Health based on ammo created.', stats: ['+20% Critical Chance and Critical Damage for every 20 Health drained.', 'Capped at 360%.'], ranks: [10, 12, 14, 16, 18, 20].map((pct) => [`+${pct}% Critical Chance and Critical Damage for every 20 Health drained.`, 'Capped at 360%.']), drain: 2 })} /></section>{/if}
   {#if dataState === 'review'}<section class="ui-panel ui-stack"><h2>Listing review</h2><p>A caution keeps Send on: a dashed amber border, described but valid. A value the send would refuse is marked invalid in red, says what would pass, and the footer repeats the first reason beside the disabled Send.</p><div><button class="btn" onclick={() => (reviewOpen = true)}>Preview listing review</button></div></section><ReviewSample bind:open={reviewOpen} />{/if}
   {#if dataState === 'updates'}<section class="ui-panel ui-stack"><h2>Changes across installed versions</h2><p>One plain-English summary combines skipped releases, with a version history beneath it.</p><button class="btn" onclick={() => notesRef?.open()}>Preview what’s new</button></section>{/if}
   {#if dataState === 'updates'}<UpdateNotes bind:this={notesRef} services={notesServices} />{/if}

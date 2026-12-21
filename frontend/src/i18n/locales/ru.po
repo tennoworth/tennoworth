@@ -14402,6 +14402,12 @@ msgctxt "market.col.avgHelp"
 msgid "Average of WFM sales in the last 48 h. An item with no trade in that time shows its 90-day median."
 msgstr "Средняя цена закрытых сделок за последние 48 ч, взвешенная по объёму. Для предмета без сделок за это время показана медиана за 90 дней."
 
+#. Said of an Avg price marked with an asterisk: its tooltip, what a screen reader reads after it, and the footnote under the table after the asterisk. The item had no trade in the last 48 hours, so Avg shows its 90-day median instead of the 48-hour average.
+#, fuzzy
+msgctxt "market.medianAvg"
+msgid "90-day median: no trade in the last 48 hours"
+msgstr "Медиана за 90 дней: сделок за последние 48 часов не было"
+
 #. Column header: change against the 90-day median.
 #. Max 6 characters.
 #, fuzzy

@@ -20,6 +20,8 @@
     type HandoffRow,
   } from '../../domain/market-browse';
   import Sparkline from '../../ui/Sparkline.svelte';
+  import AvgPrice from '../../ui/AvgPrice.svelte';
+  import { avgIsMedian } from '../../domain/avg-basis';
   import Pager from '../../ui/Pager.svelte';
   import { pageWindow } from '../../ui/paging';
   import { hasSparkline } from '../../ui/sparkline';
@@ -263,6 +265,14 @@
 <!-- A price cell's value; missing stays "-" without a unit. -->
 {#snippet price(v: number | null | undefined)}{plat(v)}{#if plat(v) !== '-'}<span class="unit">p</span>{/if}{/snippet}
 
+<!-- Explains the asterisk on an Avg that is the 90-day median, in words a
+     phone shows without hover. -->
+{#snippet medianNote(rows: BrowseRow[])}
+  {#if rows.some((r) => avgIsMedian(r.avg, r.vol))}
+    <div class="line median-note"><span class="exp"><span aria-hidden="true">*</span> {t('market.medianAvg')}</span></div>
+  {/if}
+{/snippet}
+
 <!-- Mini table: Item · Avg · Δ 90d · Trend · Vol 48h (+ Ducats). The price sits
      beside the name so a phone shows it first; trend and volume hide before it.
      Number columns size to their content, so a big move ("▲153%") or a busy
@@ -283,7 +293,7 @@
         {#each rows as r (r.slug)}
           <tr data-report-item={r.slug} data-report-name={r.name}>
             <td class="l">{@render itemCell(r, !ducats)}</td>
-            <td class="price">{@render price(r.avg)}</td>
+            <td class="price"><AvgPrice avg={r.avg} vol={r.vol} unit /></td>
             <td>{@render deltaCell(r)}</td>
             <td>{@render trendCell(r, 56, 16)}</td>
             <td>{r.vol.toLocaleString(formatLocale())}</td>
@@ -293,6 +303,7 @@
       </tbody>
     </table>
     </div>
+    {@render medianNote(rows)}
   {:else}
     <div class="body"><p>{emptyText}</p></div>
   {/if}
@@ -352,7 +363,7 @@
             {#each results as r (r.slug)}
               <tr data-report-item={r.slug} data-report-name={r.name}>
                 <td class="l">{@render itemCell(r)}</td>
-                <td class="price">{@render price(r.avg)}</td>
+                <td class="price"><AvgPrice avg={r.avg} vol={r.vol} unit /></td>
                 <td>{@render deltaCell(r)}</td>
                 <td>{@render trendCell(r, 60, 18)}</td>
                 <td>{@render price(r.lowSell)}</td>
@@ -365,6 +376,7 @@
           </tbody>
         </table>
         </div>
+        {@render medianNote(results)}
         {#if resultsAll}<Pager window={resultsWindow} total={search.total} label={t('market.searchPages')} target={firstResult} onpage={(next) => (resultsPage = next)} />{/if}
         <div class="line">
           {#if search.total > SEARCH_PREVIEW}<button type="button" class="btn xs" aria-expanded={resultsAll} onclick={() => { resultsAll = !resultsAll; resultsPage = 0; }}>{resultsAll ? t('market.showTop', { count: SEARCH_PREVIEW }) : t('market.browseAll', { count: search.total })}</button>{/if}
@@ -543,6 +555,7 @@
   .context-tabs .n { font-family: var(--font-mono); font-size: var(--text-caption); }
   .wrap.vaulted { display: flex; flex-direction: column; }
   .wrap.vaulted > .line { margin-top: auto; }
+  .wrap.vaulted > .line ~ .line { margin-top: 0; }
   .baro .line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
 
   @media (max-width: 35rem) {

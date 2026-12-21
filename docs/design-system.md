@@ -186,7 +186,7 @@ Current shared selectors in `app.css`: `.btn` with `primary`, `ghost`, `bad`,
 `xs`, and `lg` variants; `.wrap.tw` and `table.tw`; `dialog.cryptobox`;
 `.ui-panel`, `.view-header` with `.vh-end`, `.ui-totals`, `.general-banner`, `.ui-stack`, `.ui-toolbar`,
 `.ui-field`, `.ui-input`, `.ui-notice`, `.ui-segmented`, `.shimmer-field`, `.action-banner`,
-`.caution-edge`, `.action-edge`, and `.tag`. Notices use
+`.caution-edge`, `.action-edge`, `.table-note`, and `.tag`. Notices use
 `data-tone="good|warn|bad"` for their semantic edge (the warn edge dashed), with
 explicit readable text for meaning; a plain informational notice takes no tone. Keep feature-specific sizing local. These selectors are opt-in;
 do not globally restyle similarly named legacy component classes by accident.
@@ -484,6 +484,21 @@ last in either direction (`market_domain::sell_filter`), so a sorted
 column never leads with dashes. Totals built from unknown parts are unknown,
 never a sum that treats them as 0; a check that found nothing says so in
 words ("No visible buy order takes your …") instead of printing sums of zero.
+
+A stand-in is not the figure it stands in for. An item with no trade in the
+last 48 hours has no 48-hour average, so its Avg is the 90-day median
+(`market_domain::math::avg_is_90d_median`, read against the 48h volume of
+the same rank or variant as the price). `ui/AvgPrice.svelte` draws it like
+any other price, not muted: grey reads as unavailable, and the price is real.
+An asterisk hangs in the cell's right gutter, so the digits stay aligned and
+the row neither widens nor grows; its tooltip and screen reader text say
+"90-day median: no trade in the last 48 hours". A table showing one ends in a
+footnote that repeats the words after an asterisk, on the fit note's faded
+line (`.table-note` on the desktop, `.line` on the site), so a phone that has
+hidden Vol 48h and has no hover still explains it. The mark is ink, not amber:
+it names a different basis, not a doubt, and the thin market behind it is
+already the slow-seller tag and the Vol 48h column. Select Sell table in the
+living styleguide's Data state control to see one.
 
 A load or save error offers a way forward. `ui/RetryNotice.svelte` is the
 bad-toned `role="alert"` notice with the action that repeats the failed request

@@ -31,4 +31,14 @@ describe('DesktopShowcase', () => {
     expect(verify).not.toContain('.sha256 file');
     expect(container.querySelector('#panel-install pre.snippet code')?.textContent).toContain('SHA256SUMS.minisig');
   });
+
+  it('marks the same median-priced rows the search results just marked', () => {
+    const row = (slug: string, avg: number, vol: number) => ({
+      slug, name: slug, avg, vol, deltaPct: null, median90: avg, lowSell: avg, topBuy: 0, ratio: 0, ducats: null,
+      owned: 1, score: 10, potential: avg,
+    });
+    const { container } = render(DesktopShowcase, { props: { rows: [row('quiet', 40, 0), row('busy', 12, 30)] } });
+    expect([...container.querySelectorAll('.handoff-table .median-avg')].map((m) => m.textContent)).toEqual(['40p*, 90-day median: no trade in the last 48 hours']);
+    expect(container.textContent).toContain('* 90-day median: no trade in the last 48 hours');
+  });
 });

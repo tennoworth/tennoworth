@@ -18,6 +18,8 @@
   import { useDisplay } from '../../ui/display.svelte';
   import ItemArt from '../../ui/ItemArt.svelte';
   import Missing from '../../ui/Missing.svelte';
+  import AvgPrice from '../../ui/AvgPrice.svelte';
+  import { avgIsMedian } from '../../domain/avg-basis';
   import { rowQuantity } from './row-quantity';
   import Rich from '../../ui/Rich.svelte';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
@@ -513,6 +515,8 @@
   let pageStart = $derived(currentPage * pageSize);
   let pageEnd = $derived(Math.min(pageStart + pageSize, sorted.length));
   let paged = $derived(sorted.slice(pageStart, pageEnd));
+  // An Avg that is the 90-day median carries an asterisk the footnote explains.
+  let medianOnPage = $derived(shownColumns.some((c) => c.key === 'avg_price') && paged.some((r) => avgIsMedian(r.avg_price, r.volume_48h)));
 
   function setPage(p: number): void {
     page = Math.max(0, Math.min(p, maxPage));
@@ -690,6 +694,8 @@
     {:else}
       {fmt(0, col.key)}
     {/if}
+  {:else if col.key === 'avg_price'}
+    <AvgPrice avg={r.avg_price} vol={r.volume_48h} />
   {:else if col.key === 'medians_7d'}
     {#if hasSparkline(r.medians_7d)}
       <Sparkline class="sparkline" series={r.medians_7d} baseline={r.median_90d}
@@ -903,6 +909,7 @@
     </tbody>
   </table>
   </div>
+  {#if medianOnPage}<p class="table-note"><span aria-hidden="true">*</span> {t('market.medianAvg')}</p>{/if}
   {/if}
 
   {#if sorted.length === 0 && filterActive}
