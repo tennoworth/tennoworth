@@ -94,7 +94,7 @@ strsim = "0.11"
 [target.'cfg(target_os = "windows")'.dependencies]
 # Windows keeps the capture backend used for physical validation; Linux uses
 # X11/XWayland directly, avoiding xcap's PipeWire recorder dependency.
-xcap = "0.9"
+xcap = "0.10"
 # Used for the taskbar/Alt+Tab big icon, which Tauri never sets. Must move with
 # tauri: window.hwnd() hands over tauri's HWND type.
 # Com and Shell: the memory stream WebView2 writes a report picture into.
