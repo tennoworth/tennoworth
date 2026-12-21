@@ -122,6 +122,8 @@ observers and canvas. The helpers in `src/ui` take a function instead
 `svelte/attachments`, which installs once and passes later values to `update`.
 Write a new helper the same way, and test it across a change with `attachTo`
 and `reactiveBox` from `src/dev/testing/controller-test-root.svelte.ts`.
+`roving` and `holdPlace` take a fixed selector, and `tableNavigation` reads
+its label once.
 
 ### Conditional surfaces do not isolate global component CSS
 A component's `<style>` is bundled when the component is statically imported,
