@@ -15137,6 +15137,445 @@ msgctxt "feedback.close"
 msgid "Close"
 msgstr "Chiudi"
 
+#. Short label at the start of the bar shown while the player marks part of the window.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.point.title"
+msgid "Point at it"
+msgstr "Indicalo"
+
+#. Instructions in the marking bar. Keep the [ ] keys as they are.
+#, fuzzy
+msgctxt "report.point.hint"
+msgid "Click to mark · drag for a box · [ ] to grow or shrink"
+msgstr "Clicca per segnare · trascina per un riquadro · [ ] per allargare o restringere"
+
+#. Count of marks in the marking bar.
+#, fuzzy
+msgctxt "report.point.count"
+msgid "{n} of {max} marked"
+msgstr "{n} di {max} segnati"
+
+#. Button: go on to review what will be posted.
+#, fuzzy
+msgctxt "report.point.review"
+msgid "Review report"
+msgstr "Controlla la segnalazione"
+
+#. Button: stop reporting.
+#, fuzzy
+msgctxt "report.point.cancel"
+msgid "Cancel"
+msgstr "Annulla"
+
+#. Status while the picture is taken.
+#, fuzzy
+msgctxt "report.point.taking"
+msgid "Taking a picture of the window…"
+msgstr "Foto della finestra in corso…"
+
+#. Name of a box the player drew around something.
+#, fuzzy
+msgctxt "report.point.box"
+msgid "Box"
+msgstr "Riquadro"
+
+#. Name of a drawn box, with what it covers.
+#, fuzzy
+msgctxt "report.point.boxAround"
+msgid "Box around {name}"
+msgstr "Riquadro attorno a {name}"
+
+#. A marked table row, with the item.
+#, fuzzy
+msgctxt "report.kind.row"
+msgid "Row · {name}"
+msgstr "Riga · {name}"
+
+#. Title rail of the review drawer.
+#, fuzzy
+msgctxt "report.title"
+msgid "Send feedback"
+msgstr "Invia feedback"
+
+#. Button on the title rail: go back to marking.
+#, fuzzy
+msgctxt "report.markAgain"
+msgid "Mark again"
+msgstr "Segna di nuovo"
+
+#. Button: close the report.
+#, fuzzy
+msgctxt "report.close"
+msgid "Close"
+msgstr "Chiudi"
+
+#. Label of the report type choice.
+#, fuzzy
+msgctxt "report.type"
+msgid "What is it?"
+msgstr "Di cosa si tratta?"
+
+#. Report type: a price or figure is wrong.
+#, fuzzy
+msgctxt "report.type.wrong"
+msgid "Wrong number"
+msgstr "Numero sbagliato"
+
+#. Report type: an error or something that did not work.
+#, fuzzy
+msgctxt "report.type.broke"
+msgid "Something broke"
+msgstr "Qualcosa non funziona"
+
+#. Report type: something was hard to understand.
+#, fuzzy
+msgctxt "report.type.confusing"
+msgid "Confusing"
+msgstr "Poco chiaro"
+
+#. Report type: a suggestion.
+#, fuzzy
+msgctxt "report.type.idea"
+msgid "Idea"
+msgstr "Idea"
+
+#. Label above the picture that will be posted.
+#, fuzzy
+msgctxt "report.picture"
+msgid "Picture · {n, plural, =0 {whole window} one {# mark} other {# marks}}"
+msgstr "Immagine · {n, plural, =0 {finestra intera} one {# segno} other {# segni}}"
+
+#. Picture choice: only the marked part.
+#, fuzzy
+msgctxt "report.crop.marks"
+msgid "Marked area"
+msgstr "Area segnata"
+
+#. Picture choice: the whole window.
+#, fuzzy
+msgctxt "report.crop.all"
+msgid "Whole window"
+msgstr "Finestra intera"
+
+#. Picture choice: post without a picture.
+#, fuzzy
+msgctxt "report.crop.none"
+msgid "No picture"
+msgstr "Nessuna immagine"
+
+#. Accessible name of the picture choice.
+#, fuzzy
+msgctxt "report.crop.label"
+msgid "Picture"
+msgstr "Immagine"
+
+#. Button: black out more of the picture by dragging on it.
+#, fuzzy
+msgctxt "report.hideMore"
+msgid "Hide more…"
+msgstr "Nascondi altro…"
+
+#. Pressed state of Hide more: what to do now.
+#, fuzzy
+msgctxt "report.hiding"
+msgid "Drag on the picture to black out"
+msgstr "Trascina sull’immagine per oscurare"
+
+#. Button: remove the last blacked-out box.
+#, fuzzy
+msgctxt "report.undoHide"
+msgid "Undo last"
+msgstr "Annulla ultimo"
+
+#. Checkbox label under the picture.
+#, fuzzy
+msgctxt "report.blackout"
+msgid "Inventory is blacked out (Own, Stack value, totals). This picture will be public."
+msgstr "L’inventario è oscurato (Poss., Val. totale, totali). Questa immagine sarà pubblica."
+
+#. Shown in place of the picture when No picture is chosen.
+#, fuzzy
+msgctxt "report.noPicture"
+msgid "Only the facts below and your note are posted."
+msgstr "Vengono pubblicati solo i dati qui sotto e la tua nota."
+
+#. Notice when the window picture failed.
+#, fuzzy
+msgctxt "report.pictureFailed"
+msgid "Couldn’t take a picture of the window. The report can still be posted with the facts and your note."
+msgstr "Impossibile fotografare la finestra. Puoi comunque pubblicare la segnalazione con i dati e la tua nota."
+
+#. Accessible description of the picture preview.
+#, fuzzy
+msgctxt "report.pictureAlt"
+msgid "The picture that will be posted"
+msgstr "L’immagine che verrà pubblicata"
+
+#. Label above the list of facts.
+#, fuzzy
+msgctxt "report.facts"
+msgid "What the app knew · untick anything"
+msgstr "Cosa sapeva l’app · togli la spunta a ciò che vuoi"
+
+#. Heading of the facts about one mark.
+#, fuzzy
+msgctxt "report.factsGroup.mark"
+msgid "Mark {n} · {name}"
+msgstr "Segno {n} · {name}"
+
+#. Heading of the facts about the app (version, view, window).
+#, fuzzy
+msgctxt "report.factsGroup.app"
+msgid "App"
+msgstr "App"
+
+#. Value shown for an inventory fact that is never posted.
+#, fuzzy
+msgctxt "report.hidden"
+msgid "hidden (inventory)"
+msgstr "nascosto (inventario)"
+
+#. Label of the note field.
+#, fuzzy
+msgctxt "report.note"
+msgid "Note"
+msgstr "Nota"
+
+#. Hint after the note label.
+#, fuzzy
+msgctxt "report.noteOptional"
+msgid "optional, any language"
+msgstr "facoltativa, in qualsiasi lingua"
+
+#. Placeholder of the note for a wrong number.
+#, fuzzy
+msgctxt "report.prompt.wrong"
+msgid "What did you expect it to be? For example: it sells at 10p, not 62p"
+msgstr "Cosa ti aspettavi? Per esempio: si vende a 10p, non 62p"
+
+#. Placeholder of the note when something broke.
+#, fuzzy
+msgctxt "report.prompt.broke"
+msgid "What did you do, and what happened instead?"
+msgstr "Cosa hai fatto, e cosa è successo invece?"
+
+#. Placeholder of the note for something confusing.
+#, fuzzy
+msgctxt "report.prompt.confusing"
+msgid "What did you expect this to mean?"
+msgstr "Cosa ti aspettavi che significasse?"
+
+#. Placeholder of the note for an idea.
+#, fuzzy
+msgctxt "report.prompt.idea"
+msgid "What would make this better?"
+msgstr "Cosa lo renderebbe migliore?"
+
+#. Placeholder of the note before a type is chosen.
+#, fuzzy
+msgctxt "report.prompt.none"
+msgid "What happened, or what would you like?"
+msgstr "Cos’è successo, o cosa vorresti?"
+
+#. Lead-in before the link to the diagnostics report.
+#, fuzzy
+msgctxt "report.diagnosticsHint"
+msgid "A crash or a sign-in problem?"
+msgstr "Un crash o un problema di accesso?"
+
+#. Link: open the bug report that includes the app-state snapshot.
+#, fuzzy
+msgctxt "report.diagnostics"
+msgid "Report it with diagnostics instead"
+msgstr "Segnalalo invece con la diagnostica"
+
+#. Heading of the list of open reports about the marked item.
+#, fuzzy
+msgctxt "report.already"
+msgid "Already reported?"
+msgstr "Già segnalato?"
+
+#. Button: comment on the open report instead of posting a new one.
+#, fuzzy
+msgctxt "report.addTo"
+msgid "Add to it instead"
+msgstr "Aggiungi lì invece"
+
+#. Primary button: open the GitHub issue.
+#, fuzzy
+msgctxt "report.post"
+msgid "Post on GitHub…"
+msgstr "Pubblica su GitHub…"
+
+#. Button: save the picture and text as files.
+#, fuzzy
+msgctxt "report.save"
+msgid "Save the report"
+msgstr "Salva la segnalazione"
+
+#. Fine print under the send buttons.
+#, fuzzy
+msgctxt "report.public"
+msgid "Public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
+msgstr "Pubblico: chiunque può leggere la segnalazione e vedere l’immagine qui sopra così com’è. Serve un account GitHub; ne basta uno nuovo e anonimo. Il tuo nome su warframe.market e il tuo account di gioco non sono mai inclusi."
+
+#. Fine print while no type is chosen.
+#, fuzzy
+msgctxt "report.pickType"
+msgid "Pick what it is first."
+msgstr "Prima scegli di cosa si tratta."
+
+#. Note when the issue link could not carry every fact.
+#, fuzzy
+msgctxt "report.trimmed"
+msgid "Too long for the link: some facts are left out of the issue and kept in the saved file."
+msgstr "Troppo lungo per il link: alcuni dati restano fuori dalla segnalazione e sono nel file salvato."
+
+#. Title rail after opening the issue.
+#, fuzzy
+msgctxt "report.done.github"
+msgid "Finish on GitHub"
+msgstr "Completa su GitHub"
+
+#. Title rail after opening an existing issue.
+#, fuzzy
+msgctxt "report.done.add"
+msgid "Add to #{number}"
+msgstr "Aggiungi a #{number}"
+
+#. Title rail after saving the report.
+#, fuzzy
+msgctxt "report.done.saved"
+msgid "Saved"
+msgstr "Salvato"
+
+#. One line summing up the report.
+#, fuzzy
+msgctxt "report.done.summary"
+msgid "{type} · {marks, plural, =0 {whole window} one {# mark} other {# marks}} · {picture, select, yes {picture} other {no picture}}"
+msgstr "{type} · {marks, plural, =0 {finestra intera} one {# segno} other {# segni}} · {picture, select, yes {immagine} other {nessuna immagine}}"
+
+#. Step 1 after posting.
+#, fuzzy
+msgctxt "report.step.opened"
+msgid "The issue form opened in your browser, with the title, the facts and your note filled in."
+msgstr "Il modulo della segnalazione si è aperto nel browser con titolo, dati e nota già compilati."
+
+#. Step 1 after choosing an open report.
+#, fuzzy
+msgctxt "report.step.openedAdd"
+msgid "Issue #{number} opened in your browser."
+msgstr "La segnalazione #{number} si è aperta nel browser."
+
+#. Step 2 after posting.
+#, fuzzy
+msgctxt "report.step.paste"
+msgid "The picture is on your clipboard. Click in the text box and press Ctrl+V."
+msgstr "L’immagine è negli appunti. Clicca nella casella di testo e premi Ctrl+V."
+
+#. Step 3 after posting. Create and Comment are GitHub’s English button names.
+#, fuzzy
+msgctxt "report.step.create"
+msgid "Press Create (or Comment). Sign in first if GitHub asks; any account works."
+msgstr "Premi Create (o Comment). Accedi prima se GitHub lo chiede; va bene qualsiasi account."
+
+#. Note after the steps.
+#, fuzzy
+msgctxt "report.step.replies"
+msgid "Replies come in the issue. When a fix ships, the issue closes and GitHub tells you."
+msgstr "Le risposte arrivano nella segnalazione. Quando esce una correzione, viene chiusa e GitHub ti avvisa."
+
+#. Button: put the picture on the clipboard again.
+#, fuzzy
+msgctxt "report.copyAgain"
+msgid "Copy picture again"
+msgstr "Copia di nuovo l’immagine"
+
+#. Status after copying the picture.
+#, fuzzy
+msgctxt "report.copied"
+msgid "Copied."
+msgstr "Copiato."
+
+#. Status when copying the picture failed.
+#, fuzzy
+msgctxt "report.copyFailed"
+msgid "Couldn’t copy the picture. Attach the saved file instead."
+msgstr "Impossibile copiare l’immagine. Allega invece il file salvato."
+
+#. Button: open the GitHub issue again.
+#, fuzzy
+msgctxt "report.openAgain"
+msgid "Open it again"
+msgstr "Apri di nuovo"
+
+#. Button: open the folder with the saved report.
+#, fuzzy
+msgctxt "report.showFiles"
+msgid "Show the saved files"
+msgstr "Mostra i file salvati"
+
+#. Fine print with the saved file path.
+#, fuzzy
+msgctxt "report.savedAlso"
+msgid "Also saved to {path}, in case the clipboard was overwritten."
+msgstr "Salvato anche in {path}, nel caso gli appunti siano stati sovrascritti."
+
+#. Label before the saved file paths.
+#, fuzzy
+msgctxt "report.savedTo"
+msgid "Saved to"
+msgstr "Salvato in"
+
+#. Text after saving the report.
+#, fuzzy
+msgctxt "report.savedHow"
+msgid "Post both on the TennoWorth Discord, or anywhere you like. Your inventory is already blacked out."
+msgstr "Pubblica entrambi sul Discord di TennoWorth o dove vuoi. Il tuo inventario è già oscurato."
+
+#. Button: open the TennoWorth Discord.
+#, fuzzy
+msgctxt "report.openDiscord"
+msgid "Open Discord"
+msgstr "Apri Discord"
+
+#. Error when saving failed.
+#, fuzzy
+msgctxt "report.saveFailed"
+msgid "Couldn’t save the report: {error}"
+msgstr "Impossibile salvare la segnalazione: {error}"
+
+#. Error when the browser could not be opened.
+#, fuzzy
+msgctxt "report.noBrowser"
+msgid "Couldn’t open your browser. Copy this link into your browser to continue."
+msgstr "Impossibile aprire il browser. Copia questo link nel browser per continuare."
+
+#. Label of the link field shown when the browser could not be opened.
+#, fuzzy
+msgctxt "report.link"
+msgid "Issue link"
+msgstr "Link della segnalazione"
+
+#. Row menu item: report a wrong price on this row.
+#, fuzzy
+msgctxt "report.menu.price"
+msgid "This price looks wrong"
+msgstr "Questo prezzo sembra sbagliato"
+
+#. Row menu item: report anything about this row.
+#, fuzzy
+msgctxt "report.menu.row"
+msgid "Report this row…"
+msgstr "Segnala questa riga…"
+
+#. Accessible name of the row menu.
+#, fuzzy
+msgctxt "report.menu.label"
+msgid "Report"
+msgstr "Segnala"
+
 #. Section heading.
 #, fuzzy
 msgctxt "faq.title"

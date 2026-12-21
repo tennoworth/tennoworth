@@ -1,8 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Point-and-report in the desktop preview. The preview stands in a plain
-// picture for the native window capture; the native side is covered by its
-// own tests and checked in the real app.
 
 async function recordCalls(page: Page) {
   await page.evaluate(() => {
@@ -31,8 +28,6 @@ for (const theme of ['light', 'dark'] as const) {
     await trigger.click();
     const point = page.getByRole('dialog', { name: 'Point at it' });
     await expect(point.getByRole('toolbar')).toBeVisible();
-    // Point mode shows the picture taken as it opened; the page under it is
-    // laid out as it was then.
     const box = (await row.boundingBox())!;
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     // The smallest region under the pointer is a cell; ] grows it to the row.

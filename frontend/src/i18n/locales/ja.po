@@ -15137,6 +15137,445 @@ msgctxt "feedback.close"
 msgid "Close"
 msgstr "閉じる"
 
+#. Short label at the start of the bar shown while the player marks part of the window.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.point.title"
+msgid "Point at it"
+msgstr "場所を指す"
+
+#. Instructions in the marking bar. Keep the [ ] keys as they are.
+#, fuzzy
+msgctxt "report.point.hint"
+msgid "Click to mark · drag for a box · [ ] to grow or shrink"
+msgstr "クリックで印 · ドラッグで枠 · [ ] で範囲を広げる・狭める"
+
+#. Count of marks in the marking bar.
+#, fuzzy
+msgctxt "report.point.count"
+msgid "{n} of {max} marked"
+msgstr "{n}/{max} 個に印"
+
+#. Button: go on to review what will be posted.
+#, fuzzy
+msgctxt "report.point.review"
+msgid "Review report"
+msgstr "報告を確認"
+
+#. Button: stop reporting.
+#, fuzzy
+msgctxt "report.point.cancel"
+msgid "Cancel"
+msgstr "キャンセル"
+
+#. Status while the picture is taken.
+#, fuzzy
+msgctxt "report.point.taking"
+msgid "Taking a picture of the window…"
+msgstr "ウィンドウを撮影しています…"
+
+#. Name of a box the player drew around something.
+#, fuzzy
+msgctxt "report.point.box"
+msgid "Box"
+msgstr "枠"
+
+#. Name of a drawn box, with what it covers.
+#, fuzzy
+msgctxt "report.point.boxAround"
+msgid "Box around {name}"
+msgstr "{name} を囲む枠"
+
+#. A marked table row, with the item.
+#, fuzzy
+msgctxt "report.kind.row"
+msgid "Row · {name}"
+msgstr "行 · {name}"
+
+#. Title rail of the review drawer.
+#, fuzzy
+msgctxt "report.title"
+msgid "Send feedback"
+msgstr "フィードバックを送る"
+
+#. Button on the title rail: go back to marking.
+#, fuzzy
+msgctxt "report.markAgain"
+msgid "Mark again"
+msgstr "印を付け直す"
+
+#. Button: close the report.
+#, fuzzy
+msgctxt "report.close"
+msgid "Close"
+msgstr "閉じる"
+
+#. Label of the report type choice.
+#, fuzzy
+msgctxt "report.type"
+msgid "What is it?"
+msgstr "どんな内容ですか？"
+
+#. Report type: a price or figure is wrong.
+#, fuzzy
+msgctxt "report.type.wrong"
+msgid "Wrong number"
+msgstr "数値の誤り"
+
+#. Report type: an error or something that did not work.
+#, fuzzy
+msgctxt "report.type.broke"
+msgid "Something broke"
+msgstr "不具合"
+
+#. Report type: something was hard to understand.
+#, fuzzy
+msgctxt "report.type.confusing"
+msgid "Confusing"
+msgstr "わかりにくい"
+
+#. Report type: a suggestion.
+#, fuzzy
+msgctxt "report.type.idea"
+msgid "Idea"
+msgstr "アイデア"
+
+#. Label above the picture that will be posted.
+#, fuzzy
+msgctxt "report.picture"
+msgid "Picture · {n, plural, =0 {whole window} one {# mark} other {# marks}}"
+msgstr "画像 · {n, plural, =0 {ウィンドウ全体} other {印 # 個}}"
+
+#. Picture choice: only the marked part.
+#, fuzzy
+msgctxt "report.crop.marks"
+msgid "Marked area"
+msgstr "印の範囲"
+
+#. Picture choice: the whole window.
+#, fuzzy
+msgctxt "report.crop.all"
+msgid "Whole window"
+msgstr "ウィンドウ全体"
+
+#. Picture choice: post without a picture.
+#, fuzzy
+msgctxt "report.crop.none"
+msgid "No picture"
+msgstr "画像なし"
+
+#. Accessible name of the picture choice.
+#, fuzzy
+msgctxt "report.crop.label"
+msgid "Picture"
+msgstr "画像"
+
+#. Button: black out more of the picture by dragging on it.
+#, fuzzy
+msgctxt "report.hideMore"
+msgid "Hide more…"
+msgstr "さらに隠す…"
+
+#. Pressed state of Hide more: what to do now.
+#, fuzzy
+msgctxt "report.hiding"
+msgid "Drag on the picture to black out"
+msgstr "画像をドラッグして黒塗り"
+
+#. Button: remove the last blacked-out box.
+#, fuzzy
+msgctxt "report.undoHide"
+msgid "Undo last"
+msgstr "最後を取り消す"
+
+#. Checkbox label under the picture.
+#, fuzzy
+msgctxt "report.blackout"
+msgid "Inventory is blacked out (Own, Stack value, totals). This picture will be public."
+msgstr "インベントリは黒塗りされます（所持、合計価値、合計）。この画像は公開されます。"
+
+#. Shown in place of the picture when No picture is chosen.
+#, fuzzy
+msgctxt "report.noPicture"
+msgid "Only the facts below and your note are posted."
+msgstr "下の情報とメモだけが投稿されます。"
+
+#. Notice when the window picture failed.
+#, fuzzy
+msgctxt "report.pictureFailed"
+msgid "Couldn’t take a picture of the window. The report can still be posted with the facts and your note."
+msgstr "ウィンドウを撮影できませんでした。情報とメモだけでも報告を投稿できます。"
+
+#. Accessible description of the picture preview.
+#, fuzzy
+msgctxt "report.pictureAlt"
+msgid "The picture that will be posted"
+msgstr "投稿される画像"
+
+#. Label above the list of facts.
+#, fuzzy
+msgctxt "report.facts"
+msgid "What the app knew · untick anything"
+msgstr "アプリが把握していた内容 · 不要なものはチェックを外す"
+
+#. Heading of the facts about one mark.
+#, fuzzy
+msgctxt "report.factsGroup.mark"
+msgid "Mark {n} · {name}"
+msgstr "印 {n} · {name}"
+
+#. Heading of the facts about the app (version, view, window).
+#, fuzzy
+msgctxt "report.factsGroup.app"
+msgid "App"
+msgstr "アプリ"
+
+#. Value shown for an inventory fact that is never posted.
+#, fuzzy
+msgctxt "report.hidden"
+msgid "hidden (inventory)"
+msgstr "非表示（インベントリ）"
+
+#. Label of the note field.
+#, fuzzy
+msgctxt "report.note"
+msgid "Note"
+msgstr "メモ"
+
+#. Hint after the note label.
+#, fuzzy
+msgctxt "report.noteOptional"
+msgid "optional, any language"
+msgstr "任意・何語でも可"
+
+#. Placeholder of the note for a wrong number.
+#, fuzzy
+msgctxt "report.prompt.wrong"
+msgid "What did you expect it to be? For example: it sells at 10p, not 62p"
+msgstr "本来はいくらだと思いましたか？ 例：62p ではなく 10p で売れている"
+
+#. Placeholder of the note when something broke.
+#, fuzzy
+msgctxt "report.prompt.broke"
+msgid "What did you do, and what happened instead?"
+msgstr "何をして、代わりに何が起きましたか？"
+
+#. Placeholder of the note for something confusing.
+#, fuzzy
+msgctxt "report.prompt.confusing"
+msgid "What did you expect this to mean?"
+msgstr "どういう意味だと思いましたか？"
+
+#. Placeholder of the note for an idea.
+#, fuzzy
+msgctxt "report.prompt.idea"
+msgid "What would make this better?"
+msgstr "どうすれば良くなりますか？"
+
+#. Placeholder of the note before a type is chosen.
+#, fuzzy
+msgctxt "report.prompt.none"
+msgid "What happened, or what would you like?"
+msgstr "何が起きましたか、またはどうしてほしいですか？"
+
+#. Lead-in before the link to the diagnostics report.
+#, fuzzy
+msgctxt "report.diagnosticsHint"
+msgid "A crash or a sign-in problem?"
+msgstr "クラッシュやサインインの問題ですか？"
+
+#. Link: open the bug report that includes the app-state snapshot.
+#, fuzzy
+msgctxt "report.diagnostics"
+msgid "Report it with diagnostics instead"
+msgstr "代わりに診断情報付きで報告する"
+
+#. Heading of the list of open reports about the marked item.
+#, fuzzy
+msgctxt "report.already"
+msgid "Already reported?"
+msgstr "報告済みですか？"
+
+#. Button: comment on the open report instead of posting a new one.
+#, fuzzy
+msgctxt "report.addTo"
+msgid "Add to it instead"
+msgstr "こちらに追記する"
+
+#. Primary button: open the GitHub issue.
+#, fuzzy
+msgctxt "report.post"
+msgid "Post on GitHub…"
+msgstr "GitHub に投稿…"
+
+#. Button: save the picture and text as files.
+#, fuzzy
+msgctxt "report.save"
+msgid "Save the report"
+msgstr "報告を保存"
+
+#. Fine print under the send buttons.
+#, fuzzy
+msgctxt "report.public"
+msgid "Public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
+msgstr "公開：誰でも Issue を読めて、上の画像もそのまま見られます。GitHub アカウントが必要です（新しい匿名アカウントで構いません）。warframe.market の名前とゲームアカウントは含まれません。"
+
+#. Fine print while no type is chosen.
+#, fuzzy
+msgctxt "report.pickType"
+msgid "Pick what it is first."
+msgstr "まず種類を選んでください。"
+
+#. Note when the issue link could not carry every fact.
+#, fuzzy
+msgctxt "report.trimmed"
+msgid "Too long for the link: some facts are left out of the issue and kept in the saved file."
+msgstr "リンクに収まりません。一部の情報は Issue から外れ、保存したファイルに残ります。"
+
+#. Title rail after opening the issue.
+#, fuzzy
+msgctxt "report.done.github"
+msgid "Finish on GitHub"
+msgstr "GitHub で仕上げる"
+
+#. Title rail after opening an existing issue.
+#, fuzzy
+msgctxt "report.done.add"
+msgid "Add to #{number}"
+msgstr "#{number} に追記"
+
+#. Title rail after saving the report.
+#, fuzzy
+msgctxt "report.done.saved"
+msgid "Saved"
+msgstr "保存しました"
+
+#. One line summing up the report.
+#, fuzzy
+msgctxt "report.done.summary"
+msgid "{type} · {marks, plural, =0 {whole window} one {# mark} other {# marks}} · {picture, select, yes {picture} other {no picture}}"
+msgstr "{type} · {marks, plural, =0 {ウィンドウ全体} other {印 # 個}} · {picture, select, yes {画像あり} other {画像なし}}"
+
+#. Step 1 after posting.
+#, fuzzy
+msgctxt "report.step.opened"
+msgid "The issue form opened in your browser, with the title, the facts and your note filled in."
+msgstr "ブラウザで Issue のフォームを開き、タイトル・情報・メモを入力済みです。"
+
+#. Step 1 after choosing an open report.
+#, fuzzy
+msgctxt "report.step.openedAdd"
+msgid "Issue #{number} opened in your browser."
+msgstr "ブラウザで Issue #{number} を開きました。"
+
+#. Step 2 after posting.
+#, fuzzy
+msgctxt "report.step.paste"
+msgid "The picture is on your clipboard. Click in the text box and press Ctrl+V."
+msgstr "画像はクリップボードにあります。テキスト欄をクリックして Ctrl+V を押してください。"
+
+#. Step 3 after posting. Create and Comment are GitHub’s English button names.
+#, fuzzy
+msgctxt "report.step.create"
+msgid "Press Create (or Comment). Sign in first if GitHub asks; any account works."
+msgstr "Create（または Comment）を押します。GitHub に求められたら先にサインインしてください。どのアカウントでも構いません。"
+
+#. Note after the steps.
+#, fuzzy
+msgctxt "report.step.replies"
+msgid "Replies come in the issue. When a fix ships, the issue closes and GitHub tells you."
+msgstr "返信は Issue に届きます。修正が出ると Issue が閉じられ、GitHub から通知されます。"
+
+#. Button: put the picture on the clipboard again.
+#, fuzzy
+msgctxt "report.copyAgain"
+msgid "Copy picture again"
+msgstr "画像をもう一度コピー"
+
+#. Status after copying the picture.
+#, fuzzy
+msgctxt "report.copied"
+msgid "Copied."
+msgstr "コピーしました。"
+
+#. Status when copying the picture failed.
+#, fuzzy
+msgctxt "report.copyFailed"
+msgid "Couldn’t copy the picture. Attach the saved file instead."
+msgstr "画像をコピーできませんでした。代わりに保存したファイルを添付してください。"
+
+#. Button: open the GitHub issue again.
+#, fuzzy
+msgctxt "report.openAgain"
+msgid "Open it again"
+msgstr "もう一度開く"
+
+#. Button: open the folder with the saved report.
+#, fuzzy
+msgctxt "report.showFiles"
+msgid "Show the saved files"
+msgstr "保存したファイルを表示"
+
+#. Fine print with the saved file path.
+#, fuzzy
+msgctxt "report.savedAlso"
+msgid "Also saved to {path}, in case the clipboard was overwritten."
+msgstr "クリップボードが上書きされた場合に備え、{path} にも保存しました。"
+
+#. Label before the saved file paths.
+#, fuzzy
+msgctxt "report.savedTo"
+msgid "Saved to"
+msgstr "保存先"
+
+#. Text after saving the report.
+#, fuzzy
+msgctxt "report.savedHow"
+msgid "Post both on the TennoWorth Discord, or anywhere you like. Your inventory is already blacked out."
+msgstr "両方を TennoWorth の Discord か、好きな場所に投稿してください。インベントリはすでに黒塗りです。"
+
+#. Button: open the TennoWorth Discord.
+#, fuzzy
+msgctxt "report.openDiscord"
+msgid "Open Discord"
+msgstr "Discord を開く"
+
+#. Error when saving failed.
+#, fuzzy
+msgctxt "report.saveFailed"
+msgid "Couldn’t save the report: {error}"
+msgstr "報告を保存できませんでした：{error}"
+
+#. Error when the browser could not be opened.
+#, fuzzy
+msgctxt "report.noBrowser"
+msgid "Couldn’t open your browser. Copy this link into your browser to continue."
+msgstr "ブラウザを開けませんでした。続けるには、このリンクをブラウザにコピーしてください。"
+
+#. Label of the link field shown when the browser could not be opened.
+#, fuzzy
+msgctxt "report.link"
+msgid "Issue link"
+msgstr "Issue のリンク"
+
+#. Row menu item: report a wrong price on this row.
+#, fuzzy
+msgctxt "report.menu.price"
+msgid "This price looks wrong"
+msgstr "この価格はおかしい"
+
+#. Row menu item: report anything about this row.
+#, fuzzy
+msgctxt "report.menu.row"
+msgid "Report this row…"
+msgstr "この行を報告…"
+
+#. Accessible name of the row menu.
+#, fuzzy
+msgctxt "report.menu.label"
+msgid "Report"
+msgstr "報告"
+
 #. Section heading.
 #, fuzzy
 msgctxt "faq.title"

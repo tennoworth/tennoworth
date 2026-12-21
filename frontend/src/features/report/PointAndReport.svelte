@@ -5,7 +5,7 @@
   import type { MessageKey } from '../../i18n/en';
   import { busy, roving } from '../../ui/keyboard-actions';
   import {
-    alreadyReported, boxMark, collectRegions, cropRect, fileDate, issueLink, issueUrl, markOf, privateRects, regionsAt,
+    alreadyReported, boxMark, collectRegions, cropRect, fileDate, issueLink, issueUrl, markOf, pointableRoot, privateRects, regionsAt,
     reportText, REPORT_TYPES, type Fact, type FactGroup, type IssueFields, type Mark, type Rect, type Region, type ReportType,
   } from './report';
 
@@ -73,7 +73,8 @@
     reset(options.type ?? null);
     await frames();
     viewport = { w: innerWidth, h: innerHeight };
-    regions = collectRegions(document.body, viewport);
+    const root = pointableRoot(document, pointDialog);
+    regions = collectRegions(root, viewport, reviewDialog);
     hidden = privateRects(document.body, viewport);
     const preset = options.row ? regions.find((r) => r.element === options.row) : undefined;
     void svc.openReports().then((value) => { open = value; }, () => { open = null; });
@@ -98,7 +99,6 @@
     picture = null;
     try {
       const bytes = new Uint8Array(await svc.captureReportPicture());
-      // The app's content policy admits data: pictures, not blob: ones.
       const img = new Image();
       img.src = `data:image/png;base64,${toBase64(bytes)}`;
       await img.decode();
@@ -122,7 +122,6 @@
     stage = 'idle';
     picture = null;
     regions = []; hidden = [];
-    // Handing off to the diagnostics dialog: that dialog returns focus itself.
     if (!handOff && opener?.isConnected) opener.focus();
     opener = null;
     if (!handOff) onclosed?.();
@@ -531,8 +530,8 @@
         <fieldset class="part facts">
           <legend class="caption">{t('report.facts')}</legend>
           {#each groups as group (group.id)}
+            <div class="group">{group.title}</div>
             {#if group.facts.length}
-              <div class="group">{group.title}</div>
               {#each group.facts as fact (fact.key)}
                 <label class="fact">
                   <input type="checkbox" disabled={fact.private} checked={!fact.private && !unticked.has(factId(group.id, fact))} onchange={(event) => toggleFact(factId(group.id, fact), event.currentTarget.checked)} />

@@ -14,16 +14,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::services::market::cache::{artifact_client, read_bounded};
 
-/// A marked-up picture is a crop of one window; this only stops the page from
-/// pushing arbitrary data through IPC.
 const MAX_PICTURE_BYTES: usize = 16 * 1024 * 1024;
-/// A window's own edge is the largest crop a report can hold.
 const MAX_PICTURE_SIDE: u32 = 8192;
 /// The report text is the issue body; GitHub stops at 65,536 characters.
 const MAX_TEXT_BYTES: usize = 64 * 1024;
 const CAPTURE_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// Same origin as the market snapshot, so the audited egress list is unchanged.
 /// The box rebuilds it from GitHub on a timer; the app never calls GitHub.
 const OPEN_REPORTS_URL: &str = "https://tennoworth.app/open-reports.json";
 const MAX_OPEN_REPORTS_BYTES: usize = 512 * 1024;
@@ -31,7 +27,6 @@ const MAX_OPEN_REPORTS_BYTES: usize = 512 * 1024;
 const MAX_ISSUES_PER_ITEM: usize = 5;
 const MAX_TITLE_CHARS: usize = 200;
 
-/// The window as it looks right now, as PNG bytes.
 #[tauri::command]
 pub async fn capture_report_picture(
     webview: tauri::Webview,
@@ -87,8 +82,6 @@ fn surface_png(surface: cairo::Surface) -> Result<Vec<u8>, String> {
     encode_png(rgba, width as u32, height as u32)
 }
 
-/// Cairo keeps pixels as native-endian, premultiplied 32-bit ARGB; PNG wants
-/// straight RGBA bytes.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn argb32_to_rgba(
     data: &[u8],
@@ -134,8 +127,6 @@ fn capture(platform: &tauri::webview::PlatformWebview, tx: Delivery) {
     use webview2_com::Microsoft::Web::WebView2::Win32::COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG;
     use windows::Win32::UI::Shell::SHCreateMemStream;
 
-    // The handler and the failure path below both may answer; whichever runs
-    // first takes the sender.
     let tx = Arc::new(Mutex::new(Some(tx)));
     let answer = {
         let tx = Arc::clone(&tx);
@@ -211,7 +202,6 @@ fn read_stream(stream: &windows::Win32::System::Com::IStream) -> Result<Vec<u8>,
     Ok(png)
 }
 
-/// A PNG the page made, checked before it reaches the clipboard or a file.
 fn picture(png_base64: &str) -> Result<(Vec<u8>, image::RgbaImage), String> {
     if png_base64.len() > MAX_PICTURE_BYTES * 4 / 3 + 4 {
         return Err("The picture is too large.".into());
@@ -219,8 +209,6 @@ fn picture(png_base64: &str) -> Result<(Vec<u8>, image::RgbaImage), String> {
     let png = base64::engine::general_purpose::STANDARD
         .decode(png_base64)
         .map_err(|_| "The picture could not be read.".to_string())?;
-    // The limits refuse a PNG that claims a huge size before anything is
-    // allocated for it: a few compressed kilobytes can declare gigabytes.
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(MAX_PICTURE_SIDE);
     limits.max_image_height = Some(MAX_PICTURE_SIDE);
@@ -259,8 +247,6 @@ fn reports_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(base.join("TennoWorth").join("reports"))
 }
 
-/// A file name from the item and the date, with nothing a file system or a
-/// shell could read as a path.
 fn file_stem(date: &str, subject: &str) -> String {
     let mut slug = String::new();
     for c in subject.chars().flat_map(char::to_lowercase) {
@@ -350,8 +336,6 @@ fn save_into(
     })
 }
 
-/// Open the reports folder in the system file manager. Only that folder: the
-/// page never names a path to open.
 #[tauri::command]
 pub fn show_saved_reports(app: tauri::AppHandle) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
@@ -432,7 +416,6 @@ mod tests {
         base64::engine::general_purpose::STANDARD.encode(png.into_inner())
     }
 
-    /// PNG's chunk checksum, so the test can rewrite a header and keep it valid.
     fn crc32(bytes: &[u8]) -> u32 {
         let mut crc = 0xffff_ffffu32;
         for &byte in bytes {

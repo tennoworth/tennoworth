@@ -37,6 +37,8 @@
     drop?: number;
     /** Starts a group of columns: holdings, the ranking, the market, the advice. */
     group?: true;
+    /** What the player owns: blacked out and left out of a public report. */
+    private?: true;
   }
   // A sortable column is one native can order by: a new one needs a
   // SellSortKey (market_domain::sell_filter) before it type-checks here.
@@ -337,8 +339,8 @@
   // per view, so a preset only ever pays for the columns it actually renders.
   const COLUMN_DEFS: ColumnSpec[] = [
     { key: 'name', labelKey: 'table.col.name', align: 'left', width: 0 },
-    { key: 'owned', labelKey: 'table.col.owned', align: 'right', width: 7, group: true },
-    { key: 'delta', labelKey: 'table.col.delta', align: 'right', width: 2.75, drop: 3 },
+    { key: 'owned', labelKey: 'table.col.owned', align: 'right', width: 7, group: true, private: true },
+    { key: 'delta', labelKey: 'table.col.delta', align: 'right', width: 2.75, drop: 3, private: true },
     { key: 'sell_score', labelKey: 'table.col.sell_score', align: 'right', width: 6.25, group: true },
     { key: 'avg_price', labelKey: 'table.col.avg_price', align: 'right', width: 4, drop: 2 },
     { key: 'low_sell', labelKey: 'table.col.low_sell', align: 'right', width: 5.75, group: true },
@@ -351,11 +353,9 @@
     { key: 'advice', labelKey: 'table.col.advice', align: 'left', width: 9.5, shortWidth: 5.5, drop: 3, group: true },
     { key: 'ducats', labelKey: 'table.col.ducats', align: 'right', width: 5.5 },
     { key: 'plat_per_100d', labelKey: 'table.col.plat_per_100d', align: 'right', width: 5, drop: 3 },
-    { key: 'raw_value', labelKey: 'table.col.raw_value', align: 'right', width: 7, drop: 3 },
-    { key: 'potential_plat', labelKey: 'table.col.potential_plat', align: 'right', width: 8.5 },
+    { key: 'raw_value', labelKey: 'table.col.raw_value', align: 'right', width: 7, drop: 3, private: true },
+    { key: 'potential_plat', labelKey: 'table.col.potential_plat', align: 'right', width: 8.5, private: true },
   ];
-  // What the player owns stays out of a public report's picture and facts.
-  const PRIVATE_COLUMNS = new Set<string>(['owned', 'raw_value', 'potential_plat']);
   let ALL_COLUMNS: ColumnDef[] = $derived(COLUMN_DEFS.map((c) => ({ ...c, label: t(c.labelKey) }) as ColumnDef));
   let trendColumn: ColumnDef = $derived(ALL_COLUMNS.find((c) => c.key === 'medians_7d')!);
 
@@ -879,7 +879,7 @@
             class:nosort={col.noSort}
             data-group={col.group ? '' : undefined}
             data-key={sortKey === col.key ? '' : undefined}
-            data-report-private={PRIVATE_COLUMNS.has(col.key) ? '' : undefined}
+            data-report-private={col.private ? '' : undefined}
             title={helpText(col.key)}
             aria-sort={col.noSort ? undefined : sortKey === col.key ? (sortDir === -1 ? 'descending' : 'ascending') : 'none'}
           >
@@ -899,7 +899,7 @@
         {@const d = rowDelta(r)}
         <tr class:row-dim={r.sellable <= 0} data-report-item={r.slug} data-report-name={r.name || r.slug}>
           {#each shownColumns as col (col.key)}
-            <td class="{col.align} col-{col.key}" data-group={col.group ? '' : undefined} data-key={sortKey === col.key ? '' : undefined} data-report-private={PRIVATE_COLUMNS.has(col.key) ? '' : undefined}>{@render cell(r, col, d, adviceBesideName)}</td>
+            <td class="{col.align} col-{col.key}" data-group={col.group ? '' : undefined} data-key={sortKey === col.key ? '' : undefined} data-report-private={col.private ? '' : undefined}>{@render cell(r, col, d, adviceBesideName)}</td>
           {/each}
         </tr>
       {/each}

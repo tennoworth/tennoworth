@@ -23,7 +23,6 @@ export interface Region extends Rect {
   name: string;
   facts: Fact[];
   item?: ReportItem;
-  /** The element, so a row's own menu can mark exactly that row. */
   element?: Element;
 }
 
@@ -54,7 +53,6 @@ function visibleRect(el: Element, viewport: { w: number; h: number }): Rect | nu
 
 const isPrivate = (el: Element | null | undefined) => !!el?.closest('[data-report-private]');
 
-/** The header cell above `cell`, by column position. */
 function headerOf(cell: HTMLTableCellElement): HTMLTableCellElement | null {
   const table = cell.closest('table');
   const head = table?.tHead?.rows[table.tHead.rows.length - 1];
@@ -87,8 +85,6 @@ function rowName(row: HTMLTableRowElement): string {
   return short(clean(first?.querySelector('.item-id, a, strong')?.textContent ?? first?.textContent));
 }
 
-/** What an element says, leaving out its buttons and decoration; a header
- *  also drops screen-reader-only text, which names action columns. */
 function readText(el: Element, header = false): string {
   const copy = el.cloneNode(true) as Element;
   copy.querySelectorAll(header ? 'button svg, [aria-hidden="true"], .sr-only' : 'button, [aria-hidden="true"]').forEach((n) => n.remove());
@@ -104,7 +100,6 @@ function cellFact(cell: HTMLTableCellElement): Fact | null {
   return value ? { key, value } : null;
 }
 
-/** A row's facts: each column's header with the row's value under it. */
 export function rowFacts(row: HTMLTableRowElement): Fact[] {
   return Array.from(row.cells).flatMap((cell) => cellFact(cell) ?? []);
 }
@@ -116,7 +111,6 @@ function heading(el: Element): string {
   return short(clean(h?.textContent));
 }
 
-/** Everything a player could point at, smallest first when they overlap. */
 export function collectRegions(root: Element, viewport: { w: number; h: number }, skip?: Element | null): Region[] {
   const out: Region[] = [];
   const push = (el: Element, region: Omit<Region, keyof Rect | 'element'>) => {
@@ -150,6 +144,15 @@ export function collectRegions(root: Element, viewport: { w: number; h: number }
   return out;
 }
 
+const isModal = (el: Element) => { try { return el.matches(':modal'); } catch { return false; } };
+
+/** What the player can see to point at: the top modal dialog while one is
+ *  open, since everything under it is covered, else the whole page. */
+export function pointableRoot(doc: Document, skip?: Element | null): Element {
+  const modals = Array.from(doc.querySelectorAll('dialog[open]')).filter((d) => isModal(d) && !(skip && skip.contains(d)));
+  return modals.at(-1) ?? doc.body;
+}
+
 /** Rectangles of inventory on screen, blacked out in the picture by default. */
 export function privateRects(root: Element, viewport: { w: number; h: number }): Rect[] {
   return Array.from(root.querySelectorAll('[data-report-private]')).flatMap((el) => visibleRect(el, viewport) ?? []);
@@ -158,7 +161,6 @@ export function privateRects(root: Element, viewport: { w: number; h: number }):
 const area = (r: Rect) => r.w * r.h;
 const contains = (r: Rect, x: number, y: number) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
-/** The regions under a point, the smallest (most specific) first. */
 export function regionsAt(regions: Region[], x: number, y: number): Region[] {
   return regions.filter((r) => contains(r, x, y)).sort((a, b) => area(a) - area(b));
 }
@@ -176,14 +178,22 @@ export function markOf(region: Region): Mark {
   return mark;
 }
 
-/** The marks plus a margin, widened to a readable shape: a thin strip is unreadable at drawer width. */
-export function cropRect(marks: Rect[], viewport: { w: number; h: number }, pad = 24, maxAspect = 2.4): Rect {
+/** The marks plus a margin, widened to a readable shape: a thin strip is
+ *  unreadable at drawer width, and a lone cell needs its row around it. */
+export function cropRect(marks: Rect[], viewport: { w: number; h: number }, pad = 24, maxAspect = 2.4, minWidth = 560): Rect {
   if (!marks.length) return { x: 0, y: 0, w: viewport.w, h: viewport.h };
   let x0 = Math.min(...marks.map((m) => m.x)) - pad;
   let y0 = Math.min(...marks.map((m) => m.y)) - pad;
   let x1 = Math.max(...marks.map((m) => m.x + m.w)) + pad;
   let y1 = Math.max(...marks.map((m) => m.y + m.h)) + pad;
   x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(viewport.w, x1); y1 = Math.min(viewport.h, y1);
+  const minW = Math.min(viewport.w, minWidth);
+  if (x1 - x0 < minW) {
+    const grow = minW - (x1 - x0);
+    x0 = Math.max(0, x0 - grow / 2);
+    x1 = Math.min(viewport.w, x0 + minW);
+    x0 = Math.max(0, x1 - minW);
+  }
   const minH = Math.min(viewport.h, (x1 - x0) / maxAspect);
   if (y1 - y0 < minH) {
     const grow = minH - (y1 - y0);
@@ -198,12 +208,14 @@ export interface FactGroup { title: string; facts: Fact[] }
 
 const cellText = (s: string) => s.replace(/\|/g, '\\|').replace(/[\r\n]+/g, ' ');
 
-/** The facts as GitHub markdown: one table per mark, private values left out. */
+/** The facts as GitHub markdown: one table per mark, private values left
+ *  out. A mark with nothing to tabulate (a button, a panel) keeps its title,
+ *  which says what was marked. */
 export function factsMarkdown(groups: FactGroup[]): string {
   return groups
     .map((g) => ({ ...g, facts: g.facts.filter((f) => !f.private) }))
-    .filter((g) => g.facts.length)
-    .map((g) => `**${cellText(g.title)}**\n\n| | |\n|---|---|\n${g.facts.map((f) => `| ${cellText(f.key)} | ${cellText(f.value)} |`).join('\n')}`)
+    .filter((g) => g.facts.length || g.title)
+    .map((g) => `**${cellText(g.title)}**${g.facts.length ? `\n\n| | |\n|---|---|\n${g.facts.map((f) => `| ${cellText(f.key)} | ${cellText(f.value)} |`).join('\n')}` : ''}`)
     .join('\n\n');
 }
 
@@ -290,7 +302,6 @@ export function reportText(fields: IssueFields, link: string): string {
   if (fields.note.trim()) lines.push(fields.note.trim(), '');
   for (const g of fields.groups) {
     const facts = g.facts.filter((f) => !f.private);
-    if (!facts.length) continue;
     lines.push(g.title, ...facts.map((f) => `  ${f.key}: ${f.value}`), '');
   }
   lines.push(`${fields.surface} ${fields.version}${fields.os ? ` · ${fields.os}` : ''}`, '', `Post it on GitHub: ${link}`);

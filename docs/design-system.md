@@ -715,8 +715,9 @@ enabled. Privacy & sharing ends with the problem history
 (`DiagnosticsSettings.svelte`), which stays on the computer: its count, a
 disclosure listing the entries, and an inline confirmation before anything is
 deleted. Turning it off asks too when there are entries to lose, and the box
-changes only once the app has answered. Send feedback previews everything a
-report will carry. Recent problems have their own checkbox, shown only when
+changes only once the app has answered. The diagnostics report (Report a
+bug, the crash notice's Review report, and the link under Something broke in
+Point and report) previews everything it will carry. Recent problems have their own checkbox, shown only when
 there are some, and problem signatures (`area.code`, plus any HTTP status) are
 listed as code above the preview. Copy report says in a polite live region
 whether it worked. An entry for a run that left no sign of closing says
@@ -969,6 +970,57 @@ cell's gutter, drawn as a background layer so nothing moves; `table.tw` keeps
 its row rule as the second layer. Secondary `.btn` controls invert to the
 ink pair on hover, matching the selected state, except on a title rail, where
 the inversion is the light bar itself and hover is `--rail-hover` instead.
+
+### Point and report
+
+Send feedback (the sidebar foot and the More menu) lets the player show what
+is wrong instead of describing it, and posts it as a public GitHub issue.
+
+- **Point.** The window is frozen as a picture of TennoWorth's own webview
+  (never the desktop or the game), taken as reporting starts, and marking
+  happens on that picture, so nothing moves under the pointer. Hovering
+  outlines the smallest thing under it (a cell, then its row, table and
+  panel; `[` and `]` or the wheel step between them) with a dashed ink
+  outline and its name; a click marks it, a drag draws a box, up to three
+  marks, Backspace removes the last and Escape leaves. While a modal dialog is
+  open only the dialog can be marked. Marks are ink outlines with a filled ink
+  number square, never amber: a mark is not a caution. A bar at the top says
+  what to do, counts the marks and offers Review report, which also works with
+  no marks (the picture is then the whole window).
+- **From a row.** A right-click on any table row opens a menu (the shared
+  menu shape: `--panel-2`, ink outline, offset shadow) with "This price looks
+  wrong" for a priced item and "Report this row…"; either marks that row and
+  goes straight to review. Escape closes the menu and returns focus to the row.
+- **Review.** A drawer on the right (`dialog.cryptobox`, full height, the
+  title rail with Mark again and Close) holds the type as a `.ui-segmented`
+  choice (Wrong number, Something broke, Confusing, Idea), the cropped picture
+  with Marked area, Whole window or No picture, Hide more (drag to black out
+  more) and the blackout checkbox, the open reports about the marked item
+  under "Already reported?" with Add to it instead, what the app knew about
+  each mark as ticked facts in mono values, and a note. The crop takes in at
+  least 560px and no wider than 2.4:1, so one cell keeps its row around it.
+  The footer's fine print says the issue and the picture are public; Save the
+  report sits before the primary Post on GitHub…, both off until a type is
+  chosen.
+- **Private by default.** Anything marked `data-report-private` is blacked
+  out in the picture (a solid `--fg` fill) and its facts read "hidden
+  (inventory)", unticked and disabled: Own, Δ, Raw value and Stack value
+  (`private` on the Sell column definitions), the Sell and Ledger totals, a
+  Top pick's trade count, the Ledger's trade partner and the price-watch
+  offer. A view that shows what the player owns or another player's name
+  marks it the same way. A row names its item with `data-report-item` (the
+  slug) and `data-report-name`, which the issue and "Already reported?" use.
+- **Hand-off.** Post on GitHub… opens the type's issue form prefilled (Price
+  looks wrong, the bug report or the improvement form), puts the reviewed
+  picture on the clipboard, and saves the picture and the report text under
+  Documents/TennoWorth/reports. The finish screen numbers the steps (the form
+  is open, press Ctrl+V for the picture, press Create) and offers Copy picture
+  again, Open it again and Show the saved files. Save the report alone is for
+  players without a GitHub account and offers Open Discord. A browser that
+  cannot open shows the link as text, as Send feedback always did.
+
+Select Point and report in the living styleguide's Data state control;
+`report.spec.ts` covers both themes and the narrow and short windows.
 
 ### Key legend
 

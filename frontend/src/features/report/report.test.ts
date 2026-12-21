@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  alreadyReported, boxMark, collectRegions, cropRect, factsMarkdown, fileDate, issueLink, MAX_LINK, privateRects,
+  alreadyReported, boxMark, collectRegions, cropRect, factsMarkdown, fileDate, issueLink, MAX_LINK, pointableRoot, privateRects,
   regionsAt, reportText, rowFacts, type IssueFields,
 } from './report';
 
@@ -68,6 +68,18 @@ describe('what the app knew about a row', () => {
     expect(collectRegions(document.body, VIEWPORT).some((r) => r.kind === 'panel')).toBe(false);
   });
 
+  it('offers only the open modal dialog while one covers the page', () => {
+    sellTable();
+    const dialog = document.createElement('dialog');
+    dialog.setAttribute('open', '');
+    dialog.innerHTML = '<h3>Language</h3>';
+    document.body.append(dialog);
+    expect(pointableRoot(document)).toBe(document.body);
+    dialog.matches = ((selector: string): boolean => selector === ':modal') as unknown as typeof dialog.matches;
+    expect(pointableRoot(document)).toBe(dialog);
+    expect(pointableRoot(document, dialog)).toBe(document.body);
+  });
+
   it('finds the inventory to black out', () => {
     sellTable();
     expect(privateRects(document.body, VIEWPORT)).toEqual([
@@ -92,6 +104,12 @@ describe('the picture', () => {
     expect(crop.w).toBe(1127);
     expect(crop.h).toBeCloseTo(1127 / 2.4, 5);
     expect(crop.y + crop.h).toBeLessThanOrEqual(VIEWPORT.h);
+  });
+
+  it('takes in the row around a lone cell', () => {
+    const crop = cropRect([{ x: 600, y: 300, w: 85, h: 37 }], VIEWPORT);
+    expect(crop.w).toBe(560);
+    expect(crop.x).toBeCloseTo(600 + 85 / 2 - 280, 5);
   });
 
   it('is the whole window without marks', () => {
@@ -156,6 +174,11 @@ describe('the GitHub issue', () => {
     expect(trimmed).toBe(true);
     expect(url.length).toBeLessThanOrEqual(MAX_LINK);
     expect(new URL(url).searchParams.get('shown')).toContain('| Low ask | 5p |');
+  });
+
+  it('names a mark that has no figures, so the issue says what was marked', () => {
+    expect(factsMarkdown([{ title: 'Mark 1 · Türkçe', facts: [] }, { title: 'App', facts: [{ key: 'View', value: 'landing' }] }]))
+      .toBe('**Mark 1 · Türkçe**\n\n**App**\n\n| | |\n|---|---|\n| View | landing |');
   });
 
   it('keeps a table cell from breaking the markdown table', () => {

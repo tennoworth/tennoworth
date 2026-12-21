@@ -35,9 +35,6 @@ pub(crate) fn copy(text: &str) -> Result<(), String> {
     Err("writing the clipboard failed".into())
 }
 
-/// Put an RGBA picture on the clipboard, through the same long-lived handle:
-/// on X11 the picture is served from this process until something else is
-/// copied.
 pub(crate) fn copy_image(width: u32, height: u32, rgba: Vec<u8>) -> Result<(), String> {
     let mut guard = CLIPBOARD
         .lock()

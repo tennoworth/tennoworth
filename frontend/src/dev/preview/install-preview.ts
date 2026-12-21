@@ -286,8 +286,6 @@ export async function installPreview() {
       return Promise.resolve(null);
     }
     if (cmd === 'capture_report_picture') {
-      // A browser cannot photograph its own page, so the preview stands in a
-      // plain picture of the window's size; the native app sends the real one.
       const canvas = document.createElement('canvas');
       canvas.width = innerWidth; canvas.height = innerHeight;
       const ctx = canvas.getContext('2d');
