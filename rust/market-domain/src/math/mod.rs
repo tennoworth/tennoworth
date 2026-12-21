@@ -383,6 +383,72 @@ pub fn weighted_avg_48h(recent: &[StatsDay], median_90d: f64) -> f64 {
     }
 }
 
+/// The 48-hour price a real move left behind, or 0 when there was none.
+///
+/// [`weighted_avg_48h`] drops every day priced outside 3x of the 90-day
+/// median as a fat-finger or scam sale. A real crash or spike trips the same
+/// filter: in December 2026 Caustic Scope traded about 1,400 times in 48
+/// hours near 10p and was published at its 60p median. So when at least
+/// [`MIN_MOVE_TRADES`] trades sit outside the band, the window is
+/// priced against its own volume-weighted median, and a price that stays
+/// outside the band is the move. Trades alone are cheap to fake, so the
+/// price only stands once the live book agrees ([`book_confirms_move`]).
+pub fn moved_price_48h(recent: &[StatsDay], median_90d: f64) -> f64 {
+    if median_90d <= 0.0 {
+        return 0.0;
+    }
+    let in_band = |price: f64| price >= median_90d / 3.0 && price <= median_90d * 3.0;
+    let outside: f64 = recent
+        .iter()
+        .filter(|d| d.avg_price > 0.0 && !in_band(d.avg_price))
+        .map(|d| d.volume.max(0.0))
+        .sum();
+    // A window split between two prices far apart has no majority to price it.
+    if outside < MIN_MOVE_TRADES || weighted_median_price(recent) <= 0.0 {
+        return 0.0;
+    }
+    let moved = weighted_avg_48h(recent, 0.0);
+    if moved > 0.0 && !in_band(moved) {
+        moved
+    } else {
+        0.0
+    }
+}
+
+/// Trades outside the 90-day band a 48-hour window needs before it can be a
+/// move rather than stray sales. Closed trades can be staged between two
+/// accounts, so a handful proves little; the real moves seen live had
+/// hundreds of trades.
+pub const MIN_MOVE_TRADES: f64 = 10.0;
+
+/// Live asks a book needs before it can confirm a move.
+pub const MIN_CONFIRMING_ASKS: usize = 5;
+
+/// Whether the live book backs a 48-hour price outside 3x of the 90-day
+/// median: the median of the five cheapest asks (the third cheapest) has
+/// left the band on the same side, and the price sits within 3x of it. One
+/// ask is free to post, so a lone troll listing can neither fake a crash nor,
+/// undercutting a real spike, veto one; a book that rose to 42p does not
+/// back a 500p sale. `asks` are the tier's live sell prices, any order.
+pub fn book_confirms_move(price: f64, median_90d: f64, asks: &[f64]) -> bool {
+    if median_90d <= 0.0 || price <= 0.0 {
+        return false;
+    }
+    let mut cheapest: Vec<f64> = asks.iter().copied().filter(|a| *a > 0.0).collect();
+    if cheapest.len() < MIN_CONFIRMING_ASKS {
+        return false;
+    }
+    cheapest.sort_by(f64::total_cmp);
+    let Some(&typical) = cheapest.get(2) else {
+        return false;
+    };
+    let (floor, ceiling) = (median_90d / 3.0, median_90d * 3.0);
+    if price < typical / 3.0 || price > typical * 3.0 {
+        return false;
+    }
+    (price < floor && typical < floor) || (price > ceiling && typical > ceiling)
+}
+
 /// Trades a 48-hour window needs before, without a 90-day baseline, it is
 /// its own baseline. With two, the "median" is one of a pair and the filter
 /// then deletes the other: a 300p sale beside a 1p transfer published 1p.
@@ -422,8 +488,9 @@ fn weighted_median_price(rows: &[StatsDay]) -> f64 {
 }
 
 /// Rebuild-path weighted-avg clamp: when a stored 48h avg falls outside 3× of
-/// the 90d baseline median, quote the median instead. avg 0 (no recent trades)
-/// stays 0.
+/// the 90d baseline median, quote the median instead, unless the scan found
+/// the live book confirming the move (`moved`, see [`book_confirms_move`]).
+/// avg 0 (no recent trades) stays 0.
 ///
 /// Without a 90-day baseline the lowest live ask is the only other evidence,
 /// so the average is held within 3× of it either way: one 20,000p trade on a
@@ -431,7 +498,7 @@ fn weighted_median_price(rows: &[StatsDay]) -> f64 {
 /// 1p transfer would prefill a 1p listing under the "48-hour average" price
 /// rule. The bound is continuous, so a small move in trades never makes the
 /// shown average jump. With no ask either, the average stands as traded.
-pub fn clamp_avg(avg: f64, median_90d: f64, low_sell: f64) -> f64 {
+pub fn clamp_avg(avg: f64, median_90d: f64, low_sell: f64, moved: bool) -> f64 {
     if median_90d <= 0.0 {
         return if avg > 0.0 && low_sell > 0.0 {
             avg.clamp(low_sell / 3.0, low_sell * 3.0)
@@ -439,33 +506,49 @@ pub fn clamp_avg(avg: f64, median_90d: f64, low_sell: f64) -> f64 {
             avg
         };
     }
-    if avg > 0.0 && !(median_90d / 3.0 <= avg && avg <= median_90d * 3.0) {
+    if avg > 0.0 && !(median_90d / 3.0 <= avg && avg <= median_90d * 3.0) && !moved {
         median_90d
     } else {
         avg
     }
 }
 
+/// The price the ask means are held near by [`clamp_low5`] and
+/// [`clamp_low20`]: the 90-day median, unless the live book confirmed a
+/// move. Then the median is the price the item left behind, and holding the
+/// asks to it would undo the move: Arcane Deflection rose from 2p to about
+/// 10p and its "five cheapest asks" read 2p with no ask under 4p.
+pub fn ask_baseline(avg: f64, median_90d: f64, moved: bool) -> f64 {
+    if moved {
+        avg
+    } else {
+        median_90d
+    }
+}
+
 /// Rebuild-path mirror of `_clamp_low5`: on a thin/steep book one cheap ask
 /// sets low_sell while the next asks cliff upward, so the 5-ask mean
-/// overstates. Clamp the HIGH side to the 90d median; the cliff test
-/// (`low_sell <= median*3`) leaves a real across-the-board rise untouched.
-pub fn clamp_low5(low5: f64, median_90d: f64, low_sell: f64) -> f64 {
-    if low5 > 0.0 && median_90d > 0.0 && low5 > median_90d * 3.0 && low_sell <= median_90d * 3.0 {
-        median_90d
+/// overstates. Clamp the HIGH side to the baseline ([`ask_baseline`]); the
+/// cliff test (`low_sell <= baseline*3`) leaves an across-the-board rise past
+/// the baseline untouched. The clamped value never drops below the cheapest
+/// ask: no five asks can average less than it, and after a confirmed move
+/// the cliff test always passes, so a cliff above 15p asks on a 10p move
+/// would otherwise quote 10p and flag every live 15p listing as overpriced.
+pub fn clamp_low5(low5: f64, baseline: f64, low_sell: f64) -> f64 {
+    if low5 > 0.0 && baseline > 0.0 && low5 > baseline * 3.0 && low_sell <= baseline * 3.0 {
+        baseline.max(low_sell)
     } else {
         low5
     }
 }
 
-/// The 20-ask mean gets the same cliff clamp, but a deep book crosses the 3×
-/// line far more often than a 5-ask one, and the 90-day median it falls back
-/// to can sit below every live ask. The first live sweep published that for
-/// 44 items (Paris Prime Grip: cheapest ask 4p, 20-ask "average" 3p). A mean
-/// of more asks can never honestly be lower than the mean of fewer, so the
-/// clamped value is floored at the (already clamped) 5-ask mean.
-pub fn clamp_low20(low20: f64, low5: f64, median_90d: f64, low_sell: f64) -> f64 {
-    clamp_low5(low20, median_90d, low_sell).max(low5)
+/// The 20-ask mean gets the same cliff clamp. A deep book crosses the 3×
+/// line far more often than a 5-ask one, and the clamp can then land on the
+/// cheapest ask while the 5-ask mean sits above it. A mean of more asks can
+/// never honestly be lower than the mean of fewer, so the clamped value is
+/// floored at the (already clamped) 5-ask mean.
+pub fn clamp_low20(low20: f64, low5: f64, baseline: f64, low_sell: f64) -> f64 {
+    clamp_low5(low20, baseline, low_sell).max(low5)
 }
 
 /// Highest live buy price, or 0 when there are no buys.
@@ -841,6 +924,68 @@ mod tests {
     }
 
     #[test]
+    fn a_window_mostly_outside_the_band_is_a_move_once_the_book_follows() {
+        let day = |avg_price: f64, volume: f64| StatsDay {
+            avg_price,
+            volume,
+            ..Default::default()
+        };
+        // A crash from a 60p median to ~10p over most of the window.
+        let crash = [day(10.0, 800.0), day(11.0, 740.0), day(60.0, 20.0)];
+        assert_eq!(weighted_avg_48h(&crash, 60.0), 60.0);
+        let moved = moved_price_48h(&crash, 60.0);
+        assert!((moved - 10.48).abs() < 0.01, "{moved}");
+        // A few stray sales are not a move, however far off.
+        assert_eq!(moved_price_48h(&[day(1000.0, 9.0)], 60.0), 0.0);
+        // Nor is a window split between two prices with no majority.
+        assert_eq!(
+            moved_price_48h(&[day(60.0, 10.0), day(1000.0, 10.0)], 60.0),
+            0.0
+        );
+        // Nor is a minority of the window, nor any window without a baseline.
+        assert_eq!(
+            moved_price_48h(&[day(10.0, 5.0), day(60.0, 5.0)], 60.0),
+            0.0
+        );
+        assert_eq!(moved_price_48h(&crash, 0.0), 0.0);
+
+        assert!(book_confirms_move(10.0, 60.0, &[7.0, 8.0, 9.0, 10.0, 12.0]));
+        assert!(book_confirms_move(
+            200.0,
+            60.0,
+            &[190.0, 200.0, 205.0, 210.0, 220.0]
+        ));
+        // One troll ask neither fakes a crash nor vetoes a real spike.
+        assert!(!book_confirms_move(
+            10.0,
+            60.0,
+            &[1.0, 55.0, 58.0, 60.0, 62.0]
+        ));
+        assert!(book_confirms_move(
+            9.5,
+            2.0,
+            &[4.0, 9.0, 10.0, 10.0, 11.0, 12.0]
+        ));
+        // A book on the other side, too thin a book, or none.
+        assert!(!book_confirms_move(
+            200.0,
+            60.0,
+            &[7.0, 8.0, 9.0, 10.0, 12.0]
+        ));
+        assert!(!book_confirms_move(8.0, 60.0, &[8.0]));
+        assert!(!book_confirms_move(8.0, 60.0, &[8.0, 8.0, 8.0, 8.0]));
+        assert!(!book_confirms_move(10.0, 60.0, &[]));
+        // The book rose, but nowhere near the price.
+        assert!(!book_confirms_move(
+            500.0,
+            9.0,
+            &[40.0, 42.0, 42.0, 43.0, 45.0]
+        ));
+        assert_eq!(clamp_avg(10.0, 60.0, 7.0, true), 10.0);
+        assert_eq!(clamp_avg(10.0, 60.0, 55.0, false), 60.0);
+    }
+
+    #[test]
     fn weighted_avg_falls_back_to_median_when_all_outliers() {
         let recent = [StatsDay {
             avg_price: 500.0,
@@ -906,8 +1051,8 @@ mod tests {
         ];
         let avg = weighted_avg_48h(&recent, 0.0);
         assert_eq!(avg, 150.5);
-        assert_eq!(clamp_avg(avg, 0.0, 250.0), 150.5);
-        assert_eq!(clamp_avg(1.0, 0.0, 250.0), 250.0 / 3.0);
+        assert_eq!(clamp_avg(avg, 0.0, 250.0, false), 150.5);
+        assert_eq!(clamp_avg(1.0, 0.0, 250.0, false), 250.0 / 3.0);
     }
 
     #[test]
@@ -930,40 +1075,40 @@ mod tests {
     // ---- clamp_avg / clamp_low5 -------------------------------------------
     #[test]
     fn clamp_avg_pulls_high_outlier_to_median() {
-        assert_eq!(clamp_avg(500.0, 9.0, 0.0), 9.0);
+        assert_eq!(clamp_avg(500.0, 9.0, 0.0, false), 9.0);
     }
 
     #[test]
     fn clamp_avg_pulls_low_outlier_up_to_median() {
-        assert_eq!(clamp_avg(26.0, 80.0, 0.0), 80.0);
+        assert_eq!(clamp_avg(26.0, 80.0, 0.0, false), 80.0);
     }
 
     #[test]
     fn clamp_avg_leaves_in_range_value_untouched() {
-        assert_eq!(clamp_avg(12.0, 9.0, 0.0), 12.0);
-        assert_eq!(clamp_avg(27.0, 9.0, 0.0), 27.0); // exactly 3x
+        assert_eq!(clamp_avg(12.0, 9.0, 0.0, false), 12.0);
+        assert_eq!(clamp_avg(27.0, 9.0, 0.0, false), 27.0); // exactly 3x
     }
 
     #[test]
     fn clamp_avg_keeps_zero_and_handles_missing_median() {
-        assert_eq!(clamp_avg(0.0, 9.0, 0.0), 0.0);
-        assert_eq!(clamp_avg(500.0, 0.0, 0.0), 500.0);
+        assert_eq!(clamp_avg(0.0, 9.0, 0.0, false), 0.0);
+        assert_eq!(clamp_avg(500.0, 0.0, 0.0, false), 500.0);
     }
 
     #[test]
     fn clamp_avg_without_a_baseline_checks_the_live_ask() {
         // arcane_transposition at launch: one 20,000p trade, a 10p ask.
-        assert_eq!(clamp_avg(20_000.0, 0.0, 10.0), 30.0);
+        assert_eq!(clamp_avg(20_000.0, 0.0, 10.0, false), 30.0);
         // Continuous at the line: no jump from 30 to the ask.
-        assert_eq!(clamp_avg(30.0, 0.0, 10.0), 30.0);
-        assert_eq!(clamp_avg(31.0, 0.0, 10.0), 30.0);
-        assert_eq!(clamp_avg(4.0, 0.0, 10.0), 4.0);
-        assert_eq!(clamp_avg(2.0, 0.0, 9.0), 3.0);
+        assert_eq!(clamp_avg(30.0, 0.0, 10.0, false), 30.0);
+        assert_eq!(clamp_avg(31.0, 0.0, 10.0, false), 30.0);
+        assert_eq!(clamp_avg(4.0, 0.0, 10.0, false), 4.0);
+        assert_eq!(clamp_avg(2.0, 0.0, 9.0, false), 3.0);
         // No trades stays unknown; no ask leaves nothing to check against.
-        assert_eq!(clamp_avg(0.0, 0.0, 10.0), 0.0);
-        assert_eq!(clamp_avg(20_000.0, 0.0, 0.0), 20_000.0);
+        assert_eq!(clamp_avg(0.0, 0.0, 10.0, false), 0.0);
+        assert_eq!(clamp_avg(20_000.0, 0.0, 0.0, false), 20_000.0);
         // The baseline still decides when there is one.
-        assert_eq!(clamp_avg(20_000.0, 9.0, 10.0), 9.0);
+        assert_eq!(clamp_avg(20_000.0, 9.0, 10.0, false), 9.0);
     }
 
     fn priced(vol: f64, low_sell: f64, avg: f64, nineties: &[StatsDay]) -> PricedEntry {
@@ -971,7 +1116,7 @@ mod tests {
         PricedEntry {
             vol,
             low_sell,
-            avg: clamp_avg(avg, median_90d, low_sell),
+            avg: clamp_avg(avg, median_90d, low_sell, false),
             median_now,
             median_90d,
             thin_median: thin_median(nineties),
@@ -1091,7 +1236,7 @@ mod tests {
         ];
         let avg = weighted_avg_48h(&recent, base);
         assert_eq!(avg, 40.0);
-        assert_eq!(clamp_avg(500.0, base, 1.0), 38.0);
+        assert_eq!(clamp_avg(500.0, base, 1.0, false), 38.0);
         let entry = priced(7.0, 1.0, avg, &nineties);
         assert_eq!(sell_priority::clearing_price(&entry), 39.0);
     }
@@ -1116,6 +1261,14 @@ mod tests {
     #[test]
     fn clamp_low5_pulls_down_a_cliff_book() {
         assert_eq!(clamp_low5(35.2, 5.0, 5.0), 5.0);
+    }
+
+    #[test]
+    fn clamp_low5_never_quotes_below_the_cheapest_ask() {
+        // A move to 10p confirmed, asks 15, 16, 18, 60, 200: mean 61.8.
+        assert_eq!(clamp_low5(61.8, 10.0, 15.0), 15.0);
+        // A crash to 10p with a cliff above it, asks 8, 9, 10, 11, 200.
+        assert_eq!(clamp_low5(47.6, 10.0, 8.0), 10.0);
     }
 
     #[test]
