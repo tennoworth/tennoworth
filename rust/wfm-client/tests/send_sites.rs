@@ -154,6 +154,9 @@ fn raw_http_send_sites_are_classified() {
         ("tennoworth-desktop/src/services/market/art.rs", 1),
         // First-party item text from tennoworth.app, cached on disk like the pictures.
         ("tennoworth-desktop/src/services/market/item_text.rs", 1),
+        // First-party list of open price reports from tennoworth.app, read when a
+        // report opens; it carries nothing about the player.
+        ("tennoworth-desktop/src/services/report.rs", 1),
         // Tesseract's own release, one model per game language, pinned by
         // size and SHA-256 before it is saved or loaded.
         ("tennoworth-desktop/src/vision/ocr_models.rs", 1),
