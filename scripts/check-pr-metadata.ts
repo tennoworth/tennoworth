@@ -18,6 +18,7 @@ export const AREA_LABELS = ['desktop', 'site', 'pipeline', 'ci', 'release', 'tra
 const MILESTONE = /^Desktop \d+\.\d+\.\d+$/;
 
 interface PullRequest {
+  user?: { login: string };
   head?: { repo?: { full_name: string } | null };
   base?: { repo?: { full_name: string } | null };
   assignees?: Array<{ login: string }>;
@@ -43,6 +44,7 @@ export function findMissingMetadata(pr: PullRequest): string[] {
     problems.push(`needs at least one area label (${AREA_LABELS.join(', ')})`);
   }
   const milestone = pr.milestone?.title;
+  if (!milestone && pr.user?.login === 'dependabot[bot]') return problems;
   if (!milestone) problems.push('no milestone (Desktop X.Y.Z of the next desktop release)');
   else if (!MILESTONE.test(milestone)) problems.push(`milestone "${milestone}" is not "Desktop X.Y.Z"`);
   return problems;

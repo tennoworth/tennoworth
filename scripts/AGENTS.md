@@ -91,7 +91,8 @@ for release preparation.
 - `check-pr-metadata.ts` - refuses a maintainer pull request without an
   assignee, exactly one type label, an area label (documentation may have
   none) and a `Desktop X.Y.Z` milestone (`pr-metadata.yml`). Pull requests
-  from forks pass; the labels are listed in ../CONTRIBUTING.md.
+  from forks pass, and Dependabot's pass without the milestone; the labels are
+  listed in ../CONTRIBUTING.md.
 - `githooks/pre-push` - the opt-in hook ../CONTRIBUTING.md describes; keep
   it to checks that take seconds and need nothing the checkout may lack.
 - `ci-filters.test.ts` - holds the workflows' shape: the path filters, which

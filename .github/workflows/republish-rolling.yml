@@ -23,8 +23,6 @@ on:
 
 permissions:
   contents: read
-  # Only so this can dispatch the publishers. Nothing here builds or publishes.
-  actions: write
 
 jobs:
   republish:
@@ -32,6 +30,10 @@ jobs:
     # The measurement below waits for each dispatched publisher to finish, and the
     # web build is the slow one.
     timeout-minutes: 45
+    permissions:
+      contents: read
+      # Only so this can dispatch the publishers. Nothing here builds or publishes.
+      actions: write
     strategy:
       # One publisher failing must not stop the other from being dispatched.
       fail-fast: false

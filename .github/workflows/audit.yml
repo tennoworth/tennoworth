@@ -41,6 +41,10 @@ permissions:
   contents: read
   pull-requests: read
 
+concurrency:
+  group: audit-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # A skipped job reports success, while a skipped workflow can leave a
   # required check permanently pending. Classify inside the workflow so every
@@ -53,6 +57,7 @@ jobs:
       # repeating that OR in nine separate job conditions.
       frontend_runtime: ${{ fromJSON(steps.classify.outputs.applies).frontend_runtime }}
       frontend_deps: ${{ fromJSON(steps.classify.outputs.applies).frontend_deps }}
+      deploy_deps: ${{ fromJSON(steps.classify.outputs.applies).deploy_deps }}
       rust_code: ${{ fromJSON(steps.classify.outputs.applies).rust_code }}
       rust_deps: ${{ fromJSON(steps.classify.outputs.applies).rust_deps }}
       rust_audit: ${{ fromJSON(steps.classify.outputs.applies).rust_audit }}
@@ -136,6 +141,9 @@ jobs:
             frontend_deps:
               - 'frontend/package.json'
               - 'frontend/bun.lock'
+            deploy_deps:
+              - 'deploy/cloudflare-web/package.json'
+              - 'deploy/cloudflare-web/bun.lock'
             rust_code:
               - 'rust/**'
               - '!rust/Cargo.lock'
@@ -396,6 +404,7 @@ jobs:
     needs: changes
     if: >-
       needs.changes.outputs.frontend_deps == 'true' ||
+      needs.changes.outputs.deploy_deps == 'true' ||
       needs.changes.outputs.ci == 'true' ||
       github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
