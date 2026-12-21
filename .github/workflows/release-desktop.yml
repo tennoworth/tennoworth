@@ -40,6 +40,8 @@ name: release-desktop
 #                    parallel; build and smoke the final packages, every
 #                    output uploaded as a workflow artifact
 #   sign             sign both packages with the updater key; builds nothing
+#   attest           record on GitHub which run built the files; publish does
+#                    not wait for it
 #   publish          verify inventory + signatures, tag, draft, upload, flip,
 #                    then announce the release in the project's Discord
 #   desktop-latest   refresh the legacy rolling updater endpoint
@@ -425,6 +427,29 @@ jobs:
           path: signed/
           if-no-files-found: error
           retention-days: 7
+
+  # Records on GitHub, publicly, that this workflow run produced these exact
+  # files. It lists what SHA256SUMS lists and runs no code from the build.
+  # Publishing does not wait for it: the signing goes through Sigstore, whose
+  # outage must not hold a hotfix, and no app reads the record.
+  attest:
+    needs: sign
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-bundles
+          path: dist
+      - name: Check the files against the list being attested
+        working-directory: dist
+        run: sha256sum --strict -c SHA256SUMS
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
 
   # The atomic moment. Nothing before this job has written anything visible;
   # nothing after it can make the release less complete than it already is.

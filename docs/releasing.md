@@ -173,7 +173,10 @@ used by `run-scrape.sh`) rather than unsetting the variable.
    in that environment (`minisign -G -E -W`; minisign 2 makes SLH-DSA keys
    without `-E`, which the runner's minisign cannot use). It stops unless the
    signature verifies under `CHECKSUMS_PUBLIC_KEY`, the key SECURITY.md
-   prints, and publish checks it again. Before publication, it silently
+   prints, and publish checks it again. The `attest` job then records a
+   GitHub build attestation for every file in that list. Publishing does not
+   wait for it; if it fails, re-run it within 7 days, while the signed files
+   are kept. Before publication, the workflow silently
    installs and probes the final Windows NSIS package and runs the final repacked
    Linux AppImage under the same native probe contract. The Linux build also
    refuses an AppImage whose directories or files other users cannot read and

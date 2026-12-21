@@ -300,6 +300,27 @@ only from this repository (this file or `README.md`, or their history for an
 older release), never from a release page: whoever could replace the files
 there could replace a key printed beside them.
 
+### Checking where a download was built
+
+From `desktop-v0.10.117` on, GitHub also holds a build attestation for the
+installer, the AppImage and their updater signatures: a public record that
+this repository's release workflow, running on `main`, produced exactly those
+bytes. It can appear shortly after the release does. Check a download with the
+[GitHub CLI](https://cli.github.com/) 2.68 or newer, signed in with
+`gh auth login`:
+
+```bash
+gh attestation verify TennoWorth-x86_64.AppImage \
+  --repo tennoworth/tennoworth \
+  --signer-workflow tennoworth/tennoworth/.github/workflows/release-desktop.yml \
+  --source-ref refs/heads/main
+```
+
+Use the installer's file name on Windows. The check does not tell you which
+version the file is; the signed list above names it. It uses a different key
+from that list, but both cover the output of the same build, so neither can
+detect a compromised build.
+
 ### Windows
 
 There is one installer, `TennoWorth_<version>_x64-setup.exe`, built in public
