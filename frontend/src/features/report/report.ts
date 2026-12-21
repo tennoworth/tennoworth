@@ -87,7 +87,7 @@ function rowName(row: HTMLTableRowElement): string {
 
 function readText(el: Element, header = false): string {
   const copy = el.cloneNode(true) as Element;
-  copy.querySelectorAll(header ? 'button svg, [aria-hidden="true"], .sr-only' : 'button, [aria-hidden="true"]').forEach((n) => n.remove());
+  copy.querySelectorAll(header ? 'button svg, [aria-hidden="true"], .sr-only, [data-report-private]' : 'button, [aria-hidden="true"], [data-report-private]').forEach((n) => n.remove());
   return clean(copy.textContent);
 }
 
@@ -108,7 +108,7 @@ function heading(el: Element): string {
   const label = el.getAttribute('aria-label') ?? (el.getAttribute('aria-labelledby') ? clean(document.getElementById(el.getAttribute('aria-labelledby')!)?.textContent) : '');
   if (label) return short(clean(label));
   const h = el.querySelector('h1, h2, h3, h4, legend, caption, summary');
-  return short(clean(h?.textContent));
+  return h && !isPrivate(h) ? short(readText(h)) : '';
 }
 
 export function collectRegions(root: Element, viewport: { w: number; h: number }, skip?: Element | null): Region[] {
@@ -138,7 +138,8 @@ export function collectRegions(root: Element, viewport: { w: number; h: number }
   }
   for (const control of Array.from(root.querySelectorAll(CONTROLS))) {
     if (control.closest('tbody tr')) continue;
-    const name = short(clean(control.getAttribute('aria-label') || control.textContent || (control as HTMLInputElement).placeholder));
+    if (isPrivate(control)) continue;
+    const name = short(control.getAttribute('aria-label') ? clean(control.getAttribute('aria-label')) : readText(control) || clean((control as HTMLInputElement).placeholder));
     if (name) push(control, { kind: 'control', name, facts: [] });
   }
   return out;

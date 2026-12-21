@@ -20,7 +20,7 @@ function sellTable() {
         <thead><tr><th>Item</th><th data-report-private>Own</th><th><button>Low ask<svg><text>↓</text></svg></button></th><th>Advice</th><th><span class="sr-only">Actions</span></th></tr></thead>
         <tbody>
           <tr data-report-item="arcane_energize" data-report-name="Arcane Energize">
-            <td>Arcane Energize · rank 0</td><td data-report-private>12 / sell 12</td><td>5p<span class="sr-only"> per unit</span></td><td>Wait | dip</td><td><button>List</button></td>
+            <td>Arcane Energize · rank 0</td><td data-report-private>12 / sell 12</td><td>5p<span class="sr-only"> per unit</span></td><td>Wait | dip<span data-report-private> · 3 trades</span></td><td><button>List</button></td>
           </tr>
         </tbody>
       </table></div>
@@ -41,7 +41,7 @@ function sellTable() {
 afterEach(() => { document.body.innerHTML = ''; });
 
 describe('what the app knew about a row', () => {
-  it('pairs each column header with the row value, skipping buttons and never reading an inventory cell', () => {
+  it('pairs each column header with the row value, skipping buttons and never reading inventory', () => {
     const { row } = sellTable();
     expect(rowFacts(row as HTMLTableRowElement)).toEqual([
       { key: 'Item', value: 'Arcane Energize · rank 0' },
