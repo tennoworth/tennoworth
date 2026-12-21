@@ -18,7 +18,7 @@
 //! never fetches that 44 MB list a second time.
 
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -294,7 +294,7 @@ fn relic_rewards_text(rewards: &serde_json::Value) -> Option<String> {
 /// Each market slug's text, from the source with text found by game path,
 /// else by name. Slugs without text are left out.
 pub fn item_text(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<String, ItemText> {
-    let Some(items) = market.get("items").and_then(|i| i.as_object()) else {
+    let Some(known) = known_slugs(market) else {
         return BTreeMap::new();
     };
     let path_to_slug: HashMap<&str, &str> = market
@@ -325,9 +325,10 @@ pub fn item_text(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<Str
         .filter_map(|s| Some((*path_to_slug.get(s.path.as_str())?, *s)));
     let by_name = with_text
         .iter()
+        .filter(|s| !flawed(s))
         .filter_map(|s| Some((*name_to_slug.get(&s.name.to_lowercase())?, *s)));
     for (slug, s) in by_path.chain(by_name) {
-        if items.contains_key(slug) {
+        if known.contains(slug) {
             out.entry(slug.to_string())
                 .or_insert_with(|| ItemText::of(s));
         }
@@ -347,7 +348,7 @@ pub fn item_text(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<Str
                 continue;
             };
             let base = base_text.get(&name.to_lowercase());
-            if let (Some(s), true) = (base, items.contains_key(set_slug)) {
+            if let (Some(s), true) = (base, known.contains(set_slug.as_str())) {
                 out.entry(set_slug.clone())
                     .or_insert_with(|| ItemText::of(s));
             }
@@ -361,7 +362,7 @@ pub fn item_text(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<Str
                 .into_iter()
                 .flatten()
                 .filter_map(|p| p.get("slug").and_then(|s| s.as_str()))
-                .filter(|slug| items.contains_key(*slug))
+                .filter(|slug| known.contains(*slug))
             {
                 out.entry(part.to_string()).or_insert_with(|| ItemText {
                     description: Some(part_of.clone()),
@@ -380,7 +381,7 @@ pub fn item_text(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<Str
     let mut names: Vec<(&String, &str)> = name_to_slug.iter().map(|(n, s)| (n, *s)).collect();
     names.sort();
     for (name, slug) in names {
-        if !items.contains_key(slug) || out.contains_key(slug) {
+        if !known.contains(slug) || out.contains_key(slug) {
             continue;
         }
         let mut words: Vec<&str> = name.split_whitespace().collect();
@@ -411,8 +412,8 @@ pub fn item_text(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<Str
     // own as a paragraph.
     if let Some(relics) = market.get("relic_rewards").and_then(|r| r.as_object()) {
         for (slug, rewards) in relics {
-            let Some(line) = items
-                .contains_key(slug)
+            let Some(line) = known
+                .contains(slug.as_str())
                 .then(|| relic_rewards_text(rewards))
                 .flatten()
             else {
@@ -565,30 +566,76 @@ const COMPONENT_WORDS: &[&str] = &[
     "collar",
 ];
 
+/// Every slug the art and text steps describe: the snapshot's priced `items`
+/// and every catalogue slug. `items` alone holds only what traded in the
+/// volume window, which changes each sweep; keyed on it, a picture stored
+/// yesterday went unlisted whenever its item had a quiet day. `None` when the
+/// snapshot has no `items`.
+fn known_slugs(market: &serde_json::Value) -> Option<BTreeSet<&str>> {
+    let items = market.get("items").and_then(|i| i.as_object())?;
+    let catalog = market
+        .get("catalog")
+        .and_then(|c| c.as_object())
+        .into_iter()
+        .flatten()
+        .filter_map(|(_, s)| s.as_str());
+    Some(items.keys().map(String::as_str).chain(catalog).collect())
+}
+
 fn compact(name: &str) -> String {
     name.chars().filter(|c| c.is_ascii_alphanumeric()).collect()
 }
 
-fn named_file(name: &str) -> String {
-    format!("{}.png", compact(name))
+/// The guessed file names for a name, most likely first. The wiki keeps `&`
+/// and `'` in most file names (`Cobra&CranePrime.png`,
+/// `Champion'sBlessingMod.png`) but not all (`CatsEyeMod.png`), so a name with
+/// either gets both spellings, the bare one first because it is what pictures
+/// that were already found used.
+fn guessed_files(name: &str, suffix: &str) -> Vec<String> {
+    let bare = format!("{}{suffix}", compact(name));
+    let kept: String = name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '&' | '\''))
+        .collect();
+    let kept = format!("{kept}{suffix}");
+    if kept == bare {
+        vec![bare]
+    } else {
+        vec![bare, kept]
+    }
 }
 
-/// Which wiki file pictures each tradeable slug in the snapshot.
+/// A Flawed beginner mod: warframestat names it like the real mod, so matched
+/// by name it would lend its card and weaker stats to the item the market
+/// trades. Only a whole `Beginner` path segment counts; DE also has paths
+/// like `.../WeaponCritChanceModBeginnerExpert` for real mods.
+fn flawed(s: &Source) -> bool {
+    s.path.split('/').any(|segment| segment == "Beginner")
+}
+
+/// Which wiki files may picture each known slug ([`known_slugs`]), most
+/// likely first.
 ///
 /// In order: a file warframestat names for the item's game path, then for its
 /// name; a set and its parts share the set's picture (the wiki only has
 /// generic part icons); a part or set still without one uses the item its name
-/// starts with, a recorded file before a guessed one; an item without a
-/// recorded file uses its name (mods their card, `<Name>Mod.png`); a relic
-/// uses its era's intact icon. A guess never beats a file reached through a
-/// recorded one. Only slugs in `items` appear.
-pub fn resolve(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<String, String> {
-    let Some(items) = market.get("items").and_then(|i| i.as_object()) else {
+/// starts with, a recorded file before a guessed one; a part only
+/// `path_to_info` names tries the item its name starts with; an item without
+/// a recorded file uses its name (mods their card, `<Name>Mod.png`); any
+/// other part then tries the item its name starts with even when no source
+/// names that item; a relic uses its era's intact icon. A guess never beats a
+/// file reached through a recorded one, and a slug takes one recorded file,
+/// never a Flawed mod's ([`flawed`]).
+///
+/// An item warframestat does not list yet (it lags each content update by
+/// days) is guessed from the name and category the snapshot's `path_to_info`
+/// carries for warframe.market's game path.
+pub fn candidates(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<String, Vec<String>> {
+    let Some(known) = known_slugs(market) else {
         return BTreeMap::new();
     };
-    let path_to_slug: HashMap<&str, &str> = market
-        .get("path_to_info")
-        .and_then(|p| p.as_object())
+    let path_to_info = market.get("path_to_info").and_then(|p| p.as_object());
+    let path_to_slug: HashMap<&str, &str> = path_to_info
         .map(|p| {
             p.iter()
                 .filter_map(|(path, info)| Some((path.as_str(), info.get("slug")?.as_str()?)))
@@ -604,63 +651,100 @@ pub fn resolve(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<Strin
                 .collect()
         })
         .unwrap_or_default();
+    let listed: HashSet<&str> = sources.iter().map(|s| s.path.as_str()).collect();
+    let unlisted: Vec<Source> = path_to_info
+        .into_iter()
+        .flatten()
+        .filter(|(path, _)| !listed.contains(path.as_str()))
+        .filter_map(|(path, info)| {
+            Some(Source {
+                path: path.clone(),
+                name: info.get("name")?.as_str()?.to_string(),
+                category: info
+                    .get("category")
+                    .and_then(|c| c.as_str())
+                    .map(str::to_string),
+                ..Source::default()
+            })
+        })
+        .collect();
+    let sources: Vec<&Source> = sources.iter().chain(&unlisted).collect();
 
-    let guess = |s: &Source| -> Option<String> {
+    let guess = |s: &Source| -> Vec<String> {
         match s.category.as_deref() {
-            Some("Mods") => Some(format!("{}Mod.png", compact(&s.name))),
-            Some(c) if NAMED_LIKE_ITEM.contains(&c) => Some(named_file(&s.name)),
-            _ => None,
+            Some("Mods") => guessed_files(&s.name, "Mod.png"),
+            Some(c) if NAMED_LIKE_ITEM.contains(&c) => guessed_files(&s.name, ".png"),
+            _ => Vec::new(),
         }
     };
     let mut recorded: HashMap<String, &str> = HashMap::new();
-    let mut guessed: HashMap<String, String> = HashMap::new();
-    for s in sources {
+    let mut guessed: HashMap<String, Vec<String>> = HashMap::new();
+    // The name as written and the category, for guessing a part's base item
+    // by its own name.
+    let mut spelled: HashMap<String, (&str, Option<&str>)> = HashMap::new();
+    for s in &sources {
         let name = s.name.to_lowercase();
+        spelled
+            .entry(name.clone())
+            .or_insert((&s.name, s.category.as_deref()));
         match &s.wiki {
             Some(file) => {
                 recorded.entry(name).or_insert(file);
             }
             None => {
-                if let Some(file) = guess(s) {
-                    guessed.entry(name).or_insert(file);
+                let files = guess(s);
+                if !files.is_empty() {
+                    guessed.entry(name).or_insert(files);
                 }
             }
         }
     }
-    let by_name = |name: &str| -> Option<&str> {
-        recorded
-            .get(name)
-            .copied()
-            .or_else(|| guessed.get(name).map(String::as_str))
+    let by_name = |name: &str| -> Vec<String> {
+        match recorded.get(name) {
+            Some(file) => vec![(*file).to_string()],
+            None => guessed.get(name).cloned().unwrap_or_default(),
+        }
     };
 
-    let mut out: BTreeMap<String, String> = BTreeMap::new();
-    let mut put = |slug: &str, file: &str| {
-        if items.contains_key(slug) {
-            out.entry(slug.to_string())
-                .or_insert_with(|| file.to_string());
+    let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut put = |slug: &str, files: &[String]| {
+        if known.contains(slug) {
+            let list = out.entry(slug.to_string()).or_default();
+            for file in files {
+                if !list.contains(file) {
+                    list.push(file.clone());
+                }
+            }
         }
     };
-    for s in sources {
-        if let (Some(file), Some(slug)) = (&s.wiki, path_to_slug.get(s.path.as_str())) {
-            put(slug, file);
-        }
-    }
-    for s in sources {
-        if let (Some(file), Some(slug)) = (&s.wiki, name_to_slug.get(&s.name.to_lowercase())) {
-            put(slug, file);
+    // One recorded file a slug, the first by path, then by name: sources
+    // that share a name are different items (the Flawed beginner mods are
+    // all named like the real one), so a second recorded file would be a
+    // wrong picture, not a fallback.
+    let mut has_recorded: HashSet<&str> = HashSet::new();
+    let by_path = sources
+        .iter()
+        .filter_map(|s| Some((s.wiki.as_ref()?, *path_to_slug.get(s.path.as_str())?)));
+    let by_name_recorded = sources
+        .iter()
+        .filter(|s| !flawed(s))
+        .filter_map(|s| Some((s.wiki.as_ref()?, *name_to_slug.get(&s.name.to_lowercase())?)));
+    for (file, slug) in by_path.chain(by_name_recorded) {
+        if has_recorded.insert(slug) {
+            put(slug, std::slice::from_ref(file));
         }
     }
     if let Some(sets) = market.get("set_to_parts").and_then(|s| s.as_object()) {
         for (set_slug, info) in sets {
-            let Some(file) = info
+            let files = info
                 .get("name")
                 .and_then(|n| n.as_str())
-                .and_then(|n| by_name(&n.to_lowercase()))
-            else {
+                .map(|n| by_name(&n.to_lowercase()))
+                .unwrap_or_default();
+            if files.is_empty() {
                 continue;
-            };
-            put(set_slug, file);
+            }
+            put(set_slug, &files);
             for part in info
                 .get("parts")
                 .and_then(|p| p.as_array())
@@ -668,7 +752,7 @@ pub fn resolve(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<Strin
                 .flatten()
             {
                 if let Some(slug) = part.get("slug").and_then(|s| s.as_str()) {
-                    put(slug, file);
+                    put(slug, &files);
                 }
             }
         }
@@ -684,9 +768,11 @@ pub fn resolve(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<Strin
             })
             .or_insert(name);
     }
-    for slug in items.keys() {
-        let Some(name) = slug_to_name.get(slug.as_str()) else {
-            continue;
+    // Each slug's trailing part words dropped one at a time, longest base
+    // first: `aeolak receiver blueprint` gives `aeolak receiver`, `aeolak`.
+    let bases_of = |slug: &str| -> Vec<String> {
+        let Some(name) = slug_to_name.get(slug) else {
+            return Vec::new();
         };
         let mut words: Vec<&str> = name.split_whitespace().collect();
         let mut bases = Vec::new();
@@ -694,24 +780,81 @@ pub fn resolve(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<Strin
             words.pop();
             bases.push(words.join(" "));
         }
-        let file = bases
+        bases
+    };
+    for &slug in &known {
+        let bases = bases_of(slug);
+        let files = bases
             .iter()
-            .find_map(|b| recorded.get(b).copied())
-            .or_else(|| {
-                bases
-                    .iter()
-                    .find_map(|b| guessed.get(b).map(String::as_str))
-            });
-        if let Some(file) = file {
-            put(slug, file);
+            .find_map(|b| recorded.get(b).map(|f| vec![(*f).to_string()]))
+            .or_else(|| bases.iter().find_map(|b| guessed.get(b).cloned()));
+        if let Some(files) = files {
+            put(slug, &files);
         }
     }
-    for s in sources {
-        if let (Some(file), Some(slug)) = (guess(s), name_to_slug.get(&s.name.to_lowercase())) {
-            put(slug, &file);
+    // A part of an item no source lists (a new prime's barrel) is pictured by
+    // that item's own name, spelled as its part is: `Rauta Prime Barrel` gives
+    // `RautaPrime.png`. Mods and arcanes are never parts, even when their name
+    // ends in a part word (`Abating Link`).
+    let base_guess = |slug: &str| -> Vec<String> {
+        let Some((full, category)) = slug_to_name.get(slug).and_then(|n| spelled.get(*n)) else {
+            return Vec::new();
+        };
+        let Some(base) = bases_of(slug).pop().filter(|b| !b.is_empty()) else {
+            return Vec::new();
+        };
+        if !category.is_some_and(|c| c != "Mods" && c != "Arcanes") {
+            return Vec::new();
+        }
+        let words = base.split_whitespace().count();
+        let base: Vec<&str> = full.split_whitespace().take(words).collect();
+        guessed_files(&base.join(" "), ".png")
+    };
+    // An item only `path_to_info` names has no picture yet to keep, so its
+    // part takes the base item's name before its own, which the wiki never
+    // has for a part.
+    let unlisted_names: HashSet<String> = unlisted.iter().map(|s| s.name.to_lowercase()).collect();
+    for &slug in &known {
+        if slug_to_name
+            .get(slug)
+            .is_some_and(|n| unlisted_names.contains(*n))
+        {
+            put(slug, &base_guess(slug));
         }
     }
-    for slug in items.keys() {
+    for s in &sources {
+        if let Some(slug) = name_to_slug.get(&s.name.to_lowercase()) {
+            put(slug, &guess(s));
+        }
+    }
+    // A set no source names (a new prime's) is pictured by the item it builds,
+    // as the snapshot spells it, and so are its parts.
+    if let Some(sets) = market.get("set_to_parts").and_then(|s| s.as_object()) {
+        for (set_slug, info) in sets {
+            let Some(name) = info.get("name").and_then(|n| n.as_str()) else {
+                continue;
+            };
+            if !by_name(&name.to_lowercase()).is_empty() {
+                continue;
+            }
+            let files = guessed_files(name, ".png");
+            put(set_slug, &files);
+            for part in info
+                .get("parts")
+                .and_then(|p| p.as_array())
+                .into_iter()
+                .flatten()
+            {
+                if let Some(slug) = part.get("slug").and_then(|s| s.as_str()) {
+                    put(slug, &files);
+                }
+            }
+        }
+    }
+    for &slug in &known {
+        put(slug, &base_guess(slug));
+    }
+    for &slug in &known {
         let Some(era) = slug
             .strip_suffix("_relic")
             .and_then(|r| r.split('_').next())
@@ -726,10 +869,39 @@ pub fn resolve(market: &serde_json::Value, sources: &[Source]) -> BTreeMap<Strin
                 .into_iter()
                 .chain(chars)
                 .collect();
-            put(slug, &format!("{cap}RelicIntact.png"));
+            put(slug, &[format!("{cap}RelicIntact.png")]);
         }
     }
     out
+}
+
+/// Which wiki file pictures each known slug: its first candidate the wiki has
+/// not answered as missing. A guess that 404s moves the item on to its next
+/// candidate at the next run. When every candidate is missing, the one asked
+/// longest ago, so each is rechecked in turn as its miss turns a month old: a
+/// file that reaches the wiki late, or a stored one that 404'd once, is found
+/// again without asking for more than one file a slug.
+pub fn resolve(
+    market: &serde_json::Value,
+    sources: &[Source],
+    state: &State,
+) -> BTreeMap<String, String> {
+    let missing = |file: &String| state.files.get(file).filter(|e| e.stored.is_none());
+    candidates(market, sources)
+        .into_iter()
+        .filter_map(|(slug, files)| {
+            let file = files
+                .iter()
+                .find(|f| missing(f).is_none())
+                .or_else(|| {
+                    files
+                        .iter()
+                        .min_by_key(|f| missing(f).map(|e| e.checked_at.clone()))
+                })?
+                .clone();
+            Some((slug, file))
+        })
+        .collect()
 }
 
 /// What we know about one wiki file at one size.
@@ -795,7 +967,7 @@ impl Default for Options {
             budget: 600,
             pace: Duration::from_secs(1),
             // Wiki pictures rarely change; a monthly look keeps steady load near
-            // 110 conditional requests a day across ~1,600 files at two sizes.
+            // 160 conditional requests a day across ~2,400 files at two sizes.
             recheck: market_domain::stamp::days(30),
             retry_missing: market_domain::stamp::days(30),
         }
@@ -1345,7 +1517,7 @@ mod tests {
 
     #[test]
     fn resolve_pictures_items_from_path_name_set_and_era() {
-        let got = resolve(&market(), &sources());
+        let got = resolve(&market(), &sources(), &State::default());
         let want: BTreeMap<String, String> = [
             ("abating_link", "AbatingLinkMod.png"),
             ("arcane_energize", "ArcaneEnergize.png"),
@@ -1383,7 +1555,7 @@ mod tests {
             "Primary",
             Some("Carving.png"),
         )];
-        let got = resolve(&market, &sources);
+        let got = resolve(&market, &sources, &State::default());
         assert_eq!(got.get("carving_mantis"), None);
         assert_eq!(
             got.get("carving_blueprint").map(String::as_str),
@@ -1416,14 +1588,216 @@ mod tests {
             src("/Lotus/Weapons/Lex", "Lex", "Secondary", Some("Lex.png")),
             src("/Lotus/Misc/LexChassis", "Lex Chassis", "Misc", None),
         ];
-        let got = resolve(&market, &sources);
+        let got = resolve(&market, &sources, &State::default());
         assert_eq!(got["bonewidow_capsule"], "Bonewidow.png");
         assert_eq!(got["lex_chassis_blueprint"], "Lex.png");
     }
 
     #[test]
     fn resolve_without_items_is_empty() {
-        assert!(resolve(&json!({}), &sources()).is_empty());
+        assert!(resolve(&json!({}), &sources(), &State::default()).is_empty());
+    }
+
+    fn missing_in(files: &[&str]) -> State {
+        let mut state = State::default();
+        for f in files {
+            state.files.insert(
+                (*f).to_string(),
+                Entry {
+                    stored: None,
+                    last_modified: None,
+                    checked_at: "2026-12-01T00:00:00Z".into(),
+                },
+            );
+        }
+        state
+    }
+
+    #[test]
+    fn a_catalogue_item_with_no_price_is_still_pictured_and_described() {
+        let market = json!({
+            "items": { "abating_link": {} },
+            "catalog": { "abating link": "abating_link", "quickening": "quickening" }
+        });
+        let mut sources = sources();
+        sources.push(Source {
+            description: Some("Quick.".into()),
+            ..src(
+                "/Lotus/Mods/Quickening",
+                "Quickening",
+                "Mods",
+                Some("QuickeningMod.png"),
+            )
+        });
+        let got = resolve(&market, &sources, &State::default());
+        assert_eq!(got["quickening"], "QuickeningMod.png");
+        assert_eq!(
+            item_text(&market, &sources)["quickening"]
+                .description
+                .as_deref(),
+            Some("Quick.")
+        );
+    }
+
+    #[test]
+    fn an_item_warframestat_lacks_is_guessed_from_path_to_info() {
+        let market = json!({
+            "items": { "point_attraction": {}, "rauta_prime_barrel": {}, "rauta_prime_set": {}, "arcane_barricade": {} },
+            "catalog": {
+                "point attraction": "point_attraction",
+                "rauta prime barrel": "rauta_prime_barrel",
+                "arcane barricade": "arcane_barricade"
+            },
+            "path_to_info": {
+                "/Lotus/Mods/PointAttraction": { "slug": "point_attraction", "name": "Point Attraction", "category": "Mods" },
+                "/Lotus/Parts/RautaPrimeBarrel": { "slug": "rauta_prime_barrel", "name": "Rauta Prime Barrel", "category": "Primary" },
+                "/Lotus/Arcane/Barricade": { "slug": "arcane_barricade", "name": "Arcane Barricade", "category": "Arcanes" }
+            },
+            "set_to_parts": {
+                "rauta_prime_set": { "name": "Rauta Prime", "parts": [{ "slug": "rauta_prime_barrel" }] }
+            }
+        });
+        let got = candidates(&market, &[]);
+        assert_eq!(got["point_attraction"], ["PointAttractionMod.png"]);
+        assert_eq!(got["rauta_prime_set"], ["RautaPrime.png"]);
+        assert_eq!(got["arcane_barricade"], ["ArcaneBarricade.png"]);
+        // The base item first: the wiki has no picture of a part.
+        assert_eq!(
+            got["rauta_prime_barrel"],
+            ["RautaPrime.png", "RautaPrimeBarrel.png"]
+        );
+    }
+
+    #[test]
+    fn a_namesake_recorded_file_is_never_a_fallback() {
+        let market = json!({
+            "items": { "serration": {} },
+            "catalog": { "serration": "serration" },
+            "path_to_info": { "/Lotus/Mods/Serration": { "slug": "serration" } }
+        });
+        let sources = vec![
+            src(
+                "/Lotus/Mods/Serration",
+                "Serration",
+                "Mods",
+                Some("SerrationMod.png"),
+            ),
+            src(
+                "/Lotus/Mods/SerrationBeginner",
+                "Serration",
+                "Mods",
+                Some("FlawedSerrationMod.png"),
+            ),
+        ];
+        assert_eq!(
+            candidates(&market, &sources)["serration"],
+            ["SerrationMod.png"]
+        );
+    }
+
+    #[test]
+    fn a_flawed_mod_never_pictures_or_describes_the_real_one() {
+        let market = json!({
+            "items": { "quick_thinking": {} },
+            "catalog": { "quick thinking": "quick_thinking" },
+            "path_to_info": {
+                "/Lotus/Upgrades/Mods/Warframe/QuickThinking": {
+                    "slug": "quick_thinking", "name": "Quick Thinking", "category": "Mods"
+                }
+            }
+        });
+        let sources = vec![Source {
+            stats: vec!["+80% Damage to Energy".into()],
+            ..src(
+                "/Lotus/Upgrades/Mods/Warframe/Beginner/QuickThinkingBeginner",
+                "Quick Thinking",
+                "Mods",
+                Some("FlawedQuickThinkingMod.png"),
+            )
+        }];
+        assert_eq!(
+            candidates(&market, &sources)["quick_thinking"],
+            ["QuickThinkingMod.png"]
+        );
+        assert!(!item_text(&market, &sources).contains_key("quick_thinking"));
+        // A real mod whose path merely contains the word keeps its file.
+        let real = vec![src(
+            "/Lotus/Upgrades/Mods/Rifle/WeaponCritChanceModBeginnerExpert",
+            "Quick Thinking",
+            "Mods",
+            Some("QuickThinkingPrecept.png"),
+        )];
+        assert_eq!(
+            candidates(&market, &real)["quick_thinking"][0],
+            "QuickThinkingPrecept.png"
+        );
+    }
+
+    #[test]
+    fn when_every_candidate_is_missing_the_oldest_miss_is_asked_again() {
+        let market = json!({
+            "items": { "cats_eye": {} },
+            "catalog": { "cat's eye": "cats_eye" }
+        });
+        let sources = vec![src("/Lotus/Mods/CatsEye", "Cat's Eye", "Mods", None)];
+        let mut state = missing_in(&["CatsEyeMod.png", "Cat'sEyeMod.png"]);
+        state.files.get_mut("CatsEyeMod.png").unwrap().checked_at = "2026-12-10T00:00:00Z".into();
+        assert_eq!(
+            resolve(&market, &sources, &state)["cats_eye"],
+            "Cat'sEyeMod.png"
+        );
+        state.files.get_mut("Cat'sEyeMod.png").unwrap().checked_at = "2026-12-11T00:00:00Z".into();
+        assert_eq!(
+            resolve(&market, &sources, &state)["cats_eye"],
+            "CatsEyeMod.png"
+        );
+    }
+
+    #[test]
+    fn a_part_word_ending_a_mod_name_is_not_a_part() {
+        let market = json!({
+            "items": { "abating_link": {} },
+            "catalog": { "abating link": "abating_link" },
+            "path_to_info": {
+                "/Lotus/Mods/AbatingLink": { "slug": "abating_link", "name": "Abating Link", "category": "Mods" }
+            }
+        });
+        assert_eq!(
+            candidates(&market, &[])["abating_link"],
+            ["AbatingLinkMod.png"]
+        );
+    }
+
+    #[test]
+    fn a_name_with_punctuation_tries_the_kept_spelling_after_a_miss() {
+        let market = json!({
+            "items": { "cobra_and_crane_prime_set": {}, "cats_eye": {} },
+            "catalog": { "cobra & crane prime set": "cobra_and_crane_prime_set", "cat's eye": "cats_eye" }
+        });
+        let sources = vec![
+            src(
+                "/Lotus/Weapons/CobraCrane",
+                "Cobra & Crane Prime",
+                "Melee",
+                None,
+            ),
+            src("/Lotus/Mods/CatsEye", "Cat's Eye", "Mods", None),
+        ];
+        assert_eq!(
+            candidates(&market, &sources)["cobra_and_crane_prime_set"],
+            ["CobraCranePrime.png", "Cobra&CranePrime.png"]
+        );
+        // A bare spelling the wiki has keeps its picture.
+        let got = resolve(&market, &sources, &State::default());
+        assert_eq!(got["cats_eye"], "CatsEyeMod.png");
+        let got = resolve(&market, &sources, &missing_in(&["CobraCranePrime.png"]));
+        assert_eq!(got["cobra_and_crane_prime_set"], "Cobra&CranePrime.png");
+        // Every candidate missing at once: the first, by its equal stamp.
+        let both = missing_in(&["CatsEyeMod.png", "Cat'sEyeMod.png"]);
+        assert_eq!(
+            resolve(&market, &sources, &both)["cats_eye"],
+            "CatsEyeMod.png"
+        );
     }
 
     fn at(s: &str) -> jiff::Timestamp {
@@ -2274,9 +2648,10 @@ mod tests {
             ),
         ];
         let got = item_text(&market, &sources);
+        // `gone` has no price this sweep but is still a catalogue item.
         assert_eq!(
             got.keys().collect::<Vec<_>>(),
-            ["abating_link", "ash_prime_set"]
+            ["abating_link", "ash_prime_set", "gone"]
         );
         assert_eq!(
             got["abating_link"],
@@ -2290,7 +2665,7 @@ mod tests {
         let dir = TempDir::new();
         assert_eq!(
             write_text(&market, &sources, dir.path(), at("2026-11-30T00:00:00Z")).unwrap(),
-            2
+            3
         );
         let written: serde_json::Value =
             serde_json::from_slice(&std::fs::read(dir.path().join(TEXT_FILE)).unwrap()).unwrap();
@@ -2300,7 +2675,8 @@ mod tests {
                 "updated_at": "2026-11-30T00:00:00Z",
                 "items": {
                     "abating_link": { "stats": ["Max rank"] },
-                    "ash_prime_set": { "description": "A set." }
+                    "ash_prime_set": { "description": "A set." },
+                    "gone": { "description": "Not on the market." }
                 }
             })
         );
