@@ -27,6 +27,10 @@ async function git(...args: string[]): Promise<string> {
   return out;
 }
 
+export function checkedBody(pr?: { user?: { login: string }; body?: string | null }): string {
+  return pr?.user?.login === 'dependabot[bot]' ? '' : pr?.body ?? '';
+}
+
 async function main(): Promise<number> {
   const range = process.argv[2]
     ?? (process.env.GITHUB_BASE_SHA && process.env.GITHUB_HEAD_SHA
@@ -46,7 +50,7 @@ async function main(): Promise<number> {
   const eventPath = process.env.GITHUB_EVENT_PATH;
   if (eventPath) {
     const event = await Bun.file(eventPath).json().catch(() => ({}));
-    const body: string = event?.pull_request?.body ?? '';
+    const body = checkedBody(event?.pull_request);
     for (const label of findAttribution(body)) problems.push(`pull request body: ${label}`);
   }
   if (problems.length) {

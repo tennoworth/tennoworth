@@ -49,6 +49,10 @@ permissions:
   contents: read
   pull-requests: read
 
+concurrency:
+  group: ui-smoke-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Keep the workflow present for every PR: job-level skipping still produces a
   # completed required gate, unlike workflow-level path filters.

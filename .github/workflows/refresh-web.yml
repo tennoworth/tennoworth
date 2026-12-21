@@ -12,7 +12,6 @@ on:
   workflow_dispatch:
 
 permissions:
-  actions: write
   contents: read
 
 concurrency:
@@ -23,6 +22,9 @@ jobs:
   refresh:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
     steps:
       - name: Rebuild when the live snapshot is newer
         env:

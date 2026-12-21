@@ -1,0 +1,37 @@
+version: 2
+
+updates:
+  - package-ecosystem: cargo
+    directory: /rust
+    schedule: { interval: weekly, day: tuesday }
+    cooldown: { default-days: 7 }
+    labels: [maintenance, desktop]
+    assignees: [PedroAmorimP]
+    ignore:
+      - dependency-name: windows
+      - dependency-name: webview2-com
+    groups:
+      tauri:
+        patterns: ['tauri*', 'gtk', 'webkit2gtk', 'cairo-rs']
+      rust-minor:
+        update-types: [minor, patch]
+
+  - package-ecosystem: bun
+    directories: [/frontend, /deploy/cloudflare-web]
+    schedule: { interval: weekly, day: tuesday }
+    cooldown: { default-days: 7 }
+    labels: [maintenance, site]
+    assignees: [PedroAmorimP]
+    groups:
+      frontend-minor:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directories: [/, '/.github/actions/*']
+    schedule: { interval: weekly, day: tuesday }
+    cooldown: { default-days: 7 }
+    labels: [maintenance, ci]
+    assignees: [PedroAmorimP]
+    groups:
+      actions-minor:
+        update-types: [minor, patch]

@@ -25,6 +25,13 @@ describe('findMissingMetadata', () => {
     expect(problems.join('\n')).toContain('no milestone');
   });
 
+  test('excuses only the milestone for Dependabot', () => {
+    const bot = { ...complete, user: { login: 'dependabot[bot]' }, milestone: null };
+    expect(findMissingMetadata(bot)).toEqual([]);
+    expect(findMissingMetadata({ ...bot, labels: [] })).toHaveLength(2);
+    expect(findMissingMetadata({ ...bot, user: { login: 'someone' } })).toHaveLength(1);
+  });
+
   test('refuses two type labels', () => {
     expect(findMissingMetadata({ ...complete, labels: labels('bug', 'maintenance', 'desktop') }))
       .toEqual(['needs exactly one type label (bug, enhancement, documentation, maintenance), has bug, maintenance']);

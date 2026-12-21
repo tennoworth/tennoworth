@@ -82,6 +82,21 @@ diffs the group's base and head itself, so the same filters apply, and
 a queue run's caches are scoped to a temporary ref no other run can read.
 setup-bun's own small binary cache still saves on a miss in any event.
 
+Dependabot (`.github/dependabot.yml`) opens weekly version updates for Cargo,
+Bun and the pinned actions, a week after a version is published: minor and
+patch updates grouped, the Tauri set together, other majors one by one. Its
+security updates come from the repository's Dependabot alerts, skip that wait,
+and do not cover Bun, which the daily `bun-audit` watches. Three pins are
+moved by hand: `windows` and `webview2-com`, whose types Tauri hands over, so
+they follow the versions Tauri requires (Dependabot would propose the newest
+and break the Windows build, and it opens no security updates for them either;
+`cargo-audit` still reports them), and `dtolnay/rust-toolchain`, whose
+`stable` branch is rewritten upstream.
+
+A newer push to a pull request cancels its running `audit` and `ui-smoke`.
+Every other run has its own concurrency group, because the merge queue and the
+cache seeds must finish.
+
 A job that compiles anything holds a read-only token. Workflows that publish
 build in a `contents: read` job, pass the result on as an artifact, and
 publish from a separate job that checks out only `.github/actions` and

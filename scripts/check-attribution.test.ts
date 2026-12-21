@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { findAttribution } from './check-attribution';
+import { checkedBody, findAttribution } from './check-attribution';
 
 describe('findAttribution', () => {
   it('refuses tool co-author trailers and generated-with lines', () => {
@@ -13,5 +13,13 @@ describe('findAttribution', () => {
     expect(findAttribution('fix: x\n\nCo-Authored-By: Ana Silva <ana@example.com>')).toEqual([]);
     expect(findAttribution('docs: explain how the AI advisor proxy was removed')).toEqual([]);
     expect(findAttribution('chore: generated bindings from Rust types')).toEqual([]);
+  });
+});
+
+describe('checkedBody', () => {
+  it('skips only the release notes Dependabot quotes', () => {
+    expect(checkedBody({ user: { login: 'dependabot[bot]' }, body: 'notes' })).toBe('');
+    expect(checkedBody({ user: { login: 'someone' }, body: 'notes' })).toBe('notes');
+    expect(checkedBody({ user: { login: 'someone' }, body: null })).toBe('');
   });
 });

@@ -516,8 +516,10 @@ to (`desktop`, `site`, `pipeline`, `ci`, `release`, `translation`; a
 documentation-only change may have none) and the `Desktop X.Y.Z` milestone of
 the next desktop release. The `pr-metadata` check enforces this for
 branches of this repository; a fork's author usually cannot set these fields,
-so a maintainer adds them before merging. A pull request closed because another one carries its change
-is labelled `duplicate` and loses its milestone; one abandoned is `wontfix`.
+so a maintainer adds them before merging. Dependabot's pull requests pass
+without the milestone; add it before merging. A pull request closed because
+another one carries its change is labelled `duplicate` and loses its milestone;
+one abandoned is `wontfix`.
 
 Review the final diff for architecture fit, correctness, concurrent operations,
 failure handling, and unnecessary complexity, and for comments that
@@ -572,11 +574,9 @@ in [rust/AGENTS.md](rust/AGENTS.md).
 After integration, remove the completed worktree with `git worktree remove`,
 delete its merged local branch, and prune obsolete remote-tracking references.
 Use the repository's remote name when fetching with `--prune`. Do not discard
-uncommitted work or a checkout still in use. Squash merges may not preserve branch
-ancestry; establish the merged PR and matching final content before force-deleting
-such a branch. Remove task-specific build outputs and temporary evidence after
-retaining the useful results in the PR. Keep personal data and credentials out of
-that evidence.
+uncommitted work or a checkout still in use. Remove task-specific build
+outputs and temporary evidence after retaining the useful results in the PR.
+Keep personal data and credentials out of that evidence.
 
 Track merged desktop work as awaiting release until a version ships. Close delivery
 with the released version or deployed commit, relevant production checks, and the
