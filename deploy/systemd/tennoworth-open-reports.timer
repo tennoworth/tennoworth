@@ -1,5 +1,5 @@
 [Unit]
-Description=Refresh the open price reports list every 15 minutes
+Description=Refresh the open wrong-number issues list every 15 minutes
 
 [Timer]
 OnCalendar=*:0/15

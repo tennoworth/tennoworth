@@ -199,7 +199,7 @@ changes in the box's checkout of `main` have waited past a 24-hour grace for a
 deploy - the pipeline is installed only by hand. It never ends without a
 report: an absent field is reported as absent and failed.
 
-## Open price reports
+## Open wrong-number issues
 
 `tennoworth-pipeline open-reports --publish-dir <DIR>` writes
 `<DIR>/open-reports.json` from GitHub's issues API (unauthenticated, the

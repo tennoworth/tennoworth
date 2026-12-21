@@ -1,5 +1,5 @@
 [Unit]
-Description=List the open "Price looks wrong" reports on GitHub by item
+Description=List the open wrong-number issues on GitHub by item
 Wants=network-online.target
 After=network-online.target
 
