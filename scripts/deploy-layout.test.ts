@@ -1771,6 +1771,39 @@ describe.skipIf(process.platform === 'win32')('player-count logger', () => {
   });
 });
 
+describe('jobs that follow a skipped job', () => {
+  // GitHub skips a job when anything earlier in its chain was skipped, unless
+  // its own condition calls a status function other than the default success().
+  const status = /\b(always|cancelled|failure)\(\)/;
+  const dir = new URL('../.github/workflows/', import.meta.url);
+  for (const file of readdirSync(fileURLToPath(dir)).filter(name => /\.ya?ml$/.test(name))) test(file, () => {
+    const jobs = (Bun.YAML.parse(readFileSync(new URL(file, dir), 'utf8')) as any).jobs ?? {};
+    const needs = (name: string): string[] => [jobs[name].needs ?? []].flat();
+    const runsPastSkips = (name: string): boolean => status.test(String(jobs[name].if ?? ''));
+    const stopped = Object.keys(jobs).filter(name => !runsPastSkips(name) && needs(name).some(need => runsPastSkips(need)));
+    expect(stopped, 'needs a status function in its own `if`').toEqual([]);
+  });
+
+  test('the weekly republish requires the publish job itself', () => {
+    const run = (Bun.YAML.parse(readFileSync(new URL('republish-rolling.yml', dir), 'utf8')) as any).jobs.republish.steps[0].run as string;
+    expect(run).toContain(`select(.name | test("(^| / )publish$")) | .conclusion' | grep -qx success || {`);
+  });
+});
+
+describe('website deploy token', () => {
+  test('the Cloudflare token stays out of the job that builds the site', () => {
+    const jobs = (Bun.YAML.parse(readFileSync(new URL('../.github/workflows/build-web.yml', import.meta.url), 'utf8')) as any).jobs;
+    expect(jobs.build.environment).toBeUndefined();
+    const holders = Object.entries<any>(jobs).filter(([, job]) => job.environment === 'web-production').map(([name]) => name);
+    expect(holders).toEqual(['deploy']);
+    const holding = jobs.deploy.steps.filter((step: any) => JSON.stringify(step).includes('CLOUDFLARE_API_TOKEN'));
+    expect(holding.map((step: any) => step.run)).toEqual(['bun run deploy']);
+    expect(jobs.publish.needs).toEqual(['build', 'deploy']);
+    // refresh-web takes a published snapshot line to mean the live site has it.
+    expect(jobs.publish.if).toBe("${{ !cancelled() && needs.build.result == 'success' && needs.deploy.result == 'success' }}");
+  });
+});
+
 describe('release write tokens', () => {
   // A job that compiles runs every locked dependency's build code. Such a job
   // must not hold a token that can rewrite releases, so builds hand an artifact

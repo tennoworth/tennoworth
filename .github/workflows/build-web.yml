@@ -104,8 +104,6 @@ jobs:
         (needs.changes.result == 'success' && needs.changes.outputs.build == 'true')
       )
     runs-on: ubuntu-26.04
-    # Holds CLOUDFLARE_API_TOKEN and allows only main to deploy with it.
-    environment: web-production
     outputs:
       snapshot: ${{ steps.snapshot.outputs.updated_at }}
     steps:
@@ -170,24 +168,65 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      # The site is served from Cloudflare (deploy/cloudflare-web). This only
-      # uploads a new version of the Worker: routing is managed separately, so
-      # it cannot move traffic. web-latest below is the box's rollback copy.
+  # The site is served from Cloudflare (deploy/cloudflare-web). This only
+  # uploads a new version of the Worker: routing is managed separately, so
+  # it cannot move traffic. web-latest below is the box's rollback copy.
+  deploy:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    concurrency:
+      group: deploy-web
+      cancel-in-progress: false
+    runs-on: ubuntu-26.04
+    # Holds CLOUDFLARE_API_TOKEN and allows only main to deploy with it.
+    environment: web-production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            deploy/cloudflare-web
+            .bun-version
+            .node-version
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-bundle
+
+      - name: Unpack the bundle where Wrangler reads it
+        run: |
+          mkdir -p frontend/dist
+          tar -xzf dist.tgz -C frontend/dist
+          test -s frontend/dist/index.html
+          test -s frontend/dist/_headers
+
+      - name: Install Wrangler
+        working-directory: deploy/cloudflare-web
+        run: bun install --frozen-lockfile
+
       - name: Deploy to Cloudflare
         working-directory: deploy/cloudflare-web
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           WRANGLER_SEND_METRICS: 'false'
-        run: |
-          bun install --frozen-lockfile
-          bun run deploy
+        run: bun run deploy
 
   # The box replaces its rollback copy as root, so it installs only a bundle
   # signed by the collector key from the main-only collector-release
   # environment, the trust root it already holds for the collectors. The key
   # stays out of the build job, which runs the npm dependency tree.
   publish:
-    needs: build
+    needs: [build, deploy]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.deploy.result == 'success' }}
     # Same reasoning as build's group; a separate name so a run's publication
     # never waits behind the next run's build.
     concurrency:

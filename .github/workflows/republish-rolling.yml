@@ -95,3 +95,8 @@ jobs:
               exit 1
               ;;
           esac
+          gh run view "$id" --repo "$GITHUB_REPOSITORY" --json jobs \
+            --jq '.jobs[] | select(.name | test("(^| / )publish$")) | .conclusion' | grep -qx success || {
+            echo "::error::$WORKFLOW run $id built but published nothing."
+            exit 1
+          }
