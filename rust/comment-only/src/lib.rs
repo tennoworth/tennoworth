@@ -41,9 +41,15 @@ impl Mask {
         }
     }
 
-    fn normalized(&self) -> Vec<String> {
+    fn normalized(&self, source: &str) -> Vec<String> {
+        let directives = directive_lines(source);
+        let source: Vec<&str> = source.split('\n').collect();
         let mut out = Vec::new();
         for (index, raw) in self.code.split('\n').enumerate() {
+            if directives.contains(&index) {
+                let text = source.get(index).copied().unwrap_or_default();
+                out.push(format!("D:{}", text.trim()));
+            }
             let protected = self.protected_lines.contains(&index);
             let mut line = raw.to_string();
             // A removed comment can leave the whitespace before it on a line
@@ -61,8 +67,57 @@ impl Mask {
     }
 }
 
-fn same_lines(a: &[String], b: &[String]) -> bool {
-    a == b
+const DIRECTIVES: &[&str] = &[
+    "@ts-",
+    "<reference",
+    "<amd-",
+    "@jsx",
+    "@vite-ignore",
+    "@vitest-environment",
+    "__pure__",
+    "__no_side_effects__",
+    "sourcemappingurl",
+    "svelte-ignore",
+    "eslint-",
+    "biome-ignore",
+    "prettier-ignore",
+    "stylelint-",
+    "@public",
+    "@internal",
+    "@lintignore",
+    "/*!",
+    "@license",
+    "@preserve",
+    "safety:",
+    "shellcheck",
+];
+
+fn directive_lines(source: &str) -> BTreeSet<usize> {
+    let source = source.to_ascii_lowercase();
+    let is_directive = |text: &str| DIRECTIVES.iter().any(|d| text.contains(d));
+    let mut lines: BTreeSet<usize> = source
+        .split('\n')
+        .enumerate()
+        .filter(|(_, line)| is_directive(line))
+        .map(|(index, _)| index)
+        .collect();
+    for (open, close) in [("/*", "*/"), ("<!--", "-->")] {
+        let mut line = 0;
+        let mut rest = source.as_str();
+        while let Some((before, from_open)) = rest.split_once(open) {
+            line += before.matches('\n').count();
+            let Some((body, after)) = from_open.split_once(close) else {
+                break;
+            };
+            let end = line + body.matches('\n').count();
+            if is_directive(body) || (open == "/*" && body.starts_with('!')) {
+                lines.extend(line..=end);
+            }
+            line = end;
+            rest = after;
+        }
+    }
+    lines
 }
 
 fn at(chars: &[char], i: usize) -> Option<char> {
@@ -128,12 +183,59 @@ fn is_js_ident_part(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_' || c == '$'
 }
 
+fn is_rust_doc_comment(chars: &[char], i: usize) -> bool {
+    if starts_with_str(chars, i, "//!") || starts_with_str(chars, i, "/*!") {
+        return true;
+    }
+    let after = at(chars, i + 3);
+    (starts_with_str(chars, i, "///") && after != Some('/'))
+        || (starts_with_str(chars, i, "/**") && !matches!(after, Some('*' | '/')))
+}
+
+fn rust_comment_end(chars: &[char], start: usize) -> Option<usize> {
+    let mut i = start + 2;
+    if at(chars, start + 1) == Some('/') {
+        while at(chars, i).is_some_and(|c| c != '\n') {
+            i += 1;
+        }
+        return Some(i);
+    }
+    let mut depth = 1usize;
+    while i < chars.len() {
+        if starts_with_str(chars, i, "/*") {
+            depth += 1;
+            i += 2;
+        } else if starts_with_str(chars, i, "*/") {
+            depth -= 1;
+            i += 2;
+            if depth == 0 {
+                return Some(i);
+            }
+        } else {
+            i += 1;
+        }
+    }
+    None
+}
+
 fn scan_rust(chars: &[char], mask: &mut Mask) -> bool {
     let mut i = 0;
     while let Some(c) = at(chars, i) {
         if c == '\n' {
             mask.add_char('\n');
             i += 1;
+            continue;
+        }
+        if is_rust_doc_comment(chars, i) {
+            let Some(end) = rust_comment_end(chars, i) else {
+                return false;
+            };
+            let start_line = mask.line;
+            add_range(mask, chars, i, end);
+            if mask.line > start_line {
+                mask.mark_protected(start_line, mask.line);
+            }
+            i = end;
             continue;
         }
         if c == '/' && at(chars, i + 1) == Some('/') {
@@ -1585,7 +1687,7 @@ pub fn is_comment_only_file(path: &str, before: &str, after: &str) -> bool {
             scan_gitignore(before, &mut old_mask) && scan_gitignore(after, &mut new_mask)
         }
     };
-    ok && same_lines(&old_mask.normalized(), &new_mask.normalized())
+    ok && old_mask.normalized(before) == new_mask.normalized(after)
 }
 
 pub struct Classification {

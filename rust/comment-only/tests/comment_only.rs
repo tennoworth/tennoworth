@@ -60,8 +60,8 @@ fn check(path: &str, before: &str, after: &str) -> bool {
 #[test]
 fn rust_comments_only() {
     let base = [
-        "//! module doc",
-        "/// Doc comment",
+        "// module note",
+        "//// Not a doc comment",
         "pub const N: usize = 2; // trailing",
         "/* outer /* inner */ still comment */",
         "pub fn f<'a>(s: &'a str) -> char {",
@@ -75,8 +75,8 @@ fn rust_comments_only() {
     ]
     .join("\n");
     let edited = [
-        "//! module doc rewritten",
-        "/// Doc comment reflowed",
+        "// module note rewritten",
+        "//// Not a doc comment, reflowed",
         "pub const N: usize = 2; // gone",
         "",
         "pub fn f<'a>(s: &'a str) -> char {",
@@ -350,6 +350,82 @@ EOF\n";
         "x=\"$(echo a # c\n)\"\n",
         "x=\"$(echo a\n)\"\n"
     ));
+}
+
+#[test]
+fn directive_comments_are_code() {
+    let cases = [
+        ("a.test.ts", "// @ts-nocheck"),
+        ("a.ts", "// @ts-expect-error"),
+        ("a.ts", "/// <reference types=\"vite/client\" />"),
+        ("a.ts", "// @vitest-environment jsdom"),
+        ("a.ts", "// eslint-disable-next-line no-console"),
+        ("a.ts", "/*! notice */"),
+        ("a.ts", "/* @license MIT */"),
+        (
+            "a.svelte",
+            "<!-- svelte-ignore a11y_no_static_element_interactions -->",
+        ),
+        ("a.css", "/* stylelint-disable */"),
+        ("a.rs", "// SAFETY: the handle outlives the call"),
+        ("a.sh", "# shellcheck disable=SC2086"),
+    ];
+    for (path, directive) in cases {
+        let with = format!("{directive}\n\n");
+        assert!(!check(path, &with, "\n\n"), "removed: {directive}");
+        assert!(!check(path, "\n\n", &with), "added: {directive}");
+        assert!(check(path, &with, &with), "unchanged: {directive}");
+    }
+}
+
+#[test]
+fn rust_doc_comments_are_code() {
+    for (before, after) in [
+        (
+            "fn f() {\n    g();\n    // tail\n}\n",
+            "fn f() {\n    g();\n    /// tail\n}\n",
+        ),
+        (
+            "fn f() {}\n// x\nfn g() {}\n",
+            "fn f() {}\n//! x\nfn g() {}\n",
+        ),
+        (
+            "/// - a\n///   b\nfn f() {}\n",
+            "/// - a\n/// b\nfn f() {}\n",
+        ),
+        ("/** a\n\n b */\nfn f() {}\n", "/** a\n b */\nfn f() {}\n"),
+        ("/* a */\nfn f() {}\n", "/** a */\nfn f() {}\n"),
+    ] {
+        assert!(!check("a.rs", before, after), "{after}");
+    }
+    assert!(check("a.rs", "/**/\nfn f() {}\n", "/* x */\nfn f() {}\n"));
+}
+
+#[test]
+fn directives_keep_their_place_while_prose_beside_them_moves() {
+    let base = "// prose\n// @ts-expect-error\na();\nb();\n";
+    assert!(check(
+        "a.ts",
+        base,
+        "// other\n// longer prose\n// @ts-expect-error\na();\nb();\n"
+    ));
+    assert!(!check(
+        "a.ts",
+        base,
+        "// prose\na();\n// @ts-expect-error\nb();\n"
+    ));
+}
+
+#[test]
+fn every_line_of_a_licence_notice_is_code() {
+    for base in [
+        "/*!\n * Copyright A\n */\nf();\n",
+        "/*\n * Copyright A\n * @license MIT\n */\nf();\n",
+    ] {
+        assert!(!check("a.ts", base, &base.replace("Copyright A", "A")));
+    }
+    let prose = "/*\n * Prose A\n */\nf();\n";
+    assert!(check("a.ts", prose, &prose.replace("Prose A", "B")));
 }
 
 #[test]

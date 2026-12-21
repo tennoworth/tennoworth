@@ -116,9 +116,11 @@ path that matches no filter runs every gate. Documentation-only changes
 queue a diff whose every modified file is comment-only
 (`rust/comment-only`) stands the code filters down too. The comment-only
 check is fail-closed: added, deleted, renamed or mode-changed files, binaries,
-unsupported file types, and changes inside raw strings or heredocs keep the
-full set. That test is per path, so a diff carrying one unlisted file beside
-otherwise-matched changes still runs the full set. If you add a file type with its own checks, give it a filter rather than
+unsupported file types, and changes inside raw strings, heredocs, Rust doc
+comments, tool directives or licence notices keep the full set. That test is
+per path, so a diff carrying one unlisted file beside otherwise-matched changes
+still runs the full set. If you add a file type with its own checks, give it a
+filter rather than
 relying on that fallback. `audit` and `ui-smoke` also run on pushes to `develop`
 for the files that rotate a CI cache key, which is what keeps pull-request
 builds warm, and on the `develop` merge queue, which runs the same gates on the

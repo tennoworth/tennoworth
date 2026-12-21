@@ -164,7 +164,7 @@ test('comment-only classification stands every filter down only for pull request
   }
   const step = classifyAction.runs.steps.find((s: any) => s.id === 'comment_only');
   const unchanged = { rust_code: true, desktop: true };
-  const run = (env: Record<string, string>, result: string, code = 0) => {
+  const run = (env: Record<string, string>, result: string, code = 0, fmt = 0) => {
     const dir = mkdtempSync(join(tmpdir(), 'comment-only-action-'));
     try {
       const bin = join(dir, 'rust', 'target', 'debug');
@@ -175,6 +175,8 @@ test('comment-only classification stands every filter down only for pull request
         `#!/bin/sh\nprintf '%s\\n' "$@" > '${argsFile}'\necho ${JSON.stringify(result)}\nexit ${code}\n`,
       );
       chmodSync(join(bin, 'comment-only'), 0o755);
+      writeFileSync(join(bin, 'cargo'), `#!/bin/sh\n[ "$*" = 'fmt --all --check' ] || exit 2\nexit ${fmt}\n`);
+      chmodSync(join(bin, 'cargo'), 0o755);
       const output = join(dir, 'output');
       const done = spawnSync('bash', ['-c', step.run], {
         cwd: dir,
@@ -207,6 +209,7 @@ test('comment-only classification stands every filter down only for pull request
   expect(run({}, 'true').args).toEqual(['base-sha', 'head-sha']);
   expect(run({}, 'false').applies).toEqual(unchanged);
   expect(run({}, 'true', 1).applies).toEqual(unchanged);
+  expect(run({}, 'true', 0, 1).applies).toEqual(unchanged);
   expect(run({ COMMENT_ONLY: 'false' }, 'true').applies).toEqual(unchanged);
   expect(run({ EVENT_NAME: 'push' }, 'true').applies).toEqual(unchanged);
   expect(run({ EVENT_NAME: 'merge_group' }, 'true').args)
