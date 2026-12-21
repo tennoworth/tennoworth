@@ -757,20 +757,22 @@ pub fn probe_report(payload: String) -> Result<String, String> {
 /// Probe-only: close the app so the restart-persistence check can run two clean
 /// launches without a human closing the window.
 #[tauri::command]
-pub fn probe_exit() -> Result<(), String> {
+pub fn probe_exit(app: tauri::AppHandle) -> Result<(), String> {
     if !enabled() {
         return Err("probe_exit is probe-only".into());
     }
     let mut so = std::io::stdout();
     let _ = writeln!(so, "PROBE_EXIT");
     let _ = so.flush();
-    std::thread::spawn(|| {
+    std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(300));
-        #[allow(
-            clippy::exit,
-            reason = "the smoke harness requests a clean process exit after evidence is flushed"
-        )]
-        std::process::exit(0);
+        let _ = app.run_on_main_thread(|| {
+            #[allow(
+                clippy::exit,
+                reason = "the smoke harness requests a clean process exit after evidence is flushed"
+            )]
+            std::process::exit(0);
+        });
     });
     Ok(())
 }
