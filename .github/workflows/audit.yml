@@ -443,7 +443,7 @@ jobs:
       # A prebuilt, checksum-verified release binary. The tool's version comes
       # from the manifest at this pinned commit, and fallback is off so a missing
       # prebuilt fails here instead of quietly compiling from source again.
-      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-audit,cargo-about
           fallback: none
@@ -488,7 +488,7 @@ jobs:
       - uses: ./.github/actions/setup-rust
         with:
           cache: 'false'
-      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-shear
           fallback: none
