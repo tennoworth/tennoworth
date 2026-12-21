@@ -9,8 +9,9 @@ body:
         Reports are public. The app blacks out your inventory in the picture it copies; check the picture before you paste it.
         Paste the picture the app copied into "What the app showed" (Ctrl+V), or attach a screenshot there.
   # The app prefills every field below from the link. Keep these ids stable:
-  # installed apps link to them, and the site lists open reports by the slug
-  # in the item field.
+  # installed apps link to them. The box job that lists open reports reads
+  # the wrong-number label and the slug under the Item field's heading, so
+  # keep that label and the "Item" field label as they are.
   - type: input
     id: item
     attributes:
