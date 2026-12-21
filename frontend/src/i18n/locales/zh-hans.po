@@ -15594,6 +15594,72 @@ msgctxt "report.menu.label"
 msgid "Report"
 msgstr "报告"
 
+#. Website: title of the report sheet for one table row.
+#, fuzzy
+msgctxt "report.site.title"
+msgid "Report · {name}"
+msgstr "报告 · {name}"
+
+#. Website: under the list of open reports about the item.
+#, fuzzy
+msgctxt "report.site.addHint"
+msgid "Open it and add a comment instead of posting a new report."
+msgstr "打开它并添加评论，而不是发布新报告。"
+
+#. Website: fine print in the report sheet.
+#, fuzzy
+msgctxt "report.site.public"
+msgid "Opens GitHub · Reports are public · You need a GitHub account; a new anonymous one is fine."
+msgstr "将打开 GitHub · 报告是公开的 · 你需要 GitHub 账号，新的匿名账号也可以。"
+
+#. Website button: copy the report text, for Discord.
+#, fuzzy
+msgctxt "report.site.copy"
+msgid "Copy report"
+msgstr "复制报告"
+
+#. Website status after copying.
+#, fuzzy
+msgctxt "report.site.copied"
+msgid "Copied. Paste it on Discord or anywhere you like:"
+msgstr "已复制。粘贴到 Discord 或任何地方："
+
+#. Website status when copying failed.
+#, fuzzy
+msgctxt "report.site.copyFailed"
+msgid "Couldn’t copy. Select the note and figures and copy them yourself."
+msgstr "无法复制。请选中备注和数字自行复制。"
+
+#. Website: tooltip of the footer report button, the quicker way in.
+#, fuzzy
+msgctxt "report.site.hint"
+msgid "Or right-click or long-press the item’s row."
+msgstr "或右键点击、长按该物品所在行。"
+
+#. Website footer button: open the report sheet.
+#, fuzzy
+msgctxt "report.site.open"
+msgid "Report a wrong price"
+msgstr "报告价格错误"
+
+#. Website: title of the report sheet opened from the footer.
+#, fuzzy
+msgctxt "report.site.blankTitle"
+msgid "Report a wrong price"
+msgstr "报告价格错误"
+
+#. Website: label of the field for the item name.
+#, fuzzy
+msgctxt "report.site.itemLabel"
+msgid "Item"
+msgstr "物品"
+
+#. Website: placeholder of the item name field.
+#, fuzzy
+msgctxt "report.site.itemPlaceholder"
+msgid "For example: Caustic Scope"
+msgstr "例如：Caustic Scope"
+
 #. Section heading.
 #, fuzzy
 msgctxt "faq.title"

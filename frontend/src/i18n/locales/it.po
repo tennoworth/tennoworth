@@ -15594,6 +15594,72 @@ msgctxt "report.menu.label"
 msgid "Report"
 msgstr "Segnala"
 
+#. Website: title of the report sheet for one table row.
+#, fuzzy
+msgctxt "report.site.title"
+msgid "Report · {name}"
+msgstr "Segnala · {name}"
+
+#. Website: under the list of open reports about the item.
+#, fuzzy
+msgctxt "report.site.addHint"
+msgid "Open it and add a comment instead of posting a new report."
+msgstr "Aprila e aggiungi un commento invece di pubblicare una nuova segnalazione."
+
+#. Website: fine print in the report sheet.
+#, fuzzy
+msgctxt "report.site.public"
+msgid "Opens GitHub · Reports are public · You need a GitHub account; a new anonymous one is fine."
+msgstr "Apre GitHub · Le segnalazioni sono pubbliche · Serve un account GitHub; ne basta uno nuovo e anonimo."
+
+#. Website button: copy the report text, for Discord.
+#, fuzzy
+msgctxt "report.site.copy"
+msgid "Copy report"
+msgstr "Copia segnalazione"
+
+#. Website status after copying.
+#, fuzzy
+msgctxt "report.site.copied"
+msgid "Copied. Paste it on Discord or anywhere you like:"
+msgstr "Copiato. Incollalo su Discord o dove vuoi:"
+
+#. Website status when copying failed.
+#, fuzzy
+msgctxt "report.site.copyFailed"
+msgid "Couldn’t copy. Select the note and figures and copy them yourself."
+msgstr "Impossibile copiare. Seleziona nota e cifre e copiale tu."
+
+#. Website: tooltip of the footer report button, the quicker way in.
+#, fuzzy
+msgctxt "report.site.hint"
+msgid "Or right-click or long-press the item’s row."
+msgstr "Oppure clic destro o tieni premuta la riga dell’oggetto."
+
+#. Website footer button: open the report sheet.
+#, fuzzy
+msgctxt "report.site.open"
+msgid "Report a wrong price"
+msgstr "Segnala un prezzo sbagliato"
+
+#. Website: title of the report sheet opened from the footer.
+#, fuzzy
+msgctxt "report.site.blankTitle"
+msgid "Report a wrong price"
+msgstr "Segnala un prezzo sbagliato"
+
+#. Website: label of the field for the item name.
+#, fuzzy
+msgctxt "report.site.itemLabel"
+msgid "Item"
+msgstr "Oggetto"
+
+#. Website: placeholder of the item name field.
+#, fuzzy
+msgctxt "report.site.itemPlaceholder"
+msgid "For example: Caustic Scope"
+msgstr "Per esempio: Caustic Scope"
+
 #. Section heading.
 #, fuzzy
 msgctxt "faq.title"

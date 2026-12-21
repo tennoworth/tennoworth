@@ -15594,6 +15594,72 @@ msgctxt "report.menu.label"
 msgid "Report"
 msgstr "보고"
 
+#. Website: title of the report sheet for one table row.
+#, fuzzy
+msgctxt "report.site.title"
+msgid "Report · {name}"
+msgstr "보고 · {name}"
+
+#. Website: under the list of open reports about the item.
+#, fuzzy
+msgctxt "report.site.addHint"
+msgid "Open it and add a comment instead of posting a new report."
+msgstr "새 보고를 올리는 대신 열어서 댓글을 추가하세요."
+
+#. Website: fine print in the report sheet.
+#, fuzzy
+msgctxt "report.site.public"
+msgid "Opens GitHub · Reports are public · You need a GitHub account; a new anonymous one is fine."
+msgstr "GitHub를 엽니다 · 보고는 공개됩니다 · GitHub 계정이 필요하며, 새 익명 계정이어도 괜찮습니다."
+
+#. Website button: copy the report text, for Discord.
+#, fuzzy
+msgctxt "report.site.copy"
+msgid "Copy report"
+msgstr "보고 복사"
+
+#. Website status after copying.
+#, fuzzy
+msgctxt "report.site.copied"
+msgid "Copied. Paste it on Discord or anywhere you like:"
+msgstr "복사했습니다. Discord나 원하는 곳에 붙여 넣으세요:"
+
+#. Website status when copying failed.
+#, fuzzy
+msgctxt "report.site.copyFailed"
+msgid "Couldn’t copy. Select the note and figures and copy them yourself."
+msgstr "복사하지 못했습니다. 메모와 숫자를 선택해 직접 복사하세요."
+
+#. Website: tooltip of the footer report button, the quicker way in.
+#, fuzzy
+msgctxt "report.site.hint"
+msgid "Or right-click or long-press the item’s row."
+msgstr "또는 아이템 행을 오른쪽 클릭하거나 길게 누르세요."
+
+#. Website footer button: open the report sheet.
+#, fuzzy
+msgctxt "report.site.open"
+msgid "Report a wrong price"
+msgstr "가격 오류 보고"
+
+#. Website: title of the report sheet opened from the footer.
+#, fuzzy
+msgctxt "report.site.blankTitle"
+msgid "Report a wrong price"
+msgstr "가격 오류 보고"
+
+#. Website: label of the field for the item name.
+#, fuzzy
+msgctxt "report.site.itemLabel"
+msgid "Item"
+msgstr "아이템"
+
+#. Website: placeholder of the item name field.
+#, fuzzy
+msgctxt "report.site.itemPlaceholder"
+msgid "For example: Caustic Scope"
+msgstr "예: Caustic Scope"
+
 #. Section heading.
 #, fuzzy
 msgctxt "faq.title"

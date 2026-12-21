@@ -1,11 +1,12 @@
 <script lang="ts">
 import Introduction from '../pages/Introduction.svelte';
 import Links from '../pages/Links.svelte';
-import { ago, marketFreshness as marketFreshnessBucket } from '../../ui/format';
+import { ago, marketFreshness as marketFreshnessBucket, plat } from '../../ui/format';
 import SiteHeader from './SiteHeader.svelte';
 import SiteFooter from './SiteFooter.svelte';
 import { onMount, tick } from 'svelte';
 import MarketBrowser from '../../features/market/MarketBrowser.svelte';
+import SiteReportSheet from '../../features/report/SiteReportSheet.svelte';
 import MarketAnnouncement from '../../features/announcements/MarketAnnouncement.svelte';
 import DesktopShowcase from '../showcase/DesktopShowcase.svelte';
 import RetryNotice from '../../ui/RetryNotice.svelte';
@@ -22,6 +23,27 @@ import type { Market } from '../../contracts/data';
 import type { SettingsStore } from '../../contracts/state-store';
 let { theme, store }: { theme: ThemeController; store?: SettingsStore } = $props();
 const transport = new HostedTransport();
+let reportSheet = $state<SiteReportSheet>();
+function findReported(typed: string) {
+  const slug = market?.catalog?.[typed.replace(/\s+/g, ' ').trim().toLowerCase()];
+  const entry = slug ? market?.items[slug] : undefined;
+  if (!slug || !entry) return null;
+  const shown = document.querySelector<HTMLElement>(`[data-report-item="${CSS.escape(slug)}"]`)?.dataset.reportName;
+  return {
+    item: { slug, name: shown || typed.replace(/\s+/g, ' ').trim() },
+    facts: [
+      { key: 'Avg', value: `${plat(entry.avg)}p` },
+      { key: 'Vol 48h', value: entry.vol.toLocaleString('en') },
+    ],
+  };
+}
+function reportContext() {
+  return [
+    { key: 'Page', value: `${location.pathname}${location.search}` },
+    { key: 'Market snapshot', value: market?.updated_at ?? 'not loaded' },
+    { key: 'Window', value: `${innerWidth} × ${innerHeight} · ${document.documentElement.dataset.mode ?? 'unknown'} theme` },
+  ];
+}
 // Raw: the snapshot is only replaced whole, and deep state proxied every read of it.
 let market = $state.raw<Market | null>(null);
 // A failed load must say so, rather than dropping silently to the install pitch.
@@ -75,7 +97,7 @@ let marketFreshness = $derived(marketFreshnessBucket(market?.updated_at, display
 </script>
 
 <a class="skip-navigation" href={market ? '#item-search' : '#hosted-content'} onclick={(event) => { event.preventDefault(); (document.querySelector<HTMLElement>('[data-shortcut-search]') ?? document.getElementById('hosted-content'))?.focus(); }}>{market ? 'Skip to item search' : 'Skip to content'}</a>
-<main id="hosted-content" tabindex="-1" data-shell class="landing" >
+<main id="hosted-content" tabindex="-1" data-shell class="landing" oncontextmenu={(e) => reportSheet?.contextmenu(e)} onpointerdown={(e) => reportSheet?.pointerdown(e)} onpointermove={(e) => reportSheet?.pointermove(e)} onpointerup={() => reportSheet?.pointerup()} onpointercancel={() => reportSheet?.pointerup()} onclickcapture={(e) => reportSheet?.click(e)}>
   <SiteHeader home stamp={market?.updated_at ?? null} now={displayNow} loading={!market && !marketError} failed={marketError && !market} baro={baroState} baroPending={!market && !marketError} />
   <!-- One lede line under the strip (the strip's descriptor already says what this is); search is the first control. -->
   <Introduction />
@@ -118,7 +140,8 @@ let marketFreshness = $derived(marketFreshnessBucket(market?.updated_at, display
   {/if}
 
   <Links />
-  <SiteFooter home stamp={market?.updated_at ?? null} {theme} {store} shortcuts />
+  <SiteFooter home stamp={market?.updated_at ?? null} {theme} {store} shortcuts onreport={() => reportSheet?.openBlank()} />
+  <SiteReportSheet bind:this={reportSheet} context={reportContext} version={`build ${__APP_COMMIT__}`} find={findReported} />
 </main>
 
 {#snippet handoffPanel(rows: import('svelte').ComponentProps<typeof DesktopShowcase>['rows'])}

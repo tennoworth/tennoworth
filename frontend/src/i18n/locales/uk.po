@@ -15594,6 +15594,72 @@ msgctxt "report.menu.label"
 msgid "Report"
 msgstr "Повідомити"
 
+#. Website: title of the report sheet for one table row.
+#, fuzzy
+msgctxt "report.site.title"
+msgid "Report · {name}"
+msgstr "Повідомити · {name}"
+
+#. Website: under the list of open reports about the item.
+#, fuzzy
+msgctxt "report.site.addHint"
+msgid "Open it and add a comment instead of posting a new report."
+msgstr "Відкрийте його й додайте коментар замість нового звіту."
+
+#. Website: fine print in the report sheet.
+#, fuzzy
+msgctxt "report.site.public"
+msgid "Opens GitHub · Reports are public · You need a GitHub account; a new anonymous one is fine."
+msgstr "Відкриється GitHub · Звіти публічні · Потрібен обліковий запис GitHub; підійде новий анонімний."
+
+#. Website button: copy the report text, for Discord.
+#, fuzzy
+msgctxt "report.site.copy"
+msgid "Copy report"
+msgstr "Скопіювати звіт"
+
+#. Website status after copying.
+#, fuzzy
+msgctxt "report.site.copied"
+msgid "Copied. Paste it on Discord or anywhere you like:"
+msgstr "Скопійовано. Вставте в Discord або будь-куди:"
+
+#. Website status when copying failed.
+#, fuzzy
+msgctxt "report.site.copyFailed"
+msgid "Couldn’t copy. Select the note and figures and copy them yourself."
+msgstr "Не вдалося скопіювати. Виділіть нотатку й числа та скопіюйте самі."
+
+#. Website: tooltip of the footer report button, the quicker way in.
+#, fuzzy
+msgctxt "report.site.hint"
+msgid "Or right-click or long-press the item’s row."
+msgstr "Або клацніть рядок предмета правою кнопкою чи затисніть його."
+
+#. Website footer button: open the report sheet.
+#, fuzzy
+msgctxt "report.site.open"
+msgid "Report a wrong price"
+msgstr "Повідомити про неправильну ціну"
+
+#. Website: title of the report sheet opened from the footer.
+#, fuzzy
+msgctxt "report.site.blankTitle"
+msgid "Report a wrong price"
+msgstr "Повідомити про неправильну ціну"
+
+#. Website: label of the field for the item name.
+#, fuzzy
+msgctxt "report.site.itemLabel"
+msgid "Item"
+msgstr "Предмет"
+
+#. Website: placeholder of the item name field.
+#, fuzzy
+msgctxt "report.site.itemPlaceholder"
+msgid "For example: Caustic Scope"
+msgstr "Наприклад: Caustic Scope"
+
 #. Section heading.
 #, fuzzy
 msgctxt "faq.title"
