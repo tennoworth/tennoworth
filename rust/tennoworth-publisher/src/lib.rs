@@ -26,6 +26,10 @@ use store::{Error, Store};
     clippy::disallowed_methods,
     reason = "the one sanctioned construction: the provider is installed first"
 )]
+#[allow(
+    deprecated,
+    reason = "ring has no post-quantum key exchange; the updater links it, so it stays the one provider"
+)]
 pub(crate) fn http_client_builder() -> reqwest::ClientBuilder {
     let _ = rustls::crypto::ring::default_provider().install_default();
     reqwest::Client::builder()

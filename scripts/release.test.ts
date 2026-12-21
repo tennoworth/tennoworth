@@ -682,7 +682,7 @@ describe('release signing isolation', () => {
     expect(Object.keys(dryRun.on)).toEqual(['pull_request']);
     expect(Object.keys(dryRun.jobs)).toEqual(['build']);
     expect(dryRun.jobs.build.uses).toBe('./.github/workflows/release-build.yml');
-    expect(dryRun.jobs.build.if).toBe("startsWith(github.head_ref, 'release/')");
+    expect(dryRun.jobs.build.if).toBe("startsWith(github.head_ref, 'release/') || startsWith(github.head_ref, 'deps/') || startsWith(github.head_ref, 'dependabot/cargo/') || startsWith(github.head_ref, 'dependabot/github_actions/')");
     expect(dryRun.jobs.build.secrets).toBeUndefined();
     expect(dryRun.permissions).toEqual({ contents: 'read' });
     expect(dryRun.jobs.build.permissions).toEqual({ contents: 'read' });

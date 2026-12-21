@@ -54,9 +54,11 @@ pub(super) fn pick_game_window(
     if let Some(index) = candidates.iter().position(|(_, title)| exact(title)) {
         return Some((index, WindowRule::ExactTitle));
     }
+    // The app's own sign-in window is titled "Sign in to warframe.market".
+    let ours = Some(std::process::id());
     candidates
         .iter()
-        .position(|(_, title)| title.to_ascii_lowercase().contains("warframe"))
+        .position(|(pid, title)| *pid != ours && title.to_ascii_lowercase().contains("warframe"))
         .map(|index| (index, WindowRule::TitleContains))
 }
 
@@ -68,6 +70,23 @@ mod tests {
         list.iter()
             .map(|(pid, title)| (*pid, (*title).to_string()))
             .collect()
+    }
+
+    #[test]
+    fn the_apps_own_sign_in_window_is_never_the_game() {
+        let title = "Sign in to warframe.market";
+        let ours = std::process::id();
+        assert_eq!(
+            pick_game_window(&windows(&[(Some(ours), title)]), None),
+            None
+        );
+        assert_eq!(
+            pick_game_window(
+                &windows(&[(Some(ours), title), (Some(1), "Warframe x64")]),
+                None
+            ),
+            Some((1, WindowRule::TitleContains))
+        );
     }
 
     #[test]

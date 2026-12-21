@@ -1,7 +1,7 @@
 name: release-dry-run
 
-# Runs the release's own builds on a release preparation pull request, so
-# packaging breaks there rather than on main mid-release. 0.10.108 failed twice
+# Runs the release's own builds on release preparation and dependency pull
+# requests, so packaging breaks there rather than on main mid-release. 0.10.108 failed twice
 # in the AppImage repack after promotion and needed a hotfix; the repack, the
 # glibc floor, the AppImage permission check, the OCR model checks, the OCR
 # boot on both platforms and both installed-package probes run only inside
@@ -20,10 +20,14 @@ concurrency:
 
 jobs:
   # A pull_request trigger cannot filter on the head branch, so the condition
-  # sits here: release preparation branches are release/<version>. Every other
-  # pull request shows this one job as skipped.
+  # sits here: release preparation branches are release/<version>, dependency
+  # branches deps/<name> or Dependabot's. Every other pull request shows this
+  # one job as skipped.
   build:
-    if: startsWith(github.head_ref, 'release/')
+    if: >-
+      startsWith(github.head_ref, 'release/') || startsWith(github.head_ref, 'deps/') ||
+      startsWith(github.head_ref, 'dependabot/cargo/') ||
+      startsWith(github.head_ref, 'dependabot/github_actions/')
     permissions:
       contents: read
     uses: ./.github/workflows/release-build.yml
