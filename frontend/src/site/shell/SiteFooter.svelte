@@ -26,6 +26,7 @@
   <span data-shell class="grow">{t('shell.footer')}</span>
   {#if time}<span data-shell title={t('shell.snapshotTitle')}>{t('shell.snapshot', { time })}</span>{/if}
   <a data-shell href={home ? '#trust' : '/#trust'}>{t('shell.trust')}</a>
+  {#if home}<span data-shell class="report-hint">{t('report.site.hint')}</span>{/if}
   <a data-shell href={reportUrl} target="_blank" rel="noopener noreferrer">Report a problem</a>
   <a data-shell href={improvementUrl} target="_blank" rel="noopener noreferrer">Suggest an improvement</a>
   <a data-shell href="https://github.com/tennoworth/tennoworth" target="_blank" rel="noopener noreferrer">Source code</a>

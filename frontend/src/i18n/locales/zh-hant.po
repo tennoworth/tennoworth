@@ -15594,6 +15594,48 @@ msgctxt "report.menu.label"
 msgid "Report"
 msgstr "回報"
 
+#. Website: title of the report sheet for one table row.
+#, fuzzy
+msgctxt "report.site.title"
+msgid "Report · {name}"
+msgstr "回報 · {name}"
+
+#. Website: under the list of open reports about the item.
+#, fuzzy
+msgctxt "report.site.addHint"
+msgid "Open it and add a comment instead of posting a new report."
+msgstr "開啟它並新增留言，而不是發布新回報。"
+
+#. Website: fine print in the report sheet.
+#, fuzzy
+msgctxt "report.site.public"
+msgid "Opens GitHub · Reports are public · You need a GitHub account; a new anonymous one is fine."
+msgstr "將開啟 GitHub · 回報是公開的 · 你需要 GitHub 帳號，新的匿名帳號也可以。"
+
+#. Website button: copy the report text, for Discord.
+#, fuzzy
+msgctxt "report.site.copy"
+msgid "Copy report"
+msgstr "複製回報"
+
+#. Website status after copying.
+#, fuzzy
+msgctxt "report.site.copied"
+msgid "Copied. Paste it on Discord or anywhere you like."
+msgstr "已複製。貼到 Discord 或任何地方。"
+
+#. Website status when copying failed.
+#, fuzzy
+msgctxt "report.site.copyFailed"
+msgid "Couldn’t copy. Select the note and figures and copy them yourself."
+msgstr "無法複製。請選取備註和數字自行複製。"
+
+#. Website footer: how to report one row.
+#, fuzzy
+msgctxt "report.site.hint"
+msgid "Wrong price? Right-click or long-press its row."
+msgstr "價格不對？右鍵點擊或長按該列。"
+
 #. Section heading.
 #, fuzzy
 msgctxt "faq.title"

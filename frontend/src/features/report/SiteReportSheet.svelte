@@ -1,0 +1,191 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import type { OpenIssue, OpenReports } from '../../contracts/desktop';
+  import type { MessageKey } from '../../i18n/en';
+  import { formatLocale, t } from '../../i18n/i18n.svelte';
+  import { roving } from '../../ui/keyboard-actions';
+  import { alreadyReported, issueLink, issueUrl, reportText, REPORT_TYPES, rowFacts, type Fact, type IssueFields, type ReportItem, type ReportType } from './report';
+
+  // The site has no window picture: the page is public, and the figures in
+  // the row say what the visitor saw.
+  interface Props {
+    /** What the page knew regardless of the row: page, snapshot, window. */
+    context: () => Fact[];
+    version: string;
+  }
+  let { context, version }: Props = $props();
+  const LONG_PRESS_MS = 550;
+
+  let dialog: HTMLDialogElement;
+  let opener: HTMLElement | null = null;
+  let row = $state<{ name: string; item?: ReportItem; facts: Fact[] } | null>(null);
+  let type = $state<ReportType>('wrong');
+  let note = $state('');
+  let unticked = $state(new Set<string>());
+  let open = $state<OpenReports | null>(null);
+  let copied = $state<'done' | 'failed' | null>(null);
+  let loaded = false;
+
+  const TYPE_LABEL: Record<ReportType, MessageKey> = { wrong: 'report.type.wrong', broke: 'report.type.broke', confusing: 'report.type.confusing', idea: 'report.type.idea' };
+  const PROMPT: Record<ReportType, MessageKey> = { wrong: 'report.prompt.wrong', broke: 'report.prompt.broke', confusing: 'report.prompt.confusing', idea: 'report.prompt.idea' };
+
+  function show(target: HTMLTableRowElement) {
+    const el = target.closest<HTMLElement>('[data-report-item]');
+    const slug = el?.dataset.reportItem;
+    const item = slug ? { slug, name: el?.dataset.reportName || slug } : undefined;
+    const name = item?.name ?? (target.cells[0]?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    opener = (target.querySelector<HTMLElement>('a, button') ?? null);
+    row = { name, item, facts: rowFacts(target) };
+    type = item ? 'wrong' : 'broke';
+    note = ''; unticked = new Set(); copied = null;
+    if (!loaded) {
+      loaded = true;
+      void fetch('/open-reports.json').then((r) => (r.ok ? r.json() : null)).then((v: OpenReports | null) => { open = v; }, () => { open = null; });
+    }
+    dialog.showModal();
+    dialog.querySelector<HTMLElement>('.type-choice button[aria-pressed="true"]')?.focus();
+  }
+
+  function rowOf(event: Event): HTMLTableRowElement | null {
+    const tr = (event.target as Element | null)?.closest<HTMLTableRowElement>('tbody tr');
+    return tr && tr.closest('table')?.tHead && !tr.closest('dialog') ? tr : null;
+  }
+
+  /** Right-click on a market row. */
+  export function contextmenu(event: MouseEvent) {
+    const tr = rowOf(event);
+    if (!tr) return;
+    event.preventDefault();
+    show(tr);
+  }
+
+  // Phones: a long press on a row, which iOS never reports as a context menu.
+  let press: { timer: ReturnType<typeof setTimeout>; x: number; y: number } | null = null;
+  let pressed = false;
+  export function pointerdown(event: PointerEvent) {
+    if (event.pointerType !== 'touch') return;
+    const tr = rowOf(event);
+    if (!tr) return;
+    pressed = false;
+    press = { x: event.clientX, y: event.clientY, timer: setTimeout(() => { press = null; pressed = true; show(tr); }, LONG_PRESS_MS) };
+  }
+  export function pointermove(event: PointerEvent) {
+    if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) { clearTimeout(press.timer); press = null; }
+  }
+  export function pointerup() {
+    if (press) { clearTimeout(press.timer); press = null; }
+  }
+  /** The tap that ends a long press does not also follow the row's link. */
+  export function click(event: MouseEvent) {
+    if (pressed) { event.preventDefault(); event.stopPropagation(); pressed = false; }
+  }
+
+  function openedLine(issue: OpenIssue): string {
+    const name = row?.item?.name ?? '';
+    const date = issue.opened ? new Date(`${issue.opened}T12:00:00Z`).toLocaleDateString(formatLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+    return date ? t('report.openedOn', { name, date }) : t('report.openedAbout', { name });
+  }
+  const factId = (f: Fact, i: number) => `${i}|${f.key}`;
+  function toggle(id: string, on: boolean) {
+    const next = new Set(unticked);
+    if (on) next.delete(id); else next.add(id);
+    unticked = next;
+  }
+  let fields = $derived.by((): IssueFields | null => {
+    if (!row) return null;
+    const sent = row.facts.filter((f, i) => !f.private && !unticked.has(factId(f, i)));
+    return {
+      type, item: row.item, subject: row.name, note,
+      groups: [{ title: `Row · ${row.name}`, facts: sent }, { title: 'Page', facts: untrack(() => context()) }],
+      surface: 'Website', version, os: null,
+    };
+  });
+  let link = $derived(fields ? issueLink(fields) : null);
+  let matches = $derived(type === 'wrong' && row?.item ? alreadyReported(open, [row.item]) : []);
+
+  async function copy() {
+    if (!fields || !link) return;
+    try {
+      await navigator.clipboard.writeText(reportText(fields, link.url));
+      copied = 'done';
+    } catch {
+      copied = 'failed';
+    }
+  }
+  function close() {
+    dialog.close();
+  }
+  function closed() {
+    row = null;
+    if (opener?.isConnected) opener.focus();
+    opener = null;
+  }
+</script>
+
+<dialog bind:this={dialog} class="cryptobox site-report" aria-labelledby="site-report-title" onclose={closed}>
+  {#if row}
+    <form method="dialog">
+      <header>
+        <h3 id="site-report-title">{t('report.site.title', { name: row.name })}</h3>
+        <button type="submit" class="btn">{t('report.close')}</button>
+      </header>
+      <div class="ui-segmented type-choice" role="group" aria-label={t('report.type')} use:roving>
+        {#each REPORT_TYPES as value (value)}
+          <button type="button" aria-pressed={type === value} onclick={() => (type = value)}>{t(TYPE_LABEL[value])}</button>
+        {/each}
+      </div>
+      {#if row.facts.length}
+        <fieldset class="facts">
+          <legend class="caption">{t('report.facts')}</legend>
+          {#each row.facts as fact, i (i)}
+            <label class="fact">
+              <input type="checkbox" disabled={fact.private} checked={!fact.private && !unticked.has(factId(fact, i))} onchange={(e) => toggle(factId(fact, i), e.currentTarget.checked)} />
+              <span class="k">{fact.key}</span><span class="v">{fact.private ? t('report.hidden') : fact.value}</span>
+            </label>
+          {/each}
+        </fieldset>
+      {/if}
+      {#if matches.length}
+        <div class="matches">
+          <span class="caption">{t('report.already')}</span>
+          {#each matches as issue (issue.number)}
+            <a href={issueUrl(issue.number)} target="_blank" rel="noopener noreferrer"><span class="num">#{issue.number}</span> {openedLine(issue)}</a>
+          {/each}
+          <p class="fine">{t('report.site.addHint')}</p>
+        </div>
+      {/if}
+      <label class="note">
+        <span class="caption">{t('report.note')} <span class="opt">({t('report.noteOptional')})</span></span>
+        <textarea class="ui-input" rows="3" bind:value={note} placeholder={t(PROMPT[type])}></textarea>
+      </label>
+      <p class="fine">{t('report.site.public')}</p>
+      <p class="fine" aria-live="polite">{copied === 'done' ? t('report.site.copied') : copied === 'failed' ? t('report.site.copyFailed') : ''}</p>
+      <footer>
+        <button type="button" class="btn" onclick={close}>{t('report.point.cancel')}</button>
+        <button type="button" class="btn" onclick={copy}>{t('report.site.copy')}</button>
+        {#if link}<a class="btn primary" href={link.url} target="_blank" rel="noopener noreferrer" onclick={() => setTimeout(close)}>{t('report.post')}</a>{/if}
+      </footer>
+    </form>
+  {/if}
+</dialog>
+
+<style>
+  dialog.site-report { max-width: 34rem; }
+  .site-report header { flex-direction: row; align-items: center; gap: var(--s2); }
+  .site-report h3 { flex: 1; }
+  .site-report header .btn { color: var(--rail-fg); background: transparent; border-color: var(--rail-muted); }
+  .caption { font: 600 var(--text-caption)/1.4 var(--font-ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .caption .opt { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  fieldset.facts { border: 1px solid var(--hairline); padding: 0; margin: 0; }
+  fieldset.facts legend { padding: 0 0 var(--s2); }
+  .site-report .fact { flex-direction: row; align-items: baseline; gap: var(--s2); padding: var(--s1) var(--s2); border-bottom: 1px var(--rule) var(--hairline); text-transform: none; letter-spacing: 0; font-size: var(--text-control); color: var(--fg); }
+  .site-report .fact:last-child { border-bottom: 0; }
+  .fact .k { color: var(--muted); min-width: 7rem; font-family: var(--font-ui); }
+  .fact .v { font-family: var(--font-mono); overflow-wrap: anywhere; }
+  .matches { display: flex; flex-direction: column; gap: var(--s1); }
+  .matches .num { font-family: var(--font-mono); }
+  .site-report .note { text-transform: none; letter-spacing: 0; color: var(--fg); font-size: var(--text-control); }
+  .note textarea { min-height: 4.5rem; resize: vertical; }
+  .fine { margin: 0; color: var(--muted); font-size: var(--text-caption); line-height: var(--leading-body); }
+  .site-report footer { flex-wrap: wrap; }
+</style>

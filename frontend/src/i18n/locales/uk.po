@@ -15594,6 +15594,48 @@ msgctxt "report.menu.label"
 msgid "Report"
 msgstr "Повідомити"
 
+#. Website: title of the report sheet for one table row.
+#, fuzzy
+msgctxt "report.site.title"
+msgid "Report · {name}"
+msgstr "Повідомити · {name}"
+
+#. Website: under the list of open reports about the item.
+#, fuzzy
+msgctxt "report.site.addHint"
+msgid "Open it and add a comment instead of posting a new report."
+msgstr "Відкрийте його й додайте коментар замість нового звіту."
+
+#. Website: fine print in the report sheet.
+#, fuzzy
+msgctxt "report.site.public"
+msgid "Opens GitHub · Reports are public · You need a GitHub account; a new anonymous one is fine."
+msgstr "Відкриється GitHub · Звіти публічні · Потрібен обліковий запис GitHub; підійде новий анонімний."
+
+#. Website button: copy the report text, for Discord.
+#, fuzzy
+msgctxt "report.site.copy"
+msgid "Copy report"
+msgstr "Скопіювати звіт"
+
+#. Website status after copying.
+#, fuzzy
+msgctxt "report.site.copied"
+msgid "Copied. Paste it on Discord or anywhere you like."
+msgstr "Скопійовано. Вставте в Discord або будь-куди."
+
+#. Website status when copying failed.
+#, fuzzy
+msgctxt "report.site.copyFailed"
+msgid "Couldn’t copy. Select the note and figures and copy them yourself."
+msgstr "Не вдалося скопіювати. Виділіть нотатку й числа та скопіюйте самі."
+
+#. Website footer: how to report one row.
+#, fuzzy
+msgctxt "report.site.hint"
+msgid "Wrong price? Right-click or long-press its row."
+msgstr "Неправильна ціна? Клацніть рядок правою кнопкою або затисніть його."
+
 #. Section heading.
 #, fuzzy
 msgctxt "faq.title"

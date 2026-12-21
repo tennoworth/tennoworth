@@ -1025,6 +1025,16 @@ is wrong instead of describing it, and posts it as a public GitHub issue.
   players without a GitHub account and offers Open Discord. A browser that
   cannot open shows the link as text, as Send feedback always did.
 
+- **On the site.** The hosted landing has no window picture: the page is
+  public. A right-click on a market row, or a long press on a phone, opens a
+  `dialog.cryptobox` report sheet for that row: the same type choice, the
+  row's figures as ticked facts, "Already reported?" from the same-origin
+  `open-reports.json`, a note, then Cancel, Copy report (for Discord) and
+  the primary Post on GitHub… link, which opens the prefilled form marked
+  Website. The footer says how to reach it ("Wrong price? Right-click or
+  long-press its row."). `site-report.spec.ts` covers both themes from
+  320px.
+
 Select Point and report in the living styleguide's Data state control;
 `report.spec.ts` covers both themes and the narrow and short windows.
 
