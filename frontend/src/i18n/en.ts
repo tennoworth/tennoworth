@@ -34,6 +34,7 @@ import { UPDATES } from './en/updates';
 import { MARKET } from './en/market';
 import { DRIFT } from './en/drift';
 import { FEEDBACK } from './en/feedback';
+import { REPORT } from './en/report';
 import { FAQ } from './en/faq';
 import { CALENDAR } from './en/calendar';
 import { LANGUAGE } from './en/language';
@@ -70,6 +71,7 @@ export const EN = {
   ...MARKET,
   ...DRIFT,
   ...FEEDBACK,
+  ...REPORT,
   ...FAQ,
   ...CALENDAR,
   ...LANGUAGE,

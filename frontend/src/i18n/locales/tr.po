@@ -15137,6 +15137,463 @@ msgctxt "feedback.close"
 msgid "Close"
 msgstr "Kapat"
 
+#. Short label at the start of the bar shown while the player marks part of the window.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.point.title"
+msgid "Point at it"
+msgstr "Göster"
+
+#. Instructions in the marking bar. Keep the [ ] keys as they are.
+#, fuzzy
+msgctxt "report.point.hint"
+msgid "Click to mark · drag for a box · [ ] to grow or shrink"
+msgstr "İşaretlemek için tıkla · çerçeve için sürükle · büyütmek ya da küçültmek için [ ]"
+
+#. Count of marks in the marking bar.
+#, fuzzy
+msgctxt "report.point.count"
+msgid "{n} of {max} marked"
+msgstr "{max} içinden {n} işaretli"
+
+#. Button: go on to review what will be posted.
+#, fuzzy
+msgctxt "report.point.review"
+msgid "Review report"
+msgstr "Raporu gözden geçir"
+
+#. Button: stop reporting.
+#, fuzzy
+msgctxt "report.point.cancel"
+msgid "Cancel"
+msgstr "İptal"
+
+#. Status while the picture is taken.
+#, fuzzy
+msgctxt "report.point.taking"
+msgid "Taking a picture of the window…"
+msgstr "Pencerenin resmi çekiliyor…"
+
+#. Name of a box the player drew around something.
+#, fuzzy
+msgctxt "report.point.box"
+msgid "Box"
+msgstr "Çerçeve"
+
+#. Name of a drawn box, with what it covers.
+#, fuzzy
+msgctxt "report.point.boxAround"
+msgid "Box around {name}"
+msgstr "{name} çevresinde çerçeve"
+
+#. A marked table row, with the item.
+#, fuzzy
+msgctxt "report.kind.row"
+msgid "Row · {name}"
+msgstr "Satır · {name}"
+
+#. Title rail of the review drawer.
+#, fuzzy
+msgctxt "report.title"
+msgid "Send feedback"
+msgstr "Geri bildirim gönder"
+
+#. Button on the title rail: go back to marking.
+#, fuzzy
+msgctxt "report.markAgain"
+msgid "Mark again"
+msgstr "Yeniden işaretle"
+
+#. Button: close the report.
+#, fuzzy
+msgctxt "report.close"
+msgid "Close"
+msgstr "Kapat"
+
+#. Label of the report type choice.
+#, fuzzy
+msgctxt "report.type"
+msgid "What is it?"
+msgstr "Ne ile ilgili?"
+
+#. Report type: a price or figure is wrong.
+#, fuzzy
+msgctxt "report.type.wrong"
+msgid "Wrong number"
+msgstr "Yanlış sayı"
+
+#. Report type: an error or something that did not work.
+#, fuzzy
+msgctxt "report.type.broke"
+msgid "Something broke"
+msgstr "Bir şey bozuldu"
+
+#. Report type: something was hard to understand.
+#, fuzzy
+msgctxt "report.type.confusing"
+msgid "Confusing"
+msgstr "Kafa karıştırıcı"
+
+#. Report type: a suggestion.
+#, fuzzy
+msgctxt "report.type.idea"
+msgid "Idea"
+msgstr "Fikir"
+
+#. Label above the picture that will be posted.
+#, fuzzy
+msgctxt "report.picture"
+msgid "Picture · {n, plural, =0 {whole window} one {# mark} other {# marks}}"
+msgstr "Resim · {n, plural, =0 {tüm pencere} one {# işaret} other {# işaret}}"
+
+#. Picture choice: only the marked part.
+#, fuzzy
+msgctxt "report.crop.marks"
+msgid "Marked area"
+msgstr "İşaretli alan"
+
+#. Picture choice: the whole window.
+#, fuzzy
+msgctxt "report.crop.all"
+msgid "Whole window"
+msgstr "Tüm pencere"
+
+#. Picture choice: post without a picture.
+#, fuzzy
+msgctxt "report.crop.none"
+msgid "No picture"
+msgstr "Resim yok"
+
+#. Accessible name of the picture choice.
+#, fuzzy
+msgctxt "report.crop.label"
+msgid "Picture"
+msgstr "Resim"
+
+#. Button: black out more of the picture by dragging on it.
+#, fuzzy
+msgctxt "report.hideMore"
+msgid "Hide more…"
+msgstr "Daha fazla gizle…"
+
+#. Pressed state of Hide more: what to do now.
+#, fuzzy
+msgctxt "report.hiding"
+msgid "Drag on the picture to black out"
+msgstr "Kapatmak için resmin üzerinde sürükle"
+
+#. Button: remove the last blacked-out box.
+#, fuzzy
+msgctxt "report.undoHide"
+msgid "Undo last"
+msgstr "Sonuncuyu geri al"
+
+#. Checkbox label under the picture.
+#, fuzzy
+msgctxt "report.blackout"
+msgid "Other players' names are blacked out. This picture will be public."
+msgstr "Diğer oyuncuların adları karartılır. Bu görsel herkese açık olacak."
+
+#. Shown in place of the picture when No picture is chosen.
+#, fuzzy
+msgctxt "report.noPicture"
+msgid "Only the facts below and your note are posted."
+msgstr "Yalnızca aşağıdaki bilgiler ve notun paylaşılır."
+
+#. Notice when the window picture failed.
+#, fuzzy
+msgctxt "report.pictureFailed"
+msgid "Couldn’t take a picture of the window. The report can still be posted with the facts and your note."
+msgstr "Pencerenin resmi çekilemedi. Raporu yine de bilgiler ve notunla paylaşabilirsin."
+
+#. Accessible description of the picture preview.
+#, fuzzy
+msgctxt "report.pictureAlt"
+msgid "The picture that will be posted"
+msgstr "Paylaşılacak resim"
+
+#. Label above the list of facts.
+#, fuzzy
+msgctxt "report.facts"
+msgid "What the app knew · untick anything"
+msgstr "Uygulamanın bildikleri · istemediğinin işaretini kaldır"
+
+#. Heading of the facts about one mark.
+#, fuzzy
+msgctxt "report.factsGroup.mark"
+msgid "Mark {n} · {name}"
+msgstr "İşaret {n} · {name}"
+
+#. Heading of the facts about the app (version, view, window).
+#, fuzzy
+msgctxt "report.factsGroup.app"
+msgid "App"
+msgstr "Uygulama"
+
+#. Value shown for another player's name, which is never posted.
+#, fuzzy
+msgctxt "report.hidden"
+msgid "hidden (player name)"
+msgstr "gizli (oyuncu adı)"
+
+#. Label of the note field.
+#, fuzzy
+msgctxt "report.note"
+msgid "Note"
+msgstr "Not"
+
+#. Hint after the note label.
+#, fuzzy
+msgctxt "report.noteOptional"
+msgid "optional, any language"
+msgstr "isteğe bağlı, herhangi bir dilde"
+
+#. Placeholder of the note for a wrong number.
+#, fuzzy
+msgctxt "report.prompt.wrong"
+msgid "What did you expect it to be? For example: it sells at 10p, not 62p"
+msgstr "Ne olmasını bekliyordun? Örneğin: 62p değil, 10p'ye satılıyor"
+
+#. Placeholder of the note when something broke.
+#, fuzzy
+msgctxt "report.prompt.broke"
+msgid "What did you do, and what happened instead?"
+msgstr "Ne yaptın ve onun yerine ne oldu?"
+
+#. Placeholder of the note for something confusing.
+#, fuzzy
+msgctxt "report.prompt.confusing"
+msgid "What did you expect this to mean?"
+msgstr "Bunun ne anlama geldiğini düşündün?"
+
+#. Placeholder of the note for an idea.
+#, fuzzy
+msgctxt "report.prompt.idea"
+msgid "What would make this better?"
+msgstr "Bunu ne daha iyi yapar?"
+
+#. Placeholder of the note before a type is chosen.
+#, fuzzy
+msgctxt "report.prompt.none"
+msgid "What happened, or what would you like?"
+msgstr "Ne oldu ya da ne istersin?"
+
+#. Lead-in before the link to the diagnostics report.
+#, fuzzy
+msgctxt "report.diagnosticsHint"
+msgid "A crash or a sign-in problem?"
+msgstr "Çökme ya da giriş sorunu mu?"
+
+#. Link: open the bug report that includes the app-state snapshot.
+#, fuzzy
+msgctxt "report.diagnostics"
+msgid "Report it with diagnostics instead"
+msgstr "Bunun yerine tanılama ile bildir"
+
+#. Heading of the list of open reports about the marked item.
+#, fuzzy
+msgctxt "report.already"
+msgid "Already reported?"
+msgstr "Zaten bildirildi mi?"
+
+#. An open report about the marked item, in the Already reported list. {date} is a short date.
+#, fuzzy
+msgctxt "report.openedOn"
+msgid "Price looks wrong: {name} · reported {date}"
+msgstr "Fiyat yanlış: {name} · {date} tarihinde bildirildi"
+
+#. An open report about the marked item, when its date is unknown.
+#, fuzzy
+msgctxt "report.openedAbout"
+msgid "Price looks wrong: {name}"
+msgstr "Fiyat yanlış: {name}"
+
+#. Button: comment on the open report instead of posting a new one.
+#, fuzzy
+msgctxt "report.addTo"
+msgid "Add to it instead"
+msgstr "Bunun yerine oraya ekle"
+
+#. Primary button: open the GitHub issue.
+#, fuzzy
+msgctxt "report.post"
+msgid "Post on GitHub…"
+msgstr "GitHub'da paylaş…"
+
+#. Button: save the picture and text as files.
+#, fuzzy
+msgctxt "report.save"
+msgid "Save the report"
+msgstr "Raporu kaydet"
+
+#. Fine print under the send buttons.
+#, fuzzy
+msgctxt "report.public"
+msgid "Public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
+msgstr "Herkese açık: Herkes issue'yu okuyabilir ve yukarıdaki resmi aynen görebilir. Bir GitHub hesabın olmalı; yeni ve anonim bir hesap da olur. warframe.market adın ve oyun hesabın asla eklenmez."
+
+#. Fine print while no type is chosen.
+#, fuzzy
+msgctxt "report.pickType"
+msgid "Pick what it is first."
+msgstr "Önce ne ile ilgili olduğunu seç."
+
+#. Note when the issue link could not carry every fact.
+#, fuzzy
+msgctxt "report.trimmed"
+msgid "Too long for the link: some facts are left out of the issue and kept in the saved file."
+msgstr "Bağlantı için çok uzun: bazı bilgiler issue'ya girmedi, kaydedilen dosyada duruyor."
+
+#. Title rail after opening the issue.
+#, fuzzy
+msgctxt "report.done.github"
+msgid "Finish on GitHub"
+msgstr "GitHub'da tamamla"
+
+#. Title rail after opening an existing issue.
+#, fuzzy
+msgctxt "report.done.add"
+msgid "Add to #{number}"
+msgstr "#{number} kaydına ekle"
+
+#. Title rail after saving the report.
+#, fuzzy
+msgctxt "report.done.saved"
+msgid "Saved"
+msgstr "Kaydedildi"
+
+#. One line summing up the report.
+#, fuzzy
+msgctxt "report.done.summary"
+msgid "{type} · {marks, plural, =0 {whole window} one {# mark} other {# marks}} · {picture, select, yes {picture} other {no picture}}"
+msgstr "{type} · {marks, plural, =0 {tüm pencere} one {# işaret} other {# işaret}} · {picture, select, yes {resim} other {resim yok}}"
+
+#. Step 1 after posting.
+#, fuzzy
+msgctxt "report.step.opened"
+msgid "The issue form opened in your browser, with the title, the facts and your note filled in."
+msgstr "Issue formu tarayıcında açıldı; başlık, bilgiler ve notun dolduruldu."
+
+#. Step 1 after choosing an open report.
+#, fuzzy
+msgctxt "report.step.openedAdd"
+msgid "Issue #{number} opened in your browser."
+msgstr "Issue #{number} tarayıcında açıldı."
+
+#. Step 2 after posting.
+#, fuzzy
+msgctxt "report.step.paste"
+msgid "The picture is on your clipboard. Click in the text box and press Ctrl+V."
+msgstr "Resim panonda. Metin kutusuna tıkla ve Ctrl+V'ye bas."
+
+#. Step 3 after posting. Create and Comment are GitHub’s English button names.
+#, fuzzy
+msgctxt "report.step.create"
+msgid "Press Create (or Comment). Sign in first if GitHub asks; any account works."
+msgstr "Create'e (ya da Comment'e) bas. GitHub isterse önce giriş yap; her hesap olur."
+
+#. Note after the steps.
+#, fuzzy
+msgctxt "report.step.replies"
+msgid "Replies come in the issue. When a fix ships, the issue closes and GitHub tells you."
+msgstr "Yanıtlar issue'da gelir. Bir düzeltme çıkınca issue kapanır ve GitHub sana haber verir."
+
+#. Button: put the picture on the clipboard again.
+#, fuzzy
+msgctxt "report.copyAgain"
+msgid "Copy picture again"
+msgstr "Resmi yeniden kopyala"
+
+#. Status after copying the picture.
+#, fuzzy
+msgctxt "report.copied"
+msgid "Copied."
+msgstr "Kopyalandı."
+
+#. Status when copying the picture failed.
+#, fuzzy
+msgctxt "report.copyFailed"
+msgid "Couldn’t copy the picture. Attach the saved file instead."
+msgstr "Resim kopyalanamadı. Bunun yerine kaydedilen dosyayı ekle."
+
+#. Button: open the GitHub issue again.
+#, fuzzy
+msgctxt "report.openAgain"
+msgid "Open it again"
+msgstr "Yeniden aç"
+
+#. Button: open the folder with the saved report.
+#, fuzzy
+msgctxt "report.showFiles"
+msgid "Show the saved files"
+msgstr "Kaydedilen dosyaları göster"
+
+#. Fine print with the saved file path.
+#, fuzzy
+msgctxt "report.savedAlso"
+msgid "Also saved to {path}, in case the clipboard was overwritten."
+msgstr "Pano üzerine yazıldıysa diye {path} konumuna da kaydedildi."
+
+#. Label before the saved file paths.
+#, fuzzy
+msgctxt "report.savedTo"
+msgid "Saved to"
+msgstr "Kaydedildiği yer"
+
+#. Text after saving the report.
+#, fuzzy
+msgctxt "report.savedHow"
+msgid "Post both on the TennoWorth Discord, or anywhere you like. Other players' names are already blacked out."
+msgstr "İkisini de TennoWorth Discord'una veya istediğin yere gönder. Diğer oyuncuların adları zaten karartıldı."
+
+#. Button: open the TennoWorth Discord.
+#, fuzzy
+msgctxt "report.openDiscord"
+msgid "Open Discord"
+msgstr "Discord'u aç"
+
+#. Error when the file manager could not open the folder.
+#, fuzzy
+msgctxt "report.folderFailed"
+msgid "Couldn’t open the reports folder. The files are in Documents/TennoWorth/reports."
+msgstr "Rapor klasörü açılamadı. Dosyalar Documents/TennoWorth/reports içinde."
+
+#. Error when saving failed.
+#, fuzzy
+msgctxt "report.saveFailed"
+msgid "Couldn’t save the report: {error}"
+msgstr "Rapor kaydedilemedi: {error}"
+
+#. Error when the browser could not be opened.
+#, fuzzy
+msgctxt "report.noBrowser"
+msgid "Couldn’t open your browser. Copy this link into your browser to continue."
+msgstr "Tarayıcın açılamadı. Devam etmek için bu bağlantıyı tarayıcına kopyala."
+
+#. Label of the link field shown when the browser could not be opened.
+#, fuzzy
+msgctxt "report.link"
+msgid "Issue link"
+msgstr "Issue bağlantısı"
+
+#. Row menu item: report a wrong price on this row.
+#, fuzzy
+msgctxt "report.menu.price"
+msgid "This price looks wrong"
+msgstr "Bu fiyat yanlış görünüyor"
+
+#. Row menu item: report anything about this row.
+#, fuzzy
+msgctxt "report.menu.row"
+msgid "Report this row…"
+msgstr "Bu satırı bildir…"
+
+#. Accessible name of the row menu.
+#, fuzzy
+msgctxt "report.menu.label"
+msgid "Report"
+msgstr "Bildir"
+
 #. Section heading.
 #, fuzzy
 msgctxt "faq.title"

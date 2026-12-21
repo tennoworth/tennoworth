@@ -145,7 +145,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
   const pricingSample = scenario === 'orders-pricing';
   if (pricingSample) settings.set('price-rule', JSON.stringify({ basis: 'low5-avg', offset: 0 }));
   if (sessionSample) settings.set('view', 'session');
-  let notifications: NotificationEntry[] = empty ? [] : [{ id: 1, category: 'trades', title: 'Sold Pyrana Prime Set for 90p', body: 'Pyrana Prime Set ×1 · Listing update failed; review My Orders. Your completed trade is saved in the Ledger.', target: 'orders', created_at: Math.floor(Date.now() / 1000), read: false, delivery: 'failed' }];
+  let notifications: NotificationEntry[] = empty ? [] : [{ id: 1, category: 'trades', title: 'Sold Pyrana Prime Set for 90p', body: 'Pyrana Prime Set ×1 - with Sample trading partner with a long name · Listing update failed; review My Orders. Your completed trade is saved in the Ledger.', target: 'orders', created_at: Math.floor(Date.now() / 1000), read: false, delivery: 'failed' }];
   if (scenario === 'announcements' && announcementFeed?.messages[0]) {
     const message = announcementFeed.messages[0];
     notifications = [{ id: 2, category: 'announcements', title: message.title, body: message.body, target: 'sell', created_at: now, read: false, delivery: 'sent', content: { kind: 'announcement', source_url: message.source_url, ends_at: message.ends_at } }, ...notifications];

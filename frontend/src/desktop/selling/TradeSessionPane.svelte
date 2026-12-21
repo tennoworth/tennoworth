@@ -335,7 +335,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     {#if priceNote}<p role="status">{priceNote}</p>{/if}
     {#if display.target != null}
       <p class="ui-notice" data-tone={display.shortfall === 0 ? 'good' : undefined}>
-        {display.shortfall === 0 ? t('session.covered') : t('session.short', { amount: display.shortfall?.toLocaleString(formatLocale()) ?? '' })}
+        <span>{display.shortfall === 0 ? t('session.covered') : t('session.short', { amount: display.shortfall?.toLocaleString(formatLocale()) ?? '' })}</span>
       </p>
     {/if}
     {#if display.rows.length}
@@ -345,7 +345,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
           <thead><tr><th class="l">{t('session.col.item')}</th><th data-group title={t('session.col.qtyTitle')}>{t('session.col.qty')}</th><th title={t('session.col.perTradeTitle')}>{t('session.col.perTrade')}</th><th title={t('session.col.tradesTitle')}>{t('session.col.trades')}</th><th data-group>{t('session.col.ask')}</th><th data-drop="1">{t('session.col.bid')}</th><th data-group data-key>{t('session.col.potential')}</th><th class="l" data-group>{t('session.col.why')}</th></tr></thead>
           <tbody>
             {#each display.rows as row (row.key)}
-              <tr>
+              <tr data-report-item={row.slug} data-report-name={row.name}>
                 <td class="l">{row.name}<small>{t('session.rowCounts', { sellable: row.sellable, owned: row.owned })}</small>
                   {#if row.listed}
                     <!-- The relist moves the live order's price too, which the player should see before sending. -->

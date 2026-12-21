@@ -539,7 +539,7 @@
                               {t(a.is_direct_sell ? 'riven.buyout' : 'riven.auctionBuyout')}
                               {#if a.top_bid != null} · {t('riven.topBid', { price: a.top_bid })}{/if}
                             </span>
-                            <span class="comp-owner" title={t('riven.wfmStatus')}>{a.owner ?? t('riven.unknown')}{#if a.owner_status}{` · ${a.owner_status}`}{/if}</span>
+                            <span class="comp-owner" title={t('riven.wfmStatus')} data-report-private>{a.owner ?? t('riven.unknown')}{#if a.owner_status}{` · ${a.owner_status}`}{/if}</span>
                             {#if pct != null}
                               <span class="similarity" title={t('riven.matchHelp')}>{t('riven.match', { pct })}</span>
                             {/if}

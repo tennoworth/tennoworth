@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test';
 
+// Send feedback starts point-and-report; the diagnostics dialog is one step
+// further, from Something broke.
+async function openDiagnostics(page: import('@playwright/test').Page) {
+  await page.getByRole('button', { name: 'Review report', exact: true }).click();
+  const review = page.getByRole('dialog', { name: 'Send feedback' });
+  await review.getByRole('button', { name: 'Something broke', exact: true }).click();
+  await review.getByRole('button', { name: 'Report it with diagnostics instead', exact: true }).click();
+}
+
 for (const theme of ['light', 'dark'] as const) {
   test(`${theme} feedback is available before a scan and preserves review while resizing`, async ({ page }, info) => {
     await page.emulateMedia({ colorScheme: theme });
@@ -9,6 +18,7 @@ for (const theme of ['light', 'dark'] as const) {
     const trigger = page.getByRole('button', { name: 'More ▾', exact: true });
     await trigger.click();
     await page.getByRole('button', { name: 'Send feedback', exact: true }).click();
+    await openDiagnostics(page);
     const dialog = page.getByRole('dialog', { name: 'Send feedback' });
     await expect(dialog.getByRole('status')).toHaveCount(0);
     await dialog.getByText('Review app-state snapshot', { exact: true }).click();
@@ -81,6 +91,7 @@ test('loaded inventory feedback retains update failures and offers a link if the
   await page.getByRole('button', { name: 'Install update', exact: true }).click();
   await expect(page.getByTestId('update-banner')).toContainText('404 Not Found');
   await page.getByRole('button', { name: 'Send feedback', exact: true }).click();
+  await openDiagnostics(page);
   const dialog = page.getByRole('dialog', { name: 'Send feedback' });
   const bug = dialog.getByRole('link', { name: /Report a bug/ });
   await expect(bug).toHaveAttribute('aria-disabled', 'false');
@@ -180,6 +191,7 @@ for (const theme of ['light', 'dark'] as const) {
       };
     });
     await page.getByRole('button', { name: 'Send feedback', exact: true }).click();
+    await openDiagnostics(page);
     const dialog = page.getByRole('dialog', { name: 'Send feedback' });
     const bug = dialog.getByRole('link', { name: /Report a bug/ });
     await expect(bug).toHaveAttribute('aria-disabled', 'false');

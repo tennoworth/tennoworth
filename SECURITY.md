@@ -163,6 +163,18 @@ The product crosses the following trust boundaries:
   app cache after warning that captures may contain player/game information.
   Optional live pricing sends only resolved public item slugs to
   warframe.market; cached prices work offline.
+- **A report's picture leaves only when you paste or post it.** Send feedback
+  takes a picture of TennoWorth's own window, never the desktop or the game,
+  only when you start a report. Other players' names (trade partners,
+  buyers, sellers, riven owners) are blacked out by default and left out of
+  the report's text, and the review shows the exact picture. Items, counts,
+  prices and trades are not hidden: they identify no one, and they are what
+  a report is about. The app uploads nothing: Post on GitHub opens a prefilled
+  issue in your browser and puts the picture on the clipboard for you to
+  paste, and both are also saved under Documents/TennoWorth/reports. A
+  GitHub issue is public. To list reports already open about an item, the
+  app reads `open-reports.json` from tennoworth.app, sending nothing about
+  you or the report.
 - **Release binaries are built in public, auditable CI - never on a
   maintainer's machine.** You can read the workflow file, the source
   commit at the tag, and the full build logs for the run that produced
@@ -185,8 +197,8 @@ The product crosses the following trust boundaries:
   to the app's error output. The app's page reports only which kind of failure
   it had. Entries cannot hold free text, so no error message,
   path, URL, item, player, account or sign-in data is written. The code that
-  keeps it has no network access, and the app never sends the file. Send feedback shows
-  recent entries with a checkbox; they leave the app only in a report that you
+  keeps it has no network access, and the app never sends the file. The diagnostics
+  report shows recent entries with a checkbox; they leave the app only in a report that you
   open on GitHub, copy or download. It keeps at
   most 200 entries. Entries older than 7 days are removed while the history is
   on, or when the app next starts. Settings → Privacy & sharing shows

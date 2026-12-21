@@ -71,14 +71,14 @@ import { setAdvice } from './advice';
           {#each setRecos as r, i (r.set_slug)}
             {@const av = setAdvice(adviceMap.get(r.set_slug), inventory.market?.items?.[r.set_slug])}
             {@const judged = r.kind === 'near-complete' || sellsSets(r)}
-            <tr data-shell>
+            <tr data-shell data-report-item={r.set_slug} data-report-name={r.set_name}>
               <td data-shell class="l set-name">
                 <span data-shell class="rank">{i + 1}</span>
                 <ItemArt slug={r.set_slug} name={r.set_name} />
                 <a data-shell href={wfmItemUrl(r.set_slug)} target="_blank" rel="noopener noreferrer">{r.set_name}</a>
                 <span data-shell class="kind kind-{r.kind}">
                   {#if r.kind === 'near-complete'}
-                    {t('sets.ownParts', { owned: r.parts.reduce((n, p) => n + Math.min(p.count, p.required), 0), required: r.parts.reduce((n, p) => n + p.required, 0) })}
+                    <span data-shell>{t('sets.ownParts', { owned: r.parts.reduce((n, p) => n + Math.min(p.count, p.required), 0), required: r.parts.reduce((n, p) => n + p.required, 0) })}</span>
                   {:else if r.kind === 'complete-with-extras'}
                     {r.set_wins === false ? t('sets.partsWin') : t('sets.fullSets', { count: r.sets ?? 0 })}
                   {:else}
@@ -115,7 +115,7 @@ import { setAdvice } from './advice';
                 {#if r.kind === 'near-complete'}
                   {@const ownedCount = r.parts.reduce((n, p) => n + Math.min(p.count, p.required), 0)}
                   <Rich text={t('sets.buy', { parts: (r.missing ?? []).map((m) => `${m.quantity > 1 ? `${m.quantity}× ` : ''}${m.name}`).join(' + '), cost: r.missing_cost ?? '', ask: r.set_low_sell ?? '' })} />
-                  <Rich text={t('sets.uplift', { count: ownedCount, uplift: r.net_plat, parts: r.parts_low_sell ?? '' })} />
+                  <span data-shell><Rich text={t('sets.uplift', { count: ownedCount, uplift: r.net_plat, parts: r.parts_low_sell ?? '' })} /></span>
                   {#if r.set_top_buy !== undefined && r.instant_uplift !== undefined}
                     <Rich text={t(r.instant_uplift >= 0 ? 'sets.instantGain' : 'sets.instantLoss', { bid: r.set_top_buy, amount: Math.abs(r.instant_uplift) })} />
                   {/if}

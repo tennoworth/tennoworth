@@ -35,6 +35,35 @@ pub(crate) fn copy(text: &str) -> Result<(), String> {
     Err("writing the clipboard failed".into())
 }
 
+pub(crate) fn copy_image(width: u32, height: u32, rgba: Vec<u8>) -> Result<(), String> {
+    let mut guard = CLIPBOARD
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let image = arboard::ImageData {
+        width: width as usize,
+        height: height as usize,
+        bytes: rgba.into(),
+    };
+    for attempt in 0..2 {
+        if guard.is_none() {
+            *guard =
+                Some(arboard::Clipboard::new().map_err(|e| format!("opening the clipboard: {e}"))?);
+        }
+        let Some(clipboard) = guard.as_mut() else {
+            continue;
+        };
+        match clipboard.set_image(image.clone()) {
+            Ok(()) => return Ok(()),
+            Err(error) if attempt == 0 => {
+                tracing::warn!("clipboard image write failed, reopening: {error}");
+                *guard = None;
+            }
+            Err(error) => return Err(format!("writing the clipboard: {error}")),
+        }
+    }
+    Err("writing the clipboard failed".into())
+}
+
 /// Copy text the page chose. WebKit's own clipboard API needs a real click or
 /// key press, and a controller's A reaches the page as neither.
 #[tauri::command]

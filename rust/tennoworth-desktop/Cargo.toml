@@ -59,8 +59,9 @@ tauri-plugin-global-shortcut = "2"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["fmt", "std", "env-filter", "json"] }
 # Warframe runs under Proton through XWayland and pastes from the X11
-# clipboard, so arboard speaks X11 without Wayland data-control.
-arboard = { version = "3.7", default-features = false }
+# clipboard, so arboard speaks X11 without Wayland data-control. image-data
+# puts a report's picture on the clipboard for pasting into a GitHub issue.
+arboard = { version = "3.7", default-features = false, features = ["image-data"] }
 # Local-time digest scheduling: tz-system finds the system zone; Windows has no
 # zoneinfo so it gets a bundled tzdb.
 jiff = { workspace = true, features = ["tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
@@ -96,7 +97,8 @@ strsim = "0.11"
 xcap = "0.9"
 # Used for the taskbar/Alt+Tab big icon, which Tauri never sets. Must move with
 # tauri: window.hwnd() hands over tauri's HWND type.
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+# Com and Shell: the memory stream WebView2 writes a report picture into.
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_System_Com", "Win32_UI_Shell"] }
 # Hears when a WebView2 process fails, which Tauri only reports on Apple systems.
 # Must move with tauri: with_webview() hands over its types.
 webview2-com = "0.39"

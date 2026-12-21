@@ -234,7 +234,7 @@
                  may have miscounted, or a drift read off the snapshot, where the
                  cheapest ask could be the player's own. -->
             {@const unsure = issues.length > 0 && issues.every((q) => q.kind !== 'health' || controller.uncertain(q.h))}
-            <tr data-row={o.id} class:busy class:confirming>
+            <tr data-row={o.id} class:busy class:confirming data-report-item={o.slug || undefined} data-report-name={controller.itemName(o)}>
               <td class="l" class:action-edge={issues.length > 0 && !confirming && !unsure} class:caution-edge={unsure && !confirming}><span class="item-id">{#if o.slug}<ItemArt slug={o.slug} name={controller.itemName(o)} />{/if}<span>{controller.itemName(o)}{#if controller.itemTier(o)}<span class="muted">{' · '}{controller.itemTier(o)}</span>{/if}</span></span></td>
               <td class="l act fix">
                 {#each issues as q (q.key)}

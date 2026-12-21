@@ -113,6 +113,23 @@ export interface ClipboardCapability {
   copyText(text: string): Promise<void>;
 }
 
+export interface SavedReport { folder: string; picture: string | null; text: string }
+/** An open issue by number and the day it was opened (YYYY-MM-DD, or empty). */
+export interface OpenIssue { number: number; opened: string }
+/** Open "price looks wrong" issues by item slug, as the site publishes them. */
+export interface OpenReports { generated: string; items: Record<string, OpenIssue[]> }
+
+export interface ReportCapability {
+  /** A PNG of this window as it looks now. */
+  captureReportPicture(): Promise<ArrayBuffer>;
+  /** Puts a reviewed PNG on the clipboard, for pasting into the GitHub issue. */
+  copyReportPicture(pngBase64: string): Promise<void>;
+  saveReport(report: { date: string; subject: string; text: string; pngBase64: string | null }): Promise<SavedReport>;
+  showSavedReports(): Promise<void>;
+  /** Open price reports by item; empty when the list cannot be read. */
+  openReports(): Promise<OpenReports>;
+}
+
 export interface AppIconCapability {
   /** Sets the window and tray icons now and on every later launch. */
   setAppIcon(colour: AppIconColour): Promise<AppIconOutcome>;
@@ -132,7 +149,7 @@ interface PriceReportCapability {
   includeRivenSales(): Promise<import('./price-reports').PriceReportPreferences>;
 }
 
-export interface DesktopCapabilities extends DiagnosticsCapability, UsageCapability, PriceReportCapability, MarketCapability, InventoryCapability, OrderCapability, OverlayCapability, AutoScanCapability, PresenceCapability, AppIconCapability, ItemTextCapability, ClipboardCapability { }
+export interface DesktopCapabilities extends DiagnosticsCapability, UsageCapability, PriceReportCapability, MarketCapability, InventoryCapability, OrderCapability, OverlayCapability, AutoScanCapability, PresenceCapability, AppIconCapability, ItemTextCapability, ClipboardCapability, ReportCapability { }
 
 // `withGlobalTauri: true` injects `window.__TAURI__` (the public API surface,
 // with `.core.invoke`); `__TAURI_INTERNALS__` is the lower-level object the

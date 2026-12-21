@@ -1,5 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 
+// Send feedback starts point-and-report; the diagnostics dialog is one step
+// further, from Something broke.
+async function openDiagnostics(page: Page) {
+  await page.getByRole('button', { name: 'Review report', exact: true }).click();
+  const review = page.getByRole('dialog', { name: 'Send feedback' });
+  await review.getByRole('button', { name: 'Something broke', exact: true }).click();
+  await review.getByRole('button', { name: 'Report it with diagnostics instead', exact: true }).click();
+}
+
 async function recoveryCommands(page: Page) {
   await page.evaluate(() => {
     const w = window as any;
@@ -125,6 +134,7 @@ test('a failed replacement preserves the visible saved inventory, name and age',
   await expect(page.locator('.workspace')).toContainText('Pyrana Prime Set');
   await page.locator('.sidebar').getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Send feedback', exact: true }).click();
+  await openDiagnostics(page);
   const feedback = page.getByRole('dialog', { name: 'Send feedback' });
   await feedback.getByText('Review app-state snapshot', { exact: true }).click();
   await expect(feedback.locator('pre')).toContainText('"screen": "settings"');
@@ -149,6 +159,7 @@ test('manual checks expose failed and unsupported outcomes; Notifications never 
   await expect(update).toContainText('Download and run the TennoWorth AppImage');
   await page.getByRole('button', { name: 'Notifications', exact: true }).click();
   await page.getByRole('button', { name: 'Send feedback', exact: true }).click();
+  await openDiagnostics(page);
   const feedback = page.getByRole('dialog', { name: 'Send feedback' });
   await feedback.getByText('Review app-state snapshot', { exact: true }).click();
   await expect(feedback.locator('pre')).toContainText('"phase": "idle"');

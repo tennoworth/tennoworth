@@ -6,6 +6,7 @@ pub(crate) mod game_log;
 pub(crate) mod inventory;
 pub(crate) mod market;
 pub(crate) mod notifications;
+pub(crate) mod report;
 pub(crate) mod telemetry;
 pub(crate) mod trading;
 pub(crate) mod watches;

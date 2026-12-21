@@ -28,6 +28,7 @@
   import type { SellRow, TableSort } from '../../contracts/selling';
   import PromptBanner from '../../desktop/prompts/PromptBanner.svelte';
   import CrashNotice from '../../desktop/shell/CrashNotice.svelte';
+  import PointAndReport from '../../features/report/PointAndReport.svelte';
   import type { SettingsStore } from '../../contracts/state-store';
   import { PromptSession } from '../../desktop/prompts/prompt-session.svelte';
   import AppIconSetting from '../../desktop/settings/AppIconSetting.svelte';
@@ -140,12 +141,33 @@
   let notificationRead = $state(false);
   let exampleEnabled = $state(true);
   let exampleShortcut = $state('Ctrl+Shift+O');
-  const DATA_STATES = [{ value: 'populated', label: 'Populated' }, { value: 'empty', label: 'Empty' }, { value: 'loading', label: 'Loading' }, { value: 'error', label: 'Error' }, { value: 'notifications', label: 'Alerts' }, { value: 'estimates', label: 'Estimates' }, { value: 'usage', label: 'Community usage' }, { value: 'meters', label: 'Meters' }, { value: 'updates', label: 'Update notes' }, { value: 'token', label: 'WFM token sign-in' }, { value: 'frame', label: 'View header' }, { value: 'sell', label: 'Sell table' }, { value: 'review', label: 'Listing review' }, { value: 'prompt', label: 'Prompt banner' }, { value: 'crash', label: 'Crash notice' }, { value: 'announcements', label: 'Market announcements' }, { value: 'app-icon', label: 'App icon' }, { value: 'shimmer', label: 'Field shimmer' }, { value: 'presence', label: 'Trade presence' }, { value: 'calendar', label: 'Calendar' }, { value: 'keyboard', label: 'Keyboard navigation' }, { value: 'rails', label: 'Controls on rails' }];
+  const DATA_STATES = [{ value: 'populated', label: 'Populated' }, { value: 'empty', label: 'Empty' }, { value: 'loading', label: 'Loading' }, { value: 'error', label: 'Error' }, { value: 'notifications', label: 'Alerts' }, { value: 'estimates', label: 'Estimates' }, { value: 'usage', label: 'Community usage' }, { value: 'meters', label: 'Meters' }, { value: 'updates', label: 'Update notes' }, { value: 'token', label: 'WFM token sign-in' }, { value: 'frame', label: 'View header' }, { value: 'sell', label: 'Sell table' }, { value: 'review', label: 'Listing review' }, { value: 'prompt', label: 'Prompt banner' }, { value: 'crash', label: 'Crash notice' }, { value: 'report', label: 'Point and report' }, { value: 'announcements', label: 'Market announcements' }, { value: 'app-icon', label: 'App icon' }, { value: 'shimmer', label: 'Field shimmer' }, { value: 'presence', label: 'Trade presence' }, { value: 'calendar', label: 'Calendar' }, { value: 'keyboard', label: 'Keyboard navigation' }, { value: 'rails', label: 'Controls on rails' }];
   let dataState = $state('populated');
   let shimmerPulse = $state(0);
   let selected = $state('Fast Cash');
   let quantity = $state<number | undefined>(2);
   let message = $state('');
+  let reportRef = $state<PointAndReport>();
+  const reportSample = {
+    async captureReportPicture(): Promise<ArrayBuffer> {
+      const canvas = document.createElement('canvas');
+      canvas.width = innerWidth; canvas.height = innerHeight;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        const style = getComputedStyle(document.documentElement);
+        ctx.fillStyle = style.getPropertyValue('--panel').trim();
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error('no picture');
+      return blob.arrayBuffer();
+    },
+    async copyReportPicture() { message = 'Sample picture copied. Nothing was posted.'; },
+    async saveReport() { return { folder: '/home/tenno/Documents/TennoWorth/reports', picture: '/home/tenno/Documents/TennoWorth/reports/2026-12-20-arcane-energize.png', text: '/home/tenno/Documents/TennoWorth/reports/2026-12-20-arcane-energize.txt' }; },
+    async showSavedReports() { message = 'The reports folder would open here.'; },
+    async openReports() { return { generated: '2026-12-20T12:00:00Z', items: { arcane_energize: [{ number: 812, opened: '2026-12-18' }] } }; },
+    async desktopOpenExternalUrl() { message = 'The GitHub issue would open here. Nothing was posted.'; return true; },
+  };
   let dialog: HTMLDialogElement;
   let tokenDialog: HTMLDialogElement;
   let swatches = $state<{ token: string; value: string }[]>([]);
@@ -285,6 +307,7 @@
     <NotificationRow entry={{ id: 2, category: 'baro', title: "Baro Ki'Teer is here", body: baroNotice.expected_body, target: 'baro', created_at: Date.parse(baroNotice.now) / 1000, read: true, delivery: 'inbox_only', content: baroNotice.expected_content } as NotificationEntry} now={Date.now()} onread={() => {}} onopen={() => {}} />
   </section>
   {/if}
+  {#if dataState === 'report'}<section class="ui-panel ui-stack" aria-labelledby="report-sample-title" oncontextmenu={(event) => reportRef?.rowMenu(event)}><h2 id="report-sample-title">Point and report</h2><p>Send feedback freezes the window as a picture. Point at a cell, a row or a panel, or right-click a row below; the review drawer shows the cropped picture with other players' names blacked out, what the app knew, and the GitHub hand-off. Nothing is posted from this reference.</p><table class="tw"><thead><tr><th>Item</th><th>Own</th><th>Low ask</th><th data-report-private>Seller</th><th>Vol 48h</th></tr></thead><tbody><tr data-report-item="arcane_energize" data-report-name="Arcane Energize"><td>Arcane Energize</td><td>12</td><td>5p</td><td data-report-private>Sample seller</td><td>355</td></tr><tr data-report-item="caustic_scope" data-report-name="Caustic Scope"><td>Caustic Scope</td><td>3</td><td>9p</td><td data-report-private>Sample seller</td><td>1,540</td></tr></tbody></table><div><button class="btn" onclick={() => reportRef?.start()}>Preview point and report</button></div></section><PointAndReport bind:this={reportRef} services={reportSample} context={() => [{ key: 'App', value: 'styleguide' }, { key: 'Window', value: `${innerWidth} × ${innerHeight}` }]} surface={() => ({ version: 'styleguide', os: null })} />{/if}
   {#if dataState === 'crash'}<CrashNotice active take={async () => true} onreview={() => (message = 'Sample report opened.')} />{/if}
   {#if dataState === 'prompt'}<PromptBanner id="styleguide-prompt" session={samplePromptSession()} title="Help show what items really sell for"><p>Optional invitations use the neutral panel, never a toned edge, and say that ignoring them changes nothing. A long explanation wraps beside the actions and stacks above them in narrow windows.</p>{#snippet actions()}<button type="button" class="btn primary" onclick={() => (message = 'Sample prompt accepted.')}>Share sale prices</button><button type="button" class="btn">What is sent</button>{/snippet}</PromptBanner>{/if}
   {#if dataState === 'keyboard'}<section class="ui-panel ui-stack" aria-label="Keyboard navigation reference"><h2>Keyboard navigation</h2><p>Open the production help dialog, record a character, resize, and dismiss it. Choices in this reference do not persist.</p><KeyboardNavigation compact /></section>{/if}

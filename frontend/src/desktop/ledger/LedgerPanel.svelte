@@ -384,7 +384,7 @@ import type { TradeReading } from '../../contracts/generated/web';
     <div class="scroll" use:fitTable bind:this={historyEl}>
       <table class="tw fixed trade-history">
         <colgroup><col style="width:11rem" /><col style="width:6rem" /><col /><col style="width:11rem" /><col style="width:7rem" /><col style="width:8rem" /><col style="width:2.75rem" /></colgroup>
-        <thead><tr><th>{tr('ledger.col.when')}</th><th>{tr('ledger.col.trade')}</th><th class="l">{tr('ledger.col.items')}</th><th class="l">{tr('ledger.col.with')}</th><th class="r">{tr('ledger.col.plat')}</th><th>{tr('ledger.col.listing')}</th><th></th></tr></thead>
+        <thead><tr><th>{tr('ledger.col.when')}</th><th>{tr('ledger.col.trade')}</th><th class="l">{tr('ledger.col.items')}</th><th class="l" data-report-private>{tr('ledger.col.with')}</th><th class="r">{tr('ledger.col.plat')}</th><th>{tr('ledger.col.listing')}</th><th></th></tr></thead>
         <tbody>
           {#each shown as { trade: t, items } (t.id)}
             {@const out = t.reading?.hidden ?? false}
@@ -392,7 +392,7 @@ import type { TradeReading } from '../../contracts/generated/web';
               <td class="mono muted">{when(t.at)}</td>
               <td><span class="kind {t.kind}">{kindLabel(t.kind)}</span></td>
               <td class="l">{#each items as item, i}{i ? ', ' : ''}{item.label}{#if item.parts}{' '}<span class="parts">({item.parts})</span>{/if}{:else}-{/each}{#if t.reading}{' '}<span class="mark">· {tr(out ? 'ledger.notCounted' : 'ledger.edited')}</span>{/if}</td>
-              <td class="l muted">{t.partner}</td>
+              <td class="l muted" data-report-private>{t.partner}</td>
               <td class="mono r" class:good={t.kind === 'sale' && !out}>{platCell(t)}</td>
               <td>{#if t.wfm_closed}<span class="muted" title={tr('ledger.listingUpdatedTitle')}>{tr('ledger.listingUpdated')}</span>{/if}</td>
               <td class="act"><button class="btn xs ghost edit" data-trade={t.id} aria-expanded={draft?.id === t.id} onclick={() => (draft?.id === t.id ? closeEditor() : openEditor(t))} title={tr('ledger.editTitle')} aria-label={tr('ledger.edit', { items: items.map((s) => s.label).join(', ') || '-' })}>✎</button></td>

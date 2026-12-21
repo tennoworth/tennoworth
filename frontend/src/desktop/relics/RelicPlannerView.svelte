@@ -120,7 +120,7 @@ function rarityInitial(rarity: string): string {
             {#each relicVisible as p (p.relic_slug)}
               {@const max = ladderMax(p.decision)}
               {@const cracking = crackingAnyway(p)}
-              <tr data-shell>
+              <tr data-shell data-report-item={p.relic_slug} data-report-name={p.relic_name}>
                 <td data-shell class="l relic-name"><span class="item-id"><ItemArt slug={p.relic_slug} name={p.relic_name} /><a data-shell href={wfmItemUrl(p.relic_slug)} target="_blank" rel="noopener noreferrer">{p.relic_name}</a></span></td>
                 <td data-shell>×{p.owned}</td>
                 <td data-shell class="l decision">

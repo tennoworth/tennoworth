@@ -52,6 +52,7 @@ rust/
       diagnostics/           local problem history and crash records: fixed codes, never sent automatically
       notifications/         notification delivery and clock-driven reminders
       clipboard.rs           the process-lifetime clipboard owner
+      report.rs              a report's window picture, its clipboard copy and saved files, the open-reports list
       announcements.rs       the curated feed and its notifications
       browser.rs             opening links in the host browser (outside an AppImage's libraries)
     persistence/             schema, record types, table operations, key storage
