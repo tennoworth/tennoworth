@@ -34,7 +34,8 @@ inputs:
       'true' runs the comment-only binary from rust/comment-only on pull
       requests and merge groups when every changed file is comment-only and
       stands every filter down. It fails closed: unsupported files, binaries,
-      and non-comment edits leave the classification unchanged.
+      non-comment edits and a failing `cargo fmt --all --check` leave the
+      classification unchanged.
     required: false
     default: 'false'
 outputs:
@@ -151,8 +152,13 @@ runs:
         }; then
           if result=$(rust/target/debug/comment-only "$base" "$head"); then
             if [ "$result" = "true" ]; then
-              echo "Comment-only change: every code filter stands down."
-              applies=$(echo "$APPLIES" | jq -c 'map_values(false)')
+              if (cd rust && cargo fmt --all --check); then
+                echo "Comment-only change: every code filter stands down."
+                applies=$(echo "$APPLIES" | jq -c 'map_values(false)')
+              else
+                echo "::warning::cargo fmt --all --check failed;" \
+                  "keeping the full applicable checks."
+              fi
             fi
           else
             echo "::warning::Comment-only classification failed;" \

@@ -183,12 +183,59 @@ fn is_js_ident_part(c: char) -> bool {
     c.is_ascii_alphanumeric() || c == '_' || c == '$'
 }
 
+fn is_rust_doc_comment(chars: &[char], i: usize) -> bool {
+    if starts_with_str(chars, i, "//!") || starts_with_str(chars, i, "/*!") {
+        return true;
+    }
+    let after = at(chars, i + 3);
+    (starts_with_str(chars, i, "///") && after != Some('/'))
+        || (starts_with_str(chars, i, "/**") && !matches!(after, Some('*' | '/')))
+}
+
+fn rust_comment_end(chars: &[char], start: usize) -> Option<usize> {
+    let mut i = start + 2;
+    if at(chars, start + 1) == Some('/') {
+        while at(chars, i).is_some_and(|c| c != '\n') {
+            i += 1;
+        }
+        return Some(i);
+    }
+    let mut depth = 1usize;
+    while i < chars.len() {
+        if starts_with_str(chars, i, "/*") {
+            depth += 1;
+            i += 2;
+        } else if starts_with_str(chars, i, "*/") {
+            depth -= 1;
+            i += 2;
+            if depth == 0 {
+                return Some(i);
+            }
+        } else {
+            i += 1;
+        }
+    }
+    None
+}
+
 fn scan_rust(chars: &[char], mask: &mut Mask) -> bool {
     let mut i = 0;
     while let Some(c) = at(chars, i) {
         if c == '\n' {
             mask.add_char('\n');
             i += 1;
+            continue;
+        }
+        if is_rust_doc_comment(chars, i) {
+            let Some(end) = rust_comment_end(chars, i) else {
+                return false;
+            };
+            let start_line = mask.line;
+            add_range(mask, chars, i, end);
+            if mask.line > start_line {
+                mask.mark_protected(start_line, mask.line);
+            }
+            i = end;
             continue;
         }
         if c == '/' && at(chars, i + 1) == Some('/') {

@@ -60,8 +60,8 @@ fn check(path: &str, before: &str, after: &str) -> bool {
 #[test]
 fn rust_comments_only() {
     let base = [
-        "//! module doc",
-        "/// Doc comment",
+        "// module note",
+        "//// Not a doc comment",
         "pub const N: usize = 2; // trailing",
         "/* outer /* inner */ still comment */",
         "pub fn f<'a>(s: &'a str) -> char {",
@@ -75,8 +75,8 @@ fn rust_comments_only() {
     ]
     .join("\n");
     let edited = [
-        "//! module doc rewritten",
-        "/// Doc comment reflowed",
+        "// module note rewritten",
+        "//// Not a doc comment, reflowed",
         "pub const N: usize = 2; // gone",
         "",
         "pub fn f<'a>(s: &'a str) -> char {",
@@ -376,6 +376,29 @@ fn directive_comments_are_code() {
         assert!(!check(path, "\n\n", &with), "added: {directive}");
         assert!(check(path, &with, &with), "unchanged: {directive}");
     }
+}
+
+#[test]
+fn rust_doc_comments_are_code() {
+    for (before, after) in [
+        (
+            "fn f() {\n    g();\n    // tail\n}\n",
+            "fn f() {\n    g();\n    /// tail\n}\n",
+        ),
+        (
+            "fn f() {}\n// x\nfn g() {}\n",
+            "fn f() {}\n//! x\nfn g() {}\n",
+        ),
+        (
+            "/// - a\n///   b\nfn f() {}\n",
+            "/// - a\n/// b\nfn f() {}\n",
+        ),
+        ("/** a\n\n b */\nfn f() {}\n", "/** a\n b */\nfn f() {}\n"),
+        ("/* a */\nfn f() {}\n", "/** a */\nfn f() {}\n"),
+    ] {
+        assert!(!check("a.rs", before, after), "{after}");
+    }
+    assert!(check("a.rs", "/**/\nfn f() {}\n", "/* x */\nfn f() {}\n"));
 }
 
 #[test]

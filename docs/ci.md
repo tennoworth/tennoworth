@@ -61,11 +61,12 @@ every filter down,
 leaving the always-on instruction and attribution checks and the required
 gates. The detector is fail-closed: added, deleted, renamed or mode-changed
 files, binaries, unsupported file types, changes inside raw strings or
-heredocs (which are data), and changes to tool directives, `SAFETY:` notes or
-licence notices keep the normal filters. It is syntactic: tests that
-compare source comments with generated files, such as the TypeScript contract
-bindings, are skipped, so a doc-comment change that feeds one still needs the
-normal run or an updated generated file. A job installs
+heredocs (which are data), and changes to Rust doc comments (which the compiler
+and the generated TypeScript bindings read), tool directive lines or licence
+notices keep the normal filters. So does a tree that fails
+`cargo fmt --all --check`, which reads comment layout. It is syntactic: a test
+that searches raw source, comments included, is skipped, so a comment that
+such a test would match still needs the normal run. A job installs
 minisign, Caddy or the Tauri packages only through these (`deploy-validation`
 installs Caddy with `apt-install` itself); `ci-filters.test.ts` fails on a
 direct `apt` or `apt-get install` of any of them. The host-only scrape pipeline has no workflow: it is
