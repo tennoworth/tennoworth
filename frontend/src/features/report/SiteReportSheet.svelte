@@ -19,6 +19,7 @@
   let dialog: HTMLDialogElement;
   let opener: HTMLElement | null = null;
   let row = $state<{ name: string; item?: ReportItem; facts: Fact[] } | null>(null);
+  let typedItem = $state('');
   let type = $state<ReportType>('wrong');
   let note = $state('');
   let unticked = $state(new Set<string>());
@@ -29,15 +30,16 @@
   const TYPE_LABEL: Record<ReportType, MessageKey> = { wrong: 'report.type.wrong', broke: 'report.type.broke', confusing: 'report.type.confusing', idea: 'report.type.idea' };
   const PROMPT: Record<ReportType, MessageKey> = { wrong: 'report.prompt.wrong', broke: 'report.prompt.broke', confusing: 'report.prompt.confusing', idea: 'report.prompt.idea' };
 
-  function show(target: HTMLTableRowElement) {
-    const el = target.closest<HTMLElement>('[data-report-item]');
+  function show(target: HTMLTableRowElement | null) {
+    if (dialog.open) return;
+    const el = target?.closest<HTMLElement>('[data-report-item]');
     const slug = el?.dataset.reportItem;
     const item = slug ? { slug, name: el?.dataset.reportName || slug } : undefined;
-    const name = item?.name ?? (target.cells[0]?.textContent ?? '').replace(/\s+/g, ' ').trim();
-    opener = (target.querySelector<HTMLElement>('a, button') ?? null);
-    row = { name, item, facts: rowFacts(target) };
-    type = item ? 'wrong' : 'broke';
-    note = ''; unticked = new Set(); copied = null;
+    const name = item?.name ?? (target?.cells[0]?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    opener = target ? target.querySelector<HTMLElement>('a, button') : (document.activeElement as HTMLElement | null);
+    row = { name, item, facts: target ? rowFacts(target) : [] };
+    type = item || !target ? 'wrong' : 'broke';
+    note = ''; typedItem = ''; unticked = new Set(); copied = null;
     if (!loaded) {
       loaded = true;
       void fetch('/open-reports.json').then((r) => (r.ok ? r.json() : null)).then((v: OpenReports | null) => { open = v; }, () => { open = null; });
@@ -46,14 +48,29 @@
     dialog.querySelector<HTMLElement>('.type-choice button[aria-pressed="true"]')?.focus();
   }
 
-  function rowOf(event: Event): HTMLTableRowElement | null {
-    const tr = (event.target as Element | null)?.closest<HTMLTableRowElement>('tbody tr');
-    return tr && tr.closest('table')?.tHead && !tr.closest('dialog') ? tr : null;
+  /** From the footer: a report with the item typed in, for keyboard and screen-reader visitors. */
+  export function openBlank() {
+    show(null);
   }
 
-  /** Right-click on a market row. */
+  // A pointer on a link or on selected text keeps the browser's own menu
+  // (open in a new tab, copy); the keyboard's menu key still reaches the sheet.
+  function rowOf(event: Event, pointer: boolean): HTMLTableRowElement | null {
+    const target = event.target as Element | null;
+    const tr = target?.closest<HTMLTableRowElement>('tbody tr');
+    if (!tr || !tr.closest('table')?.tHead || tr.closest('dialog')) return null;
+    if (pointer && target?.closest('a[href]')) return null;
+    const selection = getSelection();
+    if (selection?.toString().trim() && selection.containsNode(tr, true)) return null;
+    return tr;
+  }
+
+  /** Right-click on a market row, or the keyboard's menu key on one. */
   export function contextmenu(event: MouseEvent) {
-    const tr = rowOf(event);
+    if (press) { clearTimeout(press.timer); press = null; }
+    const kind = (event as PointerEvent).pointerType;
+    const pointer = kind === 'mouse' || kind === 'touch' || kind === 'pen' || event.detail > 0;
+    const tr = rowOf(event, pointer);
     if (!tr) return;
     event.preventDefault();
     show(tr);
@@ -63,10 +80,10 @@
   let press: { timer: ReturnType<typeof setTimeout>; x: number; y: number } | null = null;
   let pressed = false;
   export function pointerdown(event: PointerEvent) {
-    if (event.pointerType !== 'touch') return;
-    const tr = rowOf(event);
-    if (!tr) return;
     pressed = false;
+    if (event.pointerType !== 'touch') return;
+    const tr = rowOf(event, true);
+    if (!tr) return;
     press = { x: event.clientX, y: event.clientY, timer: setTimeout(() => { press = null; pressed = true; show(tr); }, LONG_PRESS_MS) };
   }
   export function pointermove(event: PointerEvent) {
@@ -95,7 +112,7 @@
     if (!row) return null;
     const sent = row.facts.filter((f, i) => !f.private && !unticked.has(factId(f, i)));
     return {
-      type, item: row.item, subject: row.name, note,
+      type, item: row.item, subject: row.name || typedItem.trim(), note,
       groups: [{ title: `Row · ${row.name}`, facts: sent }, { title: 'Page', facts: untrack(() => context()) }],
       surface: 'Website', version, os: null,
     };
@@ -126,7 +143,7 @@
   {#if row}
     <form method="dialog">
       <header>
-        <h3 id="site-report-title">{t('report.site.title', { name: row.name })}</h3>
+        <h3 id="site-report-title">{row.name ? t('report.site.title', { name: row.name }) : t('report.site.blankTitle')}</h3>
         <button type="submit" class="btn">{t('report.close')}</button>
       </header>
       <div class="ui-segmented type-choice" role="group" aria-label={t('report.type')} use:roving>
@@ -134,6 +151,12 @@
           <button type="button" aria-pressed={type === value} onclick={() => (type = value)}>{t(TYPE_LABEL[value])}</button>
         {/each}
       </div>
+      {#if !row.name}
+        <label class="note">
+          <span class="caption">{t('report.site.itemLabel')}</span>
+          <input class="ui-input" type="text" bind:value={typedItem} placeholder={t('report.site.itemPlaceholder')} />
+        </label>
+      {/if}
       {#if row.facts.length}
         <fieldset class="facts">
           <legend class="caption">{t('report.facts')}</legend>
@@ -159,7 +182,7 @@
         <textarea class="ui-input" rows="3" bind:value={note} placeholder={t(PROMPT[type])}></textarea>
       </label>
       <p class="fine">{t('report.site.public')}</p>
-      <p class="fine" aria-live="polite">{copied === 'done' ? t('report.site.copied') : copied === 'failed' ? t('report.site.copyFailed') : ''}</p>
+      <p class="fine" aria-live="polite">{#if copied === 'done'}{t('report.site.copied')} <a href="https://discord.gg/rTEsjdk8hy" target="_blank" rel="noopener noreferrer">Discord</a>{:else if copied === 'failed'}{t('report.site.copyFailed')}{/if}</p>
       <footer>
         <button type="button" class="btn" onclick={close}>{t('report.point.cancel')}</button>
         <button type="button" class="btn" onclick={copy}>{t('report.site.copy')}</button>

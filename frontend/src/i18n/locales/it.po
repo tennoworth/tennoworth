@@ -15621,8 +15621,8 @@ msgstr "Copia segnalazione"
 #. Website status after copying.
 #, fuzzy
 msgctxt "report.site.copied"
-msgid "Copied. Paste it on Discord or anywhere you like."
-msgstr "Copiato. Incollalo su Discord o dove vuoi."
+msgid "Copied. Paste it on Discord or anywhere you like:"
+msgstr "Copiato. Incollalo su Discord o dove vuoi:"
 
 #. Website status when copying failed.
 #, fuzzy
@@ -15630,11 +15630,35 @@ msgctxt "report.site.copyFailed"
 msgid "Couldn’t copy. Select the note and figures and copy them yourself."
 msgstr "Impossibile copiare. Seleziona nota e cifre e copiale tu."
 
-#. Website footer: how to report one row.
+#. Website: tooltip of the footer report button, the quicker way in.
 #, fuzzy
 msgctxt "report.site.hint"
-msgid "Wrong price? Right-click or long-press its row."
-msgstr "Prezzo sbagliato? Clic destro o tieni premuta la sua riga."
+msgid "Or right-click or long-press the item’s row."
+msgstr "Oppure clic destro o tieni premuta la riga dell’oggetto."
+
+#. Website footer button: open the report sheet.
+#, fuzzy
+msgctxt "report.site.open"
+msgid "Report a wrong price"
+msgstr "Segnala un prezzo sbagliato"
+
+#. Website: title of the report sheet opened from the footer.
+#, fuzzy
+msgctxt "report.site.blankTitle"
+msgid "Report a wrong price"
+msgstr "Segnala un prezzo sbagliato"
+
+#. Website: label of the field for the item name.
+#, fuzzy
+msgctxt "report.site.itemLabel"
+msgid "Item"
+msgstr "Oggetto"
+
+#. Website: placeholder of the item name field.
+#, fuzzy
+msgctxt "report.site.itemPlaceholder"
+msgid "For example: Caustic Scope"
+msgstr "Per esempio: Caustic Scope"
 
 #. Section heading.
 #, fuzzy

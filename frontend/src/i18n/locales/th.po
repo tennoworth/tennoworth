@@ -15621,8 +15621,8 @@ msgstr "คัดลอกรายงาน"
 #. Website status after copying.
 #, fuzzy
 msgctxt "report.site.copied"
-msgid "Copied. Paste it on Discord or anywhere you like."
-msgstr "คัดลอกแล้ว วางใน Discord หรือที่ใดก็ได้"
+msgid "Copied. Paste it on Discord or anywhere you like:"
+msgstr "คัดลอกแล้ว วางใน Discord หรือที่ใดก็ได้:"
 
 #. Website status when copying failed.
 #, fuzzy
@@ -15630,11 +15630,35 @@ msgctxt "report.site.copyFailed"
 msgid "Couldn’t copy. Select the note and figures and copy them yourself."
 msgstr "คัดลอกไม่ได้ เลือกบันทึกและตัวเลขแล้วคัดลอกเอง"
 
-#. Website footer: how to report one row.
+#. Website: tooltip of the footer report button, the quicker way in.
 #, fuzzy
 msgctxt "report.site.hint"
-msgid "Wrong price? Right-click or long-press its row."
-msgstr "ราคาผิดหรือ คลิกขวาหรือกดค้างที่แถวนั้น"
+msgid "Or right-click or long-press the item’s row."
+msgstr "หรือคลิกขวาหรือกดค้างที่แถวของไอเทม"
+
+#. Website footer button: open the report sheet.
+#, fuzzy
+msgctxt "report.site.open"
+msgid "Report a wrong price"
+msgstr "รายงานราคาผิด"
+
+#. Website: title of the report sheet opened from the footer.
+#, fuzzy
+msgctxt "report.site.blankTitle"
+msgid "Report a wrong price"
+msgstr "รายงานราคาผิด"
+
+#. Website: label of the field for the item name.
+#, fuzzy
+msgctxt "report.site.itemLabel"
+msgid "Item"
+msgstr "ไอเทม"
+
+#. Website: placeholder of the item name field.
+#, fuzzy
+msgctxt "report.site.itemPlaceholder"
+msgid "For example: Caustic Scope"
+msgstr "เช่น Caustic Scope"
 
 #. Section heading.
 #, fuzzy

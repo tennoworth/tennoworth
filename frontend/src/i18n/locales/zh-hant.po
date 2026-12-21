@@ -15621,8 +15621,8 @@ msgstr "複製回報"
 #. Website status after copying.
 #, fuzzy
 msgctxt "report.site.copied"
-msgid "Copied. Paste it on Discord or anywhere you like."
-msgstr "已複製。貼到 Discord 或任何地方。"
+msgid "Copied. Paste it on Discord or anywhere you like:"
+msgstr "已複製。貼到 Discord 或任何地方："
 
 #. Website status when copying failed.
 #, fuzzy
@@ -15630,11 +15630,35 @@ msgctxt "report.site.copyFailed"
 msgid "Couldn’t copy. Select the note and figures and copy them yourself."
 msgstr "無法複製。請選取備註和數字自行複製。"
 
-#. Website footer: how to report one row.
+#. Website: tooltip of the footer report button, the quicker way in.
 #, fuzzy
 msgctxt "report.site.hint"
-msgid "Wrong price? Right-click or long-press its row."
-msgstr "價格不對？右鍵點擊或長按該列。"
+msgid "Or right-click or long-press the item’s row."
+msgstr "或右鍵點擊、長按該物品所在列。"
+
+#. Website footer button: open the report sheet.
+#, fuzzy
+msgctxt "report.site.open"
+msgid "Report a wrong price"
+msgstr "回報價格錯誤"
+
+#. Website: title of the report sheet opened from the footer.
+#, fuzzy
+msgctxt "report.site.blankTitle"
+msgid "Report a wrong price"
+msgstr "回報價格錯誤"
+
+#. Website: label of the field for the item name.
+#, fuzzy
+msgctxt "report.site.itemLabel"
+msgid "Item"
+msgstr "物品"
+
+#. Website: placeholder of the item name field.
+#, fuzzy
+msgctxt "report.site.itemPlaceholder"
+msgid "For example: Caustic Scope"
+msgstr "例如：Caustic Scope"
 
 #. Section heading.
 #, fuzzy

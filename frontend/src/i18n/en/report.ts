@@ -84,7 +84,11 @@ export const REPORT = {
   'report.site.addHint': m('Open it and add a comment instead of posting a new report.', 'Website: under the list of open reports about the item.'),
   'report.site.public': m('Opens GitHub · Reports are public · You need a GitHub account; a new anonymous one is fine.', 'Website: fine print in the report sheet.'),
   'report.site.copy': m('Copy report', 'Website button: copy the report text, for Discord.'),
-  'report.site.copied': m('Copied. Paste it on Discord or anywhere you like.', 'Website status after copying.'),
+  'report.site.copied': m('Copied. Paste it on Discord or anywhere you like:', 'Website status after copying.'),
   'report.site.copyFailed': m('Couldn’t copy. Select the note and figures and copy them yourself.', 'Website status when copying failed.'),
-  'report.site.hint': m('Wrong price? Right-click or long-press its row.', 'Website footer: how to report one row.'),
+  'report.site.hint': m('Or right-click or long-press the item’s row.', 'Website: tooltip of the footer report button, the quicker way in.'),
+  'report.site.open': m('Report a wrong price', 'Website footer button: open the report sheet.'),
+  'report.site.blankTitle': m('Report a wrong price', 'Website: title of the report sheet opened from the footer.'),
+  'report.site.itemLabel': m('Item', 'Website: label of the field for the item name.'),
+  'report.site.itemPlaceholder': m('For example: Caustic Scope', 'Website: placeholder of the item name field.'),
 } satisfies Record<string, Source>;

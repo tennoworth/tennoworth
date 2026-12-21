@@ -15621,8 +15621,8 @@ msgstr "보고 복사"
 #. Website status after copying.
 #, fuzzy
 msgctxt "report.site.copied"
-msgid "Copied. Paste it on Discord or anywhere you like."
-msgstr "복사했습니다. Discord나 원하는 곳에 붙여 넣으세요."
+msgid "Copied. Paste it on Discord or anywhere you like:"
+msgstr "복사했습니다. Discord나 원하는 곳에 붙여 넣으세요:"
 
 #. Website status when copying failed.
 #, fuzzy
@@ -15630,11 +15630,35 @@ msgctxt "report.site.copyFailed"
 msgid "Couldn’t copy. Select the note and figures and copy them yourself."
 msgstr "복사하지 못했습니다. 메모와 숫자를 선택해 직접 복사하세요."
 
-#. Website footer: how to report one row.
+#. Website: tooltip of the footer report button, the quicker way in.
 #, fuzzy
 msgctxt "report.site.hint"
-msgid "Wrong price? Right-click or long-press its row."
-msgstr "가격이 이상한가요? 그 행을 오른쪽 클릭하거나 길게 누르세요."
+msgid "Or right-click or long-press the item’s row."
+msgstr "또는 아이템 행을 오른쪽 클릭하거나 길게 누르세요."
+
+#. Website footer button: open the report sheet.
+#, fuzzy
+msgctxt "report.site.open"
+msgid "Report a wrong price"
+msgstr "가격 오류 보고"
+
+#. Website: title of the report sheet opened from the footer.
+#, fuzzy
+msgctxt "report.site.blankTitle"
+msgid "Report a wrong price"
+msgstr "가격 오류 보고"
+
+#. Website: label of the field for the item name.
+#, fuzzy
+msgctxt "report.site.itemLabel"
+msgid "Item"
+msgstr "아이템"
+
+#. Website: placeholder of the item name field.
+#, fuzzy
+msgctxt "report.site.itemPlaceholder"
+msgid "For example: Caustic Scope"
+msgstr "예: Caustic Scope"
 
 #. Section heading.
 #, fuzzy

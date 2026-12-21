@@ -127,7 +127,7 @@ let marketFreshness = $derived(marketFreshnessBucket(market?.updated_at, display
   {/if}
 
   <Links />
-  <SiteFooter home stamp={market?.updated_at ?? null} {theme} {store} shortcuts />
+  <SiteFooter home stamp={market?.updated_at ?? null} {theme} {store} shortcuts onreport={() => reportSheet?.openBlank()} />
   <SiteReportSheet bind:this={reportSheet} context={reportContext} version={`build ${__APP_COMMIT__}`} />
 </main>
 

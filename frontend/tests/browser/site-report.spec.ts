@@ -14,7 +14,10 @@ for (const theme of ['light', 'dark'] as const) {
     const slug = (await row.getAttribute('data-report-item'))!;
     const name = (await row.getAttribute('data-report-name'))!;
     await openReports(page, slug);
-    await row.click({ button: 'right' });
+    // The item link keeps the browser's own menu (open in a new tab, copy).
+    await row.locator('a').first().click({ button: 'right' });
+    await expect(page.locator('dialog.site-report')).toBeHidden();
+    await row.locator('td').nth(1).click({ button: 'right' });
     const sheet = page.locator('dialog.site-report');
     await expect(sheet.getByRole('heading', { name: `Report · ${name}` })).toBeVisible();
     await expect(sheet.getByRole('button', { name: 'Wrong number', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -40,7 +43,7 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-test('a long press on a phone opens the same sheet, and the press does not follow the row link', async ({ page }) => {
+test('a long press on a phone opens the same sheet, and the next tap still works', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/');
   const row = page.locator('main tbody tr[data-report-item]').first();
@@ -51,5 +54,24 @@ test('a long press on a phone opens the same sheet, and the press does not follo
   await cell.dispatchEvent('pointerdown', at);
   await page.waitForTimeout(700);
   await cell.dispatchEvent('pointerup', at);
-  await expect(page.locator('dialog.site-report')).toBeVisible();
+  const sheet = page.locator('dialog.site-report');
+  await expect(sheet).toBeVisible();
+  // Android sends no click after a long press: the next tap must not be eaten.
+  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await expect(sheet).toBeHidden();
+});
+
+test('the footer opens the report for a typed item, for keyboard and screen-reader visitors', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('main tbody tr[data-report-item]').first()).toBeVisible();
+  const open = page.getByRole('button', { name: 'Report a wrong price' });
+  await open.focus();
+  await page.keyboard.press('Enter');
+  const sheet = page.locator('dialog.site-report');
+  await expect(sheet.getByRole('heading', { name: 'Report a wrong price' })).toBeVisible();
+  await sheet.getByRole('textbox', { name: 'Item' }).fill('Caustic Scope');
+  const link = new URL((await sheet.getByRole('link', { name: 'Post on GitHub…' }).getAttribute('href'))!);
+  expect(link.searchParams.get('item')).toBe('Caustic Scope');
+  await page.keyboard.press('Escape');
+  await expect(open).toBeFocused();
 });
