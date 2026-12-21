@@ -93,7 +93,7 @@ function rarityInitial(rarity: string): string {
         {#if relicResult.phase === 'done' && !relicResult.error && relicPlan.length > 0}
           <div data-shell class="vh-end">
             <div data-shell class="ui-totals" role="group" aria-label={t('relic.summary')}>
-              <div data-shell class="cell"><span data-shell class="k">{t('relic.title')}</span><span data-shell class="v" data-report-private>{relicPlan.length} · ×{ownedTotal}</span></div>
+              <div data-shell class="cell"><span data-shell class="k">{t('relic.title')}</span><span data-shell class="v">{relicPlan.length} · ×{ownedTotal}</span></div>
               <div data-shell class="cell"><span data-shell class="k">{t('relic.expected')}</span><span data-shell class="v" title={t('relic.expectedHelp')}>≈{plat(expectedTotal)}<span data-shell class="unit">p</span></span></div>
             </div>
           </div>
@@ -112,9 +112,9 @@ function rarityInitial(rarity: string): string {
           <div data-shell class="scroll" use:fitTable>
           <table data-shell class="tw relic-table">
             <thead data-shell><tr data-shell>
-              <th data-shell class="l relic-name">{t('relic.col.relic')}</th><th data-shell data-report-private>{t('relic.col.own')}</th><th data-shell class="l">{t('relic.col.decision')}</th>
+              <th data-shell class="l relic-name">{t('relic.col.relic')}</th><th data-shell>{t('relic.col.own')}</th><th data-shell class="l">{t('relic.col.decision')}</th>
               <th data-shell data-group>{t('relic.rung.intact')}</th><th data-shell data-drop="1">{t('relic.rung.exceptional')}</th><th data-shell data-drop="1">{t('relic.rung.flawless')}</th><th data-shell>{t('relic.rung.radiant')}</th>
-              <th data-shell data-group data-report-private>{t('relic.expected')}</th><th data-shell data-drop="3">{t('relic.col.orSell')}</th><th data-shell class="l why" data-drop="2">{t('relic.col.why')}</th>
+              <th data-shell data-group>{t('relic.expected')}</th><th data-shell data-drop="3">{t('relic.col.orSell')}</th><th data-shell class="l why" data-drop="2">{t('relic.col.why')}</th>
             </tr></thead>
             <tbody data-shell>
             {#each relicVisible as p (p.relic_slug)}

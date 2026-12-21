@@ -15291,8 +15291,8 @@ msgstr "Letztes rückgängig"
 #. Checkbox label under the picture.
 #, fuzzy
 msgctxt "report.blackout"
-msgid "Inventory is blacked out (Own, Stack value, totals). This picture will be public."
-msgstr "Das Inventar ist geschwärzt (Besitz, Gesamtwert, Summen). Dieses Bild wird öffentlich."
+msgid "Other players' names are blacked out. This picture will be public."
+msgstr "Namen anderer Spieler sind geschwärzt. Dieses Bild wird öffentlich."
 
 #. Shown in place of the picture when No picture is chosen.
 #, fuzzy
@@ -15330,11 +15330,11 @@ msgctxt "report.factsGroup.app"
 msgid "App"
 msgstr "App"
 
-#. Value shown for an inventory fact that is never posted.
+#. Value shown for another player's name, which is never posted.
 #, fuzzy
 msgctxt "report.hidden"
-msgid "hidden (inventory)"
-msgstr "verborgen (Inventar)"
+msgid "hidden (player name)"
+msgstr "ausgeblendet (Spielername)"
 
 #. Label of the note field.
 #, fuzzy
@@ -15543,8 +15543,8 @@ msgstr "Gespeichert unter"
 #. Text after saving the report.
 #, fuzzy
 msgctxt "report.savedHow"
-msgid "Post both on the TennoWorth Discord, or anywhere you like. Your inventory is already blacked out."
-msgstr "Poste beides im TennoWorth-Discord oder wo du willst. Dein Inventar ist bereits geschwärzt."
+msgid "Post both on the TennoWorth Discord, or anywhere you like. Other players' names are already blacked out."
+msgstr "Poste beides im TennoWorth-Discord oder wo du möchtest. Namen anderer Spieler sind bereits geschwärzt."
 
 #. Button: open the TennoWorth Discord.
 #, fuzzy

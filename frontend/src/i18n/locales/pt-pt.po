@@ -15291,8 +15291,8 @@ msgstr "Anular o último"
 #. Checkbox label under the picture.
 #, fuzzy
 msgctxt "report.blackout"
-msgid "Inventory is blacked out (Own, Stack value, totals). This picture will be public."
-msgstr "O inventário fica tapado (Possui, Valor total, totais). Esta imagem será pública."
+msgid "Other players' names are blacked out. This picture will be public."
+msgstr "Os nomes de outros jogadores ficam ocultos. Esta imagem será pública."
 
 #. Shown in place of the picture when No picture is chosen.
 #, fuzzy
@@ -15330,11 +15330,11 @@ msgctxt "report.factsGroup.app"
 msgid "App"
 msgstr "Aplicação"
 
-#. Value shown for an inventory fact that is never posted.
+#. Value shown for another player's name, which is never posted.
 #, fuzzy
 msgctxt "report.hidden"
-msgid "hidden (inventory)"
-msgstr "oculto (inventário)"
+msgid "hidden (player name)"
+msgstr "oculto (nome de jogador)"
 
 #. Label of the note field.
 #, fuzzy
@@ -15543,8 +15543,8 @@ msgstr "Guardado em"
 #. Text after saving the report.
 #, fuzzy
 msgctxt "report.savedHow"
-msgid "Post both on the TennoWorth Discord, or anywhere you like. Your inventory is already blacked out."
-msgstr "Publique ambos no Discord do TennoWorth, ou onde preferir. O seu inventário já está tapado."
+msgid "Post both on the TennoWorth Discord, or anywhere you like. Other players' names are already blacked out."
+msgstr "Publica os dois no Discord do TennoWorth ou onde quiseres. Os nomes de outros jogadores já estão ocultos."
 
 #. Button: open the TennoWorth Discord.
 #, fuzzy

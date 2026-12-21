@@ -45,7 +45,8 @@
 </script>
 
 <!-- Both live regions are always in the page, so the first message is read
-     out too. Errors interrupt; confirmations wait their turn. -->
+     out too. Errors interrupt; confirmations wait their turn. A toast can
+     name a trade partner, so a report blacks the stack out. -->
 <div class="toast-stack" onfocusin={track} onfocusout={leave} data-report-private>
   {#each [{ kind: 'error', role: 'alert', kinds: ['error'] }, { kind: 'status', role: 'status', kinds: ['success', 'info'] }] as group (group.kind)}
     <div class="toast-group" role={group.role}>

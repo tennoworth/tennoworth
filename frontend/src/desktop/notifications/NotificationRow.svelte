@@ -9,7 +9,8 @@
     onopen: () => void; onread: () => void;
   } = $props();
 
-  const PRIVATE = new Set(['trades', 'watches', 'digest', 'baro']);
+  // Trade and price-watch notifications name another player.
+  const PRIVATE = new Set(['trades', 'watches']);
   let date = $derived(notificationDate(entry.created_at, now));
   let content = $derived(entry.content);
   function stamp(raw: string, options: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' }) {

@@ -148,7 +148,7 @@
                 <th data-group>{t('review.col.item')}</th>
                 <th data-group>{t('review.col.qty')}</th>
                 {#if controller.hasSession}<th>{t('review.col.unitsPerTrade')}</th><th>{t('review.col.change')}</th>{/if}
-                <th data-report-private>{t('review.col.owned')}</th>
+                <th>{t('review.col.owned')}</th>
                 <th data-group data-key>{t('review.col.price')}</th>
                 <th>{t('review.col.avg')}</th>
                 <th title={t('review.col.liveTitle')}>{t('review.col.live')}</th>

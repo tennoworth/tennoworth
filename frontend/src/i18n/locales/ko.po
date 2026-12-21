@@ -15291,8 +15291,8 @@ msgstr "마지막 취소"
 #. Checkbox label under the picture.
 #, fuzzy
 msgctxt "report.blackout"
-msgid "Inventory is blacked out (Own, Stack value, totals). This picture will be public."
-msgstr "인벤토리는 가려집니다(보유, 총 가치, 합계). 이 이미지는 공개됩니다."
+msgid "Other players' names are blacked out. This picture will be public."
+msgstr "다른 플레이어 이름은 가려집니다. 이 이미지는 공개됩니다."
 
 #. Shown in place of the picture when No picture is chosen.
 #, fuzzy
@@ -15330,11 +15330,11 @@ msgctxt "report.factsGroup.app"
 msgid "App"
 msgstr "앱"
 
-#. Value shown for an inventory fact that is never posted.
+#. Value shown for another player's name, which is never posted.
 #, fuzzy
 msgctxt "report.hidden"
-msgid "hidden (inventory)"
-msgstr "숨김(인벤토리)"
+msgid "hidden (player name)"
+msgstr "숨김(플레이어 이름)"
 
 #. Label of the note field.
 #, fuzzy
@@ -15543,8 +15543,8 @@ msgstr "저장 위치"
 #. Text after saving the report.
 #, fuzzy
 msgctxt "report.savedHow"
-msgid "Post both on the TennoWorth Discord, or anywhere you like. Your inventory is already blacked out."
-msgstr "둘 다 TennoWorth Discord나 원하는 곳에 올리세요. 인벤토리는 이미 가려져 있습니다."
+msgid "Post both on the TennoWorth Discord, or anywhere you like. Other players' names are already blacked out."
+msgstr "둘 다 TennoWorth Discord 등 원하는 곳에 올리세요. 다른 플레이어 이름은 이미 가려져 있습니다."
 
 #. Button: open the TennoWorth Discord.
 #, fuzzy

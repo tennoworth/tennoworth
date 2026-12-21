@@ -10,7 +10,7 @@ export interface Rect { x: number; y: number; w: number; h: number }
 export interface Fact {
   key: string;
   value: string;
-  /** Inventory: shown blacked out and never sent. */
+  /** Another player's name: shown blacked out and never sent. */
   private?: boolean;
 }
 
@@ -173,7 +173,7 @@ export function pointableRoot(doc: Document, skip?: Element | null): Element {
   return modals.at(-1) ?? doc.body;
 }
 
-/** Rectangles of inventory on screen, blacked out in the picture by default.
+/** Rectangles of other players' names on screen, blacked out in the picture by default.
  *  A private column header hides its whole column. */
 export function privateRects(root: Element, viewport: { w: number; h: number }): Rect[] {
   const hidden = new Set<Element>(root.querySelectorAll('[data-report-private]'));

@@ -16,7 +16,7 @@ async function recordCalls(page: Page) {
 const calls = (page: Page) => page.evaluate(() => (window as any).reportCalls as { command: string; args: any }[]);
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`${theme} a marked row becomes a public issue with its figures and without the inventory`, async ({ page }, info) => {
+  test(`${theme} a marked row becomes a public issue with its figures, owned count included`, async ({ page }, info) => {
     await page.emulateMedia({ colorScheme: theme });
     await page.goto('/?preview-desktop&sample');
     await expect(page.locator('.shell')).toBeVisible();
@@ -38,11 +38,10 @@ for (const theme of ['light', 'dark'] as const) {
 
     const review = page.locator('dialog.report-review');
     await expect(review.getByRole('img', { name: 'The picture that will be posted' })).toBeVisible();
-    await expect(review.getByRole('checkbox', { name: /Inventory is blacked out/ })).toBeChecked();
+    await expect(review.getByRole('checkbox', { name: /Other players' names are blacked out/ })).toBeChecked();
     const facts = review.getByRole('group', { name: /What the app knew/ });
     await expect(facts).toContainText('Mark 1 · Row · Arcane Energize');
-    await expect(facts.getByRole('checkbox', { name: /^Own/ })).toBeDisabled();
-    await expect(facts).toContainText('hidden (inventory)');
+    await expect(facts.getByRole('checkbox', { name: /^Own/ })).toBeChecked();
     await expect(review.getByRole('button', { name: 'Post on GitHub…' })).toBeDisabled();
     for (const [width, height] of [[1360, 880], [1200, 480], [960, 700]]) {
       await page.setViewportSize({ width, height });
@@ -60,11 +59,11 @@ for (const theme of ['light', 'dark'] as const) {
     expect(opened.searchParams.get('item')).toBe('Arcane Energize (arcane_energize)');
     expect(opened.searchParams.get('expected')).toBe('it sells for 7p in chat');
     expect(opened.searchParams.get('shown')).toContain('Low ask');
-    expect(opened.searchParams.get('shown')).not.toMatch(/Own|Stack value/);
+    expect(opened.searchParams.get('shown')).toContain('Own');
     expect(sent.find((c) => c.command === 'copy_report_picture')?.args.pngBase64.length).toBeGreaterThan(100);
     const saved = sent.find((c) => c.command === 'save_report')!.args;
     expect(saved.text).toContain('Price looks wrong: Arcane Energize (arcane_energize)');
-    expect(saved.text).not.toMatch(/Own:|Stack value:/);
+    expect(saved.text).toContain('Own:');
     await review.getByRole('button', { name: 'Close' }).click();
     await expect(review).toBeHidden();
     await expect(point).toBeHidden();

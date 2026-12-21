@@ -47,7 +47,7 @@ import TraderCalendar from '../../features/calendar/TraderCalendar.svelte';
             <div data-shell class="baro-body">
               <p data-shell class="baro-detail">
                 {#if ducatStats}
-                <span data-report-private><Rich text={t('baro.youHold', { count: ducatStats.count, ducats: ducatStats.total.toLocaleString(formatLocale()) })} /></span>
+                <span><Rich text={t('baro.youHold', { count: ducatStats.count, ducats: ducatStats.total.toLocaleString(formatLocale()) })} /></span>
                 <Rich text={t(baroState?.phase === 'here' ? 'baro.spend' : 'baro.earmark')} />
                 {:else}
                   {t('baro.yieldUnavailable')}

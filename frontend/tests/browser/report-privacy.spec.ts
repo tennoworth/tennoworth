@@ -1,28 +1,26 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// SECURITY.md promises that a report leaves out other players' names and how
-// much the player owns or earned. This walks the sample's views and checks the
-// report's own region and fact reading against the sample's names and counts.
+// SECURITY.md promises that a report leaves out other players' names. This
+// walks the sample's views and checks the report's own region and fact reading
+// against the sample's names.
 
 const NAMES = ['Sample trading partner with a long name', 'Sample seller', 'Spliced listing owner'];
-const COUNTS = /\b\d+ owned\b|×\d+(?![.\d])|\byou hold\b/i;
 
 async function leaks(page: Page) {
-  return page.evaluate(async ({ names, counts }) => {
+  return page.evaluate(async (names) => {
     const path = '/src/features/report/report.ts';
     const report = (await import(/* @vite-ignore */ path)) as typeof import('../../src/features/report/report');
     const viewport = { w: innerWidth, h: innerHeight };
     const texts = report.collectRegions(document.body, viewport).flatMap((r) => [r.name, ...r.facts.filter((f) => !f.private).flatMap((f) => [f.key, f.value])]);
-    const counted = new RegExp(counts.source, counts.flags);
-    const textLeaks = texts.filter((text) => names.some((n) => text.includes(n)) || counted.test(text));
-    // Every element showing a name or a count sits under a blacked-out element.
+    const textLeaks = texts.filter((text) => names.some((n) => text.includes(n)));
+    // Every element showing a name sits under a blacked-out element.
     const shown = Array.from(document.querySelectorAll('body *')).filter((el) => {
       if (report.isPrivate(el) || el.closest('dialog.report-review, dialog.report-point, script, style')) return false;
       const own = Array.from(el.childNodes).filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent ?? '').join('');
-      return el.getClientRects().length > 0 && (names.some((n) => own.includes(n)) || counted.test(own));
+      return el.getClientRects().length > 0 && names.some((n) => own.includes(n));
     });
     return { textLeaks, pictureLeaks: shown.map((el) => `${el.tagName.toLowerCase()}.${el.className}: ${el.textContent?.trim().slice(0, 80)}`) };
-  }, { names: NAMES, counts: { source: COUNTS.source, flags: COUNTS.flags } });
+  }, NAMES);
 }
 
 async function scan(page: Page, label: string, found: Record<string, unknown>) {
@@ -35,7 +33,7 @@ async function scan(page: Page, label: string, found: Record<string, unknown>) {
   }
 }
 
-test('no sample name or owned count reaches a report, on any desktop view', async ({ page }) => {
+test("no other player's name reaches a report, on any desktop view", async ({ page }) => {
   test.slow();
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?preview-desktop&sample=long-history');

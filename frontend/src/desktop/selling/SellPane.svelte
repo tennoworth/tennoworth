@@ -318,7 +318,7 @@
        the orders panel has reported; the last cell is the since-scan state
        with the session-only "Changes only" toggle. -->
   <div class="vh-end">
-  <div class="ui-totals" role="group" aria-label={t('sell.summary')} data-report-private>
+  <div class="ui-totals" role="group" aria-label={t('sell.summary')}>
     <div class="cell">
       <span class="k">{t('sell.owned')}</span>
       <span class="v">{resolved.owned.size.toLocaleString(formatLocale())}</span>
@@ -466,9 +466,9 @@
     <span class="t">
       {pickReason(p)}
       {#if lo > 0 && lo === hi}
-        <span class="pick-trade-count" data-report-private title={t(bulkSlugs?.has(p.slug) ? 'sell.bulkTrade' : 'sell.oneCopyPerTrade')}>{t('sell.tradeCount', { count: lo })}{#if lo > 1}{' · '}{t('sell.perTrade', { price: Math.round(pickPrice(p) * pickCopies(p) / lo) })}{/if}</span>
+        <span class="pick-trade-count" title={t(bulkSlugs?.has(p.slug) ? 'sell.bulkTrade' : 'sell.oneCopyPerTrade')}>{t('sell.tradeCount', { count: lo })}{#if lo > 1}{' · '}{t('sell.perTrade', { price: Math.round(pickPrice(p) * pickCopies(p) / lo) })}{/if}</span>
       {:else if lo > 0}
-        <span class="pick-trade-count" data-report-private title={t('sell.tradeRangeTitle')}>{t('sell.tradeRange', { lo, hi })}</span>
+        <span class="pick-trade-count" title={t('sell.tradeRangeTitle')}>{t('sell.tradeRange', { lo, hi })}</span>
       {/if}
     </span>
     {#if p.volume_48h < LIQUID_VOL}

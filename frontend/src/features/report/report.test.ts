@@ -41,7 +41,7 @@ function sellTable() {
 afterEach(() => { document.body.innerHTML = ''; });
 
 describe('what the app knew about a row', () => {
-  it('pairs each column header with the row value, skipping buttons and never reading inventory', () => {
+  it('pairs each column header with the row value, skipping buttons and never reading private cells', () => {
     const { row } = sellTable();
     expect(rowFacts(row as HTMLTableRowElement)).toEqual([
       { key: 'Item', value: 'Arcane Energize · rank 0' },
@@ -101,7 +101,7 @@ describe('what the app knew about a row', () => {
     expect(rowFacts(document.querySelector('tbody tr') as HTMLTableRowElement)).toEqual([{ key: 'Item', value: 'A' }, { key: 'Qty', value: '', private: true }]);
   });
 
-  it('finds the inventory to black out', () => {
+  it('finds the private rectangles to black out', () => {
     sellTable();
     expect(privateRects(document.body, VIEWPORT)).toEqual([
       { x: 441, y: 100, w: 200, h: 30 },
@@ -234,7 +234,7 @@ describe('the GitHub issue', () => {
     expect(factsMarkdown([{ title: 'Row', facts: [{ key: 'Advice', value: 'Wait | dip\nnear low' }] }])).toContain('| Advice | Wait \\| dip near low |');
   });
 
-  it('writes the saved file without inventory, with the link to post it', () => {
+  it('writes the saved file without private facts, with the link to post it', () => {
     const text = reportText(fields(), 'https://example.test/issue');
     expect(text).toContain('Price looks wrong: Arcane Energize (arcane_energize)');
     expect(text).toContain('Low ask: 5p');

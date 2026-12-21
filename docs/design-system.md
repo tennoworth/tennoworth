@@ -1003,14 +1003,13 @@ is wrong instead of describing it, and posts it as a public GitHub issue.
   The footer's fine print says the issue and the picture are public; Save the
   report sits before the primary Post on GitHub…, both off until a type is
   chosen.
-- **Private by default.** Anything marked `data-report-private` is blacked
-  out in the picture (a solid `--fg` fill) and its facts read "hidden
-  (inventory)", unticked and disabled: Own, Δ, Raw value and Stack value
-  (`private` on the Sell column definitions), owned counts, earnings and
-  totals on every view (the whole Ledger; trade, price-watch, digest and
-  Baro notifications), and every other player's name (trade partners,
-  buyers, sellers, riven owners, the price-watch offer).
-  A view that shows any of these marks it the same way, and
+- **Names private by default.** Anything marked `data-report-private` is
+  blacked out in the picture (a solid `--fg` fill) and its facts read
+  "hidden (player name)", unticked and disabled: every other player's name
+  (trade partners, buyers, sellers, riven owners, the price-watch offer,
+  trade and price-watch notifications, toasts). Items, counts, prices,
+  earnings and trades stay visible: they identify no one and are what a
+  report is about. A view that shows a name marks it the same way, and
   `report-privacy.spec.ts` walks the sample views to check; a private column header hides its whole column, and
   private text inside a public cell is left out of the facts too. A row names
   its item with `data-report-item` (the slug) and `data-report-name`, which

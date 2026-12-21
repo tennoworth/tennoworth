@@ -317,7 +317,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     {:else if factsPhase === 'loading'}<p class="ui-notice" role="status">{t('shell.calculating')}</p>{/if}
     {#if listingBlockReason}<p class="ui-notice" data-tone="warn" role="status">{listingBlockReason} {#if onrecheck}<button class="btn" onclick={onrecheck}>{listingActionLabel ?? t('sell.checkListings')}</button>{/if}</p>{/if}
     <div class="ui-toolbar">
-      <h3 data-report-private>{t('session.summary', { listings: display.rows.length, total: display.total.toLocaleString(formatLocale()) })}</h3>
+      <h3>{t('session.summary', { listings: display.rows.length, total: display.total.toLocaleString(formatLocale()) })}</h3>
       <button class="btn ghost" onclick={refreshPrices} disabled={planning || !!planningError || !plan.rows.length || cap === 0} use:busy={liveBusy}>
         {t(liveBusy ? 'session.checkingPrices' : 'session.checkPrices')}
       </button>
@@ -335,18 +335,18 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     {#if priceNote}<p role="status">{priceNote}</p>{/if}
     {#if display.target != null}
       <p class="ui-notice" data-tone={display.shortfall === 0 ? 'good' : undefined}>
-        <span data-report-private>{display.shortfall === 0 ? t('session.covered') : t('session.short', { amount: display.shortfall?.toLocaleString(formatLocale()) ?? '' })}</span>
+        <span>{display.shortfall === 0 ? t('session.covered') : t('session.short', { amount: display.shortfall?.toLocaleString(formatLocale()) ?? '' })}</span>
       </p>
     {/if}
     {#if display.rows.length}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard focus is needed to scroll the wide table.) -->
       <div class="wrap tw"><div class="scroll" use:fitTable tabindex="0" role="region" aria-label={t('session.tableLabel')}>
         <table class="tw session-table">
-          <thead><tr><th class="l">{t('session.col.item')}</th><th data-group data-report-private title={t('session.col.qtyTitle')}>{t('session.col.qty')}</th><th title={t('session.col.perTradeTitle')}>{t('session.col.perTrade')}</th><th data-report-private title={t('session.col.tradesTitle')}>{t('session.col.trades')}</th><th data-group>{t('session.col.ask')}</th><th data-drop="1">{t('session.col.bid')}</th><th data-group data-key data-report-private>{t('session.col.potential')}</th><th class="l" data-group>{t('session.col.why')}</th></tr></thead>
+          <thead><tr><th class="l">{t('session.col.item')}</th><th data-group title={t('session.col.qtyTitle')}>{t('session.col.qty')}</th><th title={t('session.col.perTradeTitle')}>{t('session.col.perTrade')}</th><th title={t('session.col.tradesTitle')}>{t('session.col.trades')}</th><th data-group>{t('session.col.ask')}</th><th data-drop="1">{t('session.col.bid')}</th><th data-group data-key>{t('session.col.potential')}</th><th class="l" data-group>{t('session.col.why')}</th></tr></thead>
           <tbody>
             {#each display.rows as row (row.key)}
               <tr data-report-item={row.slug} data-report-name={row.name}>
-                <td class="l">{row.name}<small data-report-private>{t('session.rowCounts', { sellable: row.sellable, owned: row.owned })}</small>
+                <td class="l">{row.name}<small>{t('session.rowCounts', { sellable: row.sellable, owned: row.owned })}</small>
                   {#if row.listed}
                     <!-- The relist moves the live order's price too, which the player should see before sending. -->
                     {@const from = sessionData?.copies[row.slug]?.listed_platinum}

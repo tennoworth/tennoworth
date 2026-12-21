@@ -165,11 +165,11 @@ The product crosses the following trust boundaries:
   warframe.market; cached prices work offline.
 - **A report's picture leaves only when you paste or post it.** Send feedback
   takes a picture of TennoWorth's own window, never the desktop or the game,
-  only when you start a report. How many of each item you own, your
-  earnings, totals and trade history, and other players' names are blacked
-  out by default and left out of the report's text, and the review shows
-  the exact picture. Item names are not hidden: they are what a report is
-  about. The app uploads nothing: Post on GitHub opens a prefilled
+  only when you start a report. Other players' names (trade partners,
+  buyers, sellers, riven owners) are blacked out by default and left out of
+  the report's text, and the review shows the exact picture. Items, counts,
+  prices and trades are not hidden: they identify no one, and they are what
+  a report is about. The app uploads nothing: Post on GitHub opens a prefilled
   issue in your browser and puts the picture on the clipboard for you to
   paste, and both are also saved under Documents/TennoWorth/reports. A
   GitHub issue is public. To list reports already open about an item, the

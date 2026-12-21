@@ -248,7 +248,7 @@ import type { TradeReading } from '../../contracts/generated/web';
   const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${plat(Math.abs(n))}p`;
 </script>
 
-<section class="ui-stack ledger" data-testid="ledger" data-report-private>
+<section class="ui-stack ledger" data-testid="ledger">
   <!-- Totals sit in the header strip like every other view's; the sold and
        bought counts behind them are on the history rail. -->
   <header class="view-header">
@@ -256,7 +256,7 @@ import type { TradeReading } from '../../contracts/generated/web';
     <p class="lede">{tr('ledger.lede')}</p>
     <div class="vh-end">
       {#if !loadError && trades.length}
-        <div class="ui-totals" role="group" aria-label={tr('ledger.summary')} data-report-private>
+        <div class="ui-totals" role="group" aria-label={tr('ledger.summary')}>
           <div class="cell" title={tr('ledger.soldBought', { sold: all.sales, bought: all.purchases })}><span class="k">{tr('ledger.netAllTime')}</span><span class="v" class:good={all.net > 0}>{signed(all.net)}</span></div>
           <div class="cell" title={tr('ledger.soldBought', { sold: week.sales, bought: week.purchases })}><span class="k">{tr('ledger.last7')}</span><span class="v" class:good={week.net > 0}>{signed(week.net)}</span></div>
           <div class="cell" title={tr('ledger.inOutTitle')}><span class="k">{tr('ledger.inOut')}</span><span class="v">{plat(all.platIn)}p / {plat(all.platOut)}p</span></div>
