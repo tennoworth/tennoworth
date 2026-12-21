@@ -74,7 +74,7 @@
     </p>
   </header>
 
-  <div class="scroll" use:fitTable>
+  <div class="scroll" {@attach fitTable}>
     <table>
       <thead>
         <tr>

@@ -98,7 +98,7 @@
          them changes the strip's width when it appears. -->
     <span class="aside">
       {#if aside === 'go-online'}
-        <button type="button" class="btn primary xs go" title={t('presence.goOnlineHelp')} use:busy={presence.pending !== null} onclick={() => void presence.set('ingame').then(() => { if (document.activeElement === document.body) trigger?.focus(); })}>{t('presence.goOnline')}</button>
+        <button type="button" class="btn primary xs go" title={t('presence.goOnlineHelp')} {@attach busy(() => presence.pending !== null)} onclick={() => void presence.set('ingame').then(() => { if (document.activeElement === document.body) trigger?.focus(); })}>{t('presence.goOnline')}</button>
       {:else if aside === 'auto'}
         <span class="tag auto" title={t('presence.autoHelp')}>{t('presence.auto')}</span>
       {:else if aside === 'retrying'}
@@ -107,7 +107,7 @@
       <span class="sizer btn primary xs go" aria-hidden="true">{t('presence.goOnline')}</span>
     </span>
     {#if open}
-      <div id="presence-menu" class="pop" data-tauri-drag-region="false" role="dialog" aria-label={t('presence.menu')} bind:this={pop} style:translate="{shift}px 0" style:max-height={room == null ? undefined : `${room}px`} use:closeOnFocusOut={{ trigger: () => trigger, close: () => (open = false) }}>
+      <div id="presence-menu" class="pop" data-tauri-drag-region="false" role="dialog" aria-label={t('presence.menu')} bind:this={pop} style:translate="{shift}px 0" style:max-height={room == null ? undefined : `${room}px`} {@attach closeOnFocusOut({ trigger: () => trigger, close: () => (open = false) })}>
         <p class="head">{t('presence.buyersSee')}</p>
         <!-- First, because it is why the choices below are off. -->
         {#if problem}<p class="note bad">{problem}</p>{/if}
@@ -115,23 +115,23 @@
           <legend class="visually-hidden">{t('presence.status')}</legend>
           {#each PRESENCE_CHOICES as choice (choice)}
             <label class="opt">
-              <input type="radio" name="presence-choice" value={choice} checked={status.status === choice} use:busy={presence.pending !== null} onkeydown={radioKey} onchange={() => void pick(choice)}>
+              <input type="radio" name="presence-choice" value={choice} checked={status.status === choice} {@attach busy(() => presence.pending !== null)} onkeydown={radioKey} onchange={() => void pick(choice)}>
               <span class="txt"><b><PresenceMark kind={choice} />{presenceLabel(choice)}</b><small>{presenceHint(choice)}</small></span>
             </label>
           {/each}
         </fieldset>
         <div class="keep">
           <span class="k" id="presence-keep-label">{t('presence.keepFor')}</span>
-          <div class="ui-segmented xs" role="group" aria-labelledby="presence-keep-label" use:roving>
+          <div class="ui-segmented xs" role="group" aria-labelledby="presence-keep-label" {@attach roving()}>
             {#each keepChoices as minutes (minutes)}
-              <button type="button" aria-pressed={!status.following && status.settings.keepForMinutes === minutes} disabled={status.following} use:busy={presence.savingSettings} onclick={() => void presence.saveSettings({ ...status.settings, keepForMinutes: minutes })}>{keepForLabel(minutes)}</button>
+              <button type="button" aria-pressed={!status.following && status.settings.keepForMinutes === minutes} disabled={status.following} {@attach busy(() => presence.savingSettings)} onclick={() => void presence.saveSettings({ ...status.settings, keepForMinutes: minutes })}>{keepForLabel(minutes)}</button>
             {/each}
           </div>
           {#if status.following}<small>{t('presence.followKeeps')}</small>{/if}
         </div>
         <hr>
         <label class="opt">
-          <input type="checkbox" checked={status.settings.followGame} use:busy={presence.savingSettings} onchange={(e) => void presence.saveSettings({ ...status.settings, followGame: e.currentTarget.checked })}>
+          <input type="checkbox" checked={status.settings.followGame} {@attach busy(() => presence.savingSettings)} onchange={(e) => void presence.saveSettings({ ...status.settings, followGame: e.currentTarget.checked })}>
           <span class="txt"><b>{t('presence.follow')}</b><small>{t('presence.followShort', { closed: presenceLabel(status.settings.whenClosed) })}</small></span>
         </label>
         {#if !problem}<p class="now">{presenceLine(status)}</p>{/if}

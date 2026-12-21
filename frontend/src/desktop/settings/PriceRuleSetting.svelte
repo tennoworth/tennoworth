@@ -54,11 +54,11 @@
     <Select id="price-rule-basis" labelledby="price-rule-label" value={pricing.rule.basis} {options} disabled={saving} onchange={(basis) => void save({ ...pricing.rule, basis })} />
     <label class="offset">
       <span>{t('settings.priceOffset')}</span>
-      <input id="price-rule-offset" class="ui-input" type="number" step="1" min={MIN_PRICE_OFFSET} max={MAX_PRICE_OFFSET} value={pricing.rule.offset} use:busy={saving} onchange={(event) => changeOffset(event.currentTarget)} />
+      <input id="price-rule-offset" class="ui-input" type="number" step="1" min={MIN_PRICE_OFFSET} max={MAX_PRICE_OFFSET} value={pricing.rule.offset} {@attach busy(() => saving)} onchange={(event) => changeOffset(event.currentTarget)} />
       <span class="unit">p</span>
     </label>
     {#if !isDefaultRule(pricing.rule)}
-      <button type="button" class="btn xs ghost" use:busy={saving} onclick={() => { offsetError = ''; void save(DEFAULT_PRICE_RULE); }}>{t('settings.priceRuleReset')}</button>
+      <button type="button" class="btn xs ghost" {@attach busy(() => saving)} onclick={() => { offsetError = ''; void save(DEFAULT_PRICE_RULE); }}>{t('settings.priceRuleReset')}</button>
     {/if}
   </div>
 </div>

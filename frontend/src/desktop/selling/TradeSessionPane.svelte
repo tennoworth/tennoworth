@@ -275,7 +275,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     <div class="ui-toolbar planning-controls">
       <div class="ui-field">
         <span>{t('session.goal')}</span>
-        <div class="ui-segmented modes" role="group" aria-label={t('session.intent')} use:roving>
+        <div class="ui-segmented modes" role="group" aria-label={t('session.intent')} {@attach roving()}>
           {#each SESSION_MODES as choice}
             <button aria-pressed={mode === choice.id} title={t(MODE_TEXT[choice.id][1])}
               disabled={cap === 0 && !!retained} onclick={() => mode = choice.id}>{t(MODE_TEXT[choice.id][0])}</button>
@@ -328,7 +328,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     {#if listingBlockReason}<p class="ui-notice" data-tone="warn" role="status">{listingBlockReason} {#if onrecheck}<button class="btn" onclick={onrecheck}>{listingActionLabel ?? t('sell.checkListings')}</button>{/if}</p>{/if}
     <div class="ui-toolbar">
       <h3>{t('session.summary', { listings: display.rows.length, total: display.total.toLocaleString(formatLocale()) })}</h3>
-      <button class="btn ghost" onclick={refreshPrices} disabled={planning || !!planningError || !plan.rows.length || cap === 0} use:busy={liveBusy}>
+      <button class="btn ghost" onclick={refreshPrices} disabled={planning || !!planningError || !plan.rows.length || cap === 0} {@attach busy(() => liveBusy)}>
         {t(liveBusy ? 'session.checkingPrices' : 'session.checkPrices')}
       </button>
       <button class="btn primary" disabled={!!listingBlockReason || batchSaved || loading || planning || !!planningError || !!error || !budgetFits(budget, cap) || !plan.rows.length || liveBusy}
@@ -350,7 +350,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     {/if}
     {#if display.rows.length}
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard focus is needed to scroll the wide table.) -->
-      <div class="wrap tw"><div class="scroll" use:fitTable tabindex="0" role="region" aria-label={t('session.tableLabel')}>
+      <div class="wrap tw"><div class="scroll" {@attach fitTable} tabindex="0" role="region" aria-label={t('session.tableLabel')}>
         <table class="tw session-table">
           <thead><tr><th class="l">{t('session.col.item')}</th><th data-group title={t('session.col.qtyTitle')}>{t('session.col.qty')}</th><th title={t('session.col.perTradeTitle')}>{t('session.col.perTrade')}</th><th title={t('session.col.tradesTitle')}>{t('session.col.trades')}</th><th data-group>{t('session.col.ask')}</th><th data-drop="1">{t('session.col.bid')}</th><th data-group data-key>{t('session.col.potential')}</th><th class="l" data-group>{t('session.col.why')}</th></tr></thead>
           <tbody>

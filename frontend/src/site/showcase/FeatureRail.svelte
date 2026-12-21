@@ -230,7 +230,7 @@
           {:else}
           <p class="desc">{t.blurb}</p>
 
-          <div class="mini scroll" use:fitTable>
+          <div class="mini scroll" {@attach fitTable}>
             {#if t.id === 'sell'}
               <table class="tw">
                 <thead><tr>

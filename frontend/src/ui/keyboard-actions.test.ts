@@ -1,4 +1,6 @@
+import { flushSync } from 'svelte';
 import { afterEach, expect, it, vi } from 'vitest';
+import { attachTo, reactiveBox } from '../dev/testing/controller-test-root.svelte';
 import { busy, closeOnFocusOut, focusLater, roving } from './keyboard-actions';
 
 afterEach(() => { document.body.innerHTML = ''; });
@@ -12,7 +14,8 @@ it('busy keeps a control focusable but ignores clicks, Enter and Space until it 
   const button = document.querySelector('button')!;
   const clicked = vi.fn();
   button.addEventListener('click', clicked);
-  const action = busy(button, true);
+  const saving = reactiveBox(true);
+  attachTo(button, busy(() => saving.value));
   button.focus();
 
   button.click();
@@ -24,7 +27,8 @@ it('busy keeps a control focusable but ignores clicks, Enter and Space until it 
   expect(button.getAttribute('aria-disabled')).toBe('true');
   expect(document.activeElement).toBe(button);
 
-  action.update(false);
+  saving.value = false;
+  flushSync();
   button.click();
   expect(clicked).toHaveBeenCalledOnce();
   expect(button.hasAttribute('aria-disabled')).toBe(false);
@@ -33,11 +37,32 @@ it('busy keeps a control focusable but ignores clicks, Enter and Space until it 
 it('busy makes a text field read-only rather than disabled', () => {
   document.body.innerHTML = '<input type="number">';
   const input = document.querySelector('input')!;
-  const action = busy(input, true);
+  const saving = reactiveBox(true);
+  attachTo(input, busy(() => saving.value));
   expect(input.readOnly).toBe(true);
   expect(input.disabled).toBe(false);
-  action.update(false);
+  saving.value = false;
+  flushSync();
   expect(input.readOnly).toBe(false);
+});
+
+it('busy follows its control through several saves without being installed again', () => {
+  document.body.innerHTML = '<button>Save</button>';
+  const button = document.querySelector('button')!;
+  const added = vi.spyOn(button, 'addEventListener');
+  const removed = vi.spyOn(button, 'removeEventListener');
+  const saving = reactiveBox(false);
+  const detach = attachTo(button, busy(() => saving.value));
+  const installed = added.mock.calls.length;
+  for (const on of [true, false, true]) {
+    saving.value = on;
+    flushSync();
+    expect(button.getAttribute('aria-disabled')).toBe(on ? 'true' : null);
+  }
+  expect(added).toHaveBeenCalledTimes(installed);
+  expect(removed).not.toHaveBeenCalled();
+  detach();
+  expect(removed).toHaveBeenCalledTimes(installed);
 });
 
 it('roving gives a row one Tab stop and moves focus with arrows without pressing', () => {
@@ -47,7 +72,7 @@ it('roving gives a row one Tab stop and moves focus with arrows without pressing
   shown(a, b, c);
   const pressed = vi.fn();
   for (const button of [a, b, c]) button.addEventListener('click', pressed);
-  roving(group);
+  attachTo(group, roving());
   expect([a.tabIndex, b.tabIndex, c.tabIndex]).toEqual([-1, 0, -1]);
 
   b.focus();
@@ -66,7 +91,7 @@ it('closeOnFocusOut closes when focus leaves the popover and its trigger only', 
   const trigger = document.getElementById('t')!;
   const pop = document.getElementById('pop')!;
   const close = vi.fn();
-  closeOnFocusOut(pop, { trigger: () => trigger, close });
+  attachTo(pop, closeOnFocusOut({ trigger: () => trigger, close }));
   const inside = pop.querySelector('button')!;
   inside.focus();
   trigger.focus();

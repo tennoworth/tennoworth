@@ -225,7 +225,7 @@
     <span class="exp" aria-live="polite">{progress}</span>
   </div>
   <div class="checklist-body">
-    <div class="ui-segmented cadence" role="group" aria-label={t('routine.period')} use:roving>
+    <div class="ui-segmented cadence" role="group" aria-label={t('routine.period')} {@attach roving()}>
       {#each CADENCES as id (id)}
         <button type="button" aria-pressed={routine.cadence === id} onclick={() => selectCadence(id)}>{t(`routine.cadence.${id}`)}</button>
       {/each}
@@ -289,7 +289,7 @@
         <div class="ui-field">
           <span id="routine-from-game">{t('routine.fromGame')}</span>
           {#if routine.availableBuiltins.length}
-            <div class="builtins" role="group" aria-labelledby="routine-from-game" use:roving>
+            <div class="builtins" role="group" aria-labelledby="routine-from-game" {@attach roving()}>
               {#each routine.availableBuiltins as task, index (task.id)}
                 <button class="btn ghost xs add" type="button" data-add-builtin={task.id} title={task.detail} aria-label={t('routine.addBuiltin', { task: task.title })} disabled={routine.taskLimitReached || routine.saving} onclick={() => void addBuiltin(task.id, index)}>+ {task.title}</button>
               {/each}

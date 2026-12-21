@@ -5,6 +5,7 @@
   import DemandCell from './DemandCell.svelte';
   import ColumnGuide from './ColumnGuide.svelte';
   import { untrack, type Snippet } from 'svelte';
+  import { fromAction } from 'svelte/attachments';
   import Sparkline from '../../ui/Sparkline.svelte';
   import { hasSparkline } from '../../ui/sparkline';
   import { plat, wfmItemUrl, ownedBreakdown, leveledNoteTitle, keptNoteTitle, inUseNoteTitle, tierText, loadoutNames, listNames } from '../../ui/format';
@@ -719,13 +720,13 @@
 {/snippet}
 
 {#snippet nameFilter()}
-  <span class="shimmer-field" use:shimmer={{ mode: filterFocused ? 'live' : 'idle', pulse: filterPulse }}>
+  <span class="shimmer-field" {@attach shimmer(() => ({ mode: filterFocused ? 'live' : 'idle', pulse: filterPulse }))}>
     <input
       id="inventory-name-filter"
       type="text"
       class="name-filter"
       placeholder={keyboard.enabled ? t('table.filterByNameKey', { key: keyboard.search }) : t('table.filterByName')}
-      use:searchShortcut={() => filterPulse += 1}
+      {@attach searchShortcut(() => filterPulse += 1)}
       aria-label={t('table.filterByNameLabel')}
       bind:value={filterDraft}
 
@@ -773,7 +774,7 @@
     </div>
     {#if picksOpen}
       {#if picks.length > 0}
-        <div class="scroll" use:fitTable use:tableNavigation={t('table.topPicksTable')}>
+        <div class="scroll" {@attach fitTable} {@attach tableNavigation(() => t('table.topPicksTable'))}>
         <table class="picks-table">
           <colgroup><col style="width:28%" /><col style="width:6.25rem" /><col style="width:5.75rem" /><col style="width:4.5rem" /><col style="width:5.5rem" /><col /></colgroup>
           <thead><tr><th class="left">{t('table.col.name')}</th><th class="left"><span class="sr-only">{t('table.actions')}</span></th><th class="right">{t('table.col.low_sell')}</th><th class="left" data-drop="1">{t('table.col.medians_7d')}</th><th class="right" data-drop="2">{t('table.col.volume_48h')}</th><th class="left">{t('table.whyListNow')}</th></tr></thead>
@@ -804,7 +805,7 @@
   </section>
 {/if}
 
-<div class="wrap results" use:holdPlace={'.scope-row, .narrow-row'}>
+<div class="wrap results" {@attach holdPlace('.scope-row, .narrow-row')}>
   {#if scope}
     <div class="bar raised scope-row">
       {@render scope()}
@@ -859,7 +860,7 @@
       </div>
     {/if}
     {#if display}
-      <div class="ui-segmented density-seg" role="group" aria-label={t('table.itemLists')} use:roving>
+      <div class="ui-segmented density-seg" role="group" aria-label={t('table.itemLists')} {@attach roving()}>
         <button type="button" aria-pressed={display.value === 'visual'} onclick={() => display.set('visual')} title={t('table.visualTitle')}>{t('table.visual')}</button>
         <button type="button" aria-pressed={display.value === 'compact'} onclick={() => display.set('compact')}>{t('table.compact')}</button>
       </div>
@@ -870,7 +871,7 @@
   {#if results.length === 0 && empty}
     <div class="empty-slot">{@render empty()}</div>
   {:else}
-  <div class="scroll" use:tableNavigation={t('table.inventoryTable')} use:watchPaneWidth={(width) => (paneWidth = width)} use:columnCursor data-fit={fitAt} data-fit-note={fittedNote}>
+  <div class="scroll" {@attach tableNavigation(() => t('table.inventoryTable'))} {@attach watchPaneWidth((width) => (paneWidth = width))} {@attach columnCursor} data-fit={fitAt} data-fit-note={fittedNote}>
   <table class="fit-planned" style="min-width:{floorRem}rem">
     {@render colgroup()}
     <thead>
@@ -940,7 +941,7 @@
           disabled={currentPage >= maxPage}
         >{t('table.next')}</button>
         <span class="pager-spacer"></span>
-        <div class="ui-segmented pagesize-seg" role="group" aria-label={t('table.rowsPerPage')} use:roving>
+        <div class="ui-segmented pagesize-seg" role="group" aria-label={t('table.rowsPerPage')} {@attach roving()}>
           {#each [20, 40, 60, 80, 100] as n}
             <button
               type="button"
@@ -955,7 +956,7 @@
 </div>
 {#if openBadges}
   {#key openBadges}
-    <span class="badge-overflow-popover" id={badgePopoverId} role="group" aria-label={openBadges.label} use:besideTrigger>
+    <span class="badge-overflow-popover" id={badgePopoverId} role="group" aria-label={openBadges.label} {@attach fromAction(besideTrigger)}>
       {#each openBadges.badges as b}
         <span class="tag {b.cls}" title={b.title}>{b.label}</span>
       {/each}

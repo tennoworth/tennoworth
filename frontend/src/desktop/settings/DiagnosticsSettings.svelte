@@ -84,7 +84,7 @@
       <label for="problem-history">{t('problems.keep')}</label>
       <p>{t('problems.keepHelp')}</p>
     </div>
-    <label class="ui-setting-check"><input id="problem-history" type="checkbox" checked={history?.enabled ?? false} disabled={!history?.available} use:pending={working} onchange={(event) => change(event.currentTarget)}><span>{t('privacy.enabled')}</span></label>
+    <label class="ui-setting-check"><input id="problem-history" type="checkbox" checked={history?.enabled ?? false} disabled={!history?.available} {@attach pending(() => working)} onchange={(event) => change(event.currentTarget)}><span>{t('privacy.enabled')}</span></label>
   </div>
   {#if history?.available}
     <div class="ui-setting-row">
@@ -92,7 +92,7 @@
         <strong>{t('problems.recorded')}</strong>
         <p role="status">{t('problems.count', { count: total })}</p>
       </div>
-      <div class="ui-setting-control"><button type="button" class="btn ghost clear-problems" disabled={!entries.length} use:pending={working} onclick={() => ask('clear')}>{t('problems.clear')}</button></div>
+      <div class="ui-setting-control"><button type="button" class="btn ghost clear-problems" disabled={!entries.length} {@attach pending(() => working)} onclick={() => ask('clear')}>{t('problems.clear')}</button></div>
     </div>
   {/if}
   {#if asking}
@@ -100,15 +100,15 @@
     <div class="ui-notice ui-toolbar history-confirm" role="group" aria-labelledby="problems-question"
       onkeydown={(event) => { if (event.key === 'Escape' && !working) { event.preventDefault(); event.stopPropagation(); closeQuestion(); } }}>
       <span id="problems-question">{t(asking === 'off' ? 'problems.askOff' : 'problems.askClear')}</span>
-      <button type="button" class="btn bad" use:pending={working} onclick={confirmed}>{t(asking === 'off' ? 'problems.confirmOff' : 'problems.confirmClear')}</button>
-      <button type="button" class="btn keep" use:pending={working} onclick={closeQuestion}>{t('problems.cancel')}</button>
+      <button type="button" class="btn bad" {@attach pending(() => working)} onclick={confirmed}>{t(asking === 'off' ? 'problems.confirmOff' : 'problems.confirmClear')}</button>
+      <button type="button" class="btn keep" {@attach pending(() => working)} onclick={closeQuestion}>{t('problems.cancel')}</button>
     </div>
   {/if}
   {#if failed}
     {const action = $derived(failed)}
     <div class="ui-notice ui-toolbar failure" data-tone="bad" role="alert">
       <span>{t(`problems.failed.${action}`)}</span>
-      <button type="button" class="btn xs" use:pending={working} onclick={() => retry(action)}>{t('problems.retry')}</button>
+      <button type="button" class="btn xs" {@attach pending(() => working)} onclick={() => retry(action)}>{t('problems.retry')}</button>
     </div>
   {/if}
   {#if history?.available && !history.saved}<p class="note bad">{t('problems.notSaved')}</p>{/if}

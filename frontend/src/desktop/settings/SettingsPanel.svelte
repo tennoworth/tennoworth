@@ -355,7 +355,7 @@
         <div class="ui-setting-row">
           <div class="ui-setting-copy"><label for="auto-scan-enabled">{t('settings.scanAuto')}</label><p>{t('settings.scanAutoHelp')}</p></div>
           <div class="ui-setting-control">
-            <label class="ui-setting-check"><input id="auto-scan-enabled" type="checkbox" checked={autoScan.settings.enabled} use:pending={savingAutoScan} onchange={(event) => { const input = event.currentTarget; void saveAutoScan({ ...autoScan!.settings!, enabled: input.checked }, (stored) => (input.checked = stored.enabled)); }}><span>{t('settings.enabled')}</span></label>
+            <label class="ui-setting-check"><input id="auto-scan-enabled" type="checkbox" checked={autoScan.settings.enabled} {@attach pending(() => savingAutoScan)} onchange={(event) => { const input = event.currentTarget; void saveAutoScan({ ...autoScan!.settings!, enabled: input.checked }, (stored) => (input.checked = stored.enabled)); }}><span>{t('settings.enabled')}</span></label>
             {#if autoScan.settings.enabled}
               <Select id="auto-scan-cadence" label={t('settings.scanEvery')} value={autoScan.settings.cadenceMinutes} options={cadenceOptions} disabled={savingAutoScan} onchange={(minutes) => void saveAutoScan({ ...autoScan!.settings!, cadenceMinutes: minutes }, () => {})} />
             {/if}
@@ -363,7 +363,7 @@
         </div>
         <div class="ui-setting-row">
           <div class="ui-setting-copy"><label for="auto-scan-adopt">{t('settings.adopt')}</label><p>{t('settings.adoptHelp')}</p></div>
-          <label class="ui-setting-check"><input id="auto-scan-adopt" type="checkbox" checked={autoScan.settings.adoptAutomatically} use:pending={savingAutoScan} onchange={(event) => { const input = event.currentTarget; void saveAutoScan({ ...autoScan!.settings!, adoptAutomatically: input.checked }, (stored) => (input.checked = stored.adoptAutomatically)); }}><span>{t('settings.automatic')}</span></label>
+          <label class="ui-setting-check"><input id="auto-scan-adopt" type="checkbox" checked={autoScan.settings.adoptAutomatically} {@attach pending(() => savingAutoScan)} onchange={(event) => { const input = event.currentTarget; void saveAutoScan({ ...autoScan!.settings!, adoptAutomatically: input.checked }, (stored) => (input.checked = stored.adoptAutomatically)); }}><span>{t('settings.automatic')}</span></label>
         </div>
       {:else}<p class="exp inset">{t('settings.loadingScan')}</p>{/if}
       {#if autoScan.settingsError}<p class="error inset" role="alert">{autoScan.settingsError}</p>{/if}
@@ -377,13 +377,13 @@
   {/if}
   <SettingsSection id="overlay" title={t('settings.overlayTitle')} {sections}>
     {#snippet actions()}
-      {#if overlay}<button class="btn xs" onclick={previewOverlay} disabled={!overlay.enabled} use:pending={savingOverlay}>{t('settings.previewOverlay')}</button><button class="btn xs" onclick={testOverlay} disabled={!overlay.enabled} use:pending={savingOverlay}>{t('settings.scanRewards')}</button>{/if}
+      {#if overlay}<button class="btn xs" onclick={previewOverlay} disabled={!overlay.enabled} {@attach pending(() => savingOverlay)}>{t('settings.previewOverlay')}</button><button class="btn xs" onclick={testOverlay} disabled={!overlay.enabled} {@attach pending(() => savingOverlay)}>{t('settings.scanRewards')}</button>{/if}
     {/snippet}
     {#if overlay}
       <div class="ui-setting-row">
         <div class="ui-setting-copy"><label for="overlay-enabled">{t('settings.recognition')}</label><p>{t('settings.recognitionHelp')}</p>{#if overlay.enabled && overlayStatus?.lastRun}<p>{lastRunText()}</p>{/if}</div>
         <div class="ui-setting-control">
-          <label class="ui-setting-check"><input id="overlay-enabled" type="checkbox" checked={overlay.enabled} use:pending={savingOverlay} onchange={(event) => saveOverlay({ ...overlay!, enabled: event.currentTarget.checked })}><span>{t('settings.enabled')}</span></label>
+          <label class="ui-setting-check"><input id="overlay-enabled" type="checkbox" checked={overlay.enabled} {@attach pending(() => savingOverlay)} onchange={(event) => saveOverlay({ ...overlay!, enabled: event.currentTarget.checked })}><span>{t('settings.enabled')}</span></label>
           {#if overlayStatus}<span class={['status', { good: ['watching', 'showing'].includes(overlayStatus.state) }]}>{overlayStateText(overlayStatus)}</span>{/if}
         </div>
       </div>
@@ -392,9 +392,9 @@
           <h4>{t('settings.detection')}</h4>
           <div class="ui-setting-row">
             <div class="ui-setting-copy"><label for="overlay-auto">{t('settings.autoDetect')}</label><p>{t('settings.autoDetectHelp')}</p></div>
-            <label class="ui-setting-check"><input id="overlay-auto" type="checkbox" checked={overlay.autoDetect} disabled={!overlay.enabled} use:pending={savingOverlay} onchange={(event) => saveOverlay({ ...overlay!, autoDetect: event.currentTarget.checked })}><span>{t('settings.enabled')}</span></label>
+            <label class="ui-setting-check"><input id="overlay-auto" type="checkbox" checked={overlay.autoDetect} disabled={!overlay.enabled} {@attach pending(() => savingOverlay)} onchange={(event) => saveOverlay({ ...overlay!, autoDetect: event.currentTarget.checked })}><span>{t('settings.enabled')}</span></label>
           </div>
-          <div class="ui-setting-row"><div class="ui-setting-copy"><label for="overlay-shortcut">{t('settings.retryShortcut')}</label><p>{t('settings.retryShortcutHelp')}</p></div><div class="ui-setting-control"><input id="overlay-shortcut" class="ui-input shortcut" value={overlay.shortcut} disabled={!overlay.enabled} use:pending={savingOverlay} onblur={(event) => saveOverlay({ ...overlay!, shortcut: event.currentTarget.value })}></div></div>
+          <div class="ui-setting-row"><div class="ui-setting-copy"><label for="overlay-shortcut">{t('settings.retryShortcut')}</label><p>{t('settings.retryShortcutHelp')}</p></div><div class="ui-setting-control"><input id="overlay-shortcut" class="ui-input shortcut" value={overlay.shortcut} disabled={!overlay.enabled} {@attach pending(() => savingOverlay)} onblur={(event) => saveOverlay({ ...overlay!, shortcut: event.currentTarget.value })}></div></div>
           <div class="ui-setting-row">
             <div class="ui-setting-copy">
               <label id="overlay-language-label" for="overlay-language">{t('settings.rewardLanguage')}</label>
@@ -406,14 +406,14 @@
         </div>
         <div class="ui-section-group">
           <h4>{t('settings.rewardCards')}</h4>
-          <div class="ui-setting-row"><div class="ui-setting-copy"><label for="overlay-scale">{t('settings.cardScale')}</label></div><div class="ui-setting-control"><input id="overlay-scale" type="range" min={OVERLAY_CARD_SCALE_MIN} max={OVERLAY_CARD_SCALE_MAX} step="0.05" value={overlay.scale} disabled={!overlay.enabled} use:pending={savingOverlay} onchange={(event) => saveOverlay({ ...overlay!, scale: Number(event.currentTarget.value) })}><output class="mono" for="overlay-scale">{Math.round(overlay.scale * 100)}%</output></div></div>
-          <div class="ui-setting-row"><div class="ui-setting-copy"><label for="overlay-prices">{t('settings.liveAsks')}</label><p>{t('settings.liveAsksHelp')}</p></div><label class="ui-setting-check"><input id="overlay-prices" type="checkbox" checked={overlay.livePrices} disabled={!overlay.enabled} use:pending={savingOverlay} onchange={(event) => saveOverlay({ ...overlay!, livePrices: event.currentTarget.checked })}><span>{t('settings.enabled')}</span></label></div>
-          <div class="ui-setting-row"><div class="ui-setting-copy"><label for="overlay-owned">{t('settings.ownedCount')}</label><p>{t('settings.ownedCountHelp')}</p></div><label class="ui-setting-check"><input id="overlay-owned" type="checkbox" checked={overlay.showOwned} disabled={!overlay.enabled} use:pending={savingOverlay} onchange={(event) => saveOverlay({ ...overlay!, showOwned: event.currentTarget.checked })}><span>{t('settings.shown')}</span></label></div>
+          <div class="ui-setting-row"><div class="ui-setting-copy"><label for="overlay-scale">{t('settings.cardScale')}</label></div><div class="ui-setting-control"><input id="overlay-scale" type="range" min={OVERLAY_CARD_SCALE_MIN} max={OVERLAY_CARD_SCALE_MAX} step="0.05" value={overlay.scale} disabled={!overlay.enabled} {@attach pending(() => savingOverlay)} onchange={(event) => saveOverlay({ ...overlay!, scale: Number(event.currentTarget.value) })}><output class="mono" for="overlay-scale">{Math.round(overlay.scale * 100)}%</output></div></div>
+          <div class="ui-setting-row"><div class="ui-setting-copy"><label for="overlay-prices">{t('settings.liveAsks')}</label><p>{t('settings.liveAsksHelp')}</p></div><label class="ui-setting-check"><input id="overlay-prices" type="checkbox" checked={overlay.livePrices} disabled={!overlay.enabled} {@attach pending(() => savingOverlay)} onchange={(event) => saveOverlay({ ...overlay!, livePrices: event.currentTarget.checked })}><span>{t('settings.enabled')}</span></label></div>
+          <div class="ui-setting-row"><div class="ui-setting-copy"><label for="overlay-owned">{t('settings.ownedCount')}</label><p>{t('settings.ownedCountHelp')}</p></div><label class="ui-setting-check"><input id="overlay-owned" type="checkbox" checked={overlay.showOwned} disabled={!overlay.enabled} {@attach pending(() => savingOverlay)} onchange={(event) => saveOverlay({ ...overlay!, showOwned: event.currentTarget.checked })}><span>{t('settings.shown')}</span></label></div>
         </div>
       </div>
       <details class="troubleshooting" bind:open={troubleshootingOpen}>
         <summary>{t('settings.troubleshooting')}</summary>
-        <div class="ui-setting-row"><div class="ui-setting-copy"><label for="overlay-diagnostics">{t('settings.diagnostics')}</label><p>{t('settings.diagnosticsHelp')}</p></div><label class="ui-setting-check"><input id="overlay-diagnostics" type="checkbox" checked={overlay.diagnostics} disabled={!overlay.enabled} use:pending={savingOverlay} onchange={(event) => saveOverlay({ ...overlay!, diagnostics: event.currentTarget.checked })}><span>{t('settings.enabled')}</span></label></div>
+        <div class="ui-setting-row"><div class="ui-setting-copy"><label for="overlay-diagnostics">{t('settings.diagnostics')}</label><p>{t('settings.diagnosticsHelp')}</p></div><label class="ui-setting-check"><input id="overlay-diagnostics" type="checkbox" checked={overlay.diagnostics} disabled={!overlay.enabled} {@attach pending(() => savingOverlay)} onchange={(event) => saveOverlay({ ...overlay!, diagnostics: event.currentTarget.checked })}><span>{t('settings.enabled')}</span></label></div>
         {#if overlay.diagnostics}<div class="diagnostics"><p class="side-note">{t('settings.diagnosticsWarning')}</p><div class="ui-toolbar"><button class="btn" onclick={() => diagnosticsAction('open')}>{t('settings.openDiagnostics')}</button><button class="btn" onclick={() => diagnosticsAction('clear')}>{t('settings.clearDiagnostics')}</button></div></div>{/if}
         <div class="requirements">
           {#if overlayStatus}<p class="status">{t('settings.backends', { capture: overlayStatus.backend, display: overlayStatus.presentationBackend })}</p>{/if}
@@ -437,7 +437,7 @@
           {:else if wfmStatus}
             {#if locked && onwfmauth}<button type="button" class="btn primary unlock" onclick={() => onwfmauth('needs_unlock')}>{t('settings.unlock')}</button>{/if}
             <button type="button" class="btn sign-out" aria-expanded={confirmingLogout} onclick={() => (confirmingLogout ? cancelLogout() : askLogout())}
-              onkeydown={(event) => { if (event.key === 'Escape' && confirmingLogout && !loggingOut) { event.preventDefault(); event.stopPropagation(); cancelLogout(); } }} use:pending={loggingOut}>{t('settings.logout')}</button>
+              onkeydown={(event) => { if (event.key === 'Escape' && confirmingLogout && !loggingOut) { event.preventDefault(); event.stopPropagation(); cancelLogout(); } }} {@attach pending(() => loggingOut)}>{t('settings.logout')}</button>
           {/if}
         </div>
       </div>
@@ -446,8 +446,8 @@
         <div class="ui-notice ui-toolbar logout-confirm" role="group" aria-labelledby="logout-question"
           onkeydown={(event) => { if (event.key === 'Escape' && !loggingOut) { event.preventDefault(); event.stopPropagation(); cancelLogout(); } }}>
           <span id="logout-question">{t('settings.askLogout')}</span>
-          <button type="button" class="btn bad" use:pending={loggingOut} onclick={logOutWfm}>{t(loggingOut ? 'settings.loggingOut' : 'settings.confirmLogout')}</button>
-          <button type="button" class="btn keep" use:pending={loggingOut} onclick={cancelLogout}>{t('settings.cancel')}</button>
+          <button type="button" class="btn bad" {@attach pending(() => loggingOut)} onclick={logOutWfm}>{t(loggingOut ? 'settings.loggingOut' : 'settings.confirmLogout')}</button>
+          <button type="button" class="btn keep" {@attach pending(() => loggingOut)} onclick={cancelLogout}>{t('settings.cancel')}</button>
         </div>
       {/if}
       {#if logoutError}<p class="error inset" role="alert">{t('settings.logoutFailed', { error: logoutError })}</p>{/if}
@@ -477,7 +477,7 @@
       <div class="ui-setting-row">
         <div class="ui-setting-copy"><strong>{t('settings.itemLists')}</strong><p>{t('settings.itemListsHelp')}</p><p class="credit">{t('settings.credit')}</p></div>
         <div class="ui-setting-control">
-          <div class="ui-segmented" role="group" aria-label={t('settings.itemLists')} use:roving>
+          <div class="ui-segmented" role="group" aria-label={t('settings.itemLists')} {@attach roving()}>
             <button type="button" aria-pressed={display.value === 'visual'} onclick={() => display.set('visual')}>{t('settings.visual')}</button>
             <button type="button" aria-pressed={display.value === 'compact'} onclick={() => display.set('compact')}>{t('settings.compact')}</button>
           </div>
@@ -495,9 +495,9 @@
           {#if updates.installed}
             <button class="btn primary" onclick={() => updates.restart()}>{t('settings.restart')}</button>
           {:else if info?.available}
-            <button class="btn primary" onclick={() => updates.install()} use:pending={updates.installing || updates.checking}>{t(updates.installing ? 'settings.installing' : 'settings.install')}</button>
+            <button class="btn primary" onclick={() => updates.install()} {@attach pending(() => updates.installing || updates.checking)}>{t(updates.installing ? 'settings.installing' : 'settings.install')}</button>
           {:else}
-            <button class="btn" onclick={() => updates.check()} use:pending={updates.checking}>{t(updates.checking ? 'settings.checking' : 'settings.checkUpdates')}</button>
+            <button class="btn" onclick={() => updates.check()} {@attach pending(() => updates.checking)}>{t(updates.checking ? 'settings.checking' : 'settings.checkUpdates')}</button>
           {/if}
           <span class="status" role="status">
             {#if updates.installed}{t('settings.update.installed', { version: info?.version ?? '' })}

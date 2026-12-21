@@ -416,7 +416,7 @@ when single-character shortcuts are disabled.
 Focus is never dropped to the page. Shared behaviours in
 [keyboard-actions.ts](../frontend/src/ui/keyboard-actions.ts) keep it in place:
 
-- A control whose own action is running uses `use:busy` (aria-disabled,
+- A control whose own action is running uses `{@attach busy(…)}` (aria-disabled,
   activation swallowed, text fields read-only) instead of `disabled`, which
   moves focus to the document in WebView2. `disabled` stays for states that
   last, such as a paused list after a failed refresh.
@@ -426,7 +426,7 @@ Focus is never dropped to the page. Shared behaviours in
   a banner, prompt or notice is the same: `focusLater()` with no target sends
   focus that fell to the page to the view, and `ifDropped` lets work that
   finishes later move focus only if the player has not moved it.
-- A row of choice buttons is one Tab stop (`use:roving`): arrows and
+- A row of choice buttons is one Tab stop (`{@attach roving()}`): arrows and
   Home/End move focus without pressing, Enter or Space chooses. Radios that
   change something outside the app, such as the warframe.market status, move
   the same way and send only on Enter, Space or a click.
@@ -503,7 +503,7 @@ living styleguide's Data state control to see one.
 A load or save error offers a way forward. `ui/RetryNotice.svelte` is the
 bad-toned `role="alert"` notice with the action that repeats the failed request
 beside it (Try again, or the specific action: Reload market, Retry loading
-preferences); the button is `use:busy` while the retry runs and the message
+preferences); the button is `{@attach busy(…)}` while the retry runs and the message
 stays until it succeeds. A failed save names what it tried to change and sits
 under that setting. Gaming Mode uses its own `.gm-notice` with a Retry button
 of the same behaviour.
@@ -529,7 +529,7 @@ keeps a textual status beside that timestamp even after error details are
 dismissed; only a successful replacement or clearing inventory resets it.
 A market snapshot that fails to load is a bad-toned notice on Sell, in both
 layouts, with Reload market. Reload runs the snapshot load startup uses, the
-button is `use:busy` while it runs, and the notice stays until a snapshot
+button is `{@attach busy(…)}` while it runs, and the notice stays until a snapshot
 lands. The prime calendar advice warning's Retry, and Gaming Mode's Retry on a
 failed calculation, are busy the same way while the retry runs, with the error
 kept in place, so a second press cannot restart the run and focus stays on the
@@ -866,7 +866,7 @@ table in the living styleguide's Data state control to open it.
 ### Fitting tables
 
 Every table fits the pane it sits in, from 960px on the desktop and from
-320px on the hosted site, in the same steps. `use:fitTable`
+320px on the hosted site, in the same steps. `{@attach fitTable}`
 ([table-fit.ts](../frontend/src/ui/table-fit.ts)) on the table's `.scroll` box
 measures and sets `data-fit`; shared rules in `app.css` do the rest.
 
@@ -1376,7 +1376,7 @@ repository's shared parity-fixture approach rather than copying constants.
 
 ### Field shimmer
 
-`use:shimmer` in [shimmer.ts](../frontend/src/ui/shimmer.ts) draws a moving
+`{@attach shimmer(…)}` in [shimmer.ts](../frontend/src/ui/shimmer.ts) draws a moving
 light, 4px scanlines and lit edge rules in `--ink-bar` over a `.shimmer-field`
 wrapper, adapted from the YoRHa terminal input shader. It is an exception to
 the rule against glows and decorative gradients, scoped to the fields that start a
@@ -1665,7 +1665,7 @@ own status strip and footer (`SiteHeader.svelte`, `SiteFooter.svelte`). Their
 section headings are rails with the square marker, names use `td.l` and prices
 `td.price` with the quiet unit, as on the landing. Prose caps its reading
 width; numerical comparisons stay tables that fit their pane through the
-shared fit steps (`use:fitTable`), with keyboard skip/scroll controls. Every
+shared fit steps (`{@attach fitTable}`), with keyboard skip/scroll controls. Every
 ducat comparison, on the site and in the app, is platinum per 100 ducats. A guide
 table fits a 320px screen as built, before the fit runs and without
 JavaScript, so its headings wrap and a secondary fact that would otherwise

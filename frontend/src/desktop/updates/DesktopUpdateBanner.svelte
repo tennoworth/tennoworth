@@ -80,7 +80,7 @@
       {#if updates.installing && !updates.installed && updates.progress}<UpdateProgress progress={updates.progress} />{/if}
     </div>
     <div class="gb-actions">
-      <button class={['btn', { primary: action.primary }]} bind:this={actionButton} use:busy={!updates.installed && (updates.installing || updates.checking)} onkeydown={skipRepeat} onclick={run}>{action.label}</button>
+      <button class={['btn', { primary: action.primary }]} bind:this={actionButton} {@attach busy(() => !updates.installed && (updates.installing || updates.checking))} onkeydown={skipRepeat} onclick={run}>{action.label}</button>
       <button class="gb-dismiss" aria-label={t('update.dismiss')} onclick={dismiss} disabled={updates.installing}>×</button>
     </div>
   </div>

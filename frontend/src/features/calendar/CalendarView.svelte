@@ -77,7 +77,7 @@
     <svelte:element this={heading} id="calendar-title">{t('cal.title')}</svelte:element>
     <p class="lede">{t(surface === 'desktop' ? 'cal.ledeDesktop' : 'cal.ledeSite')}</p>
     <div class="vh-end">
-      <div class="ui-segmented" role="group" aria-label={t('cal.viewChoice')} use:roving>
+      <div class="ui-segmented" role="group" aria-label={t('cal.viewChoice')} {@attach roving()}>
         {#each VIEWS as id (id)}<button type="button" aria-pressed={view === id} onclick={() => choose(id)}>{t(`cal.view.${id}`)}</button>{/each}
       </div>
     </div>

@@ -106,7 +106,7 @@
     <p class="muted">{t('keep.notEmpty')}</p>
   </section>
 {:else if goalUnresolved && !controller.loading}
-  <p class="ui-notice" data-tone="bad" role="status">{t('keep.goalUnresolved', { set: goalName ?? '' })} <button class="btn" onclick={edit} use:busy={controller.saving}>{t('listing.action.reviewGoal')}</button></p>
+  <p class="ui-notice" data-tone="bad" role="status">{t('keep.goalUnresolved', { set: goalName ?? '' })} <button class="btn" onclick={edit} {@attach busy(() => controller.saving)}>{t('listing.action.reviewGoal')}</button></p>
   <!-- A listing conflict is its own problem; the goal notice does not hide it. -->
   {#if conflicts}<p class="ui-notice" data-tone="warn">{t('keep.conflicts')}</p>{:else if mayConflict}<p class="ui-notice">{t('keep.mayConflict')}</p>{/if}
 {:else if conflicts && !controller.loading}
@@ -140,14 +140,14 @@
       <div class="ui-toolbar"><span class="muted">{t('keep.showing', { shown: Math.min(detailLimit, detailRows.length), count: detailRows.length })}</span>{#if detailRows.length > detailLimit}<button class="btn" onclick={() => detailLimit += 25}>{t('keep.showMore')}</button>{/if}</div>
     {/if}
   </details>
-  <button class="btn xs change" onclick={edit} use:busy={controller.saving}>{t('keep.change')}</button>
+  <button class="btn xs change" onclick={edit} {@attach busy(() => controller.saving)}>{t('keep.change')}</button>
 </section>
 <dialog bind:this={dialog} class="keep-dialog" aria-labelledby="keep-title" onclose={() => editing = false} onkeydown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); if (!controller.saving && !keepBusy) dialog.close(); } }} oncancel={(event) => { if (controller.saving || keepBusy) event.preventDefault(); }}>
   <header class="keep-head"><h2 id="keep-title">{t('keep.title')}</h2></header>
   <div class="ui-stack">
     <p>{t('keep.chooseOnce')}</p>
     <label class="ui-field">{t('keep.copiesOfEvery')}
-      <input class="ui-input" type="number" min="0" max={MAX_PROTECTED} step="1" value={reserveCopies} use:busy={controller.saving || keepBusy} onchange={(e) => void changeKeep(e.currentTarget)} />
+      <input class="ui-input" type="number" min="0" max={MAX_PROTECTED} step="1" value={reserveCopies} {@attach busy(() => controller.saving || keepBusy)} onchange={(e) => void changeKeep(e.currentTarget)} />
     </label>
     <p class="muted">{t('keep.leveledNote')}</p>
   {#if editing}
@@ -162,12 +162,12 @@
           <Select label={t('keep.itemToKeep')} value={selected} options={itemOptions} onchange={(next) => (selected = next)} disabled={controller.saving} />
         </div>
         <label class="ui-field">{t('keep.extraCopies')}
-          <input class="ui-input" type="number" min="0" max={MAX_PROTECTED} step="1" bind:value={quantity} use:busy={controller.saving} onkeydown={(event) => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); reserve(); } }} />
+          <input class="ui-input" type="number" min="0" max={MAX_PROTECTED} step="1" bind:value={quantity} {@attach busy(() => controller.saving)} onkeydown={(event) => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); reserve(); } }} />
         </label>
-        <button class="btn lg" onclick={reserve} use:busy={controller.saving}>{t('keep.setQuantity')}</button>
+        <button class="btn lg" onclick={reserve} {@attach busy(() => controller.saving)}>{t('keep.setQuantity')}</button>
       </div>
       {#each Object.entries(reserves) as [slug, count], index (slug)}
-        <div class="ui-toolbar"><span>{names.get(slug) ?? slug} ×{count}</span><button class="btn ghost xs remove-rule" use:busy={controller.saving} onclick={() => {
+        <div class="ui-toolbar"><span>{names.get(slug) ?? slug} ×{count}</span><button class="btn ghost xs remove-rule" {@attach busy(() => controller.saving)} onclick={() => {
           const next = { ...reserves }; delete next[slug]; reserves = next;
           // The row is gone; the next rule's Remove, or the item picker, takes focus.
           focusLater(() => {
@@ -177,7 +177,7 @@
         }}>{t('keep.remove', { item: names.get(slug) ?? slug })}</button></div>
       {/each}
       {#if formError}<p class="ui-notice" data-tone="bad" role="alert">{formError}</p>{/if}
-      <div class="ui-toolbar keep-actions"><button class="btn ghost" use:busy={controller.saving || keepBusy} onclick={() => dialog.close()}>{t('keep.cancel')}</button><button class="btn primary" onclick={save} use:busy={controller.saving || keepBusy}>{t(controller.saving ? 'keep.saving' : 'keep.save')}</button></div>
+      <div class="ui-toolbar keep-actions"><button class="btn ghost" {@attach busy(() => controller.saving || keepBusy)} onclick={() => dialog.close()}>{t('keep.cancel')}</button><button class="btn primary" onclick={save} {@attach busy(() => controller.saving || keepBusy)}>{t(controller.saving ? 'keep.saving' : 'keep.save')}</button></div>
     </div>
   {/if}
     {#if controller.error}<p class="ui-notice" data-tone="bad" role="alert">{controller.error}</p>{/if}

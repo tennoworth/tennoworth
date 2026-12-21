@@ -108,7 +108,7 @@
   {#if loadError}
     <div class="gm-notice" data-tone="bad" role="alert">
       <p>{t('watches.loadFailed', { error: loadError })}</p>
-      <button type="button" class="gm-action" data-pad-default use:waiting={retrying} onclick={retry}>{retrying ? t('ui.retrying') : t('ui.retry')}</button>
+      <button type="button" class="gm-action" data-pad-default {@attach waiting(() => retrying)} onclick={retry}>{retrying ? t('ui.retrying') : t('ui.retry')}</button>
     </div>
   {:else if watches === null}
     <div class="gm-empty"><p>{t('gaming.loadingWatches')}</p></div>

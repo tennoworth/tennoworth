@@ -64,23 +64,23 @@ import { type NotificationPreferences, type NotificationCategory } from '../../c
   }
 </script>
 <SettingsSection id="notifications" title={t('inbox.title')} {sections}>
-  {#snippet actions()}<button class="btn xs" use:pending={busy} onclick={test}>{t('notify.test')}</button>{/snippet}
+  {#snippet actions()}<button class="btn xs" {@attach pending(() => busy)} onclick={test}>{t('notify.test')}</button>{/snippet}
   {#if failed}<div class="notice"><RetryNotice message={failed.message} onretry={failed.retry} retrying={busy} label={failed.kind === 'load' ? t('notify.retryLoad') : undefined} /></div>{/if}
   {#if preferences}
     <div class="ui-setting-row">
       <div class="ui-setting-copy"><label for="notification-popups">{t('notify.popups')}</label><p>{t('notify.popupsHelp')}</p></div>
-      <label class="ui-setting-check"><input id="notification-popups" type="checkbox" checked={preferences.popups} use:pending={busy} onchange={(e) => change(e)} /><span>{t('notify.enabled')}</span></label>
+      <label class="ui-setting-check"><input id="notification-popups" type="checkbox" checked={preferences.popups} {@attach pending(() => busy)} onchange={(e) => change(e)} /><span>{t('notify.enabled')}</span></label>
     </div>
-    <div class="scroll" use:fitTable>
+    <div class="scroll" {@attach fitTable}>
       <table class="tw categories">
         <thead><tr><th>{t('notify.col.alert')}</th><th>{t('notify.col.inbox')}</th><th>{t('notify.col.popup')}</th><th>{t('notify.col.inGame')}</th></tr></thead>
         <tbody>
           {#each NOTIFICATION_CATEGORIES as category}
             <tr>
               <td><strong>{label(category)}</strong>{#if timing(category)}<small>{timing(category)}</small>{/if}</td>
-              <td><input type="checkbox" aria-label={t('notify.inInbox', { alert: label(category) })} checked={preferences.categories[category].enabled} use:pending={busy} onchange={(e) => change(e, category, 'enabled')} /></td>
-              <td><input type="checkbox" aria-label={t('notify.popup', { alert: label(category) })} checked={preferences.categories[category].native} disabled={!preferences.popups || !preferences.categories[category].enabled} use:pending={busy} onchange={(e) => change(e, category, 'native')} /></td>
-              <td>{#if offersInGame(category)}<input type="checkbox" aria-label={t('notify.inGame', { alert: label(category) })} checked={preferences.categories[category].in_game} disabled={!preferences.popups || !preferences.categories[category].enabled} use:pending={busy} onchange={(e) => change(e, category, 'in_game')} />{:else}<span class="visually-hidden">{t('notify.notOffered')}</span>{/if}</td>
+              <td><input type="checkbox" aria-label={t('notify.inInbox', { alert: label(category) })} checked={preferences.categories[category].enabled} {@attach pending(() => busy)} onchange={(e) => change(e, category, 'enabled')} /></td>
+              <td><input type="checkbox" aria-label={t('notify.popup', { alert: label(category) })} checked={preferences.categories[category].native} disabled={!preferences.popups || !preferences.categories[category].enabled} {@attach pending(() => busy)} onchange={(e) => change(e, category, 'native')} /></td>
+              <td>{#if offersInGame(category)}<input type="checkbox" aria-label={t('notify.inGame', { alert: label(category) })} checked={preferences.categories[category].in_game} disabled={!preferences.popups || !preferences.categories[category].enabled} {@attach pending(() => busy)} onchange={(e) => change(e, category, 'in_game')} />{:else}<span class="visually-hidden">{t('notify.notOffered')}</span>{/if}</td>
             </tr>
           {/each}
         </tbody>
@@ -89,7 +89,7 @@ import { type NotificationPreferences, type NotificationCategory } from '../../c
     <p class="inset in-game-note">{t('notify.inGameNote')}</p>
     <div class="ui-setting-row">
       <div class="ui-setting-copy"><label for="notification-copy-whisper">{t('notify.copyWhisper')}</label><p>{t('notify.copyWhisperHelp')}</p></div>
-      <label class="ui-setting-check"><input id="notification-copy-whisper" type="checkbox" checked={preferences.copy_whisper} disabled={!anyInGame} use:pending={busy} onchange={changeCopy} /><span>{t('notify.enabled')}</span></label>
+      <label class="ui-setting-check"><input id="notification-copy-whisper" type="checkbox" checked={preferences.copy_whisper} disabled={!anyInGame} {@attach pending(() => busy)} onchange={changeCopy} /><span>{t('notify.enabled')}</span></label>
     </div>
   {:else if !failed}<p class="inset" role="status">{t('notify.loading')}</p>{/if}
   <p class="inset footnote">{t('notify.footnote')}</p>

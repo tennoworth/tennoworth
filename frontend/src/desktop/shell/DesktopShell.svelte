@@ -810,7 +810,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
       <p data-shell class="sub">{#each richParts(t('firstRun.pitch')) as part, i (i)}{#if part.tag === 'em'}<em data-shell>{part.text}</em>{:else}{part.text}{/if}{/each}</p>
       <p data-shell class="req">{t('firstRun.requirement')}</p>
       <div data-shell class="desktop-scan-row">
-        <button data-shell class="rp-primary" data-testid="desktop-scan" onclick={() => inventory.pullInventory()} use:busy={inventory.pullingInventory}>{inventory.pullingInventory ? t('firstRun.scanning') : t('firstRun.scan')}</button>
+        <button data-shell class="rp-primary" data-testid="desktop-scan" onclick={() => inventory.pullInventory()} {@attach busy(() => inventory.pullingInventory)}>{inventory.pullingInventory ? t('firstRun.scanning') : t('firstRun.scan')}</button>
         <span data-shell class="trust">{t('firstRun.trust')}</span>
       </div>
     </section>
@@ -832,7 +832,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {:else}
     {@render marketAnnouncement()}
     {#if advisorResult.error && !filterState.adviceOnly && ['sell', 'sets', 'session'].includes(effectiveView)}
-      <div class="ui-notice" data-tone="bad" role="status">{t('shell.adviceUnavailable', { error: advisorResult.error })} <button class="btn" use:busy={advisorResult.phase === 'loading'} onclick={() => workspace.calculationEpoch += 1}>{advisorResult.phase === 'loading' ? t('shell.retryingCalculations') : t('shell.retryCalculations')}</button></div>
+      <div class="ui-notice" data-tone="bad" role="status">{t('shell.adviceUnavailable', { error: advisorResult.error })} <button class="btn" {@attach busy(() => advisorResult.phase === 'loading')} onclick={() => workspace.calculationEpoch += 1}>{advisorResult.phase === 'loading' ? t('shell.retryingCalculations') : t('shell.retryCalculations')}</button></div>
     {/if}
 
     <!-- Each view stays mounted once visited and is hidden while another is
@@ -1046,7 +1046,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
       <p data-shell>{retrying?.error ?? inventory.pullError}</p>
       {#if hasInventory}<p data-shell>{t('shell.savedKept')}</p>{/if}
       <div data-shell class="ui-toolbar">
-        <button data-shell data-scan-retry class="btn" onclick={retryScan} use:busy={inventory.pullingInventory}>{t('shell.scanAgain')}</button>
+        <button data-shell data-scan-retry class="btn" onclick={retryScan} {@attach busy(() => inventory.pullingInventory)}>{t('shell.scanAgain')}</button>
         <button data-shell class="btn ghost" onclick={() => { inventory.pullError = null; focusLater(); }}>{t('shell.dismissScanNotice')}</button>
       </div>
     </section>
@@ -1059,7 +1059,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         <p data-shell class="recovery-details">{retrying?.error || (inventory.pullError ?? inventory.error)}</p>
       </details>
       <div data-shell class="ui-toolbar">
-        <button data-shell data-scan-retry class="btn primary" onclick={retryScan} use:busy={inventory.pullingInventory}>{t(inventory.pullingInventory ? 'shell.scanning' : 'shell.retryScan')}</button>
+        <button data-shell data-scan-retry class="btn primary" onclick={retryScan} {@attach busy(() => inventory.pullingInventory)}>{t(inventory.pullingInventory ? 'shell.scanning' : 'shell.retryScan')}</button>
         <button data-shell class="btn" onclick={() => updates.check({ announce: true })}>{t('shell.checkUpdates')}</button>
         <button data-shell class="btn" onclick={() => filters.setView('settings')}>{t('shell.nav.settings')}</button>
         <button data-shell class="btn" onclick={reportBug}>{t('shell.reportBug')}</button>

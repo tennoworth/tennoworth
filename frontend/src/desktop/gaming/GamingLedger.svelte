@@ -90,7 +90,7 @@
   {#if loadError}
     <div class="gm-notice" data-tone="bad" role="alert">
       <p>{t('ledger.loadFailed', { error: loadError })}</p>
-      <button type="button" class="gm-action" data-pad-default use:busy={retrying} onclick={retry}>{retrying ? t('ui.retrying') : t('ui.retry')}</button>
+      <button type="button" class="gm-action" data-pad-default {@attach busy(() => retrying)} onclick={retry}>{retrying ? t('ui.retrying') : t('ui.retry')}</button>
     </div>
   {:else if trades === null}
     <div class="gm-empty"><p>{t('gaming.loadingLedger')}</p></div>

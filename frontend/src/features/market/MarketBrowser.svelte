@@ -279,7 +279,7 @@
      item's volume is never cut. -->
 {#snippet miniTable(rows: BrowseRow[], sortedKey: 'delta' | 'avg', ducats: boolean, emptyText: string, label: string)}
   {#if rows.length}
-    <div class="scroll" use:fitTable use:tableNavigation={label}>
+    <div class="scroll" {@attach fitTable} {@attach tableNavigation(() => label)}>
     <table class={['tw mini-table', { 'with-ducats': ducats }]}>
       <thead><tr>
         <th class="l">{t('market.col.item')}</th>
@@ -313,14 +313,14 @@
 
   <section class="wrap tw lookup" aria-label={t('market.lookup')}>
     <div class="bar">
-      <span class="shimmer-field grow" use:shimmer={{ mode: searchShimmer, sparks: true }}>
+      <span class="shimmer-field grow" {@attach shimmer(() => ({ mode: searchShimmer, sparks: true }))}>
         <input
           class="input"
           type="text"
           placeholder={t('market.searchHint')}
           bind:value={query}
           oninput={() => { resultsAll = false; resultsPage = 0; scheduleQueryUrl(); }}
-          use:searchShortcut
+          {@attach searchShortcut()}
           id="item-search"
           aria-label={t('market.search')}
           onkeydown={onSearchKey}
@@ -346,7 +346,7 @@
     {/if}
     {#if query.trim()}
       {#if results.length}
-        <div class="scroll" use:fitTable use:tableNavigation={t('market.searchTable')}>
+        <div class="scroll" {@attach fitTable} {@attach tableNavigation(() => t('market.searchTable'))}>
         <table class="tw results" bind:this={firstResult}>
           <thead><tr>
             <th class="l">{!resultsAll && search.total > results.length ? t('market.matchesOf', { shown: results.length, total: search.total }) : t('market.matches', { count: search.total })}</th>
@@ -441,7 +441,7 @@
           </p>
         </div>
         {#if baroStock.length}
-          <div class="scroll" use:fitTable use:tableNavigation={t('market.baroTable')}>
+          <div class="scroll" {@attach fitTable} {@attach tableNavigation(() => t('market.baroTable'))}>
           <table class="tw baro-stock">
             <thead><tr>
               <th class="l">{t('market.col.item')}</th>
@@ -492,7 +492,7 @@
             <h3>{t('market.dispoTitle')}</h3>
             <span class="exp">{t('market.dispoAbout')}</span>
           </div>
-      <div class="scroll" use:fitTable use:tableNavigation={t('market.dispoTable')}>
+      <div class="scroll" {@attach fitTable} {@attach tableNavigation(() => t('market.dispoTable'))}>
       <table class="tw fixed dispo-table">
         <colgroup><col /><col style="width:8rem" /><col style="width:4rem" /><col style="width:5rem" /></colgroup>
         <thead><tr>

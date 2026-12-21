@@ -64,7 +64,7 @@
   </header>
   {#if (!connected && controller.phase !== 'done') || controller.phase === 'locked'}
     {const locked = $derived(controller.phase === 'locked' ? controller.authCode === 'needs_unlock' && wfmStatus?.logged_in !== false : !!wfmStatus?.logged_in)}
-    <div class="gm-empty"><p>{t(locked ? 'gaming.ordersLocked' : 'gaming.ordersSignedOut')}</p><button type="button" class="gm-action primary" data-pad-default aria-busy={locked && unlocking} onclick={onconnect}>{t(locked && unlocking ? 'auth.unlocking' : locked ? 'gaming.unlock' : 'gaming.signIn')}</button>{#if locked}<button type="button" class="gm-action" use:busy={unlocking} onclick={onsignin}>{t('gaming.signInAgain')}</button>{/if}</div>
+    <div class="gm-empty"><p>{t(locked ? 'gaming.ordersLocked' : 'gaming.ordersSignedOut')}</p><button type="button" class="gm-action primary" data-pad-default aria-busy={locked && unlocking} onclick={onconnect}>{t(locked && unlocking ? 'auth.unlocking' : locked ? 'gaming.unlock' : 'gaming.signIn')}</button>{#if locked}<button type="button" class="gm-action" {@attach busy(() => unlocking)} onclick={onsignin}>{t('gaming.signInAgain')}</button>{/if}</div>
   {:else if (controller.phase === 'loading' || controller.phase === 'idle') && !controller.orders.length}
     <div class="gm-empty"><p>{t('gaming.loadingOrders')}</p></div>
   {:else if controller.phase === 'error' && !controller.orders.length}

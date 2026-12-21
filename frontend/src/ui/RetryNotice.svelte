@@ -23,5 +23,5 @@
 
 <div class="ui-notice ui-toolbar retry-notice" data-tone="bad" role="alert">
   <span>{message}</span>
-  <button type="button" class="btn" use:busy={active} onclick={retry}>{active ? (busyLabel ?? t('ui.retrying')) : (label ?? t('ui.retry'))}</button>
+  <button type="button" class="btn" {@attach busy(() => active)} onclick={retry}>{active ? (busyLabel ?? t('ui.retrying')) : (label ?? t('ui.retry'))}</button>
 </div>

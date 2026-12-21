@@ -105,7 +105,7 @@
 
 {#snippet handoffRows()}
       {#if rows.length}
-        <div class="scroll" use:fitTable>
+        <div class="scroll" {@attach fitTable}>
         <table class="tw handoff-table">
           <thead><tr>
             <th class="l">Item</th>

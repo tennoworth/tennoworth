@@ -3,6 +3,7 @@
   import { searchShortcut } from '../../ui/keyboard.svelte';
   import { busy as waiting, focusLater, roving } from '../../ui/keyboard-actions';
   import { onDestroy, untrack, type Snippet } from 'svelte';
+  import { fromAction } from 'svelte/attachments';
   import type { ActivityLog } from '../shell/activity.svelte';
   import { useDesktopServices } from '../shell/desktop-context';
   import { createOrdersController, type OrdersInput } from './controller.svelte';
@@ -115,7 +116,7 @@
       class="btn primary"
       onclick={controller.checkLive}
       disabled={controller.phase !== 'done' || controller.orders.length === 0}
-      use:waiting={controller.liveTop.phase === 'running'}
+      {@attach waiting(() => controller.liveTop.phase === 'running')}
       title={t('orders.checkLiveTitle')}
     >
       {#if controller.liveTop.phase === 'running'}{t('orders.checkingLive', { done: controller.liveTop.progress.done, total: controller.liveTop.progress.total })}
@@ -144,7 +145,7 @@
     </span>
     <span class="grow"></span>
     {#if controller.healthSummary.overpriced + controller.healthSummary.underbid > 1}
-      <button class="btn fix-all" onclick={controller.fixAllPrices} disabled={unconfirmed} use:waiting={controller.fixAllBusy} title={controller.fixAllTitle}>{t('orders.fixAll')}</button>
+      <button class="btn fix-all" onclick={controller.fixAllPrices} disabled={unconfirmed} {@attach waiting(() => controller.fixAllBusy)} title={controller.fixAllTitle}>{t('orders.fixAll')}</button>
     {/if}
   </div>
   {#if controller.health.length > 0}
@@ -165,14 +166,14 @@
     <RetryNotice message={t('orders.liveFailed', { error: controller.liveTop.error })} onretry={controller.checkLive} />
   {/if}
   <div class="bar order-filters">
-    <span class="ui-segmented" role="group" aria-label={t('orders.show')} use:roving>
+    <span class="ui-segmented" role="group" aria-label={t('orders.show')} {@attach roving()}>
       <button type="button" aria-pressed={controller.show === 'all'} onclick={() => (controller.show = 'all')}>{t('orders.filter.all')} <span class="n">{controller.counts.all}</span></button>
       <button type="button" aria-pressed={controller.show === 'sell'} onclick={() => (controller.show = 'sell')}>{t('orders.filter.sell')} <span class="n">{controller.counts.sell}</span></button>
       <button type="button" aria-pressed={controller.show === 'buy'} onclick={() => (controller.show = 'buy')}>{t('orders.filter.buy')} <span class="n">{controller.counts.buy}</span></button>
       <button type="button" aria-pressed={controller.show === 'hidden'} onclick={() => (controller.show = 'hidden')}>{t('orders.filter.hidden')} <span class="n">{controller.counts.hidden}</span></button>
       <button type="button" class={{ issues: controller.counts.issues > 0 }} aria-pressed={controller.show === 'issues'} onclick={() => (controller.show = 'issues')}>{t('orders.filter.issues')} <span class="n">{controller.counts.issues}</span></button>
     </span>
-    <input class="input order-search" use:searchShortcut type="text" placeholder={t('orders.filterPlaceholder')} aria-label={t('orders.filterLabel')} bind:value={controller.nameFilter} />
+    <input class="input order-search" {@attach searchShortcut()} type="text" placeholder={t('orders.filterPlaceholder')} aria-label={t('orders.filterLabel')} bind:value={controller.nameFilter} />
     <button
       class="btn ghost bulk-visibility"
       onclick={() => controller.bulkSetVisible(true)}
@@ -185,7 +186,7 @@
       disabled={controller.bulkBusy || unconfirmed || controller.orders.every((o) => o.visible == null || !o.visible)}
       title={t('orders.allHiddenTitle')}
     >{t('orders.allHidden')}</button>
-    <button class="btn" onclick={controller.loadOrders} use:waiting={controller.phase === 'loading'}>{t('orders.refresh')}</button>
+    <button class="btn" onclick={controller.loadOrders} {@attach waiting(() => controller.phase === 'loading')}>{t('orders.refresh')}</button>
   </div>
 
   {#if controller.phase === 'error'}
@@ -205,7 +206,7 @@
   {:else if controller.phase === 'done' && controller.orders.length === 0}
     <div class="line"><span class="exp">{t('orders.none')}</span></div>
   {:else if controller.orders.length > 0}
-    <div class="scroll" use:fitTable>
+    <div class="scroll" {@attach fitTable}>
       <!-- Sized by content: numbers and buttons take what they need, Item and
            Health share the rest, so the table fits the panel instead of
            scrolling its last column out of view. -->
@@ -242,17 +243,17 @@
                     {#if q.h.kind === 'not-owned' && controller.healthConfirmId === q.id}
                       <!-- svelte-ignore a11y_no_static_element_interactions (Escape backs out of the confirmation.) -->
                       <span class="confirm-pair" onkeydown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); controller.cancelDelete(q.id); } }}>
-                        <button class="btn xs bad" onclick={() => controller.applyFix(q.h)} disabled={unconfirmed} use:waiting={busy} title={t('orders.confirmDelete')}>{t('orders.confirm')}</button>
-                        <button class="btn xs x" use:focusIf={true} onclick={() => controller.cancelDelete(q.id)} title={t('orders.cancel')} aria-label={t('orders.cancelDelete')}>×</button>
+                        <button class="btn xs bad" onclick={() => controller.applyFix(q.h)} disabled={unconfirmed} {@attach waiting(() => busy)} title={t('orders.confirmDelete')}>{t('orders.confirm')}</button>
+                        <button class="btn xs x" {@attach fromAction(focusIf, () => true)} onclick={() => controller.cancelDelete(q.id)} title={t('orders.cancel')} aria-label={t('orders.cancelDelete')}>×</button>
                       </span>
                     {:else if controller.canFix(q.h)}
-                      <button class={['btn xs', { bad: q.h.kind === 'not-owned' }]} use:focusIf={controller.restoreFocusTo === q.id} onclick={() => controller.armOrFix(q.h)} disabled={unconfirmed} use:waiting={busy} title={controller.healthWhy(q.h)}>{controller.healthAction(q.h)}</button>
+                      <button class={['btn xs', { bad: q.h.kind === 'not-owned' }]} {@attach fromAction(focusIf, () => controller.restoreFocusTo === q.id)} onclick={() => controller.armOrFix(q.h)} disabled={unconfirmed} {@attach waiting(() => busy)} title={controller.healthWhy(q.h)}>{controller.healthAction(q.h)}</button>
                     {/if}
                     {const keepRules = $derived(controller.keepRulesFor(q.h))}
                     {#if keepRules}<button class="btn xs ghost" onclick={keepRules} title={controller.healthWhy(q.h)} aria-label={t('orders.keepRulesFor', { item: controller.itemLabel(o) })}>{t('orders.action.keepRules')}</button>{/if}
                   {:else}
                     <!-- A snapshot price is days old: the fix is offered once a live check confirms it. -->
-                    <button class="btn xs" onclick={controller.checkLive} use:waiting={controller.liveTop.phase === 'running'} title={t('orders.checkLiveTitle')}>{t('orders.checkLive')}</button>
+                    <button class="btn xs" onclick={controller.checkLive} {@attach waiting(() => controller.liveTop.phase === 'running')} title={t('orders.checkLiveTitle')}>{t('orders.checkLive')}</button>
                   {/if}
                 {/each}
               </td>
@@ -261,18 +262,18 @@
               <td class="price">
                 {#if controller.editingId === o.id}
                   <input type="number" class="price-input" data-order={o.id} bind:value={controller.editValue} min="1" max={MAX_PLATINUM} aria-label={t('orders.newPrice', { item: controller.itemLabel(o) })}
-                    use:waiting={busy}
+                    {@attach waiting(() => busy)}
                     onkeydown={(event) => {
                       if (event.isComposing) return;
                       if (event.key === 'Enter') { event.preventDefault(); if (!busy && !unconfirmed) void saveEdit(o); }
                       else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancelEdit(o.id); }
                     }} />
-                  <button class="btn xs" onclick={() => saveEdit(o)} disabled={unconfirmed} use:waiting={busy} aria-label={t('orders.savePrice', { item: controller.itemLabel(o) })}>{t('orders.save')}</button>
+                  <button class="btn xs" onclick={() => saveEdit(o)} disabled={unconfirmed} {@attach waiting(() => busy)} aria-label={t('orders.savePrice', { item: controller.itemLabel(o) })}>{t('orders.save')}</button>
                   <button class="btn xs x" onclick={() => cancelEdit(o.id)} title={t('orders.cancel')} aria-label={t('orders.cancelEdit')}>×</button>
                 {:else}
                   <span class="fg">{o.platinum}<span class="unit">p</span></span>
                   {#if (o.per_trade ?? 1) > 1}<span class="unit">{t('orders.units', { count: o.per_trade ?? 1 })}</span>{/if}
-                  <button class="btn xs ghost edit" data-order={o.id} onclick={() => editPrice(o)} disabled={unconfirmed} use:waiting={busy} title={t('orders.editPrice')} aria-label={t('orders.editPriceFor', { item: controller.itemLabel(o) })}>✎</button>
+                  <button class="btn xs ghost edit" data-order={o.id} onclick={() => editPrice(o)} disabled={unconfirmed} {@attach waiting(() => busy)} title={t('orders.editPrice')} aria-label={t('orders.editPriceFor', { item: controller.itemLabel(o) })}>✎</button>
                 {/if}
               </td>
               <td>{#if live && !live.error && live.low_sell != null}{Number(live.low_sell.toFixed(2))}<span class="unit">p</span>{:else}<Missing reason={liveMissing(live, 'orders.live.noAsk')} />{/if}</td>
@@ -317,7 +318,7 @@
                   class="visbtn {o.visible ? 'on' : 'off'}"
                   onclick={() => controller.toggleVisible(o)}
                   disabled={unconfirmed || o.visible == null}
-                  use:waiting={busy}
+                  {@attach waiting(() => busy)}
                   title={t(o.visible == null ? 'orders.visUnknownTitle' : o.visible ? 'orders.makeHiddenTitle' : 'orders.makeVisibleTitle')}
                   aria-label={t(o.visible == null ? 'orders.visUnknown' : o.visible ? 'orders.visOn' : 'orders.visOff', { item: controller.itemLabel(o) })}
                 ><span class={['vis', { off: !o.visible }]}>{o.visible == null ? '?' : t(o.visible ? 'orders.on' : 'orders.off')}</span></button>
@@ -326,11 +327,11 @@
                 {#if controller.confirmId === o.id}
                   <!-- svelte-ignore a11y_no_static_element_interactions (Escape backs out of the confirmation.) -->
                   <span class="confirm-pair" onkeydown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancelRemove(o.id); } }}>
-                    <button class="btn xs bad" onclick={() => confirmRemove(o, index)} disabled={unconfirmed} use:waiting={busy} title={t('orders.confirmDelete')} aria-label={t('orders.confirmDeleteItem', { item: controller.itemLabel(o) })}>{t('orders.confirm')}</button>
-                    <button class="btn xs x" use:focusIf={true} onclick={() => cancelRemove(o.id)} title={t('orders.cancel')} aria-label={t('orders.cancelDelete')}>×</button>
+                    <button class="btn xs bad" onclick={() => confirmRemove(o, index)} disabled={unconfirmed} {@attach waiting(() => busy)} title={t('orders.confirmDelete')} aria-label={t('orders.confirmDeleteItem', { item: controller.itemLabel(o) })}>{t('orders.confirm')}</button>
+                    <button class="btn xs x" {@attach fromAction(focusIf, () => true)} onclick={() => cancelRemove(o.id)} title={t('orders.cancel')} aria-label={t('orders.cancelDelete')}>×</button>
                   </span>
                 {:else}
-                  <button class="btn xs x delete" data-order={o.id} onclick={() => controller.removeOne(o)} disabled={unconfirmed} use:waiting={busy} title={t('orders.delete')} aria-label={t('orders.deleteItem', { item: controller.itemLabel(o) })}>✕</button>
+                  <button class="btn xs x delete" data-order={o.id} onclick={() => controller.removeOne(o)} disabled={unconfirmed} {@attach waiting(() => busy)} title={t('orders.delete')} aria-label={t('orders.deleteItem', { item: controller.itemLabel(o) })}>✕</button>
                 {/if}
               </td>
             </tr>
@@ -343,7 +344,7 @@
     {/if}
     {#if controller.liveTop.quotes.size === 0 && controller.drifted.length > 0}
       <div class="line">
-        <span class="exp">{t('orders.snapshotNote', { age: marketStaleness ?? t('orders.unknownTime') })}<button class="linkish" onclick={controller.checkLive} use:waiting={controller.liveTop.phase === 'running'}>{t('orders.checkLiveLink')}</button>{t('orders.forExact')}</span>
+        <span class="exp">{t('orders.snapshotNote', { age: marketStaleness ?? t('orders.unknownTime') })}<button class="linkish" onclick={controller.checkLive} {@attach waiting(() => controller.liveTop.phase === 'running')}>{t('orders.checkLiveLink')}</button>{t('orders.forExact')}</span>
       </div>
     {/if}
   {/if}

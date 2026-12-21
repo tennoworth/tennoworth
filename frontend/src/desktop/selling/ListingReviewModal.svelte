@@ -1,6 +1,7 @@
 <script lang="ts">
   import { fitTable } from '../../ui/table-fit';
   import { onMount, onDestroy } from 'svelte';
+  import { fromAction } from 'svelte/attachments';
   import { useDesktopServices } from '../shell/desktop-context';
   import { createListingReview, type ListingReviewInput } from './listing-review.svelte';
   import { plat, ownedBreakdown, leveledNoteTitle, keptNoteTitle, inUseNoteTitle, tierText } from '../../ui/format';
@@ -86,7 +87,7 @@
 </script>
 
 {#if open}
-  <div class="backdrop" role="dialog" aria-modal="true" aria-labelledby="rm-title" use:reviewFocus bind:this={dialogNode}>
+  <div class="backdrop" role="dialog" aria-modal="true" aria-labelledby="rm-title" {@attach fromAction(reviewFocus)} bind:this={dialogNode}>
     <div class={['modal', { session: controller.hasSession }]}>
       <DialogHeader titleId="rm-title" title={t('review.title')} onclose={controller.close} />
 
@@ -108,7 +109,7 @@
             <p class="ui-notice" data-tone="bad">{t('review.overSellable')}</p>
           {/if}
           {#if controller.networkError}<p class="ui-notice" data-tone="bad" role="alert">{controller.networkError}</p>{/if}
-          <button class="btn ghost" onclick={() => controller.refreshReviewOrders(false)} use:busy={controller.ordersBusy}>
+          <button class="btn ghost" onclick={() => controller.refreshReviewOrders(false)} {@attach busy(() => controller.ordersBusy)}>
             {t(controller.ordersBusy ? 'review.checkingOrders' : 'review.refreshOrders')}
           </button>
         {/if}
@@ -121,7 +122,7 @@
             class="btn ghost live-btn"
             onclick={controller.checkLivePrices}
             disabled={controller.selectedCount === 0}
-            use:busy={controller.liveTop.phase === 'running'}
+            {@attach busy(() => controller.liveTop.phase === 'running')}
             title={t('review.liveTitle')}
           >
             {#if controller.liveTop.phase === 'running'}
@@ -140,7 +141,7 @@
           {/if}
         </div>
 
-        <div class="scroll" use:fitTable oninput={() => (edited = true)} onchange={() => (edited = true)}>
+        <div class="scroll" {@attach fitTable} oninput={() => (edited = true)} onchange={() => (edited = true)}>
           <table>
             <thead>
               <tr>
@@ -292,7 +293,7 @@
         </p>
 <div class="spinner">{controller.cancellationRequested ? t('review.finishing') : controller.marketAccess.message ?? t('review.sending')}</div>
         {#if controller.networkError}<p class="ui-notice" data-tone="bad">{controller.networkError}</p>{/if}
-        <button class="btn stop-sending" onclick={controller.stopSending} use:busy={controller.cancellationRequested}>{t('review.stop')}</button>
+        <button class="btn stop-sending" onclick={controller.stopSending} {@attach busy(() => controller.cancellationRequested)}>{t('review.stop')}</button>
       {:else if controller.phase === 'results'}
         {#if controller.durabilityError}
           <p class="ui-notice" data-tone="bad" role="alert">{controller.durabilityError}</p>
@@ -302,7 +303,7 @@
           <Rich text={t(controller.visibilityDone ? 'review.nowVisible' : 'review.startHidden')} />
           {t('review.updatedKeep')}
         </p>
-        <div class="scroll" use:fitTable>
+        <div class="scroll" {@attach fitTable}>
           <table>
             <thead><tr><th></th><th>{t('review.col.item')}</th><th>{t('review.col.detail')}</th></tr></thead>
             <tbody>
@@ -331,7 +332,7 @@
           <div></div>
           <div class="actions">
             {#if controller.okCount > 0 && !controller.visibilityDone}
-              <button class="btn primary" onclick={controller.makeAllVisible} use:busy={controller.visibilityBusy}>
+              <button class="btn primary" onclick={controller.makeAllVisible} {@attach busy(() => controller.visibilityBusy)}>
                 {controller.visibilityBusy ? t('review.makingVisible') : t('review.makeVisible', { count: controller.okCount })}
               </button>
             {/if}

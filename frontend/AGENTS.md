@@ -114,6 +114,15 @@ No side effects, no writes, no mutations. If it computes a value, it
 goes in `$derived`. If it performs an action (including saving to
 localStorage), it goes in an event handler or `$effect`.
 
+### Attachments take a getter, not a value
+An attachment body tracks what it reads, so `{@attach helper(value)}` tears the
+helper down and installs it again whenever `value` changes, losing its focus,
+observers and canvas. The helpers in `src/ui` take a function instead
+(`{@attach busy(() => saving)}`) and wrap `fromAction` from
+`svelte/attachments`, which installs once and passes later values to `update`.
+Write a new helper the same way, and test it across a change with `attachTo`
+and `reactiveBox` from `src/dev/testing/controller-test-root.svelte.ts`.
+
 ### Conditional surfaces do not isolate global component CSS
 A component's `<style>` is bundled when the component is statically imported,
 not when it is mounted. A conditional `mount()` therefore does not stop

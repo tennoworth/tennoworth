@@ -153,7 +153,7 @@ const { updateDiagnostics, updateStatus, desktopOpenExternalUrl } = untrack(() =
       <div data-shell class="ui-toolbar">
         <button data-shell type="button" class="btn" onclick={() => captureFeedback()} disabled={feedbackLoading}>{t('feedback.refresh')}</button>
         <button data-shell type="button" class="btn" onclick={downloadFeedback} disabled={feedbackLoading}>{t('feedback.download')}</button>
-        <button data-shell type="button" class="btn" onclick={copyReport} use:busy={copying} disabled={feedbackLoading}>{t('feedback.copy')}</button>
+        <button data-shell type="button" class="btn" onclick={copyReport} {@attach busy(() => copying)} disabled={feedbackLoading}>{t('feedback.copy')}</button>
       </div>
       <p data-shell class="feedback-note" aria-live="polite" data-testid="feedback-copied">{copied ? t(copied === 'done' ? 'feedback.copied' : 'feedback.copyFailed') : ''}</p>
     {/if}

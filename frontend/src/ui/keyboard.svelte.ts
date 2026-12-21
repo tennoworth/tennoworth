@@ -1,3 +1,4 @@
+import { fromAction, type Attachment } from 'svelte/attachments';
 import { t } from '../i18n/i18n.svelte';
 import type { SettingsStore } from '../contracts/state-store';
 
@@ -82,7 +83,11 @@ export function focusSearch(): boolean {
   return !!first;
 }
 
-export function searchShortcut(node: HTMLInputElement, onjump?: () => void) {
+export function searchShortcut(onjump?: () => void): Attachment<HTMLInputElement> {
+  return fromAction(listenForSearch, () => onjump);
+}
+
+function listenForSearch(node: HTMLInputElement, onjump: (() => void) | undefined) {
   node.dataset.shortcutSearch = '';
   const handler = (event: KeyboardEvent) => {
     if (!keyboard.enabled || shortcutBlocked(event) || characterKey(event) !== keyboard.search || !visible(node) || node.disabled) return;
@@ -133,7 +138,11 @@ export function matchesCharacter(event: KeyboardEvent, action: CharacterAction):
 }
 
 let tableId = 0;
-export function tableNavigation(node: HTMLElement, label: string) {
+export function tableNavigation(label: () => string): Attachment<HTMLElement> {
+  return fromAction(addTableStops, label);
+}
+
+function addTableStops(node: HTMLElement, label: string) {
   const id = `keyboard-table-end-${++tableId}`;
   node.tabIndex = 0; node.setAttribute('role', 'region'); node.setAttribute('aria-label', t('ui.tableRegion', { table: label }));
   const skip = document.createElement('a');

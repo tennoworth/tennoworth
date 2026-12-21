@@ -13,6 +13,7 @@
 // the column the table is about (a faint wash). Both are copied down like the
 // rank. While the pointer rests on a cell, its column carries `data-hot`, so
 // the reader can see which header a cell belongs to without counting across.
+import { fromAction, type Attachment } from 'svelte/attachments';
 import { t } from '../i18n/i18n.svelte';
 
 export const MAX_DROP_RANK = 3;
@@ -39,7 +40,11 @@ function columnLabel(cell: HTMLElement): string {
 /** Reports a box's width a frame after it changes. A table that plans its
  *  columns from the width changes its own layout in response; answering
  *  inside the observer callback (as `bind:clientWidth` does) loops. */
-export function paneWidth(box: HTMLElement, onwidth: (width: number) => void) {
+export function paneWidth(onwidth: (width: number) => void): Attachment<HTMLElement> {
+  return fromAction(watchWidth, () => onwidth);
+}
+
+function watchWidth(box: HTMLElement, onwidth: (width: number) => void) {
   let frame = 0;
   const report = () => { frame = 0; onwidth(box.clientWidth); };
   // Without ResizeObserver (jsdom) the box is measured once, like shimmer.ts.
@@ -93,7 +98,9 @@ export function markColumns(table: HTMLTableElement) {
 
 /** Marks the column under the pointer with `data-hot`, header included.
  *  `fitTable` installs it; a table that plans its own fit uses it directly. */
-export function columnCursor(box: HTMLElement) {
+export const columnCursor: Attachment<HTMLElement> = fromAction(trackColumn);
+
+function trackColumn(box: HTMLElement) {
   let hot: HTMLElement[] = [];
   const clear = () => { for (const cell of hot) delete cell.dataset.hot; hot = []; };
   const over = (event: Event) => {
@@ -119,7 +126,9 @@ export function columnCursor(box: HTMLElement) {
 }
 
 /** Fits the table directly inside `box` by measuring it, step by step. */
-export function fitTable(box: HTMLElement) {
+export const fitTable: Attachment<HTMLElement> = fromAction(fitToPane);
+
+function fitToPane(box: HTMLElement) {
   let frame = 0;
   const apply = (step: number) => { box.dataset.fit = String(step); };
   const fit = () => {
@@ -141,7 +150,7 @@ export function fitTable(box: HTMLElement) {
   const content = new MutationObserver(schedule);
   content.observe(box, { childList: true, subtree: true, characterData: true });
   void document.fonts?.ready.then(schedule);
-  const cursor = columnCursor(box);
+  const cursor = trackColumn(box);
   fit();
   return {
     destroy() {

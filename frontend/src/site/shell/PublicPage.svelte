@@ -125,7 +125,7 @@
       <p role="status" class={{ empty: !status }}>{status}</p>
       {#if kind === 'decisions'}
         <h2>Most traded Prime items in this snapshot</h2>
-        <div class="public-table scroll" use:fitTable use:tableNavigation={'Most traded Prime items'}><table class="tw"><thead><tr><th class="l">Item</th><th>Daily median</th><th>Reported volume (48h)</th></tr></thead><tbody>
+        <div class="public-table scroll" {@attach fitTable} {@attach tableNavigation(() => 'Most traded Prime items')}><table class="tw"><thead><tr><th class="l">Item</th><th>Daily median</th><th>Reported volume (48h)</th></tr></thead><tbody>
           {#each candidates as row}<tr><td class="l">{@render itemLink(row.slug)}</td><td class="price">{@render plat_(row.price)}</td><td>{count(row.volume)}</td></tr>{:else}<tr><td class="l" colspan="3">No priced Prime listings have known positive activity in this snapshot.</td></tr>{/each}
         </tbody></table></div>
         <h2>Choose your next selling decision</h2>
@@ -135,7 +135,7 @@
       {#if kind === 'sets' || kind === 'item' && data.sets.some(s => s.slug === slug || s.parts.some(p => p.slug === slug))}
         {#each data.sets.filter(s => kind === 'sets' || s.slug === slug || s.parts.some(p => p.slug === slug)) as set}
           <h2 id={decision ? 'set-vs-parts' : undefined}>{set.name}: set versus components</h2>
-          <div class="public-table scroll" use:fitTable use:tableNavigation={`${set.name} price comparison`}><table class="tw"><thead><tr><th class="l">Item</th><th><abbr title="Quantity">Qty</abbr></th><th><abbr title="Latest daily median, per unit">Unit price</abbr></th></tr></thead><tbody>
+          <div class="public-table scroll" {@attach fitTable} {@attach tableNavigation(() => `${set.name} price comparison`)}><table class="tw"><thead><tr><th class="l">Item</th><th><abbr title="Quantity">Qty</abbr></th><th><abbr title="Latest daily median, per unit">Unit price</abbr></th></tr></thead><tbody>
             <tr><td class="l">{@render itemLink(set.slug)}{#if decision}{@render orders(set.slug, 'Check set orders')}{/if}</td><td>1 set</td><td class="price">{@render plat_(data.items.find(i => i.slug === set.slug)?.price)}</td></tr>
             {#each set.parts as part}<tr><td class="l">{@render itemLink(part.slug)}{#if decision}{@render orders(part.slug, 'Check part orders')}{/if}</td><td>{part.quantity ?? 'Unknown'}</td><td class="price">{@render plat_(data.items.find(i => i.slug === part.slug)?.price)}</td></tr>{/each}
           </tbody></table></div>
@@ -153,7 +153,7 @@
       {#if kind === 'ducats'}
         <div class="ui-toolbar public-controls"><label>Find a Prime part <input class="ui-input" type="search" disabled={!enhanced} bind:value={query} /></label></div>
         <p>Showing up to 60 priced parts, lowest platinum per 100 ducats first. Platinum per 100 ducats (p/100d) = daily median ÷ ducats × 100. Items without a positive price or ducat value are excluded.</p>
-        <div class="public-table scroll" use:fitTable use:tableNavigation={"Ducat opportunity costs"}><table class="tw"><thead><tr>
+        <div class="public-table scroll" {@attach fitTable} {@attach tableNavigation(() => "Ducat opportunity costs")}><table class="tw"><thead><tr>
           <th class="l" aria-sort={sort === 'name' ? 'ascending' : 'none'}>{@render sortBy('name', 'Prime part')}</th>
           <th aria-sort={sort === 'cost' ? 'ascending' : 'none'} title="Platinum per 100 ducats">{@render sortBy('cost', 'p/100d')}</th>
           <th>Daily median</th>

@@ -73,8 +73,8 @@
   {#if entry.delivery === 'failed'}<p class="ui-notice" data-tone="bad">{t('note.popupFailed')}</p>{/if}
   {#if entry.delivery === 'pending'}<p class="evidence">{t('note.popupPending')}</p>{/if}
   <div class="ui-toolbar entry-actions">
-    <button class="btn" use:pending={busy} onclick={onopen}>{t(`note.go.${entry.target}`)}</button>
-    {#if !entry.read}<button class="btn ghost" use:pending={busy} onclick={() => {
+    <button class="btn" {@attach pending(() => busy)} onclick={onopen}>{t(`note.go.${entry.target}`)}</button>
+    {#if !entry.read}<button class="btn ghost" {@attach pending(() => busy)} onclick={() => {
       // The button goes once the entry is read; its row's open action keeps focus.
       const row = document.activeElement?.closest('li');
       onread();

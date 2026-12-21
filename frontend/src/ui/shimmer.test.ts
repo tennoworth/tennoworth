@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { PULSE_MS, pulseCenter, resolveFrame, shimmer, sparksAt, sweepCenter } from './shimmer';
+import { flushSync } from 'svelte';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { attachTo, reactiveBox } from '../dev/testing/controller-test-root.svelte';
+import { PULSE_MS, pulseCenter, resolveFrame, shimmer, sparksAt, sweepCenter, type ShimmerParams } from './shimmer';
+
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('resolveFrame', () => {
   it('draws nothing when off, even mid-pass', () => {
@@ -67,19 +71,38 @@ describe('sparksAt', () => {
   });
 });
 
-describe('shimmer action', () => {
+describe('shimmer on a field', () => {
   it('adds nothing to a field that never shimmers', () => {
     const node = document.createElement('span');
-    const action = shimmer(node, { mode: 'off' });
-    action.update({ mode: 'off', pulse: 1 });
+    const params = reactiveBox<ShimmerParams>({ mode: 'off' });
+    const detach = attachTo(node, shimmer(() => params.value));
+    params.value = { mode: 'off', pulse: 1 };
+    flushSync();
     expect(node.querySelector('canvas')).toBeNull();
-    action.destroy();
+    detach();
   });
 
   it('stays inert where canvas drawing is unavailable', () => {
     const node = document.createElement('span');
-    const action = shimmer(node, { mode: 'live', sparks: true });
+    const detach = attachTo(node, shimmer(() => ({ mode: 'live', sparks: true })));
     expect(node.querySelector('canvas')).toBeNull();
-    action.destroy();
+    detach();
+  });
+
+  it('keeps one canvas while the mode and the pulse change, and removes it at the end', () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ clearRect() {} } as unknown as CanvasRenderingContext2D);
+    const node = document.createElement('span');
+    const params = reactiveBox<ShimmerParams>({ mode: 'idle', pulse: 0 });
+    const detach = attachTo(node, shimmer(() => params.value));
+    const canvas = node.querySelector('canvas');
+    expect(canvas).not.toBeNull();
+    for (const next of [{ mode: 'live', pulse: 0 }, { mode: 'live', pulse: 1 }, { mode: 'idle', pulse: 1 }] as const) {
+      params.value = next;
+      flushSync();
+      expect(node.querySelector('canvas')).toBe(canvas);
+    }
+    detach();
+    expect(node.querySelector('canvas')).toBeNull();
   });
 });

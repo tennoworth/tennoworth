@@ -109,7 +109,7 @@ function rarityInitial(rarity: string): string {
           <!-- One row per relic, so thirty relics compare down columns instead
                of filling thirty cards. The refinement ladder is four cells on
                one scale per row; the recommended rung is the inverted cell. -->
-          <div data-shell class="scroll" use:fitTable>
+          <div data-shell class="scroll" {@attach fitTable}>
           <table data-shell class="tw relic-table">
             <thead data-shell><tr data-shell>
               <th data-shell class="l relic-name">{t('relic.col.relic')}</th><th data-shell>{t('relic.col.own')}</th><th data-shell class="l">{t('relic.col.decision')}</th>

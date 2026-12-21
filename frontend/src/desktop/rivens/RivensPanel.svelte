@@ -315,14 +315,14 @@
     <div class="line"><span class="exp">{t('riven.empty')}</span></div>
   {:else}
     <div class="bar">
-      <span class="ui-segmented xs" role="group" aria-label={t('riven.filter')} data-testid="verdict-filter" use:roving>
+      <span class="ui-segmented xs" role="group" aria-label={t('riven.filter')} data-testid="verdict-filter" {@attach roving()}>
         {#each FILTERS as f (f)}
           <button type="button" aria-pressed={verdictFilter === f} disabled={f !== 'all' && counts[f] === 0} onclick={() => setFilter(f)}>{t(FILTER_LABEL[f], { count: counts[f] })}</button>
         {/each}
       </span>
       <span class="exp">{t('riven.sortedByVerdict')}</span>
     </div>
-    <div class="scroll" use:fitTable bind:this={tableEl}>
+    <div class="scroll" {@attach fitTable} bind:this={tableEl}>
       <table class="tw fixed">
         <colgroup>
           <col style="width:9.5rem" />
@@ -374,7 +374,7 @@
                     aria-labelledby="riven-{ri}-comps {rowName}"
                     onclick={() => showComps(row)}
                     disabled={!r.slug}
-                    use:busy={compsBusy !== null}
+                    {@attach busy(() => compsBusy !== null)}
                     aria-expanded={r.slug ? openRow === row.key : undefined}
                     title={t(r.slug ? 'riven.compsHelp' : 'riven.noComps')}
                   >
@@ -500,7 +500,7 @@
               <tr class="drawer-row">
                 <td colspan="8">
                   <div class="comps-bar">
-                    <span class="ui-segmented xs" role="group" aria-label={t('riven.compareWith')} use:roving>
+                    <span class="ui-segmented xs" role="group" aria-label={t('riven.compareWith')} {@attach roving()}>
                       <button type="button" aria-pressed={scopeOf(row) === 'matched'} disabled={!row.filter || compsBusy !== null} onclick={() => setScope(row, 'matched')}>{t('riven.samePositive')}</button>
                       <button type="button" aria-pressed={scopeOf(row) === 'weapon'} disabled={compsBusy !== null} onclick={() => setScope(row, 'weapon')}>{t('riven.allOnWeapon')}</button>
                     </span>

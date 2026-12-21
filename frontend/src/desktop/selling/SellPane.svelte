@@ -7,6 +7,7 @@
 
 
   import type { Snippet } from 'svelte';
+  import { fromAction } from 'svelte/attachments';
   import type { ProtectionState } from '../../contracts/protection';
   import type { Market, OwnedRecord, TradeAllowance } from '../../contracts/data';
   import type { PriceRule } from '../../domain/price-rule';
@@ -392,7 +393,7 @@
 {#if marketLoadError}
   <div class="ui-notice" data-tone="bad" role="alert">
     {marketLoadError}
-    {#if onreloadmarket}<button class="btn" use:busy={marketReloading} onclick={onreloadmarket}>{marketReloading ? t('sell.reloadingMarket') : t('sell.reloadMarket')}</button>{/if}
+    {#if onreloadmarket}<button class="btn" {@attach busy(() => marketReloading)} onclick={onreloadmarket}>{marketReloading ? t('sell.reloadingMarket') : t('sell.reloadMarket')}</button>{/if}
   </div>
 {:else if marketFreshness === 'stale'}
   <p class="ui-notice" data-tone="warn">
@@ -507,7 +508,7 @@
 <!-- Bar 1 · scope: presets and their hint; the table adds the name filter
      and this Filters popover at the bar's end. -->
 {#snippet scopeRow()}
-  <div class="ui-segmented presets-row" role="group" aria-label={t('sell.scopePreset')} use:roving>
+  <div class="ui-segmented presets-row" role="group" aria-label={t('sell.scopePreset')} {@attach roving()}>
     {#each PRESET_NAMES as name}
       <button
         type="button"
@@ -523,7 +524,7 @@
 {/snippet}
 
 {#snippet filtersControl()}
-  <details class="filter-disclosure" open={filtersOpen} ontoggle={toggleFiltersOpen} use:closeOnEscape>
+  <details class="filter-disclosure" open={filtersOpen} ontoggle={toggleFiltersOpen} {@attach fromAction(closeOnEscape)}>
     <summary>
       <span class="dis-label">{t('sell.filters')}</span>
       {#if activeFilterChips.length > 0}<span class="dis-count">{activeFilterChips.length}</span>{/if}
@@ -590,7 +591,7 @@
 
 {#snippet categoriesRow()}
   {#if availableTags.length > 0}
-    <div class="toolbar-group tagchips" role="group" aria-label={t('sell.itemTypes')} use:roving={':scope > button.chip, :scope > button.tags-more'}>
+    <div class="toolbar-group tagchips" role="group" aria-label={t('sell.itemTypes')} {@attach roving(':scope > button.chip, :scope > button.tags-more')}>
       {#each shownTags as [tag, count] (tag)}
         {@render tagChip(tag, count)}
       {/each}
@@ -613,14 +614,14 @@
         <!-- Clear and the OR note keep their space here, so picking a tag never
              pushes the list down. -->
         <div class="tags-narrow-row">
-          <span class="shimmer-field" use:shimmer={{ mode: narrowFocused ? 'live' : 'off', pulse: narrowPulse }}>
+          <span class="shimmer-field" {@attach shimmer(() => ({ mode: narrowFocused ? 'live' : 'off', pulse: narrowPulse }))}>
             <input id="tags-narrow" class="tags-narrow" type="text" placeholder={t('sell.tagsNarrow')} aria-label={t('sell.tagsNarrowLabel')} bind:value={tagQuery} onfocus={() => (narrowFocused = true)} onblur={() => (narrowFocused = false)} />
           </span>
           <span class={['tag-or-note', { reserved: activeTags.size < 2 }]} aria-hidden={activeTags.size < 2}>{t('sell.tagsOr')}</span>
           <span class={['tags-clear-slot', { reserved: activeTags.size === 0 }]} inert={activeTags.size === 0}>{@render clearTags()}</span>
         </div>
         {#each tagGroups as { group, tags } (group)}
-          <div class={['tagset', { wide: tags.length > 8 }]} role="group" aria-label={t(GROUP_LABEL[group])} use:roving={':scope > button.chip'}>
+          <div class={['tagset', { wide: tags.length > 8 }]} role="group" aria-label={t(GROUP_LABEL[group])} {@attach roving(':scope > button.chip')}>
             <span class="tagset-label">{t(GROUP_LABEL[group])} <span class="chip-count">{tags.length}</span></span>
             {#each tags as [tag, count] (tag)}
               {@render tagChip(tag, count)}
@@ -636,7 +637,7 @@
 
 {#snippet narrowChips()}
   {#if activeFilterChips.length > 0}
-    <div class="toolbar-group active-filters" role="group" aria-label={t('sell.activeFilters')} use:roving>
+    <div class="toolbar-group active-filters" role="group" aria-label={t('sell.activeFilters')} {@attach roving()}>
       {#each activeFilterChips as f, index (f.key)}
         <button type="button" class="chip fchip" aria-label={t('sell.removeFilter', { filter: f.label })} title={t('sell.removeFilterTitle')} onclick={() => {
           f.clear();

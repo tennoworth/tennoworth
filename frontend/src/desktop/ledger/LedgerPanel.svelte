@@ -284,7 +284,7 @@ import type { TradeReading } from '../../contracts/generated/web';
     {/if}
     <!-- One setting, so one line rather than a titled panel. -->
     <div class="setting-line" role="group" aria-label={tr('ledger.automation')}>
-      <label class="check" for="ledger-auto-close"><input id="ledger-auto-close" type="checkbox" checked={autoClose} onchange={toggleAutoClose} disabled={!status.path} use:busy={savingAutoClose} /> {tr('ledger.autoClose')}</label>
+      <label class="check" for="ledger-auto-close"><input id="ledger-auto-close" type="checkbox" checked={autoClose} onchange={toggleAutoClose} disabled={!status.path} {@attach busy(() => savingAutoClose)} /> {tr('ledger.autoClose')}</label>
       <span class="muted">{tr('ledger.autoCloseNote')}</span>
     </div>
   {/if}
@@ -308,7 +308,7 @@ import type { TradeReading } from '../../contracts/generated/web';
           {#if weekMedian !== null && weekMedian > 0}<p class="caption">{tr('ledger.medianNote', { plat: plat(weekMedian) })}</p>{/if}
           <details class="table-view">
             <summary>{tr('ledger.showTable')}</summary>
-            <div class="scroll" use:fitTable>
+            <div class="scroll" {@attach fitTable}>
               <table class="tw week-table">
                 <thead><tr><th class="l" scope="col">{tr('ledger.col.week')}</th><th class="r" scope="col">{tr('ledger.col.realised')}</th><th class="r" scope="col">{tr('ledger.col.sales')}</th></tr></thead>
                 <tbody>
@@ -369,7 +369,7 @@ import type { TradeReading } from '../../contracts/generated/web';
         </div>
       {/if}
       <div class="setting-line">
-        <label class="check" for="ledger-outcomes"><input id="ledger-outcomes" type="checkbox" checked={outcomes.enabled} onchange={toggleOutcomes} use:busy={savingOutcomes} /> {tr('ledger.keepRecord')}</label>
+        <label class="check" for="ledger-outcomes"><input id="ledger-outcomes" type="checkbox" checked={outcomes.enabled} onchange={toggleOutcomes} {@attach busy(() => savingOutcomes)} /> {tr('ledger.keepRecord')}</label>
         <span class="muted">{tr('ledger.keepRecordNote')}</span>
       </div>
     </details>
@@ -381,7 +381,7 @@ import type { TradeReading } from '../../contracts/generated/web';
   {:else if trades.length === 0}
     <div class="ui-notice">{tr('ledger.empty')}</div>
   {:else}
-    <div class="scroll" use:fitTable bind:this={historyEl}>
+    <div class="scroll" {@attach fitTable} bind:this={historyEl}>
       <table class="tw fixed trade-history">
         <colgroup><col style="width:11rem" /><col style="width:6rem" /><col /><col style="width:11rem" /><col style="width:7rem" /><col style="width:8rem" /><col style="width:2.75rem" /></colgroup>
         <thead><tr><th>{tr('ledger.col.when')}</th><th>{tr('ledger.col.trade')}</th><th class="l">{tr('ledger.col.items')}</th><th class="l" data-report-private>{tr('ledger.col.with')}</th><th class="r">{tr('ledger.col.plat')}</th><th>{tr('ledger.col.listing')}</th><th></th></tr></thead>
@@ -417,9 +417,9 @@ import type { TradeReading } from '../../contracts/generated/web';
                     {/if}
                     <label class="check"><input type="checkbox" bind:checked={draft.hidden} /> {tr('ledger.leaveOut')}</label>
                     <div class="actions">
-                      <button class="btn xs" onclick={() => save(t)} disabled={!canSave(t)} use:busy={savingReading}>{tr('ledger.save')}</button>
+                      <button class="btn xs" onclick={() => save(t)} disabled={!canSave(t)} {@attach busy(() => savingReading)}>{tr('ledger.save')}</button>
                       <button class="btn xs ghost" onclick={closeEditor}>{tr('ledger.cancel')}</button>
-                      {#if t.reading}<button class="btn xs ghost" onclick={() => saveReading(t, null)} use:busy={savingReading}>{tr('ledger.revert')}</button>{/if}
+                      {#if t.reading}<button class="btn xs ghost" onclick={() => saveReading(t, null)} {@attach busy(() => savingReading)}>{tr('ledger.revert')}</button>{/if}
                     </div>
                   </div>
                 </td>

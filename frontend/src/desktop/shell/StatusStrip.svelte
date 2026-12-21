@@ -3,6 +3,7 @@
   const STATE_WORDS = { fresh: 'strip.state.fresh', aging: 'strip.state.aging', stale: 'strip.state.stale', unknown: 'strip.state.unknown' } as const;
   const stateWord = (state: string) => t(STATE_WORDS[state as keyof typeof STATE_WORDS] ?? 'strip.state.unknown');
 import type { Snippet } from 'svelte';
+import { fromAction } from 'svelte/attachments';
 import type { InventoryController } from '../inventory/controller.svelte';
 import type { ListingController } from '../selling/controller.svelte';
 import type { FilterController } from '../selling/filters.svelte';
@@ -162,7 +163,7 @@ import type { PresenceController } from '../presence/presence.svelte';
        Restore / Clear) live one click deeper in the Refresh menu. With its own
        buttons the strip is also the window's title bar: drag it by anything
        that is not a control, double-click to maximize. -->
-  <header data-shell class={['statusbar', { 'shell-strip': inShell, 'has-chrome': !!chrome }]} data-tauri-drag-region={chrome ? 'deep' : undefined} use:headerClearance={inShell} use:fitOneLine={inShell}>
+  <header data-shell class={['statusbar', { 'shell-strip': inShell, 'has-chrome': !!chrome }]} data-tauri-drag-region={chrome ? 'deep' : undefined} {@attach fromAction(headerClearance, () => inShell)} {@attach fromAction(fitOneLine, () => inShell)}>
     <div data-shell class="brand">
       <h1 data-shell>TennoWorth</h1>
       {#if !inShell}<span data-shell class="sub">{t('strip.tagline')}</span>{/if}
@@ -193,16 +194,16 @@ import type { PresenceController } from '../presence/presence.svelte';
             aria-expanded={refreshOpen}
             aria-controls="refresh-pop"
             aria-busy={inventory.pullingInventory}
-            use:busy={inventory.pullingInventory}
+            {@attach busy(() => inventory.pullingInventory)}
             title={inventory.pullingInventory
               ? t('strip.refreshingTitle')
               : t('strip.refreshTitle')}
           >{inventory.pullingInventory ? t('strip.refreshing') : t('strip.refresh')}</button>
           {#if refreshOpen}
-            <div data-shell id="refresh-pop" class="refresh-pop" data-tauri-drag-region="false" use:closeOnFocusOut={{ trigger: () => refreshTrigger, close: () => { refreshOpen = false; confirmingClear = false; } }}>
+            <div data-shell id="refresh-pop" class="refresh-pop" data-tauri-drag-region="false" {@attach closeOnFocusOut({ trigger: () => refreshTrigger, close: () => { refreshOpen = false; confirmingClear = false; } })}>
               {#if inventory.inventoryName}<p data-shell class="rp-name">{inventory.inventoryName}</p>{/if}
               <p data-shell class="rp-lede">{t('strip.menuLede')}</p>
-              <button data-shell class="rp-primary" data-testid="desktop-scan" onclick={refreshFromGame} use:busy={inventory.pullingInventory}>
+              <button data-shell class="rp-primary" data-testid="desktop-scan" onclick={refreshFromGame} {@attach busy(() => inventory.pullingInventory)}>
                 {inventory.pullingInventory ? t('firstRun.scanning') : t('strip.scanGame')}
               </button>
               <div data-shell class="rp-sep" aria-hidden="true"></div>
@@ -262,7 +263,7 @@ import type { PresenceController } from '../presence/presence.svelte';
       <div data-shell class="cell end more">
         <button data-shell type="button" class="cellbtn more-trigger" bind:this={moreTrigger} aria-expanded={moreOpen} aria-controls="more-pop" onclick={() => (moreOpen = !moreOpen)}>{t('strip.more')}</button>
         {#if moreOpen}
-          <div data-shell id="more-pop" class="more-pop" data-tauri-drag-region="false" use:closeOnFocusOut={{ trigger: () => moreTrigger, close: () => (moreOpen = false) }}>
+          <div data-shell id="more-pop" class="more-pop" data-tauri-drag-region="false" {@attach closeOnFocusOut({ trigger: () => moreTrigger, close: () => (moreOpen = false) })}>
             <button data-shell type="button" onclick={() => { moreTrigger?.focus(); moreOpen = false; onupdates(); }}>{t('strip.checkUpdates')}</button>
             <button data-shell type="button" onclick={() => { moreTrigger?.focus(); moreOpen = false; onfeedback(); }}>{t('strip.sendFeedback')}</button>
             <hr data-shell />

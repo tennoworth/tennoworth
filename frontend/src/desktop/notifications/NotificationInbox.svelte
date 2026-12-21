@@ -77,8 +77,8 @@
 <section class="ui-panel ui-stack inbox" aria-label={t('inbox.history')} aria-busy={loading || busy}>
   <div class="ui-toolbar inbox-controls">
     <div class="ui-toolbar"><button class="btn" onclick={onsettings}>{t('inbox.settings')}</button>
-    <button class="btn" disabled={!entries.some(n => !n.read)} use:pending={busy} onclick={markAll}>{t('inbox.markAll')}</button>
-    <button class="btn clear-history" disabled={!entries.length} use:pending={busy} onclick={() => { confirmClear = true; focusLater(() => document.querySelector<HTMLElement>('.clear-confirm .keep')); }}>{t('inbox.clear')}</button></div>
+    <button class="btn" disabled={!entries.some(n => !n.read)} {@attach pending(() => busy)} onclick={markAll}>{t('inbox.markAll')}</button>
+    <button class="btn clear-history" disabled={!entries.length} {@attach pending(() => busy)} onclick={() => { confirmClear = true; focusLater(() => document.querySelector<HTMLElement>('.clear-confirm .keep')); }}>{t('inbox.clear')}</button></div>
     <label><input type="checkbox" class="unread-only" bind:checked={unreadOnly} onchange={() => (page = 0)} /> {t('inbox.unreadOnly')}</label>
     {#if loaded}<span class="history-count">{t('inbox.count', { unread, count: entries.length })}</span>{/if}
   </div>
@@ -87,11 +87,11 @@
     <div class="ui-notice ui-toolbar clear-confirm" role="group" aria-labelledby="clear-question"
       onkeydown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); cancelClear(); } }}>
       <span id="clear-question">{t('inbox.clearAsk')}</span>
-      <button class="btn bad" use:pending={busy} onclick={() => action(async () => { await desktopClearNotifications(); confirmClear = false; focusLater(() => document.querySelector<HTMLElement>('.inbox-controls .btn')); })}>{t('inbox.clearConfirm')}</button>
-      <button class="btn keep" use:pending={busy} onclick={cancelClear}>{t('inbox.cancel')}</button>
+      <button class="btn bad" {@attach pending(() => busy)} onclick={() => action(async () => { await desktopClearNotifications(); confirmClear = false; focusLater(() => document.querySelector<HTMLElement>('.inbox-controls .btn')); })}>{t('inbox.clearConfirm')}</button>
+      <button class="btn keep" {@attach pending(() => busy)} onclick={cancelClear}>{t('inbox.cancel')}</button>
     </div>
   {/if}
-  {#if error}<div class="ui-notice" data-tone="bad" role="alert">{error} <button class="btn xs" use:pending={busy} onclick={load}>{t('inbox.retry')}</button></div>{/if}
+  {#if error}<div class="ui-notice" data-tone="bad" role="alert">{error} <button class="btn xs" {@attach pending(() => busy)} onclick={load}>{t('inbox.retry')}</button></div>{/if}
   {#if !loaded}{#if loading}<LoadingRows framed label={t('inbox.loading')} />{/if}
   {:else if !visible.length && !error}<p class="caught-up" tabindex="-1">{t(unreadOnly ? 'inbox.caughtUp' : 'inbox.empty')}</p>
   {:else}
