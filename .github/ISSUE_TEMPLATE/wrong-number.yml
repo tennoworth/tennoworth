@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Reports are public. The app blacks out your inventory in the picture it copies; check the picture before you paste it.
+        Reports are public. The app blacks out other players' names in the picture it copies; check the picture before you paste it.
         Paste the picture the app copied into "What the app showed" (Ctrl+V), or attach a screenshot there.
   # The app prefills every field below from the link. Keep these ids stable:
   # installed apps link to them. The box job that lists open reports reads
