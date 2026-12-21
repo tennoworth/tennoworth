@@ -1007,8 +1007,9 @@ is wrong instead of describing it, and posts it as a public GitHub issue.
   out in the picture (a solid `--fg` fill) and its facts read "hidden
   (inventory)", unticked and disabled: Own, Δ, Raw value and Stack value
   (`private` on the Sell column definitions), owned counts, earnings and
-  totals on every view (the whole Ledger), and every other player's name
-  (trade partners, buyers, sellers, riven owners, the price-watch offer).
+  totals on every view (the whole Ledger; trade, price-watch, digest and
+  Baro notifications), and every other player's name (trade partners,
+  buyers, sellers, riven owners, the price-watch offer).
   A view that shows any of these marks it the same way, and
   `report-privacy.spec.ts` walks the sample views to check; a private column header hides its whole column, and
   private text inside a public cell is left out of the facts too. A row names
