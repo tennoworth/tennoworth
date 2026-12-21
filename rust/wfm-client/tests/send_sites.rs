@@ -159,6 +159,9 @@ fn raw_http_send_sites_are_classified() {
         ("tennoworth-desktop/src/vision/ocr_models.rs", 1),
         ("wfm-scrape/src/ingest/catalog.rs", 1),
         ("wfm-scrape/src/ingest/transport.rs", 1),
+        // GitHub's issues API, unauthenticated, four runs an hour: the open
+        // price reports the apps list (open_reports.rs).
+        ("wfm-scrape/src/open_reports.rs", 1),
         // Warframe wiki thumbnails: paced, budgeted and conditional (art.rs).
         ("wfm-scrape/src/art.rs", 1),
     ];
