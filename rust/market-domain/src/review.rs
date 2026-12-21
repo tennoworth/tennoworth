@@ -20,6 +20,7 @@ use crate::listing::{
     bulk_lot, listing_price, reasonable_lowest_ask, ListingPriceRequest, LiveAskRead, LiveBook,
     PriceBasis, PriceEvidence, PriceRule,
 };
+use crate::math::avg_is_90d_median;
 use crate::math::sell_priority::{clearing_price, PricedEntry};
 use crate::page::{self, deserialize_by_reading};
 use crate::trade_session::{session_added, valid_session_lot, SessionAdded};
@@ -197,9 +198,10 @@ pub enum PriceAnchor {
 }
 
 /// What `avg` is for a row: the 48-hour average, or the 90-day median that
-/// stands in for an item with no trade in the last 48 hours.
-fn average_anchor(vol: Option<f64>) -> PriceAnchor {
-    if vol.is_some_and(|v| v <= 0.0) {
+/// stands in for an item with no trade in the last 48 hours. The same rule
+/// marks the price in the tables, so the caution and the asterisk agree.
+fn average_anchor(avg: f64, vol: Option<f64>) -> PriceAnchor {
+    if vol.is_some_and(|v| avg_is_90d_median(avg, v)) {
         PriceAnchor::Median90d
     } else {
         PriceAnchor::Average
@@ -258,7 +260,7 @@ pub(crate) fn off_average(platinum: f64, avg: f64, vol: f64) -> Option<PriceOff>
     off_band(platinum, avg).then(|| {
         let off = (platinum - avg) / avg * 100.0;
         PriceOff {
-            anchor: average_anchor(Some(vol)),
+            anchor: average_anchor(avg, Some(vol)),
             reference: avg,
             percent: (PRICE_OFF_BAND * 100.0).round(),
             off: Some(off.signum() * off.abs().ceil()),
@@ -275,7 +277,7 @@ fn price_off(
     let anchor = if off_band(platinum, prefill) {
         (PriceAnchor::Suggested, prefill)
     } else if !own_rule && off_band(platinum, avg) {
-        (average_anchor(vol), avg)
+        (average_anchor(avg, vol), avg)
     } else {
         return None;
     };
