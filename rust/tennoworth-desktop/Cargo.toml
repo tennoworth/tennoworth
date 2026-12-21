@@ -126,7 +126,7 @@ webkit2gtk = { version = "2", features = ["v2_40"] }
 xcb = { version = "1.7", features = ["randr"] }
 # Layer-shell gives the passive overlay compositor-owned stacking above a
 # fullscreen game; Cairo renders into Wayland shared-memory buffers.
-cairo-rs = "0.18"
+cairo-rs = "0.22"
 memmap2 = "0.9"
 rustix = { version = "1", features = ["event", "fs"] }
 wayland-client = "0.31"
