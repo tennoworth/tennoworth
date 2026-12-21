@@ -12,7 +12,8 @@ repository rulesets are in [github-rulesets/](github-rulesets/).
 [CONTRIBUTING.md](../CONTRIBUTING.md#submit-a-pull-request)),
 `release-desktop` (manual dispatch bound to an approved commit; its two builds
 are the reusable `release-build`, which `release-dry-run` also runs, unsigned
-and unpublished, on pull requests from `release/` branches; creates the
+and unpublished, on pull requests from `release/`, `deps/` and Dependabot's
+Cargo branches; creates the
 immutable `desktop-v*` tag during publication, then announces the release in
 the project's Discord), the manual `announce-release` (re-announces a published
 release, for a backfill or after a failed announcement), `build-web`,
