@@ -1773,9 +1773,8 @@ describe.skipIf(process.platform === 'win32')('player-count logger', () => {
 
 describe('jobs that follow a skipped job', () => {
   // GitHub skips a job when anything earlier in its chain was skipped, unless
-  // its own condition calls a status function. The rolling publishers built on
-  // every manual run and published nothing, in green runs.
-  const status = /\b(always|cancelled|success|failure)\(\)/;
+  // its own condition calls a status function other than the default success().
+  const status = /\b(always|cancelled|failure)\(\)/;
   const dir = new URL('../.github/workflows/', import.meta.url);
   for (const file of readdirSync(fileURLToPath(dir)).filter(name => /\.ya?ml$/.test(name))) test(file, () => {
     const jobs = (Bun.YAML.parse(readFileSync(new URL(file, dir), 'utf8')) as any).jobs ?? {};
@@ -1787,7 +1786,7 @@ describe('jobs that follow a skipped job', () => {
 
   test('the weekly republish requires the publish job itself', () => {
     const run = (Bun.YAML.parse(readFileSync(new URL('republish-rolling.yml', dir), 'utf8')) as any).jobs.republish.steps[0].run as string;
-    expect(run).toContain('select(.name | test("(^| / )publish$")) | .conclusion');
+    expect(run).toContain(`select(.name | test("(^| / )publish$")) | .conclusion' | grep -qx success || {`);
   });
 });
 
@@ -1800,6 +1799,8 @@ describe('website deploy token', () => {
     const holding = jobs.deploy.steps.filter((step: any) => JSON.stringify(step).includes('CLOUDFLARE_API_TOKEN'));
     expect(holding.map((step: any) => step.run)).toEqual(['bun run deploy']);
     expect(jobs.publish.needs).toEqual(['build', 'deploy']);
+    // refresh-web takes a published snapshot line to mean the live site has it.
+    expect(jobs.publish.if).toBe("${{ !cancelled() && needs.build.result == 'success' && needs.deploy.result == 'success' }}");
   });
 });
 

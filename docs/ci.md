@@ -85,11 +85,10 @@ setup-bun's own small binary cache still saves on a miss in any event.
 A job that compiles anything holds a read-only token. Workflows that publish
 build in a `contents: read` job, pass the result on as an artifact, and
 publish from a separate job that checks out only `.github/actions` and
-compiles nothing. `build-web` deploys the same way: only its `deploy` job, which
-unpacks the built bundle and installs Wrangler, can read the Cloudflare token.
-`deploy-layout.test.ts` checks every workflow for this,
-counting a called workflow's job without its own permissions as able to
-write.
+compiles nothing. `deploy-layout.test.ts` checks every workflow for this,
+counting a called workflow's job without its own permissions as able to write.
+`build-web` deploys the same way: only its `deploy` job, which unpacks the
+built bundle and installs Wrangler, can read the Cloudflare token.
 
 ## Toolkit decisions
 
