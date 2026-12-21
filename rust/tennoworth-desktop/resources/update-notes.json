@@ -3137,6 +3137,50 @@
       "date": "2026-12-21",
       "changes": [
         {
+          "id": "monthly-traded-priced",
+          "kind": "improved",
+          "title": "Items that trade monthly get a price",
+          "body": "About 960 items with trades in the past four weeks but none in the last 48 hours, hundreds of relics and mods among them, now have a price instead of none. Their Avg is the 90-day median, and the calendar gives them no Sell now or Wait.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "median-avg-marked",
+          "kind": "improved",
+          "title": "A median says it is one",
+          "body": "An Avg that is the 90-day median carries an asterisk with a note under the table, and the listing review, Trade Session and the column guides say which figure a price is judged against. The price rule's basis now reads \"48-hour average sale, else 90-day median\".",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "avg-follows-real-moves",
+          "kind": "fixed",
+          "title": "Real crashes and spikes show up",
+          "body": "When an item's price really moves, with many trades and the live order book agreeing, the 48-hour average follows it instead of holding the old median. Caustic Scope traded near 10p and was shown at 60p before.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "item-art-every-catalogue-item",
+          "kind": "fixed",
+          "title": "Pictures for more items",
+          "body": "Every catalogue item can get a picture now, including new primes, mods and arcanes and names with & or '. Quick Thinking, Maglev and Charged Shell no longer show their Flawed card.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
           "id": "point-and-report",
           "kind": "improved",
           "title": "Point at what looks wrong",

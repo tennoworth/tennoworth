@@ -60,9 +60,19 @@ format; the app explicitly identifies incomplete coverage for older upgrades.
 
 TennoWorth Desktop 0.10.116 is ready.
 
-This release is for everyone who has seen a price that looks wrong, or a screen that misbehaves, and had no quick way to say so. Send feedback now freezes the window, lets you point at the exact cell, row or panel, and turns it into a GitHub issue with what the app knew about it. Other players' names are blacked out before anything leaves your computer, and you see the exact picture first.
+This release is for everyone who prices from the app or has seen a price that looks wrong. About 960 items that trade every few weeks now have a price, a real crash or spike shows up instead of the old median, and a price that is the 90-day median says so. Send feedback now freezes the window, lets you point at the exact cell, row or panel, and turns it into a GitHub issue with what the app knew about it. Other players' names are blacked out before anything leaves your computer, and you see the exact picture first.
 
-## Changelog (4)
+## Changelog (8)
+
+### Prices
+
+- **Items that trade monthly get a price** About 960 items with trades in the past four weeks but none in the last 48 hours, hundreds of relics and mods among them, now have a price instead of none. Their Avg is the 90-day median, and the calendar gives them no Sell now or Wait. <!-- app-note {"id":"monthly-traded-priced","kind":"improved"} -->
+- **A median says it is one** An Avg that is the 90-day median carries an asterisk with a note under the table, and the listing review, Trade Session and the column guides say which figure a price is judged against. The price rule's basis now reads "48-hour average sale, else 90-day median". <!-- app-note {"id":"median-avg-marked","kind":"improved"} -->
+- **Real crashes and spikes show up** When an item's price really moves, with many trades and the live order book agreeing, the 48-hour average follows it instead of holding the old median. Caustic Scope traded near 10p and was shown at 60p before. <!-- app-note {"id":"avg-follows-real-moves","kind":"fixed"} -->
+
+### Item pictures
+
+- **Pictures for more items** Every catalogue item can get a picture now, including new primes, mods and arcanes and names with & or '. Quick Thinking, Maglev and Charged Shell no longer show their Flawed card. <!-- app-note {"id":"item-art-every-catalogue-item","kind":"fixed"} -->
 
 ### Feedback
 
