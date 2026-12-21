@@ -122,7 +122,7 @@
   {/if}
 
   {#if basket.needed > 0}
-    {@const scrapKnown = owned && !quantitiesUnavailable && !scrapLoading && !scrapError}
+    {const scrapKnown = $derived(owned && !quantitiesUnavailable && !scrapLoading && !scrapError)}
     {#if scrapKnown}
       <div class="budget">
         <Meter

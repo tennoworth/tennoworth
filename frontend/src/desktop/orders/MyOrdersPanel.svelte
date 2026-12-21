@@ -226,14 +226,14 @@
         </thead>
         <tbody>
           {#each controller.shown as o, index (o.id)}
-            {@const busy = controller.busyIds.has(o.id)}
-            {@const live = controller.liveTop.quotes.size > 0 ? controller.liveForOrder(o) : null}
-            {@const issues = controller.queue.filter((q) => q.id === o.id)}
-            {@const confirming = controller.confirmId === o.id || (controller.healthConfirmId === o.id && issues.length > 0)}
+            {const busy = $derived(controller.busyIds.has(o.id))}
+            {const live = $derived(controller.liveTop.quotes.size > 0 ? controller.liveForOrder(o) : null)}
+            {const issues = $derived(controller.queue.filter((q) => q.id === o.id))}
+            {const confirming = $derived(controller.confirmId === o.id || (controller.healthConfirmId === o.id && issues.length > 0))}
             <!-- Only a verdict the app can't vouch for is a caution: a quantity it
                  may have miscounted, or a drift read off the snapshot, where the
                  cheapest ask could be the player's own. -->
-            {@const unsure = issues.length > 0 && issues.every((q) => q.kind !== 'health' || controller.uncertain(q.h))}
+            {const unsure = $derived(issues.length > 0 && issues.every((q) => q.kind !== 'health' || controller.uncertain(q.h)))}
             <tr data-row={o.id} class:busy class:confirming data-report-item={o.slug || undefined} data-report-name={controller.itemName(o)}>
               <td class="l" class:action-edge={issues.length > 0 && !confirming && !unsure} class:caution-edge={unsure && !confirming}><span class="item-id">{#if o.slug}<ItemArt slug={o.slug} name={controller.itemName(o)} />{/if}<span>{controller.itemName(o)}{#if controller.itemTier(o)}<span class="muted">{' · '}{controller.itemTier(o)}</span>{/if}</span></span></td>
               <td class="l act fix">
@@ -248,7 +248,7 @@
                     {:else if controller.canFix(q.h)}
                       <button class="btn xs" class:bad={q.h.kind === 'not-owned'} use:focusIf={controller.restoreFocusTo === q.id} onclick={() => controller.armOrFix(q.h)} disabled={unconfirmed} use:waiting={busy} title={controller.healthWhy(q.h)}>{controller.healthAction(q.h)}</button>
                     {/if}
-                    {@const keepRules = controller.keepRulesFor(q.h)}
+                    {const keepRules = $derived(controller.keepRulesFor(q.h))}
                     {#if keepRules}<button class="btn xs ghost" onclick={keepRules} title={controller.healthWhy(q.h)} aria-label={t('orders.keepRulesFor', { item: controller.itemLabel(o) })}>{t('orders.action.keepRules')}</button>{/if}
                   {:else}
                     <!-- A snapshot price is days old: the fix is offered once a live check confirms it. -->
@@ -280,7 +280,7 @@
               <td class="l health-cell">
                 {#each issues as q (q.key)}
                   {#if q.kind === 'health'}
-                    {@const may = controller.uncertain(q.h)}
+                    {const may = $derived(controller.uncertain(q.h))}
                     <span class="issue" class:fix={!may && (q.h.kind === 'overpriced' || q.h.kind === 'underbid' || q.h.kind === 'underpriced')} class:may class:bad={q.h.kind === 'not-owned' && !may} title={controller.healthWhy(q.h)}>
                       {#if q.h.kind === 'overpriced' || q.h.kind === 'underbid' || q.h.kind === 'underpriced'}
                         <span class="to">{Number(q.h.current.toFixed(2))}p → <b>{Number(q.h.suggested.toFixed(2))}p</b></span>

@@ -491,7 +491,7 @@
       <div class="ui-setting-control">
         {#if onwhatsnew}<button class="btn" onclick={onwhatsnew}>{t('settings.whatsNew')}</button>{/if}
         {#if updates}
-          {@const info = updates.info}
+          {const info = $derived(updates.info)}
           {#if updates.installed}
             <button class="btn primary" onclick={() => updates.restart()}>{t('settings.restart')}</button>
           {:else if info?.available}
@@ -520,7 +520,7 @@
       </div>
     {/if}
     {#if updates?.linuxRequirement}
-      {@const requirement = updates.linuxRequirement}
+      {const requirement = $derived(updates.linuxRequirement)}
       <p class="side-note manual" data-testid="settings-linux-requirement">{[t('settings.linuxRequirement', { required: requirement.glibc_required }), requirement.glibc_found ? t('settings.linuxRequirementFound', { found: requirement.glibc_found }) : ''].filter(Boolean).join(' ')}</p>
     {/if}
     {#if updates?.needsManualInstall}

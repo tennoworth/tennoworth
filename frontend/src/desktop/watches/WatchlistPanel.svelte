@@ -296,8 +296,8 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
         <thead><tr><th class="l">{t('watches.col.item')}</th><th>{t('watches.col.condition')}</th><th>{t('watches.col.lastSeen')}</th><th>{t('watches.col.status')}</th><th>{t('watches.col.action')}</th></tr></thead>
         <tbody>
           {#each watches as w, row (w.id)}
-            {@const st = status(w)}
-            {@const o = lastOutcomes.get(w.id)}
+            {const st = $derived(status(w))}
+            {const o = $derived(lastOutcomes.get(w.id))}
             <tr>
               <td class="l">{w.name}{#if w.subtype}<span class="muted"> · {w.subtype}</span>{/if}</td>
               <td class="mono">{t(w.side === 'sell' ? 'watches.askAtMost' : 'watches.bidAtLeast')} {w.threshold}p</td>

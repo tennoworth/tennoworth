@@ -96,7 +96,7 @@
     {#each weeks as week (week.start)}
       <div class="week">
         {#each week.days as d, i (d)}
-          {@const n = count(d)}
+          {const n = $derived(count(d))}
           <button type="button" class="cell" class:out={new Date(d).getUTCMonth() !== week.month} style:grid-column={i + 1}
             data-day={d} tabindex={d === day || (!weeks.some((w) => w.days.includes(day)) && d === month) ? 0 : -1}
             onkeydown={(event) => dayKey(event, d)}

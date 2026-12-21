@@ -387,7 +387,7 @@ import type { TradeReading } from '../../contracts/generated/web';
         <thead><tr><th>{tr('ledger.col.when')}</th><th>{tr('ledger.col.trade')}</th><th class="l">{tr('ledger.col.items')}</th><th class="l" data-report-private>{tr('ledger.col.with')}</th><th class="r">{tr('ledger.col.plat')}</th><th>{tr('ledger.col.listing')}</th><th></th></tr></thead>
         <tbody>
           {#each shown as { trade: t, items } (t.id)}
-            {@const out = t.reading?.hidden ?? false}
+            {const out = $derived(t.reading?.hidden ?? false)}
             <tr class:left-out={out}>
               <td class="mono muted">{when(t.at)}</td>
               <td><span class="kind {t.kind}">{kindLabel(t.kind)}</span></td>

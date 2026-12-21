@@ -33,7 +33,7 @@
 </script>
 
 {#if watch.fresh}
-  {@const fresh = watch.fresh}
+  {const fresh = $derived(watch.fresh)}
   <section class="gm-offer" role="status" data-testid="gaming-watch-offer">
     <div class="gm-offer-text">
       <p class="gm-name">{t('offer.hit', { age: watch.age })} {t(fresh.side === 'sell' ? 'offer.sells' : 'offer.buys', { player: fresh.player, item: fresh.name, price: fresh.price, threshold: fresh.threshold })}</p>

@@ -56,13 +56,13 @@
       <span class="corner" style:grid-row="1 / 3"></span>
       {#each months as m (m.label)}<span class="mon" style:grid-column="{m.first + 2} / span {m.span}">{m.label}</span>{/each}
       {#each days as d, i (d)}
-        {@const wd = new Date(d).getUTCDay()}
+        {const wd = $derived(new Date(d).getUTCDay())}
         <span class="dn" class:weekend={wd === 0 || wd === 6} class:today={d === dayStart(now)} style:grid-column={i + 2} aria-hidden="true">{new Date(d).getUTCDate()}</span>
       {/each}
       {#each lanes as lane (lane.kind)}
         <span class="lab" data-kind={lane.kind} style:grid-row="{lane.row} / span {lane.tracks}"><i></i>{kindLabel(lane.kind)}</span>
         {#each days as d, i (d)}
-          {@const wd = new Date(d).getUTCDay()}
+          {const wd = $derived(new Date(d).getUTCDay())}
           <span class="col" class:week-edge={wd === 1} class:weekend={wd === 0 || wd === 6} style:--tracks={lane.tracks} style:grid-row="{lane.row} / span {lane.tracks}" style:grid-column={i + 2}></span>
         {/each}
         {#each lane.placed as { event, c, track } (event.id)}

@@ -141,8 +141,8 @@
           </tbody></table></div>
           <!-- The decision summary already states both totals on a set's own page. -->
           {#if !decision}
-            {@const total = partTotal(set, data)}
-            {@const setPrice = data.items.find(i => i.slug === set.slug)?.price}
+            {const total = $derived(partTotal(set, data))}
+            {const setPrice = $derived(data.items.find(i => i.slug === set.slug)?.price)}
             <p>Required parts total: <strong>{price(total)}</strong>. Set minus parts: <strong>{price(total == null || setPrice == null ? null : setPrice - total)}</strong>.</p>
           {/if}
         {/each}
@@ -214,7 +214,7 @@
   <button type="button" class="sort" disabled={!enhanced} onclick={() => (sort = key)}>{label}{#if sort === key}<span class="arrow" aria-hidden="true">↑</span>{/if}</button>
 {/snippet}
 {#snippet itemLink(value: string)}
-  {@const name = data.items.find(i => i.slug === value)?.name ?? value.replaceAll('_', ' ')}
+  {const name = $derived(data.items.find(i => i.slug === value)?.name ?? value.replaceAll('_', ' '))}
   <a href={published.includes(value) ? itemPath(value) : `https://warframe.market/items/${value}`}>{name}</a>
 {/snippet}
 

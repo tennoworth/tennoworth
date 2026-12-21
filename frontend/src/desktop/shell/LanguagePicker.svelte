@@ -149,7 +149,7 @@
       <span class="mark" class:ready={mark.ready} aria-hidden="true"
         style:transform="translate({mark.x}px, {mark.y}px)" style:width="{mark.w}px" style:height="{mark.h}px"></span>
       {#each CHOICES as language (language.code)}
-        {@const on = language.code === selected.code}
+        {const on = $derived(language.code === selected.code)}
         <button type="button" role="radio" aria-checked={on} tabindex={on ? 0 : -1} data-code={language.code}
           class:on onclick={() => void choose(language)} ondblclick={() => void confirm()}>
           <span class="native" lang={language.tag}>{language.native}</span>

@@ -359,12 +359,12 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
                 <td class="l">{row.name}<small>{t('session.rowCounts', { sellable: row.sellable, owned: row.owned })}</small>
                   {#if row.listed}
                     <!-- The relist moves the live order's price too, which the player should see before sending. -->
-                    {@const from = sessionData?.copies[row.slug]?.listed_platinum}
+                    {const from = $derived(sessionData?.copies[row.slug]?.listed_platinum)}
                     <small>{from != null && Number(from.toFixed(2)) !== row.platinum ? t('session.listedCut', { listed: row.listed, from: Number(from.toFixed(2)), to: row.platinum }) : t('session.listedNote', { listed: row.listed })}</small>
                   {/if}
                   {#if row.components}
-                    {@const reference = setReferences.find(set => set.slug === row.slug)?.parts_low_sell ?? null}
-                    {@const prefix = row.name.replace(/ Set$/, ' ')}
+                    {const reference = $derived(setReferences.find(set => set.slug === row.slug)?.parts_low_sell ?? null)}
+                    {const prefix = $derived(row.name.replace(/ Set$/, ' '))}
                     <small>{t('session.perSet', { parts: Object.entries(row.components).map(([slug, count]) => {
                       const name = parts.find(part => part.slug === slug)?.name ?? slug;
                       return `${name.startsWith(prefix) ? name.slice(prefix.length) : name}${count > 1 ? ` ×${count}` : ''}`;

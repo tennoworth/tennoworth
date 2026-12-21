@@ -38,7 +38,7 @@
       {#if content.stock_count === null}
         <p>{t('note.unverified')}</p>
       {:else if content.value}
-        {@const value = content.value}
+        {const value = $derived(content.value)}
         {#if value.best.length}
           <div class="ui-stack best-value">
             <p><strong>{t('note.bestValue')}</strong> · {t(value.prices_stale ? 'note.atStale' : 'note.atSnapshot')}</p>

@@ -105,7 +105,7 @@
     </div>
   {/if}
   {#if failed}
-    {@const action = failed}
+    {const action = $derived(failed)}
     <div class="ui-notice ui-toolbar failure" data-tone="bad" role="alert">
       <span>{t(`problems.failed.${action}`)}</span>
       <button type="button" class="btn xs" use:pending={working} onclick={() => retry(action)}>{t('problems.retry')}</button>

@@ -427,7 +427,7 @@
     class="muted picks-exp"
     title={t('sell.picksExplainTitle', { minScore: MIN_PICK_SCORE })}
   >{t('sell.picksExplain')}</span>
-  {@const weekend = weekendNudge(new Date())}
+  {const weekend = $derived(weekendNudge(new Date()))}
   {#if weekend}
     <span class="muted picks-exp picks-weekend">{t(weekend === 'before' ? 'sell.weekendBefore' : 'sell.weekendDuring')}</span>
   {/if}
@@ -443,7 +443,7 @@
 {/snippet}
 
 {#snippet picksCutRow()}
-  {@const unlisted = tradeSplit.later.filter((p) => !listedReceipt(p))}
+  {const unlisted = $derived(tradeSplit.later.filter((p) => !listedReceipt(p)))}
   <span class="cut-label">{t('sell.afterReset', { time: resetIn() })}</span>
   <span class="muted">{tradesLeft === 0 ? t('sell.noTradesLeftSentence') : ''}{t(tradeSplit.later.length === 1 ? 'sell.laterNeedOne' : 'sell.laterNeedMany', { count: tradeSplit.laterTrades })}{tradesLeft ? t('sell.moreThanFree', { count: tradesLeft - tradeSplit.used }) : ''}{t('sell.listingIsFree')}</span>
   {#if unlisted.length}
@@ -452,7 +452,7 @@
 {/snippet}
 
 {#snippet pickReasonCell(p: SellRow)}
-  {@const listed = listedReceipt(p)}
+  {const listed = $derived(listedReceipt(p))}
   {#if isSnoozed(p)}
     <div class="rs receipt">{t('sell.hiddenForSession')}</div>
   {:else if listed}
@@ -461,7 +461,7 @@
       {#if onopenorders}· <button type="button" class="link" data-opens-view data-pick={p.key ?? p.slug} onclick={onopenorders}>{t('sell.myOrdersLink')}</button>{/if}
     </div>
   {:else}
-  {@const [lo, hi] = pickTradeRange(p)}
+  {const [lo, hi] = $derived(pickTradeRange(p))}
   <div class="rs" class:peak={p.timing === 'peak'}>
     <span class="t">
       {pickReason(p)}
@@ -479,7 +479,7 @@
 {/snippet}
 
 {#snippet pickActionsCell(p: SellRow)}
-  {@const listed = listedReceipt(p)}
+  {const listed = $derived(listedReceipt(p))}
   {#if isSnoozed(p)}
     <span class="pick-actions"><button type="button" class="pick-list" data-pick={p.key ?? p.slug} onclick={() => undoSnooze(p.key ?? p.slug)} aria-label={t('sell.undoHiding', { item: p.name })}>{t('sell.undo')}</button></span>
   {:else if listed}

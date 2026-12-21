@@ -159,7 +159,7 @@
           <thead><tr><th>Job</th><th><span class="visually-hidden">Action</span></th><th>Last run</th><th>State</th></tr></thead>
           <tbody>
             {#each box.jobs as job (job.id)}
-              {@const [label, tone] = unitState(job.unit, false)}
+              {const [label, tone] = $derived(unitState(job.unit, false))}
               <tr>
                 <td class="text"><strong>{job.label}</strong><small>{job.description}</small></td>
                 <td class="text action">
@@ -195,8 +195,8 @@
             <thead><tr><th>Service</th><th>State</th><th class="num">Last run</th><th class="num">Next run</th></tr></thead>
             <tbody>
               {#each box.services as service (service.service.unit)}
-                {@const longRunning = !service.scheduled}
-                {@const [label, tone] = unitState(service.service, longRunning)}
+                {const longRunning = $derived(!service.scheduled)}
+                {const [label, tone] = $derived(unitState(service.service, longRunning))}
                 <tr>
                   <td class="text"><strong>{service.label}</strong><small class="mono">{service.service.unit}</small></td>
                   <td class="text">

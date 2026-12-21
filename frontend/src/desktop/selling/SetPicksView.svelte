@@ -69,8 +69,8 @@ import { setAdvice } from './advice';
             <thead data-shell><tr data-shell><th data-shell class="l set-name">{t('sets.col.set')}</th><th data-shell class="l verb">{t('sets.col.do')}</th><th data-shell>{t('sets.col.value')}</th><th data-shell>{t('sets.col.volume')}</th><th data-shell class="l reco-detail">{t('sets.col.detail')}</th></tr></thead>
             <tbody data-shell>
           {#each setRecos as r, i (r.set_slug)}
-            {@const av = setAdvice(adviceMap.get(r.set_slug), inventory.market?.items?.[r.set_slug])}
-            {@const judged = r.kind === 'near-complete' || sellsSets(r)}
+            {const av = $derived(setAdvice(adviceMap.get(r.set_slug), inventory.market?.items?.[r.set_slug]))}
+            {const judged = $derived(r.kind === 'near-complete' || sellsSets(r))}
             <tr data-shell data-report-item={r.set_slug} data-report-name={r.set_name}>
               <td data-shell class="l set-name">
                 <span data-shell class="rank">{i + 1}</span>
@@ -113,7 +113,7 @@ import { setAdvice } from './advice';
               </td>
               <td data-shell class="l reco-detail">
                 {#if r.kind === 'near-complete'}
-                  {@const ownedCount = r.parts.reduce((n, p) => n + Math.min(p.count, p.required), 0)}
+                  {const ownedCount = $derived(r.parts.reduce((n, p) => n + Math.min(p.count, p.required), 0))}
                   <Rich text={t('sets.buy', { parts: (r.missing ?? []).map((m) => `${m.quantity > 1 ? `${m.quantity}× ` : ''}${m.name}`).join(' + '), cost: r.missing_cost ?? '', ask: r.set_low_sell ?? '' })} />
                   <span data-shell><Rich text={t('sets.uplift', { count: ownedCount, uplift: r.net_plat, parts: r.parts_low_sell ?? '' })} /></span>
                   {#if r.set_top_buy !== undefined && r.instant_uplift !== undefined}

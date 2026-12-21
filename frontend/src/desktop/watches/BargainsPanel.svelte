@@ -68,7 +68,7 @@
         </thead>
         <tbody>
           {#each rows as b (b.slug)}
-            {@const cell = liveCell(b)}
+            {const cell = $derived(liveCell(b))}
             <tr data-report-item={b.slug} data-report-name={b.name}>
               <td class="l">
                 <a href={wfmItemUrl(b.slug)} target="_blank" rel="noopener noreferrer">{b.name}</a>

@@ -348,13 +348,13 @@
         </thead>
         <tbody>
           {#each rows as row, ri (row.key)}
-            {@const r = row.riven}
+            {const r = $derived(row.riven)}
             <!-- Row buttons take the weapon and stats into their names, so a
                  list of one weapon's rivens does not read as the same button. -->
-            {@const rowName = `riven-${ri}-weapon riven-${ri}-stats`}
-            {@const change = dispoChangeFor(r.slug, market?.rivens)}
-            {@const band = bandText(r)}
-            {@const query = queryOf(row)}
+            {const rowName = $derived(`riven-${ri}-weapon riven-${ri}-stats`)}
+            {const change = $derived(dispoChangeFor(r.slug, market?.rivens))}
+            {const band = $derived(bandText(r))}
+            {const query = $derived(queryOf(row))}
             <tr>
               <td class="l top">
                 <div class="weapon">
@@ -397,7 +397,7 @@
               </td>
               <td class="l top">
                 {#if row.roll?.kind === 'read'}
-                  {@const roll = row.roll}
+                  {const roll = $derived(row.roll)}
                   <div class="roll" data-testid="riven-roll">
                     <span class="tag roll-{roll.verdict}" title={t('riven.roll.help')}>{t(VERDICT[roll.verdict])}</span>
                     {#if rollReasons(roll)}<p class="why">{rollReasons(roll)}</p>{/if}
@@ -441,7 +441,7 @@
                 {#if r.slug && market?.rivens?.weapons?.[r.slug]}
                   <span class="num">{market.rivens.weapons[r.slug].disposition.toFixed(2)}</span>
                   {#if change && change.to !== change.from}
-                    {@const up = change.to > change.from}
+                    {const up = $derived(change.to > change.from)}
                     <span class="dispo-move" title={t('riven.dispoMove', { from: change.from.toFixed(2), to: change.to.toFixed(2), date: change.seen_at.slice(0, 10) })}>
                       {up ? '▲' : '▼'} {Math.abs((change.to - change.from) * 100).toFixed(0)}%
                     </span>
@@ -477,7 +477,7 @@
                   <span class="muted">-</span>
                 {/if}
                 {#if playersFor(row)}
-                  {@const players = playersFor(row)!}
+                  {const players = $derived(playersFor(row)!)}
                   <span class="small note players" data-testid="players-price" title={t('riven.players.help', { verdict: t(VERDICT[players.verdict as keyof typeof VERDICT]), week: players.week })}>
                     <span>{t('riven.players', { price: plat(players.median) + 'p' })}</span>
                     <span class="muted">· {t('riven.players.count', { count: players.contributors })}</span>
@@ -496,7 +496,7 @@
               </tr>
             {/if}
             {#if openRow === row.key && query}
-              {@const comps = compsCache.get(query.key)}
+              {const comps = $derived(compsCache.get(query.key))}
               <tr class="drawer-row">
                 <td colspan="8">
                   <div class="comps-bar">
@@ -519,7 +519,7 @@
                         : t('riven.noBuyouts')}
                     </div>
                   {:else if comps}
-                    {@const similarity = rivenSimilarities(r, comps.map((a) => a.attributes), attrs)}
+                    {const similarity = $derived(rivenSimilarities(r, comps.map((a) => a.attributes), attrs))}
                     <div class="comps">
                       <div class="comps-sample">
                         <span class="muted small" data-testid="comps-sample">{sampleLine(comps)}</span>
@@ -531,7 +531,7 @@
                         >{t('riven.refresh')}</button>
                       </div>
                       {#each comps as a, ci (a.id)}
-                        {@const pct = similarity[ci]}
+                        {const pct = $derived(similarity[ci])}
                         <div class="comp">
                           <div class="comp-head">
                             <span class="mono price">{a.price}p</span>

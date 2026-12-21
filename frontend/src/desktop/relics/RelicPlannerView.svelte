@@ -118,8 +118,8 @@ function rarityInitial(rarity: string): string {
             </tr></thead>
             <tbody data-shell>
             {#each relicVisible as p (p.relic_slug)}
-              {@const max = ladderMax(p.decision)}
-              {@const cracking = crackingAnyway(p)}
+              {const max = $derived(ladderMax(p.decision))}
+              {const cracking = $derived(crackingAnyway(p))}
               <tr data-shell data-report-item={p.relic_slug} data-report-name={p.relic_name}>
                 <td data-shell class="l relic-name"><span class="item-id"><ItemArt slug={p.relic_slug} name={p.relic_name} /><a data-shell href={wfmItemUrl(p.relic_slug)} target="_blank" rel="noopener noreferrer">{p.relic_name}</a></span></td>
                 <td data-shell>×{p.owned}</td>
@@ -133,7 +133,7 @@ function rarityInitial(rarity: string): string {
                   {/if}
                 </td>
                 {#each RUNGS as refinement (refinement)}
-                  {@const r = rung(p.decision, refinement)}
+                  {const r = $derived(rung(p.decision, refinement))}
                   <td data-shell class="lad" class:pick={(cracking ? 'intact' : pickedRung(p.decision)) === refinement}
                     title={r ? (r.traces ? t('relic.rungTraces', { rung: rungName(refinement), ev: decimal(r.ev, 1), traces: r.traces, perTrace: decimal(r.platPerTrace, 2) }) : t('relic.rungHelp', { rung: rungName(refinement), ev: decimal(r.ev, 1) })) : undefined}>
                     {#if r}<span data-shell class="lv">{decimal(r.ev, 1)}</span><span data-shell class="lbar" aria-hidden="true"><i data-shell style="width:{Math.max(4, (r.ev / max) * 100)}%"></i></span>{:else}<Missing reason={t('relic.noRung')} />{/if}

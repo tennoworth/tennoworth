@@ -63,7 +63,7 @@
     {/if}
   </header>
   {#if (!connected && controller.phase !== 'done') || controller.phase === 'locked'}
-    {@const locked = controller.phase === 'locked' ? controller.authCode === 'needs_unlock' && wfmStatus?.logged_in !== false : !!wfmStatus?.logged_in}
+    {const locked = $derived(controller.phase === 'locked' ? controller.authCode === 'needs_unlock' && wfmStatus?.logged_in !== false : !!wfmStatus?.logged_in)}
     <div class="gm-empty"><p>{t(locked ? 'gaming.ordersLocked' : 'gaming.ordersSignedOut')}</p><button type="button" class="gm-action primary" data-pad-default aria-busy={locked && unlocking} onclick={onconnect}>{t(locked && unlocking ? 'auth.unlocking' : locked ? 'gaming.unlock' : 'gaming.signIn')}</button>{#if locked}<button type="button" class="gm-action" use:busy={unlocking} onclick={onsignin}>{t('gaming.signInAgain')}</button>{/if}</div>
   {:else if (controller.phase === 'loading' || controller.phase === 'idle') && !controller.orders.length}
     <div class="gm-empty"><p>{t('gaming.loadingOrders')}</p></div>
@@ -76,8 +76,8 @@
     {#if controller.phase === 'error'}{@render failed(t('orders.refreshFailed', { error: controller.error ?? '' }))}{/if}
     <ul class="gm-list" data-pad-scroll>
       {#each controller.health as issue, index (`${issue.id}:${issue.kind}`)}
-        {@const listed = controller.orderById(issue.id)}
-        {@const tier = listed ? controller.itemTier(listed) : ''}
+        {const listed = $derived(controller.orderById(issue.id))}
+        {const tier = $derived(listed ? controller.itemTier(listed) : '')}
         <li>
           {#if controller.canFix(issue)}
             <button type="button" class="gm-row issue" class:action-edge={!controller.uncertain(issue)} class:caution-edge={controller.uncertain(issue)} data-pad-default={index === padDefault ? '' : undefined} disabled={controller.busyIds.has(issue.id)} onclick={() => { if (controller.healthConfirmId === issue.id) { controller.healthConfirmId = null; void controller.applyFix(issue); } else controller.armOrFix(issue); }}>

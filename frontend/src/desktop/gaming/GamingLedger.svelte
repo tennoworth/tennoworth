@@ -99,7 +99,7 @@
   {:else}
     <ul class="gm-list" data-pad-scroll>
       {#each rows as { trade, items, item }, index (trade.id)}
-        {@const out = trade.reading?.hidden ?? false}
+        {const out = $derived(trade.reading?.hidden ?? false)}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (A row is read-only; it takes focus so the cursor shows where the player is, and View opens its item.) -->
         <li class="gm-row static" tabindex="0" data-pad-default={index === 0 ? '' : undefined}
           data-item-slug={item?.slug} data-item-name={item?.name}>

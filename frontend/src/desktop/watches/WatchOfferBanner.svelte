@@ -15,7 +15,7 @@
 </script>
 
 {#if watch.fresh}
-  {@const fresh = watch.fresh}
+  {const fresh = $derived(watch.fresh)}
   <div class="card ui-panel action-banner general-banner watch-offer" role="status" data-testid="watch-offer" data-region="notices">
     <div class="gb-body" data-report-private>
       <strong>{t('offer.hit', { age: watch.age })}</strong>

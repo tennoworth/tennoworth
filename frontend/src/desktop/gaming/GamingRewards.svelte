@@ -42,7 +42,7 @@
   {#if result?.slots.length}
     <ul class="gm-cards">
       {#each result.slots as slot (slot.index)}
-        {@const plat = slot.livePlatinum ?? slot.cachedPlatinum}
+        {const plat = $derived(slot.livePlatinum ?? slot.cachedPlatinum)}
         <li class="gm-card" class:best={slot.bestPlatinum || slot.bestDucats}>
           <span class="gm-name">{slot.name ?? t('gaming.unread')}</span>
           <span class="gm-big mono">{plat != null ? plat : '-'}<span class="unit">p</span></span>

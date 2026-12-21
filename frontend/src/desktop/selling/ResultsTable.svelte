@@ -547,9 +547,9 @@
      the arsenal to trust "in use". A long list shows its first names and a
      count; Show all opens it in place. -->
 {#snippet usedByLine(r: Row, usedBy: UsedBy, rowKey: string)}
-  {@const names = loadoutNames(usedBy)}
-  {@const open = !!openUsedBy[rowKey]}
-  {@const shortened = names.length > USED_BY_CAP && !open}
+  {const names = $derived(loadoutNames(usedBy))}
+  {const open = $derived(!!openUsedBy[rowKey])}
+  {const shortened = $derived(names.length > USED_BY_CAP && !open)}
   <span class="set-parts used-by">
     {#if names.length}{t('table.usedBy', { names: listNames(shortened ? [...names.slice(0, USED_BY_CAP - 1), t('table.usedByMore', { count: names.length - USED_BY_CAP + 1 })] : names) })}{/if}{#if names.length && usedBy.unplaced}{' · '}{/if}{#if usedBy.unplaced}{t('table.unplaced', { count: usedBy.unplaced })}{/if}
     {#if names.length > USED_BY_CAP}
@@ -580,10 +580,10 @@
          is to separate two rows that look identical on price and spread. -->
     {#if r.demand}<DemandCell demand={r.demand} />{:else}<Missing reason={t('table.noUsage')} />{/if}
   {:else if col.key === 'name'}
-    {@const badges = rowBadges(r)}
-    {@const besideName = verdictBesideName || r.set ? rowAdvice(r) : null}
-    {@const cap = besideName ? BADGE_CAP - 1 : BADGE_CAP}
-    {@const rowKey = r.key ?? r.slug}
+    {const badges = $derived(rowBadges(r))}
+    {const besideName = $derived(verdictBesideName || r.set ? rowAdvice(r) : null)}
+    {const cap = $derived(besideName ? BADGE_CAP - 1 : BADGE_CAP)}
+    {const rowKey = $derived(r.key ?? r.slug)}
     <span class="name-clip">
       <ItemArt slug={r.slug} name={r.name || r.slug} />
       <span class="name-text">
@@ -598,7 +598,7 @@
           <span class="tag {b.cls}" title={b.title}>{b.label}</span>
         {/each}
         {#if badges.length > cap}
-          {@const hiddenCount = badges.length - cap}
+          {const hiddenCount = $derived(badges.length - cap)}
           <button
             type="button"
             class="tag badge-overflow-btn"
@@ -615,16 +615,16 @@
   {:else if col.key === 'owned'}
     {fmt(r.owned, col.key)}
     {#if quantityStatus}
-      {@const quantity = rowQuantity(r, allocation)}
-      {@const sellText = quantity?.estimated == null ? null : estimatedGuidance ? t('table.sellEstimated', { count: quantity.estimated }) : quantity.available ?? null}
-      {@const keepText = quantity?.protected == null ? t('table.keepUnknown') : r.in_use != null ? t('table.inUse', { count: quantity.protected }) : t('table.keep', { count: quantity.protected })}
+      {const quantity = $derived(rowQuantity(r, allocation))}
+      {const sellText = $derived(quantity?.estimated == null ? null : estimatedGuidance ? t('table.sellEstimated', { count: quantity.estimated }) : quantity.available ?? null)}
+      {const keepText = $derived(quantity?.protected == null ? t('table.keepUnknown') : r.in_use != null ? t('table.inUse', { count: quantity.protected }) : t('table.keep', { count: quantity.protected }))}
       <!-- Only the sell count on the row: with the keep count too it wrapped
            the row or was cut off. The full wording is the label. -->
       <span class="quantity-note" aria-label={t('table.sellLabel', { sell: sellText ?? t('table.sellUnavailable'), keep: keepText })} title={t('table.sellTitle', { sell: sellText ?? t('table.sellUnavailable'), keep: keepText })}>{t('table.sellNote', { sell: sellText == null ? '-' : estimatedGuidance ? `~${quantity?.estimated}` : sellText })}</span>
     {:else if r.in_use}
       <span class="kept-note">(<span title={inUseNoteTitle(r.in_use, r.used_by)}>{t('table.inUse', { count: r.in_use })}</span>)</span>
     {:else if r.sellable < r.owned}
-      {@const bd = ownedBreakdown(r.owned, r.sellable, r.leveled)}
+      {const bd = $derived(ownedBreakdown(r.owned, r.sellable, r.leveled))}
       <span class="kept-note">({#if bd.leveledPart > 0}<span class="leveled-note" title={leveledNoteTitle()}>{t('table.leveled', { count: bd.leveledPart })}</span>{/if}{#if bd.leveledPart > 0 && bd.keptPart > 0}{' · '}{/if}{#if bd.keptPart > 0}<span title={keptNoteTitle(bd.keptPart)}>{t('table.kept', { count: bd.keptPart })}</span>{/if})</span>
     {/if}
     {#if listedFor?.(r)}<span class="quantity-note listed">{t('table.listedCount', { count: listedFor(r) ?? '' })}</span>{/if}
@@ -651,7 +651,7 @@
   {:else if col.key === 'advice' && r.in_sets && r.sellable === 0}
     <span class="tag set-verdict" title={t('table.set.inSetTitle', { count: r.in_sets })}>{t('table.set.inSet')}</span>
   {:else if col.key === 'advice'}
-    {@const advice = rowAdvice(r)}
+    {const advice = $derived(rowAdvice(r))}
     {#if advice}
       <span class="advice" class:tight={fitAt > 0} title={advice.title}>
         {#if advice.verdict}
@@ -818,7 +818,7 @@
     {@render narrow?.()}
     <div class="pill-filters">
       {#each PILL_DEFS as p (p.key)}
-        {@const n = pillCounts.get(p.key) ?? 0}
+        {const n = $derived(pillCounts.get(p.key) ?? 0)}
         {#if n > 0 || activePills.has(p.key)}
           <button
             type="button"
@@ -899,7 +899,7 @@
     </thead>
     <tbody>
       {#each paged as r (r.key ?? r.slug)}
-        {@const d = rowDelta(r)}
+        {const d = $derived(rowDelta(r))}
         <tr class:row-dim={r.sellable <= 0} data-report-item={r.slug} data-report-name={r.name || r.slug}>
           {#each shownColumns as col (col.key)}
             <td class="{col.align} col-{col.key}" data-group={col.group ? '' : undefined} data-key={sortKey === col.key ? '' : undefined}>{@render cell(r, col, d, adviceBesideName)}</td>

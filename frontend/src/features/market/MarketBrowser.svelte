@@ -222,7 +222,7 @@
 
 {#snippet deltaCell(r: BrowseRow)}
   {#if yearMode}
-    {@const y = yearFor(r.slug)}
+    {const y = $derived(yearFor(r.slug))}
     {#if y && y.stats.deltaPct != null && Math.abs(y.stats.deltaPct) >= 1}
       {#if y.stats.deltaPct > 0}
         <span class="up" title={t('market.yearUp', { pct: y.stats.deltaPct.toFixed(0), from: y.stats.baseline, to: y.stats.latest, low: y.stats.low, high: y.stats.high })}>▲{y.stats.deltaPct.toFixed(0)}%</span>
@@ -245,7 +245,7 @@
 
 {#snippet trendCell(r: BrowseRow, w: number, h: number)}
   {#if yearMode}
-    {@const y = yearFor(r.slug)}
+    {const y = $derived(yearFor(r.slug))}
     {#if y}
       {#if hasSparkline(y.spark)}
         <Sparkline class="spark year" series={y.spark} width={w} height={h}
