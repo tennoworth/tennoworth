@@ -138,6 +138,7 @@ jobs:
   # compiles anything.
   publish:
     needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     # Serialize publishers of this rolling release, and only them. The box pulls
     # whichever asset is newest by timestamp, so two concurrent publications of
     # this binary could let the older tree win. This sits on the job rather than the
