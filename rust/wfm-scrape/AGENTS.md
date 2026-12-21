@@ -198,3 +198,14 @@ disk is under its floor, the installed binary is not the recorded revision's, or
 changes in the box's checkout of `main` have waited past a 24-hour grace for a
 deploy - the pipeline is installed only by hand. It never ends without a
 report: an absent field is reported as absent and failed.
+
+## Open price reports
+
+`tennoworth-pipeline open-reports --publish-dir <DIR>` writes
+`<DIR>/open-reports.json` from GitHub's issues API (unauthenticated, the
+pipeline's user agent, every page up to ten). An issue counts when it is
+open, labelled `wrong-number`, not a pull request, and its Item field ends
+in `(slug)` - the shape the desktop's Price looks wrong link writes; a
+hand-written item without a slug is left out. A failed read keeps the last
+file and exits 0 until that file is six hours old, so a short GitHub outage
+raises no alert but a broken job does.

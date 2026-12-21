@@ -73,8 +73,9 @@
 	# bakes into dist/. wfstat-catalog.json backs the inventory resolver (upstream
 	# dropped CORS); market-public.json is the slim copy prerendered pages refresh
 	# from and market-home.json the homepage copy without desktop-only fields;
-	# item-art.json and item-text.json are written by `tennoworth-pipeline art`.
-	@livedata path /market.json /market.json.minisig /market-public.json /market-home.json /wfstat-catalog.json /history.json /history.json.minisig /item-art.json /item-text.json
+	# item-art.json and item-text.json are written by `tennoworth-pipeline art`;
+	# open-reports.json by `tennoworth-pipeline open-reports`.
+	@livedata path /market.json /market.json.minisig /market-public.json /market-home.json /wfstat-catalog.json /history.json /history.json.minisig /item-art.json /item-text.json /open-reports.json
 	handle @livedata {
 		root * /srv/wfm/data/public
 		header Cache-Control "public, max-age=300, must-revalidate"

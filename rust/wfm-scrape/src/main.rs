@@ -6,6 +6,8 @@
 //! - `scrape`: the full WFM scrape to `wfm_results.csv`.
 //! - `art`: download new or changed item pictures from the Warframe wiki into
 //!   `<publish>/item-art/` and write `<publish>/item-art.json`.
+//! - `open-reports --publish-dir <DIR>`: write `<DIR>/open-reports.json`,
+//!   the open "Price looks wrong" GitHub issues by item.
 //! - `stamp <market.json>`: print the snapshot's `updated_at` as Unix seconds,
 //!   or fail when the file breaks the market contract. The host check judges
 //!   freshness with it: the box has no other JSON parser.
@@ -25,7 +27,7 @@ use wfm_scrape::{clock, ingest::LiveHttp};
 fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().collect();
     let Some(command) = args.get(1) else {
-        eprintln!("usage: tennoworth-pipeline build|scrape|history|art|stamp [--fixtures-dir <DIR>] [--data-dir <DIR>] [--publish-dir <DIR>] [--now <ISO>]");
+        eprintln!("usage: tennoworth-pipeline build|scrape|history|art|open-reports|stamp [--fixtures-dir <DIR>] [--data-dir <DIR>] [--publish-dir <DIR>] [--now <ISO>]");
         return std::process::ExitCode::FAILURE;
     };
     let live = extract_flag(&args, "--fixtures-dir").is_none();
@@ -95,6 +97,7 @@ fn main() -> std::process::ExitCode {
         "scrape" => run_scrape_cmd(&args),
         "art" => run_art_cmd(&args, dirs.as_ref()),
         "stamp" => run_stamp_cmd(&args),
+        "open-reports" => return run_open_reports_cmd(&args),
         _ => {
             eprintln!("unknown subcommand: {command}");
             return std::process::ExitCode::FAILURE;
@@ -250,6 +253,41 @@ fn run_art_cmd(args: &[String], dirs: Option<&Dirs>) -> Result<(), String> {
         eprintln!("art: stopped early ({why}); the next run resumes");
     }
     Ok(())
+}
+
+/// A list this old means GitHub has not been read for hours: worth an alert.
+/// A shorter outage keeps the last list, which still points at the right reports.
+const OPEN_REPORTS_STALE: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
+
+fn run_open_reports_cmd(args: &[String]) -> std::process::ExitCode {
+    use wfm_scrape::open_reports;
+    let Some(publish) = extract_flag(args, "--publish-dir").map(PathBuf::from) else {
+        eprintln!("usage: tennoworth-pipeline open-reports --publish-dir <DIR>");
+        return std::process::ExitCode::FAILURE;
+    };
+    let now = Timestamp::now()
+        .round(jiff::Unit::Second)
+        .map_or_else(|_| Timestamp::now().to_string(), |t| t.to_string());
+    let result = open_reports::LiveFetch::new()
+        .and_then(|fetch| open_reports::refresh(&fetch, &publish, &now));
+    match result {
+        Ok(count) => {
+            eprintln!("open-reports: {count} open price reports");
+            std::process::ExitCode::SUCCESS
+        }
+        Err(error) => {
+            let age = std::fs::metadata(publish.join(open_reports::FILE))
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.elapsed().ok());
+            eprintln!("open-reports: {error}; keeping the last list");
+            if age.is_some_and(|age| age < OPEN_REPORTS_STALE) {
+                std::process::ExitCode::SUCCESS
+            } else {
+                std::process::ExitCode::FAILURE
+            }
+        }
+    }
 }
 
 fn run_stamp_cmd(args: &[String]) -> Result<(), String> {

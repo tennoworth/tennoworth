@@ -362,6 +362,12 @@ there are two or more, and the mod's rank-0 capacity `drain`, from
 warframestat; a part names the item it builds and a relic lists its rewards
 from `relic_rewards`); the desktop reads it through the `item_text` command,
 which caches it like the picture index.
+Every 15 minutes `tennoworth-pipeline open-reports` writes
+`/srv/wfm/data/public/open-reports.json`: the open GitHub issues labelled
+`wrong-number`, by the item slug the Price looks wrong form carries
+(`{generated, items: {slug: [{number, title}]}}`, newest first, five at most).
+The desktop reads it through `open_reports` and the site same-origin, for
+"Already reported?"; neither asks GitHub.
 Freshness is attached to the evidence actually fetched. Unavailable, malformed,
 unchanged, and authoritative-empty inputs are distinct outcomes.
 

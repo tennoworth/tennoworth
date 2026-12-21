@@ -203,7 +203,7 @@ describe('live data roots', () => {
 
   test('pipeline output is served from the data directory, the tracked hotfix from the checkout', () => {
     // The desktop fetches each signed artifact's .minisig from beside it.
-    expect(caddy).toMatch(/@livedata path \/market\.json \/market\.json\.minisig \/market-public\.json \/market-home\.json \/wfstat-catalog\.json \/history\.json \/history\.json\.minisig \/item-art\.json \/item-text\.json\n/);
+    expect(caddy).toMatch(/@livedata path \/market\.json \/market\.json\.minisig \/market-public\.json \/market-home\.json \/wfstat-catalog\.json \/history\.json \/history\.json\.minisig \/item-art\.json \/item-text\.json \/open-reports\.json\n/);
     expect(handle(caddy, '@livedata')).toContain('root * /srv/wfm/data/public');
     expect(handle(caddy, '/item-art/*')).toContain('root * /srv/wfm/data/public');
     expect(handle(caddy, '/item-art/*')).toContain('immutable');
@@ -389,7 +389,7 @@ function scrapeDeployFixture(options: { states?: string[]; env?: Record<string, 
   // The script stages these from the checkout with relative paths, as it does
   // from the repository root.
   for (const unit of ['run-scrape.sh', 'tennoworth-scrape.service', 'tennoworth-scrape.timer',
-    'tennoworth-art.service', 'tennoworth-art.timer', 'host-check.sh', 'tennoworth-host-check.service', 'tennoworth-host-check.timer']) {
+    'tennoworth-art.service', 'tennoworth-art.timer', 'tennoworth-open-reports.service', 'tennoworth-open-reports.timer', 'host-check.sh', 'tennoworth-host-check.service', 'tennoworth-host-check.timer']) {
     write(join(root, 'deploy', deployDir(unit), unit), `# ${unit}\n`);
   }
   if (options.runCheck) {

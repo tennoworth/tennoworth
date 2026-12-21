@@ -19,5 +19,6 @@ pub mod art;
 pub mod clock;
 pub mod coerce;
 pub mod ingest;
+pub mod open_reports;
 pub mod pipeline;
 pub mod scrape;
