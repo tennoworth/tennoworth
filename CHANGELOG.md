@@ -60,19 +60,13 @@ format; the app explicitly identifies incomplete coverage for older upgrades.
 
 TennoWorth Desktop 0.10.117 is ready.
 
-This is a maintenance release for everyone. It brings the parts TennoWorth is built on up to date on Windows and Linux, and replaces 17 outdated system libraries in the Linux app. Prices, listings and settings work as before.
+This is a maintenance release for everyone on Windows and Linux.
 
-## Changelog (4)
+## Changelog (1)
 
-### Security and updates
+### Maintenance
 
-- **Newer system libraries on Linux** The Linux app carries its own copy of the system libraries it needs, and 17 of them were behind Ubuntu's latest fixes, including OpenSSL, SQLite and OpenJPEG. Those now have Ubuntu's current versions. <!-- app-note {"id":"linux-bundled-libraries-current","kind":"improved","platforms":["linux"]} -->
-- **Updated app framework** The framework behind the app's windows, tray and updates, and the libraries around it, moved to their current versions on Windows and Linux. <!-- app-note {"id":"app-framework-2026-12","kind":"improved"} -->
-- **Check where a download came from** Each release now has a public GitHub record of the build that made its files. SECURITY.md in the repository shows the command that checks your download against it. <!-- app-note {"id":"release-build-record","kind":"improved"} -->
-
-### Feedback
-
-- **Backslashes survive in reports** A value with a backslash next to a vertical bar now shows correctly in the report posted to GitHub. <!-- app-note {"id":"report-table-backslash","kind":"fixed"} -->
+- **Fixes and security improvements** The parts TennoWorth is built on are up to date, with small fixes. <!-- app-note {"id":"fixes-and-security-2026-12","kind":"improved"} -->
 
 ## Updating
 

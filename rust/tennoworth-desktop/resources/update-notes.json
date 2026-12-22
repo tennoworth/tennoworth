@@ -3231,42 +3231,10 @@
       "date": "2026-12-22",
       "changes": [
         {
-          "id": "linux-bundled-libraries-current",
+          "id": "fixes-and-security-2026-12",
           "kind": "improved",
-          "title": "Newer system libraries on Linux",
-          "body": "The Linux app carries its own copy of the system libraries it needs, and 17 of them were behind Ubuntu's latest fixes, including OpenSSL, SQLite and OpenJPEG. Those now have Ubuntu's current versions.",
-          "platforms": [
-            "linux"
-          ],
-          "supersedes": []
-        },
-        {
-          "id": "app-framework-2026-12",
-          "kind": "improved",
-          "title": "Updated app framework",
-          "body": "The framework behind the app's windows, tray and updates, and the libraries around it, moved to their current versions on Windows and Linux.",
-          "platforms": [
-            "windows",
-            "linux"
-          ],
-          "supersedes": []
-        },
-        {
-          "id": "release-build-record",
-          "kind": "improved",
-          "title": "Check where a download came from",
-          "body": "Each release now has a public GitHub record of the build that made its files. SECURITY.md in the repository shows the command that checks your download against it.",
-          "platforms": [
-            "windows",
-            "linux"
-          ],
-          "supersedes": []
-        },
-        {
-          "id": "report-table-backslash",
-          "kind": "fixed",
-          "title": "Backslashes survive in reports",
-          "body": "A value with a backslash next to a vertical bar now shows correctly in the report posted to GitHub.",
+          "title": "Fixes and security improvements",
+          "body": "The parts TennoWorth is built on are up to date, with small fixes.",
           "platforms": [
             "windows",
             "linux"
