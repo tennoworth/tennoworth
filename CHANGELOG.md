@@ -54,6 +54,30 @@ After editing, run `bun scripts/release.ts app-notes`. Release checks and fronte
 builds reject a stale bundle. Historical releases through 0.7.1 keep their original
 format; the app explicitly identifies incomplete coverage for older upgrades.
 
+## 0.10.117 - 2026-12-22
+
+# 🔒 TennoWorth Desktop 0.10.117
+
+TennoWorth Desktop 0.10.117 is ready.
+
+This is a maintenance release for everyone. It brings the parts TennoWorth is built on up to date on Windows and Linux, and replaces 17 outdated system libraries in the Linux app. Prices, listings and settings work as before.
+
+## Changelog (4)
+
+### Security and updates
+
+- **Newer system libraries on Linux** The Linux app carries its own copy of the system libraries it needs, and 17 of them were behind Ubuntu's latest fixes, including OpenSSL, SQLite and OpenJPEG. Those now have Ubuntu's current versions. <!-- app-note {"id":"linux-bundled-libraries-current","kind":"improved","platforms":["linux"]} -->
+- **Updated app framework** The framework behind the app's windows, tray and updates, and the libraries around it, moved to their current versions on Windows and Linux. <!-- app-note {"id":"app-framework-2026-12","kind":"improved"} -->
+- **Check where a download came from** Each release now has a public GitHub record of the build that made its files. SECURITY.md in the repository shows the command that checks your download against it. <!-- app-note {"id":"release-build-record","kind":"improved"} -->
+
+### Feedback
+
+- **Backslashes survive in reports** A value with a backslash next to a vertical bar now shows correctly in the report posted to GitHub. <!-- app-note {"id":"report-table-backslash","kind":"fixed"} -->
+
+## Updating
+
+TennoWorth checks for updates automatically at launch and every 30 minutes while it is open. Downloads for Windows and Linux, including Steam Deck, are available in the assets below.
+
 ## 0.10.116 - 2026-12-21
 
 # 📣 TennoWorth Desktop 0.10.116

@@ -5312,7 +5312,7 @@ dependencies = [
 
 [[package]]
 name = "tennoworth-desktop"
-version = "0.10.116"
+version = "0.10.117"
 dependencies = [
  "aes-gcm",
  "announcement-feed",

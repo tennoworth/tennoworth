@@ -1,5 +1,5 @@
 {
-  "version": "0.10.116",
+  "version": "0.10.117",
   "coverage_since": "0.7.1",
   "releases": [
     {
@@ -3218,6 +3218,55 @@
           "kind": "improved",
           "title": "Post on GitHub, or keep it",
           "body": "Post on GitHub opens a prefilled issue and copies the picture for you to paste. Save the report keeps the picture and text under Documents/TennoWorth/reports, to share on Discord or anywhere else. Other players' names are blacked out in both.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        }
+      ]
+    },
+    {
+      "version": "0.10.117",
+      "date": "2026-12-22",
+      "changes": [
+        {
+          "id": "linux-bundled-libraries-current",
+          "kind": "improved",
+          "title": "Newer system libraries on Linux",
+          "body": "The Linux app carries its own copy of the system libraries it needs, and 17 of them were behind Ubuntu's latest fixes, including OpenSSL, SQLite and OpenJPEG. Those now have Ubuntu's current versions.",
+          "platforms": [
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "app-framework-2026-12",
+          "kind": "improved",
+          "title": "Updated app framework",
+          "body": "The framework behind the app's windows, tray and updates, and the libraries around it, moved to their current versions on Windows and Linux.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "release-build-record",
+          "kind": "improved",
+          "title": "Check where a download came from",
+          "body": "Each release now has a public GitHub record of the build that made its files. SECURITY.md in the repository shows the command that checks your download against it.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "report-table-backslash",
+          "kind": "fixed",
+          "title": "Backslashes survive in reports",
+          "body": "A value with a backslash next to a vertical bar now shows correctly in the report posted to GitHub.",
           "platforms": [
             "windows",
             "linux"
