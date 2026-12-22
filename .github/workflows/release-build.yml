@@ -281,6 +281,13 @@ jobs:
           shared-key: linux-ubuntu-24.04-release-${{ steps.runner-image.outputs.version }}
           targets: wasm32-unknown-unknown
 
+      # The runner image carries libraries weeks behind Ubuntu's fixes, and the
+      # AppImage bundles them. Everything installed from here on comes from the
+      # archive snapshot packaging/linux-libs.json names.
+      - name: Use the pinned Ubuntu archive snapshot
+        run: |
+          set -euo pipefail
+          bun scripts/linux-libs.ts sources | sudo tee /etc/apt/sources.list.d/ubuntu.sources
       # xvfb, xauth and dbus-x11 run the packaged-AppImage probe below.
       #
       # bundleMediaFramework (tauri.conf.json) copies the build host's GStreamer
@@ -293,6 +300,13 @@ jobs:
           extras: >-
             xvfb xauth dbus-x11
             gstreamer1.0-plugins-base gstreamer1.0-plugins-good patchelf
+
+      - name: Install the pinned library versions
+        run: |
+          set -euo pipefail
+          packages=$(bun scripts/linux-libs.ts packages)
+          # shellcheck disable=SC2086
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends --allow-downgrades --no-remove $packages
 
       - name: Stage OCR language model
         uses: ./.github/actions/stage-tessdata
@@ -440,6 +454,7 @@ jobs:
           # pinned AppRun. (apprun-old is the same bytes, so this cannot tell a
           # seeded copy from a fetched one; the cache check above does.)
           echo "f30140a43a0a59e46db21bdefdf749b9e9f2c6946e92afabbacf98b8ae73fb4f  squashfs-root/AppRun.wrapped" | sha256sum -c --strict - || { echo "::error title=Unpinned AppRun::the AppImage's AppRun.wrapped is not the pinned AppRun-x86_64"; exit 1; }
+          bun scripts/linux-libs.ts check squashfs-root/usr/lib
           # Every shared object bundled above ships under its own licence; add
           # each one's Debian copyright file to the notices inside the image.
           notices=squashfs-root/usr/lib/TennoWorth/licenses/THIRD-PARTY-NOTICES.txt

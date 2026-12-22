@@ -464,6 +464,19 @@ jobs:
       - name: Third-party licences are accepted
         run: cargo about generate --locked -m tennoworth-desktop/Cargo.toml -c about.toml about.hbs -o "$RUNNER_TEMP/notices.txt"
 
+  # The Ubuntu libraries the AppImage bundles, which neither advisory database
+  # above covers. Never on a pull request: a new Ubuntu release is not its fault.
+  linux-libs:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - name: Bundled Ubuntu libraries have their security fixes
+        run: bun scripts/linux-libs.ts security
+
   # Any code change, not only a manifest one: removing the last use of a crate
   # leaves the dependency behind without touching Cargo.toml.
   cargo-shear:
@@ -745,6 +758,7 @@ jobs:
       - responsive
       - bun-audit
       - cargo-audit
+      - linux-libs
       - cargo-shear
       - cargo-test
       - cargo-clippy

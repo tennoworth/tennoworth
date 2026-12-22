@@ -252,6 +252,20 @@ Tauri CLI bump must recheck the cache file names the seeding step writes.
 Cleanups of old release downloads leave these pre-releases alone: a deleted or
 replaced file fails the next build at the download or hash check.
 
+## Bundled Ubuntu libraries
+
+The AppImage also carries the build host's shared libraries: WebKitGTK,
+GStreamer, Tesseract, OpenSSL and the rest. `packaging/linux-libs.json` pins an
+Ubuntu archive snapshot and the exact version of every package that supplies
+one. The Linux build installs those versions from that snapshot, and stops if
+the packed AppImage bundles any other package or version.
+
+`audit`'s daily `linux-libs` job fails when Ubuntu publishes a newer security
+release of a pinned package. To move the pins, run
+`bun scripts/linux-libs.ts update` and open the change from a `deps/` branch, so
+`release-dry-run` builds with it. A new bundled library is reported by the
+build with its version; add it to the file.
+
 ## Channels
 
 `desktop-latest` is the stable updater feed and must contain only tested stable

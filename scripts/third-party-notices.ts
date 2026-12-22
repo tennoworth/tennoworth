@@ -30,7 +30,7 @@ export function vcpkgNotices(share: string): NativeNotice[] {
     .map((port) => ({ name: port, text: readFileSync(join(share, port, 'copyright'), 'utf8') }));
 }
 
-function sharedObjects(dir: string, out: string[] = []): string[] {
+export function sharedObjects(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     const info = statSync(path);
@@ -41,7 +41,7 @@ function sharedObjects(dir: string, out: string[] = []): string[] {
 }
 
 /** The Debian package that installed a library of this file name, if any. */
-function debianOwner(file: string): string | null {
+export function debianOwner(file: string): string | null {
   const found = Bun.spawnSync(['dpkg', '-S', `*/${file}`], { stderr: 'ignore' });
   if (found.exitCode !== 0) return null;
   // `pkg: path`, or `pkgA, pkgB: path` when several packages ship it.
