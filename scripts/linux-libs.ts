@@ -130,6 +130,30 @@ export function bundleProblems(lock: Lock, bundled: Versions): string[] {
   });
 }
 
+const DAY = 86_400_000;
+
+/** Ubuntu republishes the security suite almost daily, so an old one means the
+ *  check would miss fixes. */
+export function assertCurrent(release: string, now: Date): void {
+  const date = Date.parse(/^Date: (.+)$/m.exec(release)?.[1] ?? '');
+  if (Number.isNaN(date)) throw new Error('the security suite has no date');
+  if (now.getTime() - date > 14 * DAY) throw new Error(`the security suite is stale: ${new Date(date).toISOString()}`);
+}
+
+const snapshotAt = (now: Date) => now.toISOString().replace(/[-:]|\.\d+/g, '');
+
+/** What Ubuntu's security suite holds now, over HTTPS. */
+async function securityVersions(lock: Lock, now: Date): Promise<Versions> {
+  const base = archive(snapshotAt(now));
+  const url = `${base}dists/${SUITE}-security/InRelease`;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+  assertCurrent(await response.text(), now);
+  const versions = await fetchVersions(base, [`${SUITE}-security`]);
+  if (!Object.keys(lock.packages).some((name) => versions.has(name))) throw new Error('the security suite lists none of the pinned packages');
+  return versions;
+}
+
 function installedVersion(name: string): string {
   const found = Bun.spawnSync(['dpkg-query', '-W', '-f=${Version}\n', name], { stderr: 'inherit' });
   if (found.exitCode !== 0) throw new Error(`dpkg-query failed for ${name}`);
@@ -161,7 +185,7 @@ async function main([command, argument]: string[]): Promise<number> {
       return 0;
     }
     case 'security': {
-      const stale = behind(lock, await fetchVersions('http://security.ubuntu.com/ubuntu/', [`${SUITE}-security`]));
+      const stale = behind(lock, await securityVersions(lock, new Date()));
       if (stale.length) return fail('Ubuntu has a security release', stale, 'Run `bun scripts/linux-libs.ts update` and open a deps/ pull request.');
       console.log(`linux-libs: no newer security release for ${Object.keys(lock.packages).length} packages`);
       return 0;

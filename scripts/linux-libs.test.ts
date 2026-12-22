@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { aptSource, behind, bundleProblems, compareVersions, indexVersions, parseLock, pinned } from './linux-libs';
+import { aptSource, assertCurrent, behind, bundleProblems, compareVersions, indexVersions, parseLock, pinned } from './linux-libs';
 import { ROOT } from './lib/repo';
 
 const lock = (packages: Record<string, string>) => ({ snapshot: '20261222T000000Z', packages });
@@ -47,6 +47,15 @@ describe('library pins', () => {
     expect(bundleProblems(lock({ a: '1-1' }), new Map([['a', '1-2'], ['b', '3']])))
       .toEqual(['a: bundled 1-2, pinned 1-1', 'b: bundled 3, not pinned']);
     expect(bundleProblems(lock({ a: '1-1' }), new Map())).not.toEqual([]);
+  });
+  test('the security check refuses a stale or undated suite', () => {
+    const now = new Date('2026-12-22T00:00:00Z');
+    expect(() => assertCurrent('Origin: Ubuntu\nDate: Mon, 21 Dec 2026 22:01:00 UTC\n', now)).not.toThrow();
+    expect(() => assertCurrent('Date: Tue, 01 Dec 2026 00:00:00 UTC\n', now)).toThrow('stale');
+    expect(() => assertCurrent('<html>', now)).toThrow('no date');
+  });
+  test('every index is fetched over HTTPS', () => {
+    expect(readFileSync(join(ROOT, 'scripts/linux-libs.ts'), 'utf8')).not.toContain('http://');
   });
   test('a malformed file is refused', () => {
     expect(() => parseLock('{"snapshot":"today","packages":{"a":"1"}}')).toThrow('not a snapshot date');
