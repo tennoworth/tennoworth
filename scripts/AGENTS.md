@@ -59,6 +59,9 @@ for release preparation.
   the AppImage runtime). A bundled library without a notice or a source to
   offer fails the release. A new crate licence is accepted in `about.toml`
   after reading it; `cargo-audit` in `audit.yml` fails until then.
+- `linux-libs.ts` - pins the Ubuntu libraries the AppImage bundles
+  (`../packaging/linux-libs.json`), checks the packed AppImage against the
+  pins, and reports newer Ubuntu security releases daily from `audit.yml`.
 - `check-probe-report.ts` - the gate for the TENNOWORTH_PROBE smoke run
   (ui-smoke.yml) in the real system webview; the assertions are the script.
 - `check-public-endpoints.ts` - checks the live update path, the live

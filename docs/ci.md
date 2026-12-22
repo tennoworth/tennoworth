@@ -18,8 +18,8 @@ immutable `desktop-v*` tag during publication, then announces the release in
 the project's Discord), the manual `announce-release` (re-announces a published
 release, for a backfill or after a failed announcement), `build-web`,
 `build-usage` and `build-reports` (thin callers of the shared
-`collector-build`), the manual `build-publisher`, `audit` (which also runs only `cargo-audit` and
-`bun-audit` on a daily schedule, so a new advisory shows on `develop` before it
+`collector-build`), the manual `build-publisher`, `audit` (which also runs only `cargo-audit`,
+`bun-audit` and `linux-libs` on a daily schedule, so a new advisory shows on `develop` before it
 reaches a pull request), `ui-smoke` (the Windows and Linux desktop probes,
 and `windows-rust`: Clippy with `-D warnings` and the unit tests of
 `atomic-file`, `game-acquisition`, `wfm-trading` and `tennoworth-desktop` on

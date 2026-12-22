@@ -392,7 +392,7 @@ test('the daily audit schedule runs the advisory audits and nothing else', () =>
     }
     if (condition.includes("github.event_name == 'schedule'")) onEverySchedule.push(name);
   }
-  expect(onEverySchedule.sort()).toEqual(['bun-audit', 'cargo-audit']);
+  expect(onEverySchedule.sort()).toEqual(['bun-audit', 'cargo-audit', 'linux-libs']);
   for (const name of ['cargo-test', 'cargo-clippy', 'frontend-unit', 'responsive', 'cargo-shear']) {
     expect(workflow.jobs[name].if).toContain(`github.event.schedule == '${weekly}'`);
   }
