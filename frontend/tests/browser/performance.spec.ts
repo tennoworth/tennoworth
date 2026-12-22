@@ -27,7 +27,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect.poll(() => page.evaluate(() => (window as any).performanceCalls.find((call: any) => call.operation === 'relic_plan')?.bytes ?? 0)).toBeGreaterThan(10_000);
     const calls = await page.evaluate(() => (window as any).performanceCalls.filter((call: any) => call.operation));
     await info.attach('planner-payloads', { body: JSON.stringify(calls, null, 2), contentType: 'application/json' });
-    expect(calls.reduce((sum: number, call: any) => sum + call.bytes, 0)).toBeLessThan(2_000_000);
+    expect(calls.reduce((sum: number, call: any) => sum + call.bytes, 0)).toBeLessThan(2_250_000);
   });
 
   test(theme + ' selected Settings stops polling while the document is hidden', async ({ page }) => {

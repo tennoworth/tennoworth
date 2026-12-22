@@ -493,7 +493,7 @@ test('the 404 search works without JavaScript and lands on the restored search',
   await noJs.goto('http://127.0.0.1:5189/no-such-page/');
   await noJs.getByRole('searchbox', { name:'Search the market' }).fill('bo prime');
   await noJs.getByRole('button', { name:'Search' }).click();
-  expect(new URL(noJs.url()).search).toBe('?q=bo+prime');
+  await expect(noJs).toHaveURL(/\/\?q=bo\+prime$/);
   await context.close();
   await page.goto('/no-such-page/');
   await page.getByRole('searchbox', { name:'Search the market' }).fill('bo prime');
