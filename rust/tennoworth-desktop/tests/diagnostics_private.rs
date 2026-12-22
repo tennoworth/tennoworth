@@ -126,7 +126,7 @@ impl<'ast> Visit<'ast> for Written {
         let serializes = item
             .trait_
             .as_ref()
-            .and_then(|(_, path, _)| path.segments.last())
+            .and_then(|(path, _)| path.segments.last())
             .is_some_and(|segment| segment.ident == "Serialize");
         if serializes {
             let mut names = Names(BTreeSet::new());
