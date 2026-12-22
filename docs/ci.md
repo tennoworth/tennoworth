@@ -87,12 +87,14 @@ Dependabot (`.github/dependabot.yml`) opens weekly version updates for Cargo,
 Bun and the pinned actions, a week after a version is published: minor and
 patch updates grouped, the Tauri set together, other majors one by one. Its
 security updates come from the repository's Dependabot alerts, skip that wait,
-and do not cover Bun, which the daily `bun-audit` watches. Three pins are
-moved by hand: `windows` and `webview2-com`, whose types Tauri hands over, so
-they follow the versions Tauri requires (Dependabot would propose the newest
-and break the Windows build, and it opens no security updates for them either;
-`cargo-audit` still reports them), and `dtolnay/rust-toolchain`, whose
-`stable` branch is rewritten upstream.
+and do not cover Bun, which the daily `bun-audit` watches. Four pins are moved
+by hand. `windows` and `webview2-com` follow the versions Tauri requires,
+because Tauri hands over their types; the newest breaks the Windows build.
+`windows-sys` follows the version most of the tree accepts: raising ours alone
+makes Cargo resolve the others down to releases as old as 0.52. Dependabot
+opens no security updates for these three either; `cargo-audit` still reports
+them. The fourth is `dtolnay/rust-toolchain`, whose `stable` branch is
+rewritten upstream.
 
 A newer push to a pull request cancels its running `audit` and `ui-smoke`.
 Every other run has its own concurrency group, because the merge queue and the

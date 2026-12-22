@@ -10,6 +10,7 @@ updates:
     ignore:
       - dependency-name: windows
       - dependency-name: webview2-com
+      - dependency-name: windows-sys
     groups:
       tauri:
         patterns: ['tauri*', 'gtk', 'webkit2gtk', 'cairo-rs']
