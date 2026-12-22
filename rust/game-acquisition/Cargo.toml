@@ -23,7 +23,7 @@ libc = { workspace = true }
 [target.'cfg(windows)'.dependencies]
 # Raw bindings for the four calls the memory walk makes. Already in the tree
 # through tokio, mio and tauri, which pulled a whole windows-core stack.
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
     "Win32_System_Diagnostics_Debug",
     "Win32_System_Memory",
     "Win32_System_Threading",
