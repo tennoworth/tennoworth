@@ -1,5 +1,5 @@
 {
-  "snapshot": "20261222T000000Z",
+  "snapshot": "20261222T111450Z",
   "packages": {
     "dconf-gsettings-backend": "0.40.0-4ubuntu0.1",
     "glib-networking": "2.80.0-1build1",

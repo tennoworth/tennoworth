@@ -7,7 +7,7 @@
 //   bun scripts/linux-libs.ts packages           print the pins as apt arguments
 //   bun scripts/linux-libs.ts check <usr/lib>    fail if the AppImage bundles anything else
 //   bun scripts/linux-libs.ts security           fail if Ubuntu has a newer security release
-//   bun scripts/linux-libs.ts update [snapshot]  move the pins to a snapshot, by default today's
+//   bun scripts/linux-libs.ts update [snapshot]  move the pins to a snapshot, by default now
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -90,12 +90,14 @@ export function indexVersions(index: string, into: Versions = new Map()): Versio
   return into;
 }
 
-async function fetchVersions(base: string, suites: string[]): Promise<Versions> {
+type Fetch = (url: string) => Promise<Response>;
+
+async function fetchVersions(base: string, suites: string[], get: Fetch = fetch): Promise<Versions> {
   const versions: Versions = new Map();
   for (const suite of suites) {
     for (const component of ['main', 'universe']) {
       const url = `${base}dists/${suite}/${component}/binary-amd64/Packages.gz`;
-      const response = await fetch(url);
+      const response = await get(url);
       if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
       indexVersions(gunzipSync(Buffer.from(await response.arrayBuffer())).toString(), versions);
     }
@@ -140,16 +142,16 @@ export function assertCurrent(release: string, now: Date): void {
   if (now.getTime() - date > 14 * DAY) throw new Error(`the security suite is stale: ${new Date(date).toISOString()}`);
 }
 
-const snapshotAt = (now: Date) => now.toISOString().replace(/[-:]|\.\d+/g, '');
+export const snapshotAt = (now: Date) => now.toISOString().replace(/[-:]|\.\d+/g, '');
 
 /** What Ubuntu's security suite holds now, over HTTPS. */
-async function securityVersions(lock: Lock, now: Date): Promise<Versions> {
+async function securityVersions(lock: Lock, now: Date, get: Fetch): Promise<Versions> {
   const base = archive(snapshotAt(now));
   const url = `${base}dists/${SUITE}-security/InRelease`;
-  const response = await fetch(url);
+  const response = await get(url);
   if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
   assertCurrent(await response.text(), now);
-  const versions = await fetchVersions(base, [`${SUITE}-security`]);
+  const versions = await fetchVersions(base, [`${SUITE}-security`], get);
   if (!Object.keys(lock.packages).some((name) => versions.has(name))) throw new Error('the security suite lists none of the pinned packages');
   return versions;
 }
@@ -166,6 +168,24 @@ function fail(title: string, problems: string[], advice: string): number {
   return 1;
 }
 
+/** The exit code for a packed AppImage's `usr/lib`. */
+export function checkBundle(lock: Lock, libs: string, owner = debianOwner, installed = installedVersion): number {
+  const owners = new Set(sharedObjects(libs).map((path) => owner(basename(path))).filter((name) => name !== null));
+  const problems = bundleProblems(lock, new Map([...owners].map((name) => [name, installed(name)])));
+  if (problems.length) return fail('AppImage libraries differ from the pins', problems, 'Correct packaging/linux-libs.json, or run `bun scripts/linux-libs.ts update`.');
+  for (const name of Object.keys(lock.packages)) if (!owners.has(name)) console.log(`::notice title=Unused library pin::${name} is no longer bundled`);
+  console.log(`linux-libs: ${owners.size} bundled packages match the pins`);
+  return 0;
+}
+
+/** The exit code for the daily check. */
+export async function checkSecurity(lock: Lock, now = new Date(), get: Fetch = fetch): Promise<number> {
+  const stale = behind(lock, await securityVersions(lock, now, get));
+  if (stale.length) return fail('Ubuntu has a security release', stale, 'Run `bun scripts/linux-libs.ts update` and open a deps/ pull request.');
+  console.log(`linux-libs: no newer security release for ${Object.keys(lock.packages).length} packages`);
+  return 0;
+}
+
 async function main([command, argument]: string[]): Promise<number> {
   const lock = parseLock(readFileSync(LOCK, 'utf8'));
   switch (command) {
@@ -175,23 +195,13 @@ async function main([command, argument]: string[]): Promise<number> {
     case 'packages':
       console.log(Object.entries(lock.packages).map(([name, version]) => `${name}=${version}`).join('\n'));
       return 0;
-    case 'check': {
+    case 'check':
       if (!argument) break;
-      const owners = new Set(sharedObjects(argument).map((path) => debianOwner(basename(path))).filter((name) => name !== null));
-      const problems = bundleProblems(lock, new Map([...owners].map((name) => [name, installedVersion(name)])));
-      if (problems.length) return fail('AppImage libraries differ from the pins', problems, 'Correct packaging/linux-libs.json, or run `bun scripts/linux-libs.ts update`.');
-      for (const name of Object.keys(lock.packages)) if (!owners.has(name)) console.log(`::notice title=Unused library pin::${name} is no longer bundled`);
-      console.log(`linux-libs: ${owners.size} bundled packages match the pins`);
-      return 0;
-    }
-    case 'security': {
-      const stale = behind(lock, await securityVersions(lock, new Date()));
-      if (stale.length) return fail('Ubuntu has a security release', stale, 'Run `bun scripts/linux-libs.ts update` and open a deps/ pull request.');
-      console.log(`linux-libs: no newer security release for ${Object.keys(lock.packages).length} packages`);
-      return 0;
-    }
+      return checkBundle(lock, argument);
+    case 'security':
+      return checkSecurity(lock);
     case 'update': {
-      const snapshot = argument ?? `${new Date().toISOString().slice(0, 10).replaceAll('-', '')}T000000Z`;
+      const snapshot = argument ?? snapshotAt(new Date());
       if (!SNAPSHOT.test(snapshot)) throw new Error(`not a snapshot date: ${snapshot}`);
       const packages = pinned(lock, await fetchVersions(archive(snapshot), [SUITE, `${SUITE}-updates`, `${SUITE}-security`]));
       for (const line of behind(lock, new Map(Object.entries(packages)))) console.log(line);

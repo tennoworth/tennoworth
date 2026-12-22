@@ -1,7 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { aptSource, assertCurrent, behind, bundleProblems, compareVersions, indexVersions, parseLock, pinned } from './linux-libs';
+import { gzipSync } from 'node:zlib';
+import { aptSource, assertCurrent, behind, bundleProblems, checkBundle, checkSecurity, compareVersions, indexVersions, parseLock, pinned, snapshotAt } from './linux-libs';
 import { ROOT } from './lib/repo';
 
 const lock = (packages: Record<string, string>) => ({ snapshot: '20261222T000000Z', packages });
@@ -54,12 +56,52 @@ describe('library pins', () => {
     expect(() => assertCurrent('Date: Tue, 01 Dec 2026 00:00:00 UTC\n', now)).toThrow('stale');
     expect(() => assertCurrent('<html>', now)).toThrow('no date');
   });
-  test('every index is fetched over HTTPS', () => {
-    expect(readFileSync(join(ROOT, 'scripts/linux-libs.ts'), 'utf8')).not.toContain('http://');
-  });
   test('a malformed file is refused', () => {
     expect(() => parseLock('{"snapshot":"today","packages":{"a":"1"}}')).toThrow('not a snapshot date');
     expect(() => parseLock('{"snapshot":"20261222T000000Z","packages":{}}')).toThrow('no packages');
+  });
+});
+
+test('the check of a packed AppImage fails on a library at another version', () => {
+  const libs = mkdtempSync(join(tmpdir(), 'linux-libs-'));
+  try {
+    writeFileSync(join(libs, 'libssl.so.3'), '');
+    const owner = (file: string) => (file === 'libssl.so.3' ? 'libssl3t64' : null);
+    expect(checkBundle(lock({ libssl3t64: '3-2' }), libs, owner, () => '3-2')).toBe(0);
+    expect(checkBundle(lock({ libssl3t64: '3-2' }), libs, owner, () => '3-1')).toBe(1);
+    expect(checkBundle(lock({ other: '1' }), libs, owner, () => '3-2')).toBe(1);
+  } finally {
+    rmSync(libs, { recursive: true, force: true });
+  }
+});
+
+describe('the daily security check', () => {
+  const now = new Date('2026-12-22T10:51:14.123Z');
+  const archive = (version: string, date = 'Tue, 22 Dec 2026 10:08:36 UTC') => {
+    const urls: string[] = [];
+    const get = async (url: string) => {
+      urls.push(url);
+      return new Response(url.endsWith('InRelease') ? `Suite: noble-security\nDate: ${date}\n` : gzipSync(`Package: a\nVersion: ${version}\n`));
+    };
+    return { urls, get };
+  };
+  test('fails when the security suite is ahead of a pin, and passes when it is not', async () => {
+    expect(await checkSecurity(lock({ a: '1-1' }), now, archive('1-2').get)).toBe(1);
+    expect(await checkSecurity(lock({ a: '1-2' }), now, archive('1-2').get)).toBe(0);
+  });
+  test('reads the security suite as it is now, over HTTPS', async () => {
+    const { urls, get } = archive('1-1');
+    await checkSecurity(lock({ a: '1-1' }), now, get);
+    expect(urls.length).toBeGreaterThan(1);
+    for (const url of urls) expect(url).toStartWith('https://snapshot.ubuntu.com/ubuntu/20261222T105114Z/dists/noble-security/');
+  });
+  test('stops on a stale suite, a failed download, or a suite without the pinned packages', async () => {
+    expect(checkSecurity(lock({ a: '1-1' }), now, archive('1-1', 'Tue, 01 Dec 2026 00:00:00 UTC').get)).rejects.toThrow('stale');
+    expect(checkSecurity(lock({ a: '1-1' }), now, async () => new Response('', { status: 503 }))).rejects.toThrow('HTTP 503');
+    expect(checkSecurity(lock({ b: '1-1' }), now, archive('1-1').get)).rejects.toThrow('none of the pinned packages');
+  });
+  test('moving the pins reads the same moment, not midnight', () => {
+    expect(snapshotAt(now)).toBe('20261222T105114Z');
   });
 });
 
@@ -79,6 +121,10 @@ test('the release build installs the pins, then checks what it packed', () => {
   const pins = at((step) => /linux-libs\.ts packages/.test(step.run ?? ''));
   const pack = at((step) => /linux-libs\.ts check squashfs-root\/usr\/lib/.test(step.run ?? ''));
   expect([source, dev, pins, pack]).toEqual([source, dev, pins, pack].toSorted((a, b) => a - b));
+  // Without these an image newer than the pins cannot install them.
+  expect(steps[source].run).toContain("'Package: *\\nPin: origin snapshot.ubuntu.com\\nPin-Priority: 1001\\n' | sudo tee /etc/apt/preferences.d/");
+  expect(steps[source].run).toContain('APT::Get::allow-downgrades "true";');
+  expect(steps[pins].run).toContain('--no-remove $packages');
   const packing = steps[pack].run as string;
   expect(packing.indexOf('linux-libs.ts check')).toBeLessThan(packing.indexOf('./appimagetool -n'));
 });

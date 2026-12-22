@@ -1,7 +1,7 @@
 name: audit
 
 # Runs the full applicable gate set on pull requests, weekly, and on demand,
-# and the two advisory audits daily. Comment-only pull requests and merge groups
+# and the advisory audits daily. Comment-only pull requests and merge groups
 # stand the code filters down via classify-changes.
 # Deployment workflows remain responsible for producing artifacts from main.
 #
@@ -30,7 +30,7 @@ on:
       - '.github/workflows/audit.yml'
   schedule:
     - cron: '17 4 * * 1'  # every Monday at 04:17 UTC: every job
-    # Daily, advisories only. A new RustSec or npm advisory then shows on
+    # Daily, advisories only. A new RustSec, npm or Ubuntu one then shows on
     # develop the morning it lands instead of first turning an unrelated pull
     # request red; that happened 26 times in five clusters over 60 days.
     # Selected through github.event.schedule in each job's condition.
