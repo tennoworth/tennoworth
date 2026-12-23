@@ -1040,11 +1040,16 @@ posts it as a public GitHub issue.
   everything in place: one `.err` alert says whether the report was refused,
   could not be taken now or could not be confirmed, and where the copy was
   saved; the button becomes Send again, and Post on GitHub… stays beside it.
-  With a picture and no answer, the alert also suggests No picture. When an
-  earlier version arrived and can no longer change, it gives that version's code
-  and Send again sends the edit as a new report. A report closed while it is on
-  its way still gets its answer: a failure shows a toast that stays until
-  dismissed and names the saved copy.
+  With a picture and no answer, the alert also suggests No picture. When a
+  report already arrived but perhaps without the last changes, it gives that
+  report's code and Send again sends this version as a new one. A report closed
+  while it is on its way still gets its answer in a toast: what the inbox said,
+  the code when it arrived, and the saved copy. A save that fails after closing
+  is said the same way. Closing cancels a Post, and never a Save. These toasts
+  are about something no longer on screen, so only a plain success fades, none
+  replaces another, and they stand below the header, clear of each view's own
+  corner. While a dialog is open it holds them: under the review's title rail,
+  or in the corner while marking.
 - **Names private by default.** Anything marked `data-report-private` is
   blacked out in the picture (a solid `--fg` fill) and its facts read
   "hidden (player name)", unticked and disabled: every other player's name

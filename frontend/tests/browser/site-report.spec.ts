@@ -193,7 +193,7 @@ test('the site keeps an edited note whose earlier version arrived, and a long no
   await expect(sheet.getByRole('alert')).toContainText('Couldn’t confirm');
   await note.fill('corrected note');
   await sheet.getByRole('button', { name: 'Send again' }).click();
-  await expect(sheet.getByRole('alert')).toContainText(`already arrived, with the code ${sent[0].ref.slice(0, 8)}`);
+  await expect(sheet.getByRole('alert')).toContainText(`already arrived, with the code ${sent[0].ref.slice(0, 8)}, but maybe without your last changes.`);
   await sheet.getByRole('button', { name: 'Send again' }).click();
   await expect(sheet.getByRole('heading', { name: 'Sent', exact: true })).toBeVisible();
   expect(sent[1].ref).toBe(sent[0].ref);

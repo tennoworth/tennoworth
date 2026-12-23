@@ -15516,8 +15516,8 @@ msgstr "TennoWorth รับรายงานนี้ไม่ได้ ลอ
 #. Error after sending a report the player changed since an earlier try. Send again is the button.
 #, fuzzy
 msgctxt "report.failed.earlier"
-msgid "An earlier version of this report already arrived, with the code {code}, and can no longer be changed. Send again to send this version as a new report."
-msgstr "รายงานนี้ฉบับก่อนหน้าไปถึงแล้วด้วยรหัส {code} และแก้ไขไม่ได้อีก ส่งอีกครั้งเพื่อส่งฉบับนี้เป็นรายงานใหม่"
+msgid "This report already arrived, with the code {code}, but maybe without your last changes. Send again sends this version as a new report."
+msgstr "รายงานนี้ไปถึงแล้วด้วยรหัส {code} แต่อาจไม่มีการแก้ไขล่าสุดของคุณ การส่งอีกครั้งจะส่งฉบับนี้เป็นรายงานใหม่"
 
 #. Follows the error after a failed send with a picture. No picture is a button in the report.
 #, fuzzy
@@ -15531,11 +15531,41 @@ msgctxt "report.waiting"
 msgid "Reading the app state. The buttons work once all of it is shown."
 msgstr "กำลังอ่านสถานะของแอป ปุ่มจะใช้ได้เมื่อแสดงครบแล้ว"
 
-#. Message after the player closed a report while it was being sent and the send failed.
+#. Message after the player closed a report while it was being saved.
 #, fuzzy
-msgctxt "report.closedUnsent"
+msgctxt "report.closedUnsaved"
+msgid "Couldn’t save the report you closed: {error}"
+msgstr "บันทึกรายงานที่คุณปิดไม่ได้: {error}"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.sent"
+msgid "The report you closed arrived, with the code {code}."
+msgstr "รายงานที่คุณปิดไปถึงแล้วด้วยรหัส {code}"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.unconfirmed"
 msgid "Couldn’t confirm that the report you closed arrived."
 msgstr "ยืนยันไม่ได้ว่ารายงานที่คุณปิดไปถึงแล้ว"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.earlier"
+msgid "The report you closed already arrived, with the code {code}, but maybe without your last changes."
+msgstr "รายงานที่คุณปิดไปถึงก่อนแล้วด้วยรหัส {code} แต่อาจไม่มีการแก้ไขล่าสุดของคุณ"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.refused"
+msgid "TennoWorth couldn’t accept the report you closed."
+msgstr "TennoWorth รับรายงานที่คุณปิดไม่ได้"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.busy"
+msgid "TennoWorth can’t take more reports right now, so the report you closed did not arrive."
+msgstr "ตอนนี้ TennoWorth รับรายงานเพิ่มไม่ได้ รายงานที่คุณปิดจึงไปไม่ถึง"
 
 #. After a failed send, with the saved file’s path.
 #, fuzzy

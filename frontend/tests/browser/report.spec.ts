@@ -234,6 +234,9 @@ test('nothing leaves before the review has shown the app state, and the wait end
   // Leaving the app state out needs no wait.
   const include = review.getByRole('checkbox', { name: 'Include app-state snapshot with bug report' });
   await include.uncheck();
+  // The status region is there before its words are, so they are read out.
+  await expect(review.locator('footer p[role="status"]')).toHaveCSS('display', 'block');
+  await expect(review.locator('footer p[role="status"]')).toBeEmpty();
   await expect(buttons[0]).not.toHaveAttribute('aria-disabled', 'true');
   await include.check();
   await expect(waiting).toBeVisible();
@@ -307,10 +310,13 @@ async function inbox(page: Page, answers: (number | 'offline' | 'hold' | 'no pic
   await page.evaluate((answers) => {
     const w = window as any;
     const original = (w.previewInvoke ??= w.__TAURI__.core.invoke);
-    w.sentReports = []; w.savedReports = []; w.otherSends = [];
+    w.sentReports = []; w.savedReports = []; w.otherSends = []; w.holdSaves = false;
     w.__TAURI__.core.invoke = (command: string, args: any) => {
       if (command === 'open_external_url' || command === 'copy_report_picture' || command === 'copy_text') { w.otherSends.push(command); if (command === 'open_external_url') return Promise.resolve(true); }
-      if (command === 'save_report') w.savedReports.push(args);
+      if (command === 'save_report') {
+        w.savedReports.push(args);
+        if (w.holdSaves) return new Promise((resolve, reject) => { w.releaseSave = (error?: string) => error ? reject(error) : resolve(original(command, args)); });
+      }
       if (command !== 'send_report') return original(command, args);
       w.sentReports.push(args.report);
       const answer = answers.shift();
@@ -381,8 +387,8 @@ test('a failed Send keeps the report, saves a copy and sends the same report aga
   const review = await reviewPrice(page);
   await review.getByRole('textbox', { name: /Note/ }).fill('first note');
   await review.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(review.getByRole('alert')).toContainText('Couldn’t confirm that the report arrived');
-  await expect(review.getByRole('alert')).toContainText('No picture makes the report much smaller. A copy is saved at /home/tenno/Documents/TennoWorth/reports/');
+  await expect(review.locator('p.err')).toContainText('Couldn’t confirm that the report arrived');
+  await expect(review.locator('p.err')).toContainText('No picture makes the report much smaller. A copy is saved at /home/tenno/Documents/TennoWorth/reports/');
   await expect(review.getByRole('textbox', { name: /Note/ })).toHaveValue('first note');
   await expect(review.getByRole('button', { name: 'Post on GitHub…' })).toBeEnabled();
   const again = review.getByRole('button', { name: 'Send again' });
@@ -395,7 +401,7 @@ test('a failed Send keeps the report, saves a copy and sends the same report aga
   expect(await savedReports(page)).toHaveLength(1);
   await review.getByRole('textbox', { name: /Note/ }).fill('second note');
   await again.click();
-  await expect(review.getByRole('alert')).toContainText('can’t take more reports right now');
+  await expect(review.locator('p.err')).toContainText('can’t take more reports right now');
   expect(await savedReports(page)).toHaveLength(2);
   await again.click();
   await expect(review.getByRole('heading', { name: 'Sent', exact: true })).toBeVisible();
@@ -423,10 +429,12 @@ test('closing while a report is on its way neither loses it nor holds up the nex
   const next = await reviewPrice(page);
   await page.evaluate(() => (window as any).releaseSend(503));
   await expect.poll(async () => (await savedReports(page)).length).toBe(1);
-  await expect(next.getByRole('alert')).toHaveCount(0);
+  await expect(next.locator('p.err')).toHaveCount(0);
   // The answer about the closed report stays until the player dismisses it.
-  const told = page.locator('.toast.error').filter({ hasText: 'the report you closed arrived. A copy is saved at /home/tenno/Documents/TennoWorth/reports/' });
-  await expect(told).toHaveCount(1);
+  const told = next.locator('.toast.error').filter({ hasText: 'the report you closed arrived. A copy is saved at /home/tenno/Documents/TennoWorth/reports/' });
+  await expect(told).toBeVisible();
+  const [box, send] = [(await told.boundingBox())!, (await next.getByRole('button', { name: 'Send', exact: true }).boundingBox())!];
+  expect(box.y + box.height).toBeLessThan(send.y);
   await next.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(next.getByRole('heading', { name: 'Sent', exact: true })).toBeVisible();
 });
@@ -438,7 +446,7 @@ test('Something broke sends the app state only while it is ticked', async ({ pag
   const review = await reviewPrice(page);
   await review.getByRole('button', { name: 'Something broke', exact: true }).click();
   await review.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(review.getByRole('alert')).toBeVisible();
+  await expect(review.locator('p.err')).toBeVisible();
   await review.getByRole('checkbox', { name: 'Include app-state snapshot with bug report' }).uncheck();
   await review.getByRole('button', { name: 'No picture' }).click();
   await review.getByRole('button', { name: 'Send again' }).click();
@@ -459,7 +467,7 @@ test('a report kept without its picture says so and points to the saved copy', a
   await expect(review.getByRole('heading', { name: 'Sent', exact: true })).toBeVisible();
   await expect(review).toContainText('The picture did not fit and was not sent.');
   await expect(review).toContainText(/picture included, is saved at \/home\/tenno\/Documents\/TennoWorth\/reports\/.+\.png/);
-  await expect(review.getByRole('alert')).toHaveCount(0);
+  await expect(review.locator('p.err')).toHaveCount(0);
   // The failed press already saved this report; it is not written twice.
   const saved = await savedReports(page);
   expect(saved).toHaveLength(1);
@@ -514,7 +522,7 @@ test('a long note with emoji is saved and answered whatever the inbox says', asy
     const review = await reviewPrice(page);
     await review.getByRole('textbox', { name: /Note/ }).fill(note);
     await review.getByRole('button', { name: 'Send', exact: true }).click();
-    await expect(review.getByRole('alert')).toContainText('A copy is saved at');
+    await expect(review.locator('p.err')).toContainText('A copy is saved at');
     expect((await savedReports(page))[0].text).toContain(note.trim());
     await review.getByRole('button', { name: 'Send again' }).click();
     await expect(review).toContainText('The picture did not fit and was not sent.');
@@ -529,11 +537,11 @@ test('an edited resend is not called sent when the earlier version was kept', as
   const review = await reviewPrice(page);
   await review.getByRole('textbox', { name: /Note/ }).fill('first note');
   await review.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(review.getByRole('alert')).toContainText('Couldn’t confirm');
+  await expect(review.locator('p.err')).toContainText('Couldn’t confirm');
   await review.getByRole('textbox', { name: /Note/ }).fill('corrected note');
   await review.getByRole('button', { name: 'Send again' }).click();
   const code = (await sentReports(page))[0].ref.slice(0, 8);
-  await expect(review.getByRole('alert')).toContainText(`An earlier version of this report already arrived, with the code ${code}`);
+  await expect(review.locator('p.err')).toContainText(`This report already arrived, with the code ${code}, but maybe without your last changes.`);
   await expect(review.getByRole('textbox', { name: /Note/ })).toHaveValue('corrected note');
   await page.screenshot({ path: info.outputPath('earlier.png') });
   await review.getByRole('button', { name: 'Send again' }).click();
@@ -550,7 +558,7 @@ test('an unchanged resend that was already kept counts as sent, and only a pictu
   await inbox(page, [408, 409, 408]);
   const review = await reviewPrice(page);
   await review.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(review.getByRole('alert')).toContainText('No picture makes the report much smaller');
+  await expect(review.locator('p.err')).toContainText('No picture makes the report much smaller');
   await review.getByRole('button', { name: 'Send again' }).click();
   await expect(review.getByRole('heading', { name: 'Sent', exact: true })).toBeVisible();
   await review.getByRole('button', { name: 'Close' }).click();
@@ -558,6 +566,110 @@ test('an unchanged resend that was already kept counts as sent, and only a pictu
   const next = await reviewPrice(page);
   await next.getByRole('button', { name: 'No picture' }).click();
   await next.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(next.getByRole('alert')).toContainText('Couldn’t confirm');
-  await expect(next.getByRole('alert')).not.toContainText('No picture');
+  await expect(next.locator('p.err')).toContainText('Couldn’t confirm');
+  await expect(next.locator('p.err')).not.toContainText('No picture');
+});
+
+for (const button of ['Post on GitHub…', 'Save the report']) {
+  test(`closing the review during ${button} leaves reporting working and the next report alone`, async ({ page }) => {
+    await page.goto('/?preview-desktop&sample');
+    await expect(page.locator('.shell')).toBeVisible();
+    await inbox(page, [204]);
+    const hold = () => page.evaluate(() => { (window as any).holdSaves = true; (window as any).releaseSave = undefined; });
+    const held = () => expect.poll(() => page.evaluate(() => typeof (window as any).releaseSave)).toBe('function');
+    const review = await reviewPrice(page);
+    await hold();
+    await review.getByRole('button', { name: button }).click();
+    await held();
+    await expect(review.getByRole('button', { name: 'Mark again' })).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => (window as any).releaseSave());
+    await page.waitForTimeout(100);
+    // Reporting still opens, and the next report keeps its place and its note.
+    const next = await reviewPrice(page);
+    await hold();
+    await next.getByRole('button', { name: button }).click();
+    await held();
+    await page.evaluate(() => { (window as any).releaseEarlier = (window as any).releaseSave; });
+    await page.keyboard.press('Escape');
+    const last = await reviewPrice(page);
+    await last.getByRole('textbox', { name: /Note/ }).fill('the last note');
+    await page.evaluate(() => (window as any).releaseEarlier('No space left on device'));
+    // A save that failed after closing is said, over the report now open.
+    await expect(last.locator('.toast.error')).toContainText('Couldn’t save the report you closed: No space left on device');
+    await expect(last.locator('.toast.error')).toBeVisible();
+    await expect(last.locator('p.err')).toHaveCount(0);
+    await expect(last.getByRole('textbox', { name: /Note/ })).toHaveValue('the last note');
+    // Closing cancels a post: no browser opens and nothing reaches the clipboard.
+    expect(await page.evaluate(() => (window as any).otherSends)).toEqual([]);
+    await last.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(last.getByRole('heading', { name: 'Sent', exact: true })).toBeVisible();
+  });
+}
+
+test('a save asked for just before closing is still made', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.locator('.shell')).toBeVisible();
+  await inbox(page, []);
+  const review = await reviewPrice(page);
+  await page.evaluate(() => {
+    const original = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (done, ...rest) { (window as any).releasePicture = () => original.call(this, done, ...rest); };
+  });
+  await review.getByRole('button', { name: 'Save the report' }).click();
+  await expect.poll(() => page.evaluate(() => typeof (window as any).releasePicture)).toBe('function');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => (window as any).releasePicture());
+  await expect.poll(async () => (await savedReports(page)).length).toBe(1);
+});
+
+test('closed reports say what the inbox answered, one under the other and clear of other messages', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.locator('.shell')).toBeVisible();
+  await inbox(page, ['hold', 'hold', 503, 'hold']);
+  const sendAndClose = async (review: Awaited<ReturnType<typeof reviewPrice>>, status: number) => {
+    const before = (await sentReports(page)).length;
+    await review.getByRole('button', { name: /^Send/ }).click();
+    await expect.poll(async () => (await sentReports(page)).length).toBe(before + 1);
+    await page.keyboard.press('Escape');
+    await page.evaluate((status) => (window as any).releaseSend(status), status);
+  };
+  await sendAndClose(await reviewPrice(page), 400);
+  await expect(page.locator('.toast')).toHaveCount(1);
+  await sendAndClose(await reviewPrice(page), 429);
+  await expect(page.locator('.toast')).toHaveCount(2);
+  const edited = await reviewPrice(page);
+  await edited.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(edited.locator('p.err')).toBeVisible();
+  await edited.getByRole('textbox', { name: /Note/ }).fill('corrected');
+  await sendAndClose(edited, 409);
+  const code = (await sentReports(page)).at(-1)!.ref.slice(0, 8);
+  const told = page.locator('.toast.error');
+  await expect(told).toHaveText([
+    /^TennoWorth couldn’t accept the report you closed\. A copy is saved at .+\.png\./,
+    /^TennoWorth can’t take more reports right now, so the report you closed did not arrive\. A copy is saved at/,
+    new RegExp(`^The report you closed already arrived, with the code ${code}, but maybe without your last changes\\. A copy is saved at`),
+  ]);
+  // Each view keeps its own messages in the bottom corner.
+  for (const [width, height] of [[1280, 720], [960, 480]]) {
+    await page.setViewportSize({ width, height });
+    const stack = (await page.locator('.toast-stack.top').boundingBox())!;
+    expect(stack.y + stack.height).toBeLessThan(height * 0.7);
+    await expect(told.first()).toBeInViewport();
+  }
+  await told.first().getByRole('button', { name: 'Dismiss' }).click();
+  await expect(told).toHaveCount(2);
+});
+
+test('a report that arrives after it was closed gives its code', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.locator('.shell')).toBeVisible();
+  await inbox(page, ['hold']);
+  const review = await reviewPrice(page);
+  await review.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.poll(async () => (await sentReports(page)).length).toBe(1);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => (window as any).releaseSend(204));
+  await expect(page.locator('.toast.success')).toContainText(`The report you closed arrived, with the code ${(await sentReports(page))[0].ref.slice(0, 8)}.`);
+  expect(await savedReports(page)).toEqual([]);
 });
