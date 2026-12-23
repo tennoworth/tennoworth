@@ -59,6 +59,15 @@ The product crosses the following trust boundaries:
    Reported prices remain separate from sell-priority scoring. Retention and
    infrastructure visibility are described below.
 
+   A third service of the same crate is a **private feedback inbox**: a
+   write-only public route that will take reports a player reviewed and chose
+   to send. No released app or page sends to it yet; until one does, a report
+   leaves only as described under "A report's picture" below. Its input is
+   untrusted text and pictures. Nothing on the host decodes a picture, the text
+   loses control characters before it is stored, and no route reads either
+   back. See [the feedback inbox](docs/feedback-inbox.md) for limits,
+   retention and what backups may hold.
+
 4. **Private announcement publisher** (`rust/tennoworth-publisher`). Its
    separately built dashboard is protected by Cloudflare Access. The API
    verifies signed identity tokens against its configured issuer, audience and

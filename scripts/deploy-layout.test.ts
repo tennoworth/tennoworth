@@ -126,6 +126,8 @@ describe.skipIf(process.platform === 'win32')('signed policy bootstrap', () => {
 const collectors = [
   { name: 'usage', binary: 'tennoworth-usage', failed: 'Usage collector health check failed', route: '/api/usage/daily' },
   { name: 'reports', binary: 'tennoworth-reports', failed: 'Reports collector health check failed', route: '/api/reports/prices' },
+  // The inbox publishes nothing, so its monitor has tests of its own.
+  { name: 'feedback', binary: 'tennoworth-feedback', failed: 'Feedback collector health check failed', route: null },
 ] as const;
 
 describe.each(collectors)('$name collector units', ({ name }) => {
@@ -193,6 +195,61 @@ exit 0
       expect(readFileSync(join(deploy, `bin/${binary}`), 'utf8')).toBe('old-binary');
     });
   }
+});
+
+describe.each(collectors)('$name collector monitor start', ({ name, binary }) => {
+  const timer = `tennoworth-collector-monitor@${name}.timer`;
+  const service = `tennoworth-collector@${name}.service`;
+
+  // `installed` is the binary already on the box; every pull downloads "build".
+  function pull(options: { installed?: string; healthy?: boolean; enabled?: boolean }) {
+    const root = mkdtempSync(join(tmpdir(), 'collector-monitor-start-')); directories.push(root);
+    const mocks = join(root, 'mocks');
+    mkdirSync(join(root, 'srv/bin'), { recursive: true });
+    if (options.installed) write(join(root, 'srv/bin', binary), options.installed);
+    write(join(root, 'pull.sh'), readFileSync(new URL('../deploy/bin/pull-collector.sh', import.meta.url), 'utf8').replaceAll('/srv/wfm', join(root, 'srv')));
+    write(join(root, 'collector.pub'), 'fixture');
+    write(join(root, 'calls'), '');
+    write(join(mocks, 'curl'), `#!/bin/sh\ncase "$*" in *'/health'*) echo health >> '${root}/calls'; exit ${options.healthy === false ? 22 : 0};; esac\nfor arg do last="$arg"; done\nprintf build > "$last"\n`);
+    write(join(mocks, 'sha256sum'), '#!/bin/sh\n');
+    write(join(mocks, 'sleep'), '#!/bin/sh\n');
+    write(join(mocks, 'minisign'), `#!/bin/sh\necho 'Trusted comment: tennoworth-collector ${binary} 0123abc'\n`);
+    write(join(mocks, 'systemctl'), `#!/bin/sh\necho "$*" >> '${root}/calls'\n[ "$1" != is-enabled ] || exit ${options.enabled === false ? 1 : 0}\n`);
+    for (const command of ['curl', 'sha256sum', 'sleep', 'minisign', 'systemctl']) chmodSync(join(mocks, command), 0o755);
+    const run = spawnSync('sh', [join(root, 'pull.sh'), name], {
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${mocks}:${process.env.PATH}`, COLLECTOR_SIGNING_PUB: join(root, 'collector.pub') },
+    });
+    return { status: run.status, output: run.stderr, calls: readFileSync(join(root, 'calls'), 'utf8').split('\n') };
+  }
+
+  test('the first build starts it, once the service is healthy', () => {
+    const run = pull({});
+    expect(run.status, run.output).toBe(0);
+    expect(run.calls).toContain(`start ${timer}`);
+    expect(run.calls.indexOf(`start ${timer}`)).toBeGreaterThan(run.calls.indexOf('health'));
+  });
+
+  test('a build that is not healthy leaves the alert to the puller', () => {
+    const run = pull({ healthy: false });
+    expect(run.status).toBe(1);
+    expect(run.calls).not.toContain(`start ${timer}`);
+  });
+
+  test('a box left without it gets it at the next pull, and the service is not restarted', () => {
+    const run = pull({ installed: 'build' });
+    expect(run.status, run.output).toBe(0);
+    expect(run.calls).toContain(`start ${timer}`);
+    expect(run.calls.filter(call => call.includes(service))).toEqual([]);
+  });
+
+  test('one the maintainer disabled stays off', () => {
+    for (const installed of [undefined, 'build']) {
+      const run = pull({ installed, enabled: false });
+      expect(run.status, run.output).toBe(0);
+      expect(run.calls).not.toContain(`start ${timer}`);
+    }
+  });
 });
 
 describe('live data roots', () => {
@@ -776,7 +833,7 @@ describe.skipIf(process.platform === 'win32')('deployed host check', () => {
 // The monitor runs on the box, which has no jq. It used to need one, and failed on
 // every tick from the day it was installed; running it with jq absent from PATH
 // is what keeps that from coming back.
-describe.skipIf(process.platform === 'win32').each(collectors)('$name monitor', ({ name, route }) => {
+describe.skipIf(process.platform === 'win32').each(collectors.filter(c => c.route !== null))('$name monitor', ({ name, route }) => {
   // `busy` is how many requests to each endpoint answer like a held store
   // lock (curl --fail exits 22) before the collector answers.
   function monitorFixture(updatedAt: string, busy: { health?: number; data?: number } = {}) {
@@ -844,6 +901,103 @@ describe.skipIf(process.platform === 'win32').each(collectors)('$name monitor', 
   test('a busy store does not hide stale data', () => {
     const fixture = monitorFixture(new Date(Date.now() - 3 * 3600_000).toISOString(), { data: 1 });
     expect(fixture().status).not.toBe(0);
+  });
+});
+
+describe('feedback inbox on the box', () => {
+  const caddy = readFileSync(new URL('../deploy/caddy/Caddyfile', import.meta.url), 'utf8');
+  const service = readFileSync(new URL('../rust/tennoworth-collectors/src/bin/tennoworth-feedback.rs', import.meta.url), 'utf8');
+
+  test('only the write route is public, unlogged and stripped', () => {
+    expect(caddy).toContain('@feedback path /api/feedback/report\n\tskip_log @feedback\n');
+    const start = caddy.indexOf('handle @feedback {');
+    const block = caddy.slice(start, caddy.indexOf('\n\t}\n', start));
+    expect(block).toContain('max_size 3MB');
+    expect(block).toContain('import collector_upstream');
+    expect(caddy.match(/\/api\/feedback[^\s]*/g)?.every(path => path === '/api/feedback/report')).toBe(true);
+  });
+
+  test('the service, proxy, puller and monitor agree on the port', () => {
+    const port = service.match(/"TENNOWORTH_FEEDBACK_PORT",\s*(\d+)/)?.[1];
+    expect(port).toBeDefined();
+    expect(caddy).toContain(`handle @feedback {\n\t\trequest_body {\n\t\t\tmax_size 3MB\n\t\t}\n\t\treverse_proxy 127.0.0.1:${port} {`);
+    for (const script of ['pull-collector.sh', 'monitor-collector.sh']) {
+      expect(readFileSync(new URL(`../deploy/bin/${script}`, import.meta.url), 'utf8')).toContain(`feedback) port=${port};`);
+    }
+    // The dashboard's API and web server are the box's other loopback ports.
+    expect(readFileSync(new URL('../deploy/caddy/Caddyfile-admin', import.meta.url), 'utf8')).not.toContain(`:${port}`);
+  });
+
+  // `time` is the UTC clock the monitor reads, as HHMM.
+  function monitor(options: { time: string; healthy?: boolean; room?: boolean }) {
+    const bin = mkdtempSync(join(tmpdir(), 'feedback-monitor-')); directories.push(bin);
+    const exit = (ok = true) => (ok ? 0 : 22);
+    write(join(bin, 'curl'), `#!/bin/sh\nfor a in "$@"; do last="$a"; done\ncase "$last" in */health) exit ${exit(options.healthy)};; */room) exit ${exit(options.room)};; *) exit 9;; esac\n`);
+    write(join(bin, 'sleep'), '#!/bin/sh\n');
+    write(join(bin, 'date'), `#!/bin/sh\necho ${options.time}\n`);
+    for (const name of ['curl', 'sleep', 'date']) chmodSync(join(bin, name), 0o755);
+    return spawnSync('/bin/sh', [fileURLToPath(new URL('../deploy/bin/monitor-collector.sh', import.meta.url)), 'feedback'], { encoding: 'utf8', env: { PATH: bin } });
+  }
+
+  test('the monitor fails whenever the service is down', () => {
+    for (const time of ['0300', '1205']) {
+      expect(monitor({ time }).status).toBe(0);
+      expect(monitor({ time, healthy: false }).status).not.toBe(0);
+    }
+  });
+
+  test('a nearly full inbox alerts once a day and says what to do', () => {
+    for (const time of ['0000', '1159', '1207', '1305', '2359']) expect(monitor({ time, room: false }).status, time).toBe(0);
+    for (const time of ['1200', '1206']) {
+      const run = monitor({ time, room: false });
+      expect(run.status, time).not.toBe(0);
+      expect(run.stderr).toContain('Delete reports to make room');
+    }
+    const timer = readFileSync(new URL('../deploy/systemd/tennoworth-collector-monitor@.timer', import.meta.url), 'utf8');
+    expect(timer).toContain('OnUnitActiveSec=5min');
+  });
+
+  test('the room check stays on the box', () => {
+    expect(caddy).not.toContain('/room');
+  });
+
+  // `pending` is what the inbox binary prints; `delivered` is whether Discord took it.
+  function notify(options: { webhook?: string; pending: string; delivered?: boolean }) {
+    const root = mkdtempSync(join(tmpdir(), 'feedback-notify-')); directories.push(root);
+    const bin = join(root, 'bin');
+    write(join(root, 'pending'), options.pending);
+    write(join(root, 'inbox'), `#!/bin/sh\necho "inbox $*" >> '${root}/calls'\n[ "$1" = pending ] && cat '${root}/pending'\nexit 0\n`);
+    write(join(bin, 'curl'), `#!/bin/sh\necho "curl $*" >> '${root}/calls'\ncat > '${root}/stdin'\nexit ${options.delivered === false ? 22 : 0}\n`);
+    for (const path of [join(root, 'inbox'), join(bin, 'curl')]) chmodSync(path, 0o755);
+    const run = spawnSync('/bin/sh', [fileURLToPath(new URL('../deploy/bin/notify-feedback.sh', import.meta.url))], {
+      encoding: 'utf8',
+      env: withoutUndefined({ PATH: `${bin}:${process.env.PATH}`, FEEDBACK_BIN: join(root, 'inbox'), FEEDBACK_WEBHOOK_URL: options.webhook }),
+    });
+    const read = (name: string) => (existsSync(join(root, name)) ? readFileSync(join(root, name), 'utf8') : '');
+    return { status: run.status, output: run.stdout + run.stderr, calls: read('calls'), stdin: read('stdin') };
+  }
+  const webhook = 'https://discord.example/api/webhooks/1/secret';
+  const waiting = '7\n{"content":"2 new feedback reports: 2 idea"}\n';
+
+  test('a delivered message marks what it counted, with the address off the command line', () => {
+    const run = notify({ webhook, pending: waiting });
+    expect(run.status, run.output).toBe(0);
+    expect(run.calls).toContain('--data-raw {"content":"2 new feedback reports: 2 idea"}');
+    expect(run.calls).toContain('inbox announced 7');
+    expect(run.calls).not.toContain('secret');
+    expect(run.output).not.toContain('secret');
+    expect(run.stdin).toBe(`url = "${webhook}"\n`);
+  });
+
+  test('without a webhook, or with nothing new, nothing is sent or marked', () => {
+    for (const env of [undefined, '']) expect(notify({ webhook: env, pending: waiting })).toMatchObject({ status: 0, calls: '' });
+    expect(notify({ webhook, pending: '' })).toMatchObject({ status: 0, calls: 'inbox pending\n' });
+  });
+
+  test('a message that was not delivered is tried again', () => {
+    const run = notify({ webhook, pending: waiting, delivered: false });
+    expect(run.status).not.toBe(0);
+    expect(run.calls).not.toContain('announced');
   });
 });
 
@@ -1247,7 +1401,7 @@ describe.skipIf(process.platform === 'win32')('host service installer', () => {
     execFileSync('cp', ['-r', deployDir, join(repo, 'deploy')]);
     for (const dir of ['etc/systemd/system', 'etc/tmpfiles.d', 'srv/wfm/bin']) mkdirSync(join(root, dir), { recursive: true });
     if (withPrograms) {
-      for (const program of ['tennoworth-usage', 'tennoworth-reports', 'tennoworth-publisher']) {
+      for (const program of ['tennoworth-usage', 'tennoworth-reports', 'tennoworth-feedback', 'tennoworth-publisher']) {
         writeFileSync(join(root, 'srv/wfm/bin', program), '#!/bin/sh\n'); chmodSync(join(root, 'srv/wfm/bin', program), 0o755);
       }
       writeFileSync(join(root, 'etc/tennoworth-publisher.env'), 'X=1\n');
@@ -1265,16 +1419,17 @@ describe.skipIf(process.platform === 'win32')('host service installer', () => {
     for (const unit of ['tennoworth-collector@.service', 'tennoworth-publisher.service', 'tennoworth-backup.timer', 'tennoworth-players.timer', 'tennoworth-job@.path']) {
       expect(readFileSync(join(root, 'etc/systemd/system', unit), 'utf8')).toBe(readFileSync(join(deployDir, 'systemd', unit), 'utf8'));
     }
-    for (const script of ['pull-collector.sh', 'monitor-collector.sh', 'log-players.sh']) {
+    for (const script of ['pull-collector.sh', 'monitor-collector.sh', 'notify-feedback.sh', 'log-players.sh']) {
       expect(existsSync(join(root, 'srv/wfm', script)), script).toBe(true);
     }
-    for (const account of ['tennoworth-usage', 'tennoworth-reports', 'tennoworth-publisher']) expect(calls).toContain(account);
-    for (const c of ['usage', 'reports']) {
+    for (const account of ['tennoworth-usage', 'tennoworth-reports', 'tennoworth-feedback', 'tennoworth-publisher']) expect(calls).toContain(account);
+    for (const c of ['usage', 'reports', 'feedback']) {
       expect(calls).toContain(`enable --now tennoworth-collector-pull@${c}.timer`);
-      // No collector yet: it and its monitor wait, and the puller starts it.
+      // No collector yet: it and its monitor wait, and the puller starts both.
       expect(calls).toContain(`enable tennoworth-collector@${c}.service tennoworth-collector-monitor@${c}.timer`);
     }
     expect(calls).toContain('enable --now tennoworth-players.timer');
+    expect(calls).toContain('enable --now tennoworth-feedback-notify.timer');
     expect(calls).toContain('enable --now tennoworth-job@web-pull.path tennoworth-job@policy-pull.path');
     // No publisher binary and no secret: the publisher and the backup that
     // snapshots it wait for both rather than fail every night.
@@ -1284,7 +1439,7 @@ describe.skipIf(process.platform === 'win32')('host service installer', () => {
 
   test('on the running box it starts what is installed, as the box runs it', () => {
     const { run, calls } = installServices(true);
-    for (const c of ['usage', 'reports']) {
+    for (const c of ['usage', 'reports', 'feedback']) {
       expect(calls).toContain(`enable --now tennoworth-collector@${c}.service tennoworth-collector-monitor@${c}.timer`);
     }
     expect(calls).toContain('enable --now tennoworth-publisher.service tennoworth-backup.timer tennoworth-job@backup.path');
@@ -1782,6 +1937,22 @@ describe('jobs that follow a skipped job', () => {
     const runsPastSkips = (name: string): boolean => status.test(String(jobs[name].if ?? ''));
     const stopped = Object.keys(jobs).filter(name => !runsPastSkips(name) && needs(name).some(need => runsPastSkips(need)));
     expect(stopped, 'needs a status function in its own `if`').toEqual([]);
+  });
+
+  test('the weekly republish leaves out a publisher main does not have yet', () => {
+    const run = (Bun.YAML.parse(readFileSync(new URL('republish-rolling.yml', dir), 'utf8')) as any).jobs.republish.steps[0].run as string;
+    const republish = (onMain: string | null) => {
+      const root = mkdtempSync(join(tmpdir(), 'republish-')); directories.push(root);
+      const calls = join(root, 'calls');
+      // Once dispatched the script would poll GitHub, so the stub ends it there.
+      write(join(root, 'gh'), `#!/bin/sh\necho "$*" >> '${calls}'\ncase "$1 $2" in api*) ${onMain === null ? 'exit 1' : `echo '${onMain}'`};; 'run list') echo 0;; 'workflow run') exit 7;; esac\n`);
+      chmodSync(join(root, 'gh'), 0o755);
+      const result = spawnSync('bash', ['-c', run], { encoding: 'utf8', env: { PATH: `${root}:${process.env.PATH}`, WORKFLOW: 'build-feedback.yml', GITHUB_REPOSITORY: 'o/r' } });
+      return { status: result.status, dispatched: readFileSync(calls, 'utf8').includes('workflow run build-feedback.yml --ref main') };
+    };
+    expect(republish('build-web.yml')).toEqual({ status: 0, dispatched: false });
+    expect(republish('build-feedback.yml')).toEqual({ status: 7, dispatched: true });
+    expect(republish(null), 'an unanswered question is not "not there"').toEqual({ status: 1, dispatched: false });
   });
 
   test('the weekly republish requires the publish job itself', () => {
