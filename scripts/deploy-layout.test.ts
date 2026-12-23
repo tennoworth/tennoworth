@@ -198,6 +198,61 @@ exit 0
   }
 });
 
+describe.each(collectors)('$name collector monitor start', ({ name, binary }) => {
+  const timer = `tennoworth-collector-monitor@${name}.timer`;
+  const service = `tennoworth-collector@${name}.service`;
+
+  // `installed` is the binary already on the box; every pull downloads "build".
+  function pull(options: { installed?: string; healthy?: boolean; enabled?: boolean }) {
+    const root = mkdtempSync(join(tmpdir(), 'collector-monitor-start-')); directories.push(root);
+    const mocks = join(root, 'mocks');
+    mkdirSync(join(root, 'srv/bin'), { recursive: true });
+    if (options.installed) write(join(root, 'srv/bin', binary), options.installed);
+    write(join(root, 'pull.sh'), readFileSync(new URL('../deploy/bin/pull-collector.sh', import.meta.url), 'utf8').replaceAll('/srv/wfm', join(root, 'srv')));
+    write(join(root, 'collector.pub'), 'fixture');
+    write(join(root, 'calls'), '');
+    write(join(mocks, 'curl'), `#!/bin/sh\ncase "$*" in *'/health'*) echo health >> '${root}/calls'; exit ${options.healthy === false ? 22 : 0};; esac\nfor arg do last="$arg"; done\nprintf build > "$last"\n`);
+    write(join(mocks, 'sha256sum'), '#!/bin/sh\n');
+    write(join(mocks, 'sleep'), '#!/bin/sh\n');
+    write(join(mocks, 'minisign'), `#!/bin/sh\necho 'Trusted comment: tennoworth-collector ${binary} 0123abc'\n`);
+    write(join(mocks, 'systemctl'), `#!/bin/sh\necho "$*" >> '${root}/calls'\n[ "$1" != is-enabled ] || exit ${options.enabled === false ? 1 : 0}\n`);
+    for (const command of ['curl', 'sha256sum', 'sleep', 'minisign', 'systemctl']) chmodSync(join(mocks, command), 0o755);
+    const run = spawnSync('sh', [join(root, 'pull.sh'), name], {
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${mocks}:${process.env.PATH}`, COLLECTOR_SIGNING_PUB: join(root, 'collector.pub') },
+    });
+    return { status: run.status, output: run.stderr, calls: readFileSync(join(root, 'calls'), 'utf8').split('\n') };
+  }
+
+  test('the first build starts it, once the service is healthy', () => {
+    const run = pull({});
+    expect(run.status, run.output).toBe(0);
+    expect(run.calls).toContain(`start ${timer}`);
+    expect(run.calls.indexOf(`start ${timer}`)).toBeGreaterThan(run.calls.indexOf('health'));
+  });
+
+  test('a build that is not healthy leaves the alert to the puller', () => {
+    const run = pull({ healthy: false });
+    expect(run.status).toBe(1);
+    expect(run.calls).not.toContain(`start ${timer}`);
+  });
+
+  test('a box left without it gets it at the next pull, and the service is not restarted', () => {
+    const run = pull({ installed: 'build' });
+    expect(run.status, run.output).toBe(0);
+    expect(run.calls).toContain(`start ${timer}`);
+    expect(run.calls.filter(call => call.includes(service))).toEqual([]);
+  });
+
+  test('one the maintainer disabled stays off', () => {
+    for (const installed of [undefined, 'build']) {
+      const run = pull({ installed, enabled: false });
+      expect(run.status, run.output).toBe(0);
+      expect(run.calls).not.toContain(`start ${timer}`);
+    }
+  });
+});
+
 describe('live data roots', () => {
   const caddy = readFileSync(fileURLToPath(new URL('../deploy/caddy/Caddyfile', import.meta.url)), 'utf8');
   const admin = readFileSync(fileURLToPath(new URL('../deploy/caddy/Caddyfile-admin', import.meta.url)), 'utf8');
@@ -1405,7 +1460,7 @@ describe.skipIf(process.platform === 'win32')('host service installer', () => {
     for (const account of ['tennoworth-usage', 'tennoworth-reports', 'tennoworth-feedback', 'tennoworth-diagnostics', 'tennoworth-publisher']) expect(calls).toContain(account);
     for (const c of ['usage', 'reports', 'feedback', 'diagnostics']) {
       expect(calls).toContain(`enable --now tennoworth-collector-pull@${c}.timer`);
-      // No collector yet: it and its monitor wait, and the puller starts it.
+      // No collector yet: it and its monitor wait, and the puller starts both.
       expect(calls).toContain(`enable tennoworth-collector@${c}.service tennoworth-collector-monitor@${c}.timer`);
     }
     expect(calls).toContain('enable --now tennoworth-players.timer');

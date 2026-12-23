@@ -107,11 +107,12 @@ either way.
 
 `build-feedback` publishes the signed binary to the `feedback-latest` rolling
 release from `main`. On the host, `deploy/install-services.sh` installs the
-units, `deploy/bin/pull-collector.sh feedback` installs verified builds and
-rolls back one that is not healthy, and `deploy/bin/monitor-collector.sh
-feedback` alerts when `/health` stops answering or, once a day, when `/room`
-says the database is nearly full. Neither path is public. The service listens on
-loopback port 8086 (`TENNOWORTH_FEEDBACK_PORT`) and keeps its database at
+units, `deploy/bin/pull-collector.sh feedback` installs verified builds, rolls
+back one that is not healthy and starts the monitor once the first one is.
+`deploy/bin/monitor-collector.sh feedback` alerts when `/health` stops answering
+or, once a day, when `/room` says the database is nearly full. Neither path is
+public. The service listens on loopback port 8086 (`TENNOWORTH_FEEDBACK_PORT`)
+and keeps its database at
 `/var/lib/tennoworth-feedback/feedback.db` (`TENNOWORTH_FEEDBACK_DB`). The host
 must be running it before anything that sends to it is released.
 

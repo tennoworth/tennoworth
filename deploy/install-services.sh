@@ -54,9 +54,9 @@ for unit in tennoworth-collector@.service \
 done
 systemctl daemon-reload
 
-# The pullers install each collector's first build and start it; a collector
-# whose binary is already there is started now. The monitor waits too: armed
-# before the first build it alerts while the puller is still downloading.
+# The pullers install each collector's first build, then start it and its
+# monitor; a collector whose binary is already there is started now. Armed before
+# the first build, the monitor alerts while the puller is still downloading.
 for c in "${COLLECTORS[@]}"; do
   systemctl enable --now "tennoworth-collector-pull@$c.timer"
   if [[ -x "/srv/wfm/bin/tennoworth-$c" ]]; then
