@@ -23,7 +23,7 @@
         <!-- Consent from before riven sales were covered does not include them. -->
         {#if kind === 'prices' && !(status?.prices && !status.rivens)}<div class="more">{t('sharing.prices.rivens')}</div>{/if}
         <div class="more">{t(`sharing.${kind}.more`)}</div>
-        {#if blocked(kind)}<div class="blocked">{t('sharing.blocked')}{#if kind === 'prices'}{' '}{t('sharing.blockedPrices')}{/if}</div>
+        {#if blocked(kind)}<div class="blocked">{t('sharing.blocked')}</div>
         {:else if kind === 'diagnostics' && status?.diagnostics && historyOff}<div>{t('sharing.historyOff')}</div>{/if}
       </div>
     </li>

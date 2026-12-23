@@ -225,6 +225,10 @@ export async function installPreview() {
       }, args?.inventory as ProtectionInventory, (args?.inventory as ProtectionInventory).rows));
     }
     if (cmd === 'get_sharing') return Promise.resolve({ ...sharing });
+    if (cmd === 'repair_sharing') {
+      sharing = { ...sharing, blocked: [] };
+      return Promise.resolve({ ...sharing });
+    }
     if (cmd === 'include_riven_sales') {
       sharing = { ...sharing, rivens: sharing.prices };
       return Promise.resolve({ ...sharing });

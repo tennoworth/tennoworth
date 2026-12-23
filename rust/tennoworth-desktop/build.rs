@@ -20,6 +20,7 @@ const COMMANDS: &[&str] = &[
     "set_sharing_level",
     "erase_price_reports",
     "include_riven_sales",
+    "repair_sharing",
     "get_roll_votes",
     "send_roll_vote",
     "community_riven_prices",

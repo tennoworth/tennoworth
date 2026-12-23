@@ -216,8 +216,9 @@ The product crosses the following trust boundaries:
   keeps it in a file, `sharing-lowered.json`, so a restart stays lowered. If
   that fails too, Settings says that sharing would start again with the app, and
   nothing from the time it was stopped is sent: the app notes no problems
-  meanwhile, and a run that did not end properly sends no sale made between its
-  last minute of sharing and the next start. Installs that shared something before the levels existed
+  meanwhile, and after a run that did not close properly it leaves out every
+  sale not sent yet or made before the next start. That also happens after a
+  crash or a forced shutdown. Installs that shared something before the levels existed
   keep exactly that until they pick one. If a level later covers something new,
   the app asks before sending it.
 - **The desktop problem history is a file on your machine.** It is on by default.

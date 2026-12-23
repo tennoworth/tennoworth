@@ -10242,13 +10242,31 @@ msgctxt "sharing.historyOff"
 msgid "The problem history is off, so there are no codes to send."
 msgstr "O histórico de problemas está desligado, por isso não há códigos para enviar."
 
-#. Note beside a kind of data.
+#. Note beside a kind of data that is on but not sent.
 #, fuzzy
 msgctxt "sharing.blocked"
-msgid "A saved record can’t be read, so nothing is sent. Choose your level again to start fresh from now."
-msgstr "Um registo guardado não pode ser lido, por isso nada é enviado. Escolha novamente o seu nível para recomeçar a partir de agora."
+msgid "Stopped: a saved record can’t be used."
+msgstr "Parado: não é possível usar um registo guardado."
 
-#. Follows that note beside sale prices.
+#. Error before a Start fresh button.
+#, fuzzy
+msgctxt "sharing.blockedHelp"
+msgid "Some of what you share has stopped, because a saved record can’t be used. Starting fresh sends only what comes after now and turns nothing else on."
+msgstr "Parte do que partilha parou porque não é possível usar um registo guardado. Recomeçar envia apenas o que vier a partir de agora e não ativa mais nada."
+
+#. Button: share again from now on after a damaged record.
+#, fuzzy
+msgctxt "sharing.repair"
+msgid "Start fresh"
+msgstr "Recomeçar"
+
+#. Error before a Start fresh button.
+#, fuzzy
+msgctxt "sharing.repairFailed"
+msgid "Couldn’t start fresh, so nothing more is sent. Try again later."
+msgstr "Não foi possível recomeçar, por isso nada mais é enviado. Tente novamente mais tarde."
+
+#. Follows that error when sale prices have stopped.
 #, fuzzy
 msgctxt "sharing.blockedPrices"
 msgid "Price reports already sent may then no longer be deletable."
@@ -10461,8 +10479,8 @@ msgstr "Cancelar"
 #. Terms.
 #, fuzzy
 msgctxt "prices.terms1"
-msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days."
-msgstr "Só trocas em que se trocou platina por um único tipo de item: o nome do item no mercado, a quantidade, o preço, se foi venda ou compra, e o dia em UTC. As trocas anteriores à ativação nunca são enviadas. Uma troca que não pôde ser enviada é tentada de novo, com pausas crescentes, durante até sete dias."
+msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days. After a crash or a forced shutdown, sales not sent yet are left out, and so are sales made before TennoWorth next starts."
+msgstr "Só trocas em que se trocou platina por um único tipo de item: o nome do item no mercado, a quantidade, o preço, se foi venda ou compra, e o dia em UTC. As trocas anteriores à ativação nunca são enviadas. Uma troca que não pôde ser enviada é tentada de novo, com pausas crescentes, durante até sete dias. Após uma falha ou um encerramento forçado, as vendas ainda não enviadas ficam de fora, tal como as feitas antes de o TennoWorth voltar a iniciar."
 
 #. Terms.
 #, fuzzy

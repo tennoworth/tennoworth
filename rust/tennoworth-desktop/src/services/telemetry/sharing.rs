@@ -22,6 +22,7 @@ use tauri::{Manager, State};
 /// Set once the player has picked a level, Nothing included, so the app does
 /// not ask again.
 const CHOSEN: &str = "sharing.chosen-v1";
+const FAILED: &str = "Could not save this choice.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "snake_case")]
@@ -52,7 +53,7 @@ pub struct SharingStatus {
     /// Sales the service accepted during the current ISO week.
     pub sent_this_week: u32,
     /// Kinds that are on but send nothing, because a stored record cannot be
-    /// read. Choosing the level again starts them over.
+    /// used. [`repair_sharing`] starts them over.
     pub blocked: Vec<SharingLevel>,
     pub unsaved: Option<Unsaved>,
 }
@@ -68,8 +69,33 @@ pub struct Unsaved {
 
 #[derive(Default)]
 pub struct Sharing {
-    unsaved: Mutex<Option<Unsaved>>,
+    state: Mutex<RunState>,
     fallback: Fallback,
+    closed: ClosedProperly,
+}
+
+#[derive(Default)]
+struct RunState {
+    unsaved: Option<Unsaved>,
+    /// The run has ended and only waits for the process to go.
+    closing: bool,
+}
+
+/// A file each run removes as it starts and leaves only when it closes. If it
+/// is missing, the last run may have had sharing stopped with nowhere to record
+/// that, so sales from before now are not sent. Removing a file is the one
+/// change a full disk still allows.
+#[derive(Default)]
+struct ClosedProperly(PathBuf);
+
+impl ClosedProperly {
+    fn leave(&self) {
+        let _ = write_atomic(&self.0, b"");
+    }
+
+    fn take(&self) -> std::io::Result<bool> {
+        atomic_file::delete(&self.0)
+    }
 }
 
 /// Where a lower level goes when the settings refuse it: a file that caps what
@@ -165,7 +191,7 @@ fn status(db: &Db, sharing: &Sharing, kinds: &Kinds) -> SharingStatus {
         .into_iter()
         .filter_map(|(kind, blocked)| blocked.then_some(kind))
         .collect(),
-        unsaved: *crate::poison::guard(&sharing.unsaved),
+        unsaved: crate::poison::guard(&sharing.state).unsaved,
     }
 }
 
@@ -204,34 +230,73 @@ pub(super) fn choose(
     level: SharingLevel,
     now: Timestamp,
 ) -> Result<(), String> {
-    let mut unsaved = crate::poison::guard(&sharing.unsaved);
+    let mut state = crate::poison::guard(&sharing.state);
     if level > SharingLevel::Nothing && !kinds.available() {
         return Err("Sharing is disabled in this build or launch.".into());
     }
     let above =
         |kinds: [(SharingLevel, bool); 3]| kinds.iter().any(|(kind, on)| *on && level < *kind);
     let lowers = above(kinds.on()) || above(stored(db));
-    diagnostics::pause(level < SharingLevel::Diagnostics && lowers);
+    diagnostics::pause(
+        level < SharingLevel::Diagnostics && lowers && problems::may_be_opted_in(db),
+    );
     kinds.switch(|on, from| on && level >= from);
     let saved = store(db, kinds, level, now);
     if saved.is_ok() {
+        if level >= SharingLevel::Prices {
+            kinds.prices.trust(sharing.closed.take().is_ok());
+        }
         kinds.switch(|_, from| level >= from);
-        *unsaved = None;
+        state.unsaved = None;
         sharing.fallback.clear();
-    } else if lowers || unsaved.is_some() {
-        let level = unsaved.map_or(level, |earlier| earlier.level.min(level));
-        *unsaved = Some(Unsaved {
+    } else if lowers || state.unsaved.is_some() {
+        let level = state
+            .unsaved
+            .map_or(level, |earlier| earlier.level.min(level));
+        let survives_restart = sharing.fallback.save(level);
+        state.unsaved = Some(Unsaved {
             level,
-            survives_restart: sharing.fallback.save(level),
+            survives_restart,
         });
+        if !survives_restart && level < SharingLevel::Prices {
+            kinds.prices.trust(false);
+            let _ = sharing.closed.take();
+        }
     }
-    diagnostics::pause(traceless(*unsaved));
-    saved.map_err(|()| "Could not save this choice.".into())
+    diagnostics::pause(traceless(db, state.unsaved));
+    saved.map_err(|()| FAILED.into())
 }
 
 /// Whether problems must go unrecorded for now: see [`diagnostics::pause`].
-fn traceless(unsaved: Option<Unsaved>) -> bool {
+fn traceless(db: &Db, unsaved: Option<Unsaved>) -> bool {
     unsaved.is_some_and(|it| !it.survives_restart && it.level < SharingLevel::Diagnostics)
+        && problems::may_be_opted_in(db)
+}
+
+/// Start over from now whatever is on but cannot be sent. Nothing is turned on,
+/// so prices shared without the daily count stay without it.
+fn repair(db: &Db, sharing: &Sharing, kinds: &Kinds, now: Timestamp) -> Result<(), String> {
+    let _state = crate::poison::guard(&sharing.state);
+    let stored = {
+        let _sales = kinds.prices.hold_queue();
+        let _codes = kinds.problems.hold_queue();
+        let mut rows = Vec::new();
+        if kinds.prices.is_on() {
+            rows.extend(
+                reports::consent_rows(db, kinds.prices, true, now)
+                    .map_err(|()| FAILED.to_string())?,
+            );
+        }
+        if kinds.problems.is_on() && !problems::readable(db) {
+            rows.extend(problems::consent_rows(db, true, now).map_err(|()| FAILED.to_string())?);
+        }
+        db.set_settings(&rows)
+    };
+    stored.map_err(|_| FAILED.to_string())?;
+    if kinds.prices.is_on() {
+        kinds.prices.trust(sharing.closed.take().is_ok());
+    }
+    Ok(())
 }
 
 fn store(db: &Db, kinds: &Kinds, level: SharingLevel, now: Timestamp) -> Result<(), ()> {
@@ -269,22 +334,62 @@ fn store_lower(db: &Db, kinds: &Kinds, level: SharingLevel, now: Timestamp) -> R
     db.set_settings(&rows).map_err(|_| ())
 }
 
+/// Leave out whatever the last run could not vouch for, and send again.
+fn follow_last_run(db: &Db, sharing: &Sharing, prices: &PriceReports, now: Timestamp) {
+    match sharing.closed.take() {
+        Ok(true) => prices.trust(true),
+        Ok(false) if !prices.trusted() && prices.is_on() => {
+            let _ = reports::start_over(db, prices, now);
+        }
+        Ok(false) => {}
+        // It would vouch for this run as well.
+        Err(_) => prices.trust(false),
+    }
+}
+
 /// Every minute and at the end of a run: store a refused lower level as soon as
-/// anywhere takes it, and note that sales are still shared.
+/// anywhere takes it.
 fn keep(db: &Db, sharing: &Sharing, kinds: &Kinds, now: Timestamp) {
-    let mut unsaved = crate::poison::guard(&sharing.unsaved);
-    if let Some(it) = unsaved.as_mut() {
+    keep_in(
+        &mut crate::poison::guard(&sharing.state),
+        db,
+        sharing,
+        kinds,
+        now,
+    );
+}
+
+fn keep_in(state: &mut RunState, db: &Db, sharing: &Sharing, kinds: &Kinds, now: Timestamp) {
+    if state.closing {
+        return;
+    }
+    if let Some(it) = state.unsaved.as_mut() {
         if store_lower(db, kinds, it.level, now).is_ok() {
-            *unsaved = None;
+            state.unsaved = None;
             sharing.fallback.clear();
         } else if !it.survives_restart {
             it.survives_restart = sharing.fallback.save(it.level);
         }
-        diagnostics::pause(traceless(*unsaved));
+        diagnostics::pause(traceless(db, state.unsaved));
     }
-    if kinds.prices.is_on() {
-        reports::still_running(db, kinds.prices, now.as_second());
+    if !kinds.prices.trusted() {
+        follow_last_run(db, sharing, kinds.prices, now);
     }
+    problems::reopen(db, kinds.problems, now);
+}
+
+fn close(db: &Db, sharing: &Sharing, kinds: &Kinds, now: Timestamp) {
+    let mut state = crate::poison::guard(&sharing.state);
+    keep_in(&mut state, db, sharing, kinds, now);
+    state.closing = true;
+    if kinds.prices.trusted() {
+        sharing.closed.leave();
+    }
+}
+
+fn reopen(db: &Db, sharing: &Sharing, kinds: &Kinds, now: Timestamp) {
+    crate::poison::guard(&sharing.state).closing = false;
+    follow_last_run(db, sharing, kinds.prices, now);
 }
 
 #[tauri::command]
@@ -334,7 +439,7 @@ pub fn include_riven_sales(
     problems: State<'_, Problems>,
 ) -> Result<SharingStatus, String> {
     {
-        let _change = crate::poison::guard(&sharing.unsaved);
+        let _change = crate::poison::guard(&sharing.state);
         reports::include_rivens(&db, &prices, Timestamp::now())?;
     }
     Ok(status(
@@ -348,41 +453,74 @@ pub fn include_riven_sales(
     ))
 }
 
+/// Send again what a damaged record stopped, from now on.
+#[tauri::command]
+pub fn repair_sharing(
+    db: State<'_, Db>,
+    sharing: State<'_, Sharing>,
+    usage: State<'_, Usage>,
+    prices: State<'_, PriceReports>,
+    problems: State<'_, Problems>,
+) -> Result<SharingStatus, String> {
+    let kinds = Kinds {
+        usage: &usage,
+        prices: &prices,
+        problems: &problems,
+    };
+    repair(&db, &sharing, &kinds, Timestamp::now())?;
+    Ok(status(&db, &sharing, &kinds))
+}
+
 const KEEP_EVERY: Duration = Duration::from_secs(60);
+
+/// A launch that never sends counts as time with sharing stopped: it takes the
+/// file the last run left, leaves none, and closes the problem queue.
+fn sit_out(db: &Db, sharing: &Sharing) {
+    let _ = sharing.closed.take();
+    if problems::close(db).is_err() {
+        diagnostics::pause(true);
+    }
+}
 
 pub fn start(app: tauri::AppHandle, data_dir: &Path) {
     let fallback = Fallback(data_dir.join("sharing-lowered.json"));
     let cap = fallback.read();
     let [(_, count), (_, prices), (_, codes)] = allowed_at_start(&app.state::<Db>(), cap);
     app.manage(Sharing {
-        unsaved: Mutex::new(cap.map(|level| Unsaved {
-            level,
-            survives_restart: true,
-        })),
+        state: Mutex::new(RunState {
+            unsaved: cap.map(|level| Unsaved {
+                level,
+                survives_restart: true,
+            }),
+            closing: false,
+        }),
         fallback,
+        closed: ClosedProperly(data_dir.join("sharing-closed")),
     });
     usage::start(app.clone(), count);
     reports::start(app.clone(), prices);
     problems::start(app.clone(), codes);
     if !usage::allowed() {
+        sit_out(&app.state::<Db>(), &app.state::<Sharing>());
         return;
     }
+    run(&app, keep);
     tauri::async_runtime::spawn(async move {
         loop {
-            let handle = app.clone();
-            let _ = tauri::async_runtime::spawn_blocking(move || keep_now(&handle)).await;
             tokio::time::sleep(KEEP_EVERY).await;
+            let handle = app.clone();
+            let _ = tauri::async_runtime::spawn_blocking(move || run(&handle, keep)).await;
         }
     });
 }
 
-fn keep_now(app: &tauri::AppHandle) {
+fn run(app: &tauri::AppHandle, step: fn(&Db, &Sharing, &Kinds, Timestamp)) {
     let kinds = Kinds {
         usage: &app.state::<Usage>(),
         prices: &app.state::<PriceReports>(),
         problems: &app.state::<Problems>(),
     };
-    keep(
+    step(
         &app.state::<Db>(),
         &app.state::<Sharing>(),
         &kinds,
@@ -390,16 +528,17 @@ fn keep_now(app: &tauri::AppHandle) {
     );
 }
 
-/// The run is ending properly, so nothing about what it shared is unknown.
-/// Startup can end before this is managed.
+/// The run is closing properly. Startup can end before this is managed.
 pub fn end(app: &tauri::AppHandle) {
-    if !usage::allowed() || app.try_state::<Problems>().is_none() {
-        return;
+    if usage::allowed() && app.try_state::<Problems>().is_some() {
+        run(app, close);
     }
-    keep_now(app);
-    let unsaved = *crate::poison::guard(&app.state::<Sharing>().unsaved);
-    if unsaved.is_none_or(|it| it.survives_restart) {
-        reports::end_run(&app.state::<Db>(), &app.state::<PriceReports>());
+}
+
+/// It did not close after all.
+pub fn resume(app: &tauri::AppHandle) {
+    if usage::allowed() && app.try_state::<Problems>().is_some() {
+        run(app, reopen);
     }
 }
 

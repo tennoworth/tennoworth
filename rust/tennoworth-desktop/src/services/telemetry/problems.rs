@@ -194,6 +194,34 @@ pub(super) fn opted_in(db: &Db) -> bool {
     db.get_setting(CONSENT).ok().flatten().as_deref() == Some("true")
 }
 
+/// Codes may be shared by a later run: the consent is stored, or it cannot be
+/// read now.
+pub(super) fn may_be_opted_in(db: &Db) -> bool {
+    match db.get_setting(CONSENT) {
+        Ok(consent) => consent.as_deref() == Some("true"),
+        Err(_) => true,
+    }
+}
+
+/// This launch shares nothing, so no later one may send its problems: the
+/// queue stays closed until [`reopen`].
+pub(super) fn close(db: &Db) -> Result<(), ()> {
+    if !may_be_opted_in(db) {
+        return Ok(());
+    }
+    let last_day = load(db).ok().and_then(|queue| queue.last_day);
+    save(db, &Queue::from_now(false, Timestamp::UNIX_EPOCH, last_day))
+}
+
+pub(super) fn reopen(db: &Db, problems: &Problems, now: Timestamp) {
+    let _queue = problems.hold_queue();
+    if let (true, Ok(queue)) = (problems.is_on(), load(db)) {
+        if queue.since == i64::MAX {
+            let _ = save(db, &Queue::from_now(true, now, queue.last_day));
+        }
+    }
+}
+
 fn load(db: &Db) -> Result<Queue, ()> {
     let raw = db.get_setting(QUEUE).map_err(|_| ())?.ok_or(())?;
     serde_json::from_str(&raw).map_err(|_| ())

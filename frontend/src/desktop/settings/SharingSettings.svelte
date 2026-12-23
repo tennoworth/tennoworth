@@ -18,19 +18,20 @@
     active?: boolean;
   } = $props();
   let saving = $state(false);
-  let failed = $state<{ what: 'load' | 'level' | 'rivens'; retry: () => Promise<void> } | null>(null);
+  let failed = $state<{ what: 'load' | 'level' | 'rivens' | 'repair'; retry: () => Promise<void> } | null>(null);
   // A level the settings refused is still unsaved after leaving and coming
   // back, or a reload, so the native status says so and not only this panel.
   const problem = $derived.by(() => {
     const unsaved = status?.unsaved;
     if (failed?.what === 'load') return { message: t('sharing.loadFailed'), retry: failed.retry };
-    if (unsaved) return { message: t(unsaved.survives_restart ? 'sharing.lowerKept' : 'sharing.lowerFailed'), retry: failed?.what === 'level' ? failed.retry : () => choose(unsaved.level) };
+    if (unsaved) return { message: t(unsaved.survives_restart ? 'sharing.lowerKept' : 'sharing.lowerFailed'), retry: () => choose(unsaved.level) };
     if (failed?.what === 'level') return { message: t(status ? 'sharing.raiseFailed' : 'sharing.lowerFailed'), retry: failed.retry };
+    if (status?.blocked.length) return { message: t(failed?.what === 'repair' ? 'sharing.repairFailed' : 'sharing.blockedHelp') + (status.blocked.includes('prices') ? ` ${t('sharing.blockedPrices')}` : ''), retry: repair, label: t('sharing.repair') };
     return null;
   });
 
   async function load() {
-    try { status = await transport.getSharing(); if (failed?.what === 'load') failed = null; }
+    try { status = await transport.getSharing(); if (failed?.what === 'load' || (failed?.what === 'level' && !status.unsaved)) failed = null; }
     catch { status = null; failed = { what: 'load', retry: load }; }
   }
   let mounted = $state(false);
@@ -47,6 +48,12 @@
     }
     finally { saving = false; }
   }
+  async function repair() {
+    saving = true; failed = null;
+    try { status = await transport.repairSharing(); }
+    catch { failed = { what: 'repair', retry: repair }; }
+    finally { saving = false; }
+  }
   async function includeRivens() {
     saving = true; failed = null;
     try { status = await transport.includeRivenSales(); }
@@ -61,7 +68,7 @@
   <h4 id="sharing-title">{t('sharing.title')}</h4>
   <p class="lead">{t('sharing.lead')}</p>
   {#if status && status.level === null}<div class="ui-notice inset kept">{t('sharing.pricesOnly')}</div>{/if}
-  <div class="inset"><SharingScale level={status?.level ?? null} {saving} disabled={!status?.available} again={Boolean(status?.unsaved || status?.blocked.length)} onchoose={choose} /></div>
+  <div class="inset"><SharingScale level={status?.level ?? null} {saving} disabled={!status?.available} again={Boolean(status?.unsaved)} onchoose={choose} /></div>
   {#if problem}{@render failure(problem)}{/if}
   <div class="inset status" role="status">
     {#if status}{t(sharingSentence(status, historyOff))}{:else if !failed}{t('privacy.loading')}{/if}
@@ -97,8 +104,8 @@
 </div>
 <DeletePriceReports {transport} available={status?.available ?? false} ondeleted={load} />
 
-{#snippet failure(of: { message: string; retry: () => Promise<void> })}
-  <div class="inset failure"><RetryNotice message={of.message} onretry={of.retry} retrying={saving} /></div>
+{#snippet failure(of: { message: string; retry: () => Promise<void>; label?: string })}
+  <div class="inset failure"><RetryNotice message={of.message} onretry={of.retry} label={of.label} retrying={saving} /></div>
 {/snippet}
 
 <style>

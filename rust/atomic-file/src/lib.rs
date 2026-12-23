@@ -112,6 +112,16 @@ fn sync_directory(path: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// Deletes `path` so that it stays deleted after a crash. False when there was
+/// nothing to delete.
+pub fn delete(path: &Path) -> io::Result<bool> {
+    match fs::remove_file(path) {
+        Ok(()) => sync_directory(path).map(|()| true),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(at(path, e)),
+    }
+}
+
 fn remove(path: &Path) -> io::Result<()> {
     match fs::remove_file(path) {
         Err(e) if e.kind() != ErrorKind::NotFound => Err(at(path, e)),
@@ -292,5 +302,17 @@ mod tests {
             partial_path(Path::new("out/run.csv.partial")).unwrap(),
             Path::new("out/.run.csv.partial.tmp")
         );
+    }
+
+    #[test]
+    fn delete_says_whether_there_was_a_file_and_refuses_what_it_cannot_remove() {
+        let dir = Dir::new("delete");
+        let file = dir.0.join("mark");
+        assert!(!delete(&file).unwrap());
+        write(&file, b"", Access::Default).unwrap();
+        assert!(delete(&file).unwrap());
+        assert!(!file.exists());
+        fs::create_dir(&file).unwrap();
+        assert!(delete(&file).is_err());
     }
 }

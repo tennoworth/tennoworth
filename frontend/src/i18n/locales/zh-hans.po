@@ -10242,13 +10242,31 @@ msgctxt "sharing.historyOff"
 msgid "The problem history is off, so there are no codes to send."
 msgstr "问题记录已关闭，因此没有代码可发送。"
 
-#. Note beside a kind of data.
+#. Note beside a kind of data that is on but not sent.
 #, fuzzy
 msgctxt "sharing.blocked"
-msgid "A saved record can’t be read, so nothing is sent. Choose your level again to start fresh from now."
-msgstr "无法读取已保存的记录，因此没有发送任何内容。再次选择你的级别，即可从现在起重新开始。"
+msgid "Stopped: a saved record can’t be used."
+msgstr "已停止：无法使用已保存的记录。"
 
-#. Follows that note beside sale prices.
+#. Error before a Start fresh button.
+#, fuzzy
+msgctxt "sharing.blockedHelp"
+msgid "Some of what you share has stopped, because a saved record can’t be used. Starting fresh sends only what comes after now and turns nothing else on."
+msgstr "由于无法使用已保存的记录，你共享的部分内容已停止。重新开始只会发送此后的内容，不会开启其他任何共享。"
+
+#. Button: share again from now on after a damaged record.
+#, fuzzy
+msgctxt "sharing.repair"
+msgid "Start fresh"
+msgstr "重新开始"
+
+#. Error before a Start fresh button.
+#, fuzzy
+msgctxt "sharing.repairFailed"
+msgid "Couldn’t start fresh, so nothing more is sent. Try again later."
+msgstr "未能重新开始，因此不会再发送任何内容。请稍后重试。"
+
+#. Follows that error when sale prices have stopped.
 #, fuzzy
 msgctxt "sharing.blockedPrices"
 msgid "Price reports already sent may then no longer be deletable."
@@ -10461,8 +10479,8 @@ msgstr "取消"
 #. Terms.
 #, fuzzy
 msgctxt "prices.terms1"
-msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days."
-msgstr "仅限用白金交换单一种类物品的交易：物品的市场名称、数量、价格、是出售还是购买，以及 UTC 日期。启用之前的交易永远不会发送。无法发送的交易会以逐渐延长的间隔重试，最长七天。"
+msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days. After a crash or a forced shutdown, sales not sent yet are left out, and so are sales made before TennoWorth next starts."
+msgstr "仅限用白金交换单一种类物品的交易：物品的市场名称、数量、价格、是出售还是购买，以及 UTC 日期。启用之前的交易永远不会发送。无法发送的交易会以逐渐延长的间隔重试，最长七天。崩溃或强制关闭后，尚未发送的出售记录，以及 TennoWorth 下次启动前的出售记录都不会发送。"
 
 #. Terms.
 #, fuzzy

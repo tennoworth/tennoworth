@@ -756,11 +756,13 @@ when an older choice matches no level; a sentence then says what is shared.
 `SharingKinds.svelte` lists each kind under it with Sent or Not sent and its
 full description, on or not, so a player reads what a level sends before
 choosing it. Settings and the one-time question (`SharingPrompt.svelte`) use
-the same two parts. A kind that is on but cannot send, because a
-stored record is damaged or the problem history is off, says Not sent and why,
-and the status line says so too; the current level can then be chosen again to
-repair it. After a failed save, the text says whether what was
-stopped stays stopped after a restart, and stays until the level is stored. A level never gains a new kind silently: old
+the same two parts. A kind that is on but cannot send, because a stored record
+is damaged or the problem history is off, says Not sent and why, and the status
+line says so too. A damaged record gets one error with a Start fresh button,
+which repairs it without changing the level. After a failed save, the text says
+whether what was stopped stays stopped after a restart, and stays until the
+level is stored; Try again saves that lower level, never a higher one chosen
+since. A level never gains a new kind silently: old
 consents keep their meaning and get a row of their own, as riven sales do.
 Text about delivery names Cloudflare, where the encryption ends. Select Sharing scale in the living
 styleguide's Data state control.

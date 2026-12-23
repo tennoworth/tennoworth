@@ -10242,13 +10242,31 @@ msgctxt "sharing.historyOff"
 msgid "The problem history is off, so there are no codes to send."
 msgstr "不具合履歴がオフのため、送信するコードはありません。"
 
-#. Note beside a kind of data.
+#. Note beside a kind of data that is on but not sent.
 #, fuzzy
 msgctxt "sharing.blocked"
-msgid "A saved record can’t be read, so nothing is sent. Choose your level again to start fresh from now."
-msgstr "保存された記録を読み取れないため、何も送信していません。レベルをもう一度選ぶと、今から新しく始まります。"
+msgid "Stopped: a saved record can’t be used."
+msgstr "停止中：保存された記録を使用できません。"
 
-#. Follows that note beside sale prices.
+#. Error before a Start fresh button.
+#, fuzzy
+msgctxt "sharing.blockedHelp"
+msgid "Some of what you share has stopped, because a saved record can’t be used. Starting fresh sends only what comes after now and turns nothing else on."
+msgstr "保存された記録を使用できないため、共有の一部が停止しています。新しく始めると、今後の内容だけを送信し、ほかの共有は有効になりません。"
+
+#. Button: share again from now on after a damaged record.
+#, fuzzy
+msgctxt "sharing.repair"
+msgid "Start fresh"
+msgstr "新しく始める"
+
+#. Error before a Start fresh button.
+#, fuzzy
+msgctxt "sharing.repairFailed"
+msgid "Couldn’t start fresh, so nothing more is sent. Try again later."
+msgstr "新しく始められなかったため、これ以上は何も送信しません。後でもう一度お試しください。"
+
+#. Follows that error when sale prices have stopped.
 #, fuzzy
 msgctxt "sharing.blockedPrices"
 msgid "Price reports already sent may then no longer be deletable."
@@ -10461,8 +10479,8 @@ msgstr "キャンセル"
 #. Terms.
 #, fuzzy
 msgctxt "prices.terms1"
-msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days."
-msgstr "プラチナと1種類のアイテムを交換した取引のみが対象です：アイテムのマーケット名、数量、価格、売却か購入か、UTC の日付。有効にする前の取引は送信されません。送信できなかった取引は、間隔を延ばしながら最大7日間再試行します。"
+msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days. After a crash or a forced shutdown, sales not sent yet are left out, and so are sales made before TennoWorth next starts."
+msgstr "プラチナと1種類のアイテムを交換した取引のみが対象です：アイテムのマーケット名、数量、価格、売却か購入か、UTC の日付。有効にする前の取引は送信されません。送信できなかった取引は、間隔を延ばしながら最大7日間再試行します。クラッシュや強制終了の後は、未送信の売却と、TennoWorth が次に起動するまでの売却は送信しません。"
 
 #. Terms.
 #, fuzzy

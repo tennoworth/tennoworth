@@ -19,6 +19,7 @@ permissions = [
   "allow-set-sharing-level",
   "allow-erase-price-reports",
   "allow-include-riven-sales",
+  "allow-repair-sharing",
   "allow-get-roll-votes",
   "allow-send-roll-vote",
   "allow-community-riven-prices",

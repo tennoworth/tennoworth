@@ -16,16 +16,24 @@ fn started_in(db: Db, dir: Option<tempfile::TempDir>) -> Install {
         Some(dir) => Fallback(dir.path().join("sharing-lowered.json")),
         None => Fallback(PathBuf::from("/nowhere/sharing-lowered.json")),
     };
+    let closed = match &dir {
+        Some(dir) => ClosedProperly(dir.path().join("sharing-closed")),
+        None => ClosedProperly(PathBuf::from("/nowhere/sharing-closed")),
+    };
     let cap = fallback.read();
     let [(_, count), (_, prices), (_, codes)] = allowed_at_start(&db, cap);
     Install {
         db,
         sharing: Sharing {
-            unsaved: Mutex::new(cap.map(|level| Unsaved {
-                level,
-                survives_restart: true,
-            })),
+            state: Mutex::new(RunState {
+                unsaved: cap.map(|level| Unsaved {
+                    level,
+                    survives_restart: true,
+                }),
+                closing: false,
+            }),
             fallback,
+            closed,
         },
         usage: Usage::new(true, count),
         prices: PriceReports::new(true, prices),
@@ -321,7 +329,7 @@ fn a_lower_level_nowhere_can_keep_says_so_until_one_can() {
         })
     };
     assert_eq!(it.install.status().unsaved, lost(Count));
-    assert!(traceless(it.install.status().unsaved));
+    assert!(traceless(&it.install.db, it.install.status().unsaved));
     // A choice that also fails never loosens the one before it.
     assert!(it.install.choose(Nothing).is_err());
     assert!(it.install.choose(Prices).is_err());
@@ -335,19 +343,222 @@ fn a_lower_level_nowhere_can_keep_says_so_until_one_can() {
     assert_eq!(it.restart().install.on(), (false, false, false));
 }
 
+const SINCE: &str = "reports.sales-since-v1";
+
+fn at(time: &str) -> Timestamp {
+    format!("2026-12-23T{time}:00Z").parse().unwrap()
+}
+
+/// One install over several runs, each with its own clock.
+struct Runs {
+    it: Refusing,
+}
+
+impl Runs {
+    fn sharing(level: SharingLevel) -> Self {
+        let it = refusing(level, true);
+        it.refuse(false);
+        let runs = Self { it };
+        runs.keep("12:20");
+        runs
+    }
+    fn step(&self, step: fn(&Db, &Sharing, &Kinds, Timestamp), time: &str) {
+        let install = &self.it.install;
+        step(&install.db, &install.sharing, &install.kinds(), at(time));
+    }
+    fn keep(&self, time: &str) {
+        self.step(keep, time);
+    }
+    fn close(&self, time: &str) {
+        self.step(close, time);
+    }
+    fn next(mut self, time: &str) -> Self {
+        self.it = self.it.restart();
+        self.it.install.prices.trust(false);
+        self.keep(time);
+        self
+    }
+    /// No file can be written, as on a full disk; one can still be removed.
+    fn files(&self, writable: bool) {
+        let dir = self.it.install.dir.as_ref().unwrap().path();
+        for name in ["sharing-lowered.json", "sharing-closed"] {
+            let blocker = dir.join(format!(".{name}.tmp"));
+            let _ = std::fs::remove_dir_all(&blocker);
+            if !writable {
+                std::fs::create_dir_all(blocker.join("full")).unwrap();
+            }
+        }
+        assert_eq!(
+            write_atomic(&dir.join("sharing-closed"), b"").is_ok(),
+            writable
+        );
+        let _ = std::fs::remove_file(dir.join("sharing-closed"));
+    }
+    fn since(&self) -> String {
+        let since = self.it.install.setting(SINCE).unwrap();
+        let since = Timestamp::from_second(since.parse().unwrap()).unwrap();
+        since.to_string()[11..16].into()
+    }
+    fn sends_sales(&self) -> bool {
+        let install = &self.it.install;
+        install.prices.is_on() && reports::sendable(&install.db, &install.prices)
+    }
+}
+
 #[test]
-fn sharing_sales_is_noted_only_while_it_is_on() {
-    let it = refusing(Prices, false);
-    assert!(it.install.choose(Nothing).is_err());
-    it.refuse(false);
-    let last_sign = |it: &Refusing| it.install.setting("reports.running-v1").unwrap();
-    assert_eq!(last_sign(&it), now().as_second().to_string());
-    it.install
+fn sales_waiting_or_made_while_closed_are_sent_only_after_a_proper_close() {
+    let runs = Runs::sharing(Prices);
+    assert_eq!(runs.since(), "12:20");
+    runs.close("12:30");
+    // The process can take a few seconds to go, and the minute can fall in it.
+    runs.keep("12:31");
+    let runs = runs.next("14:00");
+    assert!(runs.sends_sales());
+    assert_eq!(runs.since(), "12:20", "closed properly");
+    let runs = runs.next("15:00");
+    assert!(runs.sends_sales());
+    assert_eq!(runs.since(), "15:00", "it was killed");
+}
+
+#[test]
+fn a_stop_nothing_could_record_is_never_followed_by_its_sales() {
+    let runs = Runs::sharing(Prices);
+    runs.close("12:30");
+    let runs = runs.next("13:00");
+    // The disk is full: neither the settings nor a file takes the lower level.
+    runs.files(false);
+    runs.it.refuse(true);
+    assert!(runs.it.install.choose(Nothing).is_err());
+    assert!(!runs.it.install.status().unsaved.unwrap().survives_restart);
+    runs.close("13:30");
+    // Still full, so the next run cannot store its boundary either.
+    let runs = runs.next("14:00");
+    assert!(!runs.sends_sales());
+    // Space is freed, and it closes before anything else happens.
+    runs.it.refuse(false);
+    runs.files(true);
+    runs.close("14:10");
+    let runs = runs.next("15:00");
+    assert!(runs.sends_sales());
+    assert_eq!(runs.since(), "14:10", "the stopped time stays out");
+}
+
+#[test]
+fn a_run_whose_boundary_is_never_stored_does_not_vouch_for_the_next() {
+    let runs = Runs::sharing(Prices).next("13:00");
+    runs.it.refuse(true);
+    let runs = runs.next("14:00");
+    runs.close("14:10");
+    let runs = runs.next("15:00");
+    assert!(!runs.sends_sales());
+    runs.it.refuse(false);
+    runs.keep("15:01");
+    assert!(runs.sends_sales());
+    assert_eq!(runs.since(), "15:01");
+}
+
+#[test]
+fn a_stop_while_closing_or_after_a_failed_update_takes_the_file_back() {
+    let runs = Runs::sharing(Prices);
+    runs.close("12:30");
+    runs.files_full_but_closed();
+    assert!(runs.it.install.choose(Nothing).is_err());
+    runs.it.refuse(false);
+    let runs = runs.next("13:00");
+    assert_eq!(runs.since(), "13:00");
+
+    runs.close("13:10");
+    runs.step(reopen, "13:11");
+    assert!(runs.sends_sales());
+    assert_eq!(runs.since(), "13:00");
+    // Killed later: the close before the update no longer counts.
+    assert_eq!(runs.next("14:00").since(), "14:00");
+}
+
+impl Runs {
+    /// As [`Self::files`], but the file the close left stays.
+    fn files_full_but_closed(&self) {
+        let dir = self.it.install.dir.as_ref().unwrap().path();
+        std::fs::create_dir_all(dir.join(".sharing-lowered.json.tmp").join("full")).unwrap();
+        assert!(dir.join("sharing-closed").exists());
+        self.it.refuse(true);
+    }
+}
+
+#[test]
+fn a_launch_that_never_sends_counts_as_stopped() {
+    let since = |runs: &Runs| -> i64 {
+        let queue = runs.it.install.setting("diagnostics.sharing-queue-v1");
+        serde_json::from_str::<serde_json::Value>(&queue.unwrap()).unwrap()["since"]
+            .as_i64()
+            .unwrap()
+    };
+    let mut runs = Runs::sharing(Diagnostics);
+    runs.close("12:30");
+    runs.it = runs.it.restart();
+    sit_out(&runs.it.install.db, &runs.it.install.sharing);
+    assert_eq!(since(&runs), i64::MAX);
+    let runs = runs.next("15:00");
+    assert_eq!(runs.it.install.on(), (true, true, true));
+    assert_eq!(runs.since(), "15:00");
+    assert_eq!(since(&runs) * 3600, at("15:00").as_second());
+    // A later minute does not move it.
+    runs.keep("17:00");
+    assert_eq!(since(&runs) * 3600, at("15:00").as_second());
+}
+
+#[test]
+fn a_lost_stop_silences_the_history_only_if_codes_could_be_sent_later() {
+    for (from, silent) in [(Prices, false), (Diagnostics, true)] {
+        let it = refusing(from, false);
+        assert!(it.install.choose(Nothing).is_err());
+        let unsaved = it.install.status().unsaved;
+        assert!(!unsaved.unwrap().survives_restart);
+        assert_eq!(traceless(&it.install.db, unsaved), silent, "{from:?}");
+    }
+}
+
+#[test]
+fn a_repair_starts_over_from_now_and_turns_nothing_on() {
+    let install = Install::new();
+    install.choose(Prices).unwrap();
+    // Prices without the count, as the separate switches allowed.
+    install.db.set_setting("usage.consent-v1", "false").unwrap();
+    install
         .db
-        .set_setting("reports.running-v1", "7")
+        .set_setting("sharing.chosen-v1", "false")
         .unwrap();
-    it.keep();
-    assert_eq!(last_sign(&it), "7");
+    let install = install.restart();
+    install.db.set_setting("reports.key-v1", "{").unwrap();
+    assert_eq!(install.status().blocked, [Prices]);
+    let repaired = |install: &Install| {
+        repair(&install.db, &install.sharing, &install.kinds(), at("16:00")).unwrap();
+        assert!(install.status().blocked.is_empty());
+    };
+    repaired(&install);
+    assert_eq!(install.on(), (false, true, false));
+    assert_eq!(install.status().level, None);
+    assert!(!install.status().chosen);
+    assert_eq!(
+        install.setting(SINCE).unwrap(),
+        at("16:00").as_second().to_string()
+    );
+    // Also when only the boundary could not be stored.
+    install.prices.trust(false);
+    assert_eq!(install.status().blocked, [Prices]);
+    repaired(&install);
+
+    let codes = Install::new();
+    codes.choose(Diagnostics).unwrap();
+    codes
+        .db
+        .set_setting("diagnostics.sharing-queue-v1", "{")
+        .unwrap();
+    repaired(&codes);
+    assert_eq!(codes.on(), (true, true, true));
+    let off = Install::new();
+    repaired(&off);
+    assert_eq!(off.on(), (false, false, false));
 }
 
 #[test]

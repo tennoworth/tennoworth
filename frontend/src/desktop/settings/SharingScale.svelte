@@ -9,7 +9,7 @@
     level: SharingLevel | null;
     saving?: boolean;
     disabled?: boolean;
-    /** The current level can be chosen again, to save or repair it. */
+    /** The current level can be chosen again, to save it. */
     again?: boolean;
     onchoose: (level: SharingLevel) => void;
   } = $props();

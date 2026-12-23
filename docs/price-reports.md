@@ -22,8 +22,7 @@ trade already in it and the time, and only trades recorded after that trade
 and made after that time are ever sent, so history from before consent is
 never sent. The time matters because the desktop app reads the game log from
 its start when it launches, and records a sale made before it opened after
-newer ones. Installs that consented before the time was kept start it at their
-next launch. Each minute the app reads the
+newer ones. Each minute the app reads the
 trades it has not handled yet, skips any that are not plat for one kind of
 item or are older than seven days, and sends the rest in batches. A batch the
 service accepts or refuses for good is settled; a network or server failure
@@ -32,11 +31,18 @@ Turning sharing off stops the next request and cancels one in flight, a rating
 included. A sale read before sharing was turned off is not sent after it is
 turned on again.
 
-While sales are shared the app notes the time every minute, and that it ended
-when it closes. A run that did not end that way may have had sharing stopped with
-nowhere to record it, so sales made between its last note and the next start are
-not sent. A stored record that cannot be read stops the sending; Settings says so,
-and choosing the level again starts over from that moment.
+The app leaves a file, `sharing-closed`, when it closes and removes it when it
+starts. If the file is missing, the last run was cut short, and sharing may have
+been stopped with nowhere to record that. Sharing then starts over: sales not
+sent yet, and sales made before the app started again, are not sent. This also
+happens once when updating from a version that did not leave the file. A launch
+that never sends (below) counts as stopped in the same way, and its problem codes
+are not sent later either. A sale the ledger could not store at once counts from
+when its trade was first seen in the log, and one dated later than the computer's
+clock is not sent.
+
+A stored record that cannot be used stops the sending. Settings says so, and
+Start fresh shares again from that moment without turning anything else on.
 
 "Delete recent reports" in Settings sends the erase secrets for this week and
 the previous one. It waits for an active upload pass to finish and persists a

@@ -604,7 +604,7 @@ rivens: boolean, diagnostics: boolean,
 sent_this_week: number,
 /**
  * Kinds that are on but send nothing, because a stored record cannot be
- * read. Choosing the level again starts them over.
+ * used. [`repair_sharing`] starts them over.
  */
 blocked: Array<SharingLevel>, unsaved: Unsaved | null, };
 

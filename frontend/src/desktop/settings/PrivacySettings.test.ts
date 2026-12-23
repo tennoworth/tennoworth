@@ -19,6 +19,7 @@ function mount(start: SharingStatus, overrides: Partial<DesktopCapabilities> = {
   const transport = {
     getSharing: vi.fn(async () => state.sharing),
     setSharingLevel: save,
+    repairSharing: vi.fn(async (): Promise<SharingStatus> => (state.sharing = { ...state.sharing, blocked: [] })),
     includeRivenSales: vi.fn(async () => (state.sharing = { ...state.sharing, rivens: true })),
     erasePriceReports: vi.fn(async () => {}),
     getDiagnostics: vi.fn(async () => state.history),
@@ -143,6 +144,40 @@ describe('sharing scale', () => {
     expect(save).toHaveBeenCalledTimes(2);
   });
 
+  it('repairs prices shared without the daily count without choosing a level', async () => {
+    const { transport } = mount({ ...at('prices'), level: null, count: false, blocked: ['prices'] });
+    await fireEvent.click(await screen.findByRole('button', { name: 'Start fresh' }));
+    await waitFor(async () => expect(await kinds()).toEqual(['Not sent', 'Sent', 'Not sent']));
+    expect(transport.setSharingLevel).not.toHaveBeenCalled();
+  });
+
+  it('tries the unsaved lower level again, not a higher one refused after it', async () => {
+    const { save, state } = mount(at('diagnostics'));
+    save.mockImplementation(async () => { state.sharing = { ...at('nothing'), unsaved: { level: 'nothing', survives_restart: false } }; throw new Error('disk full'); });
+    await ready();
+    await fireEvent.click(rung('Nothing'));
+    await screen.findByRole('alert');
+    await fireEvent.click(rung('+ Prices'));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    save.mockImplementation(async (level) => (state.sharing = at(level)));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(save).toHaveBeenLastCalledWith('nothing');
+    expect(chosen()).toEqual(['Nothing']);
+  });
+
+  it('forgets a failed choice once the app saved it by itself', async () => {
+    const { save, state, view } = mount(at('diagnostics'));
+    save.mockImplementation(async () => { state.sharing = { ...at('nothing'), unsaved: { level: 'nothing', survives_restart: false } }; throw new Error('disk full'); });
+    await ready();
+    await fireEvent.click(rung('Nothing'));
+    await screen.findByRole('alert');
+    state.sharing = at('nothing');
+    await view.rerender({ active: false });
+    await view.rerender({ active: true });
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+  });
+
   it('says an unsaved level when the app is reloaded, and Try again saves that level', async () => {
     const { save } = mount({ ...at('nothing'), unsaved: { level: 'nothing', survives_restart: false } });
     expect((await screen.findByRole('alert')).textContent).toContain('would start again with TennoWorth');
@@ -151,16 +186,20 @@ describe('sharing scale', () => {
     expect(save).toHaveBeenCalledExactlyOnceWith('nothing');
   });
 
-  it('never says Sent for what a damaged record stops, and choosing again repairs it', async () => {
+  it('never says Sent for what a damaged record stops, and Start fresh repairs it', async () => {
     const { transport } = mount({ ...at('diagnostics'), blocked: ['prices', 'diagnostics'] });
     await ready();
     expect(await kinds()).toEqual(['Sent', 'Not sent', 'Not sent']);
     expect(document.querySelector('.status')?.textContent).toContain('Not everything on this level is being sent');
-    expect(screen.getAllByText(/A saved record can’t be read/)).toHaveLength(2);
-    expect(screen.getAllByText(/no longer be deletable/)).toHaveLength(1);
-    await fireEvent.click(rung('+ Diagnostics'));
+    expect(screen.getAllByText(/^Stopped: a saved record/)).toHaveLength(2);
+    expect(screen.getByRole('alert').textContent).toContain('no longer be deletable');
+    vi.mocked(transport.repairSharing).mockRejectedValueOnce(new Error('disk full'));
+    await fireEvent.click(screen.getByRole('button', { name: 'Start fresh' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Couldn’t start fresh'));
+    await fireEvent.click(screen.getByRole('button', { name: 'Start fresh' }));
     await waitFor(async () => expect(await kinds()).toEqual(['Sent', 'Sent', 'Sent']));
-    expect(transport.setSharingLevel).toHaveBeenCalledExactlyOnceWith('diagnostics');
+    expect(transport.setSharingLevel).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('claims no level when it cannot read one', async () => {
@@ -195,6 +234,7 @@ describe('what the terms promise', () => {
     expect(terms).toContain('Trades from before you enabled this are never sent');
     expect(terms).toContain('Cloudflare');
     expect(terms).toContain('one player’s whole report');
+    expect(terms).toContain('After a crash or a forced shutdown, sales not sent yet are left out');
     expect(terms).toContain('except the one stat you pick when you correct a roll verdict');
     const bounds = Object.fromEntries(contract.counts.map((c) => [c.times, c.count]));
     expect([bounds[1], bounds[2], bounds[9], bounds[10]]).toEqual(['one', 'few', 'few', 'many']);

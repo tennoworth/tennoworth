@@ -66,6 +66,7 @@ export class TauriTransport implements DesktopCapabilities {
   async setSharingLevel(level: import('../contracts/sharing').SharingLevel): Promise<import('../contracts/sharing').SharingStatus> { return resolveInvoke()('set_sharing_level', { level }); }
   async erasePriceReports(): Promise<void> { await resolveInvoke()('erase_price_reports'); }
   async includeRivenSales(): Promise<import('../contracts/sharing').SharingStatus> { return resolveInvoke()('include_riven_sales'); }
+  async repairSharing(): Promise<import('../contracts/sharing').SharingStatus> { return resolveInvoke()('repair_sharing'); }
   private activePlanRequest: string | null = null;
   async getOverlaySettings(): Promise<OverlaySettings> {
     return await resolveInvoke()<OverlaySettings>('get_overlay_settings');

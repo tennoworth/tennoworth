@@ -10242,13 +10242,31 @@ msgctxt "sharing.historyOff"
 msgid "The problem history is off, so there are no codes to send."
 msgstr "문제 기록이 꺼져 있어 보낼 코드가 없습니다."
 
-#. Note beside a kind of data.
+#. Note beside a kind of data that is on but not sent.
 #, fuzzy
 msgctxt "sharing.blocked"
-msgid "A saved record can’t be read, so nothing is sent. Choose your level again to start fresh from now."
-msgstr "저장된 기록을 읽을 수 없어 아무것도 보내지 않습니다. 단계를 다시 선택하면 지금부터 새로 시작합니다."
+msgid "Stopped: a saved record can’t be used."
+msgstr "중지됨: 저장된 기록을 사용할 수 없습니다."
 
-#. Follows that note beside sale prices.
+#. Error before a Start fresh button.
+#, fuzzy
+msgctxt "sharing.blockedHelp"
+msgid "Some of what you share has stopped, because a saved record can’t be used. Starting fresh sends only what comes after now and turns nothing else on."
+msgstr "저장된 기록을 사용할 수 없어 공유 항목 일부가 중지되었습니다. 새로 시작하면 지금 이후의 내용만 보내며 다른 항목은 켜지지 않습니다."
+
+#. Button: share again from now on after a damaged record.
+#, fuzzy
+msgctxt "sharing.repair"
+msgid "Start fresh"
+msgstr "새로 시작"
+
+#. Error before a Start fresh button.
+#, fuzzy
+msgctxt "sharing.repairFailed"
+msgid "Couldn’t start fresh, so nothing more is sent. Try again later."
+msgstr "새로 시작하지 못해 더 이상 아무것도 보내지 않습니다. 나중에 다시 시도하세요."
+
+#. Follows that error when sale prices have stopped.
 #, fuzzy
 msgctxt "sharing.blockedPrices"
 msgid "Price reports already sent may then no longer be deletable."
@@ -10461,8 +10479,8 @@ msgstr "취소"
 #. Terms.
 #, fuzzy
 msgctxt "prices.terms1"
-msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days."
-msgstr "플래티넘과 한 종류의 아이템을 교환한 거래만 해당합니다. 아이템의 시장 이름, 수량, 가격, 판매인지 구매인지, UTC 날짜를 보냅니다. 이 기능을 켜기 전의 거래는 절대 보내지 않습니다. 보내지 못한 거래는 간격을 늘려 가며 최대 7일 동안 다시 시도합니다."
+msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days. After a crash or a forced shutdown, sales not sent yet are left out, and so are sales made before TennoWorth next starts."
+msgstr "플래티넘과 한 종류의 아이템을 교환한 거래만 해당합니다. 아이템의 시장 이름, 수량, 가격, 판매인지 구매인지, UTC 날짜를 보냅니다. 이 기능을 켜기 전의 거래는 절대 보내지 않습니다. 보내지 못한 거래는 간격을 늘려 가며 최대 7일 동안 다시 시도합니다. 비정상 종료나 강제 종료 후에는 아직 보내지 않은 판매와 TennoWorth가 다시 시작되기 전의 판매가 제외됩니다."
 
 #. Terms.
 #, fuzzy

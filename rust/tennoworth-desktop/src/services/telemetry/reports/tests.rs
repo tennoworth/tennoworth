@@ -1026,52 +1026,82 @@ fn choosing_again_repairs_a_damaged_record_and_starts_from_now() {
     }
 }
 
+async fn sent_plats(db: &Db, reports: &PriceReports) -> Vec<i64> {
+    let (base, seen, task) = recording(204).await;
+    assert!(pass(db, &market, &usage::client().unwrap(), &base, reports).await);
+    task.abort();
+    let seen = seen.lock().unwrap();
+    let sales = seen.iter().flat_map(|(_, body)| {
+        let sales = body["sales"].as_array().unwrap().clone();
+        sales.into_iter().map(|sale| sale["plat"].as_i64().unwrap())
+    });
+    sales.collect()
+}
+
 #[tokio::test]
-async fn a_sale_from_a_time_sharing_may_have_been_stopped_is_not_sent() {
+async fn starting_over_leaves_out_every_earlier_sale_and_waits_until_it_is_stored() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("state.db");
+    let db = Db::open(&path).unwrap();
+    let state = reports(true);
+    update_preferences(&db, &state, true).unwrap();
+    db.set_setting(SINCE, "0").unwrap();
+    let now = Timestamp::now();
+    let at = now.as_second();
+    record(&db, 10, at - 900, "Primed Flow", 41);
+    let conn = rusqlite::Connection::open(&path).unwrap();
+    conn.execute_batch(
+        "CREATE TRIGGER refuse BEFORE INSERT ON setting BEGIN SELECT RAISE(ABORT,'test'); END;",
+    )
+    .unwrap();
+    state.trust(false);
+    assert!(start_over(&db, &state, now).is_err());
+    assert!(!sendable(&db, &state));
+    assert_eq!(sent_plats(&db, &state).await, [0; 0]);
+    conn.execute_batch("DROP TRIGGER refuse;").unwrap();
+    start_over(&db, &state, now).unwrap();
+    // Read from the game log only now, but made before.
+    record(&db, 11, at - 500, "Primed Flow", 42);
+    record(&db, 12, at, "Primed Flow", 43);
+    assert_eq!(sent_plats(&db, &state).await, [43]);
+}
+
+#[tokio::test]
+async fn a_sale_the_ledger_held_back_counts_from_when_it_was_seen() {
+    let db = Db::open_in_memory().unwrap();
+    let state = reports(true);
+    update_preferences(&db, &state, true).unwrap();
+    let now = Timestamp::now().as_second();
+    db.set_setting(SINCE, &(now - 60).to_string()).unwrap();
+    for (hint, seen, plat) in [(10, now - 600, 41), (11, now - 30, 42)] {
+        let position = LogPosition {
+            session: "s".into(),
+            start: hint * 10,
+            end: hint * 10 + 5,
+            observed_after: seen,
+        };
+        let event = TradeEvent {
+            partner: "SomeTenno".into(),
+            kind: "sale".into(),
+            plat,
+            items: vec![item("Primed Flow", 1, "given")],
+            log_stamp: None,
+        };
+        db.insert_trade(&event, now, &position, &[]).unwrap();
+    }
+    assert_eq!(sent_plats(&db, &state).await, [42]);
+}
+
+#[tokio::test]
+async fn a_sale_from_before_the_clock_was_set_back_is_not_sent() {
     let db = Db::open_in_memory().unwrap();
     let state = reports(true);
     update_preferences(&db, &state, true).unwrap();
     let now = Timestamp::now().as_second();
     db.set_setting(SINCE, "0").unwrap();
-    for (hint, at, plat) in [(10, now - 900, 41), (11, now - 500, 42), (12, now - 50, 43)] {
-        record(&db, hint, at, "Primed Flow", plat);
-    }
-    still_running(&db, &state, now - 800);
-    // The run ends without a word; the next starts at now - 100.
-    let next = PriceReports::new(true, true);
-    begin_run(&db, &next, now - 100);
-    // And it is still remembered after a run that ends properly.
-    end_run(&db, &next);
-    assert!(!sendable(&db, &next));
-    assert!(
-        pass(
-            &db,
-            &market,
-            &usage::client().unwrap(),
-            "http://127.0.0.1:1",
-            &next
-        )
-        .await
-    );
-    assert_eq!(
-        mark(&db).unwrap(),
-        0,
-        "nothing is read once the run has ended"
-    );
-    let last = PriceReports::new(true, true);
-    begin_run(&db, &last, now - 10);
-    let (base, seen, task) = recording(204).await;
-    let client = usage::client().unwrap();
-    assert!(pass(&db, &market, &client, &base, &last).await);
-    let plats: Vec<i64> = seen.lock().unwrap()[0].1["sales"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|sale| sale["plat"].as_i64().unwrap())
-        .collect();
-    assert_eq!(plats, [41, 43]);
-    assert_eq!(mark(&db).unwrap(), db.last_trade_id().unwrap());
-    task.abort();
+    record(&db, 10, now + 900, "Primed Flow", 41);
+    record(&db, 11, now, "Primed Flow", 42);
+    assert_eq!(sent_plats(&db, &state).await, [42]);
 }
 
 #[test]
@@ -1086,23 +1116,4 @@ fn a_riven_sold_before_rivens_were_included_stays_out() {
     let day = utc_date(Timestamp::now());
     assert!(plan(&[riven(at - 1)], day, since, &known).is_empty());
     assert_eq!(plan(&[riven(at)], day, since, &known).len(), 1);
-}
-
-#[test]
-fn a_run_that_cannot_be_noted_sends_nothing_until_it_can() {
-    let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("state.db");
-    let db = Db::open(&path).unwrap();
-    update_preferences(&db, &reports(true), true).unwrap();
-    let conn = rusqlite::Connection::open(&path).unwrap();
-    conn.execute_batch(
-        "CREATE TRIGGER refuse BEFORE INSERT ON setting BEGIN SELECT RAISE(ABORT,'test'); END;",
-    )
-    .unwrap();
-    let run = PriceReports::new(true, true);
-    begin_run(&db, &run, 100);
-    assert!(!sendable(&db, &run));
-    conn.execute_batch("DROP TRIGGER refuse;").unwrap();
-    still_running(&db, &run, 160);
-    assert!(sendable(&db, &run));
 }

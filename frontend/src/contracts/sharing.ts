@@ -12,6 +12,8 @@ export interface SharingCapability {
   setSharingLevel(level: SharingLevel): Promise<SharingStatus>;
   /** Extends an existing price consent to riven sales from now on. */
   includeRivenSales(): Promise<SharingStatus>;
+  /** Send again what a damaged record stopped, from now on. Turns nothing on. */
+  repairSharing(): Promise<SharingStatus>;
   /** Deletes this install's price reports from the weeks the service still holds raw. */
   erasePriceReports(): Promise<void>;
 }
