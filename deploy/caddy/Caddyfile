@@ -136,6 +136,16 @@
 		}
 	}
 
+	# Problem codes from players who chose Diagnostics: write-only, stripped and
+	# unlogged like the other collectors.
+	@diagnostics path /api/diagnostics/report
+	skip_log @diagnostics
+	handle @diagnostics {
+		reverse_proxy 127.0.0.1:8087 {
+			import collector_upstream
+		}
+	}
+
 	# Handled proxy outages stay out of runtime error logs, which otherwise include client metadata.
 	# Keep debug logging disabled in production.
 	handle_errors {
@@ -150,6 +160,8 @@
 			not expression {http.error.status_code} == 413
 		}
 		respond @feedbackError "Reports cannot be received right now." 503
+		@diagnosticsError path /api/diagnostics/report
+		respond @diagnosticsError "Diagnostics cannot be received right now." 503
 		# file_server inside handle_errors keeps the error status, so this stays a
 		# real 404 rather than a soft one. The root is restated because the
 		# live-data and announcement handlers point elsewhere; API paths keep their

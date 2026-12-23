@@ -17,7 +17,7 @@ set -euo pipefail
 REPO=/srv/wfm/app
 DEPLOY="$REPO/deploy"
 SYSTEMD=/etc/systemd/system
-COLLECTORS=(usage reports feedback)
+COLLECTORS=(usage reports feedback diagnostics)
 
 [[ -d "$DEPLOY/systemd" ]] || { echo "ERROR: expected the checkout at $REPO." >&2; exit 1; }
 

@@ -3,7 +3,7 @@ name = "tennoworth-collectors"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "The host collectors - opt-in installation counts, opt-in anonymous price reports and the private feedback inbox - and the quota and serve loop they share. Each runs as its own process with its own database."
+description = "The host collectors - opt-in installation counts, opt-in anonymous price reports, opt-in problem codes and the private feedback inbox - and the quota and serve loop they share. Each runs as its own process with its own database."
 
 [[bin]]
 name = "tennoworth-usage"
@@ -16,6 +16,10 @@ path = "src/bin/tennoworth-reports.rs"
 [[bin]]
 name = "tennoworth-feedback"
 path = "src/bin/tennoworth-feedback.rs"
+
+[[bin]]
+name = "tennoworth-diagnostics"
+path = "src/bin/tennoworth-diagnostics.rs"
 
 [dependencies]
 axum = { workspace = true }

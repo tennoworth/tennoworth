@@ -1,0 +1,48 @@
+{
+  "codes": {
+    "scan": ["game_not_running", "scan_busy", "credentials_not_found", "permission_denied", "endpoint_rejected"],
+    "definitions": ["unsigned", "pattern_rejected", "reward_marker_rejected"],
+    "market": ["http_error", "signature_invalid", "body_invalid", "cache_write_failed"],
+    "update": ["rejected", "invalid_manifest", "unavailable", "install_failed"],
+    "overlay": ["capture_failed", "ocr_failed", "layout_not_found", "presentation_failed"],
+    "trades": ["ledger_blocked", "log_unreadable"],
+    "storage": ["newer_schema", "backup_failed", "open_failed", "diagnostics_reset"],
+    "wfm": ["auth_rejected", "keyring_unavailable", "presence_failed", "stream_failed", "listing_unknown_outcome"],
+    "crash": ["panic", "abnormal_exit"],
+    "frontend": ["startup_failed", "render_failed", "unhandled_error", "unhandled_rejection"],
+    "webview": ["page_crashed", "page_memory_limit", "page_failed", "renderer_exited", "browser_exited", "gpu_exited"]
+  },
+  "counts": [
+    { "times": 1, "count": "one" },
+    { "times": 2, "count": "few" },
+    { "times": 9, "count": "few" },
+    { "times": 10, "count": "many" },
+    { "times": 4294967295, "count": "many" }
+  ],
+  "accepted": [
+    { "v": 1, "token": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "version": "0.10.118", "os": "windows", "problems": [{ "code": "permission_denied", "count": "one" }, { "code": "http_error", "count": "few" }] },
+    { "v": 1, "token": "f123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "version": "1.0.0", "os": "linux", "problems": [{ "code": "panic", "count": "many" }] }
+  ],
+  "refused": [
+    { "why": "another contract version", "change": { "v": 2 } },
+    { "why": "a token that is not 64 lowercase hex characters", "change": { "token": "0123" } },
+    { "why": "a version with a build name", "change": { "version": "0.10.118-dev" } },
+    { "why": "a version with text around it", "change": { "version": " 0.10.118" } },
+    { "why": "a version with a leading zero", "change": { "version": "0.010.118" } },
+    { "why": "a version with two parts", "change": { "version": "0.10" } },
+    { "why": "a system the app does not run on", "change": { "os": "macos" } },
+    { "why": "a system with its release", "change": { "os": "Windows 11" } },
+    { "why": "a code no app has", "change": { "problems": [{ "code": "made_up", "count": "one" }] } },
+    { "why": "an exact count", "change": { "problems": [{ "code": "panic", "count": 3 }] } },
+    { "why": "a count no app sends", "change": { "problems": [{ "code": "panic", "count": "lots" }] } },
+    { "why": "the same code twice", "change": { "problems": [{ "code": "panic", "count": "one" }, { "code": "panic", "count": "few" }] } },
+    { "why": "no problem", "change": { "problems": [] } },
+    { "why": "a code location", "change": { "problems": [{ "code": "panic", "count": "one", "location": "src/main.rs:1" }] } },
+    { "why": "an HTTP status", "change": { "problems": [{ "code": "http_error", "count": "one", "http_status": 500 }] } },
+    { "why": "error text", "change": { "text": "it broke" } },
+    { "why": "an install id", "change": { "install": "0123" } },
+    { "why": "a contact", "change": { "contact": "tenno" } },
+    { "why": "a time", "change": { "hour": "2026-12-23T10" } }
+  ],
+  "answers": { "counted": [204], "final": [400, 413], "later": [408, 429, 503] }
+}

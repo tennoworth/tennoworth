@@ -1,5 +1,6 @@
 # Collectors: @usage (opt-in daily installation counter, :8082), @reports
-# (opt-in anonymous price reports, :8083) and @feedback (the private inbox for
+# (opt-in anonymous price reports, :8083), @diagnostics (opt-in problem codes,
+# :8087) and @feedback (the private inbox for
 # reports players choose to send, :8086). Each runs as its own user from its own
 # binary and keeps state in /var/lib/tennoworth-<instance>.
 [Unit]
