@@ -1,12 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Send feedback starts point-and-report; the diagnostics dialog is one step
-// further, from Something broke.
+// Send feedback starts point-and-report; Something broke carries the app state.
 async function openDiagnostics(page: Page) {
   await page.getByRole('button', { name: 'Review report', exact: true }).click();
   const review = page.getByRole('dialog', { name: 'Send feedback' });
   await review.getByRole('button', { name: 'Something broke', exact: true }).click();
-  await review.getByRole('button', { name: 'Report it with diagnostics instead', exact: true }).click();
 }
 
 async function recoveryCommands(page: Page) {

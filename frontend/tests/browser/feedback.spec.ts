@@ -1,12 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-// Send feedback starts point-and-report; the diagnostics dialog is one step
-// further, from Something broke.
+// Send feedback starts point-and-report; Something broke carries the app state.
 async function openDiagnostics(page: import('@playwright/test').Page) {
   await page.getByRole('button', { name: 'Review report', exact: true }).click();
   const review = page.getByRole('dialog', { name: 'Send feedback' });
   await review.getByRole('button', { name: 'Something broke', exact: true }).click();
-  await review.getByRole('button', { name: 'Report it with diagnostics instead', exact: true }).click();
 }
 
 for (const theme of ['light', 'dark'] as const) {
@@ -32,17 +30,6 @@ for (const theme of ['light', 'dark'] as const) {
     const snapshot = JSON.parse(await dialog.locator('pre').innerText());
     expect(snapshot.screen).toBe('landing');
     expect(snapshot.inventory.phase).toBe('idle');
-    const url = new URL((await dialog.getByRole('link', { name: /Report a bug/ }).getAttribute('href'))!);
-    expect(url.searchParams.get('attachments')).toContain(JSON.stringify(snapshot, null, 2));
-    const downloadEvent = page.waitForEvent('download');
-    await dialog.getByRole('button', { name: 'Download diagnostics' }).click();
-    const download = await downloadEvent;
-    const stream = await download.createReadStream();
-    const chunks = []; for await (const chunk of stream!) chunks.push(chunk);
-    expect(JSON.parse(Buffer.concat(chunks).toString())).toEqual(snapshot);
-    await dialog.getByRole('checkbox').uncheck();
-    const bare = new URL((await dialog.getByRole('link', { name: /Report a bug/ }).getAttribute('href'))!);
-    expect(bare.searchParams.has('attachments')).toBe(false);
     await page.keyboard.press('Escape');
     await expect(dialog).not.toBeVisible();
     await expect(trigger).toBeFocused();
@@ -92,17 +79,16 @@ test('loaded inventory feedback retains update failures and offers a link if the
   await expect(page.getByTestId('update-banner')).toContainText('404 Not Found');
   await page.getByRole('button', { name: 'Send feedback', exact: true }).click();
   await openDiagnostics(page);
-  const dialog = page.getByRole('dialog', { name: 'Send feedback' });
-  const bug = dialog.getByRole('link', { name: /Report a bug/ });
-  await expect(bug).toHaveAttribute('aria-disabled', 'false');
-  const url = new URL((await bug.getAttribute('href'))!);
-  expect(url.searchParams.get('attachments')).toContain('not_found');
-  expect(url.searchParams.get('attachments')).toContain('"operation": "install"');
-  expect(url.searchParams.get('attachments')).toContain('"screen": "sell"');
-  expect(url.href).not.toContain('private-token');
-  await bug.click();
+  const dialog = page.locator('dialog.report-review');
+  await dialog.getByRole('button', { name: 'Post on GitHub…' }).click();
   await expect(dialog.getByRole('alert')).toContainText('Couldn’t open your browser');
-  await expect(dialog.getByRole('textbox', { name: 'GitHub issue link' })).toHaveValue(url.href);
+  const link = await dialog.getByRole('textbox', { name: 'Issue link' }).inputValue();
+  const saved = await page.evaluate(() => (window as any).__previewSavedReport.text as string);
+  expect(saved).toContain('not_found');
+  expect(saved).toContain('"operation": "install"');
+  expect(saved).toContain('"screen": "sell"');
+  expect(saved + link).not.toContain('private-token');
+  expect(new URL(link).searchParams.get('template')).toBe('bug-report.yml');
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
   expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
@@ -143,8 +129,13 @@ for (const theme of ['light', 'dark'] as const) {
       expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
       await page.screenshot({ path: info.outputPath(`${theme}-problems-${width}-${height}.png`) });
     }
+    const downloadEvent = page.waitForEvent('download');
+    await dialog.getByRole('button', { name: 'Download diagnostics' }).click();
+    const chunks = []; for await (const chunk of (await (await downloadEvent).createReadStream())!) chunks.push(chunk);
+    expect(JSON.parse(Buffer.concat(chunks).toString())).toEqual(snapshot);
     await dialog.getByRole('checkbox').uncheck();
     await expect(problems).toHaveCount(0);
+    expect(new URL((await bug.getAttribute('href'))!).searchParams.has('attachments')).toBe(false);
   });
 }
 
@@ -185,13 +176,15 @@ for (const theme of ['light', 'dark'] as const) {
       const w = window as any;
       const original = w.__TAURI__.core.invoke;
       w.__TAURI__.core.invoke = (command: string, args: any) => {
+        if (command === 'scan_inventory') return Promise.reject({ code: 'scan_failed', category: 'timeout', message: 'timed out' });
         if (command !== 'copy_text') return original(command, args);
         w.copiedReport = args.text;
         return w.copyFails ? Promise.reject('no clipboard') : Promise.resolve(null);
       };
     });
-    await page.getByRole('button', { name: 'Send feedback', exact: true }).click();
-    await openDiagnostics(page);
+    await page.getByRole('button', { name: 'Refresh ▾', exact: true }).click();
+    await page.getByTestId('desktop-scan').click();
+    await page.getByRole('button', { name: 'Report a bug', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Send feedback' });
     const bug = dialog.getByRole('link', { name: /Report a bug/ });
     await expect(bug).toHaveAttribute('aria-disabled', 'false');

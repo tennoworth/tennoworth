@@ -1,7 +1,7 @@
 import { diagnosticCode, diagnosticError, diagnosticHttpStatus, type DiagnosticDetail } from '../../contracts/errors';
 import type { AutoScanStatus } from '../../contracts/desktop';
 import type { UpdateStatus } from '../../contracts/update';
-import { problemSignatures, type ComponentStates, type ProblemEntry } from '../../contracts/diagnostics';
+import { problemSignatures, type ComponentStates, type ProblemEntry, type ProblemHistory } from '../../contracts/diagnostics';
 
 const issueUrl = 'https://github.com/tennoworth/tennoworth/issues/new';
 export const improvementUrl = `${issueUrl}?template=improvement.yml`;
@@ -86,6 +86,50 @@ export function feedbackSnapshot(
 
 export type FeedbackSnapshot = ReturnType<typeof feedbackSnapshot>;
 
+export interface DiagnosticsCapture {
+  state: FeedbackState;
+  operation: Operation | null;
+  update: UpdateStatus | null;
+  components: ComponentStates | null;
+  history: ReportedHistory;
+}
+
+export interface DiagnosticsSources {
+  operation(): Operation | null;
+  updateStatus(): Promise<UpdateStatus>;
+  componentStates(): Promise<ComponentStates>;
+  problemHistory(): Promise<ProblemHistory>;
+}
+
+/** What is known at once, and the same capture with the answers added. A read
+ *  that fails or never answers stays unknown and holds up none of the others. */
+export function captureDiagnostics(state: FeedbackState, sources: DiagnosticsSources): { now: DiagnosticsCapture; settled: Promise<DiagnosticsCapture> } {
+  const now: DiagnosticsCapture = { state, operation: sources.operation(), update: null, components: null, history: 'unknown' };
+  const settled = Promise.all([answer(sources.updateStatus), answer(sources.componentStates), answer(sources.problemHistory)])
+    .then(([update, components, history]): DiagnosticsCapture => ({
+      ...now, update, components,
+      history: !history?.available ? 'unknown' : history.enabled ? [...history.entries].reverse() : 'off',
+    }));
+  return { now, settled };
+}
+
+async function answer<T>(read: () => Promise<T>): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([read(), new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), 1500); })]);
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export const hasRecentProblems = (capture: DiagnosticsCapture | null) => Array.isArray(capture?.history) && capture.history.length > 0;
+
+export function capturedSnapshot(capture: DiagnosticsCapture, includeHistory: boolean): FeedbackSnapshot {
+  return feedbackSnapshot(capture.state, capture.update, capture.operation, capture.components, hasRecentProblems(capture) && !includeHistory ? 'left_out' : capture.history);
+}
+
 const categoryText: Record<string, string> = {
   game_not_running: 'Warframe was not running',
   credentials_not_found: 'the game session was not found in memory',
@@ -139,11 +183,14 @@ export function bugReportUrl(fields: { surface: string; version: string; os?: st
   return `${issueUrl}?${params}`;
 }
 
-const signatureText = (signatures: string[]) => signatures.length ? `Problem signatures:\n${signatures.map((signature) => `- ${signature}`).join('\n')}\n\n` : '';
+export const signatureText = (signatures: string[]) => signatures.length ? `Problem signatures:\n${signatures.map((signature) => `- ${signature}`).join('\n')}\n\n` : '';
 
 /** What the Diagnostics field is filled with, and what Copy report copies. */
 export function reportText(snapshot: FeedbackSnapshot): string {
-  return `${signatureText(snapshot.signatures)}App-state snapshot (no error text):\n\n\`\`\`json\n${JSON.stringify(snapshot, null, 2)}\n\`\`\``;
+  const spaced = JSON.stringify(snapshot, null, 2);
+  // GitHub refuses a comment past 65,536 characters, and a full problem history nears it.
+  const json = spaced.length > 32_000 ? JSON.stringify(snapshot) : spaced;
+  return `${signatureText(snapshot.signatures)}App-state snapshot (no error text):\n\n\`\`\`json\n${json}\n\`\`\``;
 }
 
 export function feedbackLink(snapshot: FeedbackSnapshot, includeState: boolean) {

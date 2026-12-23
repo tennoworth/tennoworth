@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  alreadyReported, boxMark, collectRegions, cropRect, factsMarkdown, fileDate, issueLink, MAX_LINK, pointableRoot, privateRects,
+  alreadyReported, boxMark, collectRegions, commentText, cropRect, factsMarkdown, fileDate, issueLink, MAX_LINK, pointableRoot, privateRects,
   regionsAt, reportText, rowFacts, type IssueFields,
 } from './report';
 
@@ -210,6 +210,43 @@ describe('the GitHub issue', () => {
   it('names a mark that has no figures, so the issue says what was marked', () => {
     expect(factsMarkdown([{ title: 'Mark 1 · Türkçe', facts: [] }, { title: 'App', facts: [{ key: 'View', value: 'landing' }] }]))
       .toBe('**Mark 1 · Türkçe**\n\n**App**\n\n| | |\n|---|---|\n| View | landing |');
+  });
+
+  it('carries the app state with Something broke, and keeps its codes, the marks and the note when it does not fit', () => {
+    const signatures = ['scan.endpoint_rejected.403', 'market.http_error.503'];
+    const small = issueLink(fields({ type: 'broke', diagnostics: { text: 'Problem signatures: all\n{"screen":"sell"}', signatures } }));
+    expect(small).toMatchObject({ trimmed: false, stateLeftOut: false });
+    expect(new URL(small.url).searchParams.get('attachments')).toContain('{"screen":"sell"}');
+
+    const big = issueLink(fields({ type: 'broke', diagnostics: { text: `STATE ${'x'.repeat(MAX_LINK)}`, signatures } }));
+    expect(big).toMatchObject({ trimmed: false, stateLeftOut: true });
+    expect(big.url.length).toBeLessThanOrEqual(MAX_LINK);
+    const sent = new URL(big.url).searchParams;
+    expect(sent.get('happened')).toBe('it sells for 7p in chat');
+    expect(sent.get('attachments')).toContain('| Low ask | 5p |');
+    expect(sent.get('attachments')).toContain('- scan.endpoint_rejected.403\n- market.http_error.503');
+    expect(sent.get('attachments')).not.toContain('STATE');
+  });
+
+  it('stays under the cap with more codes than fit, keeping the most serious', () => {
+    const signatures = Array.from({ length: 400 }, (_, i) => `scan.code_number_${i}`);
+    const { url, stateLeftOut } = issueLink(fields({ type: 'broke', note: 'é'.repeat(4000), diagnostics: { text: 'x'.repeat(MAX_LINK), signatures } }));
+    expect(stateLeftOut).toBe(true);
+    expect(url.length).toBeLessThanOrEqual(MAX_LINK);
+    expect(new URL(url).searchParams.get('attachments')).toContain('- scan.code_number_0\n');
+    expect(new URL(url).searchParams.get('happened')).toMatch(/^é{100}/);
+  });
+
+  it('gives an open report the whole note and figures to paste, never a private value', () => {
+    const text = commentText(fields({ note: 'n'.repeat(MAX_LINK) }));
+    expect(text).toContain('n'.repeat(MAX_LINK));
+    expect(text).toContain('| Low ask | 5p |');
+    expect(text).toContain('Desktop app 0.10.116 (build abc1234) · Linux');
+    expect(text).not.toContain('Own');
+  });
+
+  it('keeps the app state in the saved file', () => {
+    expect(reportText(fields({ type: 'broke', diagnostics: { text: 'STATE', signatures: [] } }), 'link')).toContain('STATE');
   });
 
   it('stays under the link cap even when the note alone is too long', () => {

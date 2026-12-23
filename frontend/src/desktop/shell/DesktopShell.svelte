@@ -36,7 +36,7 @@ import type { PlanResponse, TradeAllowance } from '../../contracts/data';
   const { desktopAccessStatus, desktopWfmStatus, desktopWfmLogout, listenForTauriEvent, desktopProtectionState, desktopSaveProtectionPlan, desktopSetKeepCopies, normalizeInventoryNative } = useDesktopServices();
   import { ProtectionController } from '../selling/protection.svelte';
   import ProtectedPlan from '../selling/ProtectedPlan.svelte';
-  import { webviewMajor, type WfmSession } from '../../features/feedback/feedback';
+  import { captureDiagnostics, webviewMajor, type WfmSession } from '../../features/feedback/feedback';
   import { humanError, DesktopCmdError } from '../../contracts/errors';
   import { humanWindow } from '../../ui/format';
   import { decodeChange } from '../../ui/decode';
@@ -539,10 +539,9 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let feedbackRef: FeedbackDialog;
   let statusStripRef = $state<StatusStrip>();
   let feedbackFromMore = false;
-  function openFeedback() { feedbackRef.openFeedback(); }
   let reportRef = $state<PointAndReport>();
   // The player points at what is wrong and posts it as a GitHub issue; the
-  // diagnostics dialog stays for crashes and sign-in failures.
+  // diagnostics dialog serves Report a bug, where there is nothing to point at.
   function startReport() { void reportRef?.start(); }
   const reportServices = {
     captureReportPicture: () => transport.captureReportPicture(),
@@ -550,6 +549,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     saveReport: (report: Parameters<typeof transport.saveReport>[0]) => transport.saveReport(report),
     showSavedReports: () => transport.showSavedReports(),
     openReports: () => transport.openReports(),
+    copyText: (text: string) => transport.copyText(text),
     desktopOpenExternalUrl: (url: string) => notesServices.desktopOpenExternalUrl(url),
   };
   const osName = (platform: string | null) => (platform === 'windows' ? 'Windows' : platform === 'linux' ? 'Linux' : null);
@@ -566,7 +566,13 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
       { key: 'Window', value: `${state.width} × ${state.height} · ${state.theme} theme` },
     ];
   }
-  function reportBug() { feedbackRef.openFeedback('bug'); }
+  function readDiagnostics() {
+    return captureDiagnostics(captureFeedbackState(), {
+      operation: () => notesServices.updateDiagnostics(), updateStatus: () => notesServices.updateStatus(),
+      componentStates: () => transport.componentStates(), problemHistory: () => transport.getDiagnostics(),
+    });
+  }
+  function reportBug() { feedbackRef.openFeedback(); }
 
   // A scan clears its last error as it starts, which would unmount the notice
   // and the focused Retry with it. The notice stays as it was until the scan
@@ -662,8 +668,8 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
 {#if !gamingLayout}<a class="skip-navigation" href="#workspace" onclick={(event) => { event.preventDefault(); workspaceElement?.focus(); }}>{t('shell.skip')}</a>{/if}
 
-<PointAndReport bind:this={reportRef} services={reportServices} context={reportContext} surface={reportSurface} ondiagnostics={openFeedback} onclosed={() => { if (feedbackFromMore) statusStripRef?.focusMore(); feedbackFromMore = false; }} />
-<FeedbackDialog bind:this={feedbackRef} captureState={captureFeedbackState} {transport} services={notesServices} onclosed={() => { if (feedbackFromMore) statusStripRef?.focusMore(); feedbackFromMore = false; }} />
+<PointAndReport bind:this={reportRef} services={reportServices} context={reportContext} surface={reportSurface} diagnostics={readDiagnostics} onclosed={() => { if (feedbackFromMore) statusStripRef?.focusMore(); feedbackFromMore = false; }} />
+<FeedbackDialog bind:this={feedbackRef} diagnostics={readDiagnostics} {transport} services={notesServices} />
 
 <!-- One gate for the views built on prices: while the market is really on
      its way they hold their place, and a failed load offers the reload. -->

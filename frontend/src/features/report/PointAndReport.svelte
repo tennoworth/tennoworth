@@ -1,24 +1,25 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import type { OpenIssue, OpenReports, ReportCapability, SavedReport } from '../../contracts/desktop';
+  import type { ClipboardCapability, OpenIssue, OpenReports, ReportCapability, SavedReport } from '../../contracts/desktop';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import type { MessageKey } from '../../i18n/en';
   import { busy, roving } from '../../ui/keyboard-actions';
+  import { capturedSnapshot, hasRecentProblems, reportText as diagnosticsText, type captureDiagnostics, type DiagnosticsCapture } from '../feedback/feedback';
   import {
-    alreadyReported, boxMark, collectRegions, cropRect, fileDate, issueLink, issueUrl, markOf, pointableRoot, privateRects, regionsAt,
+    alreadyReported, boxMark, collectRegions, commentText, cropRect, fileDate, issueLink, issueUrl, markOf, pointableRoot, privateRects, regionsAt,
     reportText, REPORT_TYPES, type Fact, type FactGroup, type IssueFields, type Mark, type Rect, type Region, type ReportType,
   } from './report';
 
   interface Props {
-    services: ReportCapability & { desktopOpenExternalUrl(url: string): Promise<boolean> };
+    services: ReportCapability & ClipboardCapability & { desktopOpenExternalUrl(url: string): Promise<boolean> };
     /** What the app knows regardless of the marks: version, view, window. */
     context: () => Fact[];
     surface: () => { version: string; os: string | null };
-    /** The diagnostics report, for a crash or a sign-in failure. */
-    ondiagnostics?: () => void;
+    /** The app state, sent with Something broke unless the player leaves it out. */
+    diagnostics: () => ReturnType<typeof captureDiagnostics>;
     onclosed?: () => void;
   }
-  let { services, context, surface, ondiagnostics, onclosed }: Props = $props();
+  let { services, context, surface, diagnostics, onclosed }: Props = $props();
   const svc = untrack(() => services);
 
   const MAX_MARKS = 3;
@@ -49,7 +50,14 @@
   let open = $state<OpenReports | null>(null);
   let done = $state<Done | null>(null);
   let working = $state(false);
-  let copyStatus = $state<'copied' | 'failed' | null>(null);
+  let copyStatus = $state<'copied' | 'failed' | 'textFailed' | null>(null);
+  let captured = $state.raw<DiagnosticsCapture | null>(null);
+  let reading = $state(false);
+  let captures = 0;
+  let stateRead: Promise<unknown> = Promise.resolve();
+  let includeState = $state(true);
+  let includeHistory = $state(true);
+  let stateLeftOut = $state(false);
   let saveError = $state<string | null>(null);
   let noBrowserUrl = $state<string | null>(null);
   let trimmed = $state(false);
@@ -72,6 +80,7 @@
     opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     stage = 'capturing';
     reset(options.type ?? null);
+    stateRead = readState();
     await frames();
     void svc.openReports().then((value) => { open = value; }, () => { open = null; });
     await takePicture();
@@ -92,7 +101,19 @@
     marks = []; hover = null; under = []; depth = 0; drag = null;
     type = initialType; crop = 'marks'; blackout = true; extra = []; brushing = false; note = '';
     unticked = new Set(); open = null; done = null; copyStatus = null; saveError = null; noBrowserUrl = null;
-    trimmed = false; lastPng = null; pictureFailed = false; folderFailed = false;
+    trimmed = false; stateLeftOut = false; includeState = true; includeHistory = true; lastPng = null; pictureFailed = false; folderFailed = false;
+  }
+
+  // Read as the report starts, before the player's next steps change it.
+  async function readState() {
+    const id = ++captures;
+    const capture = diagnostics();
+    captured = capture.now;
+    reading = true;
+    const settled = await capture.settled;
+    if (id !== captures) return;
+    captured = settled;
+    reading = false;
   }
 
   async function takePicture() {
@@ -116,19 +137,15 @@
     pointDialog.querySelector<HTMLElement>('.point-bar button.primary')?.focus();
   }
 
-  function finish(handOff = false) {
+  function finish() {
     if (reviewDialog?.open) reviewDialog.close();
     if (pointDialog?.open) pointDialog.close();
     stage = 'idle';
     picture = null;
     regions = []; hidden = [];
-    if (!handOff && opener?.isConnected) opener.focus();
+    if (opener?.isConnected) opener.focus();
     opener = null;
-    if (!handOff) onclosed?.();
-  }
-  function diagnostics() {
-    finish(true);
-    ondiagnostics?.();
+    onclosed?.();
   }
 
   function point(event: MouseEvent) {
@@ -223,6 +240,8 @@
   let reportItem = $derived(marks.find((m) => m.item)?.item);
   let matches = $derived(type === 'wrong' ? alreadyReported(open, marks.map((m) => m.item)) : []);
 
+  let snapshot = $derived(captured && type === 'broke' ? capturedSnapshot(captured, includeHistory) : null);
+
   function fields(): IssueFields {
     const s = surface();
     return {
@@ -234,6 +253,7 @@
       surface: 'Desktop app',
       version: s.version,
       os: s.os,
+      diagnostics: snapshot && includeState ? { text: diagnosticsText(snapshot), signatures: snapshot.signatures } : undefined,
     };
   }
 
@@ -328,6 +348,14 @@
       copyStatus = 'failed';
     }
   }
+  async function copyNote() {
+    try {
+      await svc.copyText(commentText(fields()));
+      copyStatus = 'copied';
+    } catch {
+      copyStatus = 'textFailed';
+    }
+  }
   async function showFiles() {
     try { await svc.showSavedReports(); } catch { folderFailed = true; }
   }
@@ -340,19 +368,29 @@
     }
   }
 
+  /** False when the player closed the report while its app state was still being read. */
+  async function stateReady(): Promise<boolean> {
+    const id = captures;
+    if (type === 'broke' && includeState) await stateRead;
+    return stage === 'review' && id === captures;
+  }
+
   async function post(issue?: OpenIssue) {
     if (working || !type) return;
     working = true;
     saveError = null;
     copyStatus = null;
     try {
+      if (!(await stateReady())) return;
       const png = await pngBase64();
       lastPng = png;
       const link = issueLink(fields());
-      trimmed = link.trimmed;
+      // A comment is pasted whole, so nothing is cut from it.
+      trimmed = !issue && link.trimmed;
+      stateLeftOut = !issue && link.stateLeftOut;
       const url = issue ? issueUrl(issue.number) : link.url;
-      const saved = await save(png, link.url);
-      await copyPicture(png);
+      const saved = await save(png, url);
+      await (issue ? copyNote() : copyPicture(png));
       if (copyStatus === 'copied') copyStatus = null;
       await openLink(url);
       done = issue ? { kind: 'add', url, number: issue.number, saved } : { kind: 'github', url, saved };
@@ -369,6 +407,7 @@
     working = true;
     saveError = null;
     try {
+      if (!(await stateReady())) return;
       const png = await pngBase64();
       const saved = await save(png, issueLink(fields()).url);
       if (!saved) return;
@@ -434,7 +473,7 @@
   function containFocus(event: KeyboardEvent) {
     if (event.key !== 'Tab') return;
     const root = event.currentTarget as HTMLElement;
-    const controls = [...root.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea, a[href], [tabindex="0"]')].filter((el) => el.getClientRects().length > 0);
+    const controls = [...root.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea, summary, a[href], [tabindex="0"]')].filter((el) => el.getClientRects().length > 0);
     const first = controls[0], last = controls.at(-1);
     const outside = !controls.includes(document.activeElement as HTMLElement);
     if (outside || (event.shiftKey ? document.activeElement === first : document.activeElement === last)) {
@@ -520,9 +559,6 @@
             {/if}
           {/if}
         </div>
-        {#if type === 'broke' && ondiagnostics}
-          <p class="fine">{t('report.diagnosticsHint')} <button type="button" class="link" onclick={diagnostics}>{t('report.diagnostics')}</button></p>
-        {/if}
         {#if matches.length}
           <div class="part">
             <span class="caption">{t('report.already')}</span>
@@ -548,6 +584,23 @@
             {/if}
           {/each}
         </fieldset>
+        {#if type === 'broke' && snapshot}
+          <div class="part" data-testid="report-state">
+            <label class="check"><input type="checkbox" bind:checked={includeState} /> <span>{t('feedback.include')}</span></label>
+            <p class="fine">{t('feedback.snapshotContents')}</p>
+            {#if includeState}
+              {#if hasRecentProblems(captured)}
+                <label class="check"><input type="checkbox" bind:checked={includeHistory} /> <span>{t('feedback.includeHistory')}</span></label>
+                <p class="fine">{t('feedback.historyHolds')}</p>
+              {/if}
+              <details class="state">
+                <summary>{t('feedback.review')}</summary>
+                <pre>{JSON.stringify(snapshot, null, 2)}</pre>
+              </details>
+              {#if reading}<p class="fine" role="status">{t('feedback.reading')}</p>{/if}
+            {/if}
+          </div>
+        {/if}
         <label class="part note">
           <span class="caption">{t('report.note')} <span class="opt">({t('report.noteOptional')})</span></span>
           <textarea class="ui-input" rows="3" bind:value={note} placeholder={t(type ? PROMPT[type] : 'report.prompt.none')}></textarea>
@@ -581,16 +634,21 @@
         {:else}
           <ol class="steps">
             <li>{done.kind === 'add' ? t('report.step.openedAdd', { number: done.number ?? 0 }) : t('report.step.opened')}</li>
-            {#if lastPng && copyStatus !== 'failed'}<li>{t('report.step.paste')}</li>{/if}
+            {#if done.kind === 'add'}
+              {#if copyStatus !== 'textFailed'}<li>{t('report.step.pasteNote')}</li>{/if}
+              {#if lastPng}<li>{t('report.step.thenPicture')}</li>{/if}
+            {:else if lastPng && copyStatus !== 'failed'}<li>{t('report.step.paste')}</li>{/if}
             <li>{t('report.step.create')}</li>
           </ol>
           <p class="muted">{t('report.step.replies')}</p>
           <div class="ui-toolbar done-actions">
-            {#if lastPng}<button type="button" class="btn" onclick={() => copyPicture(lastPng)}>{t('report.copyAgain')}</button>{/if}
+            {#if done.kind === 'add' || trimmed || stateLeftOut}<button type="button" class="btn" onclick={copyNote}>{t('report.copyNote')}</button>{/if}
+            {#if lastPng}<button type="button" class="btn" onclick={() => copyPicture(lastPng)}>{t(done.kind === 'add' ? 'report.copyPicture' : 'report.copyAgain')}</button>{/if}
             <button type="button" class="btn" onclick={() => done?.url && openLink(done.url)}>{t('report.openAgain')}</button>
             {#if done.saved}<button type="button" class="btn ghost" onclick={showFiles}>{t('report.showFiles')}</button>{/if}
           </div>
-          <p class="status" aria-live="polite">{copyStatus === 'copied' ? t('report.copied') : copyStatus === 'failed' ? t('report.copyFailed') : ''}</p>
+          <p class="status" aria-live="polite">{copyStatus === 'copied' ? t('report.copied') : copyStatus === 'failed' ? t('report.copyFailed') : copyStatus === 'textFailed' ? t('report.copyNoteFailed') : ''}</p>
+          {#if stateLeftOut}<p class="fine">{t('report.stateLeftOut')}</p>{/if}
           {#if trimmed}<p class="fine">{t('report.trimmed')}</p>{/if}
           {#if done.saved}<p class="fine">{t('report.savedAlso', { path: done.saved.picture ?? done.saved.text })}</p>{/if}
         {/if}
@@ -723,6 +781,6 @@
   .paths { margin: 0; font-family: var(--font-mono); font-size: var(--text-caption); overflow-wrap: anywhere; }
   .status { margin: 0; min-height: 1.4em; }
   .body p { margin: 0; }
-  .link { all: unset; cursor: pointer; color: var(--fg); text-decoration: underline solid var(--faint); text-underline-offset: 0.2em; }
-  .link:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+  .state summary { min-height: var(--ctl-xs); cursor: pointer; color: var(--muted); font-size: var(--text-control); }
+  .state pre { margin: 0; padding: var(--s2); background: var(--panel-2); font: var(--text-caption)/var(--leading-body) var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>

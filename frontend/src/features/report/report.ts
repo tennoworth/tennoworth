@@ -1,6 +1,7 @@
 // Point-and-report: what a player marked, what the app knew about it, and the
 // GitHub issue that carries both. Reports go to the public tracker.
 import type { OpenIssue, OpenReports } from '../../contracts/desktop';
+import { signatureText } from '../feedback/feedback';
 
 export type ReportType = 'wrong' | 'broke' | 'confusing' | 'idea';
 export const REPORT_TYPES: ReportType[] = ['wrong', 'broke', 'confusing', 'idea'];
@@ -262,6 +263,8 @@ export interface IssueFields {
   surface: string;
   version: string;
   os: string | null;
+  /** The app state sent with Something broke: all of it, and the problem codes in it. */
+  diagnostics?: { text: string; signatures: string[] };
 }
 
 const TITLES: Record<ReportType, string> = { wrong: 'Price looks wrong', broke: 'Something broke', confusing: 'Confusing', idea: 'Idea' };
@@ -285,7 +288,10 @@ function linkWith(fields: IssueFields, groups: FactGroup[]): string {
       params.set('template', 'bug-report.yml');
       params.set('title', title);
       if (note) params.set('happened', note);
-      if (facts) params.set('attachments', facts);
+      {
+        const attachments = [facts, fields.diagnostics?.text.trim()].filter(Boolean).join('\n\n');
+        if (attachments) params.set('attachments', attachments);
+      }
       break;
     default:
       params.set('template', 'improvement.yml');
@@ -302,17 +308,30 @@ function linkWith(fields: IssueFields, groups: FactGroup[]): string {
   return `${REPO}/issues/new?${params}`;
 }
 
-/** The issue form link, with as many facts as fit; `trimmed` says the saved file has more. */
-export function issueLink(fields: IssueFields): { url: string; trimmed: boolean } {
+/** The issue form link with as much as fits. `trimmed` says facts or the note
+ *  were cut, `stateLeftOut` that only the problem codes of the app state went. */
+export function issueLink(fields: IssueFields): { url: string; trimmed: boolean; stateLeftOut: boolean } {
   const full = linkWith(fields, fields.groups);
-  if (full.length <= MAX_LINK) return { url: full, trimmed: false };
+  if (full.length <= MAX_LINK) return { url: full, trimmed: false, stateLeftOut: false };
+  if (!fields.diagnostics) return { ...trimmedLink(fields), stateLeftOut: false };
+  // The codes group reports of one fault, so they stay; the least serious,
+  // which come last, give way before they crowd out what the player wrote.
+  let signatures = fields.diagnostics.signatures;
+  while (encodeURIComponent(signatureText(signatures)).length > MAX_LINK / 4) signatures = signatures.slice(0, -1);
+  const codes = { ...fields, diagnostics: { text: signatureText(signatures), signatures } };
+  const short = linkWith(codes, codes.groups);
+  return { ...(short.length <= MAX_LINK ? { url: short, trimmed: false } : trimmedLink(codes)), stateLeftOut: true };
+}
+
+function trimmedLink(fields: IssueFields): { url: string; trimmed: boolean } {
   // The figures are the evidence: a long note gives up its tail before they go.
   const noteBudget = MAX_LINK / 2;
   if (encodeURIComponent(fields.note).length > noteBudget) {
     let n = fields.note.length;
     while (n > 0 && encodeURIComponent(fields.note.slice(0, n)).length > noteBudget) n = Math.floor(n * 0.9);
-    const shorter = issueLink({ ...fields, note: fields.note.slice(0, n) });
-    return { url: shorter.url, trimmed: true };
+    const shorter = { ...fields, note: fields.note.slice(0, n) };
+    const url = linkWith(shorter, shorter.groups);
+    return url.length <= MAX_LINK ? { url, trimmed: true } : trimmedLink(shorter);
   }
   // Marks are what the report is about, so the shared context goes first.
   let groups = fields.groups.map((g) => ({ ...g, facts: [...g.facts] }));
@@ -337,6 +356,11 @@ export function issueUrl(number: number): string {
   return `${REPO}/issues/${number}`;
 }
 
+/** The report as GitHub markdown, for pasting into an issue: a link cannot fill in a comment. */
+export function commentText(fields: IssueFields): string {
+  return [fields.note.trim(), factsMarkdown(fields.groups), fields.diagnostics?.text.trim(), `${fields.surface} ${fields.version}${fields.os ? ` · ${fields.os}` : ''}`].filter(Boolean).join('\n\n');
+}
+
 /** The report as plain text, for the saved file and for Discord. */
 export function reportText(fields: IssueFields, link: string): string {
   const about = fields.type === 'wrong' && fields.item ? `${fields.item.name} (${fields.item.slug})` : fields.subject;
@@ -346,6 +370,7 @@ export function reportText(fields: IssueFields, link: string): string {
     const facts = g.facts.filter((f) => !f.private);
     lines.push(g.title, ...facts.map((f) => `  ${f.key}: ${f.value}`), '');
   }
+  if (fields.diagnostics) lines.push(fields.diagnostics.text.trim(), '');
   lines.push(`${fields.surface} ${fields.version}${fields.os ? ` · ${fields.os}` : ''}`, '', `Post it on GitHub: ${link}`);
   return lines.join('\n');
 }
