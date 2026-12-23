@@ -208,20 +208,20 @@ for (const theme of ['light', 'dark'] as const) {
 test('nothing leaves before the review has shown the app state, and the wait ends by itself', async ({ page }, info) => {
   await page.goto('/?preview-desktop&sample=problem-history');
   await expect(page.locator('.shell')).toBeVisible();
-  // One source never answers: the review waits its 1.5 seconds, no longer.
+  // One source never answers. Its 1.5 seconds end when the test says so.
   await page.evaluate(() => {
     const w = window as any;
     const original = w.__TAURI__.core.invoke;
     w.__TAURI__.core.invoke = (command: string, args: unknown) => command === 'update_status' ? new Promise(() => {}) : original(command, args);
+    const later = window.setTimeout.bind(window);
+    w.timeUp = [];
+    w.setTimeout = (run: () => void, ms?: number, ...rest: unknown[]) => ms === 1500 ? w.timeUp.push(run) : later(run, ms, ...rest);
   });
   await recordCalls(page);
-  // The review opens with the clock held, so the wait can be looked at.
-  await page.clock.install();
   await page.locator('main .scroll tbody tr[data-report-item="arcane_energize"]').last().click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Report this row…' }).click();
   const review = page.locator('dialog.report-review');
   await review.getByRole('button', { name: 'Something broke', exact: true }).click();
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 10));
   const waiting = review.getByText('Reading the app state. The buttons work once all of it is shown.');
   await expect(waiting).toBeVisible();
   await page.screenshot({ path: info.outputPath('waiting.png') });
@@ -237,7 +237,7 @@ test('nothing leaves before the review has shown the app state, and the wait end
   await expect(buttons[0]).not.toHaveAttribute('aria-disabled', 'true');
   await include.check();
   await expect(waiting).toBeVisible();
-  await page.clock.runFor(1600);
+  await page.evaluate(() => (window as any).timeUp.forEach((run: () => void) => run()));
   await expect(waiting).toHaveCount(0);
   await expect(review.getByRole('checkbox', { name: 'Include recent problems' })).toBeVisible();
   const held = (await calls(page)).map((c) => c.command);

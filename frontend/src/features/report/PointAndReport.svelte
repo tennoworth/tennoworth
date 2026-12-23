@@ -58,6 +58,7 @@
   // What went before under this reference and may have been kept.
   let unconfirmed: string[] = [];
   const toasts = createToastQueue(8000);
+  let sentOnce = $state(false);
   onDestroy(toasts.dispose);
   // The copy a failed send left on disk, so pressing Send again writes one
   // only for a report that has changed.
@@ -420,7 +421,7 @@
   async function send() {
     if (working || waiting || !type) return;
     const id = captures;
-    working = sending = true;
+    working = sending = sentOnce = true;
     saveError = null;
     sendFailed = null;
     const code = reportCode(ref);
@@ -555,7 +556,8 @@
   }
 </script>
 
-<Toast toasts={toasts.toasts} ondismiss={toasts.dismiss} />
+<!-- In the page from the first Send, so its first message is read out. -->
+{#if sentOnce}<Toast toasts={toasts.toasts} ondismiss={toasts.dismiss} />{/if}
 
 {#if menu}
   <div class="report-menu" role="menu" aria-label={t('report.menu.label')} bind:this={menuEl} style="left:{menu.x}px;top:{menu.y}px" tabindex="-1" onkeydown={menuKey} {@attach roving(':scope > button')}>
