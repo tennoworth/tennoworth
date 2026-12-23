@@ -126,8 +126,9 @@ describe.skipIf(process.platform === 'win32')('signed policy bootstrap', () => {
 const collectors = [
   { name: 'usage', binary: 'tennoworth-usage', failed: 'Usage collector health check failed', route: '/api/usage/daily' },
   { name: 'reports', binary: 'tennoworth-reports', failed: 'Reports collector health check failed', route: '/api/reports/prices' },
-  // The inbox publishes nothing, so its monitor has tests of its own.
+  // These two publish nothing, so their monitors have tests of their own.
   { name: 'feedback', binary: 'tennoworth-feedback', failed: 'Feedback collector health check failed', route: null },
+  { name: 'diagnostics', binary: 'tennoworth-diagnostics', failed: 'Diagnostics collector health check failed', route: null },
 ] as const;
 
 describe.each(collectors)('$name collector units', ({ name }) => {
@@ -946,6 +947,40 @@ describe('feedback inbox on the box', () => {
   });
 });
 
+describe('diagnostics counter on the box', () => {
+  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  const caddy = read('deploy/caddy/Caddyfile');
+  const port = read('rust/tennoworth-collectors/src/bin/tennoworth-diagnostics.rs').match(/"TENNOWORTH_DIAGNOSTICS_PORT",\s*(\d+)/)?.[1];
+
+  test('only the write route is public, unlogged and stripped, on the port everything agrees on', () => {
+    expect(port).toBeDefined();
+    expect(caddy).toContain(`@diagnostics path /api/diagnostics/report\n\tskip_log @diagnostics\n\thandle @diagnostics {\n\t\treverse_proxy 127.0.0.1:${port} {\n\t\t\timport collector_upstream\n`);
+    expect(caddy.match(/\/api\/diagnostics[^\s]*/g)?.every(path => path === '/api/diagnostics/report')).toBe(true);
+    for (const script of ['pull-collector.sh', 'monitor-collector.sh']) expect(read(`deploy/bin/${script}`)).toContain(`diagnostics) port=${port};`);
+    expect(read('rust/tennoworth-publisher/src/ops.rs')).toContain(`health_port: Some(${port})`);
+    expect(read('deploy/caddy/Caddyfile-admin')).not.toContain(`:${port}`);
+  });
+
+  test('no two collectors share a port', () => {
+    const ports = [...read('deploy/bin/pull-collector.sh').matchAll(/\) port=(\d+);/g)].map(match => match[1]);
+    expect(ports).toHaveLength(collectors.length);
+    expect(new Set(ports).size).toBe(ports.length);
+  });
+
+  test.skipIf(process.platform === 'win32')('the monitor asks for health and nothing else, at any time of day', () => {
+    const monitor = (healthy: boolean) => {
+      const bin = mkdtempSync(join(tmpdir(), 'diagnostics-monitor-')); directories.push(bin);
+      write(join(bin, 'curl'), `#!/bin/sh\nfor a in "$@"; do last="$a"; done\ncase "$last" in http://127.0.0.1:${port}/health) exit ${healthy ? 0 : 22};; *) exit 9;; esac\n`);
+      write(join(bin, 'sleep'), '#!/bin/sh\n');
+      write(join(bin, 'date'), '#!/bin/sh\necho 1200\n');
+      for (const name of ['curl', 'sleep', 'date']) chmodSync(join(bin, name), 0o755);
+      return spawnSync('/bin/sh', [fileURLToPath(new URL('../deploy/bin/monitor-collector.sh', import.meta.url)), 'diagnostics'], { encoding: 'utf8', env: { PATH: bin } });
+    };
+    expect(monitor(true)).toMatchObject({ status: 0, stderr: '' });
+    expect(monitor(false).status).not.toBe(0);
+  });
+});
+
 describe('deployment ownership boundary', () => {
   const setup = readFileSync(fileURLToPath(new URL('../deploy/setup-container.sh', import.meta.url)), 'utf8');
 
@@ -1346,7 +1381,7 @@ describe.skipIf(process.platform === 'win32')('host service installer', () => {
     execFileSync('cp', ['-r', deployDir, join(repo, 'deploy')]);
     for (const dir of ['etc/systemd/system', 'etc/tmpfiles.d', 'srv/wfm/bin']) mkdirSync(join(root, dir), { recursive: true });
     if (withPrograms) {
-      for (const program of ['tennoworth-usage', 'tennoworth-reports', 'tennoworth-feedback', 'tennoworth-publisher']) {
+      for (const program of ['tennoworth-usage', 'tennoworth-reports', 'tennoworth-feedback', 'tennoworth-diagnostics', 'tennoworth-publisher']) {
         writeFileSync(join(root, 'srv/wfm/bin', program), '#!/bin/sh\n'); chmodSync(join(root, 'srv/wfm/bin', program), 0o755);
       }
       writeFileSync(join(root, 'etc/tennoworth-publisher.env'), 'X=1\n');
@@ -1367,8 +1402,8 @@ describe.skipIf(process.platform === 'win32')('host service installer', () => {
     for (const script of ['pull-collector.sh', 'monitor-collector.sh', 'notify-feedback.sh', 'log-players.sh']) {
       expect(existsSync(join(root, 'srv/wfm', script)), script).toBe(true);
     }
-    for (const account of ['tennoworth-usage', 'tennoworth-reports', 'tennoworth-feedback', 'tennoworth-publisher']) expect(calls).toContain(account);
-    for (const c of ['usage', 'reports', 'feedback']) {
+    for (const account of ['tennoworth-usage', 'tennoworth-reports', 'tennoworth-feedback', 'tennoworth-diagnostics', 'tennoworth-publisher']) expect(calls).toContain(account);
+    for (const c of ['usage', 'reports', 'feedback', 'diagnostics']) {
       expect(calls).toContain(`enable --now tennoworth-collector-pull@${c}.timer`);
       // No collector yet: it and its monitor wait, and the puller starts it.
       expect(calls).toContain(`enable tennoworth-collector@${c}.service tennoworth-collector-monitor@${c}.timer`);
@@ -1384,7 +1419,7 @@ describe.skipIf(process.platform === 'win32')('host service installer', () => {
 
   test('on the running box it starts what is installed, as the box runs it', () => {
     const { run, calls } = installServices(true);
-    for (const c of ['usage', 'reports', 'feedback']) {
+    for (const c of ['usage', 'reports', 'feedback', 'diagnostics']) {
       expect(calls).toContain(`enable --now tennoworth-collector@${c}.service tennoworth-collector-monitor@${c}.timer`);
     }
     expect(calls).toContain('enable --now tennoworth-publisher.service tennoworth-backup.timer tennoworth-job@backup.path');

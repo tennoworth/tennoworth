@@ -66,6 +66,12 @@ The product crosses the following trust boundaries:
    back. See [the feedback inbox](docs/feedback-inbox.md) for limits,
    retention and what backups may hold.
 
+   A fourth service is a write-only **problem-code counter**, prepared for
+   players who will be able to opt in. No released app sends to it yet. It takes
+   closed problem codes, a coarse count, the app version and Windows or Linux,
+   and refuses a report with anything else in it. It keeps daily totals and no
+   report. See [diagnostics counts](docs/diagnostics-counts.md).
+
 4. **Private announcement publisher** (`rust/tennoworth-publisher`). Its
    separately built dashboard is protected by Cloudflare Access. The API
    verifies signed identity tokens against its configured issuer, audience and
