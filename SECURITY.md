@@ -69,8 +69,11 @@ The product crosses the following trust boundaries:
    A fourth service is a write-only **problem-code counter**, prepared for
    players who will be able to opt in. No released app sends to it yet. It takes
    closed problem codes, a coarse count, the app version and Windows or Linux,
-   and refuses a report with anything else in it. It keeps daily totals and no
-   report. See [diagnostics counts](docs/diagnostics-counts.md).
+   and refuses a report with anything else in it. It keeps no report: only
+   totals, by day for 14 days and by month for at most 365, and each report's
+   one-use token with its day for 14 days. With few people sharing, a day's
+   totals can be one player's whole report, and the maintainer could follow a
+   version only one player uses over time. See [diagnostics counts](docs/diagnostics-counts.md).
 
 4. **Private announcement publisher** (`rust/tennoworth-publisher`). Its
    separately built dashboard is protected by Cloudflare Access. The API

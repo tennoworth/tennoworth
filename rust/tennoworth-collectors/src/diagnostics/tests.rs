@@ -128,6 +128,21 @@ fn only_totals_and_a_bare_token_are_stored() {
         columns("total"),
         ["day", "version", "os", "code", "one", "few", "many"]
     );
+    assert_eq!(
+        columns("month"),
+        [
+            "first_day",
+            "version",
+            "code",
+            "windows",
+            "linux",
+            "one",
+            "few",
+            "many",
+            "busiest_day"
+        ]
+    );
+    assert_eq!(columns("full_day"), ["day"]);
     let tables: i64 = conn
         .query_row(
             "SELECT count(*) FROM sqlite_master WHERE type='table'",
@@ -135,7 +150,7 @@ fn only_totals_and_a_bare_token_are_stored() {
             |r| r.get(0),
         )
         .unwrap();
-    assert_eq!(tables, 2);
+    assert_eq!(tables, 4);
 }
 
 #[test]
@@ -157,15 +172,80 @@ fn tokens_go_after_two_weeks_and_totals_after_a_year() {
     assert_eq!(tokens(&store), 1);
     store.tick(days_later(KEEP_TOKEN_DAYS)).unwrap();
     assert_eq!(tokens(&store), 0);
-    let last = days_later(KEEP_TOTALS_DAYS - 1);
-    store.tick(last).unwrap();
-    assert_eq!(store.totals(KEEP_TOTALS_DAYS, last).unwrap().len(), 1);
-    store.tick(days_later(KEEP_TOTALS_DAYS)).unwrap();
-    let rows: i64 = store
-        .connection()
-        .query_row("SELECT count(*) FROM total", [], |r| r.get(0))
-        .unwrap();
-    assert_eq!(rows, 0);
+    // The month began 22 days before the report.
+    let gone = KEEP_TOTALS_DAYS - 22;
+    store.tick(days_later(gone - 1)).unwrap();
+    let left = store.totals(KEEP_TOTALS_DAYS, days_later(gone - 1));
+    assert_eq!(left.unwrap().len(), 1);
+    store.tick(days_later(gone)).unwrap();
+    for table in ["total", "month"] {
+        let rows: i64 = store
+            .connection()
+            .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(rows, 0, "{table}");
+    }
+}
+
+#[test]
+fn days_are_folded_into_months_that_keep_the_busiest_day() {
+    let mut store = store();
+    let sent: [(i64, &str, &str); 6] = [
+        (0, "windows", "one"),
+        (0, "linux", "few"),
+        (0, "linux", "few"),
+        (1, "linux", "many"),
+        (1, "windows", "one"),
+        (10, "linux", "one"),
+    ];
+    for (token, (day, os, count)) in sent.into_iter().enumerate() {
+        let sent = report(token, "0.10.118", os, &[("panic", count)]);
+        store.accept(&sent, days_later(day)).unwrap();
+    }
+    let daily = |store: &Store| -> Vec<i64> {
+        store
+            .connection()
+            .prepare("SELECT DISTINCT day FROM total ORDER BY day")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    let first = now().as_second() / DAY;
+    let at = days_later(KEEP_DAILY_DAYS - 1);
+    store.tick(at).unwrap();
+    assert_eq!(daily(&store), [first, first + 1, first + 10]);
+    let before = store.totals(60, at).unwrap();
+    for day in KEEP_DAILY_DAYS..=KEEP_DAILY_DAYS + 1 {
+        store.tick(days_later(day)).unwrap();
+        store.tick(days_later(day)).unwrap();
+        assert_eq!(store.totals(60, days_later(day)).unwrap(), before);
+    }
+    assert_eq!(daily(&store), [first + 10]);
+    assert_eq!(
+        before,
+        [Total {
+            code: "panic".into(),
+            version: "0.10.118".into(),
+            windows: 2,
+            linux: 4,
+            busiest_day: 3,
+            one: 3,
+            few: 2,
+            many: 1,
+        }]
+    );
+    let after = days_later(KEEP_DAILY_DAYS + 1);
+    let recent = store.totals(KEEP_DAILY_DAYS, after).unwrap();
+    assert_eq!(recent[0].reports(), 1, "months stay out of a short range");
+    let whole = counts(&store, &["--days", "30"], after).unwrap();
+    assert!(whole.contains("whole months from 2026-12"), "{whole}");
+    assert!(!counts(&store, &["--days", "14"], after)
+        .unwrap()
+        .contains("whole months"));
+    let next_month = store.totals(20, days_later(40)).unwrap();
+    assert!(next_month.is_empty(), "December ended before the range");
 }
 
 #[test]
@@ -178,12 +258,17 @@ fn a_day_takes_a_bounded_number_of_reports_and_versions() {
             Ok(())
         );
     }
-    let invented = report(90_000, "9.9.999", "linux", &[("panic", "one")]);
-    assert_eq!(
-        store.accept(&invented, now()),
-        Err(StatusCode::TOO_MANY_REQUESTS)
-    );
-    for n in MAX_VERSIONS_PER_DAY as usize..MAX_REPORTS_PER_DAY as usize {
+    for (token, version) in [(90_000, "9.9.999"), (90_002, "0.10.118")] {
+        let past = report(token, version, "linux", &[("panic", "one")]);
+        assert_eq!(store.accept(&past, now()), Ok(()));
+    }
+    let totals = store.totals(1, now()).unwrap();
+    assert_eq!(totals.len(), MAX_VERSIONS_PER_DAY as usize + 1);
+    assert_eq!((&*totals[0].version, totals[0].reports()), (OTHER, 2));
+    let table = counts(&store, &["--version", "other"], now()).unwrap();
+    assert!(table.contains("may count one install twice"), "{table}");
+    assert!(!table.contains("Full days"), "{table}");
+    for n in MAX_VERSIONS_PER_DAY as usize..MAX_REPORTS_PER_DAY as usize - 2 {
         assert_eq!(
             store.accept(&report(n, "9.9.1", "linux", &[("panic", "one")]), now()),
             Ok(()),
@@ -195,6 +280,9 @@ fn a_day_takes_a_bounded_number_of_reports_and_versions() {
         store.accept(&next, now()),
         Err(StatusCode::TOO_MANY_REQUESTS)
     );
+    assert!(counts(&store, &[], now())
+        .unwrap()
+        .contains("refused later reports: 2026-12-23."));
     let retry = report(5, "9.9.5", "linux", &[("panic", "one")]);
     assert_eq!(
         store.accept(&retry, now()),
@@ -302,6 +390,8 @@ fn counts_read_by_code_and_version_and_say_what_they_cannot_show() {
     );
     assert!(all.contains("they are not players"));
     assert!(all.contains("no failure rate"));
+    assert!(all.contains("can be a week or more"));
+    assert!(all.contains("one player's whole report"));
 
     let one_day = counts(
         &store,

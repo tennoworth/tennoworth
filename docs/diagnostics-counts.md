@@ -43,21 +43,27 @@ shape of a version.
 |---|---|
 | 204 | Counted, now or by an earlier copy with the same `token` |
 | 400, 413 | Not a valid report; sending it again will not help |
-| 429 | Too many requests right now, or the day's limit is reached; try again later |
+| 429 | Too many requests right now, or the day already has 1,000 reports; try again later |
 | 408, 503 | Not available; try again later |
 
 ## What is kept
 
-A report is added to the totals and forgotten.
+A report is added to the totals and no copy is kept.
 
-- **Totals, 365 days:** per UTC day of arrival, version, system and code, how
-  many reports said `one`, `few` or `many`. Which codes arrived together is not
-  stored.
+- **Daily totals, 14 days:** per UTC day of arrival, version, system and code,
+  how many reports said `one`, `few` or `many`.
+- **Monthly totals, at most 365 days:** older days are added to their month, per
+  version and code, with the reports from each system and the busiest day's
+  number. A month is deleted once its first day is 365 days old.
 - **The token and its day, 14 days:** only to recognise a retry. It leads to no
   other data.
+- **Days that were full, 365 days:** the date only.
 
-Nothing stored says which reports came from one player, so one player's share
-cannot be found or removed later.
+**With few people sharing, a day's totals can be one player's whole report.** If
+one player is alone on a version, the maintainer could follow that version from
+day to day for two weeks, then from month to month, and could match it to a
+feedback report that names the same version and system. Nothing stored names a
+player or links reports, so one player's share cannot be removed later either.
 
 HTTPS ends at Cloudflare and the request passes through Caddy, with client
 headers stripped and access logging off for this route. The service stores no
@@ -73,26 +79,35 @@ long as the backup is kept.
 - **How often something fails.** Successes are not reported, so there is no
   failure rate.
 - **Everyone else.** Only players who chose to share are here.
+- **When something failed.** A report covers what went wrong since that install's
+  last one, which can be a week or more, and is counted on the day it arrives.
+  `many` can be ten times in a week.
 - **The truth of a report.** There is no account, so reports can be made up. Use
   the numbers to decide where to look, never to trigger anything automatically.
 
 ## Limits
 
 - 10 requests a second for the whole service and 4 KiB a report.
-- 1,000 reports and 64 versions per UTC day. A retry does not count again.
-- 512 MiB for the database. A year of days at both limits fits inside it.
+- 1,000 reports per UTC day. A retry does not count again.
+- 64 versions per UTC day. A report for any later version is counted under
+  `other`, so invented versions cost the version of later reports, not the
+  reports.
+- 512 MiB for the database. A year at these limits fits inside it.
 
-The service sees no address, so someone determined can use up a day's limit and
-block other reports until midnight UTC. Limits per sender belong at Cloudflare.
+The service sees no address, so someone determined can use up a day's reports and
+block the rest until midnight UTC; `counts` lists the days that refused reports.
+Ten junk requests a second, or 16 that stall, also block every report while they
+last. They store nothing and `/health` keeps answering, so neither `counts` nor
+the monitor shows it. Limits per sender belong at Cloudflare.
 
 ## Running it
 
 `build-diagnostics` publishes the signed binary to the `diagnostics-latest`
 rolling release from `main`. On the host, `deploy/install-services.sh` installs
-the units, `deploy/bin/pull-collector.sh diagnostics` installs verified builds
-and rolls back one that is not healthy, and `deploy/bin/monitor-collector.sh
-diagnostics` alerts when `/health` stops answering. That path is not public. The
-service listens on loopback port 8087 (`TENNOWORTH_DIAGNOSTICS_PORT`) and keeps
+the units, `deploy/bin/pull-collector.sh diagnostics` installs verified builds,
+rolls back one that is not healthy and starts the monitor once the first one is.
+`deploy/bin/monitor-collector.sh diagnostics` alerts when `/health` stops
+answering. That path is not public. The service listens on loopback port 8087 (`TENNOWORTH_DIAGNOSTICS_PORT`) and keeps
 its database at `/var/lib/tennoworth-diagnostics/diagnostics.db`
 (`TENNOWORTH_DIAGNOSTICS_DB`).
 
@@ -109,6 +124,6 @@ runuser -u tennoworth-diagnostics -- /srv/wfm/bin/tennoworth-diagnostics counts
 
 | Option | Does |
 |---|---|
-| `--days <n>` | The last `n` UTC days, today included; 30 unless given, up to 365 |
+| `--days <n>` | The last `n` UTC days, today included; 30 unless given, up to 365. Past 14 days it takes in whole months, and says from which |
 | `--code <code>` | One problem |
-| `--version <x.y.z>` | One app version |
+| `--version <x.y.z>` | One app version, or `other` |

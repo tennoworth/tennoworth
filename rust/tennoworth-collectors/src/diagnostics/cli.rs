@@ -1,7 +1,7 @@
 //! The maintainer's side: the only way the totals are read.
 
 use super::contract::{is_release, known};
-use super::store::{Store, KEEP_TOTALS_DAYS};
+use super::store::{date_of, Store, KEEP_DAILY_DAYS, KEEP_TOTALS_DAYS, OTHER};
 use anyhow::{bail, ensure, Context as _};
 use jiff::Timestamp;
 use std::io::Write;
@@ -12,13 +12,15 @@ usage: tennoworth-diagnostics [command]
   counts [options]      reports by problem and app version
     --days <n>          the last n UTC days, today included (30; up to 365)
     --code <code>       one problem
-    --version <x.y.z>   one app version";
+    --version <x.y.z>   one app version, or 'other'";
 
 const LIMITS: &str = "\
-A report is one install, on one day, with that version. 'Busiest day' is the
-fewest installs that met the problem, if nobody forged any. Reports from
-different days may be the same install, so they are not players. Only players
-who chose Diagnostics are here, and there is no failure rate.";
+A report is one install's problems with that version since its last report, which
+can be a week or more, dated by the day it arrived. 'Busiest day' is the fewest
+installs that met the problem, if nobody forged any. Reports from different days
+may be the same install, so they are not players. Only players who chose
+Diagnostics are here, and there is no failure rate. When few share, a day can be
+one player's whole report.";
 
 pub fn run(
     args: &[String],
@@ -36,7 +38,10 @@ pub fn run(
             "--days" => days = value.parse::<i64>()?,
             "--code" => code = Some(known(value).context("no app has that code")?.1),
             "--version" => {
-                ensure!(is_release(value), "a version looks like 0.10.118");
+                ensure!(
+                    value == OTHER || is_release(value),
+                    "a version looks like 0.10.118"
+                );
                 version = Some(value.as_str());
             }
             _ => bail!(USAGE),
@@ -48,8 +53,31 @@ pub fn run(
         .into_iter()
         .filter(|t| code.is_none_or(|c| t.code == c) && version.is_none_or(|v| t.version == v))
         .collect();
+    let mut notes = String::new();
+    if let Some(first) = Store::months_from(days, now)? {
+        let first = date_of(first)?;
+        notes += &format!(
+            "Days older than {KEEP_DAILY_DAYS} are kept by month, so whole months from {}-{:02} are included.\n",
+            first.year(),
+            first.month()
+        );
+    }
+    let full = store.full_days(days, now)?;
+    if !full.is_empty() {
+        let full: Vec<_> = full.iter().map(ToString::to_string).collect();
+        notes += &format!(
+            "Full days, which refused later reports: {}.\n",
+            full.join(", ")
+        );
+    }
+    if totals.iter().any(|t| t.version == OTHER) {
+        notes += "'other' is every version past the first 64 in a day, so its busiest day may count one install twice.\n";
+    }
     if totals.is_empty() {
-        writeln!(out, "No reports in the last {days} days.\n\n{LIMITS}")?;
+        writeln!(
+            out,
+            "No reports in the last {days} days.\n{notes}\n{LIMITS}"
+        )?;
         return Ok(());
     }
     writeln!(
@@ -73,6 +101,6 @@ pub fn run(
             t.many
         )?;
     }
-    writeln!(out, "\nThe last {days} days. {LIMITS}")?;
+    writeln!(out, "\nThe last {days} days.\n{notes}\n{LIMITS}")?;
     Ok(())
 }
