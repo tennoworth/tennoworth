@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
   alreadyReported, boxMark, newReportRef, privateReport, sendOutcome, collectRegions, commentText, cropRect, factsMarkdown, fileDate, issueLink, MAX_LINK, pointableRoot, privateRects,
@@ -317,9 +317,44 @@ describe('a report sent to the private inbox', () => {
   });
 
   it('counts a report kept by an earlier press as sent, and never an unclear answer', () => {
-    expect([204, 409].map(sendOutcome)).toEqual(['sent', 'sent']);
-    expect([400, 413, 422].map(sendOutcome)).toEqual(['refused', 'refused', 'refused']);
-    expect(sendOutcome(429)).toBe('busy');
-    expect([null, 200, 302, 404, 408, 500, 503].map(sendOutcome)).toEqual(Array(7).fill('unconfirmed'));
+    expect([204, 409].map((status) => sendOutcome(status, false))).toEqual(['sent', 'sent']);
+    expect([400, 413, 422].map((status) => sendOutcome(status, false))).toEqual(['refused', 'refused', 'refused']);
+    expect(sendOutcome(429, false)).toBe('busy');
+    expect([null, 200, 302, 404, 408, 500, 503].map((status) => sendOutcome(status, false))).toEqual(Array(7).fill('unconfirmed'));
+  });
+
+  it('never calls an edited resend sent when an earlier version is what was kept', () => {
+    expect(sendOutcome(409, true)).toBe('earlier');
+    expect(sendOutcome(204, true)).toBe('sent');
+  });
+
+  it('shortens a note of any length without splitting an emoji', () => {
+    for (const type of ['wrong', 'broke', 'idea'] as const) {
+      for (let length = 0; length < 60; length += 1) {
+        const note = `${'я'.repeat(length)}${'Цена 🙂 не та 🎉. '.repeat(120)}`;
+        const { url } = issueLink({ ...fields, type, item: undefined, subject: '', note });
+        expect(url.length).toBeLessThanOrEqual(MAX_LINK);
+        expect(url).toContain('template=');
+        expect(decodeURIComponent(url)).not.toContain('\uFFFD');
+      }
+    }
+  });
+
+  it('survives half an emoji in anything the player typed or pasted', () => {
+    const broken = { ...fields, note: `cut \uD83D here ${'x'.repeat(4000)}` };
+    expect(issueLink(broken).url).toContain('template=wrong-number.yml');
+    const sent = privateReport(broken, { ref: 'a', surface: 'desktop', contact: 'tenno\uDE42', picture: null });
+    expect(sent.contact).toBe('tenno\uFFFD');
+    for (const text of [sent.text, sent.contact!, commentText(broken)]) expect(() => encodeURIComponent(text)).not.toThrow();
+    expect(privateReport(fields, { ref: 'a', surface: 'desktop', contact: `${'x'.repeat(63)}🙂`, picture: null }).contact).toBe('x'.repeat(63));
+  });
+
+  it('still offers GitHub when the filled-in link cannot be built', () => {
+    vi.stubGlobal('URLSearchParams', class { constructor() { throw new Error('no link'); } });
+    try {
+      expect(issueLink(fields)).toEqual({ url: 'https://github.com/tennoworth/tennoworth/issues/new/choose', trimmed: true, stateLeftOut: false });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

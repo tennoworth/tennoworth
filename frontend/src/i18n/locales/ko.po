@@ -15453,8 +15453,8 @@ msgstr "GitHub에 게시하면 공개됩니다. 누구나 이슈를 읽고 위 �
 #. Fine print under the send buttons: who can read a report sent with Send, and for how long.
 #, fuzzy
 msgctxt "report.private"
-msgid "Send is private: only TennoWorth’s maintainer can read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
-msgstr "보내기는 비공개입니다. TennoWorth 관리자만 읽을 수 있습니다. 이미지와 Discord 이름은 90일 뒤, 나머지는 1년 뒤에 삭제되며, 서버 백업에는 더 오래 남을 수 있습니다."
+msgid "Send is not public: the report goes to TennoWorth’s maintainer. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "보내기는 공개되지 않습니다. 보고는 TennoWorth 관리자에게 전달됩니다. Cloudflare가 전송을 맡으며 기술적으로 내용을 읽을 수 있습니다. 이미지와 Discord 이름은 90일 뒤, 나머지는 1년 뒤에 삭제되며, 서버 백업에는 더 오래 남을 수 있습니다."
 
 #. Label of the optional field for a name to reply to.
 #, fuzzy
@@ -15513,6 +15513,30 @@ msgctxt "report.failed.refused"
 msgid "TennoWorth couldn’t accept this report. Try a shorter note or no picture, or post it on GitHub."
 msgstr "TennoWorth가 이 보고를 받지 못했습니다. 메모를 줄이거나 이미지 없이 시도하거나 GitHub에 게시하세요."
 
+#. Error after sending a report the player changed since an earlier try. Send again is the button.
+#, fuzzy
+msgctxt "report.failed.earlier"
+msgid "An earlier version of this report already arrived, with the code {code}, and can no longer be changed. Send again to send this version as a new report."
+msgstr "이 보고의 이전 버전이 이미 도착했으며(코드 {code}) 더 이상 바꿀 수 없습니다. 다시 보내면 이 버전을 새 보고로 보냅니다."
+
+#. Follows the error after a failed send with a picture. No picture is a button in the report.
+#, fuzzy
+msgctxt "report.failed.slow"
+msgid "If your connection is slow, No picture makes the report much smaller."
+msgstr "연결이 느리다면 이미지 없이 보낼 때 보고가 훨씬 작아집니다."
+
+#. Status above the Send, Post on GitHub and Save buttons while they are off for a moment.
+#, fuzzy
+msgctxt "report.waiting"
+msgid "Reading the app state. The buttons work once all of it is shown."
+msgstr "앱 상태를 읽는 중입니다. 모두 표시되면 버튼을 사용할 수 있습니다."
+
+#. Message after the player closed a report while it was being sent and the send failed.
+#, fuzzy
+msgctxt "report.closedUnsent"
+msgid "Couldn’t confirm that the report you closed arrived."
+msgstr "닫은 보고가 도착했는지 확인하지 못했습니다."
+
 #. After a failed send, with the saved file’s path.
 #, fuzzy
 msgctxt "report.failed.saved"
@@ -15528,8 +15552,8 @@ msgstr "보냄"
 #. Text after sending the report.
 #, fuzzy
 msgctxt "report.sentThanks"
-msgid "Thank you. Your report arrived, and only TennoWorth’s maintainer can read it."
-msgstr "감사합니다. 보고가 도착했으며 TennoWorth 관리자만 읽을 수 있습니다."
+msgid "Thank you. Your report reached TennoWorth’s maintainer. It is not public."
+msgstr "감사합니다. 보고가 TennoWorth 관리자에게 도착했습니다. 공개되지 않습니다."
 
 #. After a report was sent without its picture.
 #, fuzzy
@@ -15937,8 +15961,8 @@ msgstr "웹사이트 분석 도구는 없습니다. 선택 사항인 데스크�
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.local.sent"
-msgid "A report leaves only when you press Send on it. It goes to TennoWorth’s maintainer alone and holds what the review showed you, which can include items you own."
-msgstr "보고는 보내기를 누를 때만 전송됩니다. TennoWorth 관리자에게만 전달되며 검토 화면에 표시된 내용만 담깁니다. 보유한 아이템이 포함될 수 있습니다."
+msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own."
+msgstr "보고는 직접 보내거나 게시하거나 복사할 때만 나갑니다. 보내기를 누르면 Cloudflare를 거쳐 TennoWorth 관리자에게 전달되며 공개되지 않습니다. Cloudflare는 기술적으로 내용을 읽을 수 있습니다. 검토 화면에 표시된 내용이 담기며, 보유한 아이템이 포함될 수 있습니다."
 
 #. Question.
 #, fuzzy

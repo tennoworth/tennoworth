@@ -205,34 +205,46 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-test('a post pressed while the app state is still being read goes out with what was read', async ({ page }) => {
+test('nothing leaves before the review has shown the app state, and the wait ends by itself', async ({ page }, info) => {
   await page.goto('/?preview-desktop&sample=problem-history');
   await expect(page.locator('.shell')).toBeVisible();
+  // One source never answers: the review waits its 1.5 seconds, no longer.
   await page.evaluate(() => {
     const w = window as any;
     const original = w.__TAURI__.core.invoke;
     w.__TAURI__.core.invoke = (command: string, args: unknown) => command === 'update_status' ? new Promise(() => {}) : original(command, args);
   });
   await recordCalls(page);
+  // The review opens with the clock held, so the wait can be looked at.
+  await page.clock.install();
   await page.locator('main .scroll tbody tr[data-report-item="arcane_energize"]').last().click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Report this row…' }).click();
   const review = page.locator('dialog.report-review');
   await review.getByRole('button', { name: 'Something broke', exact: true }).click();
-  await review.getByRole('button', { name: 'Post on GitHub…' }).click();
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 10));
+  const waiting = review.getByText('Reading the app state. The buttons work once all of it is shown.');
+  await expect(waiting).toBeVisible();
+  await page.screenshot({ path: info.outputPath('waiting.png') });
+  const buttons = ['Send', 'Post on GitHub…', 'Save the report'].map((name) => review.getByRole('button', { name, exact: true }));
+  for (const button of buttons) {
+    await expect(button).toHaveAttribute('aria-disabled', 'true');
+    await button.click({ force: true });
+  }
+  await expect(review.getByRole('checkbox', { name: 'Include recent problems' })).toHaveCount(0);
+  // Leaving the app state out needs no wait.
+  const include = review.getByRole('checkbox', { name: 'Include app-state snapshot with bug report' });
+  await include.uncheck();
+  await expect(buttons[0]).not.toHaveAttribute('aria-disabled', 'true');
+  await include.check();
+  await expect(waiting).toBeVisible();
+  await page.clock.runFor(1600);
+  await expect(waiting).toHaveCount(0);
+  await expect(review.getByRole('checkbox', { name: 'Include recent problems' })).toBeVisible();
+  const held = (await calls(page)).map((c) => c.command);
+  for (const command of ['send_report', 'save_report', 'open_external_url']) expect(held).not.toContain(command);
+  await buttons[1].click();
   await expect(review.getByRole('heading', { name: 'Finish on GitHub' })).toBeVisible();
   expect((await calls(page)).find((c) => c.command === 'save_report')!.args.text).toContain('storage.diagnostics_reset');
-
-  // Closing it in that moment is a cancel: nothing opens or saves afterwards.
-  await review.getByRole('button', { name: 'Close' }).click();
-  await page.evaluate(() => { (window as any).reportCalls = []; });
-  await page.locator('main .scroll tbody tr[data-report-item="arcane_energize"]').last().click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Report this row…' }).click();
-  await review.getByRole('button', { name: 'Something broke', exact: true }).click();
-  await review.getByRole('button', { name: 'Post on GitHub…' }).click();
-  await page.keyboard.press('Escape');
-  await expect(review).toBeHidden();
-  await page.waitForTimeout(2000);
-  expect(await calls(page)).toEqual([]);
 });
 
 test('leaving the app state out sends none of it', async ({ page }) => {
@@ -329,7 +341,7 @@ for (const theme of ['light', 'dark'] as const) {
     await inbox(page, [204]);
     const review = await reviewPrice(page);
     expect(await sentReports(page)).toEqual([]);
-    await expect(review).toContainText('only TennoWorth’s maintainer can read it');
+    await expect(review).toContainText('Send is not public');
     await expect(review).toContainText('Post on GitHub is public');
     await review.getByRole('textbox', { name: /Note/ }).fill('it sells for 7p in chat');
     await review.getByRole('textbox', { name: /Discord name/ }).fill('tenno');
@@ -365,12 +377,12 @@ for (const theme of ['light', 'dark'] as const) {
 test('a failed Send keeps the report, saves a copy and sends the same report again', async ({ page }, info) => {
   await page.goto('/?preview-desktop&sample');
   await expect(page.locator('.shell')).toBeVisible();
-  await inbox(page, ['offline', 503, 429, 409]);
+  await inbox(page, ['offline', 503, 429, 204]);
   const review = await reviewPrice(page);
   await review.getByRole('textbox', { name: /Note/ }).fill('first note');
   await review.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(review.getByRole('alert')).toContainText('Couldn’t confirm that the report arrived');
-  await expect(review.getByRole('alert')).toContainText('post it on GitHub. A copy is saved at /home/tenno/Documents/TennoWorth/reports/');
+  await expect(review.getByRole('alert')).toContainText('No picture makes the report much smaller. A copy is saved at /home/tenno/Documents/TennoWorth/reports/');
   await expect(review.getByRole('textbox', { name: /Note/ })).toHaveValue('first note');
   await expect(review.getByRole('button', { name: 'Post on GitHub…' })).toBeEnabled();
   const again = review.getByRole('button', { name: 'Send again' });
@@ -385,7 +397,6 @@ test('a failed Send keeps the report, saves a copy and sends the same report aga
   await again.click();
   await expect(review.getByRole('alert')).toContainText('can’t take more reports right now');
   expect(await savedReports(page)).toHaveLength(2);
-  // Kept by an earlier press whose answer never arrived.
   await again.click();
   await expect(review.getByRole('heading', { name: 'Sent', exact: true })).toBeVisible();
   const refs = (await sentReports(page)).map((report) => report.ref);
@@ -413,6 +424,9 @@ test('closing while a report is on its way neither loses it nor holds up the nex
   await page.evaluate(() => (window as any).releaseSend(503));
   await expect.poll(async () => (await savedReports(page)).length).toBe(1);
   await expect(next.getByRole('alert')).toHaveCount(0);
+  // The answer about the closed report stays until the player dismisses it.
+  const told = page.locator('.toast.error').filter({ hasText: 'the report you closed arrived. A copy is saved at /home/tenno/Documents/TennoWorth/reports/' });
+  await expect(told).toHaveCount(1);
   await next.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(next.getByRole('heading', { name: 'Sent', exact: true })).toBeVisible();
 });
@@ -487,4 +501,63 @@ test('a report closed while its picture is prepared is sent whole, never mixed w
   expect(first.text).toContain('first note');
   expect(second.text).toContain('second note');
   expect(first.ref).not.toBe(second.ref);
+});
+
+const EMOJI_NOTE = 'Цена 🙂 не та 🎉. ';
+
+test('a long note with emoji is saved and answered whatever the inbox says', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.locator('.shell')).toBeVisible();
+  for (let shift = 0; shift < 4; shift += 1) {
+    const note = `${'я'.repeat(shift)}${EMOJI_NOTE.repeat(70)}`;
+    await inbox(page, [503, 'no picture']);
+    const review = await reviewPrice(page);
+    await review.getByRole('textbox', { name: /Note/ }).fill(note);
+    await review.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(review.getByRole('alert')).toContainText('A copy is saved at');
+    expect((await savedReports(page))[0].text).toContain(note.trim());
+    await review.getByRole('button', { name: 'Send again' }).click();
+    await expect(review).toContainText('The picture did not fit and was not sent.');
+    await review.getByRole('button', { name: 'Close' }).click();
+  }
+});
+
+test('an edited resend is not called sent when the earlier version was kept', async ({ page }, info) => {
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.locator('.shell')).toBeVisible();
+  await inbox(page, [503, 409, 204]);
+  const review = await reviewPrice(page);
+  await review.getByRole('textbox', { name: /Note/ }).fill('first note');
+  await review.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(review.getByRole('alert')).toContainText('Couldn’t confirm');
+  await review.getByRole('textbox', { name: /Note/ }).fill('corrected note');
+  await review.getByRole('button', { name: 'Send again' }).click();
+  const code = (await sentReports(page))[0].ref.slice(0, 8);
+  await expect(review.getByRole('alert')).toContainText(`An earlier version of this report already arrived, with the code ${code}`);
+  await expect(review.getByRole('textbox', { name: /Note/ })).toHaveValue('corrected note');
+  await page.screenshot({ path: info.outputPath('earlier.png') });
+  await review.getByRole('button', { name: 'Send again' }).click();
+  await expect(review.getByRole('heading', { name: 'Sent', exact: true })).toBeVisible();
+  const [first, second, third] = await sentReports(page);
+  expect(second.ref).toBe(first.ref);
+  expect(third.ref).not.toBe(first.ref);
+  expect(third.text).toContain('corrected note');
+});
+
+test('an unchanged resend that was already kept counts as sent, and only a picture is blamed for a slow upload', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.locator('.shell')).toBeVisible();
+  await inbox(page, [408, 409, 408]);
+  const review = await reviewPrice(page);
+  await review.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(review.getByRole('alert')).toContainText('No picture makes the report much smaller');
+  await review.getByRole('button', { name: 'Send again' }).click();
+  await expect(review.getByRole('heading', { name: 'Sent', exact: true })).toBeVisible();
+  await review.getByRole('button', { name: 'Close' }).click();
+  await page.evaluate(() => { (window as any).sentReports = []; });
+  const next = await reviewPrice(page);
+  await next.getByRole('button', { name: 'No picture' }).click();
+  await next.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(next.getByRole('alert')).toContainText('Couldn’t confirm');
+  await expect(next.getByRole('alert')).not.toContainText('No picture');
 });

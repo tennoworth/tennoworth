@@ -167,31 +167,34 @@ The product crosses the following trust boundaries:
   warframe.market; cached prices work offline.
 - **A report leaves only when you send, post or paste it.** Send feedback
   takes a picture of TennoWorth's own window, never the desktop or the game,
-  only when you start a report. Other players' names (trade partners,
-  buyers, sellers, riven owners) are blacked out by default and left out of
-  the report's text, and the review shows the exact picture. Items, counts,
-  prices and trades are not hidden: they identify no one, and they are what
-  a report is about. **Send** makes one HTTPS request from Rust to
+  only when you start a report. Other players' names (trade partners, buyers,
+  sellers, riven owners) are blacked out by default and left out of the
+  report's text, and the review shows the exact picture. Items, counts, prices
+  and trades are not hidden: they identify no one, and they are what a report
+  is about. **Send** makes one HTTPS request from Rust to
   `tennoworth.app/api/feedback/report`, with no cookies, credentials or
   automatic retry, and follows no redirect. It holds what the review showed:
   the type, your note, the ticked facts and app state, the picture, the item,
-  the app version and system unless you untick them, a random reference made
-  for that report, and a Discord name if you typed one. A picture over the
-  inbox's limit is made smaller first. If the inbox still cannot keep it, the
-  report is sent once more without the picture, and the app says so. Only the
-  maintainer can read a sent report. Pictures and Discord names are deleted
-  after 90 days and the rest after 365 days; a name typed in the note stays
-  as long as the note, and host backups can hold copies longer. The inbox
-  stores no IP address, but Cloudflare, which carries the request, sees it.
-  Quote the report code on Discord to have a report deleted. When a send fails,
-  or its picture is not kept, the report is saved under
+  a random reference made for that report, and a Discord name if you typed
+  one. The app version and system are facts you can untick; the app state that
+  goes with Something broke holds them too, unless you untick it. Nothing goes
+  before the review has shown it. A picture over the inbox's limit is made
+  smaller first. If the inbox still cannot keep it, the report is sent once
+  more without the picture, and the app says so. A sent report has no public
+  page, and the maintainer reads it on the host. Cloudflare carries it and
+  ends its encryption, so it could technically read the content and it sees
+  your IP address, which the inbox does not store. Pictures and Discord names
+  are deleted after 90 days and the rest after 365 days; a name typed in the
+  note stays as long as the note, and host backups can hold copies longer.
+  Quote the report code on Discord to have a report deleted. When a send
+  fails, or its picture is not kept, the report is saved under
   Documents/TennoWorth/reports. **Post on GitHub** is public: it opens a
-  prefilled issue in your browser and puts the picture on the clipboard for you
-  to paste (adding to an open issue puts the report's text there first), and
-  both are also saved in that folder. The website's report sheet has the same two
-  choices and never includes a picture. To list reports already open about an item, the
-  app reads `open-reports.json` from tennoworth.app, sending nothing about
-  you or the report.
+  prefilled issue in your browser and puts the picture on the clipboard for
+  you to paste (adding to an open issue puts the report's text there first),
+  and both are also saved in that folder. The website's report sheet has the
+  same two choices and never includes a picture. To list reports already open
+  about an item, the app reads `open-reports.json` from tennoworth.app,
+  sending nothing about you or the report.
 - **Release binaries are built in public, auditable CI - never on a
   maintainer's machine.** You can read the workflow file, the source
   commit at the tag, and the full build logs for the run that produced

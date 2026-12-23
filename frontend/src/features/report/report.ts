@@ -41,7 +41,15 @@ const MAX_REGIONS = 4000;
 const MAX_TEXT = 80;
 
 const clean = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
-const short = (text: string) => (text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT - 1)}…` : text);
+const short = (text: string) => (text.length > MAX_TEXT ? `${cut(text, MAX_TEXT - 1)}…` : text);
+
+/** The start of a text, never ending in half an emoji. */
+function cut(text: string, max: number): string {
+  const start = text.slice(0, max);
+  return start.length < text.length && /[\uD800-\uDBFF]$/.test(start) ? start.slice(0, -1) : start;
+}
+/** Half an emoji, which a paste can leave behind, refuses the whole report. */
+const wellFormed = (text: string) => text.replace(/\p{Surrogate}/gu, '\uFFFD');
 
 function visibleRect(el: Element, viewport: { w: number; h: number }): Rect | null {
   const r = el.getBoundingClientRect();
@@ -281,7 +289,7 @@ function linkWith(fields: IssueFields, groups: FactGroup[]): string {
     case 'wrong':
       params.set('template', 'wrong-number.yml');
       params.set('title', title);
-      params.set('item', fields.item ? `${fields.item.name} (${fields.item.slug})` : fields.subject || fields.note.trim().split('\n')[0].slice(0, 120) || 'Not marked');
+      params.set('item', fields.item ? `${fields.item.name} (${fields.item.slug})` : fields.subject || cut(fields.note.trim().split('\n')[0], 120) || 'Not marked');
       if (facts) params.set('shown', facts);
       if (note) params.set('expected', note);
       break;
@@ -312,6 +320,15 @@ function linkWith(fields: IssueFields, groups: FactGroup[]): string {
 /** The issue form link with as much as fits. `trimmed` says facts or the note
  *  were cut, `stateLeftOut` that only the problem codes of the app state went. */
 export function issueLink(fields: IssueFields): { url: string; trimmed: boolean; stateLeftOut: boolean } {
+  try {
+    return fittedLink({ ...fields, note: wellFormed(fields.note) });
+  } catch {
+    // The empty form still opens, and the finish screen offers the whole report.
+    return { url: `${REPO}/issues/new/choose`, trimmed: true, stateLeftOut: !!fields.diagnostics };
+  }
+}
+
+function fittedLink(fields: IssueFields): { url: string; trimmed: boolean; stateLeftOut: boolean } {
   const full = linkWith(fields, fields.groups);
   if (full.length <= MAX_LINK) return { url: full, trimmed: false, stateLeftOut: false };
   if (!fields.diagnostics) return { ...trimmedLink(fields), stateLeftOut: false };
@@ -329,8 +346,8 @@ function trimmedLink(fields: IssueFields): { url: string; trimmed: boolean } {
   const noteBudget = MAX_LINK / 2;
   if (encodeURIComponent(fields.note).length > noteBudget) {
     let n = fields.note.length;
-    while (n > 0 && encodeURIComponent(fields.note.slice(0, n)).length > noteBudget) n = Math.floor(n * 0.9);
-    const shorter = { ...fields, note: fields.note.slice(0, n) };
+    while (n > 0 && encodeURIComponent(cut(fields.note, n)).length > noteBudget) n = Math.floor(n * 0.9);
+    const shorter = { ...fields, note: cut(fields.note, n) };
     const url = linkWith(shorter, shorter.groups);
     return url.length <= MAX_LINK ? { url, trimmed: true } : trimmedLink(shorter);
   }
@@ -348,9 +365,9 @@ function trimmedLink(fields: IssueFields): { url: string; trimmed: boolean } {
   let lo = 0, hi = fields.note.length;
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2);
-    if (linkWith({ ...fields, note: fields.note.slice(0, mid) }, []).length <= MAX_LINK) lo = mid; else hi = mid - 1;
+    if (linkWith({ ...fields, note: cut(fields.note, mid) }, []).length <= MAX_LINK) lo = mid; else hi = mid - 1;
   }
-  return { url: linkWith({ ...fields, note: fields.note.slice(0, lo) }, []), trimmed: true };
+  return { url: linkWith({ ...fields, note: cut(fields.note, lo) }, []), trimmed: true };
 }
 
 export function issueUrl(number: number): string {
@@ -359,7 +376,7 @@ export function issueUrl(number: number): string {
 
 /** The report as GitHub markdown, for pasting into an issue: a link cannot fill in a comment. */
 export function commentText(fields: IssueFields): string {
-  return [fields.note.trim(), factsMarkdown(fields.groups), fields.diagnostics?.text.trim(), `${fields.surface} ${fields.version}${fields.os ? ` · ${fields.os}` : ''}`].filter(Boolean).join('\n\n');
+  return wellFormed([fields.note.trim(), factsMarkdown(fields.groups), fields.diagnostics?.text.trim(), `${fields.surface} ${fields.version}${fields.os ? ` · ${fields.os}` : ''}`].filter(Boolean).join('\n\n'));
 }
 
 /** The report as plain text, for the inbox, the saved file and Discord. */
@@ -374,7 +391,7 @@ export function reportText(fields: IssueFields, link?: string): string {
   if (fields.diagnostics) lines.push(fields.diagnostics.text.trim(), '');
   lines.push(`${fields.surface} ${fields.version}${fields.os ? ` · ${fields.os}` : ''}`);
   if (link) lines.push('', `Post it on GitHub: ${link}`);
-  return lines.join('\n');
+  return wellFormed(lines.join('\n'));
 }
 
 /** The Discord name a player may leave for a reply, at most what the inbox keeps. */
@@ -390,22 +407,27 @@ export const reportCode = (ref: string) => ref.slice(0, 8);
 export function privateReport(fields: IssueFields, options: { ref: string; surface: PrivateReport['surface']; contact: string; picture: string | null }): PrivateReport {
   return {
     v: 1, ref: options.ref, kind: fields.type, surface: options.surface,
-    version: fields.version.slice(0, 64), os: fields.os?.slice(0, 64) ?? null,
+    version: cut(fields.version, 64), os: fields.os === null ? null : cut(fields.os, 64),
     item: fields.item?.slug ?? null, text: reportText(fields),
-    contact: options.contact.trim().slice(0, MAX_CONTACT) || null, picture: options.picture,
+    contact: cut(wellFormed(options.contact).trim(), MAX_CONTACT) || null, picture: options.picture,
   };
 }
 
-export type SendOutcome = 'sent' | 'refused' | 'busy' | 'unconfirmed';
+export type SendOutcome = 'sent' | 'earlier' | 'refused' | 'busy' | 'unconfirmed';
 
-/** What an answer from the inbox means for the player; null when none came. */
-export function sendOutcome(status: number | null): SendOutcome {
-  // 409: kept by an earlier press whose answer never arrived.
-  if (status === 204 || status === 409) return 'sent';
+/** What an answer from the inbox means for the player; null when none came.
+ *  `changed`: a different version of the report went before under this reference. */
+export function sendOutcome(status: number | null, changed: boolean): SendOutcome {
+  if (status === 204) return 'sent';
+  // 409: kept by an earlier press whose answer never arrived, and fixed since.
+  if (status === 409) return changed ? 'earlier' : 'sent';
   if (status === 400 || status === 413 || status === 422) return 'refused';
   if (status === 429) return 'busy';
   return 'unconfirmed';
 }
+
+/** No answer, or one that says the upload took too long. */
+export const mayBeSlow = (status: number | null) => status === null || status === 408 || status === 504 || status === 524;
 
 /** Open reports about the marked items, each issue once. */
 export function alreadyReported(open: OpenReports | null, items: (ReportItem | undefined)[]): (OpenIssue & { item: ReportItem })[] {
