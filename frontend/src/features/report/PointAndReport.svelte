@@ -421,9 +421,10 @@
     sendFailed = null;
     try {
       if (!(await stateReady())) return;
-      const png = await pngBase64();
       const sent = fields();
-      const answer = await svc.sendReport(privateReport(sent, { ref, surface: 'desktop', contact, picture: png })).catch(() => null);
+      const report = privateReport(sent, { ref, surface: 'desktop', contact, picture: null });
+      const png = await pngBase64();
+      const answer = await svc.sendReport({ ...report, picture: png }).catch(() => null);
       const outcome = sendOutcome(answer?.status ?? null);
       const pictureLeftOut = outcome === 'sent' && !!answer?.pictureLeftOut;
       // Closed while it was on its way: what was not sent still reaches the folder.
@@ -570,7 +571,7 @@
     <form method="dialog" onsubmit={(event) => event.preventDefault()}>
       <header>
         <h3 id="report-title">{t('report.title')}</h3>
-        {#if picture}<button type="button" class="btn" onclick={markAgain}>{t('report.markAgain')}</button>{/if}
+        {#if picture}<button type="button" class="btn" disabled={sending} onclick={markAgain}>{t('report.markAgain')}</button>{/if}
         <button type="button" class="btn" onclick={() => finish()}>{t('report.close')}</button>
       </header>
       <div class="body" inert={sending}>

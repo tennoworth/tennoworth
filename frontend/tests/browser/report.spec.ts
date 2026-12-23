@@ -406,6 +406,7 @@ test('closing while a report is on its way neither loses it nor holds up the nex
   const review = await reviewPrice(page);
   await review.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(review.getByRole('button', { name: 'Sending…' })).toBeVisible();
+  await expect(review.getByRole('button', { name: 'Mark again' })).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(review).toBeHidden();
   const next = await reviewPrice(page);
@@ -457,4 +458,33 @@ test('a report kept without its picture says so and points to the saved copy', a
   await next.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(next).toContainText('The picture did not fit and was not sent.');
   expect(await savedReports(page)).toHaveLength(1);
+});
+
+test('a report closed while its picture is prepared is sent whole, never mixed with the next', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.locator('.shell')).toBeVisible();
+  await inbox(page, [204, 204]);
+  const review = await reviewPrice(page);
+  await review.getByRole('textbox', { name: /Note/ }).fill('first note');
+  // Hold the picture's encoding until the next report is open.
+  await page.evaluate(() => {
+    const original = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (done, ...rest) {
+      HTMLCanvasElement.prototype.toBlob = original;
+      (window as any).releasePicture = () => original.call(this, done, ...rest);
+    };
+  });
+  await review.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => typeof (window as any).releasePicture)).toBe('function');
+  await page.keyboard.press('Escape');
+  const next = await reviewPrice(page);
+  await next.getByRole('textbox', { name: /Note/ }).fill('second note');
+  await page.evaluate(() => (window as any).releasePicture());
+  await expect.poll(async () => (await sentReports(page)).length).toBe(1);
+  await next.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(next.getByRole('heading', { name: 'Sent', exact: true })).toBeVisible();
+  const [first, second] = await sentReports(page);
+  expect(first.text).toContain('first note');
+  expect(second.text).toContain('second note');
+  expect(first.ref).not.toBe(second.ref);
 });
