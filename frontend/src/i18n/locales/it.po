@@ -15453,8 +15453,8 @@ msgstr "Pubblica su GitHub è pubblico: chiunque può leggere la segnalazione e 
 #. Fine print under the send buttons: who can read a report sent with Send, and for how long.
 #, fuzzy
 msgctxt "report.private"
-msgid "Send is not public: the report goes to TennoWorth’s maintainer. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
-msgstr "Invia non è pubblico: la segnalazione va al responsabile di TennoWorth. Cloudflare la trasporta e tecnicamente potrebbe leggerla. Le immagini e il tuo nome Discord vengono eliminati dopo 90 giorni, il resto dopo un anno; i backup del server possono conservarne copie più a lungo."
+msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "Invia non è pubblico: la segnalazione va al responsabile di TennoWorth, che non copia mai le tue parole o la tua immagine in una segnalazione pubblica senza chiedertelo. Cloudflare la trasporta e tecnicamente potrebbe leggerla. Le immagini e il tuo nome Discord vengono eliminati dopo 90 giorni, il resto dopo un anno; i backup del server possono conservarne copie più a lungo."
 
 #. Label of the optional field for a name to reply to.
 #, fuzzy

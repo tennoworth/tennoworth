@@ -52,21 +52,20 @@ The product crosses the following trust boundaries:
 3. **Opt-in collectors** (`rust/tennoworth-collectors`). Separate loopback
    services receive daily usage tokens and anonymous trade-price reports, riven
    sales by weapon and verdict, and roll guide ratings through the public
-   proxy. They receive no inventory or account credentials. A report sent with Send
-   takes the same route, only when the player presses it, and can show items
-   they own. Their unauthenticated inputs
-   are untrusted: random contributor ids do not establish independent people.
-   Reported prices remain separate from sell-priority scoring. Retention and
-   infrastructure visibility are described below.
+   proxy. They receive no inventory or account credentials. Their
+   unauthenticated inputs are untrusted: random contributor ids do not
+   establish independent people. Reported prices remain separate from
+   sell-priority scoring. Retention and infrastructure visibility are described
+   below.
 
    A third service of the same crate is a **private feedback inbox**: a
-   write-only public route that will take reports a player reviewed and chose
-   to send. No released app or page sends to it yet; until one does, a report
-   leaves only as described under "A report's picture" below. Its input is
-   untrusted text and pictures. Nothing on the host decodes a picture, the text
-   loses control characters before it is stored, and no route reads either
-   back. See [the feedback inbox](docs/feedback-inbox.md) for limits,
-   retention and what backups may hold.
+   write-only public route that takes the reports a player reviewed and sent
+   from the app or the website. A report can show items the player owns; "A
+   report leaves only when you send, post or paste it" below says what it
+   holds. Its input is untrusted text and pictures. Nothing on the host decodes
+   a picture, the text loses control characters before it is stored, and no
+   route reads either back. See [the feedback inbox](docs/feedback-inbox.md)
+   for limits, retention and what backups may hold.
 
 4. **Private announcement publisher** (`rust/tennoworth-publisher`). Its
    separately built dashboard is protected by Cloudflare Access. The API
@@ -190,13 +189,14 @@ The product crosses the following trust boundaries:
   before the review has shown it. A picture over the inbox's limit is made
   smaller first. If the inbox still cannot keep it, the report is sent once
   more without the picture, and the app says so. A sent report has no public
-  page, and the maintainer reads it on the host. Cloudflare carries it and
-  ends its encryption, so it could technically read the content and it sees
-  your IP address, which the inbox does not store. Pictures and Discord names
-  are deleted after 90 days and the rest after 365 days; a name typed in the
-  note stays as long as the note, and host backups can hold copies longer.
-  Quote the report code on Discord to have a report deleted. When a send
-  fails, or its picture is not kept, the report is saved under
+  page, and the maintainer reads it on the host. The maintainer never copies
+  your words or picture into a public issue without asking you. Cloudflare
+  carries it and ends its encryption, so it could technically read the content
+  and it sees your IP address, which the inbox does not store. Pictures and
+  Discord names are deleted after 90 days and the rest after 365 days; a name
+  typed in the note stays as long as the note, and host backups can hold
+  copies longer. Quote the report code on Discord to have a report deleted.
+  When a send fails, or its picture is not kept, the report is saved under
   Documents/TennoWorth/reports. **Post on GitHub** is public: it opens a
   prefilled issue in your browser and puts the picture on the clipboard for
   you to paste (adding to an open issue puts the report's text there first),

@@ -76,6 +76,40 @@ fn the_shared_examples_are_accepted_and_refused_as_written() {
 }
 
 #[test]
+fn the_shared_limits_and_types_are_the_ones_enforced() {
+    let limit = |name: &str| usize::try_from(fixture()["limits"][name].as_u64().unwrap()).unwrap();
+    let with = |key: &str, value: Value| {
+        let mut report = sample();
+        report[key] = value;
+        parse(report)
+    };
+    for (key, name) in [
+        ("contact", "contact_chars"),
+        ("version", "version_chars"),
+        ("os", "os_chars"),
+    ] {
+        assert!(with(key, json!("é".repeat(limit(name)))).is_ok(), "{key}");
+        assert!(
+            with(key, json!("é".repeat(limit(name) + 1))).is_err(),
+            "{key}"
+        );
+    }
+    assert_eq!(MAX_TEXT_BYTES, limit("text_bytes"));
+    assert_eq!(MAX_PICTURE_BYTES, limit("picture_bytes"));
+    let side = |pixels: usize| {
+        let mut picture = png(100);
+        picture[16..20].copy_from_slice(&u32::try_from(pixels).unwrap().to_be_bytes());
+        parse(with_picture(&picture))
+    };
+    assert!(side(limit("picture_side")).is_ok());
+    assert!(side(limit("picture_side") + 1).is_err());
+    assert_eq!(
+        json!(contract::Kind::ALL.map(contract::Kind::as_str)),
+        fixture()["kinds"]
+    );
+}
+
+#[test]
 fn text_that_could_drive_the_maintainers_terminal_is_stripped() {
     let mut value = sample();
     value["text"] = json!("one\u{1b}[2J\r\ntwo\t\u{202e}three\u{9b}\u{0}");

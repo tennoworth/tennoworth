@@ -119,7 +119,7 @@ export interface OpenIssue { number: number; opened: string }
 /** Open "price looks wrong" issues by item slug, as the site publishes them. */
 export interface OpenReports { generated: string; items: Record<string, OpenIssue[]> }
 
-/** A reviewed report as the private inbox takes it. */
+/** A reviewed report as the private inbox takes it (docs/feedback-inbox.md). */
 export interface PrivateReport {
   v: 1;
   /** Made once per report and kept across resends, so sending again never duplicates it. */

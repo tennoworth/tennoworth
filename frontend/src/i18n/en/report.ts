@@ -51,7 +51,7 @@ export const REPORT = {
   'report.post': m('Post on GitHub…', 'Primary button: open the GitHub issue.'),
   'report.save': m('Save the report', 'Button: save the picture and text as files.'),
   'report.public': m('Post on GitHub is public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included.', 'Fine print under the send buttons.'),
-  'report.private': m('Send is not public: the report goes to TennoWorth’s maintainer. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer.', 'Fine print under the send buttons: who can read a report sent with Send, and for how long.'),
+  'report.private': m('Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer.', 'Fine print under the send buttons: who can read a report sent with Send, and for how long.'),
   'report.contact': m('Discord name', 'Label of the optional field for a name to reply to.'),
   'report.contactHint': m('optional, for a reply', 'Hint after the Discord name label.'),
   'report.contactHelp': m('Goes only with Send, never to GitHub, and is deleted after 90 days.', 'Text under the Discord name field. Send is the button that sends the report privately.'),

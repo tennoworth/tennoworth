@@ -8,6 +8,15 @@
     "too_many": 429,
     "unavailable": 503
   },
+  "kinds": ["wrong", "broke", "confusing", "idea"],
+  "limits": {
+    "text_bytes": 65536,
+    "picture_bytes": 1572864,
+    "picture_side": 8192,
+    "contact_chars": 64,
+    "version_chars": 64,
+    "os_chars": 64
+  },
   "accepted": [
     { "v": 1, "ref": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "kind": "wrong", "surface": "desktop", "version": "0.10.118 (build 1a2b3c4)", "os": "Windows", "item": "arcane_energize", "text": "It sells for 7p, not 62p.\n\nLow ask: 62p", "contact": "tenno", "picture": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" },
     { "v": 1, "ref": "f123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "kind": "idea", "surface": "website", "version": "1a2b3c4", "text": "أضف العربية" }
