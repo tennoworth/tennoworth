@@ -34,7 +34,14 @@ case "$comment" in
 esac
 bin="/srv/wfm/bin/$binary"
 mkdir -p /srv/wfm/bin
-if cmp -s "$stage/$binary" "$bin"; then exit 0; fi
+# install-services.sh leaves the monitor enabled but not started until there is a
+# build, so it is started here. Every run does it, which also covers a box where
+# it never started; `systemctl disable` keeps it off.
+start_monitor() {
+  monitor="tennoworth-collector-monitor@$name.timer"
+  if systemctl is-enabled --quiet "$monitor"; then systemctl start "$monitor"; fi
+}
+if cmp -s "$stage/$binary" "$bin"; then start_monitor; exit 0; fi
 if [ -f "$bin" ]; then cp "$bin" "$bin.previous"; fi
 install -m 0755 "$stage/$binary" "$bin.new"
 mv "$bin.new" "$bin"
@@ -53,3 +60,4 @@ if ! (systemctl restart "$unit" && healthy); then
   echo "$label collector health check failed" >&2
   exit 1
 fi
+start_monitor
