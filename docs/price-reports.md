@@ -32,14 +32,17 @@ included. A sale read before sharing was turned off is not sent after it is
 turned on again.
 
 The app leaves a file, `sharing-closed`, when it closes and removes it when it
-starts. If the file is missing, the last run was cut short, and sharing may have
+starts. If the file is missing, the last run was cut short, as by a crash, a forced
+shutdown or, on Linux, sometimes signing out of the computer, and sharing may have
 been stopped with nowhere to record that. Sharing then starts over: sales not
 sent yet, and sales made before the app started again, are not sent. This also
 happens once when updating from a version that did not leave the file. A launch
 that never sends (below) counts as stopped in the same way, and its problem codes
 are not sent later either. A sale the ledger could not store at once counts from
 when its trade was first seen in the log, and one dated later than the computer's
-clock is not sent.
+clock is not sent. If the clock was ahead when sharing started or started over,
+sales are left out until it reaches that time again: moving the start back could
+let through a sale from while sharing was stopped.
 
 A stored record that cannot be used stops the sending. Settings says so, and
 Start fresh shares again from that moment without turning anything else on.

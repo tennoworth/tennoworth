@@ -491,7 +491,53 @@ fn a_lost_stop_is_not_vouched_for_and_nothing_is_stored_once_closed() {
     assert_eq!(runs.next("14:00").since(), "14:00");
 }
 
+#[test]
+fn a_file_that_could_not_be_deleted_never_vouches_for_a_lost_stop() {
+    let runs = Runs::sharing(Prices);
+    runs.close("12:30");
+    runs.stuck(true);
+    let runs = runs.next("13:00");
+    assert!(!runs.sends_sales(), "it would vouch for this run too");
+    runs.files_full_but_closed();
+    assert!(runs.it.install.choose(Nothing).is_err());
+    assert!(!runs.it.install.status().unsaved.unwrap().survives_restart);
+    runs.stuck(false);
+    runs.keep("13:01");
+    runs.close("13:30");
+    runs.it.refuse(false);
+    let runs = runs.next("14:00");
+    assert!(runs.sends_sales());
+    assert_eq!(runs.since(), "14:00");
+}
+
+#[test]
+fn a_repair_that_cannot_delete_the_file_says_so() {
+    let runs = Runs::sharing(Prices);
+    runs.close("12:30");
+    runs.stuck(true);
+    let runs = runs.next("13:00");
+    let install = &runs.it.install;
+    let fix = || repair(&install.db, &install.sharing, &install.kinds(), at("13:05"));
+    assert!(fix().is_err());
+    assert_eq!(install.status().blocked, [Prices]);
+    runs.stuck(false);
+    fix().unwrap();
+    assert!(install.status().blocked.is_empty());
+}
+
 impl Runs {
+    /// The file the last close left cannot be deleted; a directory in its place
+    /// refuses the same way.
+    fn stuck(&self, stuck: bool) {
+        let file = &self.it.install.sharing.closed.0;
+        if stuck {
+            std::fs::remove_file(file).unwrap();
+            std::fs::create_dir(file).unwrap();
+        } else {
+            std::fs::remove_dir(file).unwrap();
+            std::fs::write(file, b"").unwrap();
+        }
+    }
     /// As [`Self::files`], but the file the close left stays.
     fn files_full_but_closed(&self) {
         let dir = self.it.install.dir.as_ref().unwrap().path();

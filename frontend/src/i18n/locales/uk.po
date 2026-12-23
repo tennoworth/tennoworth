@@ -10479,8 +10479,8 @@ msgstr "Скасувати"
 #. Terms.
 #, fuzzy
 msgctxt "prices.terms1"
-msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days. After a crash or a forced shutdown, sales not sent yet are left out, and so are sales made before TennoWorth next starts."
-msgstr "Лише обміни, у яких платину обміняли на один вид предмета: ринкова назва предмета, кількість, ціна, продаж це чи купівля, і день за UTC. Обміни до ввімкнення цього параметра ніколи не надсилаються. Обмін, який не вдалося надіслати, повторюється зі зростаючими паузами до семи днів. Після збою або примусового завершення ще не надіслані продажі пропускаються, як і продажі до наступного запуску TennoWorth."
+msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days. After a crash, a forced shutdown or, on Linux, sometimes signing out of the computer, sales not sent yet are left out, and so are sales made before TennoWorth next starts."
+msgstr "Лише обміни, у яких платину обміняли на один вид предмета: ринкова назва предмета, кількість, ціна, продаж це чи купівля, і день за UTC. Обміни до ввімкнення цього параметра ніколи не надсилаються. Обмін, який не вдалося надіслати, повторюється зі зростаючими паузами до семи днів. Після збою, примусового завершення або, у Linux, іноді після виходу із системи на комп’ютері ще не надіслані продажі пропускаються, як і продажі до наступного запуску TennoWorth."
 
 #. Terms.
 #, fuzzy

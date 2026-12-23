@@ -10479,8 +10479,8 @@ msgstr "Cancelar"
 #. Terms.
 #, fuzzy
 msgctxt "prices.terms1"
-msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days. After a crash or a forced shutdown, sales not sent yet are left out, and so are sales made before TennoWorth next starts."
-msgstr "Só trocas em que platina foi trocada por um único tipo de item: o nome do item no mercado, a quantidade, o preço, se foi venda ou compra, e o dia em UTC. Trocas anteriores à ativação nunca são enviadas. Uma troca que não pôde ser enviada é tentada de novo, com pausas crescentes, por até sete dias. Após uma falha ou um encerramento forçado, as vendas ainda não enviadas ficam de fora, assim como as feitas antes de o TennoWorth iniciar de novo."
+msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days. After a crash, a forced shutdown or, on Linux, sometimes signing out of the computer, sales not sent yet are left out, and so are sales made before TennoWorth next starts."
+msgstr "Só trocas em que platina foi trocada por um único tipo de item: o nome do item no mercado, a quantidade, o preço, se foi venda ou compra, e o dia em UTC. Trocas anteriores à ativação nunca são enviadas. Uma troca que não pôde ser enviada é tentada de novo, com pausas crescentes, por até sete dias. Após uma falha, um encerramento forçado ou, no Linux, às vezes após sair da sessão do computador, as vendas ainda não enviadas ficam de fora, assim como as feitas antes de o TennoWorth iniciar de novo."
 
 #. Terms.
 #, fuzzy

@@ -294,7 +294,9 @@ fn repair(db: &Db, sharing: &Sharing, kinds: &Kinds, now: Timestamp) -> Result<(
     };
     stored.map_err(|_| FAILED.to_string())?;
     if kinds.prices.is_on() {
-        kinds.prices.trust(sharing.closed.take().is_ok());
+        let taken = sharing.closed.take();
+        kinds.prices.trust(taken.is_ok());
+        taken.map_err(|_| FAILED.to_string())?;
     }
     Ok(())
 }
@@ -335,8 +337,17 @@ fn store_lower(db: &Db, kinds: &Kinds, level: SharingLevel, now: Timestamp) -> R
 }
 
 /// Leave out whatever the last run could not vouch for, and send again.
-fn follow_last_run(db: &Db, sharing: &Sharing, prices: &PriceReports, now: Timestamp) {
+fn follow_last_run(
+    state: &RunState,
+    db: &Db,
+    sharing: &Sharing,
+    prices: &PriceReports,
+    now: Timestamp,
+) {
+    let lost_stop = state.unsaved.is_some_and(|it| !it.survives_restart);
     match sharing.closed.take() {
+        // An older file cannot vouch for a run whose stop nothing recorded.
+        Ok(_) if lost_stop => {}
         Ok(true) => prices.trust(true),
         Ok(false) if !prices.trusted() && prices.is_on() => {
             let _ = reports::start_over(db, prices, now);
@@ -373,7 +384,7 @@ fn keep_in(state: &mut RunState, db: &Db, sharing: &Sharing, kinds: &Kinds, now:
         diagnostics::pause(traceless(db, state.unsaved));
     }
     if !kinds.prices.trusted() {
-        follow_last_run(db, sharing, kinds.prices, now);
+        follow_last_run(state, db, sharing, kinds.prices, now);
     }
     problems::reopen(db, kinds.problems, now);
 }
@@ -388,8 +399,9 @@ fn close(db: &Db, sharing: &Sharing, kinds: &Kinds, now: Timestamp) {
 }
 
 fn reopen(db: &Db, sharing: &Sharing, kinds: &Kinds, now: Timestamp) {
-    crate::poison::guard(&sharing.state).closing = false;
-    follow_last_run(db, sharing, kinds.prices, now);
+    let mut state = crate::poison::guard(&sharing.state);
+    state.closing = false;
+    follow_last_run(&state, db, sharing, kinds.prices, now);
 }
 
 #[tauri::command]

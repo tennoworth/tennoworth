@@ -234,7 +234,7 @@ describe('what the terms promise', () => {
     expect(terms).toContain('Trades from before you enabled this are never sent');
     expect(terms).toContain('Cloudflare');
     expect(terms).toContain('one player’s whole report');
-    expect(terms).toContain('After a crash or a forced shutdown, sales not sent yet are left out');
+    expect(terms).toContain('After a crash, a forced shutdown or, on Linux, sometimes signing out of the computer, sales not sent yet are left out');
     expect(terms).toContain('except the one stat you pick when you correct a roll verdict');
     const bounds = Object.fromEntries(contract.counts.map((c) => [c.times, c.count]));
     expect([bounds[1], bounds[2], bounds[9], bounds[10]]).toEqual(['one', 'few', 'few', 'many']);

@@ -10479,8 +10479,8 @@ msgstr "ยกเลิก"
 #. Terms.
 #, fuzzy
 msgctxt "prices.terms1"
-msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days. After a crash or a forced shutdown, sales not sent yet are left out, and so are sales made before TennoWorth next starts."
-msgstr "เฉพาะเทรดที่แลกแพลทินัมกับไอเทมชนิดเดียว: ชื่อไอเทมในตลาด จำนวน ราคา เป็นการขายหรือซื้อ และวันตาม UTC เทรดก่อนที่คุณจะเปิดตัวเลือกนี้จะไม่ถูกส่งเลย เทรดที่ส่งไม่สำเร็จจะลองใหม่โดยเว้นระยะนานขึ้นเรื่อย ๆ ได้นานสุดเจ็ดวัน หลังจากแอปขัดข้องหรือถูกบังคับปิด การขายที่ยังไม่ได้ส่งและการขายก่อนที่ TennoWorth จะเริ่มครั้งถัดไปจะไม่ถูกส่ง"
+msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days. After a crash, a forced shutdown or, on Linux, sometimes signing out of the computer, sales not sent yet are left out, and so are sales made before TennoWorth next starts."
+msgstr "เฉพาะเทรดที่แลกแพลทินัมกับไอเทมชนิดเดียว: ชื่อไอเทมในตลาด จำนวน ราคา เป็นการขายหรือซื้อ และวันตาม UTC เทรดก่อนที่คุณจะเปิดตัวเลือกนี้จะไม่ถูกส่งเลย เทรดที่ส่งไม่สำเร็จจะลองใหม่โดยเว้นระยะนานขึ้นเรื่อย ๆ ได้นานสุดเจ็ดวัน หลังจากแอปขัดข้อง ถูกบังคับปิด หรือบางครั้งหลังออกจากระบบคอมพิวเตอร์บน Linux การขายที่ยังไม่ได้ส่งและการขายก่อนที่ TennoWorth จะเริ่มครั้งถัดไปจะไม่ถูกส่ง"
 
 #. Terms.
 #, fuzzy

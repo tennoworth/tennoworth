@@ -10479,8 +10479,8 @@ msgstr "Annuler"
 #. Terms.
 #, fuzzy
 msgctxt "prices.terms1"
-msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days. After a crash or a forced shutdown, sales not sent yet are left out, and so are sales made before TennoWorth next starts."
-msgstr "Uniquement les échanges de platine contre un seul type d’objet : le nom de l’objet sur le marché, la quantité, le prix, s’il s’agit d’une vente ou d’un achat, et le jour UTC. Les échanges antérieurs à l’activation ne sont jamais envoyés. Un échange qui n’a pas pu être envoyé est réessayé, avec des pauses croissantes, pendant sept jours au plus. Après un plantage ou un arrêt forcé, les ventes pas encore envoyées sont laissées de côté, tout comme celles faites avant le prochain démarrage de TennoWorth."
+msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days. After a crash, a forced shutdown or, on Linux, sometimes signing out of the computer, sales not sent yet are left out, and so are sales made before TennoWorth next starts."
+msgstr "Uniquement les échanges de platine contre un seul type d’objet : le nom de l’objet sur le marché, la quantité, le prix, s’il s’agit d’une vente ou d’un achat, et le jour UTC. Les échanges antérieurs à l’activation ne sont jamais envoyés. Un échange qui n’a pas pu être envoyé est réessayé, avec des pauses croissantes, pendant sept jours au plus. Après un plantage, un arrêt forcé ou, sous Linux, parfois après la fermeture de la session de l’ordinateur, les ventes pas encore envoyées sont laissées de côté, tout comme celles faites avant le prochain démarrage de TennoWorth."
 
 #. Terms.
 #, fuzzy

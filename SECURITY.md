@@ -218,7 +218,8 @@ The product crosses the following trust boundaries:
   nothing from the time it was stopped is sent: the app notes no problems
   meanwhile, and after a run that did not close properly it leaves out every
   sale not sent yet or made before the next start. That also happens after a
-  crash or a forced shutdown. Installs that shared something before the levels existed
+  crash, a forced shutdown or, on Linux, sometimes signing out of the computer.
+  Installs that shared something before the levels existed
   keep exactly that until they pick one. If a level later covers something new,
   the app asks before sending it.
 - **The desktop problem history is a file on your machine.** It is on by default.
