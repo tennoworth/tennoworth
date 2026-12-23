@@ -148,3 +148,55 @@ test('Enter in a field of the site report neither sends nor closes it', async ({
   await expect(sheet).toBeVisible();
   expect(sends).toBe(0);
 });
+
+test('the site sheet stays open until the answer arrives, however it is closed', async ({ page }) => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/api/feedback/report', async (route) => { await held; await route.fulfill({ status: 503 }); });
+  await page.goto('/');
+  await expect(page.locator('main tbody tr[data-report-item]').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Report a wrong price' }).click();
+  const sheet = page.locator('dialog.site-report');
+  await sheet.getByRole('textbox', { name: /Note/ }).fill('sells for 7p');
+  await sheet.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(sheet.getByRole('button', { name: 'Sending…' })).toBeVisible();
+  // A browser may close the sheet on a second Escape whatever the page asks.
+  for (let press = 0; press < 3; press += 1) await page.keyboard.press('Escape');
+  await expect(sheet).toBeVisible();
+  for (const name of ['Close', 'Cancel']) await sheet.getByRole('button', { name }).click({ force: true });
+  await expect(sheet).toBeVisible();
+  release();
+  await expect(sheet.getByRole('alert')).toContainText('Couldn’t confirm that the report arrived');
+  await expect(sheet.getByRole('textbox', { name: /Note/ })).toHaveValue('sells for 7p');
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+});
+
+test('the site keeps an edited note whose earlier version arrived, and a long note with emoji', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const sent: any[] = [];
+  const answers = [503, 409, 204];
+  await page.route('**/api/feedback/report', (route) => { sent.push(route.request().postDataJSON()); return route.fulfill({ status: answers[sent.length - 1] }); });
+  await page.goto('/');
+  await expect(page.locator('main tbody tr[data-report-item]').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Report a wrong price' }).click();
+  const sheet = page.locator('dialog.site-report');
+  const note = sheet.getByRole('textbox', { name: /Note/ });
+  for (let shift = 0; shift < 6; shift += 1) {
+    await note.fill(`${'я'.repeat(shift)}${'Цена 🙂 не та 🎉. '.repeat(70)}`);
+    await expect(sheet.getByRole('link', { name: 'Post on GitHub…' })).toHaveAttribute('href', /template=wrong-number\.yml/);
+  }
+  expect(errors).toEqual([]);
+  await note.fill('first note');
+  await sheet.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(sheet.getByRole('alert')).toContainText('Couldn’t confirm');
+  await note.fill('corrected note');
+  await sheet.getByRole('button', { name: 'Send again' }).click();
+  await expect(sheet.getByRole('alert')).toContainText(`already arrived, with the code ${sent[0].ref.slice(0, 8)}`);
+  await sheet.getByRole('button', { name: 'Send again' }).click();
+  await expect(sheet.getByRole('heading', { name: 'Sent', exact: true })).toBeVisible();
+  expect(sent[1].ref).toBe(sent[0].ref);
+  expect(sent[2].ref).not.toBe(sent[0].ref);
+  expect(sent[2].text).toContain('corrected note');
+});

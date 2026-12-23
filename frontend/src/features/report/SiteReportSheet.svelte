@@ -33,7 +33,9 @@
   let contact = $state('');
   let sending = $state(false);
   let sent = $state(false);
-  let failed = $state<Exclude<SendOutcome, 'sent'> | null>(null);
+  let failed = $state<{ outcome: Exclude<SendOutcome, 'sent'>; code: string } | null>(null);
+  // What went before under this reference and may have been kept.
+  let unconfirmed: string[] = [];
   let copied = $state<'done' | 'failed' | null>(null);
   let loaded = false;
 
@@ -50,7 +52,7 @@
     row = { name, item, facts: target ? rowFacts(target) : [] };
     type = item || !target ? 'wrong' : 'broke';
     note = ''; typedItem = ''; unticked = new Set(); copied = null;
-    pageFacts = [...context(), { key: 'Site version', value: version }]; ref = newReportRef(); contact = ''; sending = false; sent = false; failed = null;
+    pageFacts = [...context(), { key: 'Site version', value: version }]; ref = newReportRef(); contact = ''; sending = false; sent = false; failed = null; unconfirmed = [];
     if (!loaded) {
       loaded = true;
       void fetch('/open-reports.json').then((r) => (r.ok ? r.json() : null)).then((v: OpenReports | null) => { open = v; }, () => { open = null; });
@@ -159,29 +161,36 @@
   }
   async function send() {
     if (!fields || sending) return;
-    const id = ref;
     sending = true;
     failed = null;
-    const outcome = sendOutcome(await deliver(privateReport(fields, { ref, surface: 'website', contact, picture: null })));
-    if (id !== ref) return;
+    const report = privateReport(fields, { ref, surface: 'website', contact, picture: null });
+    const version = JSON.stringify(report);
+    const outcome = sendOutcome(await deliver(report), unconfirmed.some((earlier) => earlier !== version));
     sending = false;
-    if (!row) return;
-    if (outcome !== 'sent') { failed = outcome; return; }
+    if (outcome !== 'sent') {
+      failed = { outcome, code: reportCode(ref) };
+      if (outcome === 'unconfirmed') unconfirmed.push(version);
+      if (outcome === 'earlier') { ref = newReportRef(); unconfirmed = []; }
+      return;
+    }
     sent = true;
     await tick();
     dialog.querySelector<HTMLElement>('header button')?.focus();
   }
   function close() {
-    dialog.close();
+    if (!sending) dialog.close();
   }
   function closed() {
+    // Closing now would lose the note if the send fails. A browser can close
+    // the sheet on a second Escape or a back gesture whatever the page asks.
+    if (sending) { dialog.showModal(); return; }
     row = null;
     if (opener?.isConnected) opener.focus();
     opener = null;
   }
 </script>
 
-<dialog bind:this={dialog} class="cryptobox site-report" aria-labelledby="site-report-title" onclose={closed}>
+<dialog bind:this={dialog} class="cryptobox site-report" aria-labelledby="site-report-title" oncancel={(event) => { if (sending) event.preventDefault(); }} onclose={closed}>
   {#if row && sent}
     <form method="dialog">
       <header>
@@ -199,7 +208,7 @@
     <form method="dialog" onsubmit={(event) => event.preventDefault()}>
       <header>
         <h3 id="site-report-title">{row.name ? t('report.site.title', { name: row.name }) : t('report.site.blankTitle')}</h3>
-        <button type="button" class="btn" onclick={close}>{t('report.close')}</button>
+        <button type="button" class="btn" {@attach busy(() => sending)} onclick={close}>{t('report.close')}</button>
       </header>
       <div class="fields" inert={sending}>
       <div class="ui-segmented type-choice" role="group" aria-label={t('report.type')} {@attach roving()}>
@@ -253,12 +262,12 @@
       </div>
       <p class="fine">{t('report.private')}</p>
       <p class="fine">{t('report.site.public')}</p>
-      {#if failed}<p class="err" role="alert">{t(`report.failed.${failed}`)}</p>{/if}
+      {#if failed}<p class="err" role="alert">{t(`report.failed.${failed.outcome}`, { code: failed.code })}</p>{/if}
       <p class="fine" aria-live="polite">{#if copied === 'done'}{t('report.site.copied')} <a href="https://discord.gg/rTEsjdk8hy" target="_blank" rel="noopener noreferrer">Discord</a>{:else if copied === 'failed'}{t('report.site.copyFailed')}{/if}</p>
       <footer>
-        <button type="button" class="btn" onclick={close}>{t('report.point.cancel')}</button>
+        <button type="button" class="btn" {@attach busy(() => sending)} onclick={close}>{t('report.point.cancel')}</button>
         <button type="button" class="btn" onclick={copy}>{t('report.site.copy')}</button>
-        {#if link}<a class="btn" href={link.url} target="_blank" rel="noopener noreferrer" onclick={() => setTimeout(close)}>{t('report.post')}</a>{/if}
+        {#if link}<a class="btn" href={link.url} target="_blank" rel="noopener noreferrer" {@attach busy(() => sending)} onclick={() => setTimeout(close)}>{t('report.post')}</a>{/if}
         <button type="button" class="btn primary" {@attach busy(() => sending)} onclick={send}>{t(sending ? 'report.sending' : failed ? 'report.sendAgain' : 'report.send')}</button>
       </footer>
     </form>

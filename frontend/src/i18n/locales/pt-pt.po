@@ -15623,8 +15623,8 @@ msgstr "Publicar no GitHub é público: qualquer pessoa pode ler a issue e ver a
 #. Fine print under the send buttons: who can read a report sent with Send, and for how long.
 #, fuzzy
 msgctxt "report.private"
-msgid "Send is private: only TennoWorth’s maintainer can read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
-msgstr "Enviar é privado: só o responsável pelo TennoWorth pode ler. As imagens e o seu nome do Discord são apagados ao fim de 90 dias, e o resto ao fim de um ano; as cópias de segurança do servidor podem guardá-los durante mais tempo."
+msgid "Send is not public: the report goes to TennoWorth’s maintainer. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "Enviar não é público: o relatório vai para o responsável pelo TennoWorth. A Cloudflare transporta-o e tecnicamente poderia lê-lo. As imagens e o seu nome do Discord são apagados ao fim de 90 dias, e o resto ao fim de um ano; as cópias de segurança do servidor podem guardá-los durante mais tempo."
 
 #. Label of the optional field for a name to reply to.
 #, fuzzy
@@ -15683,6 +15683,30 @@ msgctxt "report.failed.refused"
 msgid "TennoWorth couldn’t accept this report. Try a shorter note or no picture, or post it on GitHub."
 msgstr "O TennoWorth não conseguiu aceitar este relatório. Experimente uma nota mais curta ou sem imagem, ou publique-o no GitHub."
 
+#. Error after sending a report the player changed since an earlier try. Send again is the button.
+#, fuzzy
+msgctxt "report.failed.earlier"
+msgid "An earlier version of this report already arrived, with the code {code}, and can no longer be changed. Send again to send this version as a new report."
+msgstr "Uma versão anterior deste relatório já chegou, com o código {code}, e já não pode ser alterada. Envie de novo para mandar esta versão como um novo relatório."
+
+#. Follows the error after a failed send with a picture. No picture is a button in the report.
+#, fuzzy
+msgctxt "report.failed.slow"
+msgid "If your connection is slow, No picture makes the report much smaller."
+msgstr "Se a sua ligação for lenta, o relatório fica bem mais pequeno sem imagem."
+
+#. Status above the Send, Post on GitHub and Save buttons while they are off for a moment.
+#, fuzzy
+msgctxt "report.waiting"
+msgid "Reading the app state. The buttons work once all of it is shown."
+msgstr "A ler o estado da aplicação. Os botões funcionam quando tudo estiver visível."
+
+#. Message after the player closed a report while it was being sent and the send failed.
+#, fuzzy
+msgctxt "report.closedUnsent"
+msgid "Couldn’t confirm that the report you closed arrived."
+msgstr "Não foi possível confirmar que o relatório que fechou chegou."
+
 #. After a failed send, with the saved file’s path.
 #, fuzzy
 msgctxt "report.failed.saved"
@@ -15698,8 +15722,8 @@ msgstr "Enviado"
 #. Text after sending the report.
 #, fuzzy
 msgctxt "report.sentThanks"
-msgid "Thank you. Your report arrived, and only TennoWorth’s maintainer can read it."
-msgstr "Obrigado. O seu relatório chegou, e só o responsável pelo TennoWorth o pode ler."
+msgid "Thank you. Your report reached TennoWorth’s maintainer. It is not public."
+msgstr "Obrigado. O seu relatório chegou ao responsável pelo TennoWorth. Não é público."
 
 #. After a report was sent without its picture.
 #, fuzzy
@@ -16107,8 +16131,8 @@ msgstr "Sem estatísticas de utilização no site. A partilha opcional de utiliz
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.local.sent"
-msgid "A report leaves only when you press Send on it. It goes to TennoWorth’s maintainer alone and holds what the review showed you, which can include items you own."
-msgstr "Um relatório só sai quando carrega em Enviar. Vai apenas para o responsável pelo TennoWorth e contém o que a revisão lhe mostrou, o que pode incluir itens que possui."
+msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own."
+msgstr "Um relatório só sai quando o envia, publica ou copia. Enviar leva-o ao responsável pelo TennoWorth através da Cloudflare, que tecnicamente poderia lê-lo, e nunca o torna público. Contém o que a revisão lhe mostrou, o que pode incluir itens que possui."
 
 #. Question.
 #, fuzzy

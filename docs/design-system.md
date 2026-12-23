@@ -1024,7 +1024,9 @@ posts it as a public GitHub issue.
   app state in place, between the facts and the note, so choosing it never drops
   the marks or what was typed: a checkbox for the snapshot, another for recent
   problems when there are some, and a disclosure with exactly what goes.
-  A send, post or save pressed while it is still being read waits for it. The crop takes in at
+  While ticked app state is still being read (1.5 seconds at most), Send, Post on
+  GitHub… and Save the report are held and a status line above them says why, so
+  nothing leaves that the review has not shown. The crop takes in at
   least 560px and no wider than 2.4:1, so one cell keeps its row around it.
   Last comes an optional Discord name for a reply, with help text saying it goes
   only with Send and is deleted after 90 days. The footer's fine print says who
@@ -1038,6 +1040,11 @@ posts it as a public GitHub issue.
   everything in place: one `.err` alert says whether the report was refused,
   could not be taken now or could not be confirmed, and where the copy was
   saved; the button becomes Send again, and Post on GitHub… stays beside it.
+  With a picture and no answer, the alert also suggests No picture. When an
+  earlier version arrived and can no longer change, it gives that version's code
+  and Send again sends the edit as a new report. A report closed while it is on
+  its way still gets its answer: a failure shows a toast that stays until
+  dismissed and names the saved copy.
 - **Names private by default.** Anything marked `data-report-private` is
   blacked out in the picture (a solid `--fg` fill) and its facts read
   "hidden (player name)", unticked and disabled: every other player's name
@@ -1072,7 +1079,9 @@ posts it as a public GitHub issue.
   from the same-origin `open-reports.json`, a note and the optional Discord
   name, then Cancel, Copy report (for Discord), the Post on GitHub… link, which
   opens the prefilled form marked Website, and the primary Send, which never
-  carries a picture and fails and succeeds as it does in the app. The footer says how to reach it ("Wrong price? Right-click or
+  carries a picture and fails and succeeds as it does in the app, except that the
+  sheet cannot be closed while a report is on its way: a page has no folder to
+  save the note in. The footer says how to reach it ("Wrong price? Right-click or
   long-press its row."). `site-report.spec.ts` covers both themes from
   320px.
 

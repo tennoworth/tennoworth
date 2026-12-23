@@ -1,12 +1,14 @@
 <script lang="ts">
-  import { tick, untrack } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import type { ClipboardCapability, OpenIssue, OpenReports, ReportCapability, SavedReport } from '../../contracts/desktop';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import type { MessageKey } from '../../i18n/en';
   import { busy, roving } from '../../ui/keyboard-actions';
+  import Toast from '../../ui/Toast.svelte';
+  import { createToastQueue } from '../../ui/toast-queue.svelte';
   import { capturedSnapshot, hasRecentProblems, reportText as diagnosticsText, type captureDiagnostics, type DiagnosticsCapture } from '../feedback/feedback';
   import {
-    alreadyReported, boxMark, collectRegions, commentText, cropRect, fileDate, issueLink, issueUrl, markOf, MAX_CONTACT, newReportRef, pointableRoot, privateRects, privateReport, regionsAt,
+    alreadyReported, boxMark, collectRegions, commentText, cropRect, fileDate, issueLink, issueUrl, markOf, MAX_CONTACT, mayBeSlow, newReportRef, pointableRoot, privateRects, privateReport, regionsAt,
     reportCode, reportText, REPORT_TYPES, sendOutcome, type Fact, type FactGroup, type IssueFields, type Mark, type Rect, type Region, type ReportType, type SendOutcome,
   } from './report';
 
@@ -52,7 +54,12 @@
   let ref = $state('');
   let contact = $state('');
   let sending = $state(false);
-  let sendFailed = $state<{ outcome: Exclude<SendOutcome, 'sent'>; path: string | null } | null>(null);
+  let sendFailed = $state<{ outcome: Exclude<SendOutcome, 'sent'>; code: string; copy: string; slow: boolean } | null>(null);
+  // What went before under this reference and may have been kept.
+  let unconfirmed: string[] = [];
+  const toasts = createToastQueue(8000);
+  let sentOnce = $state(false);
+  onDestroy(toasts.dispose);
   // The copy a failed send left on disk, so pressing Send again writes one
   // only for a report that has changed.
   let kept: { content: string; path: string } | null = null;
@@ -61,7 +68,6 @@
   let captured = $state.raw<DiagnosticsCapture | null>(null);
   let reading = $state(false);
   let captures = 0;
-  let stateRead: Promise<unknown> = Promise.resolve();
   let includeState = $state(true);
   let includeHistory = $state(true);
   let stateLeftOut = $state(false);
@@ -87,7 +93,7 @@
     opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     stage = 'capturing';
     reset(options.type ?? null);
-    stateRead = readState();
+    void readState();
     await frames();
     void svc.openReports().then((value) => { open = value; }, () => { open = null; });
     await takePicture();
@@ -109,7 +115,7 @@
     type = initialType; crop = 'marks'; blackout = true; extra = []; brushing = false; note = '';
     unticked = new Set(); open = null; done = null; copyStatus = null; saveError = null; noBrowserUrl = null;
     trimmed = false; stateLeftOut = false; includeState = true; includeHistory = true; lastPng = null; pictureFailed = false; folderFailed = false;
-    ref = newReportRef(); contact = ''; working = false; sending = false; sendFailed = null; kept = null;
+    ref = newReportRef(); contact = ''; working = false; sending = false; sendFailed = null; kept = null; unconfirmed = [];
   }
 
   // Read as the report starts, before the player's next steps change it.
@@ -248,6 +254,8 @@
   let reportItem = $derived(marks.find((m) => m.item)?.item);
   let matches = $derived(type === 'wrong' ? alreadyReported(open, marks.map((m) => m.item)) : []);
 
+  // A report holds only what the review has shown.
+  let waiting = $derived(type === 'broke' && includeState && reading);
   let snapshot = $derived(captured && type === 'broke' ? capturedSnapshot(captured, includeHistory) : null);
 
   // The version and system are facts like any other: unticked, they stay here.
@@ -339,10 +347,13 @@
     return btoa(binary);
   }
 
-  async function save(png: string | null, link: string, f = fields()): Promise<SavedReport | null> {
+  function writeCopy(png: string | null, link: string, f: IssueFields): Promise<SavedReport> {
     const subject = f.type === 'wrong' && f.item ? f.item.name : f.subject || 'report';
+    return svc.saveReport({ date: fileDate(new Date()), subject, text: reportText(f, link), pngBase64: png });
+  }
+  async function save(png: string | null, link: string, f: IssueFields): Promise<SavedReport | null> {
     try {
-      return await svc.saveReport({ date: fileDate(new Date()), subject, text: reportText(f, link), pngBase64: png });
+      return await writeCopy(png, link, f);
     } catch (error) {
       saveError = String(error);
       return null;
@@ -377,30 +388,24 @@
     }
   }
 
-  /** False when the player closed the report while its app state was still being read. */
-  async function stateReady(): Promise<boolean> {
-    const id = captures;
-    if (type === 'broke' && includeState) await stateRead;
-    return stage === 'review' && id === captures;
-  }
-
   async function post(issue?: OpenIssue) {
-    if (working || !type) return;
+    if (working || waiting || !type) return;
     const id = captures;
     working = true;
     saveError = null;
     sendFailed = null;
     copyStatus = null;
     try {
-      if (!(await stateReady())) return;
+      const posted = fields();
       const png = await pngBase64();
+      if (id !== captures || stage !== 'review') return;
       lastPng = png;
-      const link = issueLink(fields());
+      const link = issueLink(posted);
       // A comment is pasted whole, so nothing is cut from it.
       trimmed = !issue && link.trimmed;
       stateLeftOut = !issue && link.stateLeftOut;
       const url = issue ? issueUrl(issue.number) : link.url;
-      const saved = await save(png, url);
+      const saved = await save(png, url, posted);
       await (issue ? copyNote() : copyPicture(png));
       if (copyStatus === 'copied') copyStatus = null;
       await openLink(url);
@@ -414,35 +419,52 @@
   }
 
   async function send() {
-    if (working || !type) return;
+    if (working || waiting || !type) return;
     const id = captures;
-    working = sending = true;
+    working = sending = sentOnce = true;
     saveError = null;
     sendFailed = null;
+    const code = reportCode(ref);
     try {
-      if (!(await stateReady())) return;
       const sent = fields();
       const report = privateReport(sent, { ref, surface: 'desktop', contact, picture: null });
       const png = await pngBase64();
+      const version = JSON.stringify([report, png]);
+      const changed = unconfirmed.some((earlier) => earlier !== version);
       const answer = await svc.sendReport({ ...report, picture: png }).catch(() => null);
-      const outcome = sendOutcome(answer?.status ?? null);
+      const status = answer?.status ?? null;
+      const outcome = sendOutcome(status, changed);
       const pictureLeftOut = outcome === 'sent' && !!answer?.pictureLeftOut;
-      // Closed while it was on its way: what was not sent still reaches the folder.
       const here = () => id === captures && stage === 'review';
+      let copy = '', error = '';
       if (outcome !== 'sent' || pictureLeftOut) {
         const content = `${reportText(sent)}\n${png ?? ''}`;
-        if (kept?.content !== content) {
-          const saved = await save(png, issueLink(sent).url, sent);
-          if (id === captures) kept = saved && { content, path: saved.picture ?? saved.text };
+        copy = id === captures && kept?.content === content ? kept.path : '';
+        if (!copy) {
+          try {
+            const saved = await writeCopy(png, issueLink(sent).url, sent);
+            copy = saved.picture ?? saved.text;
+            if (id === captures) kept = { content, path: copy };
+          } catch (failure) {
+            error = String(failure);
+          }
         }
       }
-      if (!here()) return;
+      if (!here()) {
+        const where = copy ? t(pictureLeftOut ? 'report.sentCopy' : 'report.failed.saved', { path: copy }) : t('report.saveFailed', { error });
+        if (pictureLeftOut) toasts.push(`${t('report.sentNoPicture')} ${where}`, copy ? 'info' : 'error');
+        else if (outcome !== 'sent') toasts.push(`${t('report.closedUnsent')} ${where}`, 'error');
+        return;
+      }
+      if (error) saveError = error;
       if (outcome !== 'sent') {
-        sendFailed = { outcome, path: kept?.path ?? null };
+        if (outcome === 'unconfirmed') unconfirmed.push(version);
+        if (outcome === 'earlier') { ref = newReportRef(); unconfirmed = []; }
+        sendFailed = { outcome, code, copy, slow: !!png && outcome === 'unconfirmed' && mayBeSlow(status) };
         return;
       }
       lastPng = pictureLeftOut ? null : png;
-      done = { kind: 'sent', pictureLeftOut, copy: pictureLeftOut ? kept?.path : undefined };
+      done = { kind: 'sent', pictureLeftOut, copy };
       stage = 'done';
       await tick();
       reviewDialog.querySelector<HTMLElement>('.done-actions button')?.focus();
@@ -452,14 +474,15 @@
   }
 
   async function saveOnly() {
-    if (working || !type) return;
+    if (working || waiting || !type) return;
     const id = captures;
     working = true;
     saveError = null;
     try {
-      if (!(await stateReady())) return;
+      const kept = fields();
       const png = await pngBase64();
-      const saved = await save(png, issueLink(fields()).url);
+      if (id !== captures || stage !== 'review') return;
+      const saved = await save(png, issueLink(kept).url, kept);
       if (!saved) return;
       done = { kind: 'saved', saved };
       stage = 'done';
@@ -532,6 +555,9 @@
     }
   }
 </script>
+
+<!-- In the page from the first Send, so its first message is read out. -->
+{#if sentOnce}<Toast toasts={toasts.toasts} ondismiss={toasts.dismiss} />{/if}
 
 {#if menu}
   <div class="report-menu" role="menu" aria-label={t('report.menu.label')} bind:this={menuEl} style="left:{menu.x}px;top:{menu.y}px" tabindex="-1" onkeydown={menuKey} {@attach roving(':scope > button')}>
@@ -614,7 +640,7 @@
             <span class="caption">{t('report.already')}</span>
             <ul class="matches">
               {#each matches as issue (issue.number)}
-                <li><span><span class="num">#{issue.number}</span> {openedLine(issue)}</span><button type="button" class="btn" {@attach busy(() => working)} onclick={() => post(issue)}>{t('report.addTo')}</button></li>
+                <li><span><span class="num">#{issue.number}</span> {openedLine(issue)}</span><button type="button" class="btn" {@attach busy(() => working || waiting)} onclick={() => post(issue)}>{t('report.addTo')}</button></li>
               {/each}
             </ul>
           </div>
@@ -647,7 +673,6 @@
                 <summary>{t('feedback.review')}</summary>
                 <pre>{JSON.stringify(snapshot, null, 2)}</pre>
               </details>
-              {#if reading}<p class="fine" role="status">{t('feedback.reading')}</p>{/if}
             {/if}
           </div>
         {/if}
@@ -666,12 +691,13 @@
       <footer>
         <p class="fine">{t('report.private')}</p>
         <p class="fine">{type ? t('report.public') : t('report.pickType')}</p>
-        {#if sendFailed}<p class="err" role="alert">{t(`report.failed.${sendFailed.outcome}`)}{#if sendFailed.path}{' '}{t('report.failed.saved', { path: sendFailed.path })}{/if}</p>{/if}
+        <p class="fine waiting" role="status">{waiting ? t('report.waiting') : ''}</p>
+        {#if sendFailed}<p class="err" role="alert">{[t(`report.failed.${sendFailed.outcome}`, { code: sendFailed.code }), sendFailed.slow && t('report.failed.slow'), sendFailed.copy && t('report.failed.saved', { path: sendFailed.copy })].filter(Boolean).join(' ')}</p>{/if}
         {#if saveError}<p class="err" role="alert">{t('report.saveFailed', { error: saveError })}</p>{/if}
         <div class="actions">
-          <button type="button" class="btn lg" disabled={!type} {@attach busy(() => working)} onclick={saveOnly}>{t('report.save')}</button>
-          <button type="button" class="btn lg" disabled={!type} {@attach busy(() => working)} onclick={() => post()}>{t('report.post')}</button>
-          <button type="button" class="btn primary lg" disabled={!type} {@attach busy(() => working)} onclick={send}>{t(sending ? 'report.sending' : sendFailed ? 'report.sendAgain' : 'report.send')}</button>
+          <button type="button" class="btn lg" disabled={!type} {@attach busy(() => working || waiting)} onclick={saveOnly}>{t('report.save')}</button>
+          <button type="button" class="btn lg" disabled={!type} {@attach busy(() => working || waiting)} onclick={() => post()}>{t('report.post')}</button>
+          <button type="button" class="btn primary lg" disabled={!type} {@attach busy(() => working || waiting)} onclick={send}>{t(sending ? 'report.sending' : sendFailed ? 'report.sendAgain' : 'report.send')}</button>
         </div>
       </footer>
     </form>
@@ -850,6 +876,7 @@
   .muted { color: var(--muted); }
   .steps { margin: 0; padding-left: var(--s4); display: flex; flex-direction: column; gap: var(--s2); }
   .paths { margin: 0; font-family: var(--font-mono); font-size: var(--text-caption); overflow-wrap: anywhere; }
+  .waiting:empty { display: none; }
   .code { font: 600 var(--text-section)/var(--leading-body) var(--font-mono); user-select: all; }
   .status { margin: 0; min-height: 1.4em; }
   .body p { margin: 0; }

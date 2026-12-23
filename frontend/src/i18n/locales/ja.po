@@ -15623,8 +15623,8 @@ msgstr "GitHub への投稿は公開されます：誰でも Issue を読めて�
 #. Fine print under the send buttons: who can read a report sent with Send, and for how long.
 #, fuzzy
 msgctxt "report.private"
-msgid "Send is private: only TennoWorth’s maintainer can read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
-msgstr "「送信」は非公開です。読めるのは TennoWorth の管理者だけです。画像と Discord 名は 90 日後、残りは 1 年後に削除されます。サーバーのバックアップにはより長く残ることがあります。"
+msgid "Send is not public: the report goes to TennoWorth’s maintainer. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "「送信」は公開されません。報告は TennoWorth の管理者に届きます。Cloudflare が中継するため、技術的には内容を読める立場にあります。画像と Discord 名は 90 日後、残りは 1 年後に削除されます。サーバーのバックアップにはより長く残ることがあります。"
 
 #. Label of the optional field for a name to reply to.
 #, fuzzy
@@ -15683,6 +15683,30 @@ msgctxt "report.failed.refused"
 msgid "TennoWorth couldn’t accept this report. Try a shorter note or no picture, or post it on GitHub."
 msgstr "TennoWorth はこの報告を受け付けられませんでした。メモを短くするか画像なしで試すか、GitHub に投稿してください。"
 
+#. Error after sending a report the player changed since an earlier try. Send again is the button.
+#, fuzzy
+msgctxt "report.failed.earlier"
+msgid "An earlier version of this report already arrived, with the code {code}, and can no longer be changed. Send again to send this version as a new report."
+msgstr "この報告の以前の版がすでに届いており（コード {code}）、もう変更できません。もう一度送信すると、この版を新しい報告として送ります。"
+
+#. Follows the error after a failed send with a picture. No picture is a button in the report.
+#, fuzzy
+msgctxt "report.failed.slow"
+msgid "If your connection is slow, No picture makes the report much smaller."
+msgstr "接続が遅い場合、画像なしにすると報告がずっと小さくなります。"
+
+#. Status above the Send, Post on GitHub and Save buttons while they are off for a moment.
+#, fuzzy
+msgctxt "report.waiting"
+msgid "Reading the app state. The buttons work once all of it is shown."
+msgstr "アプリの状態を読み取っています。すべて表示されるとボタンが使えます。"
+
+#. Message after the player closed a report while it was being sent and the send failed.
+#, fuzzy
+msgctxt "report.closedUnsent"
+msgid "Couldn’t confirm that the report you closed arrived."
+msgstr "閉じた報告が届いたか確認できませんでした。"
+
 #. After a failed send, with the saved file’s path.
 #, fuzzy
 msgctxt "report.failed.saved"
@@ -15698,8 +15722,8 @@ msgstr "送信しました"
 #. Text after sending the report.
 #, fuzzy
 msgctxt "report.sentThanks"
-msgid "Thank you. Your report arrived, and only TennoWorth’s maintainer can read it."
-msgstr "ありがとうございます。報告が届きました。読めるのは TennoWorth の管理者だけです。"
+msgid "Thank you. Your report reached TennoWorth’s maintainer. It is not public."
+msgstr "ありがとうございます。報告が TennoWorth の管理者に届きました。公開はされません。"
 
 #. After a report was sent without its picture.
 #, fuzzy
@@ -16107,8 +16131,8 @@ msgstr "ウェブサイトのアクセス解析はありません。任意のデ
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.local.sent"
-msgid "A report leaves only when you press Send on it. It goes to TennoWorth’s maintainer alone and holds what the review showed you, which can include items you own."
-msgstr "報告は「送信」を押したときだけ送られます。届くのは TennoWorth の管理者だけで、内容は確認画面に表示されたものです。所持アイテムが含まれることもあります。"
+msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own."
+msgstr "報告は、あなたが送信、投稿、コピーしたときだけ外に出ます。「送信」では Cloudflare を経由して TennoWorth の管理者に届き、公開されることはありません。Cloudflare は技術的には内容を読める立場にあります。内容は確認画面に表示されたもので、所持アイテムが含まれることもあります。"
 
 #. Question.
 #, fuzzy

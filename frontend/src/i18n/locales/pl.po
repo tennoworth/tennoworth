@@ -15623,8 +15623,8 @@ msgstr "Publikacja na GitHubie jest publiczna: każdy może przeczytać zgłosze
 #. Fine print under the send buttons: who can read a report sent with Send, and for how long.
 #, fuzzy
 msgctxt "report.private"
-msgid "Send is private: only TennoWorth’s maintainer can read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
-msgstr "Wyślij jest prywatne: zgłoszenie może przeczytać tylko opiekun TennoWorth. Obrazy i twoja nazwa z Discorda są usuwane po 90 dniach, reszta po roku; kopie zapasowe serwera mogą przechowywać je dłużej."
+msgid "Send is not public: the report goes to TennoWorth’s maintainer. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "Wysłanie nie jest publiczne: zgłoszenie trafia do opiekuna TennoWorth. Przesyła je Cloudflare i technicznie mógłby je odczytać. Obrazy i twoja nazwa z Discorda są usuwane po 90 dniach, reszta po roku; kopie zapasowe serwera mogą przechowywać je dłużej."
 
 #. Label of the optional field for a name to reply to.
 #, fuzzy
@@ -15683,6 +15683,30 @@ msgctxt "report.failed.refused"
 msgid "TennoWorth couldn’t accept this report. Try a shorter note or no picture, or post it on GitHub."
 msgstr "TennoWorth nie mógł przyjąć tego zgłoszenia. Spróbuj z krótszą notatką lub bez obrazu albo opublikuj je na GitHubie."
 
+#. Error after sending a report the player changed since an earlier try. Send again is the button.
+#, fuzzy
+msgctxt "report.failed.earlier"
+msgid "An earlier version of this report already arrived, with the code {code}, and can no longer be changed. Send again to send this version as a new report."
+msgstr "Wcześniejsza wersja tego zgłoszenia już dotarła, z kodem {code}, i nie można jej zmienić. Wyślij ponownie, aby przesłać tę wersję jako nowe zgłoszenie."
+
+#. Follows the error after a failed send with a picture. No picture is a button in the report.
+#, fuzzy
+msgctxt "report.failed.slow"
+msgid "If your connection is slow, No picture makes the report much smaller."
+msgstr "Przy wolnym połączeniu zgłoszenie bez obrazu jest dużo mniejsze."
+
+#. Status above the Send, Post on GitHub and Save buttons while they are off for a moment.
+#, fuzzy
+msgctxt "report.waiting"
+msgid "Reading the app state. The buttons work once all of it is shown."
+msgstr "Odczytywanie stanu aplikacji. Przyciski zadziałają, gdy wszystko będzie widoczne."
+
+#. Message after the player closed a report while it was being sent and the send failed.
+#, fuzzy
+msgctxt "report.closedUnsent"
+msgid "Couldn’t confirm that the report you closed arrived."
+msgstr "Nie udało się potwierdzić, że zamknięte zgłoszenie dotarło."
+
 #. After a failed send, with the saved file’s path.
 #, fuzzy
 msgctxt "report.failed.saved"
@@ -15698,8 +15722,8 @@ msgstr "Wysłano"
 #. Text after sending the report.
 #, fuzzy
 msgctxt "report.sentThanks"
-msgid "Thank you. Your report arrived, and only TennoWorth’s maintainer can read it."
-msgstr "Dziękujemy. Zgłoszenie dotarło i może je przeczytać tylko opiekun TennoWorth."
+msgid "Thank you. Your report reached TennoWorth’s maintainer. It is not public."
+msgstr "Dziękujemy. Zgłoszenie dotarło do opiekuna TennoWorth. Nie jest publiczne."
 
 #. After a report was sent without its picture.
 #, fuzzy
@@ -16107,8 +16131,8 @@ msgstr "Bez analityki na stronie. Opcjonalne udostępnianie użycia aplikacji je
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.local.sent"
-msgid "A report leaves only when you press Send on it. It goes to TennoWorth’s maintainer alone and holds what the review showed you, which can include items you own."
-msgstr "Zgłoszenie wychodzi tylko wtedy, gdy naciśniesz Wyślij. Trafia wyłącznie do opiekuna TennoWorth i zawiera to, co pokazał podgląd, w tym być może przedmioty, które masz."
+msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own."
+msgstr "Zgłoszenie wychodzi tylko wtedy, gdy je wyślesz, opublikujesz lub skopiujesz. Wyślij przekazuje je opiekunowi TennoWorth przez Cloudflare, który technicznie mógłby je odczytać, i nigdy go nie upublicznia. Zawiera to, co pokazał podgląd, w tym być może przedmioty, które masz."
 
 #. Question.
 #, fuzzy
