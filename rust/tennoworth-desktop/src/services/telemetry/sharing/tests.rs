@@ -397,7 +397,7 @@ impl Runs {
     fn since(&self) -> String {
         let since = self.it.install.setting(SINCE).unwrap();
         let since = Timestamp::from_second(since.parse().unwrap()).unwrap();
-        since.to_string()[11..16].into()
+        since.strftime("%H:%M").to_string()
     }
     fn sends_sales(&self) -> bool {
         let install = &self.it.install;

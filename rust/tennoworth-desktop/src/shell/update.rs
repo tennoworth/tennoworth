@@ -424,7 +424,7 @@ pub async fn install_pending(app: &AppHandle) -> Result<(), CmdError> {
         .map_err(|e| {
             // The installer can fail to launch after `on_before_exit` ran.
             diagnostics::resume_session();
-            crate::services::telemetry::sharing::resume(&app);
+            crate::services::telemetry::sharing::resume(app);
             if classify_check_error(&e) != UpdateCheckOutcome::Offline {
                 app.state::<UpdateState>()
                     .install_fault
