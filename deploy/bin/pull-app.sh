@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Update the box's repo checkout at /srv/wfm/app. It also re-installs the
-# deployed copies of the web, policy, usage and reports pieces. The scrape
+# deployed copies of the web, policy and collector pieces. The scrape
 # pipeline is not one of them: deploy/install-pipeline.sh is the only installer
 # of run-scrape.sh, the binary and the units. The checkout holds no live data
 # (the pipeline writes under /srv/wfm/data), so a fast-forward is safe while a
@@ -21,7 +21,7 @@ reconcile_deployed() {
   # script lands on the next run.
   # This script reinstalls itself, so stage and rename, never install in place:
   # bash reads the running script incrementally.
-  for f in alert.sh pull-app.sh pull-web.sh pull-policy.sh pull-collector.sh monitor-collector.sh log-players.sh; do
+  for f in alert.sh pull-app.sh pull-web.sh pull-policy.sh pull-collector.sh monitor-collector.sh notify-feedback.sh log-players.sh; do
     src="deploy/bin/$f"
     [ -f "$src" ] || continue
     if ! cmp -s "$src" "$DEPLOY_ROOT/$f" 2>/dev/null; then

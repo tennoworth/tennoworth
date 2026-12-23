@@ -34,7 +34,7 @@ build and check commands are in ../CONTRIBUTING.md. Crate-specific rules:
 - `comment-only` is a std-only CI classifier invoked by `classify-changes`;
   keep it dependency-free and fail-closed.
 - `tennoworth-publisher` has no Tauri dependency and no player account
-  operations; the collectors (`tennoworth-collectors`' two binaries) stay
+  operations; the collectors (`tennoworth-collectors`' three binaries) stay
   separate processes with their own databases.
 
 ## Cross-crate invariants

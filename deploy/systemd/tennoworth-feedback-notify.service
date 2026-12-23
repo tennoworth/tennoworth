@@ -1,0 +1,27 @@
+[Unit]
+Description=Tell the maintainer that feedback arrived
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/srv/wfm/bin/tennoworth-feedback
+ConditionPathExists=/var/lib/tennoworth-feedback/feedback.db
+OnFailure=tennoworth-alert@%n.service
+
+[Service]
+Type=oneshot
+User=tennoworth-feedback
+Group=tennoworth-feedback
+# Root-owned and read by systemd, so the service account never needs the file.
+# Missing or empty means no messages.
+EnvironmentFile=-/etc/tennoworth/feedback-notify.env
+ExecStart=/srv/wfm/notify-feedback.sh
+TimeoutStartSec=60
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=-/var/lib/tennoworth-feedback
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
