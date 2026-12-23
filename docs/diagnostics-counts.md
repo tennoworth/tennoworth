@@ -34,7 +34,7 @@ There is no field for text, a code location, an HTTP status, the time a problem
 happened, the problem history, an install id or a contact, and **anything not in
 the table refuses the whole report**.
 [`tests/fixtures/diagnostics-report.json`](../tests/fixtures/diagnostics-report.json)
-holds every code with accepted and refused examples.
+holds every code, accepted and refused examples, and which answers are final.
 
 The service cannot know which versions were released, so it checks only the
 shape of a version.
