@@ -1,8 +1,8 @@
-//! A short history of what went wrong, kept on this computer only.
+//! A short history of what went wrong, kept on this computer.
 //!
 //! Nothing here sends anything, and nothing here can hold text: `record` takes a
-//! closed `Problem` (see `codes.rs`). It is separate from `telemetry/`, which
-//! holds what a user opted in to sending.
+//! closed `Problem` (see `codes.rs`). For players who chose the Diagnostics
+//! level, `telemetry/problems.rs` reads it through `history` and sends the codes.
 //!
 //! One thread owns the file. Records, Clear and turning the history off reach it
 //! through one queue and are handled in order. It also keeps its own on/off
@@ -13,7 +13,8 @@ mod crash;
 mod store;
 
 pub use codes::{
-    ComponentState, ComponentStates, FrontendFailure, Problem, ProblemCode, ProblemHistory,
+    AppVersion, ComponentState, ComponentStates, FrontendFailure, Problem, ProblemCode,
+    ProblemHistory,
 };
 
 use codes::Hour;

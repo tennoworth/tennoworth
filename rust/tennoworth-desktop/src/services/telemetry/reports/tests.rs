@@ -220,13 +220,23 @@ fn the_service_accepts_what_the_app_builds_and_it_names_no_partner() {
 }
 
 fn reports(available: bool) -> PriceReports {
-    let (consent, _) = watch::channel(false);
-    PriceReports {
-        consent,
-        available,
-        mutation: std::sync::Mutex::new(()),
-        delivery: tokio::sync::Mutex::new(()),
-    }
+    PriceReports::new(available, false)
+}
+
+/// Turn price sharing on or off as a player does, by choosing a level.
+fn update_preferences(db: &Db, state: &PriceReports, on: bool) -> Result<(), String> {
+    use crate::services::telemetry::sharing::{choose, Kinds, Sharing, SharingLevel};
+    let kinds = Kinds {
+        usage: &usage::Usage::new(true, false),
+        prices: state,
+        problems: &crate::services::telemetry::problems::Problems::new(true, false),
+    };
+    let level = if on {
+        SharingLevel::Prices
+    } else {
+        SharingLevel::Nothing
+    };
+    choose(db, &Sharing::default(), &kinds, level, Timestamp::now())
 }
 
 fn record(db: &Db, id_hint: u64, at: i64, name: &str, plat: i64) -> i64 {
@@ -256,7 +266,7 @@ fn opting_in_covers_trades_from_now_on_only() {
     update_preferences(&db, &state, true).unwrap();
     assert!(opted_in(&db));
     assert_eq!(mark(&db).unwrap(), before);
-    assert!(load_key(&db, false).unwrap().is_some());
+    assert!(load_key(&db).unwrap().is_some());
     let after = record(&db, 2, Timestamp::now().as_second(), "Primed Flow", 41);
     let pending = db
         .trades_after(mark(&db).unwrap(), TRADES_PER_PASS)
@@ -314,7 +324,7 @@ fn a_damaged_key_fails_closed() {
     let db = Db::open_in_memory().unwrap();
     for broken in ["", "zz", &"g".repeat(64)] {
         db.set_setting(KEY, broken).unwrap();
-        assert!(load_key(&db, true).is_err(), "{broken:?}");
+        assert!(load_key(&db).is_err(), "{broken:?}");
     }
 }
 
@@ -843,7 +853,7 @@ async fn an_install_that_opted_in_before_rivens_sends_none_until_it_includes_the
     update_preferences(&db, &state, true).unwrap();
     // Consent given under the first terms, which left riven trades out.
     db.set_setting(RIVEN_CONSENT, "").unwrap();
-    assert!(!status(&db, &state).rivens);
+    assert!(!rivens_opted_in(&db));
     let market = riven_market();
     remember_scan(&db, &market, &inventory_with_a_dex_riven());
     assert!(
@@ -892,7 +902,7 @@ async fn an_install_that_opted_in_before_rivens_sends_none_until_it_includes_the
 
     include_rivens(&db, &state).unwrap();
     state.consent.send_replace(true);
-    assert!(status(&db, &state).rivens);
+    assert!(rivens_opted_in(&db));
     remember_scan(&db, &market, &inventory_with_a_dex_riven());
     record(
         &db,

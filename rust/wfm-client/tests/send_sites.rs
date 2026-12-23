@@ -139,6 +139,8 @@ fn raw_http_send_sites_are_classified() {
         ("tennoworth-desktop/src/services/market/cache.rs", 2),
         // First-party, consent-gated counter: must not inherit WFM identity headers.
         ("tennoworth-desktop/src/services/telemetry/usage.rs", 1),
+        // First-party, consent-gated problem codes: same client as the counter.
+        ("tennoworth-desktop/src/services/telemetry/problems.rs", 1),
         // First-party, consent-gated price reports: same client as the counter.
         (
             "tennoworth-desktop/src/services/telemetry/reports/mod.rs",

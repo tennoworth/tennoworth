@@ -266,13 +266,11 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             crate::shell::update_notes::acknowledge_update_notes,
             crate::shell::update_notes::update_notes_can_present,
             health,
-            crate::services::telemetry::usage::get_usage_preferences,
-            crate::services::telemetry::usage::set_usage_preferences,
-            crate::services::telemetry::reports::get_price_report_preferences,
-            crate::services::telemetry::reports::set_price_report_preferences,
+            crate::services::telemetry::sharing::get_sharing,
+            crate::services::telemetry::sharing::set_sharing_level,
             crate::services::telemetry::reports::erase_price_reports,
             crate::services::telemetry::reports::get_roll_votes,
-            crate::services::telemetry::reports::include_riven_sales,
+            crate::services::telemetry::sharing::include_riven_sales,
             crate::services::telemetry::reports::send_roll_vote,
             crate::services::telemetry::reports::community::community_riven_prices,
             crate::commands::auth::wfm_access_status,
@@ -402,8 +400,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             app.manage(crate::services::inventory::auto_scan::AutoScanState::from_db(&store));
             app.manage(crate::services::wfm::presence::PresenceState::from_db(&store));
             app.manage(store);
-            crate::services::telemetry::usage::start(app.handle().clone());
-            crate::services::telemetry::reports::start(app.handle().clone());
+            crate::services::telemetry::sharing::start(app.handle().clone());
             crate::shell::update_notes::initialize(app.handle(), profile_existed);
             publish_access_changes(app.handle().clone());
 

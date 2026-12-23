@@ -12,9 +12,9 @@
     reason = "tauri::command injects unreachable code into async wrappers"
 )]
 
+use super::{hex, key_from_hex, usage};
 use crate::persistence::{Db, TradeRow};
 use crate::services::market::sellables::MarketData;
-use crate::services::telemetry::usage;
 use hmac::{Hmac, KeyInit, Mac};
 use jiff::civil::Date;
 use jiff::Timestamp;
@@ -62,21 +62,34 @@ const TRADES_PER_PASS: i64 = 500;
 const PASS_INTERVAL: Duration = Duration::from_secs(60);
 const MAX_BACKOFF: Duration = Duration::from_secs(30 * 60);
 
-#[derive(Serialize, Debug, PartialEq)]
-pub struct PriceReportStatus {
-    pub enabled: bool,
-    pub available: bool,
-    /// Sales accepted by the service during the current ISO week.
-    pub sent_this_week: u32,
-    /// Riven sales are covered too.
-    pub rivens: bool,
-}
-
 pub struct PriceReports {
     consent: watch::Sender<bool>,
-    mutation: std::sync::Mutex<()>,
     delivery: tokio::sync::Mutex<()>,
     available: bool,
+}
+
+impl PriceReports {
+    pub(super) fn new(available: bool, on: bool) -> Self {
+        Self {
+            consent: watch::channel(on).0,
+            delivery: tokio::sync::Mutex::new(()),
+            available,
+        }
+    }
+
+    pub(super) fn available(&self) -> bool {
+        self.available
+    }
+
+    pub(super) fn is_on(&self) -> bool {
+        *self.consent.borrow()
+    }
+
+    /// Takes effect at once: a request in flight is cancelled.
+    pub(super) fn switch(&self, on: bool) {
+        self.consent
+            .send_if_modified(|now| std::mem::replace(now, on) != on);
+    }
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -89,10 +102,6 @@ struct SentCount {
 pub(crate) fn iso_week(day: Date) -> String {
     let w = day.iso_week_date();
     format!("{}-W{:02}", w.year(), w.week())
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// The install's identity for one purpose. Each label yields an unrelated value,
@@ -293,33 +302,17 @@ fn opted_in(db: &Db) -> bool {
     db.get_setting(CONSENT).ok().flatten().as_deref() == Some("true")
 }
 
-fn rivens_opted_in(db: &Db) -> bool {
+pub(super) fn rivens_opted_in(db: &Db) -> bool {
     opted_in(db) && db.get_setting(RIVEN_CONSENT).ok().flatten().as_deref() == Some("true")
 }
 
-/// The install key, created on first opt-in. A key that cannot be read back
-/// whole fails closed rather than minting a new identity mid-week.
-fn load_key(db: &Db, create: bool) -> Result<Option<[u8; 32]>, ()> {
-    if let Some(raw) = db.get_setting(KEY).map_err(|_| ())? {
-        let mut key = [0u8; 32];
-        if raw.len() != 64 {
-            return Err(());
-        }
-        for (i, byte) in key.iter_mut().enumerate() {
-            *byte = raw
-                .get(i * 2..i * 2 + 2)
-                .and_then(|h| u8::from_str_radix(h, 16).ok())
-                .ok_or(())?;
-        }
-        return Ok(Some(key));
+/// The install key, made on first opt-in. A key that cannot be read back whole
+/// fails closed rather than minting a new identity mid-week.
+fn load_key(db: &Db) -> Result<Option<[u8; 32]>, ()> {
+    match db.get_setting(KEY).map_err(|_| ())? {
+        Some(raw) => key_from_hex(&raw).map(Some).ok_or(()),
+        None => Ok(None),
     }
-    if !create {
-        return Ok(None);
-    }
-    let mut key = [0u8; 32];
-    SysRng.try_fill_bytes(&mut key).map_err(|_| ())?;
-    db.set_setting(KEY, &hex(&key)).map_err(|_| ())?;
-    Ok(Some(key))
 }
 
 /// When sharing began covering sales ([`SINCE`]). Missing means unknown, and
@@ -333,10 +326,40 @@ fn since(db: &Db) -> Result<i64, ()> {
 
 /// Start the consent boundary at `now`: what was recorded before it, and any
 /// sale made before it, stays out.
-fn begin_at(db: &Db, now: i64) -> Result<(), ()> {
+fn boundary_rows(db: &Db, now: i64) -> Result<Vec<super::Row>, ()> {
     let newest = db.last_trade_id().map_err(|_| ())?;
-    db.set_setting(SINCE, &now.to_string()).map_err(|_| ())?;
-    db.set_setting(MARK, &newest.to_string()).map_err(|_| ())
+    Ok(vec![(SINCE, now.to_string()), (MARK, newest.to_string())])
+}
+
+/// What to store when this kind of sharing changes. Consent covers trades from
+/// now on, never the ledger already recorded nor a sale made before it and read
+/// from the log later. Sharing that is already on keeps its place in the ledger,
+/// so sales still waiting to be sent are not lost.
+pub(super) fn consent_rows(
+    db: &Db,
+    reports: &PriceReports,
+    on: bool,
+    now: Timestamp,
+) -> Result<Vec<super::Row>, ()> {
+    if !on {
+        return Ok(vec![
+            (HELD, String::new()),
+            (RIVEN_CONSENT, "false".into()),
+            (CONSENT, "false".into()),
+        ]);
+    }
+    let mut rows = Vec::new();
+    if !(reports.is_on() && opted_in(db)) {
+        if load_key(db)?.is_none() {
+            let mut key = [0u8; 32];
+            SysRng.try_fill_bytes(&mut key).map_err(|_| ())?;
+            rows.push((KEY, hex(&key)));
+        }
+        rows.extend(boundary_rows(db, now.as_second())?);
+    }
+    rows.push((RIVEN_CONSENT, "true".into()));
+    rows.push((CONSENT, "true".into()));
+    Ok(rows)
 }
 
 fn mark(db: &Db) -> Result<i64, ()> {
@@ -365,78 +388,12 @@ fn add_sent(db: &Db, week: &str, count: usize) {
     }
 }
 
-fn status(db: &Db, reports: &PriceReports) -> PriceReportStatus {
-    PriceReportStatus {
-        enabled: *reports.consent.borrow(),
-        available: reports.available,
-        sent_this_week: sent_this_week(db, &iso_week(utc_date(Timestamp::now()))),
-        rivens: *reports.consent.borrow() && rivens_opted_in(db),
-    }
+pub(super) fn sent_now(db: &Db) -> u32 {
+    sent_this_week(db, &iso_week(utc_date(Timestamp::now())))
 }
 
-#[tauri::command]
-pub fn get_price_report_preferences(
-    db: State<'_, Db>,
-    reports: State<'_, PriceReports>,
-) -> PriceReportStatus {
-    status(&db, &reports)
-}
-
-#[tauri::command]
-pub fn set_price_report_preferences(
-    db: State<'_, Db>,
-    reports: State<'_, PriceReports>,
-    enabled: bool,
-) -> Result<PriceReportStatus, String> {
-    update_preferences(&db, &reports, enabled)?;
-    Ok(status(&db, &reports))
-}
-
-fn update_preferences(db: &Db, reports: &PriceReports, enabled: bool) -> Result<(), String> {
-    let _mutation = reports
-        .mutation
-        .lock()
-        .map_err(|_| "Price sharing preferences are unavailable.".to_string())?;
-    if enabled && !reports.available {
-        return Err("Price sharing is disabled in this build or launch.".into());
-    }
-    if !enabled {
-        reports.consent.send_replace(false);
-        let _ = db.set_setting(HELD, "");
-        let _ = db.set_setting(RIVEN_CONSENT, "false");
-        return db.set_setting(CONSENT, "false").map_err(|_| {
-            "Could not save this preference. Sharing is stopped for this session; retry before restarting.".to_string()
-        });
-    }
-    let failed = || "Could not save this preference. Nothing has been shared.".to_string();
-    load_key(db, true).map_err(|_| failed())?;
-    // Consent covers trades from now on, never the ledger already recorded
-    // nor a sale made before it and read from the log later.
-    begin_at(db, Timestamp::now().as_second()).map_err(|_| failed())?;
-    db.set_setting(RIVEN_CONSENT, "true")
-        .map_err(|_| failed())?;
-    db.set_setting(CONSENT, "true").map_err(|_| failed())?;
-    reports.consent.send_replace(true);
-    Ok(())
-}
-
-/// Extend an existing consent to riven sales. Only sales from now on: the
-/// queue mark already covers every trade recorded before this.
-#[tauri::command]
-pub fn include_riven_sales(
-    db: State<'_, Db>,
-    reports: State<'_, PriceReports>,
-) -> Result<PriceReportStatus, String> {
-    include_rivens(&db, &reports)?;
-    Ok(status(&db, &reports))
-}
-
-fn include_rivens(db: &Db, reports: &PriceReports) -> Result<(), String> {
-    let _mutation = reports
-        .mutation
-        .lock()
-        .map_err(|_| "Price sharing preferences are unavailable.".to_string())?;
-    if !reports.available || !opted_in(db) {
+pub(super) fn include_rivens(db: &Db, reports: &PriceReports) -> Result<(), String> {
+    if !reports.available || !reports.is_on() || !opted_in(db) {
         return Err("Turn on price sharing first.".into());
     }
     db.set_setting(RIVEN_CONSENT, "true")
@@ -468,12 +425,13 @@ async fn erase_recent(
     // overwrite our queue boundary, or its upload can restore deleted reports.
     let _delivery = reports.delivery.lock().await;
     let unavailable = || "Could not delete recent reports. Try again later.".to_string();
-    let Some(key) = load_key(db, false).map_err(|_| unavailable())? else {
+    let Some(key) = load_key(db).map_err(|_| unavailable())? else {
         return Ok(());
     };
     // Persist this before contacting the service, including when deletion fails:
     // retries must never upload the trades the user has asked us to remove.
-    begin_at(db, Timestamp::now().as_second()).map_err(|_| unavailable())?;
+    let boundary = boundary_rows(db, Timestamp::now().as_second()).map_err(|_| unavailable())?;
+    db.set_settings(&boundary).map_err(|_| unavailable())?;
     let today = utc_date(Timestamp::now());
     for week in open_weeks(today) {
         let request = serde_json::json!({
@@ -562,7 +520,7 @@ async fn pass(
     reports: &PriceReports,
 ) -> bool {
     let _delivery = reports.delivery.lock().await;
-    let (Ok(Some(key)), Ok(from), Ok(since)) = (load_key(db, false), mark(db), since(db)) else {
+    let (Ok(Some(key)), Ok(from), Ok(since)) = (load_key(db), mark(db), since(db)) else {
         return true;
     };
     let Ok(trades) = db.trades_after(from, TRADES_PER_PASS) else {
@@ -722,7 +680,7 @@ async fn rate(
     if !reports.available || !*reports.consent.borrow() || !opted_in(db) {
         return Err("Turn on price sharing in Settings to rate verdicts.".into());
     }
-    let Ok(Some(key)) = load_key(db, false) else {
+    let Ok(Some(key)) = load_key(db) else {
         return Err("Turn on price sharing in Settings to rate verdicts.".into());
     };
     let week = iso_week(utc_date(Timestamp::now()));
@@ -767,13 +725,9 @@ pub fn start(app: tauri::AppHandle) {
     if opted_in(&db) && matches!(db.get_setting(SINCE), Ok(None)) {
         let _ = db.set_setting(SINCE, &Timestamp::now().as_second().to_string());
     }
-    let (consent, mut receiver) = watch::channel(enabled);
-    app.manage(PriceReports {
-        consent,
-        available,
-        mutation: std::sync::Mutex::new(()),
-        delivery: tokio::sync::Mutex::new(()),
-    });
+    let reports = PriceReports::new(available, enabled);
+    let mut receiver = reports.consent.subscribe();
+    app.manage(reports);
     if !available {
         return;
     }

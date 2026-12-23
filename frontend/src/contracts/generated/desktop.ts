@@ -581,6 +581,28 @@ hidden: boolean,
  */
 cap: number, };
 
+export type SharingLevel = "nothing" | "count" | "prices" | "diagnostics";
+
+export type SharingStatus = {
+/**
+ * Null for prices without the daily count, which the separate switches
+ * before the scale allowed. It stays so until the player picks a level.
+ */
+level: SharingLevel | null,
+/**
+ * False in builds and launches that never send.
+ */
+available: boolean, chosen: boolean, count: boolean, prices: boolean,
+/**
+ * Riven sales are covered. False for an install that shared prices under
+ * the first terms, which left riven trades out.
+ */
+rivens: boolean, diagnostics: boolean,
+/**
+ * Sales the service accepted during the current ISO week.
+ */
+sent_this_week: number, };
+
 export type TradeWindow = { given: { [key in string]: TradedCopies },
 /**
  * Copies given in sales whose listing the next scan settles: the app

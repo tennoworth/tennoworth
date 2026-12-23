@@ -5,22 +5,39 @@ use market_domain::stamp::utc_date;
 use rand::{rngs::SysRng, TryRng};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
-use tauri::{Manager, State};
+use tauri::Manager;
 use tokio::sync::watch;
 
 const CONSENT: &str = "usage.consent-v1";
 const DAILY: &str = "usage.daily-v1";
 const ENDPOINT: &str = "https://tennoworth.app/api/usage/check-in";
 
-#[derive(Serialize)]
-pub struct UsageStatus {
-    pub enabled: bool,
-    pub available: bool,
-}
 pub struct Usage {
     consent: watch::Sender<bool>,
-    mutation: std::sync::Mutex<()>,
     available: bool,
+}
+
+impl Usage {
+    pub(super) fn new(available: bool, on: bool) -> Self {
+        Self {
+            consent: watch::channel(on).0,
+            available,
+        }
+    }
+
+    pub(super) fn available(&self) -> bool {
+        self.available
+    }
+
+    pub(super) fn is_on(&self) -> bool {
+        *self.consent.borrow()
+    }
+
+    /// Takes effect at once: a request in flight is cancelled.
+    pub(super) fn switch(&self, on: bool) {
+        self.consent
+            .send_if_modified(|now| std::mem::replace(now, on) != on);
+    }
 }
 #[derive(Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -54,39 +71,9 @@ fn opted_in(db: &Db) -> bool {
     db.get_setting(CONSENT).ok().flatten().as_deref() == Some("true")
 }
 
-#[tauri::command]
-pub fn get_usage_preferences(usage: State<'_, Usage>) -> UsageStatus {
-    UsageStatus {
-        enabled: *usage.consent.borrow(),
-        available: usage.available,
-    }
-}
-#[tauri::command]
-pub fn set_usage_preferences(
-    db: State<'_, Db>,
-    usage: State<'_, Usage>,
-    enabled: bool,
-) -> Result<UsageStatus, String> {
-    update_preferences(&db, &usage, enabled)
-}
-fn update_preferences(db: &Db, usage: &Usage, enabled: bool) -> Result<UsageStatus, String> {
-    let _mutation = usage
-        .mutation
-        .lock()
-        .map_err(|_| "Usage preferences are unavailable.".to_string())?;
-    if enabled && !usage.available {
-        return Err("Usage sharing is disabled in this build or launch.".into());
-    }
-    // Revoke in memory even if persisting the withdrawal fails.
-    if !enabled {
-        usage.consent.send_replace(false);
-    }
-    db.set_setting(CONSENT, if enabled { "true" } else { "false" }).map_err(|_| "Could not save usage preference. Sharing is stopped for this session; retry before restarting.".to_string())?;
-    usage.consent.send_replace(enabled);
-    Ok(UsageStatus {
-        enabled,
-        available: usage.available,
-    })
+/// What to store when this kind of sharing changes.
+pub(super) fn consent_rows(on: bool) -> Vec<super::Row> {
+    vec![(CONSENT, on.to_string())]
 }
 
 fn prepare(db: &Db, day: &str) -> Result<Option<DailyState>, ()> {
@@ -101,7 +88,7 @@ fn prepare(db: &Db, day: &str) -> Result<Option<DailyState>, ()> {
     if state.day != day {
         let mut bytes = [0u8; 32];
         SysRng.try_fill_bytes(&mut bytes).map_err(|_| ())?;
-        let random: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+        let random = super::hex(&bytes);
         state = DailyState {
             day: day.into(),
             token: format!("{day}.{random}"),
@@ -175,12 +162,9 @@ async fn report_if_enabled(
 pub fn start(app: tauri::AppHandle) {
     let available = allowed();
     let enabled = available && opted_in(&app.state::<Db>());
-    let (consent, mut receiver) = watch::channel(enabled);
-    app.manage(Usage {
-        consent,
-        available,
-        mutation: std::sync::Mutex::new(()),
-    });
+    let usage = Usage::new(available, enabled);
+    let mut receiver = usage.consent.subscribe();
+    app.manage(usage);
     if !available {
         return;
     }
@@ -207,6 +191,9 @@ pub fn start(app: tauri::AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::telemetry::problems::Problems;
+    use crate::services::telemetry::reports::PriceReports;
+    use crate::services::telemetry::sharing::{choose, Kinds, Sharing, SharingLevel};
     #[tokio::test]
     async fn no_connection_without_consent_and_minimal_payload_after_opt_in() {
         use std::io::{Read, Write};
@@ -321,21 +308,24 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("state.db");
         let db = Db::open(&path).unwrap();
-        let (consent, _) = watch::channel(false);
-        let usage = Usage {
-            consent,
-            available: true,
-            mutation: std::sync::Mutex::new(()),
+        let usage = Usage::new(true, false);
+        let share = |level| {
+            let kinds = Kinds {
+                usage: &usage,
+                prices: &PriceReports::new(true, false),
+                problems: &Problems::new(true, false),
+            };
+            choose(&db, &Sharing::default(), &kinds, level, Timestamp::now())
         };
-        update_preferences(&db, &usage, true).unwrap();
+        share(SharingLevel::Count).unwrap();
         let conn = rusqlite::Connection::open(&path).unwrap();
         conn.execute_batch("CREATE TRIGGER fail_setting BEFORE INSERT ON setting BEGIN SELECT RAISE(ABORT,'test'); END;").unwrap();
-        assert!(update_preferences(&db, &usage, false).is_err());
+        assert!(share(SharingLevel::Nothing).is_err());
         assert!(!*usage.consent.borrow());
         assert!(prepare(&db, "2026-09-11").is_err());
         assert!(db.get_setting(DAILY).unwrap().is_none());
         conn.execute_batch("DROP TRIGGER fail_setting;").unwrap();
-        update_preferences(&db, &usage, false).unwrap();
+        share(SharingLevel::Nothing).unwrap();
         drop(db);
         assert!(!opted_in(&Db::open(&path).unwrap()));
     }

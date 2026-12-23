@@ -19,4 +19,18 @@ impl Db {
         )?;
         Ok(())
     }
+
+    /// Store all of `rows` or none of them.
+    pub fn set_settings(&self, rows: &[(&str, String)]) -> rusqlite::Result<()> {
+        let mut conn = guard(&self.conn);
+        let tx = conn.transaction()?;
+        for (key, value) in rows {
+            tx.execute(
+                "INSERT INTO setting (key, value) VALUES (?1, ?2)
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (key, value),
+            )?;
+        }
+        tx.commit()
+    }
 }
