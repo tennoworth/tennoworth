@@ -8,7 +8,7 @@
 //! count, and drops the hour, the HTTP status and the code location.
 //! `tests/diagnostics_private.rs` fails if a text field is added here.
 
-use super::usage;
+use super::{usage, while_unchanged, Signal, Switch};
 use crate::persistence::Db;
 use crate::services::diagnostics::{self, AppVersion, ProblemCode, ProblemHistory};
 use jiff::Timestamp;
@@ -16,7 +16,6 @@ use rand::{rngs::SysRng, TryRng};
 use serde::{de::Error as _, Deserialize, Deserializer, Serialize, Serializer};
 use std::time::Duration;
 use tauri::Manager;
-use tokio::sync::watch;
 
 const CONSENT: &str = "diagnostics.sharing-consent-v1";
 const QUEUE: &str = "diagnostics.sharing-queue-v1";
@@ -123,15 +122,8 @@ struct Queue {
     waiting: Vec<Waiting>,
 }
 
-/// Changes whenever a report made before it must not be sent after it.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-struct Signal {
-    on: bool,
-    generation: u32,
-}
-
 pub struct Problems {
-    signal: watch::Sender<Signal>,
+    switch: Switch,
     /// Held while the stored queue is read and written back.
     queue: std::sync::Mutex<()>,
     available: bool,
@@ -140,7 +132,7 @@ pub struct Problems {
 impl Problems {
     pub(super) fn new(available: bool, on: bool) -> Self {
         Self {
-            signal: watch::channel(Signal { on, generation: 0 }).0,
+            switch: Switch::new(on),
             queue: std::sync::Mutex::new(()),
             available,
         }
@@ -151,19 +143,12 @@ impl Problems {
     }
 
     pub(super) fn is_on(&self) -> bool {
-        self.signal.borrow().on
+        self.switch.now().on
     }
 
     /// Takes effect at once: a request in flight is cancelled.
     pub(super) fn switch(&self, on: bool) {
-        self.signal.send_if_modified(|signal| {
-            let changed = signal.on != on;
-            if changed {
-                signal.on = on;
-                signal.generation = signal.generation.wrapping_add(1);
-            }
-            changed
-        });
+        self.switch.set(on);
     }
 
     pub(super) fn hold_queue(&self) -> std::sync::MutexGuard<'_, ()> {
@@ -172,20 +157,40 @@ impl Problems {
 
     /// The history was cleared or turned off, so codes already taken from it
     /// go too.
-    pub(crate) fn forget_waiting(&self, db: &Db) -> Result<(), ()> {
-        self.signal
-            .send_modify(|signal| signal.generation = signal.generation.wrapping_add(1));
+    pub(crate) fn forget_waiting(&self, db: &Db, now: Timestamp) -> Result<(), ()> {
+        self.switch.renew(self.is_on());
         let _queue = self.hold_queue();
-        if db.get_setting(QUEUE).map_err(|_| ())?.is_none() {
+        let Some(raw) = db.get_setting(QUEUE).map_err(|_| ())? else {
             return Ok(());
-        }
-        let mut queue = load(db)?;
-        queue.waiting.clear();
+        };
+        let queue = match serde_json::from_str::<Queue>(&raw) {
+            Ok(mut queue) => {
+                queue.waiting.clear();
+                queue
+            }
+            Err(_) => Queue::from_now(self.is_on(), now, None),
+        };
         save(db, &queue)
     }
 }
 
-fn opted_in(db: &Db) -> bool {
+impl Queue {
+    /// The history has hours, not minutes, so sharing starts with the first
+    /// whole hour after the player agrees.
+    fn from_now(on: bool, now: Timestamp, last_day: Option<i64>) -> Self {
+        Self {
+            since: if on {
+                (now.as_second() + HOUR - 1).div_euclid(HOUR)
+            } else {
+                i64::MAX
+            },
+            last_day,
+            waiting: Vec::new(),
+        }
+    }
+}
+
+pub(super) fn opted_in(db: &Db) -> bool {
     db.get_setting(CONSENT).ok().flatten().as_deref() == Some("true")
 }
 
@@ -199,18 +204,15 @@ fn save(db: &Db, queue: &Queue) -> Result<(), ()> {
     db.set_setting(QUEUE, &raw).map_err(|_| ())
 }
 
-/// What to store when this kind of sharing changes. The history has hours, not
-/// minutes, so sharing starts with the first whole hour after the player agrees.
+/// Whether what a report is made from can be read. If not, none is sent.
+pub(super) fn readable(db: &Db) -> bool {
+    load(db).is_ok()
+}
+
+/// What to store when this kind of sharing changes.
 pub(super) fn consent_rows(db: &Db, on: bool, now: Timestamp) -> Result<Vec<super::Row>, ()> {
-    let queue = Queue {
-        since: if on {
-            (now.as_second() + HOUR - 1).div_euclid(HOUR)
-        } else {
-            i64::MAX
-        },
-        last_day: load(db).ok().and_then(|queue| queue.last_day),
-        waiting: Vec::new(),
-    };
+    let last_day = load(db).ok().and_then(|queue| queue.last_day);
+    let queue = Queue::from_now(on, now, last_day);
     Ok(vec![
         (CONSENT, on.to_string()),
         (QUEUE, serde_json::to_string(&queue).map_err(|_| ())?),
@@ -267,13 +269,13 @@ fn prepare(
     now: Timestamp,
     history: impl FnOnce() -> Result<ProblemHistory, diagnostics::NotDone>,
 ) -> Result<(Signal, Vec<Report>), ()> {
-    let signal = *problems.signal.borrow();
+    let signal = problems.switch.now();
     if !signal.on {
         return Ok((signal, Vec::new()));
     }
     let history = history().map_err(|_| ())?;
     let _queue = problems.hold_queue();
-    if *problems.signal.borrow() != signal || !opted_in(db) {
+    if problems.switch.now() != signal || !opted_in(db) {
         return Ok((signal, Vec::new()));
     }
     let before = load(db)?;
@@ -324,29 +326,29 @@ fn settle(db: &Db, problems: &Problems, token: Token, now: Timestamp) -> Result<
     save(db, &queue)
 }
 
-/// True when the report is settled: accepted, or refused for good.
+/// True when the report is settled: counted, or refused with an answer the
+/// service documents as final. Anything else, such as a challenge from the
+/// proxy or a route that is not there yet, keeps it for later.
 async fn deliver(
     client: &reqwest::Client,
     endpoint: &str,
     report: &Report,
+    switch: &Switch,
     made_under: Signal,
-    signal: &mut watch::Receiver<Signal>,
 ) -> bool {
-    if *signal.borrow_and_update() != made_under || !made_under.on {
-        return false;
-    }
-    let response = tokio::select! {
-        biased;
-        _ = signal.changed() => return false,
-        response = client.post(endpoint).json(report).send() => response,
-    };
-    response.is_ok_and(|response| {
-        let status = response.status();
-        status == reqwest::StatusCode::NO_CONTENT
-            || (status.is_client_error()
-                && status != reqwest::StatusCode::REQUEST_TIMEOUT
-                && status != reqwest::StatusCode::TOO_MANY_REQUESTS)
-    })
+    let request = client.post(endpoint).json(report).send();
+    while_unchanged(switch, made_under, request)
+        .await
+        .is_some_and(|response| {
+            response.is_ok_and(|response| {
+                matches!(
+                    response.status(),
+                    reqwest::StatusCode::NO_CONTENT
+                        | reqwest::StatusCode::BAD_REQUEST
+                        | reqwest::StatusCode::PAYLOAD_TOO_LARGE
+                )
+            })
+        })
 }
 
 /// Returns false when something must be tried again.
@@ -365,9 +367,8 @@ async fn pass(app: &tauri::AppHandle, client: &reqwest::Client) -> bool {
         return false;
     };
     let problems = app.state::<Problems>();
-    let mut signal = problems.signal.subscribe();
     for report in &reports {
-        if !deliver(client, ENDPOINT, report, made_under, &mut signal).await
+        if !deliver(client, ENDPOINT, report, &problems.switch, made_under).await
             || settle(
                 &app.state::<Db>(),
                 &problems,
@@ -382,10 +383,10 @@ async fn pass(app: &tauri::AppHandle, client: &reqwest::Client) -> bool {
     true
 }
 
-pub fn start(app: tauri::AppHandle) {
+pub(super) fn start(app: tauri::AppHandle, on: bool) {
     let available = usage::allowed();
-    let problems = Problems::new(available, available && opted_in(&app.state::<Db>()));
-    let mut signal = problems.signal.subscribe();
+    let problems = Problems::new(available, available && on);
+    let mut signal = problems.switch.subscribe();
     app.manage(problems);
     if !available {
         return;

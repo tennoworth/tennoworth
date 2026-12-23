@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import SharingPrompt from './SharingPrompt.svelte';
 import type { SharingCapability, SharingLevel, SharingStatus } from '../../contracts/sharing';
+import type { DiagnosticsCapability } from '../../contracts/diagnostics';
 import type { SettingsStore } from '../../contracts/state-store';
 import { PromptSession } from '../prompts/prompt-session.svelte';
 import { PROMPT_ORDER } from '../prompts/policies';
@@ -10,9 +11,10 @@ afterEach(cleanup);
 const DAY = 86_400_000;
 const T0 = Date.UTC(2026, 11, 23);
 const ID = 'sharing-level-v1';
-const off: SharingStatus = { level: 'nothing', available: true, chosen: false, count: false, prices: false, rivens: false, diagnostics: false, sent_this_week: 0 };
-function transport(overrides: Partial<SharingCapability> = {}): SharingCapability {
-  return { getSharing: async () => off, setSharingLevel: async (level: SharingLevel) => ({ ...off, level, chosen: true }), ...overrides } as unknown as SharingCapability;
+const off: SharingStatus = { level: 'nothing', available: true, chosen: false, count: false, prices: false, rivens: false, diagnostics: false, sent_this_week: 0, blocked: [], unsaved: null };
+type Transport = SharingCapability & Pick<DiagnosticsCapability, 'getDiagnostics'>;
+function transport(overrides: Partial<Transport> = {}): Transport {
+  return { getSharing: async () => off, setSharingLevel: async (level: SharingLevel) => ({ ...off, level, chosen: true }), getDiagnostics: async () => ({ enabled: true }), ...overrides } as unknown as Transport;
 }
 function session(saved: object | null = null, now = T0) {
   const values = new Map<string, string>(saved ? [['prompts', JSON.stringify(saved)]] : []);
@@ -22,7 +24,7 @@ function session(saved: object | null = null, now = T0) {
   s.notes('none');
   return { session: s, saved: () => JSON.parse(values.get('prompts') ?? '{}') };
 }
-const mount = (options: { transport?: SharingCapability; session?: PromptSession; active?: boolean; onsettings?: () => void } = {}) =>
+const mount = (options: { transport?: Transport; session?: PromptSession; active?: boolean; onsettings?: () => void } = {}) =>
   render(SharingPrompt, { transport: transport(), session: session().session, active: true, onsettings: () => {}, ...options });
 const question = () => screen.queryByRole('region', { name: 'Choose what you share' });
 const rung = (name: RegExp) => screen.findByRole('radio', { name });
@@ -86,6 +88,28 @@ describe('the one-time sharing question', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/Nothing is shared/);
     expect(question()).not.toBeNull();
     expect(s.saved().prompts[ID].done).toBeUndefined();
+    // Every answer needs a save, so without a way out it could never be put away.
+    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(question()).toBeNull();
+  });
+
+  it('does not claim diagnostics while the problem history is off', async () => {
+    mount({ transport: transport({
+      setSharingLevel: async (level) => ({ ...off, level, chosen: true, count: true, prices: true, diagnostics: true }),
+      getDiagnostics: async () => ({ enabled: false }) as never,
+    }) });
+    await fireEvent.click(await rung(/^\+ Diagnostics/));
+    expect((await screen.findByRole('status')).textContent).toContain('Diagnostics send nothing while the problem history is off');
+  });
+
+  it('is shown once at most to someone who let the price invitation run out', async () => {
+    const saved = (asks: number, done = false, own = 0) => ({ first_seen: T0 - 90 * DAY, launches: 9, last_ask: T0 - 30 * DAY, prompts: {
+      'price-sharing-v1': { asks, last_ask: T0 - 30 * DAY, ...(done ? { done } : {}) }, ...(own ? { [ID]: { asks: own, last_ask: T0 - 20 * DAY } } : {}) } });
+    for (const [state, shown] of [[saved(3), true], [saved(3, false, 1), false], [saved(2, false, 1), true], [saved(3, true, 1), true], [saved(2, false, 2), true], [saved(0, false, 3), false]] as const) {
+      const s = session(state).session;
+      s.claim(ID);
+      expect(s.current === ID, JSON.stringify(state.prompts)).toBe(shown);
+    }
   });
 
   it('steps aside while the shell is busy and returns afterwards', async () => {

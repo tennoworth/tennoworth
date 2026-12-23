@@ -6,6 +6,7 @@
   import RetryNotice from '../../ui/RetryNotice.svelte';
   import SharingScale from './SharingScale.svelte';
   import SharingKinds from './SharingKinds.svelte';
+  import { sharingSentence } from './sharing-status';
   import DeletePriceReports from './DeletePriceReports.svelte';
   import type { SharingCapability, SharingLevel, SharingStatus } from '../../contracts/sharing';
   let { transport, status = $bindable(null), historyOff = false, active = true }: {
@@ -17,33 +18,39 @@
     active?: boolean;
   } = $props();
   let saving = $state(false);
-  let failed = $state<{ where: 'level' | 'rivens'; message: string; retry: () => Promise<void> } | null>(null);
+  let failed = $state<{ what: 'load' | 'level' | 'rivens'; retry: () => Promise<void> } | null>(null);
+  // A level the settings refused is still unsaved after leaving and coming
+  // back, or a reload, so the native status says so and not only this panel.
+  const problem = $derived.by(() => {
+    const unsaved = status?.unsaved;
+    if (failed?.what === 'load') return { message: t('sharing.loadFailed'), retry: failed.retry };
+    if (unsaved) return { message: t(unsaved.survives_restart ? 'sharing.lowerKept' : 'sharing.lowerFailed'), retry: failed?.what === 'level' ? failed.retry : () => choose(unsaved.level) };
+    if (failed?.what === 'level') return { message: t(status ? 'sharing.raiseFailed' : 'sharing.lowerFailed'), retry: failed.retry };
+    return null;
+  });
 
   async function load() {
-    try { status = await transport.getSharing(); failed = null; }
-    catch { status = null; failed = { where: 'level', message: t('sharing.loadFailed'), retry: load }; }
+    try { status = await transport.getSharing(); if (failed?.what === 'load') failed = null; }
+    catch { status = null; failed = { what: 'load', retry: load }; }
   }
   let mounted = $state(false);
   onMount(() => { mounted = true; });
   $effect(() => { if (mounted && active) void load(); });
 
   async function choose(level: SharingLevel) {
-    const before = status;
     saving = true; failed = null;
     try { status = await transport.setSharingLevel(level); }
     catch {
       try { status = await transport.getSharing(); }
       catch { status = null; }
-      // Whatever the level leaves out has already stopped, saved or not.
-      const stopped = !status || (['count', 'prices', 'diagnostics'] as const).some((kind) => before?.[kind] && !status?.[kind]);
-      failed = { where: 'level', message: t(stopped ? 'sharing.lowerFailed' : 'sharing.raiseFailed'), retry: () => choose(level) };
+      failed = { what: 'level', retry: () => choose(level) };
     }
     finally { saving = false; }
   }
   async function includeRivens() {
     saving = true; failed = null;
     try { status = await transport.includeRivenSales(); }
-    catch { failed = { where: 'rivens', message: t('prices.rivensFailed'), retry: includeRivens }; }
+    catch { failed = { what: 'rivens', retry: includeRivens }; }
     finally { saving = false; }
   }
 </script>
@@ -54,10 +61,10 @@
   <h4 id="sharing-title">{t('sharing.title')}</h4>
   <p class="lead">{t('sharing.lead')}</p>
   {#if status && status.level === null}<div class="ui-notice inset kept">{t('sharing.pricesOnly')}</div>{/if}
-  <div class="inset"><SharingScale level={status?.level ?? null} {saving} disabled={!status?.available} onchoose={choose} /></div>
-  {@render failure('level')}
+  <div class="inset"><SharingScale level={status?.level ?? null} {saving} disabled={!status?.available} again={Boolean(status?.unsaved || status?.blocked.length)} onchoose={choose} /></div>
+  {#if problem}{@render failure(problem)}{/if}
   <div class="inset status" role="status">
-    {#if status}{t(`sharing.now.${status.level ?? 'pricesOnly'}`)}{:else if !failed}{t('privacy.loading')}{/if}
+    {#if status}{t(sharingSentence(status, historyOff))}{:else if !failed}{t('privacy.loading')}{/if}
     {#if status?.prices}<Rich text={t('prices.sharedThisWeek', { count: status.sent_this_week })} />{/if}
   </div>
   {#if status && !status.available}<div class="inset note">{t('privacy.unavailable')}</div>{/if}
@@ -72,7 +79,7 @@
       </div>
       <div class="ui-setting-control"><button type="button" class="btn ghost" {@attach busy(() => saving)} onclick={includeRivens}>{t('prices.rivensInclude')}</button></div>
     </div>
-    {@render failure('rivens')}
+    {#if failed?.what === 'rivens'}{@render failure({ message: t('prices.rivensFailed'), retry: failed.retry })}{/if}
   {/if}
   <details class="terms">
     <summary>{t('privacy.whatIsSent')}</summary>
@@ -90,8 +97,8 @@
 </div>
 <DeletePriceReports {transport} available={status?.available ?? false} ondeleted={load} />
 
-{#snippet failure(where: 'level' | 'rivens')}
-  {#if failed?.where === where}<div class="inset failure"><RetryNotice message={failed.message} onretry={failed.retry} retrying={saving} /></div>{/if}
+{#snippet failure(of: { message: string; retry: () => Promise<void> })}
+  <div class="inset failure"><RetryNotice message={of.message} onretry={of.retry} retrying={saving} /></div>
 {/snippet}
 
 <style>
@@ -106,6 +113,6 @@
   .rivens { padding-top: var(--s3) !important; }
   .terms { padding: var(--s2) var(--inset) 0; }
   .terms > summary { min-height: var(--ctl); cursor: pointer; color: var(--muted); font-size: var(--text-control); }
-  .terms > p { margin: var(--s2) 0 0; max-width: 65ch; font-size: var(--text-control); line-height: var(--leading-body); color: var(--muted); }
+  .terms > p { margin: var(--s2) 0 0; max-width: 65ch; font-size: var(--text-control); line-height: var(--leading-body); color: var(--muted); overflow-wrap: anywhere; }
   .failure { margin-top: var(--s2); }
 </style>

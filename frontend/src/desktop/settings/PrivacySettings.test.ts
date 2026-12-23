@@ -9,7 +9,7 @@ afterEach(cleanup);
 
 const at = (level: SharingLevel): SharingStatus => {
   const i = SHARING_LEVELS.indexOf(level);
-  return { level, available: true, chosen: true, count: i >= 1, prices: i >= 2, rivens: i >= 2, diagnostics: i >= 3, sent_this_week: 0 };
+  return { level, available: true, chosen: true, count: i >= 1, prices: i >= 2, rivens: i >= 2, diagnostics: i >= 3, sent_this_week: 0, blocked: [], unsaved: null };
 };
 const pricesOnly: SharingStatus = { ...at('prices'), level: null, chosen: false, count: false };
 
@@ -26,8 +26,8 @@ function mount(start: SharingStatus, overrides: Partial<DesktopCapabilities> = {
     ...overrides,
   };
   const onfeedback = vi.fn();
-  render(PrivacySettings, { transport: transport as unknown as DesktopCapabilities, onfeedback });
-  return { transport, save, state, onfeedback };
+  const view = render(PrivacySettings, { transport: transport as unknown as DesktopCapabilities, onfeedback });
+  return { transport, save, state, onfeedback, view };
 }
 
 const rung = (name: string) => screen.getByRole('radio', { name: new RegExp(`^${name.replace('+', '\\+')}`) }) as HTMLButtonElement;
@@ -92,7 +92,11 @@ describe('sharing scale', () => {
     const { transport } = mount({ ...at('prices'), rivens: false });
     const row = await screen.findByTestId('include-rivens');
     expect(row.textContent).toContain('never the riven’s stats');
-    expect((await screen.findByRole('list', { name: 'What is sent now' })).textContent).not.toContain('roll verdict');
+    const list = (await screen.findByRole('list', { name: 'What is sent now' })).textContent;
+    expect(list).not.toContain('roll verdict');
+    // Ratings need only the price consent, so they are sent all the same.
+    expect(list).toContain('Rating a verdict sends your answer');
+    expect(list).toContain('once five installs report it');
     expect(transport.includeRivenSales).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByRole('button', { name: 'Include riven sales' }));
     await waitFor(() => expect(screen.queryByTestId('include-rivens')).toBeNull());
@@ -115,11 +119,40 @@ describe('sharing scale', () => {
 
   it('says a failed lowering would start again with the app', async () => {
     const { save, state } = mount(at('diagnostics'));
-    save.mockImplementation(async () => { state.sharing = at('nothing'); throw new Error('disk full'); });
+    save.mockImplementation(async () => { state.sharing = { ...at('nothing'), unsaved: { level: 'nothing', survives_restart: false } }; throw new Error('disk full'); });
     await ready();
     await fireEvent.click(rung('Nothing'));
-    expect((await screen.findByRole('alert')).textContent).toMatch(/would start again with TennoWorth\. Try again before closing it/);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/would start again with TennoWorth\. Nothing from the time it was stopped is ever sent\. Try again before closing it/);
     expect(chosen()).toEqual(['Nothing']);
+  });
+
+  it('still says an unsaved level after leaving Settings, and lets it be chosen again', async () => {
+    const { save, state, view } = mount(at('diagnostics'));
+    const refuse = async () => { state.sharing = { ...at('nothing'), unsaved: { level: 'nothing', survives_restart: true } }; throw new Error('disk full'); };
+    save.mockImplementation(refuse);
+    await ready();
+    await fireEvent.click(rung('Nothing'));
+    await screen.findByRole('alert');
+    await view.rerender({ active: false });
+    await view.rerender({ active: true });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByRole('alert').textContent).toMatch(/stays stopped after a restart/);
+    save.mockImplementation(async (level) => (state.sharing = at(level)));
+    await fireEvent.click(rung('Nothing'));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it('never says Sent for what a damaged record stops, and choosing again repairs it', async () => {
+    const { transport } = mount({ ...at('diagnostics'), blocked: ['prices', 'diagnostics'] });
+    await ready();
+    expect(await kinds()).toEqual(['Sent', 'Not sent', 'Not sent']);
+    expect(document.querySelector('.status')?.textContent).toContain('Not everything on this level is being sent');
+    expect(screen.getAllByText(/A saved record can’t be read/)).toHaveLength(2);
+    expect(screen.getAllByText(/no longer be deletable/)).toHaveLength(1);
+    await fireEvent.click(rung('+ Diagnostics'));
+    await waitFor(async () => expect(await kinds()).toEqual(['Sent', 'Sent', 'Sent']));
+    expect(transport.setSharingLevel).toHaveBeenCalledExactlyOnceWith('diagnostics');
   });
 
   it('claims no level when it cannot read one', async () => {
@@ -153,6 +186,8 @@ describe('what the terms promise', () => {
     for (const withheld of ['who you traded with', 'time of day', 'inventory', 'file paths or error text']) expect(terms).toContain(withheld);
     expect(terms).toContain('Trades from before you enabled this are never sent');
     expect(terms).toContain('Cloudflare');
+    expect(terms).toContain('one player’s whole report');
+    expect(terms).toContain('except the one stat you pick when you correct a roll verdict');
     const bounds = Object.fromEntries(contract.counts.map((c) => [c.times, c.count]));
     expect([bounds[1], bounds[2], bounds[9], bounds[10]]).toEqual(['one', 'few', 'few', 'many']);
     expect(terms).toContain('“once”, “2 to 9 times” or “10 or more”');
@@ -173,6 +208,7 @@ describe('diagnostics and the problem history', () => {
     await fireEvent.click(box);
     await waitFor(async () => expect(await kinds()).toEqual(['Sent', 'Sent', 'Not sent']));
     expect(screen.getByText(/no codes to send/)).toBeTruthy();
+    expect(document.querySelector('.status')?.textContent).toContain('Diagnostics send nothing while the problem history is off');
   });
 });
 

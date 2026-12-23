@@ -11,7 +11,7 @@ afterEach(cleanup);
 
 const DAY = 86_400_000;
 const T0 = Date.UTC(2026, 9, 1);
-const off: SharingStatus = { level: 'nothing', available: true, chosen: false, count: false, prices: false, rivens: false, diagnostics: false, sent_this_week: 0 };
+const off: SharingStatus = { level: 'nothing', available: true, chosen: false, count: false, prices: false, rivens: false, diagnostics: false, sent_this_week: 0, blocked: [], unsaved: null };
 function transport(overrides: Partial<DesktopCapabilities> = {}): DesktopCapabilities {
   return { getSharing: async () => off, ...overrides } as unknown as DesktopCapabilities;
 }

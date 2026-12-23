@@ -9,8 +9,9 @@ riven format reaches the parser without anyone pasting raw data.
 
 The service is `rust/tennoworth-collectors/src/reports`. The desktop app sends sale reports
 from the + Prices level of the sharing scale, chosen in Settings → Privacy & sharing
-or in the question the app shows above its views (at most three times, two weeks
-apart, and never once answered or while something is shared); it does not send riven
+or in the question the app shows above its views (until answered, at most three times, two weeks
+apart; once at most for someone who let the older price invitation run out; never
+while something is shared); it does not send riven
 shapes yet, and no level covers them. There are no TennoWorth
 accounts.
 
@@ -27,7 +28,15 @@ trades it has not handled yet, skips any that are not plat for one kind of
 item or are older than seven days, and sends the rest in batches. A batch the
 service accepts or refuses for good is settled; a network or server failure
 keeps the trades for the next pass, with the pause doubling up to 30 minutes.
-Turning sharing off stops the next request and cancels one in flight.
+Turning sharing off stops the next request and cancels one in flight, a rating
+included. A sale read before sharing was turned off is not sent after it is
+turned on again.
+
+While sales are shared the app notes the time every minute, and that it ended
+when it closes. A run that did not end that way may have had sharing stopped with
+nowhere to record it, so sales made between its last note and the next start are
+not sent. A stored record that cannot be read stops the sending; Settings says so,
+and choosing the level again starts over from that moment.
 
 "Delete recent reports" in Settings sends the erase secrets for this week and
 the previous one. It waits for an active upload pass to finish and persists a
@@ -82,8 +91,8 @@ together can match a public listing, which would tie a weekly id to a seller.
 
 Installs that turned price sharing on before riven sales existed agreed to
 terms that excluded riven trades. They send no riven sale until they choose
-"Include riven sales" in Settings; choosing a level that starts price sharing
-covers them. Moving between + Prices and + Diagnostics does not.
+"Include riven sales" in Settings; sales made before that choice stay out.
+Choosing a level that starts price sharing covers them. Moving between + Prices and + Diagnostics does not.
 
 **A rating** answers whether the verdict the app showed for one riven is
 right. It is sent only when the player clicks, and only with price sharing on:

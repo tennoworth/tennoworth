@@ -77,6 +77,7 @@ fn exit_on_signals(app: &tauri::AppHandle) {
         }
         // First, in case the event loop is stuck and never reaches `Exit`.
         diagnostics::end_session();
+        crate::services::telemetry::sharing::end(&app);
         app.exit(0);
         tokio::time::sleep(SIGNAL_EXIT_LIMIT).await;
         #[expect(
@@ -112,13 +113,14 @@ fn is_display_gone(message: &str) -> bool {
 /// GTK then logs a message and calls `_exit`, so this is the only chance to say
 /// it was not a crash. On X11 it exits without a message.
 #[cfg(target_os = "linux")]
-fn end_session_with_display() {
+fn end_session_with_display(app: tauri::AppHandle) {
     // GTK uses structured logging, which skips handlers set for a domain; a
     // writer can be set only once per process.
-    gtk::glib::log_set_writer_func(|level, fields| {
+    gtk::glib::log_set_writer_func(move |level, fields| {
         let field = |key| fields.iter().find(|field| field.key() == key)?.value_str();
         if field("GLIB_DOMAIN") == Some("Gdk") && field("MESSAGE").is_some_and(is_display_gone) {
             diagnostics::end_session();
+            crate::services::telemetry::sharing::end(&app);
         }
         gtk::glib::log_writer_default(level, fields)
     });
@@ -385,7 +387,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             #[cfg(target_os = "linux")]
             {
                 exit_on_signals(app.handle());
-                end_session_with_display();
+                end_session_with_display(app.handle().clone());
             }
             crash_if_testing();
             if !probe && !ocr_boot_probe {
@@ -400,7 +402,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             app.manage(crate::services::inventory::auto_scan::AutoScanState::from_db(&store));
             app.manage(crate::services::wfm::presence::PresenceState::from_db(&store));
             app.manage(store);
-            crate::services::telemetry::sharing::start(app.handle().clone());
+            crate::services::telemetry::sharing::start(app.handle().clone(), &data_dir);
             crate::shell::update_notes::initialize(app.handle(), profile_existed);
             publish_access_changes(app.handle().clone());
 
@@ -624,6 +626,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             // What TennoWorth kept up must not outlive it: say Invisible first.
             if matches!(event, tauri::RunEvent::Exit) {
                 diagnostics::end_session();
+                crate::services::telemetry::sharing::end(app);
                 if let Some(presence) = app.try_state::<crate::services::wfm::presence::PresenceState>() {
                     presence.shutdown();
                 }

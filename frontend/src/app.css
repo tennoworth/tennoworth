@@ -805,7 +805,7 @@ table.tw tr.busy td { color: var(--muted); }
 .ui-setting-row + .ui-setting-row { border-top: 1px var(--rule) var(--hairline); }
 .ui-setting-copy { min-width: 0; }
 .ui-setting-copy > :is(label, strong) { display: block; font-weight: 500; }
-.ui-setting-copy > :is(p, small) { display: block; margin: var(--s1) 0 0; max-width: 65ch; font-size: var(--text-control); line-height: var(--leading-body); color: var(--muted); }
+.ui-setting-copy > :is(p, small) { display: block; margin: var(--s1) 0 0; max-width: 65ch; font-size: var(--text-control); line-height: var(--leading-body); color: var(--muted); overflow-wrap: anywhere; }
 .ui-setting-control { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); min-height: var(--ctl-lg); min-width: 0; }
 .ui-setting-control > input:not([type="checkbox"]) { min-width: 0; max-width: 100%; }
 .ui-setting-control > input[type="range"] { flex: 1; }

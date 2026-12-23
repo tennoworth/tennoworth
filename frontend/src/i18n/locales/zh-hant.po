@@ -10164,9 +10164,15 @@ msgstr "已完成的白金交易：物品、數量、價格、賣出或買入，
 
 #. What the level sends, continued.
 #, fuzzy
+msgctxt "sharing.prices.rivens"
+msgid "For a riven you sell, the weapon and roll verdict stand in for the item."
+msgstr "賣出紫卡時，以武器和詞條評價代替物品。"
+
+#. What the level sends, continued.
+#, fuzzy
 msgctxt "sharing.prices.more"
-msgid "For a riven you sell, the weapon and roll verdict stand in for the item. Rating a verdict sends your answer. An item’s price is published only once five installs report it in a week."
-msgstr "賣出紫卡時，以武器和詞條評價代替物品。為評價評分會傳送你的回答。只有一週內有五個安裝回報時，才會公布物品價格。"
+msgid "Rating a verdict sends your answer. An item’s price is published only once five installs report it in a week."
+msgstr "為評價評分會傳送你的回答。只有一週內有五個安裝回報時，才會公布物品價格。"
 
 #. Sharing level: the previous one, and diagnostics.
 #, fuzzy
@@ -10201,8 +10207,8 @@ msgstr "例如掃描無法讀取遊戲時的 permission_denied。絕不傳送錯
 #. Terms, after the bold word “Diagnostics.”
 #, fuzzy
 msgctxt "sharing.diagnostics.terms"
-msgid "At most one report a day for each app version, and none when nothing broke. It holds the codes from the problem history below, each with “once”, “2 to 9 times” or “10 or more”, and a random token used for that report only. It never holds the time, the place in the code or anything from before you chose this level. TennoWorth adds it to daily totals and keeps only the token, for 14 days, so a repeat is not counted twice. It cannot be deleted later."
-msgstr "每個應用程式版本每天最多一份回報，沒有出錯則不傳送。回報包含下方問題記錄中的代碼，每個標示「一次」、「2 到 9 次」或「10 次以上」，以及僅用於該回報的隨機權杖。絕不包含時間、程式碼中的位置或選擇此等級之前的任何內容。TennoWorth 將其計入每日總數，只把權杖保留 14 天，以免重送被重複計算。之後無法刪除。"
+msgid "At most one report a day for each app version, and none when nothing broke. It holds the codes from the problem history below, each with “once”, “2 to 9 times” or “10 or more”, and a random token used for that report only. It never holds the time, the place in the code or anything from before you chose this level. TennoWorth adds it to daily totals and keeps only the token, for 14 days, so a repeat is not counted twice. It cannot be deleted later. When few people share, a day’s totals can be one player’s whole report."
+msgstr "每個應用程式版本每天最多一份回報，沒有出錯則不傳送。回報包含下方問題記錄中的代碼，每個標示「一次」、「2 到 9 次」或「10 次以上」，以及僅用於該回報的隨機權杖。絕不包含時間、程式碼中的位置或選擇此等級之前的任何內容。TennoWorth 將其計入每日總數，只把權杖保留 14 天，以免重送被重複計算。之後無法刪除。分享的人很少時，一天的總數可能就是一名玩家的完整回報。"
 
 #. Beside a kind of data that is shared.
 #. Max 14 characters.
@@ -10236,6 +10242,18 @@ msgctxt "sharing.historyOff"
 msgid "The problem history is off, so there are no codes to send."
 msgstr "問題記錄已關閉，因此沒有代碼可傳送。"
 
+#. Note beside a kind of data.
+#, fuzzy
+msgctxt "sharing.blocked"
+msgid "A saved record can’t be read, so nothing is sent. Choose your level again to start fresh from now."
+msgstr "無法讀取已儲存的記錄，因此沒有傳送任何內容。再次選擇你的等級，即可從現在起重新開始。"
+
+#. Follows that note beside sale prices.
+#, fuzzy
+msgctxt "sharing.blockedPrices"
+msgid "Price reports already sent may then no longer be deletable."
+msgstr "此後，已傳送的價格回報可能無法再刪除。"
+
 #. Note to someone who chose this before the levels existed.
 #, fuzzy
 msgctxt "sharing.pricesOnly"
@@ -10268,6 +10286,18 @@ msgstr "從現在起分享每日計數、銷售價格和診斷。"
 
 #. Status.
 #, fuzzy
+msgctxt "sharing.now.historyOff"
+msgid "Sharing the daily count and sale prices from now on. Diagnostics send nothing while the problem history is off."
+msgstr "從現在起分享每日計數和銷售價格。問題記錄關閉期間，診斷不會傳送任何內容。"
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.blocked"
+msgid "Not everything on this level is being sent. The list below says what is not."
+msgstr "此等級的內容並未全部傳送。下方清單會說明哪些沒有傳送。"
+
+#. Status.
+#, fuzzy
 msgctxt "sharing.now.pricesOnly"
 msgid "Sharing sale prices."
 msgstr "正在分享銷售價格。"
@@ -10275,8 +10305,8 @@ msgstr "正在分享銷售價格。"
 #. Terms. Keep <b> around the opening words.
 #, fuzzy
 msgctxt "sharing.never"
-msgid "<b>Never sent, at any level:</b> who you traded with, your inventory, a riven’s stats or name, your game or warframe.market account, screenshots, file paths or error text."
-msgstr "<b>任何等級都不會傳送：</b>你的交易對象、你的倉庫、紫卡的屬性或名稱、你的遊戲或 warframe.market 帳號、螢幕截圖、檔案路徑或錯誤文字。"
+msgid "<b>Never sent, at any level:</b> who you traded with, your inventory, your game or warframe.market account, screenshots, file paths or error text. A riven’s name and stats are not sent either, except the one stat you pick when you correct a roll verdict."
+msgstr "<b>任何等級都不會傳送：</b>你的交易對象、你的倉庫、你的遊戲或 warframe.market 帳號、螢幕截圖、檔案路徑或錯誤文字。紫卡的名稱和屬性也不會傳送，只有你在修正詞條評價時選擇的那一項屬性除外。"
 
 #. Terms.
 #, fuzzy
@@ -10305,8 +10335,14 @@ msgstr "無法儲存此等級。沒有分享任何新內容。"
 #. Error before a Try again button.
 #, fuzzy
 msgctxt "sharing.lowerFailed"
-msgid "Couldn’t save this level. What it leaves out has stopped for now, but would start again with TennoWorth. Try again before closing it."
-msgstr "無法儲存此等級。它不包含的內容目前已停止，但會隨 TennoWorth 重新啟動。請在關閉前重試。"
+msgid "Couldn’t save this level. What it leaves out has stopped for now, but would start again with TennoWorth. Nothing from the time it was stopped is ever sent. Try again before closing it."
+msgstr "無法儲存此等級。它不包含的內容目前已停止，但會隨 TennoWorth 重新啟動。停止期間的內容絕不會傳送。請在關閉前重試。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "sharing.lowerKept"
+msgid "Your settings would not take this level. What it leaves out has stopped and stays stopped after a restart. TennoWorth keeps trying to save it."
+msgstr "設定未能接受此等級。它不包含的內容已停止，重新啟動後仍保持停止。TennoWorth 會繼續嘗試儲存。"
 
 #. Setting help.
 #, fuzzy
@@ -16185,8 +16221,8 @@ msgstr "不會去任何我們控制的地方。桌面版應用程式會掃描遊
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.data.a2"
-msgid "No TennoWorth accounts or website analytics. Sharing from the desktop app is optional and off by default. You choose a level in Settings: a daily count that the app ran, then what your platinum trades sold for, then codes for what broke in the app. Inventory stays local."
-msgstr "沒有 TennoWorth 帳號，也沒有網站分析。桌面應用程式的分享為選用功能，預設關閉。你在設定中選擇等級：應用程式執行過的每日計數，然後是你的白金交易賣了多少，然後是應用程式中出錯部分的代碼。倉庫資料保留在本機。"
+msgid "No TennoWorth accounts or website analytics. Sharing from the desktop app is optional and off by default. You choose a level in Settings: a daily count that the app ran, then the prices of your platinum trades, then codes for what broke in the app. Inventory stays local."
+msgstr "沒有 TennoWorth 帳號，也沒有網站分析。桌面應用程式的分享為選用功能，預設關閉。你在設定中選擇等級：應用程式執行過的每日計數，然後是你的白金交易價格，然後是應用程式中出錯部分的代碼。倉庫資料保留在本機。"
 
 #. Column heading.
 #, fuzzy

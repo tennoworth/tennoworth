@@ -4,11 +4,13 @@
   import { SHARING_LEVELS, type SharingLevel } from '../../contracts/sharing';
   // Arrow keys move without choosing: a choice here sends data, so it takes
   // Enter, Space or a click.
-  let { level, saving = false, disabled = false, onchoose }: {
+  let { level, saving = false, disabled = false, again = false, onchoose }: {
     /** Null while the player has not picked one. */
     level: SharingLevel | null;
     saving?: boolean;
     disabled?: boolean;
+    /** The current level can be chosen again, to save or repair it. */
+    again?: boolean;
     onchoose: (level: SharingLevel) => void;
   } = $props();
   const at = $derived(level === null ? -1 : SHARING_LEVELS.indexOf(level));
@@ -16,7 +18,7 @@
 
 <div class="scale" role="radiogroup" aria-label={t('sharing.scale')} {@attach roving()}>
   {#each SHARING_LEVELS as rung, i (rung)}
-    <button type="button" role="radio" aria-checked={i === at} class={{ included: i > 0 && i < at }} {disabled} {@attach busy(() => saving)} onclick={() => { if (i !== at) onchoose(rung); }}>
+    <button type="button" role="radio" aria-checked={i === at} class={{ included: i > 0 && i < at }} {disabled} {@attach busy(() => saving)} onclick={() => { if (i !== at || again) onchoose(rung); }}>
       <span class="step">{t(`sharing.${rung}`)}</span>
       <small>{t(`sharing.${rung}.hint`)}</small>
     </button>

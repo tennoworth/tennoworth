@@ -12,7 +12,7 @@
     reason = "tauri::command injects unreachable code into async wrappers"
 )]
 
-use super::{hex, key_from_hex, usage};
+use super::{hex, key_from_hex, usage, while_unchanged, Signal, Switch};
 use crate::persistence::{Db, TradeRow};
 use crate::services::market::sellables::MarketData;
 use hmac::{Hmac, KeyInit, Mac};
@@ -23,9 +23,9 @@ use market_domain::stamp::{days, utc_date};
 use rand::{rngs::SysRng, TryRng};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tauri::{Manager, State};
-use tokio::sync::watch;
 
 pub mod community;
 
@@ -43,6 +43,11 @@ const MARK: &str = "reports.sales-mark-v1";
 /// because a trade read from the game log at startup is recorded after newer
 /// ones, with the time the log gives it.
 const SINCE: &str = "reports.sales-since-v1";
+/// When an install on the first terms included riven sales.
+const RIVEN_SINCE: &str = "reports.riven-sales-since-v1";
+/// The last minute this run was seen sharing sales.
+const RUNNING: &str = "reports.running-v1";
+const UNKNOWN: &str = "reports.unknown-spans-v1";
 const SENT: &str = "reports.sent-v1";
 /// The rivens of the last two scans, by weapon and verdict, so a riven sold
 /// between scans can still be matched. Kept only while sharing is on.
@@ -63,16 +68,26 @@ const PASS_INTERVAL: Duration = Duration::from_secs(60);
 const MAX_BACKOFF: Duration = Duration::from_secs(30 * 60);
 
 pub struct PriceReports {
-    consent: watch::Sender<bool>,
+    switch: Switch,
     delivery: tokio::sync::Mutex<()>,
+    /// Held while the queue boundary is read and written back.
+    queue: std::sync::Mutex<()>,
+    /// Spans between two runs in which sharing may have been stopped.
+    unknown: std::sync::Mutex<Vec<Span>>,
+    /// This run's sign of sharing is stored. Without one a later run could not
+    /// tell that sharing was stopped, so nothing is sent.
+    noted: AtomicBool,
     available: bool,
 }
 
 impl PriceReports {
     pub(super) fn new(available: bool, on: bool) -> Self {
         Self {
-            consent: watch::channel(on).0,
+            switch: Switch::new(on),
             delivery: tokio::sync::Mutex::new(()),
+            queue: std::sync::Mutex::new(()),
+            unknown: std::sync::Mutex::default(),
+            noted: AtomicBool::new(true),
             available,
         }
     }
@@ -82,13 +97,23 @@ impl PriceReports {
     }
 
     pub(super) fn is_on(&self) -> bool {
-        *self.consent.borrow()
+        self.switch.now().on
     }
 
     /// Takes effect at once: a request in flight is cancelled.
     pub(super) fn switch(&self, on: bool) {
-        self.consent
-            .send_if_modified(|now| std::mem::replace(now, on) != on);
+        self.switch.set(on);
+    }
+
+    pub(super) fn hold_queue(&self) -> std::sync::MutexGuard<'_, ()> {
+        crate::poison::guard(&self.queue)
+    }
+
+    /// Everything up to `through` is handled. False when it could not be
+    /// stored, or when sharing has started over since and has a later boundary.
+    fn advance(&self, db: &Db, made_under: Signal, through: i64) -> bool {
+        let _queue = self.hold_queue();
+        self.switch.now() == made_under && db.set_setting(MARK, &through.to_string()).is_ok()
     }
 }
 
@@ -210,19 +235,25 @@ struct Batch {
     through: i64,
 }
 
+/// The earliest sale each consent covers.
+#[derive(Clone, Copy)]
+struct Since {
+    sales: i64,
+    rivens: i64,
+}
+
 /// Group the trades after the mark into batches the service accepts: one ISO
-/// week each, at most fifty sales. Returns the batches and the id of the last
-/// trade read, which is the mark when there is nothing to send.
+/// week each, at most fifty sales.
 fn plan(
     trades: &[TradeRow],
     today: Date,
-    since: i64,
+    since: Since,
     resolve: &dyn Fn(&str) -> Option<Resolved>,
-) -> (Vec<Batch>, Option<i64>) {
+) -> Vec<Batch> {
     let oldest = today.checked_sub(days(MAX_SALE_AGE_DAYS as i64)).ok();
     let mut batches: Vec<Batch> = Vec::new();
     for trade in trades {
-        if trade.at < since {
+        if trade.at < since.sales {
             continue;
         }
         let Some(sale) = sale_of(trade, resolve) else {
@@ -233,6 +264,9 @@ fn plan(
         }
         let week = iso_week(sale.day);
         let rivens = sale.riven.is_some();
+        if rivens && trade.at < since.rivens {
+            continue;
+        }
         match batches.last_mut() {
             Some(last)
                 if last.week == week
@@ -263,7 +297,7 @@ fn plan(
     ) {
         batch.through = through.unwrap_or_default();
     }
-    (batches, last_read)
+    batches
 }
 
 fn body(key: &[u8; 32], batch: &Batch) -> serde_json::Value {
@@ -298,7 +332,7 @@ fn body(key: &[u8; 32], batch: &Batch) -> serde_json::Value {
     })
 }
 
-fn opted_in(db: &Db) -> bool {
+pub(super) fn opted_in(db: &Db) -> bool {
     db.get_setting(CONSENT).ok().flatten().as_deref() == Some("true")
 }
 
@@ -331,11 +365,93 @@ fn boundary_rows(db: &Db, now: i64) -> Result<Vec<super::Row>, ()> {
     Ok(vec![(SINCE, now.to_string()), (MARK, newest.to_string())])
 }
 
+/// When a player on the first terms agreed to riven sales; none before it is
+/// sent. Missing for everyone who agreed to both at once.
+fn rivens_since(db: &Db) -> Result<i64, ()> {
+    match db.get_setting(RIVEN_SINCE).map_err(|_| ())? {
+        Some(raw) => raw.parse().map_err(|_| ()),
+        None => Ok(0),
+    }
+}
+
+/// Whether everything a sale is sent with can be read. If not, none is sent.
+pub(super) fn sendable(db: &Db, reports: &PriceReports) -> bool {
+    reports.noted.load(Ordering::Acquire) && readable(db)
+}
+
+fn readable(db: &Db) -> bool {
+    matches!(load_key(db), Ok(Some(_)))
+        && mark(db).is_ok()
+        && since(db).is_ok()
+        && rivens_since(db).is_ok()
+}
+
+/// A run that did not end properly may have had sharing stopped with nowhere
+/// left to record it, so a sale made between its last sign of sharing and the
+/// next start is never sent. In unix seconds.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+struct Span {
+    after: i64,
+    before: i64,
+}
+
+/// The run's last sign of sharing, or 0 once it ended properly.
+fn running(db: &Db) -> Result<i64, ()> {
+    match db.get_setting(RUNNING).map_err(|_| ())? {
+        Some(raw) => raw.parse().map_err(|_| ()),
+        None => Ok(0),
+    }
+}
+
+/// A new run with prices on.
+pub(super) fn begin_run(db: &Db, reports: &PriceReports, now: i64) {
+    let mut spans: Vec<Span> = match db.get_setting(UNKNOWN) {
+        Ok(Some(raw)) => serde_json::from_str(&raw).unwrap_or(vec![Span {
+            after: 0,
+            before: now,
+        }]),
+        Ok(None) => Vec::new(),
+        Err(_) => vec![Span {
+            after: 0,
+            before: now,
+        }],
+    };
+    match running(db) {
+        Ok(0) => {}
+        Ok(after) => spans.push(Span { after, before: now }),
+        Err(()) => spans.push(Span {
+            after: 0,
+            before: now,
+        }),
+    }
+    let oldest = now - (MAX_SALE_AGE_DAYS as i64 + 1) * 24 * 60 * 60;
+    spans.retain(|span| span.before >= oldest);
+    let noted = serde_json::to_string(&spans).is_ok_and(|json| {
+        db.set_settings(&[(UNKNOWN, json), (RUNNING, now.to_string())])
+            .is_ok()
+    });
+    reports.noted.store(noted, Ordering::Release);
+    *crate::poison::guard(&reports.unknown) = spans;
+}
+
+/// Refused, the last sign stays older and the next run leaves out more.
+pub(super) fn still_running(db: &Db, reports: &PriceReports, now: i64) {
+    if db.set_setting(RUNNING, &now.to_string()).is_ok() {
+        reports.noted.store(true, Ordering::Release);
+    }
+}
+
+pub(super) fn end_run(db: &Db, reports: &PriceReports) {
+    reports.noted.store(false, Ordering::Release);
+    let _ = db.set_setting(RUNNING, "0");
+}
+
 /// What to store when this kind of sharing changes. Consent covers trades from
 /// now on, never the ledger already recorded nor a sale made before it and read
 /// from the log later. Consent already given stays as it is: sales waiting to be
 /// sent keep their place, and an install on the first terms still shares no
-/// riven sales until it includes them.
+/// riven sales until it includes them. If what it is sent with cannot be read,
+/// choosing the level again starts over from now, with the same coverage.
 pub(super) fn consent_rows(
     db: &Db,
     reports: &PriceReports,
@@ -349,17 +465,22 @@ pub(super) fn consent_rows(
             (CONSENT, "false".into()),
         ]);
     }
-    if reports.is_on() && opted_in(db) {
+    let already = reports.is_on() && opted_in(db);
+    if already && readable(db) {
         return Ok(Vec::new());
     }
-    let mut rows = Vec::new();
-    if load_key(db)?.is_none() {
+    let mut rows = vec![(RUNNING, now.as_second().to_string())];
+    // A key that cannot be read back can neither send nor delete anything more.
+    if !matches!(load_key(db), Ok(Some(_))) {
         let mut key = [0u8; 32];
         SysRng.try_fill_bytes(&mut key).map_err(|_| ())?;
         rows.push((KEY, hex(&key)));
     }
     rows.extend(boundary_rows(db, now.as_second())?);
-    rows.push((RIVEN_CONSENT, "true".into()));
+    rows.push((RIVEN_SINCE, now.as_second().to_string()));
+    if !already {
+        rows.push((RIVEN_CONSENT, "true".into()));
+    }
     rows.push((CONSENT, "true".into()));
     Ok(rows)
 }
@@ -394,12 +515,20 @@ pub(super) fn sent_now(db: &Db) -> u32 {
     sent_this_week(db, &iso_week(utc_date(Timestamp::now())))
 }
 
-pub(super) fn include_rivens(db: &Db, reports: &PriceReports) -> Result<(), String> {
+/// Only sales from `now` on: an earlier one can still be waiting in the queue.
+pub(super) fn include_rivens(
+    db: &Db,
+    reports: &PriceReports,
+    now: Timestamp,
+) -> Result<(), String> {
     if !reports.available || !reports.is_on() || !opted_in(db) {
         return Err("Share sale prices first.".into());
     }
-    db.set_setting(RIVEN_CONSENT, "true")
-        .map_err(|_| "Could not save this preference. Nothing has been shared.".to_string())
+    db.set_settings(&[
+        (RIVEN_SINCE, now.as_second().to_string()),
+        (RIVEN_CONSENT, "true".into()),
+    ])
+    .map_err(|_| "Could not save this preference. Nothing has been shared.".to_string())
 }
 
 /// Ask the service to delete this install's reports for the two weeks it still
@@ -489,15 +618,12 @@ async fn deliver(
     client: &reqwest::Client,
     endpoint: &str,
     body: &serde_json::Value,
-    consent: &mut watch::Receiver<bool>,
+    switch: &Switch,
+    made_under: Signal,
 ) -> Delivery {
-    if !*consent.borrow_and_update() {
+    let Some(response) = while_unchanged(switch, made_under, post(client, endpoint, body)).await
+    else {
         return Delivery::Retry;
-    }
-    let response = tokio::select! {
-        biased;
-        _ = consent.changed() => return Delivery::Retry,
-        response = post(client, endpoint, body) => response,
     };
     match response {
         Ok(reqwest::StatusCode::NO_CONTENT) => Delivery::Settled { accepted: true },
@@ -518,61 +644,88 @@ async fn pass(
     market: &(dyn Fn() -> std::sync::Arc<MarketData> + Sync),
     client: &reqwest::Client,
     base: &str,
-    consent: &mut watch::Receiver<bool>,
     reports: &PriceReports,
 ) -> bool {
     let _delivery = reports.delivery.lock().await;
-    let (Ok(Some(key)), Ok(from), Ok(since)) = (load_key(db), mark(db), since(db)) else {
-        return true;
-    };
-    let Ok(trades) = db.trades_after(from, TRADES_PER_PASS) else {
-        return false;
-    };
-    if trades.is_empty() {
+    // Before anything is read, so a sale read under one consent is never sent
+    // under a later one.
+    let made_under = reports.switch.now();
+    if !made_under.on || !reports.noted.load(Ordering::Acquire) {
         return true;
     }
+    let (Ok(Some(key)), Ok(from), Ok(since), Ok(rivens_since)) =
+        (load_key(db), mark(db), since(db), rivens_since(db))
+    else {
+        return true;
+    };
+    let Ok(mut trades) = db.trades_after(from, TRADES_PER_PASS) else {
+        return false;
+    };
+    let Some(last_read) = trades.last().map(|trade| trade.id) else {
+        return true;
+    };
+    let unknown = crate::poison::guard(&reports.unknown).clone();
+    trades.retain(|trade| {
+        !unknown
+            .iter()
+            .any(|span| (span.after..span.before).contains(&trade.at))
+    });
     let today = utc_date(Timestamp::now());
-    let (batches, last_read) = {
+    let mut batches = {
         let market = market();
         let held = if rivens_opted_in(db) {
             held_rivens(db)
         } else {
             Vec::new()
         };
-        plan(&trades, today, since, &|name: &str| {
-            market
-                .report_item(name)
-                .map(|(slug, tiered)| Resolved::Item(slug, tiered))
-                .or_else(|| {
-                    sold_riven(name, &held)
-                        .map(|(weapon, verdict)| Resolved::Riven(weapon, verdict))
-                })
-        })
+        plan(
+            &trades,
+            today,
+            Since {
+                sales: since,
+                rivens: rivens_since,
+            },
+            &|name: &str| {
+                market
+                    .report_item(name)
+                    .map(|(slug, tiered)| Resolved::Item(slug, tiered))
+                    .or_else(|| {
+                        sold_riven(name, &held)
+                            .map(|(weapon, verdict)| Resolved::Riven(weapon, verdict))
+                    })
+            },
+        )
     };
+    if let Some(batch) = batches.last_mut() {
+        batch.through = last_read;
+    }
     for batch in &batches {
         let endpoint = if batch.rivens {
             format!("{base}/riven-sales")
         } else {
             format!("{base}/sales")
         };
-        match deliver(client, &endpoint, &body(&key, batch), consent).await {
+        match deliver(
+            client,
+            &endpoint,
+            &body(&key, batch),
+            &reports.switch,
+            made_under,
+        )
+        .await
+        {
             Delivery::Settled { accepted } => {
                 if accepted {
                     add_sent(db, &iso_week(today), batch.sales.len());
                 }
-                if db.set_setting(MARK, &batch.through.to_string()).is_err() {
+                if !reports.advance(db, made_under, batch.through) {
                     return false;
                 }
             }
             Delivery::Retry => return false,
         }
     }
-    if batches.is_empty() {
-        if let Some(last) = last_read {
-            return db.set_setting(MARK, &last.to_string()).is_ok();
-        }
-    }
-    true
+    !batches.is_empty() || reports.advance(db, made_under, last_read)
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -679,7 +832,8 @@ async fn rate(
     base: &str,
     vote: RollVote,
 ) -> Result<Vec<RollVote>, String> {
-    if !reports.available || !*reports.consent.borrow() || !opted_in(db) {
+    let made_under = reports.switch.now();
+    if !reports.available || !made_under.on || !opted_in(db) {
         return Err("Share sale prices in Settings to rate verdicts.".into());
     }
     let Ok(Some(key)) = load_key(db) else {
@@ -696,7 +850,12 @@ async fn rate(
         "agree": vote.agree,
         "suggest": vote.suggest,
     });
-    match post(client, &format!("{base}/roll-vote"), &body).await {
+    let endpoint = format!("{base}/roll-vote");
+    let request = post(client, &endpoint, &body);
+    let Some(answer) = while_unchanged(&reports.switch, made_under, request).await else {
+        return Err("Sharing changed before the rating was sent.".into());
+    };
+    match answer {
         Ok(reqwest::StatusCode::NO_CONTENT) => {}
         Ok(status)
             if status.is_client_error() && status != reqwest::StatusCode::TOO_MANY_REQUESTS =>
@@ -718,9 +877,9 @@ async fn rate(
     Ok(votes)
 }
 
-pub fn start(app: tauri::AppHandle) {
+pub(super) fn start(app: tauri::AppHandle, on: bool) {
     let available = usage::allowed();
-    let enabled = available && opted_in(&app.state::<Db>());
+    let enabled = available && on;
     // Consent given before the boundary had a time: start it now, before the
     // game log is read, so a sale it replays from before now stays out.
     let db = app.state::<Db>();
@@ -728,7 +887,10 @@ pub fn start(app: tauri::AppHandle) {
         let _ = db.set_setting(SINCE, &Timestamp::now().as_second().to_string());
     }
     let reports = PriceReports::new(available, enabled);
-    let mut receiver = reports.consent.subscribe();
+    if enabled {
+        begin_run(&db, &reports, Timestamp::now().as_second());
+    }
+    let mut receiver = reports.switch.subscribe();
     app.manage(reports);
     if !available {
         return;
@@ -741,7 +903,7 @@ pub fn start(app: tauri::AppHandle) {
             let cache = app.try_state::<crate::services::market::cache::MarketCache>();
             if let (Some(cache), true) = (
                 cache,
-                *receiver.borrow_and_update() && opted_in(&app.state::<Db>()),
+                receiver.borrow_and_update().on && opted_in(&app.state::<Db>()),
             ) {
                 let market = || MarketData::load(&cache);
                 let delivered = pass(
@@ -749,7 +911,6 @@ pub fn start(app: tauri::AppHandle) {
                     &market,
                     &client,
                     BASE,
-                    &mut receiver,
                     &app.state::<PriceReports>(),
                 )
                 .await;

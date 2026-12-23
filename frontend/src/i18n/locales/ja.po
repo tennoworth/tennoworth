@@ -10164,9 +10164,15 @@ msgstr "完了したプラチナ取引のアイテム、数量、価格、売却
 
 #. What the level sends, continued.
 #, fuzzy
+msgctxt "sharing.prices.rivens"
+msgid "For a riven you sell, the weapon and roll verdict stand in for the item."
+msgstr "売却した Riven では、アイテムの代わりに武器とロール判定を送ります。"
+
+#. What the level sends, continued.
+#, fuzzy
 msgctxt "sharing.prices.more"
-msgid "For a riven you sell, the weapon and roll verdict stand in for the item. Rating a verdict sends your answer. An item’s price is published only once five installs report it in a week."
-msgstr "売却した Riven では、アイテムの代わりに武器とロール判定を送ります。判定を評価すると、その回答が送信されます。アイテムの価格は、1週間に5つのインストールから報告があった場合にのみ公開されます。"
+msgid "Rating a verdict sends your answer. An item’s price is published only once five installs report it in a week."
+msgstr "判定を評価すると、その回答が送信されます。アイテムの価格は、1週間に5つのインストールから報告があった場合にのみ公開されます。"
 
 #. Sharing level: the previous one, and diagnostics.
 #, fuzzy
@@ -10201,8 +10207,8 @@ msgstr "例：スキャンがゲームを読み取れなかったときの permi
 #. Terms, after the bold word “Diagnostics.”
 #, fuzzy
 msgctxt "sharing.diagnostics.terms"
-msgid "At most one report a day for each app version, and none when nothing broke. It holds the codes from the problem history below, each with “once”, “2 to 9 times” or “10 or more”, and a random token used for that report only. It never holds the time, the place in the code or anything from before you chose this level. TennoWorth adds it to daily totals and keeps only the token, for 14 days, so a repeat is not counted twice. It cannot be deleted later."
-msgstr "レポートはアプリのバージョンごとに1日最大1件で、不具合がなければ送りません。下の不具合履歴のコードにそれぞれ「1回」「2～9回」「10回以上」を付け、そのレポートだけに使うランダムなトークンを添えます。時刻、コード内の場所、このレベルを選ぶ前の内容は含みません。TennoWorth は日ごとの合計に加算し、再送を二重に数えないようトークンだけを14日間保存します。後から削除することはできません。"
+msgid "At most one report a day for each app version, and none when nothing broke. It holds the codes from the problem history below, each with “once”, “2 to 9 times” or “10 or more”, and a random token used for that report only. It never holds the time, the place in the code or anything from before you chose this level. TennoWorth adds it to daily totals and keeps only the token, for 14 days, so a repeat is not counted twice. It cannot be deleted later. When few people share, a day’s totals can be one player’s whole report."
+msgstr "レポートはアプリのバージョンごとに1日最大1件で、不具合がなければ送りません。下の不具合履歴のコードにそれぞれ「1回」「2～9回」「10回以上」を付け、そのレポートだけに使うランダムなトークンを添えます。時刻、コード内の場所、このレベルを選ぶ前の内容は含みません。TennoWorth は日ごとの合計に加算し、再送を二重に数えないようトークンだけを14日間保存します。後から削除することはできません。共有する人が少ないと、1日の合計が1人のプレイヤーのレポートそのものになることがあります。"
 
 #. Beside a kind of data that is shared.
 #. Max 14 characters.
@@ -10236,6 +10242,18 @@ msgctxt "sharing.historyOff"
 msgid "The problem history is off, so there are no codes to send."
 msgstr "不具合履歴がオフのため、送信するコードはありません。"
 
+#. Note beside a kind of data.
+#, fuzzy
+msgctxt "sharing.blocked"
+msgid "A saved record can’t be read, so nothing is sent. Choose your level again to start fresh from now."
+msgstr "保存された記録を読み取れないため、何も送信していません。レベルをもう一度選ぶと、今から新しく始まります。"
+
+#. Follows that note beside sale prices.
+#, fuzzy
+msgctxt "sharing.blockedPrices"
+msgid "Price reports already sent may then no longer be deletable."
+msgstr "送信済みの価格レポートは、その後削除できなくなることがあります。"
+
 #. Note to someone who chose this before the levels existed.
 #, fuzzy
 msgctxt "sharing.pricesOnly"
@@ -10268,6 +10286,18 @@ msgstr "今後、毎日のカウント、売却価格、診断を共有します
 
 #. Status.
 #, fuzzy
+msgctxt "sharing.now.historyOff"
+msgid "Sharing the daily count and sale prices from now on. Diagnostics send nothing while the problem history is off."
+msgstr "今後、毎日のカウントと売却価格を共有します。不具合履歴がオフの間、診断は何も送信しません。"
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.blocked"
+msgid "Not everything on this level is being sent. The list below says what is not."
+msgstr "このレベルの一部は送信されていません。送信されないものは下のリストで確認できます。"
+
+#. Status.
+#, fuzzy
 msgctxt "sharing.now.pricesOnly"
 msgid "Sharing sale prices."
 msgstr "売却価格を共有しています。"
@@ -10275,8 +10305,8 @@ msgstr "売却価格を共有しています。"
 #. Terms. Keep <b> around the opening words.
 #, fuzzy
 msgctxt "sharing.never"
-msgid "<b>Never sent, at any level:</b> who you traded with, your inventory, a riven’s stats or name, your game or warframe.market account, screenshots, file paths or error text."
-msgstr "<b>どのレベルでも送信しないもの：</b>取引相手、インベントリ、Riven のステータスや名前、ゲームや warframe.market のアカウント、スクリーンショット、ファイルのパス、エラーの文面。"
+msgid "<b>Never sent, at any level:</b> who you traded with, your inventory, your game or warframe.market account, screenshots, file paths or error text. A riven’s name and stats are not sent either, except the one stat you pick when you correct a roll verdict."
+msgstr "<b>どのレベルでも送信しないもの：</b>取引相手、インベントリ、ゲームや warframe.market のアカウント、スクリーンショット、ファイルのパス、エラーの文面。Riven の名前とステータスも送信しませんが、ロール判定を訂正するときに選んだ1つのステータスだけは送信します。"
 
 #. Terms.
 #, fuzzy
@@ -10305,8 +10335,14 @@ msgstr "このレベルを保存できませんでした。新しく共有され
 #. Error before a Try again button.
 #, fuzzy
 msgctxt "sharing.lowerFailed"
-msgid "Couldn’t save this level. What it leaves out has stopped for now, but would start again with TennoWorth. Try again before closing it."
-msgstr "このレベルを保存できませんでした。含まれないものは今は停止していますが、TennoWorth の次回起動時に再開します。閉じる前にもう一度お試しください。"
+msgid "Couldn’t save this level. What it leaves out has stopped for now, but would start again with TennoWorth. Nothing from the time it was stopped is ever sent. Try again before closing it."
+msgstr "このレベルを保存できませんでした。含まれないものは今は停止していますが、TennoWorth の次回起動時に再開します。停止していた間の内容は決して送信しません。閉じる前にもう一度お試しください。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "sharing.lowerKept"
+msgid "Your settings would not take this level. What it leaves out has stopped and stays stopped after a restart. TennoWorth keeps trying to save it."
+msgstr "設定がこのレベルを受け付けませんでした。含まれないものは停止しており、再起動後も停止したままです。TennoWorth は保存を試し続けます。"
 
 #. Setting help.
 #, fuzzy
@@ -16185,8 +16221,8 @@ msgstr "当方の管理下にはどこにも行きません。デスクトップ
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.data.a2"
-msgid "No TennoWorth accounts or website analytics. Sharing from the desktop app is optional and off by default. You choose a level in Settings: a daily count that the app ran, then what your platinum trades sold for, then codes for what broke in the app. Inventory stays local."
-msgstr "TennoWorth のアカウントもウェブサイトのアクセス解析もありません。デスクトップアプリからの共有は任意で、初期設定ではオフです。設定でレベルを選びます。アプリが動いたことの毎日のカウント、次にプラチナ取引で売れた価格、次にアプリの不具合のコードです。インベントリはローカルにとどまります。"
+msgid "No TennoWorth accounts or website analytics. Sharing from the desktop app is optional and off by default. You choose a level in Settings: a daily count that the app ran, then the prices of your platinum trades, then codes for what broke in the app. Inventory stays local."
+msgstr "TennoWorth のアカウントもウェブサイトのアクセス解析もありません。デスクトップアプリからの共有は任意で、初期設定ではオフです。設定でレベルを選びます。アプリが動いたことの毎日のカウント、次にプラチナ取引の価格、次にアプリの不具合のコードです。インベントリはローカルにとどまります。"
 
 #. Column heading.
 #, fuzzy

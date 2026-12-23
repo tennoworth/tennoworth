@@ -10164,9 +10164,15 @@ msgstr "Dla zakończonych wymian za platynę: przedmiot, ilość, cena, sprzeda�
 
 #. What the level sends, continued.
 #, fuzzy
+msgctxt "sharing.prices.rivens"
+msgid "For a riven you sell, the weapon and roll verdict stand in for the item."
+msgstr "Przy sprzedanym Rivenie zamiast przedmiotu wysyłana jest broń i werdykt rolla."
+
+#. What the level sends, continued.
+#, fuzzy
 msgctxt "sharing.prices.more"
-msgid "For a riven you sell, the weapon and roll verdict stand in for the item. Rating a verdict sends your answer. An item’s price is published only once five installs report it in a week."
-msgstr "Przy sprzedanym Rivenie zamiast przedmiotu wysyłana jest broń i werdykt rolla. Ocena werdyktu wysyła twoją odpowiedź. Cena przedmiotu jest publikowana dopiero, gdy w tygodniu zgłosi ją pięć instalacji."
+msgid "Rating a verdict sends your answer. An item’s price is published only once five installs report it in a week."
+msgstr "Ocena werdyktu wysyła twoją odpowiedź. Cena przedmiotu jest publikowana dopiero, gdy w tygodniu zgłosi ją pięć instalacji."
 
 #. Sharing level: the previous one, and diagnostics.
 #, fuzzy
@@ -10201,8 +10207,8 @@ msgstr "Na przykład permission_denied, gdy skan nie mógł odczytać gry. Nigdy
 #. Terms, after the bold word “Diagnostics.”
 #, fuzzy
 msgctxt "sharing.diagnostics.terms"
-msgid "At most one report a day for each app version, and none when nothing broke. It holds the codes from the problem history below, each with “once”, “2 to 9 times” or “10 or more”, and a random token used for that report only. It never holds the time, the place in the code or anything from before you chose this level. TennoWorth adds it to daily totals and keeps only the token, for 14 days, so a repeat is not counted twice. It cannot be deleted later."
-msgstr "Najwyżej jeden raport dziennie na każdą wersję aplikacji i żaden, gdy nic się nie zepsuło. Zawiera kody z historii problemów poniżej, każdy z oznaczeniem „raz”, „od 2 do 9 razy” lub „10 lub więcej”, oraz losowy token użyty tylko w tym raporcie. Nigdy nie zawiera godziny, miejsca w kodzie ani niczego sprzed wyboru tego poziomu. TennoWorth dodaje go do dziennych sum i zachowuje tylko token, przez 14 dni, aby powtórka nie liczyła się dwa razy. Później nie można go usunąć."
+msgid "At most one report a day for each app version, and none when nothing broke. It holds the codes from the problem history below, each with “once”, “2 to 9 times” or “10 or more”, and a random token used for that report only. It never holds the time, the place in the code or anything from before you chose this level. TennoWorth adds it to daily totals and keeps only the token, for 14 days, so a repeat is not counted twice. It cannot be deleted later. When few people share, a day’s totals can be one player’s whole report."
+msgstr "Najwyżej jeden raport dziennie na każdą wersję aplikacji i żaden, gdy nic się nie zepsuło. Zawiera kody z historii problemów poniżej, każdy z oznaczeniem „raz”, „od 2 do 9 razy” lub „10 lub więcej”, oraz losowy token użyty tylko w tym raporcie. Nigdy nie zawiera godziny, miejsca w kodzie ani niczego sprzed wyboru tego poziomu. TennoWorth dodaje go do dziennych sum i zachowuje tylko token, przez 14 dni, aby powtórka nie liczyła się dwa razy. Później nie można go usunąć. Gdy udostępnia niewiele osób, sumy z jednego dnia mogą być całym raportem jednego gracza."
 
 #. Beside a kind of data that is shared.
 #. Max 14 characters.
@@ -10236,6 +10242,18 @@ msgctxt "sharing.historyOff"
 msgid "The problem history is off, so there are no codes to send."
 msgstr "Historia problemów jest wyłączona, więc nie ma kodów do wysłania."
 
+#. Note beside a kind of data.
+#, fuzzy
+msgctxt "sharing.blocked"
+msgid "A saved record can’t be read, so nothing is sent. Choose your level again to start fresh from now."
+msgstr "Nie można odczytać zapisanego rekordu, więc nic nie jest wysyłane. Wybierz swój poziom ponownie, aby zacząć od nowa od teraz."
+
+#. Follows that note beside sale prices.
+#, fuzzy
+msgctxt "sharing.blockedPrices"
+msgid "Price reports already sent may then no longer be deletable."
+msgstr "Wysłanych już raportów cen może nie dać się potem usunąć."
+
 #. Note to someone who chose this before the levels existed.
 #, fuzzy
 msgctxt "sharing.pricesOnly"
@@ -10268,6 +10286,18 @@ msgstr "Od teraz udostępniane są dzienne zliczanie, ceny sprzedaży i diagnost
 
 #. Status.
 #, fuzzy
+msgctxt "sharing.now.historyOff"
+msgid "Sharing the daily count and sale prices from now on. Diagnostics send nothing while the problem history is off."
+msgstr "Od teraz udostępniane są dzienne zliczanie i ceny sprzedaży. Diagnostyka nie wysyła nic, dopóki historia problemów jest wyłączona."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.blocked"
+msgid "Not everything on this level is being sent. The list below says what is not."
+msgstr "Nie wszystko z tego poziomu jest wysyłane. Lista poniżej pokazuje, co nie jest."
+
+#. Status.
+#, fuzzy
 msgctxt "sharing.now.pricesOnly"
 msgid "Sharing sale prices."
 msgstr "Udostępniane są ceny sprzedaży."
@@ -10275,8 +10305,8 @@ msgstr "Udostępniane są ceny sprzedaży."
 #. Terms. Keep <b> around the opening words.
 #, fuzzy
 msgctxt "sharing.never"
-msgid "<b>Never sent, at any level:</b> who you traded with, your inventory, a riven’s stats or name, your game or warframe.market account, screenshots, file paths or error text."
-msgstr "<b>Nigdy niewysyłane, na żadnym poziomie:</b> z kim się wymieniasz, twój Ekwipunek, statystyki ani nazwa Rivena, twoje konto w grze lub na warframe.market, zrzuty ekranu, ścieżki plików ani treści błędów."
+msgid "<b>Never sent, at any level:</b> who you traded with, your inventory, your game or warframe.market account, screenshots, file paths or error text. A riven’s name and stats are not sent either, except the one stat you pick when you correct a roll verdict."
+msgstr "<b>Nigdy niewysyłane, na żadnym poziomie:</b> z kim się wymieniasz, twój Ekwipunek, twoje konto w grze lub na warframe.market, zrzuty ekranu, ścieżki plików ani treści błędów. Nazwa i statystyki Rivena też nie są wysyłane, poza jedną statystyką, którą wybierasz, poprawiając werdykt."
 
 #. Terms.
 #, fuzzy
@@ -10305,8 +10335,14 @@ msgstr "Nie udało się zapisać tego poziomu. Nic nowego nie jest udostępniane
 #. Error before a Try again button.
 #, fuzzy
 msgctxt "sharing.lowerFailed"
-msgid "Couldn’t save this level. What it leaves out has stopped for now, but would start again with TennoWorth. Try again before closing it."
-msgstr "Nie udało się zapisać tego poziomu. To, co pomija, na razie zatrzymano, ale ruszyłoby ponownie razem z TennoWorth. Spróbuj ponownie przed zamknięciem."
+msgid "Couldn’t save this level. What it leaves out has stopped for now, but would start again with TennoWorth. Nothing from the time it was stopped is ever sent. Try again before closing it."
+msgstr "Nie udało się zapisać tego poziomu. To, co pomija, na razie zatrzymano, ale ruszyłoby ponownie razem z TennoWorth. Nic z czasu zatrzymania nigdy nie jest wysyłane. Spróbuj ponownie przed zamknięciem."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "sharing.lowerKept"
+msgid "Your settings would not take this level. What it leaves out has stopped and stays stopped after a restart. TennoWorth keeps trying to save it."
+msgstr "Ustawienia nie przyjęły tego poziomu. To, co pomija, jest zatrzymane i takie pozostanie po ponownym uruchomieniu. TennoWorth nadal próbuje go zapisać."
 
 #. Setting help.
 #, fuzzy
@@ -16185,8 +16221,8 @@ msgstr "Nigdzie, nad czym mamy kontrolę. Aplikacja na komputer skanuje grę i p
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.data.a2"
-msgid "No TennoWorth accounts or website analytics. Sharing from the desktop app is optional and off by default. You choose a level in Settings: a daily count that the app ran, then what your platinum trades sold for, then codes for what broke in the app. Inventory stays local."
-msgstr "Bez kont TennoWorth i analityki na stronie. Udostępnianie z aplikacji jest opcjonalne i domyślnie wyłączone. W Ustawieniach wybierasz poziom: dzienne zliczanie, że aplikacja działała, potem za ile sprzedały się twoje wymiany za platynę, potem kody tego, co się zepsuło w aplikacji. Ekwipunek zostaje lokalnie."
+msgid "No TennoWorth accounts or website analytics. Sharing from the desktop app is optional and off by default. You choose a level in Settings: a daily count that the app ran, then the prices of your platinum trades, then codes for what broke in the app. Inventory stays local."
+msgstr "Bez kont TennoWorth i analityki na stronie. Udostępnianie z aplikacji jest opcjonalne i domyślnie wyłączone. W Ustawieniach wybierasz poziom: dzienne zliczanie, że aplikacja działała, potem ceny twoich wymian za platynę, potem kody tego, co się zepsuło w aplikacji. Ekwipunek zostaje lokalnie."
 
 #. Column heading.
 #, fuzzy

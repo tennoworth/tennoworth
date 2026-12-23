@@ -29,7 +29,8 @@ settings cannot be read or changed through generic settings IPC commands.
 Turning off cancels pending work; an already-delivered request cannot be undone.
 If saving withdrawal fails, reporting stops for the session and the UI asks the
 user to retry before restarting. Daily state survives restarts and same-day
-opt-out/opt-in to avoid duplicate attempts. Corrupt daily state fails closed.
+opt-out/opt-in to avoid duplicate attempts. If daily state cannot be read, that
+day counts as done and the next one is offered as usual.
 
 The collector atomically inserts a SHA-256 token hash and increments that day's
 count only for a new hash. It stores no per-token metadata besides the UTC date.

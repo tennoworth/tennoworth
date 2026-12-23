@@ -10164,9 +10164,15 @@ msgstr "Tamamlanan platin takasları için: eşya, miktar, fiyat, satış veya a
 
 #. What the level sends, continued.
 #, fuzzy
+msgctxt "sharing.prices.rivens"
+msgid "For a riven you sell, the weapon and roll verdict stand in for the item."
+msgstr "Sattığın bir Riven için eşyanın yerini silah ve roll değerlendirmesi alır."
+
+#. What the level sends, continued.
+#, fuzzy
 msgctxt "sharing.prices.more"
-msgid "For a riven you sell, the weapon and roll verdict stand in for the item. Rating a verdict sends your answer. An item’s price is published only once five installs report it in a week."
-msgstr "Sattığın bir Riven için eşyanın yerini silah ve roll değerlendirmesi alır. Bir değerlendirmeyi puanlamak yanıtını gönderir. Bir eşyanın fiyatı ancak bir haftada beş kurulum bildirdiğinde yayımlanır."
+msgid "Rating a verdict sends your answer. An item’s price is published only once five installs report it in a week."
+msgstr "Bir değerlendirmeyi puanlamak yanıtını gönderir. Bir eşyanın fiyatı ancak bir haftada beş kurulum bildirdiğinde yayımlanır."
 
 #. Sharing level: the previous one, and diagnostics.
 #, fuzzy
@@ -10201,8 +10207,8 @@ msgstr "Örneğin bir tarama oyunu okuyamadığında permission_denied. Hata met
 #. Terms, after the bold word “Diagnostics.”
 #, fuzzy
 msgctxt "sharing.diagnostics.terms"
-msgid "At most one report a day for each app version, and none when nothing broke. It holds the codes from the problem history below, each with “once”, “2 to 9 times” or “10 or more”, and a random token used for that report only. It never holds the time, the place in the code or anything from before you chose this level. TennoWorth adds it to daily totals and keeps only the token, for 14 days, so a repeat is not counted twice. It cannot be deleted later."
-msgstr "Her uygulama sürümü için günde en fazla bir rapor; hiçbir şey bozulmadıysa rapor yok. Aşağıdaki sorun geçmişindeki kodları, her birini “bir kez”, “2 ila 9 kez” veya “10 ya da daha fazla” ile, ve yalnızca o raporda kullanılan rastgele bir belirteci içerir. Saati, koddaki yeri veya bu düzeyi seçmenden önceki hiçbir şeyi asla içermez. TennoWorth bunu günlük toplamlara ekler ve bir tekrarın iki kez sayılmaması için yalnızca belirteci 14 gün saklar. Sonradan silinemez."
+msgid "At most one report a day for each app version, and none when nothing broke. It holds the codes from the problem history below, each with “once”, “2 to 9 times” or “10 or more”, and a random token used for that report only. It never holds the time, the place in the code or anything from before you chose this level. TennoWorth adds it to daily totals and keeps only the token, for 14 days, so a repeat is not counted twice. It cannot be deleted later. When few people share, a day’s totals can be one player’s whole report."
+msgstr "Her uygulama sürümü için günde en fazla bir rapor; hiçbir şey bozulmadıysa rapor yok. Aşağıdaki sorun geçmişindeki kodları, her birini “bir kez”, “2 ila 9 kez” veya “10 ya da daha fazla” ile, ve yalnızca o raporda kullanılan rastgele bir belirteci içerir. Saati, koddaki yeri veya bu düzeyi seçmenden önceki hiçbir şeyi asla içermez. TennoWorth bunu günlük toplamlara ekler ve bir tekrarın iki kez sayılmaması için yalnızca belirteci 14 gün saklar. Sonradan silinemez. Az kişi paylaştığında bir günün toplamları tek bir oyuncunun raporunun tamamı olabilir."
 
 #. Beside a kind of data that is shared.
 #. Max 14 characters.
@@ -10236,6 +10242,18 @@ msgctxt "sharing.historyOff"
 msgid "The problem history is off, so there are no codes to send."
 msgstr "Sorun geçmişi kapalı, bu yüzden gönderilecek kod yok."
 
+#. Note beside a kind of data.
+#, fuzzy
+msgctxt "sharing.blocked"
+msgid "A saved record can’t be read, so nothing is sent. Choose your level again to start fresh from now."
+msgstr "Kayıtlı bir veri okunamıyor, bu yüzden hiçbir şey gönderilmiyor. Şu andan itibaren yeniden başlamak için düzeyini tekrar seç."
+
+#. Follows that note beside sale prices.
+#, fuzzy
+msgctxt "sharing.blockedPrices"
+msgid "Price reports already sent may then no longer be deletable."
+msgstr "Önceden gönderilen fiyat raporları bundan sonra silinemeyebilir."
+
 #. Note to someone who chose this before the levels existed.
 #, fuzzy
 msgctxt "sharing.pricesOnly"
@@ -10268,6 +10286,18 @@ msgstr "Bundan sonra günlük sayım, satış fiyatları ve tanılama paylaşıl
 
 #. Status.
 #, fuzzy
+msgctxt "sharing.now.historyOff"
+msgid "Sharing the daily count and sale prices from now on. Diagnostics send nothing while the problem history is off."
+msgstr "Bundan sonra günlük sayım ve satış fiyatları paylaşılıyor. Sorun geçmişi kapalıyken tanılama hiçbir şey göndermez."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.blocked"
+msgid "Not everything on this level is being sent. The list below says what is not."
+msgstr "Bu düzeydeki her şey gönderilmiyor. Gönderilmeyenler aşağıdaki listede."
+
+#. Status.
+#, fuzzy
 msgctxt "sharing.now.pricesOnly"
 msgid "Sharing sale prices."
 msgstr "Satış fiyatları paylaşılıyor."
@@ -10275,8 +10305,8 @@ msgstr "Satış fiyatları paylaşılıyor."
 #. Terms. Keep <b> around the opening words.
 #, fuzzy
 msgctxt "sharing.never"
-msgid "<b>Never sent, at any level:</b> who you traded with, your inventory, a riven’s stats or name, your game or warframe.market account, screenshots, file paths or error text."
-msgstr "<b>Hiçbir düzeyde gönderilmez:</b> kiminle takas yaptığın, Envanterin, bir Riven'ın özellikleri veya adı, oyun ya da warframe.market hesabın, ekran görüntüleri, dosya yolları veya hata metinleri."
+msgid "<b>Never sent, at any level:</b> who you traded with, your inventory, your game or warframe.market account, screenshots, file paths or error text. A riven’s name and stats are not sent either, except the one stat you pick when you correct a roll verdict."
+msgstr "<b>Hiçbir düzeyde gönderilmez:</b> kiminle takas yaptığın, Envanterin, oyun ya da warframe.market hesabın, ekran görüntüleri, dosya yolları veya hata metinleri. Bir Riven'ın adı ve özellikleri de gönderilmez; yalnızca bir değerlendirmeyi düzeltirken seçtiğin tek özellik gönderilir."
 
 #. Terms.
 #, fuzzy
@@ -10305,8 +10335,14 @@ msgstr "Bu düzey kaydedilemedi. Yeni bir şey paylaşılmıyor."
 #. Error before a Try again button.
 #, fuzzy
 msgctxt "sharing.lowerFailed"
-msgid "Couldn’t save this level. What it leaves out has stopped for now, but would start again with TennoWorth. Try again before closing it."
-msgstr "Bu düzey kaydedilemedi. Dışarıda bıraktıkları şimdilik durdu, ancak TennoWorth ile yeniden başlar. Kapatmadan önce tekrar dene."
+msgid "Couldn’t save this level. What it leaves out has stopped for now, but would start again with TennoWorth. Nothing from the time it was stopped is ever sent. Try again before closing it."
+msgstr "Bu düzey kaydedilemedi. Dışarıda bıraktıkları şimdilik durdu, ancak TennoWorth ile yeniden başlar. Durduğu süreden hiçbir şey asla gönderilmez. Kapatmadan önce tekrar dene."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "sharing.lowerKept"
+msgid "Your settings would not take this level. What it leaves out has stopped and stays stopped after a restart. TennoWorth keeps trying to save it."
+msgstr "Ayarların bu düzeyi kabul etmedi. Dışarıda bıraktıkları durdu ve yeniden başlatınca da durmuş kalır. TennoWorth kaydetmeyi denemeyi sürdürür."
 
 #. Setting help.
 #, fuzzy
@@ -16185,8 +16221,8 @@ msgstr "Kontrol ettiğimiz hiçbir yere. Masaüstü uygulaması oyunu tarar ve E
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.data.a2"
-msgid "No TennoWorth accounts or website analytics. Sharing from the desktop app is optional and off by default. You choose a level in Settings: a daily count that the app ran, then what your platinum trades sold for, then codes for what broke in the app. Inventory stays local."
-msgstr "TennoWorth hesabı veya web sitesi analitiği yok. Masaüstü uygulamasından paylaşım isteğe bağlıdır ve varsayılan olarak kapalıdır. Ayarlar'da bir düzey seçersin: uygulamanın çalıştığına dair günlük sayım, sonra platin takaslarının kaça satıldığı, sonra uygulamada bozulan şeylerin kodları. Envanter yerelde kalır."
+msgid "No TennoWorth accounts or website analytics. Sharing from the desktop app is optional and off by default. You choose a level in Settings: a daily count that the app ran, then the prices of your platinum trades, then codes for what broke in the app. Inventory stays local."
+msgstr "TennoWorth hesabı veya web sitesi analitiği yok. Masaüstü uygulamasından paylaşım isteğe bağlıdır ve varsayılan olarak kapalıdır. Ayarlar'da bir düzey seçersin: uygulamanın çalıştığına dair günlük sayım, sonra platin takaslarının fiyatları, sonra uygulamada bozulan şeylerin kodları. Envanter yerelde kalır."
 
 #. Column heading.
 #, fuzzy

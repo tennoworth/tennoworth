@@ -260,12 +260,16 @@ fn deleting_the_history_deletes_what_was_taken_from_it() {
     )]);
     let now = "2026-12-20T03:00:00Z";
     assert_eq!(offered(&db, &problems, now, &held).len(), 1);
-    problems.forget_waiting(&db).unwrap();
+    problems
+        .forget_waiting(&db, at("2026-12-20T03:00:00Z"))
+        .unwrap();
     assert!(load(&db).unwrap().waiting.is_empty());
 
     // Read before it was deleted, stored after: refused.
     let raced = prepare(&db, &problems, at("2026-12-21T03:00:00Z"), || {
-        problems.forget_waiting(&db).unwrap();
+        problems
+            .forget_waiting(&db, at("2026-12-20T03:00:00Z"))
+            .unwrap();
         Ok(history(&[entry(
             "2026-12-20T04:00:00Z",
             "0.10.118",
@@ -278,7 +282,9 @@ fn deleting_the_history_deletes_what_was_taken_from_it() {
     assert!(load(&db).unwrap().waiting.is_empty());
 
     let never = Db::open_in_memory().unwrap();
-    Problems::new(true, false).forget_waiting(&never).unwrap();
+    Problems::new(true, false)
+        .forget_waiting(&never, at("2026-12-20T03:00:00Z"))
+        .unwrap();
     assert_eq!(never.get_setting(QUEUE).unwrap(), None);
 }
 
@@ -299,7 +305,25 @@ fn a_damaged_queue_sends_nothing() {
             held.clone()
         ))
         .is_err());
+        assert!(!readable(&db));
     }
+    // Deleting the history still works, and starts over from now.
+    problems
+        .forget_waiting(&db, at("2026-12-20T03:20:00Z"))
+        .unwrap();
+    assert!(readable(&db));
+    assert!(offered(&db, &problems, "2026-12-20T05:00:00Z", &held).is_empty());
+    let later = history(&[entry(
+        "2026-12-20T04:00:00Z",
+        "0.10.118",
+        "scan",
+        "scan_busy",
+        1,
+    )]);
+    assert_eq!(
+        offered(&db, &problems, "2026-12-20T05:00:00Z", &later).len(),
+        1
+    );
 }
 
 struct Service {
@@ -361,10 +385,9 @@ fn sample() -> Report {
 async fn a_request_carries_the_report_and_nothing_about_the_player() {
     let mut service = service(&[204]).await;
     let problems = Problems::new(true, true);
-    let signal = *problems.signal.borrow();
-    let mut receiver = problems.signal.subscribe();
+    let signal = problems.switch.now();
     let client = usage::client().unwrap();
-    assert!(deliver(&client, &service.url, &sample(), signal, &mut receiver).await);
+    assert!(deliver(&client, &service.url, &sample(), &problems.switch, signal).await);
     let request = service.requests.recv().await.unwrap();
     let (head, body) = request.split_once("\r\n\r\n").unwrap();
     assert_eq!(
@@ -385,22 +408,33 @@ async fn a_request_carries_the_report_and_nothing_about_the_player() {
 
 #[tokio::test]
 async fn only_a_final_answer_settles_a_report() {
-    let service = service(&[204, 400, 413, 408, 429, 503]).await;
+    let answers = fixture()["answers"].clone();
+    let listed =
+        |name: &str| -> Vec<u16> { serde_json::from_value(answers[name].clone()).unwrap() };
     let problems = Problems::new(true, true);
-    let signal = *problems.signal.borrow();
-    let mut receiver = problems.signal.subscribe();
+    let signal = problems.switch.now();
     let client = usage::client().unwrap();
-    for settled in [true, true, true, false, false, false] {
-        let done = deliver(&client, &service.url, &sample(), signal, &mut receiver).await;
-        assert_eq!(done, settled);
+    // The last group is not the service's: a proxy's challenge, a route that is
+    // not there yet, a redirect.
+    for (statuses, settled) in [
+        (listed("counted"), true),
+        (listed("final"), true),
+        (listed("later"), false),
+        (vec![401, 403, 404, 405, 422, 302, 500, 502], false),
+    ] {
+        for status in statuses {
+            let service = service(Vec::leak(vec![status])).await;
+            let done = deliver(&client, &service.url, &sample(), &problems.switch, signal).await;
+            assert_eq!(done, settled, "{status}");
+        }
     }
     assert!(
         !deliver(
             &client,
             "http://127.0.0.1:1/",
             &sample(),
-            signal,
-            &mut receiver
+            &problems.switch,
+            signal
         )
         .await
     );
@@ -413,16 +447,15 @@ async fn lowering_the_level_or_deleting_the_history_stops_a_request_at_once() {
         (|problems: &Problems| problems.switch(false)) as fn(&Problems),
         |problems| {
             problems
-                .forget_waiting(&Db::open_in_memory().unwrap())
+                .forget_waiting(&Db::open_in_memory().unwrap(), Timestamp::now())
                 .unwrap();
         },
     ] {
         let mut service = service(&[]).await;
         let problems = Problems::new(true, true);
-        let signal = *problems.signal.borrow();
-        let mut receiver = problems.signal.subscribe();
+        let signal = problems.switch.now();
         let report = sample();
-        let sending = deliver(&client, &service.url, &report, signal, &mut receiver);
+        let sending = deliver(&client, &service.url, &report, &problems.switch, signal);
         let stopping = async {
             service.requests.recv().await.unwrap();
             stop(&problems);
@@ -437,7 +470,7 @@ async fn lowering_the_level_or_deleting_the_history_stops_a_request_at_once() {
         // Made before the change, so agreeing again does not let it out.
         problems.switch(true);
         let mut answering = self::service(&[204]).await;
-        assert!(!deliver(&client, &answering.url, &report, signal, &mut receiver).await);
+        assert!(!deliver(&client, &answering.url, &report, &problems.switch, signal).await);
         assert!(answering.requests.try_recv().is_err());
     }
 }

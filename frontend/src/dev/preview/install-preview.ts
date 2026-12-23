@@ -88,12 +88,15 @@ export async function installPreview() {
   let protectionPlan: ProtectionPlan = { reserves: {}, goal: null };
   // `sharing` asks the one-time question; `sharing-error` refuses the save. `sharing-prices` is an
   // install that shares prices alone, `sharing-rivens` one from before riven sales were covered.
+  // `sharing-blocked` has damaged records, and `sharing-unsaved` refuses to save a lower level.
   const sharingOn = (level: SharingLevel): SharingStatus => {
     const at = SHARING_LEVELS.indexOf(level);
-    return { level, available: true, chosen: true, count: at >= 1, prices: at >= 2, rivens: at >= 2, diagnostics: at >= 3, sent_this_week: 0 };
+    return { level, available: true, chosen: true, count: at >= 1, prices: at >= 2, rivens: at >= 2, diagnostics: at >= 3, sent_this_week: 0, blocked: [], unsaved: null };
   };
   let sharing: SharingStatus = scenario === 'sharing-prices' ? { ...sharingOn('prices'), level: null, chosen: false, count: false, sent_this_week: 3 }
     : scenario === 'sharing-rivens' ? { ...sharingOn('prices'), chosen: false, rivens: false, sent_this_week: 12 }
+    : scenario === 'sharing-blocked' ? { ...sharingOn('diagnostics'), blocked: ['prices', 'diagnostics'] }
+    : scenario === 'sharing-unsaved' ? sharingOn('diagnostics')
     : { ...sharingOn('nothing'), chosen: false, available: scenario?.startsWith('sharing') ?? false };
   // `problem-history` has entries; `problem-history-error` also refuses to delete them.
   const problemSamples: ProblemEntry[] = [
@@ -249,6 +252,10 @@ export async function installPreview() {
     if (cmd === 'set_sharing_level') {
       if (scenario === 'sharing-error') return Promise.reject(new Error('Sample sharing save failed.'));
       const next = sharingOn(args?.level as SharingLevel);
+      if (scenario === 'sharing-unsaved' && next.level !== 'diagnostics') {
+        sharing = { ...next, unsaved: { level: args?.level as SharingLevel, survives_restart: next.level !== 'nothing' } };
+        return Promise.reject(new Error('Sample sharing save failed.'));
+      }
       sharing = { ...next, rivens: next.prices && (sharing.prices ? sharing.rivens : true), sent_this_week: sharing.sent_this_week };
       return Promise.resolve({ ...sharing });
     }

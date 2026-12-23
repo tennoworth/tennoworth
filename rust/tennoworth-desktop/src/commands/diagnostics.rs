@@ -59,7 +59,7 @@ pub async fn clear_diagnostics(app: tauri::AppHandle) -> Result<ProblemHistory, 
 /// After the history, so nothing can be taken from it again in between.
 fn forget_unsent(app: &tauri::AppHandle) -> Result<(), CmdError> {
     app.state::<Problems>()
-        .forget_waiting(&app.state::<Db>())
+        .forget_waiting(&app.state::<Db>(), jiff::Timestamp::now())
         .map_err(|()| CmdError::internal("Problem codes waiting to be sent were not deleted."))
 }
 

@@ -7,24 +7,38 @@ struct Install {
     usage: Usage,
     prices: PriceReports,
     problems: Problems,
+    dir: Option<tempfile::TempDir>,
 }
 
-/// The app after a restart: what is on is what was stored.
-fn started(db: Db) -> Install {
-    let on = |key: &str| db.get_setting(key).unwrap().as_deref() == Some("true");
-    let (count, prices, problems) = (
-        on("usage.consent-v1"),
-        on("reports.sales-consent-v1"),
-        on("diagnostics.sharing-consent-v1"),
-    );
+/// The app after a restart, as [`start`] sets it up.
+fn started_in(db: Db, dir: Option<tempfile::TempDir>) -> Install {
+    let fallback = match &dir {
+        Some(dir) => Fallback(dir.path().join("sharing-lowered.json")),
+        None => Fallback(PathBuf::from("/nowhere/sharing-lowered.json")),
+    };
+    let cap = fallback.read();
+    let [(_, count), (_, prices), (_, codes)] = allowed_at_start(&db, cap);
     Install {
         db,
-        sharing: Sharing::default(),
+        sharing: Sharing {
+            unsaved: Mutex::new(cap.map(|level| Unsaved {
+                level,
+                survives_restart: true,
+            })),
+            fallback,
+        },
         usage: Usage::new(true, count),
         prices: PriceReports::new(true, prices),
-        problems: Problems::new(true, problems),
+        problems: Problems::new(true, codes),
+        dir,
     }
 }
+
+fn started(db: Db) -> Install {
+    started_in(db, None)
+}
+
+const KEY: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
 fn now() -> Timestamp {
     "2026-12-23T12:20:00Z".parse().unwrap()
@@ -45,7 +59,7 @@ impl Install {
         choose(&self.db, &self.sharing, &self.kinds(), level, now())
     }
     fn status(&self) -> SharingStatus {
-        status(&self.db, &self.kinds())
+        status(&self.db, &self.sharing, &self.kinds())
     }
     fn on(&self) -> (bool, bool, bool) {
         let status = self.status();
@@ -55,7 +69,7 @@ impl Install {
         self.db.get_setting(key).unwrap()
     }
     fn restart(self) -> Self {
-        started(self.db)
+        started_in(self.db, self.dir)
     }
 }
 
@@ -141,6 +155,7 @@ fn prices_without_the_count_stay_that_way_until_a_level_is_chosen() {
         ("reports.sales-consent-v1", "true"),
         ("reports.riven-sales-consent-v1", "true"),
         ("reports.sales-since-v1", "1000"),
+        ("reports.key-v1", KEY),
         ("reports.sales-mark-v1", "7"),
     ] {
         db.set_setting(key, value).unwrap();
@@ -174,7 +189,7 @@ fn an_old_price_consent_covers_riven_sales_only_once_the_player_agrees() {
     assert!(!install.status().rivens, "nor is a higher level");
     install.choose(Prices).unwrap();
     assert!(!install.status().rivens);
-    reports::include_rivens(&install.db, &install.prices).unwrap();
+    reports::include_rivens(&install.db, &install.prices, now()).unwrap();
     assert!(install.status().rivens);
     assert_eq!(install.status().level, Some(Prices));
 }
@@ -222,4 +237,158 @@ fn nothing_can_be_turned_on_where_sharing_is_unavailable_but_nothing_can_be_chos
     }
     assert!(!install.status().available && !install.status().chosen);
     install.choose(Nothing).unwrap();
+}
+
+/// Settings that refuse every write, with a data directory that takes files or
+/// does not.
+struct Refusing {
+    install: Install,
+    conn: rusqlite::Connection,
+    _db: tempfile::TempDir,
+}
+
+fn refusing(from: SharingLevel, files: bool) -> Refusing {
+    let db = tempfile::tempdir().unwrap();
+    let path = db.path().join("state.db");
+    let dir = files.then(|| tempfile::tempdir().unwrap());
+    let install = started_in(Db::open(&path).unwrap(), dir);
+    install.choose(from).unwrap();
+    let conn = rusqlite::Connection::open(&path).unwrap();
+    let this = Refusing {
+        install,
+        conn,
+        _db: db,
+    };
+    this.refuse(true);
+    this
+}
+
+impl Refusing {
+    fn refuse(&self, refuse: bool) {
+        self.conn
+            .execute_batch(if refuse {
+                "CREATE TRIGGER refuse BEFORE INSERT ON setting BEGIN SELECT RAISE(ABORT,'test'); END;"
+            } else {
+                "DROP TRIGGER refuse;"
+            })
+            .unwrap();
+    }
+    fn restart(mut self) -> Self {
+        self.install = self.install.restart();
+        self
+    }
+    fn keep(&self) {
+        let install = &self.install;
+        keep(&install.db, &install.sharing, &install.kinds(), now());
+    }
+}
+
+#[test]
+fn a_lower_level_the_settings_refuse_stays_lower_after_a_restart() {
+    for (to, wanted) in LEVELS.into_iter().take(3) {
+        let it = refusing(Diagnostics, true);
+        assert!(it.install.choose(to).is_err());
+        let kept = Some(Unsaved {
+            level: to,
+            survives_restart: true,
+        });
+        assert_eq!(it.install.status().unsaved, kept);
+        let it = it.restart();
+        assert_eq!(it.install.on(), wanted, "{to:?}");
+        assert_eq!(it.install.status().unsaved, kept);
+        it.keep();
+        assert_eq!(it.install.status().unsaved, kept, "still refused");
+        it.refuse(false);
+        it.keep();
+        assert_eq!(it.install.status().unsaved, None);
+        assert!(it.install.status().chosen);
+        let it = it.restart();
+        assert_eq!(it.install.on(), wanted, "{to:?} stored");
+        assert_eq!(it.install.status().unsaved, None);
+        it.install.choose(Diagnostics).unwrap();
+        assert_eq!(it.restart().install.on(), (true, true, true));
+    }
+}
+
+#[test]
+fn a_lower_level_nowhere_can_keep_says_so_until_one_can() {
+    let it = refusing(Diagnostics, false);
+    assert!(it.install.choose(Count).is_err());
+    let lost = |level| {
+        Some(Unsaved {
+            level,
+            survives_restart: false,
+        })
+    };
+    assert_eq!(it.install.status().unsaved, lost(Count));
+    assert!(traceless(it.install.status().unsaved));
+    // A choice that also fails never loosens the one before it.
+    assert!(it.install.choose(Nothing).is_err());
+    assert!(it.install.choose(Prices).is_err());
+    assert_eq!(it.install.status().unsaved, lost(Nothing));
+    assert_eq!(it.install.on(), (false, false, false));
+    it.keep();
+    assert_eq!(it.install.status().unsaved, lost(Nothing));
+    it.refuse(false);
+    it.keep();
+    assert_eq!(it.install.status().unsaved, None);
+    assert_eq!(it.restart().install.on(), (false, false, false));
+}
+
+#[test]
+fn sharing_sales_is_noted_only_while_it_is_on() {
+    let it = refusing(Prices, false);
+    assert!(it.install.choose(Nothing).is_err());
+    it.refuse(false);
+    let last_sign = |it: &Refusing| it.install.setting("reports.running-v1").unwrap();
+    assert_eq!(last_sign(&it), now().as_second().to_string());
+    it.install
+        .db
+        .set_setting("reports.running-v1", "7")
+        .unwrap();
+    it.keep();
+    assert_eq!(last_sign(&it), "7");
+}
+
+#[test]
+fn an_unreadable_fallback_file_shares_nothing() {
+    let install = started_in(
+        Db::open_in_memory().unwrap(),
+        Some(tempfile::tempdir().unwrap()),
+    );
+    install.choose(Diagnostics).unwrap();
+    std::fs::write(&install.sharing.fallback.0, "{").unwrap();
+    assert_eq!(install.restart().on(), (false, false, false));
+}
+
+#[test]
+fn problem_codes_need_the_count_and_the_prices_too() {
+    for (count, prices) in [(false, false), (true, false), (false, true), (true, true)] {
+        let db = Db::open_in_memory().unwrap();
+        for (key, on) in [
+            ("usage.consent-v1", count),
+            ("reports.sales-consent-v1", prices),
+            ("diagnostics.sharing-consent-v1", true),
+        ] {
+            db.set_setting(key, &on.to_string()).unwrap();
+        }
+        assert_eq!(started(db).on(), (count, prices, count && prices));
+    }
+}
+
+#[test]
+fn a_kind_that_cannot_send_says_so_until_the_level_is_chosen_again() {
+    let install = Install::new();
+    install.choose(Diagnostics).unwrap();
+    assert!(install.status().blocked.is_empty());
+    for (key, kind) in [
+        ("reports.key-v1", Prices),
+        ("reports.sales-mark-v1", Prices),
+        ("diagnostics.sharing-queue-v1", Diagnostics),
+    ] {
+        install.db.set_setting(key, "{").unwrap();
+        assert_eq!(install.status().blocked, [kind], "{key}");
+        install.choose(Diagnostics).unwrap();
+        assert!(install.status().blocked.is_empty(), "{key}");
+    }
 }

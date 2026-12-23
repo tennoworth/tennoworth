@@ -47,7 +47,7 @@
   let notesRef = $state<UpdateNotes>();
   let reviewOpen = $state(false);
   let sharingLevel = $state<SharingLevel>('prices');
-  const sharingAt = (level: SharingLevel, i = SHARING_LEVELS.indexOf(level)) => ({ level, available: true, chosen: true, count: i >= 1, prices: i >= 2, rivens: i >= 2, diagnostics: i >= 3, sent_this_week: 0 });
+  const sharingAt = (level: SharingLevel, i = SHARING_LEVELS.indexOf(level)) => ({ level, available: true, chosen: true, count: i >= 1, prices: i >= 2, rivens: i >= 2, diagnostics: i >= 3, sent_this_week: 0, blocked: [], unsaved: null });
   // A fresh, always-due session each time the state is chosen; nothing persists.
   const promptStore: SettingsStore = { mode: 'local', hydrate: async () => {}, getSetting: () => null, setSetting: async () => {} };
   const samplePromptSession = () => untrack(() => {

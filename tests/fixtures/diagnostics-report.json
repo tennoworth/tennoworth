@@ -43,5 +43,6 @@
     { "why": "an install id", "change": { "install": "0123" } },
     { "why": "a contact", "change": { "contact": "tenno" } },
     { "why": "a time", "change": { "hour": "2026-12-23T10" } }
-  ]
+  ],
+  "answers": { "counted": [204], "final": [400, 413], "later": [408, 429, 503] }
 }

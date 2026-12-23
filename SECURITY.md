@@ -208,10 +208,16 @@ The product crosses the following trust boundaries:
 - **Sharing is one choice, and nothing is shared until you make it.** Settings →
   Privacy & sharing has four levels: Nothing (the default), Daily count,
   + Prices and + Diagnostics. Each includes the ones before it, and each kind
-  is described below. The app asks once above its views; ignoring that question
-  shares nothing. Lowering the level stops what it leaves out before the choice
-  is saved. If saving fails, Settings says so, and what was stopped would start
-  again with the app. Installs that shared something before the levels existed
+  is described below. The app asks above its views until you answer, at
+  most three times, two weeks apart, and once at most if you had already let the
+  older price-sharing invitation run out; ignoring the question shares nothing.
+  Lowering the level stops what it leaves out before the choice is saved,
+  requests in flight included. If the settings refuse the lower level, the app
+  keeps it in a file, `sharing-lowered.json`, so a restart stays lowered. If
+  that fails too, Settings says that sharing would start again with the app, and
+  nothing from the time it was stopped is sent: the app notes no problems
+  meanwhile, and a run that did not end properly sends no sale made between its
+  last minute of sharing and the next start. Installs that shared something before the levels existed
   keep exactly that until they pick one. If a level later covers something new,
   the app asks before sending it.
 - **The desktop problem history is a file on your machine.** It is on by default.
@@ -249,7 +255,7 @@ The product crosses the following trust boundaries:
   change daily, and have no permanent installation identifier. The collector
   stores only current-day token hashes, purges them at rollover (or before
   accepting traffic after restart), and retains daily aggregate counts. Backups
-  contain aggregates only. Local daily state survives restarts and same-day
+  contain aggregates only. A damaged record of the day skips that day's count. Local daily state survives restarts and same-day
   opt-out/opt-in to avoid duplicate counts. Withdrawal stops future requests;
   already-delivered requests and aggregate contributions cannot be recalled.
 - **Delivery infrastructure sees IP addresses.** Caddy excludes usage routes
@@ -277,7 +283,8 @@ The product crosses the following trust boundaries:
   their raw rows during maintenance. It publishes an item only once five ids reported it that week.
   A riven sale carries the weapon and roll verdict instead of an item, never
   the riven's stats or name, and only for installs whose consent covers riven
-  sales. A roll guide rating is sent only when the player clicks. See
+  sales. A roll guide rating is sent only when the player clicks, and a
+  correction names one stat. See
   [price reports](docs/price-reports.md).
 
 - **Desktop diagnostics are opt-in and off by default.** On the + Diagnostics
@@ -288,12 +295,14 @@ The product crosses the following trust boundaries:
   an error message, the crash location, the HTTP status, the hour, the part of
   the app, an installation identifier or anything you own. Reports start with
   the first full UTC hour after you choose the level, so earlier history is
-  never sent. One that cannot be delivered is dropped after 7 days. Lowering the
+  never sent. One that cannot be delivered is kept and dropped after 7 days. Lowering the
   level, clearing the problem history or turning it off discards what is waiting
-  and cancels a request in flight. The service adds a report to daily totals
-  and keeps no copy, only the token for 14 days so that a repeat is not counted
-  twice. A delivered report therefore cannot be withdrawn, and the totals
-  cannot say how many people had a problem.
+  and cancels a request in flight. The service adds a report to totals, by day
+  for 14 days and by month for at most 365, and keeps no copy, only the token
+  for 14 days so that a repeat is not counted twice. With few people sharing, a
+  day's totals can be one player's whole report, and the maintainer could follow
+  a version only one player uses over time. A delivered report cannot be
+  withdrawn, and the totals cannot say how many people had a problem.
 
 See [daily installation counts](docs/usage-counting.md) for the data flow,
 recovery behaviour, testing exclusions, and known counting limitations.

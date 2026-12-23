@@ -10,7 +10,8 @@
     historyOff?: boolean;
   } = $props();
   const KINDS = ['count', 'prices', 'diagnostics'] as const;
-  const sent = (kind: typeof KINDS[number]) => Boolean(status?.[kind]) && !(kind === 'diagnostics' && historyOff);
+  const blocked = (kind: typeof KINDS[number]) => Boolean(status?.blocked.includes(kind));
+  const sent = (kind: typeof KINDS[number]) => Boolean(status?.[kind]) && !blocked(kind) && !(kind === 'diagnostics' && historyOff);
 </script>
 
 <ul class="kinds" aria-label={t(status ? 'sharing.kinds' : 'sharing.eachLevel')}>
@@ -20,8 +21,10 @@
       <div class="text">
         <div>{#if status}<strong>{t(`sharing.${kind}.kind`)}</strong>{' '}{/if}{t(`sharing.${kind}.what`)}</div>
         <!-- Consent from before riven sales were covered does not include them. -->
-        {#if !(kind === 'prices' && status?.prices && !status.rivens)}<div class="more">{t(`sharing.${kind}.more`)}</div>{/if}
-        {#if kind === 'diagnostics' && status?.diagnostics && historyOff}<div>{t('sharing.historyOff')}</div>{/if}
+        {#if kind === 'prices' && !(status?.prices && !status.rivens)}<div class="more">{t('sharing.prices.rivens')}</div>{/if}
+        <div class="more">{t(`sharing.${kind}.more`)}</div>
+        {#if blocked(kind)}<div class="blocked">{t('sharing.blocked')}{#if kind === 'prices'}{' '}{t('sharing.blockedPrices')}{/if}</div>
+        {:else if kind === 'diagnostics' && status?.diagnostics && historyOff}<div>{t('sharing.historyOff')}</div>{/if}
       </div>
     </li>
   {/each}
@@ -33,8 +36,9 @@
   b { font-weight: 600; overflow-wrap: anywhere; }
   b.sent::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: var(--s2); background: currentColor; }
   strong { font-weight: 600; }
-  .text { max-width: 75ch; color: var(--fg); }
+  .text { max-width: 75ch; color: var(--fg); overflow-wrap: anywhere; }
   .more, .off, .off .text { color: var(--muted); }
+  .off .blocked { color: var(--fg); }
   .off b { font-weight: 400; }
   @media (max-width: 700px) { li { grid-template-columns: minmax(0, 1fr); gap: var(--s1); } }
 </style>

@@ -10164,9 +10164,15 @@ msgstr "สำหรับเทรดแพลทินัมที่เสร
 
 #. What the level sends, continued.
 #, fuzzy
+msgctxt "sharing.prices.rivens"
+msgid "For a riven you sell, the weapon and roll verdict stand in for the item."
+msgstr "เมื่อคุณขายริเวน จะส่งอาวุธและผลประเมินแทนไอเทม"
+
+#. What the level sends, continued.
+#, fuzzy
 msgctxt "sharing.prices.more"
-msgid "For a riven you sell, the weapon and roll verdict stand in for the item. Rating a verdict sends your answer. An item’s price is published only once five installs report it in a week."
-msgstr "เมื่อคุณขายริเวน จะส่งอาวุธและผลประเมินแทนไอเทม การให้คะแนนผลประเมินจะส่งคำตอบของคุณ ราคาไอเทมจะเผยแพร่ก็ต่อเมื่อมีห้าการติดตั้งรายงานในหนึ่งสัปดาห์"
+msgid "Rating a verdict sends your answer. An item’s price is published only once five installs report it in a week."
+msgstr "การให้คะแนนผลประเมินจะส่งคำตอบของคุณ ราคาไอเทมจะเผยแพร่ก็ต่อเมื่อมีห้าการติดตั้งรายงานในหนึ่งสัปดาห์"
 
 #. Sharing level: the previous one, and diagnostics.
 #, fuzzy
@@ -10201,8 +10207,8 @@ msgstr "เช่น permission_denied เมื่อการสแกนอ�
 #. Terms, after the bold word “Diagnostics.”
 #, fuzzy
 msgctxt "sharing.diagnostics.terms"
-msgid "At most one report a day for each app version, and none when nothing broke. It holds the codes from the problem history below, each with “once”, “2 to 9 times” or “10 or more”, and a random token used for that report only. It never holds the time, the place in the code or anything from before you chose this level. TennoWorth adds it to daily totals and keeps only the token, for 14 days, so a repeat is not counted twice. It cannot be deleted later."
-msgstr "รายงานไม่เกินวันละหนึ่งครั้งต่อเวอร์ชันแอป และไม่ส่งเลยถ้าไม่มีอะไรผิดพลาด มีรหัสจากประวัติปัญหาด้านล่าง แต่ละรหัสกำกับด้วย “หนึ่งครั้ง” “2 ถึง 9 ครั้ง” หรือ “10 ครั้งขึ้นไป” และโทเค็นสุ่มที่ใช้กับรายงานนั้นเท่านั้น ไม่มีเวลา ตำแหน่งในโค้ด หรือสิ่งที่เกิดก่อนคุณเลือกระดับนี้ TennoWorth นำไปรวมกับยอดรายวันและเก็บเฉพาะโทเค็นไว้ 14 วัน เพื่อไม่ให้การส่งซ้ำถูกนับสองครั้ง ลบภายหลังไม่ได้"
+msgid "At most one report a day for each app version, and none when nothing broke. It holds the codes from the problem history below, each with “once”, “2 to 9 times” or “10 or more”, and a random token used for that report only. It never holds the time, the place in the code or anything from before you chose this level. TennoWorth adds it to daily totals and keeps only the token, for 14 days, so a repeat is not counted twice. It cannot be deleted later. When few people share, a day’s totals can be one player’s whole report."
+msgstr "รายงานไม่เกินวันละหนึ่งครั้งต่อเวอร์ชันแอป และไม่ส่งเลยถ้าไม่มีอะไรผิดพลาด มีรหัสจากประวัติปัญหาด้านล่าง แต่ละรหัสกำกับด้วย “หนึ่งครั้ง” “2 ถึง 9 ครั้ง” หรือ “10 ครั้งขึ้นไป” และโทเค็นสุ่มที่ใช้กับรายงานนั้นเท่านั้น ไม่มีเวลา ตำแหน่งในโค้ด หรือสิ่งที่เกิดก่อนคุณเลือกระดับนี้ TennoWorth นำไปรวมกับยอดรายวันและเก็บเฉพาะโทเค็นไว้ 14 วัน เพื่อไม่ให้การส่งซ้ำถูกนับสองครั้ง ลบภายหลังไม่ได้ เมื่อมีคนแชร์น้อย ยอดรวมของหนึ่งวันอาจเป็นรายงานทั้งหมดของผู้เล่นคนเดียว"
 
 #. Beside a kind of data that is shared.
 #. Max 14 characters.
@@ -10236,6 +10242,18 @@ msgctxt "sharing.historyOff"
 msgid "The problem history is off, so there are no codes to send."
 msgstr "ประวัติปัญหาปิดอยู่ จึงไม่มีรหัสให้ส่ง"
 
+#. Note beside a kind of data.
+#, fuzzy
+msgctxt "sharing.blocked"
+msgid "A saved record can’t be read, so nothing is sent. Choose your level again to start fresh from now."
+msgstr "อ่านข้อมูลที่บันทึกไว้ไม่ได้ จึงไม่ส่งอะไร เลือกระดับของคุณอีกครั้งเพื่อเริ่มใหม่ตั้งแต่ตอนนี้"
+
+#. Follows that note beside sale prices.
+#, fuzzy
+msgctxt "sharing.blockedPrices"
+msgid "Price reports already sent may then no longer be deletable."
+msgstr "หลังจากนั้นรายงานราคาที่ส่งไปแล้วอาจลบไม่ได้อีก"
+
 #. Note to someone who chose this before the levels existed.
 #, fuzzy
 msgctxt "sharing.pricesOnly"
@@ -10268,6 +10286,18 @@ msgstr "แชร์การนับรายวัน ราคาขาย �
 
 #. Status.
 #, fuzzy
+msgctxt "sharing.now.historyOff"
+msgid "Sharing the daily count and sale prices from now on. Diagnostics send nothing while the problem history is off."
+msgstr "แชร์การนับรายวันและราคาขายตั้งแต่ตอนนี้ การวินิจฉัยไม่ส่งอะไรขณะที่ประวัติปัญหาปิดอยู่"
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.blocked"
+msgid "Not everything on this level is being sent. The list below says what is not."
+msgstr "ไม่ได้ส่งทุกอย่างในระดับนี้ รายการด้านล่างบอกว่าอะไรไม่ถูกส่ง"
+
+#. Status.
+#, fuzzy
 msgctxt "sharing.now.pricesOnly"
 msgid "Sharing sale prices."
 msgstr "กำลังแชร์ราคาขาย"
@@ -10275,8 +10305,8 @@ msgstr "กำลังแชร์ราคาขาย"
 #. Terms. Keep <b> around the opening words.
 #, fuzzy
 msgctxt "sharing.never"
-msgid "<b>Never sent, at any level:</b> who you traded with, your inventory, a riven’s stats or name, your game or warframe.market account, screenshots, file paths or error text."
-msgstr "<b>ไม่ส่งในทุกระดับ:</b> คนที่คุณเทรดด้วย คลังของคุณ ค่าสถานะหรือชื่อริเวน บัญชีเกมหรือบัญชี warframe.market ภาพหน้าจอ ที่อยู่ไฟล์ หรือข้อความแสดงข้อผิดพลาด"
+msgid "<b>Never sent, at any level:</b> who you traded with, your inventory, your game or warframe.market account, screenshots, file paths or error text. A riven’s name and stats are not sent either, except the one stat you pick when you correct a roll verdict."
+msgstr "<b>ไม่ส่งในทุกระดับ:</b> คนที่คุณเทรดด้วย คลังของคุณ บัญชีเกมหรือบัญชี warframe.market ภาพหน้าจอ ที่อยู่ไฟล์ หรือข้อความแสดงข้อผิดพลาด ชื่อและค่าสถานะของริเวนก็ไม่ส่งเช่นกัน ยกเว้นค่าสถานะเดียวที่คุณเลือกเมื่อแก้ไขผลประเมิน"
 
 #. Terms.
 #, fuzzy
@@ -10305,8 +10335,14 @@ msgstr "บันทึกระดับนี้ไม่ได้ ไม่�
 #. Error before a Try again button.
 #, fuzzy
 msgctxt "sharing.lowerFailed"
-msgid "Couldn’t save this level. What it leaves out has stopped for now, but would start again with TennoWorth. Try again before closing it."
-msgstr "บันทึกระดับนี้ไม่ได้ สิ่งที่ระดับนี้ไม่รวมหยุดไว้ก่อนแล้ว แต่จะเริ่มใหม่พร้อม TennoWorth โปรดลองอีกครั้งก่อนปิด"
+msgid "Couldn’t save this level. What it leaves out has stopped for now, but would start again with TennoWorth. Nothing from the time it was stopped is ever sent. Try again before closing it."
+msgstr "บันทึกระดับนี้ไม่ได้ สิ่งที่ระดับนี้ไม่รวมหยุดไว้ก่อนแล้ว แต่จะเริ่มใหม่พร้อม TennoWorth จะไม่ส่งสิ่งใดจากช่วงที่หยุดไว้เด็ดขาด โปรดลองอีกครั้งก่อนปิด"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "sharing.lowerKept"
+msgid "Your settings would not take this level. What it leaves out has stopped and stays stopped after a restart. TennoWorth keeps trying to save it."
+msgstr "การตั้งค่าไม่รับระดับนี้ สิ่งที่ระดับนี้ไม่รวมหยุดแล้วและจะยังหยุดอยู่หลังเริ่มใหม่ TennoWorth จะพยายามบันทึกต่อไป"
 
 #. Setting help.
 #, fuzzy
@@ -16185,8 +16221,8 @@ msgstr "ไม่ไปที่ใดที่เราควบคุม แ�
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.data.a2"
-msgid "No TennoWorth accounts or website analytics. Sharing from the desktop app is optional and off by default. You choose a level in Settings: a daily count that the app ran, then what your platinum trades sold for, then codes for what broke in the app. Inventory stays local."
-msgstr "ไม่มีบัญชี TennoWorth หรือการวิเคราะห์เว็บไซต์ การแชร์จากแอปเดสก์ท็อปไม่บังคับและปิดเป็นค่าเริ่มต้น คุณเลือกระดับในการตั้งค่า: การนับรายวันว่าแอปทำงาน จากนั้นราคาที่ขายได้จากเทรดแพลทินัม จากนั้นรหัสของสิ่งที่ผิดพลาดในแอป คลังยังอยู่ในเครื่อง"
+msgid "No TennoWorth accounts or website analytics. Sharing from the desktop app is optional and off by default. You choose a level in Settings: a daily count that the app ran, then the prices of your platinum trades, then codes for what broke in the app. Inventory stays local."
+msgstr "ไม่มีบัญชี TennoWorth หรือการวิเคราะห์เว็บไซต์ การแชร์จากแอปเดสก์ท็อปไม่บังคับและปิดเป็นค่าเริ่มต้น คุณเลือกระดับในการตั้งค่า: การนับรายวันว่าแอปทำงาน จากนั้นราคาของเทรดแพลทินัมของคุณ จากนั้นรหัสของสิ่งที่ผิดพลาดในแอป คลังยังอยู่ในเครื่อง"
 
 #. Column heading.
 #, fuzzy

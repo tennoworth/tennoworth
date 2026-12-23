@@ -67,7 +67,7 @@ pub(crate) fn allowed() -> bool {
         && crate::services::is_user_session()
         && std::env::var("TENNOWORTH_DISABLE_USAGE").ok().as_deref() != Some("1")
 }
-fn opted_in(db: &Db) -> bool {
+pub(super) fn opted_in(db: &Db) -> bool {
     db.get_setting(CONSENT).ok().flatten().as_deref() == Some("true")
 }
 
@@ -76,10 +76,27 @@ pub(super) fn consent_rows(on: bool) -> Vec<super::Row> {
     vec![(CONSENT, on.to_string())]
 }
 
+fn readable(raw: &str) -> Option<DailyState> {
+    let state: DailyState = serde_json::from_str(raw).ok()?;
+    let dated = state.day.is_empty() || state.day.parse::<jiff::civil::Date>().is_ok();
+    dated.then_some(state)
+}
+
+fn store(db: &Db, state: &DailyState) -> Result<(), ()> {
+    let raw = serde_json::to_string(state).map_err(|_| ())?;
+    db.set_setting(DAILY, &raw).map_err(|_| ())
+}
+
 fn prepare(db: &Db, day: &str) -> Result<Option<DailyState>, ()> {
     let raw = db.get_setting(DAILY).map_err(|_| ())?;
-    let mut state: DailyState = match raw {
-        Some(raw) => serde_json::from_str(&raw).map_err(|_| ())?,
+    let mut state: DailyState = match &raw {
+        // Whether today was already counted is lost with the record, so today
+        // counts as done and the next day is offered as usual.
+        Some(raw) => readable(raw).unwrap_or_else(|| DailyState {
+            day: day.into(),
+            attempted: true,
+            ..DailyState::default()
+        }),
         None => DailyState::default(),
     };
     if state.day.as_str() > day {
@@ -97,6 +114,9 @@ fn prepare(db: &Db, day: &str) -> Result<Option<DailyState>, ()> {
         };
     }
     if state.attempted {
+        if raw.is_some_and(|raw| readable(&raw).is_none()) {
+            store(db, &state)?;
+        }
         return Ok(None);
     }
     if state.attempts >= MAX_ATTEMPTS_PER_DAY {
@@ -105,8 +125,7 @@ fn prepare(db: &Db, day: &str) -> Result<Option<DailyState>, ()> {
     // The day is only finished by `confirm`, so a send that never landed
     // leaves it retryable.
     state.attempts += 1;
-    db.set_setting(DAILY, &serde_json::to_string(&state).map_err(|_| ())?)
-        .map_err(|_| ())?;
+    store(db, &state)?;
     Ok(Some(state))
 }
 
@@ -124,9 +143,7 @@ fn confirm(db: &Db, day: &str, token: &str) {
         return;
     }
     state.attempted = true;
-    if let Ok(json) = serde_json::to_string(&state) {
-        let _ = db.set_setting(DAILY, &json);
-    }
+    let _ = store(db, &state);
 }
 pub(crate) fn client() -> Result<reqwest::Client, reqwest::Error> {
     wfm_client::client_builder()
@@ -159,10 +176,9 @@ async fn report_if_enabled(
         sent = report(client, endpoint, token) => sent,
     }
 }
-pub fn start(app: tauri::AppHandle) {
+pub(super) fn start(app: tauri::AppHandle, on: bool) {
     let available = allowed();
-    let enabled = available && opted_in(&app.state::<Db>());
-    let usage = Usage::new(available, enabled);
+    let usage = Usage::new(available, available && on);
     let mut receiver = usage.consent.subscribe();
     app.manage(usage);
     if !available {
@@ -353,13 +369,6 @@ mod tests {
         );
     }
     #[test]
-    fn corrupt_daily_state_fails_closed() {
-        let db = Db::open_in_memory().unwrap();
-        db.set_setting(DAILY, "broken").unwrap();
-        assert!(prepare(&db, "2026-09-11").is_err());
-    }
-
-    #[test]
     fn the_stated_retry_terms_are_the_ones_the_client_uses() {
         let terms: serde_json::Value = serde_json::from_str(include_str!(
             "../../../../../tests/fixtures/usage/check-in.json"
@@ -421,5 +430,17 @@ mod tests {
             retry.expect("retry").token,
             "the retry must carry the day's token, which is what lets the service dedupe it"
         );
+    }
+
+    #[test]
+    fn a_damaged_day_is_not_counted_twice_and_the_next_one_is_counted() {
+        for broken in ["", "{", r#"{"day":"soon","token":"x","attempted":false}"#] {
+            let db = Db::open_in_memory().unwrap();
+            db.set_setting(DAILY, broken).unwrap();
+            assert!(prepare(&db, "2026-12-23").unwrap().is_none(), "{broken}");
+            assert!(prepare(&db, "2026-12-23").unwrap().is_none(), "{broken}");
+            let next = prepare(&db, "2026-12-24").unwrap().unwrap();
+            assert!(next.token.starts_with("2026-12-24."));
+        }
     }
 }

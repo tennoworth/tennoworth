@@ -10164,9 +10164,15 @@ msgstr "완료된 플래티넘 거래의 아이템, 수량, 가격, 판매 또�
 
 #. What the level sends, continued.
 #, fuzzy
+msgctxt "sharing.prices.rivens"
+msgid "For a riven you sell, the weapon and roll verdict stand in for the item."
+msgstr "리벤을 판매하면 아이템 대신 무기와 옵션 판정을 보냅니다."
+
+#. What the level sends, continued.
+#, fuzzy
 msgctxt "sharing.prices.more"
-msgid "For a riven you sell, the weapon and roll verdict stand in for the item. Rating a verdict sends your answer. An item’s price is published only once five installs report it in a week."
-msgstr "리벤을 판매하면 아이템 대신 무기와 옵션 판정을 보냅니다. 판정을 평가하면 답변이 전송됩니다. 아이템 가격은 한 주에 설치본 다섯 곳이 보고해야만 공개됩니다."
+msgid "Rating a verdict sends your answer. An item’s price is published only once five installs report it in a week."
+msgstr "판정을 평가하면 답변이 전송됩니다. 아이템 가격은 한 주에 설치본 다섯 곳이 보고해야만 공개됩니다."
 
 #. Sharing level: the previous one, and diagnostics.
 #, fuzzy
@@ -10201,8 +10207,8 @@ msgstr "예: 스캔이 게임을 읽지 못했을 때 permission_denied. 오류 
 #. Terms, after the bold word “Diagnostics.”
 #, fuzzy
 msgctxt "sharing.diagnostics.terms"
-msgid "At most one report a day for each app version, and none when nothing broke. It holds the codes from the problem history below, each with “once”, “2 to 9 times” or “10 or more”, and a random token used for that report only. It never holds the time, the place in the code or anything from before you chose this level. TennoWorth adds it to daily totals and keeps only the token, for 14 days, so a repeat is not counted twice. It cannot be deleted later."
-msgstr "앱 버전마다 하루에 최대 한 번 보고하며, 문제가 없으면 보내지 않습니다. 아래 문제 기록의 코드에 각각 “한 번”, “2~9번”, “10번 이상”을 붙이고, 그 보고에만 쓰는 무작위 토큰을 담습니다. 시각, 코드 내 위치, 이 단계를 선택하기 전의 내용은 담지 않습니다. TennoWorth는 이를 일일 합계에 더하고, 재전송이 두 번 집계되지 않도록 토큰만 14일간 보관합니다. 나중에 삭제할 수 없습니다."
+msgid "At most one report a day for each app version, and none when nothing broke. It holds the codes from the problem history below, each with “once”, “2 to 9 times” or “10 or more”, and a random token used for that report only. It never holds the time, the place in the code or anything from before you chose this level. TennoWorth adds it to daily totals and keeps only the token, for 14 days, so a repeat is not counted twice. It cannot be deleted later. When few people share, a day’s totals can be one player’s whole report."
+msgstr "앱 버전마다 하루에 최대 한 번 보고하며, 문제가 없으면 보내지 않습니다. 아래 문제 기록의 코드에 각각 “한 번”, “2~9번”, “10번 이상”을 붙이고, 그 보고에만 쓰는 무작위 토큰을 담습니다. 시각, 코드 내 위치, 이 단계를 선택하기 전의 내용은 담지 않습니다. TennoWorth는 이를 일일 합계에 더하고, 재전송이 두 번 집계되지 않도록 토큰만 14일간 보관합니다. 나중에 삭제할 수 없습니다. 공유하는 사람이 적으면 하루 합계가 플레이어 한 명의 보고 전체일 수 있습니다."
 
 #. Beside a kind of data that is shared.
 #. Max 14 characters.
@@ -10236,6 +10242,18 @@ msgctxt "sharing.historyOff"
 msgid "The problem history is off, so there are no codes to send."
 msgstr "문제 기록이 꺼져 있어 보낼 코드가 없습니다."
 
+#. Note beside a kind of data.
+#, fuzzy
+msgctxt "sharing.blocked"
+msgid "A saved record can’t be read, so nothing is sent. Choose your level again to start fresh from now."
+msgstr "저장된 기록을 읽을 수 없어 아무것도 보내지 않습니다. 단계를 다시 선택하면 지금부터 새로 시작합니다."
+
+#. Follows that note beside sale prices.
+#, fuzzy
+msgctxt "sharing.blockedPrices"
+msgid "Price reports already sent may then no longer be deletable."
+msgstr "이미 보낸 가격 보고는 이후 삭제하지 못할 수 있습니다."
+
 #. Note to someone who chose this before the levels existed.
 #, fuzzy
 msgctxt "sharing.pricesOnly"
@@ -10268,6 +10286,18 @@ msgstr "이제부터 일일 집계, 판매 가격, 진단을 공유합니다."
 
 #. Status.
 #, fuzzy
+msgctxt "sharing.now.historyOff"
+msgid "Sharing the daily count and sale prices from now on. Diagnostics send nothing while the problem history is off."
+msgstr "이제부터 일일 집계와 판매 가격을 공유합니다. 문제 기록이 꺼져 있는 동안 진단은 아무것도 보내지 않습니다."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.blocked"
+msgid "Not everything on this level is being sent. The list below says what is not."
+msgstr "이 단계의 모든 항목이 전송되고 있지는 않습니다. 전송되지 않는 항목은 아래 목록에 있습니다."
+
+#. Status.
+#, fuzzy
 msgctxt "sharing.now.pricesOnly"
 msgid "Sharing sale prices."
 msgstr "판매 가격을 공유합니다."
@@ -10275,8 +10305,8 @@ msgstr "판매 가격을 공유합니다."
 #. Terms. Keep <b> around the opening words.
 #, fuzzy
 msgctxt "sharing.never"
-msgid "<b>Never sent, at any level:</b> who you traded with, your inventory, a riven’s stats or name, your game or warframe.market account, screenshots, file paths or error text."
-msgstr "<b>어떤 단계에서도 보내지 않는 것:</b> 거래 상대, 소지품, 리벤의 능력치나 이름, 게임 또는 warframe.market 계정, 스크린샷, 파일 경로, 오류 문구."
+msgid "<b>Never sent, at any level:</b> who you traded with, your inventory, your game or warframe.market account, screenshots, file paths or error text. A riven’s name and stats are not sent either, except the one stat you pick when you correct a roll verdict."
+msgstr "<b>어떤 단계에서도 보내지 않는 것:</b> 거래 상대, 소지품, 게임 또는 warframe.market 계정, 스크린샷, 파일 경로, 오류 문구. 리벤의 이름과 능력치도 보내지 않지만, 옵션 판정을 바로잡을 때 고른 능력치 하나는 보냅니다."
 
 #. Terms.
 #, fuzzy
@@ -10305,8 +10335,14 @@ msgstr "이 단계를 저장하지 못했습니다. 새로 공유되는 것은 �
 #. Error before a Try again button.
 #, fuzzy
 msgctxt "sharing.lowerFailed"
-msgid "Couldn’t save this level. What it leaves out has stopped for now, but would start again with TennoWorth. Try again before closing it."
-msgstr "이 단계를 저장하지 못했습니다. 제외된 항목은 지금 멈췄지만 TennoWorth를 다시 실행하면 재개됩니다. 닫기 전에 다시 시도하세요."
+msgid "Couldn’t save this level. What it leaves out has stopped for now, but would start again with TennoWorth. Nothing from the time it was stopped is ever sent. Try again before closing it."
+msgstr "이 단계를 저장하지 못했습니다. 제외된 항목은 지금 멈췄지만 TennoWorth를 다시 실행하면 재개됩니다. 멈춰 있던 동안의 내용은 절대 보내지 않습니다. 닫기 전에 다시 시도하세요."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "sharing.lowerKept"
+msgid "Your settings would not take this level. What it leaves out has stopped and stays stopped after a restart. TennoWorth keeps trying to save it."
+msgstr "설정에 이 단계를 저장하지 못했습니다. 제외된 항목은 멈췄으며 다시 시작해도 멈춘 상태로 유지됩니다. TennoWorth가 계속 저장을 시도합니다."
 
 #. Setting help.
 #, fuzzy
@@ -16185,8 +16221,8 @@ msgstr "우리가 관리하는 곳으로는 어디에도 가지 않습니다. �
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.data.a2"
-msgid "No TennoWorth accounts or website analytics. Sharing from the desktop app is optional and off by default. You choose a level in Settings: a daily count that the app ran, then what your platinum trades sold for, then codes for what broke in the app. Inventory stays local."
-msgstr "TennoWorth 계정도, 웹사이트 분석 도구도 없습니다. 데스크톱 앱의 공유는 선택 사항이며 기본적으로 꺼져 있습니다. 설정에서 단계를 고릅니다. 앱이 실행되었다는 일일 집계, 그다음 플래티넘 거래가 팔린 가격, 그다음 앱에서 문제가 생긴 부분의 코드입니다. 소지품은 로컬에 남습니다."
+msgid "No TennoWorth accounts or website analytics. Sharing from the desktop app is optional and off by default. You choose a level in Settings: a daily count that the app ran, then the prices of your platinum trades, then codes for what broke in the app. Inventory stays local."
+msgstr "TennoWorth 계정도, 웹사이트 분석 도구도 없습니다. 데스크톱 앱의 공유는 선택 사항이며 기본적으로 꺼져 있습니다. 설정에서 단계를 고릅니다. 앱이 실행되었다는 일일 집계, 그다음 플래티넘 거래의 가격, 그다음 앱에서 문제가 생긴 부분의 코드입니다. 소지품은 로컬에 남습니다."
 
 #. Column heading.
 #, fuzzy

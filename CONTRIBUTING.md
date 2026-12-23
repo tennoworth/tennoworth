@@ -50,7 +50,7 @@ build host, or maintainer configuration is not required.
 | `/?preview-desktop&sample=locked` | A saved sign-in not opened yet; Unlock opens it (`keyring-unavailable` refuses to) |
 | `/?preview-desktop&sample&presence=website` | Trade presence states; also `closed`, `unverified` and `unreachable` |
 | `/?preview-desktop&sample=sharing` | The one-time sharing question, and nothing shared yet in Settings (`sharing-error` refuses the save) |
-| `/?preview-desktop&sample=sharing-prices` | An install that shares prices without the daily count; `sharing-rivens` has a price consent from before riven sales |
+| `/?preview-desktop&sample=sharing-prices` | An install that shares prices without the daily count; `sharing-rivens` has a price consent from before riven sales, `sharing-blocked` damaged records, and `sharing-unsaved` refuses to save a lower level |
 | `/?preview-desktop&sample=support-prompt` | Support invitation on the launch after an update, once What’s new is closed |
 | `/?preview-desktop&sample=long-history` | 250 rivens, trades and notifications, paged 100 at a time |
 | `/?preview-desktop&sample=large` | A long-time player's inventory: 1,500 items from the bundled snapshot, for performance work |

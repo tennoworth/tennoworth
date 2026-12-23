@@ -6,9 +6,11 @@
   import { focusLater } from '../../ui/keyboard-actions';
   import SharingScale from './SharingScale.svelte';
   import SharingKinds from './SharingKinds.svelte';
+  import { sharingSentence } from './sharing-status';
+  import type { DiagnosticsCapability } from '../../contracts/diagnostics';
   import type { SharingCapability, SharingLevel, SharingStatus } from '../../contracts/sharing';
   let { transport, session, active, onsettings }: {
-    transport: SharingCapability;
+    transport: SharingCapability & Pick<DiagnosticsCapability, 'getDiagnostics'>;
     session: PromptSession;
     /** False while the shell shows something that should not be crowded, and
      *  on Settings, where the full control is already in view. */
@@ -19,6 +21,7 @@
   let saving = $state(false);
   let failed = $state(false);
   let answered = $state(false);
+  let historyOff = $state(false);
   let settingsButton = $state<HTMLButtonElement>();
   // Someone who already shares something chose it, under the separate switches.
   const applies = (value: SharingStatus) => value.available && !value.chosen && value.level === 'nothing';
@@ -33,7 +36,9 @@
   async function choose(level: SharingLevel) {
     saving = true; failed = false;
     try {
-      status = await transport.setSharingLevel(level);
+      const next = await transport.setSharingLevel(level);
+      historyOff = next.diagnostics && (await transport.getDiagnostics().catch(() => null))?.enabled === false;
+      status = next;
       answered = true;
       session.finish(SHARING_PROMPT.id);
       focusLater(() => settingsButton, { ifDropped: true });
@@ -43,9 +48,9 @@
 </script>
 
 {#if active && status?.available && (answered || applies(status))}
-  <PromptBanner {session} id={SHARING_PROMPT.id} title={t(answered ? 'sharing.saved' : 'sharing.ask')} dismissLabel={t('prices.close')} dismissible={answered}>
+  <PromptBanner {session} id={SHARING_PROMPT.id} title={t(answered ? 'sharing.saved' : 'sharing.ask')} dismissLabel={t('prices.close')} dismissible={answered || failed}>
     {#if answered}
-      <p role="status">{t(`sharing.now.${status.level ?? 'pricesOnly'}`)} {t('sharing.changeLater')}</p>
+      <p role="status">{t(sharingSentence(status, historyOff))} {t('sharing.changeLater')}</p>
     {:else}
       <p>{t('sharing.askBody')}</p>
       <SharingScale level={null} {saving} onchoose={choose} />
@@ -53,7 +58,7 @@
       <details><summary>{t('sharing.eachLevel')}</summary><SharingKinds /><p class="terms">{t('sharing.delivery')}<a href="https://github.com/tennoworth/tennoworth/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">{t('usage.termsLink')}</a>{t('usage.terms3')}</p></details>
     {/if}
     {#snippet actions()}
-      {#if answered}<button type="button" class="btn" bind:this={settingsButton} onclick={onsettings}>{t('prices.settings')}</button>{/if}
+      {#if answered || failed}<button type="button" class="btn" bind:this={settingsButton} onclick={onsettings}>{t('prices.settings')}</button>{/if}
     {/snippet}
   </PromptBanner>
 {/if}
