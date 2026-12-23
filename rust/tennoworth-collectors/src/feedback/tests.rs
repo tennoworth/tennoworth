@@ -1,6 +1,7 @@
 use super::contract::{validate, Report, ValidReport, MAX_PICTURE_BYTES, MAX_TEXT_BYTES};
 use super::store::{
-    KEEP_PRIVATE_DAYS, KEEP_REPORT_DAYS, MAX_PICTURE_BYTES_PER_DAY, MAX_REPORTS_PER_DAY,
+    KEEP_PRIVATE_DAYS, KEEP_REPORT_DAYS, MAX_BYTES, MAX_PICTURE_BYTES_PER_DAY, MAX_REPORTS_PER_DAY,
+    MAX_TEXT_BYTES_PER_DAY,
 };
 use super::*;
 use base64::Engine as _;
@@ -20,6 +21,10 @@ fn store() -> Store {
 }
 fn fixture() -> Value {
     serde_json::from_str(include_str!("../../../../tests/fixtures/feedback.json")).unwrap()
+}
+fn answer(name: &str) -> StatusCode {
+    let code = fixture()["answers"][name].as_u64().unwrap();
+    StatusCode::from_u16(u16::try_from(code).unwrap()).unwrap()
 }
 fn sample() -> Value {
     fixture()["accepted"][0].clone()
@@ -143,30 +148,132 @@ fn a_day_holds_a_bounded_number_of_reports_and_a_resend_still_lands() {
     store.accept(&report(many), after(1)).unwrap();
 }
 
+/// As many full-size pictures as one day takes, sent `at` as reports 0..n.
+fn fill_pictures(store: &mut Store, at: Timestamp) -> u32 {
+    let n = MAX_PICTURE_BYTES_PER_DAY / i64::try_from(MAX_PICTURE_BYTES).unwrap();
+    let n = u32::try_from(n).unwrap();
+    for i in 0..n {
+        store.accept(&with_full_picture(i), at).unwrap();
+    }
+    n
+}
+fn with_full_picture(n: u32) -> ValidReport {
+    let mut report = report(n);
+    report.picture = Some(png(MAX_PICTURE_BYTES));
+    report
+}
+
 #[test]
 fn a_day_holds_a_bounded_amount_of_pictures() {
     let mut store = store();
-    let mut big = report(0);
-    big.picture = Some(png(MAX_PICTURE_BYTES));
-    let fit = MAX_PICTURE_BYTES_PER_DAY / i64::try_from(MAX_PICTURE_BYTES).unwrap();
-    for n in 0..fit {
-        big.reference = format!("{n:064x}");
-        store.accept(&big, now()).unwrap();
-    }
-    // The last one again replaces itself; one more picture does not fit.
-    store.accept(&big, now()).unwrap();
-    big.reference = "f".repeat(64);
+    let n = fill_pictures(&mut store, now());
+    // The last one again replaces itself; one more picture does not fit, and
+    // the same report is kept without it.
+    store.accept(&with_full_picture(n - 1), now()).unwrap();
+    let mut extra = with_full_picture(n);
     assert_eq!(
-        store.accept(&big, now()),
-        Err(StatusCode::TOO_MANY_REQUESTS)
+        store.accept(&extra, now()),
+        Err(answer("send_without_picture"))
     );
-    big.picture = None;
-    store.accept(&big, now()).unwrap();
+    extra.picture = None;
+    store.accept(&extra, now()).unwrap();
     // A handled report still answers that it was kept, not that the day is full.
     store.set_status(1, "fixed", None).unwrap();
-    let mut handled = report(0);
-    handled.picture = Some(png(MAX_PICTURE_BYTES));
-    assert_eq!(store.accept(&handled, now()), Err(StatusCode::CONFLICT));
+    assert_eq!(
+        store.accept(&with_full_picture(0), now()),
+        Err(answer("already_kept"))
+    );
+}
+
+#[test]
+fn a_picture_added_after_midnight_uses_the_day_the_report_arrived() {
+    let mut store = store();
+    let late: Timestamp = "2026-12-23T23:50:00Z".parse().unwrap();
+    let next: Timestamp = "2026-12-24T00:10:00Z".parse().unwrap();
+    let n = fill_pictures(&mut store, late);
+    let mut words = report(n);
+    words.picture = None;
+    store.accept(&words, late).unwrap();
+    assert_eq!(
+        store.accept(&with_full_picture(n), next),
+        Err(answer("send_without_picture"))
+    );
+    store.accept(&with_full_picture(n + 1), next).unwrap();
+}
+
+#[test]
+fn a_day_holds_a_bounded_amount_of_text() {
+    let mut store = store();
+    let mut long = report(0);
+    long.picture = None;
+    long.text = "é".repeat(MAX_TEXT_BYTES / 2);
+    let fit = MAX_TEXT_BYTES_PER_DAY / i64::try_from(MAX_TEXT_BYTES).unwrap();
+    for n in 0..fit {
+        long.reference = format!("{n:064x}");
+        store.accept(&long, now()).unwrap();
+    }
+    store.accept(&long, now()).unwrap();
+    long.reference = "f".repeat(64);
+    assert_eq!(store.accept(&long, now()), Err(answer("too_many")));
+}
+
+#[test]
+fn every_day_at_its_limits_still_leaves_the_inbox_room() {
+    let size = usize::try_from(MAX_TEXT_BYTES_PER_DAY / MAX_REPORTS_PER_DAY).unwrap();
+    let full_day = |pictures: bool| {
+        let mut store = store();
+        let empty = store.used_bytes().unwrap();
+        for n in 0..u32::try_from(MAX_REPORTS_PER_DAY).unwrap() {
+            let mut r = report(n);
+            r.text = "x".repeat(size);
+            r.picture = pictures.then(|| {
+                let share = MAX_PICTURE_BYTES_PER_DAY / MAX_REPORTS_PER_DAY;
+                png(usize::try_from(share).unwrap())
+            });
+            store.accept(&r, now()).unwrap();
+        }
+        store.used_bytes().unwrap() - empty
+    };
+    let words = full_day(false);
+    let pictures = full_day(true) - words;
+    assert!(pictures >= MAX_PICTURE_BYTES_PER_DAY * 9 / 10);
+    // Reports of the first and the last day overlap, hence one day more.
+    let most = words * (KEEP_REPORT_DAYS + 1) + pictures * (KEEP_PRIVATE_DAYS + 1);
+    assert!(most < MAX_BYTES * 95 / 100, "{most} of {MAX_BYTES}");
+}
+
+#[test]
+fn a_nearly_full_inbox_keeps_the_words_and_leaves_out_the_picture() {
+    let mut store = store();
+    store.accept(&with_full_picture(1), now()).unwrap();
+    store.pictures_stop_at = store.used_bytes().unwrap();
+    // The same report again takes no new room.
+    store.accept(&with_full_picture(1), now()).unwrap();
+    let mut second = with_full_picture(2);
+    assert_eq!(
+        store.accept(&second, now()),
+        Err(answer("send_without_picture"))
+    );
+    second.picture = None;
+    store.accept(&second, now()).unwrap();
+    // Deleting makes room again.
+    store.delete(1).unwrap();
+    store.accept(&with_full_picture(3), now()).unwrap();
+}
+
+#[test]
+fn a_report_waits_for_a_maintainer_command_that_is_writing() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("feedback.db");
+    let mut store = Store::open(&path).unwrap();
+    let command = Connection::open(&path).unwrap();
+    command.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let writing = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(200));
+        command.execute_batch("COMMIT").unwrap();
+    });
+    assert_eq!(store.accept(&report(1), now()), Ok(()));
+    writing.join().unwrap();
 }
 
 #[test]
@@ -194,8 +301,8 @@ fn a_full_database_refuses_the_report_and_keeps_the_rest() {
     store.accept(&report(1), now()).unwrap();
     assert_eq!(
         store.limit_pages_to_current(),
-        262_144,
-        "1 GiB in production"
+        MAX_BYTES,
+        "the limit in production"
     );
     let mut big = report(2);
     big.picture = Some(png(MAX_PICTURE_BYTES));
@@ -252,7 +359,8 @@ fn a_code_shared_by_two_reports_picks_neither() {
     let mut store = store();
     store.accept(&report(1), now()).unwrap();
     store.accept(&report(2), now()).unwrap();
-    assert!(store.find("00000000").is_err());
+    let refused = store.find("00000000").unwrap_err().to_string();
+    assert!(refused.contains("#1, #2"), "{refused}");
 }
 
 #[test]
@@ -328,18 +436,18 @@ async fn the_route_takes_a_full_report_and_reads_nothing_back() {
     full["text"] = json!("\n".repeat(MAX_TEXT_BYTES - 1) + "x");
     assert_eq!(
         server.send(&full).await,
-        204,
+        answer("kept"),
         "the largest report fits the body limit"
     );
-    assert_eq!(server.send(&full).await, 204);
+    assert_eq!(server.send(&full).await, answer("kept"));
     assert_eq!(
         server.state.store.lock().unwrap().list(true).unwrap().len(),
         1
     );
-    assert_eq!(server.send(&json!({ "v": 1 })).await, 400);
+    assert_eq!(server.send(&json!({ "v": 1 })).await, answer("invalid"));
     let mut huge = sample();
     huge["text"] = json!("x".repeat(MAX_BODY));
-    assert_eq!(server.send(&huge).await, 413);
+    assert_eq!(server.send(&huge).await, answer("too_large"));
     assert_eq!(server.get("/api/feedback/report").await, 405);
     for path in [
         "/api/feedback",
@@ -349,6 +457,26 @@ async fn the_route_takes_a_full_report_and_reads_nothing_back() {
     ] {
         assert_eq!(server.get(path).await, 404, "{path}");
     }
+}
+
+#[tokio::test]
+async fn the_monitor_hears_of_a_nearly_full_inbox_while_the_service_stays_healthy() {
+    let server = serve(100).await;
+    server.state.tick().unwrap();
+    assert_eq!(server.get("/room").await, 204);
+    server.state.store.lock().unwrap().nearly_full_at = 0;
+    assert_eq!(server.get("/room").await, 507);
+    assert_eq!(server.get("/health").await, 204);
+}
+
+#[tokio::test]
+async fn a_picture_that_cannot_be_kept_has_its_own_answer() {
+    let server = serve(100).await;
+    server.state.store.lock().unwrap().pictures_stop_at = 0;
+    let mut body = sample();
+    assert_eq!(server.send(&body).await, 422);
+    body["picture"] = Value::Null;
+    assert_eq!(server.send(&body).await, 204);
 }
 
 #[tokio::test]

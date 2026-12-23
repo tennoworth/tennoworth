@@ -73,6 +73,10 @@ impl Collector {
         Ok(())
     }
 
+    fn nearly_full(&self) -> Option<bool> {
+        self.store.lock().ok()?.nearly_full().ok()
+    }
+
     fn accept(&self, report: contract::Report) -> Result<(), StatusCode> {
         let report = contract::validate(report).map_err(|_| StatusCode::BAD_REQUEST)?;
         self.store
@@ -90,7 +94,9 @@ pub fn router(state: Arc<Collector>) -> Router {
             state.clone(),
             crate::gate::admit::<Collector>,
         ));
-    let unmetered = Router::new().route("/health", get(health));
+    let unmetered = Router::new()
+        .route("/health", get(health))
+        .route("/room", get(room));
     public.merge(unmetered).with_state(state)
 }
 
@@ -109,6 +115,16 @@ async fn receive(
         Ok(Ok(())) => StatusCode::NO_CONTENT,
         Ok(Err(status)) => status,
         Err(_) => StatusCode::SERVICE_UNAVAILABLE,
+    }
+}
+
+/// For the monitor on the host; the proxy does not pass it on.
+async fn room(State(state): State<Arc<Collector>>) -> StatusCode {
+    let nearly_full = tokio::task::spawn_blocking(move || state.nearly_full()).await;
+    match nearly_full {
+        Ok(Some(false)) => StatusCode::NO_CONTENT,
+        Ok(Some(true)) => StatusCode::INSUFFICIENT_STORAGE,
+        _ => StatusCode::SERVICE_UNAVAILABLE,
     }
 }
 

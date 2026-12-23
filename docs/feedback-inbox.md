@@ -38,7 +38,7 @@ system account and database, beside the [usage counter](usage-counting.md) and
 
 An optional field may be left out or `null`. A field that is not listed refuses
 the report. [`tests/fixtures/feedback.json`](../tests/fixtures/feedback.json)
-holds accepted and refused examples.
+holds accepted and refused examples and the answers below.
 
 | Answer | Meaning |
 |---|---|
@@ -46,13 +46,15 @@ holds accepted and refused examples.
 | 400 | Not a valid report; sending it again will not help |
 | 409 | This `ref` was kept earlier and can no longer change; treat it as sent |
 | 413 | Too large |
-| 429 | Too many requests right now, or the day's limit is reached |
-| 503 | Not available, or the upload took over 30 seconds; try again later |
+| 422 | A valid report whose picture cannot be kept now; nothing was stored. Send the same `ref` again without the picture |
+| 429 | Too many requests right now, or the day's room for reports or text is used up; try again later |
+| 408, 503 | Not available, or the upload took over 30 seconds; try again later |
 
 Sending the same `ref` again replaces the report, so a client that never heard
 an answer can safely repeat it. That works for a day and only while the report
-is still new. The first eight characters of `ref` are a code the player can
-quote to ask about a report or have it deleted.
+is still new. A resend that is refused leaves the report as it was. The first
+eight characters of `ref` are a code the player can quote to ask about a report
+or have it deleted.
 
 ## Who can read it
 
@@ -60,7 +62,7 @@ No route returns a report, a list or a count. The maintainer reads the inbox on
 the host with the commands below. Text loses control characters and the marks
 that reorder a line before it is stored, because it is read in a terminal.
 Pictures are checked by their header and end marker and never decoded on the
-host.
+host, so open one as you would any file from a stranger.
 
 A timer may post to a private webhook that reports arrived. That message holds
 the number of reports of each type and nothing a player wrote.
@@ -86,13 +88,20 @@ collectors.
 
 - 5 requests a second and 8 at once for the whole service; an upload may take
   30 seconds.
-- 100 new reports and 32 MiB of pictures per UTC day.
-- 1 GiB for the database. A full one refuses new reports and keeps the old.
+- 100 new reports, 2 MiB of text and 10 MiB of pictures per UTC day. A resend
+  counts toward the day its report first arrived.
+- 2 GiB for the database. Every day at those limits, for as long as text and
+  pictures are kept, fits inside it.
+- From 1.75 GiB used, pictures get 422 and text is still kept.
+- From 1.5 GiB used, the monitor alerts once a day, shortly after 12:00 UTC.
+  Deleting reports makes room again.
 
 The service sees no address, so it cannot tell one sender from another: someone
 determined can use up a day's limit and block other players until midnight UTC.
-Limits per sender belong at Cloudflare. Players keep GitHub and Discord either
-way.
+Eight stalled uploads do the same for as long as they are repeated, 30 seconds
+at a time. That stores nothing, so neither the monitor nor a notification shows
+it. Limits per sender belong at Cloudflare. Players keep GitHub and Discord
+either way.
 
 ## Running it
 
@@ -100,8 +109,9 @@ way.
 release from `main`. On the host, `deploy/install-services.sh` installs the
 units, `deploy/bin/pull-collector.sh feedback` installs verified builds and
 rolls back one that is not healthy, and `deploy/bin/monitor-collector.sh
-feedback` alerts when `/health` stops answering. The service listens on loopback
-port 8086 (`TENNOWORTH_FEEDBACK_PORT`) and keeps its database at
+feedback` alerts when `/health` stops answering or, once a day, when `/room`
+says the database is nearly full. Neither path is public. The service listens on
+loopback port 8086 (`TENNOWORTH_FEEDBACK_PORT`) and keeps its database at
 `/var/lib/tennoworth-feedback/feedback.db` (`TENNOWORTH_FEEDBACK_DB`). The host
 must be running it before anything that sends to it is released.
 

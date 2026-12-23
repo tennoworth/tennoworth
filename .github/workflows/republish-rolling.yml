@@ -55,6 +55,15 @@ jobs:
         run: |
           set -euo pipefail
 
+          # This list comes from `develop`, so a new publisher is on it before a
+          # promotion brings its workflow to `main`. Until then there is nothing
+          # to repair.
+          published=$(gh api "repos/$GITHUB_REPOSITORY/contents/.github/workflows?ref=main" --jq '.[].name')
+          if ! grep -qx "$WORKFLOW" <<<"$published"; then
+            echo "::notice::$WORKFLOW is not on main yet."
+            exit 0
+          fi
+
           # The id of the newest dispatch run before we fire, so the wait below
           # cannot mistake someone else's run for ours.
           before=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WORKFLOW" \

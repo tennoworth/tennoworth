@@ -126,7 +126,7 @@ describe.skipIf(process.platform === 'win32')('signed policy bootstrap', () => {
 const collectors = [
   { name: 'usage', binary: 'tennoworth-usage', failed: 'Usage collector health check failed', route: '/api/usage/daily' },
   { name: 'reports', binary: 'tennoworth-reports', failed: 'Reports collector health check failed', route: '/api/reports/prices' },
-  // The inbox publishes nothing, so its monitor asks only for health.
+  // The inbox publishes nothing, so its monitor has tests of its own.
   { name: 'feedback', binary: 'tennoworth-feedback', failed: 'Feedback collector health check failed', route: null },
 ] as const;
 
@@ -873,15 +873,37 @@ describe('feedback inbox on the box', () => {
     expect(readFileSync(new URL('../deploy/caddy/Caddyfile-admin', import.meta.url), 'utf8')).not.toContain(`:${port}`);
   });
 
-  test('the monitor passes on health alone and fails without it', () => {
-    for (const up of [true, false]) {
-      const bin = mkdtempSync(join(tmpdir(), 'feedback-monitor-')); directories.push(bin);
-      write(join(bin, 'curl'), `#!/bin/sh\nfor a in "$@"; do last="$a"; done\ncase "$last" in */health) exit ${up ? 0 : 22};; *) exit 9;; esac\n`);
-      write(join(bin, 'sleep'), '#!/bin/sh\n');
-      for (const name of ['curl', 'sleep']) chmodSync(join(bin, name), 0o755);
-      const run = spawnSync('/bin/sh', [fileURLToPath(new URL('../deploy/bin/monitor-collector.sh', import.meta.url)), 'feedback'], { encoding: 'utf8', env: { PATH: bin } });
-      expect(run.status === 0, run.stderr).toBe(up);
+  // `time` is the UTC clock the monitor reads, as HHMM.
+  function monitor(options: { time: string; healthy?: boolean; room?: boolean }) {
+    const bin = mkdtempSync(join(tmpdir(), 'feedback-monitor-')); directories.push(bin);
+    const exit = (ok = true) => (ok ? 0 : 22);
+    write(join(bin, 'curl'), `#!/bin/sh\nfor a in "$@"; do last="$a"; done\ncase "$last" in */health) exit ${exit(options.healthy)};; */room) exit ${exit(options.room)};; *) exit 9;; esac\n`);
+    write(join(bin, 'sleep'), '#!/bin/sh\n');
+    write(join(bin, 'date'), `#!/bin/sh\necho ${options.time}\n`);
+    for (const name of ['curl', 'sleep', 'date']) chmodSync(join(bin, name), 0o755);
+    return spawnSync('/bin/sh', [fileURLToPath(new URL('../deploy/bin/monitor-collector.sh', import.meta.url)), 'feedback'], { encoding: 'utf8', env: { PATH: bin } });
+  }
+
+  test('the monitor fails whenever the service is down', () => {
+    for (const time of ['0300', '1205']) {
+      expect(monitor({ time }).status).toBe(0);
+      expect(monitor({ time, healthy: false }).status).not.toBe(0);
     }
+  });
+
+  test('a nearly full inbox alerts once a day and says what to do', () => {
+    for (const time of ['0000', '1159', '1207', '1305', '2359']) expect(monitor({ time, room: false }).status, time).toBe(0);
+    for (const time of ['1200', '1206']) {
+      const run = monitor({ time, room: false });
+      expect(run.status, time).not.toBe(0);
+      expect(run.stderr).toContain('Delete reports to make room');
+    }
+    const timer = readFileSync(new URL('../deploy/systemd/tennoworth-collector-monitor@.timer', import.meta.url), 'utf8');
+    expect(timer).toContain('OnUnitActiveSec=5min');
+  });
+
+  test('the room check stays on the box', () => {
+    expect(caddy).not.toContain('/room');
   });
 
   // `pending` is what the inbox binary prints; `delivered` is whether Discord took it.
@@ -1860,6 +1882,22 @@ describe('jobs that follow a skipped job', () => {
     const runsPastSkips = (name: string): boolean => status.test(String(jobs[name].if ?? ''));
     const stopped = Object.keys(jobs).filter(name => !runsPastSkips(name) && needs(name).some(need => runsPastSkips(need)));
     expect(stopped, 'needs a status function in its own `if`').toEqual([]);
+  });
+
+  test('the weekly republish leaves out a publisher main does not have yet', () => {
+    const run = (Bun.YAML.parse(readFileSync(new URL('republish-rolling.yml', dir), 'utf8')) as any).jobs.republish.steps[0].run as string;
+    const republish = (onMain: string | null) => {
+      const root = mkdtempSync(join(tmpdir(), 'republish-')); directories.push(root);
+      const calls = join(root, 'calls');
+      // Once dispatched the script would poll GitHub, so the stub ends it there.
+      write(join(root, 'gh'), `#!/bin/sh\necho "$*" >> '${calls}'\ncase "$1 $2" in api*) ${onMain === null ? 'exit 1' : `echo '${onMain}'`};; 'run list') echo 0;; 'workflow run') exit 7;; esac\n`);
+      chmodSync(join(root, 'gh'), 0o755);
+      const result = spawnSync('bash', ['-c', run], { encoding: 'utf8', env: { PATH: `${root}:${process.env.PATH}`, WORKFLOW: 'build-feedback.yml', GITHUB_REPOSITORY: 'o/r' } });
+      return { status: result.status, dispatched: readFileSync(calls, 'utf8').includes('workflow run build-feedback.yml --ref main') };
+    };
+    expect(republish('build-web.yml')).toEqual({ status: 0, dispatched: false });
+    expect(republish('build-feedback.yml')).toEqual({ status: 7, dispatched: true });
+    expect(republish(null), 'an unanswered question is not "not there"').toEqual({ status: 1, dispatched: false });
   });
 
   test('the weekly republish requires the publish job itself', () => {

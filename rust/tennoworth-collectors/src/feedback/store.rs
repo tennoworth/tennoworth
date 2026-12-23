@@ -4,7 +4,7 @@
 use super::contract::{Kind, ValidReport};
 use axum::http::StatusCode;
 use jiff::Timestamp;
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use std::path::Path;
 
 const DAY: i64 = 24 * 60 * 60;
@@ -15,10 +15,19 @@ pub const KEEP_REPORT_DAYS: i64 = 365;
 /// Far above what players send, and low enough that a flood fills neither the
 /// disk nor the maintainer's day.
 pub const MAX_REPORTS_PER_DAY: i64 = 100;
-pub const MAX_PICTURE_BYTES_PER_DAY: i64 = 32 * 1024 * 1024;
+const MIB: i64 = 1024 * 1024;
+/// Every day at both limits, for as long as pictures and text are kept, still
+/// leaves the inbox room for the next report.
+pub const MAX_PICTURE_BYTES_PER_DAY: i64 = 10 * MIB;
+pub const MAX_TEXT_BYTES_PER_DAY: i64 = 2 * MIB;
+pub const MAX_BYTES: i64 = 2048 * MIB;
+/// Past this only words are kept: they are what a report is about.
+const PICTURES_STOP_AT: i64 = 1792 * MIB;
+const NEARLY_FULL_AT: i64 = 1536 * MIB;
 /// How long a player can send a corrected copy of the same report.
 const RESEND_WINDOW: i64 = DAY;
-const MAX_PAGES: i64 = 262_144;
+
+const PAGE: i64 = 4096;
 
 pub const STATUSES: [&str; 4] = ["new", "planned", "fixed", "declined"];
 
@@ -51,6 +60,19 @@ pub struct Unannounced {
     pub counts: Vec<(Kind, i64)>,
 }
 
+/// Space freed by a deleted report is used again, so it does not count.
+fn used_bytes(conn: &Connection) -> rusqlite::Result<i64> {
+    let pragma = |sql| conn.query_row(sql, [], |r| r.get::<_, i64>(0));
+    Ok((pragma("PRAGMA page_count")? - pragma("PRAGMA freelist_count")?) * PAGE)
+}
+
+struct Earlier {
+    id: i64,
+    received_at: i64,
+    status: String,
+    picture_bytes: i64,
+}
+
 const ENTRY: &str = "SELECT id, substr(ref,1,8), received_at, kind, surface, version, os, item, text, contact, COALESCE(length(picture),0), status, issue FROM report";
 
 fn entry(r: &rusqlite::Row<'_>) -> rusqlite::Result<Entry> {
@@ -73,6 +95,8 @@ fn entry(r: &rusqlite::Row<'_>) -> rusqlite::Result<Entry> {
 
 pub struct Store {
     conn: Connection,
+    pub(super) pictures_stop_at: i64,
+    pub(super) nearly_full_at: i64,
 }
 
 impl Store {
@@ -90,7 +114,7 @@ impl Store {
     pub(super) fn new(conn: Connection) -> anyhow::Result<Self> {
         conn.execute_batch(&format!(
             "PRAGMA journal_mode=DELETE; PRAGMA secure_delete=ON;
-            PRAGMA max_page_count={MAX_PAGES};
+            PRAGMA max_page_count={};
             CREATE TABLE IF NOT EXISTS report (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 ref TEXT UNIQUE,
@@ -106,14 +130,29 @@ impl Store {
                 issue INTEGER,
                 announced INTEGER NOT NULL DEFAULT 0,
                 picture BLOB);
-            CREATE INDEX IF NOT EXISTS report_received ON report(received_at);"
+            CREATE INDEX IF NOT EXISTS report_received ON report(received_at);",
+            MAX_BYTES / PAGE
         ))?;
-        Ok(Self { conn })
+        Ok(Self {
+            conn,
+            pictures_stop_at: PICTURES_STOP_AT,
+            nearly_full_at: NEARLY_FULL_AT,
+        })
+    }
+
+    pub fn used_bytes(&self) -> rusqlite::Result<i64> {
+        used_bytes(&self.conn)
+    }
+
+    pub fn nearly_full(&self) -> rusqlite::Result<bool> {
+        Ok(self.used_bytes()? >= self.nearly_full_at)
     }
 
     pub fn tick(&mut self, now: Timestamp) -> anyhow::Result<()> {
         let now = now.as_second();
-        let tx = self.conn.transaction()?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
         tx.execute(
             "DELETE FROM report WHERE received_at <= ?1",
             [now - KEEP_REPORT_DAYS * DAY],
@@ -139,34 +178,57 @@ impl Store {
         now: Timestamp,
     ) -> rusqlite::Result<Result<(), StatusCode>> {
         let now = now.as_second();
-        let today = now - now.rem_euclid(DAY);
         let picture = report.picture.as_deref();
-        let bytes = picture.map_or(0, |p| i64::try_from(p.len()).unwrap_or(i64::MAX));
-        let tx = self.conn.transaction()?;
-        let earlier: Option<(i64, i64, String)> = tx
+        let size = |len: usize| i64::try_from(len).unwrap_or(i64::MAX);
+        let bytes = picture.map_or(0, |p| size(p.len()));
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let earlier = tx
             .query_row(
-                "SELECT id, received_at, status FROM report WHERE ref=?1",
+                "SELECT id, received_at, status, COALESCE(length(picture),0) FROM report WHERE ref=?1",
                 [&report.reference],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+                |r| {
+                    Ok(Earlier {
+                        id: r.get(0)?,
+                        received_at: r.get(1)?,
+                        status: r.get(2)?,
+                        picture_bytes: r.get(3)?,
+                    })
+                },
             )
             .optional()?;
-        if let Some((_, received_at, status)) = &earlier {
+        if let Some(earlier) = &earlier {
             // One already being worked on must not change under the maintainer.
-            if status != "new" || now - received_at > RESEND_WINDOW {
+            if earlier.status != "new" || now - earlier.received_at > RESEND_WINDOW {
                 return Ok(Err(StatusCode::CONFLICT));
             }
         }
-        let replaced = earlier.as_ref().map_or(0, |(id, ..)| *id);
-        let (reports, pictures): (i64, i64) = tx.query_row(
-            "SELECT COUNT(*), COALESCE(SUM(length(picture)),0) FROM report
-             WHERE received_at >= ?1 AND surface <> 'discord' AND id <> ?2",
-            [today, replaced],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+        // A resend stays part of the day the report first arrived, so it is
+        // that day's allowance it uses.
+        let arrived = earlier.as_ref().map_or(now, |e| e.received_at);
+        let day = arrived - arrived.rem_euclid(DAY);
+        let (reports, words, pictures): (i64, i64, i64) = tx.query_row(
+            "SELECT COUNT(*), COALESCE(SUM(length(CAST(text AS BLOB))),0),
+                    COALESCE(SUM(length(picture)),0) FROM report
+             WHERE received_at >= ?1 AND received_at < ?2 AND surface <> 'discord' AND id <> ?3",
+            [day, day + DAY, earlier.as_ref().map_or(0, |e| e.id)],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )?;
-        if bytes > 0 && pictures.saturating_add(bytes) > MAX_PICTURE_BYTES_PER_DAY {
+        if (earlier.is_none() && reports >= MAX_REPORTS_PER_DAY)
+            || words.saturating_add(size(report.text.len())) > MAX_TEXT_BYTES_PER_DAY
+        {
             return Ok(Err(StatusCode::TOO_MANY_REQUESTS));
         }
-        if let Some((id, ..)) = earlier {
+        if bytes > 0 {
+            let used = used_bytes(&tx)? - earlier.as_ref().map_or(0, |e| e.picture_bytes);
+            if pictures.saturating_add(bytes) > MAX_PICTURE_BYTES_PER_DAY
+                || used.saturating_add(bytes) > self.pictures_stop_at
+            {
+                return Ok(Err(StatusCode::UNPROCESSABLE_ENTITY));
+            }
+        }
+        if let Some(Earlier { id, .. }) = earlier {
             tx.execute(
                 "UPDATE report SET kind=?2, surface=?3, version=?4, os=?5, item=?6, text=?7,
                  contact=?8, picture=?9 WHERE id=?1",
@@ -183,9 +245,6 @@ impl Store {
                 ],
             )?;
         } else {
-            if reports >= MAX_REPORTS_PER_DAY {
-                return Ok(Err(StatusCode::TOO_MANY_REQUESTS));
-            }
             tx.execute(
                 "INSERT INTO report (ref, received_at, kind, surface, version, os, item, text, contact, picture)
                  VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
@@ -243,16 +302,17 @@ impl Store {
                 .map_err(|_| anyhow::anyhow!("{which:?} is not a report number or code"))?;
             ("id = CAST(?1 AS INTEGER)", id.to_string())
         };
-        let mut stmt = self
-            .conn
-            .prepare(&format!("{ENTRY} WHERE {clause} LIMIT 2"))?;
+        let mut stmt = self.conn.prepare(&format!("{ENTRY} WHERE {clause}"))?;
         let mut found = stmt
             .query_map([value], entry)?
             .collect::<Result<Vec<_>, _>>()?;
-        anyhow::ensure!(
-            found.len() < 2,
-            "more than one report matches; use its number"
-        );
+        if found.len() > 1 {
+            let numbers: Vec<String> = found.iter().map(|e| format!("#{}", e.id)).collect();
+            anyhow::bail!(
+                "{which} matches reports {}; use a number",
+                numbers.join(", ")
+            );
+        }
         found.pop().ok_or_else(|| anyhow::anyhow!("no such report"))
     }
 
@@ -310,8 +370,8 @@ impl Store {
     #[cfg(test)]
     pub(super) fn limit_pages_to_current(&self) -> i64 {
         let limit = |sql| self.conn.query_row(sql, [], |r| r.get(0)).unwrap();
-        let production = limit("PRAGMA max_page_count");
+        let production: i64 = limit("PRAGMA max_page_count");
         let _: i64 = limit("PRAGMA max_page_count=1");
-        production
+        production * PAGE
     }
 }

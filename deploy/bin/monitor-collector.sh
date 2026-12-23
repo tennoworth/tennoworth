@@ -2,7 +2,7 @@
 set -eu
 # Alert when one collector (usage, reports or feedback) is down, or when its
 # published aggregate has not been recomputed for two hours. The feedback inbox
-# publishes nothing: its health answer already covers its own maintenance.
+# publishes nothing, so it is asked for health, and once a day for free room.
 case "${1:-}" in
   usage) port=8082; route=/api/usage/daily ;;
   reports) port=8083; route=/api/reports/prices ;;
@@ -20,7 +20,15 @@ get() {
   return 1
 }
 get "http://127.0.0.1:$port/health" >/dev/null
-[ -n "$route" ] || exit 0
+if [ -z "$route" ]; then
+  # A nearly full inbox lasts until reports are deleted, so it alerts at one time
+  # of day and not at every run. The window outlasts the timer's interval, so no
+  # day is missed; a second alert that day is possible.
+  case "$(date -u +%H%M)" in 120[0-6]) ;; *) exit 0 ;; esac
+  get "http://127.0.0.1:$port/room" >/dev/null && exit 0
+  echo 'The feedback inbox is nearly full, or cannot say. Delete reports to make room.' >&2
+  exit 1
+fi
 # Parsed with sed rather than jq: nothing provisions jq on the box.
 updated=$(get "http://127.0.0.1:$port$route" \
   | sed -n 's/.*"updated_at"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
