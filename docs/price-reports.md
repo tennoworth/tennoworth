@@ -8,10 +8,10 @@ fingerprint *shapes*: the names of keys the app cannot read yet, so a change in 
 riven format reaches the parser without anyone pasting raw data.
 
 The service is `rust/tennoworth-collectors/src/reports`. The desktop app sends sale reports
-once enabled in Settings → Privacy & sharing → Price sharing, or from the invitation
-the app shows above its views (at most three times, two weeks apart, and never
-once enabled); it does not send riven
-shapes yet, and they will have a switch of their own. There are no TennoWorth
+from the + Prices level of the sharing scale, chosen in Settings → Privacy & sharing
+or in the question the app shows above its views (at most three times, two weeks
+apart, and never once answered or while something is shared); it does not send riven
+shapes yet, and no level covers them. There are no TennoWorth
 accounts.
 
 ## How the app sends sales
@@ -82,7 +82,8 @@ together can match a public listing, which would tie a weekly id to a seller.
 
 Installs that turned price sharing on before riven sales existed agreed to
 terms that excluded riven trades. They send no riven sale until they choose
-"Include riven sales" in Settings; turning sharing on now covers them.
+"Include riven sales" in Settings; choosing a level that starts price sharing
+covers them. Moving between + Prices and + Diagnostics does not.
 
 **A rating** answers whether the verdict the app showed for one riven is
 right. It is sent only when the player clicks, and only with price sharing on:

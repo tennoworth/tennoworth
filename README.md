@@ -261,10 +261,11 @@ DE public data  ── drop tables + world state ►      └── optional WFM
 ```
 
 - TennoWorth has no user-account backend or inventory upload service. The
-  hosted site is static and never receives inventory. The only collectors are
-  two desktop opt-ins, both off by default: a daily
-  [installation count](docs/usage-counting.md) and anonymous
-  [price reports](docs/price-reports.md) of your platinum trades.
+  hosted site is static and never receives inventory. The only collectors
+  belong to one desktop sharing scale, off by default, where each level includes
+  the ones before it: a daily [installation count](docs/usage-counting.md),
+  anonymous [price reports](docs/price-reports.md) of your platinum trades, and
+  codes for what broke in the app.
 - The desktop scan extracts the session values needed to request inventory
   from Digital Extremes. The resulting inventory, snapshots, settings, watches,
   ledger, protected selling plan, notification history, and pending listing

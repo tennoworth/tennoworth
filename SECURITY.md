@@ -50,9 +50,9 @@ The product crosses the following trust boundaries:
    scan does.
 
 3. **Opt-in collectors** (`rust/tennoworth-collectors`). Separate loopback
-   services receive daily usage tokens and anonymous trade-price reports, riven
-   sales by weapon and verdict, and roll guide ratings through the public
-   proxy. They receive no inventory or account credentials. A report sent with Send
+   services receive daily usage tokens, anonymous trade-price reports, riven
+   sales by weapon and verdict, roll guide ratings, and problem codes through
+   the public proxy. They receive no inventory or account credentials. A report sent with Send
    takes the same route, only when the player presses it, and can show items
    they own. Their unauthenticated inputs
    are untrusted: random contributor ids do not establish independent people.
@@ -205,7 +205,16 @@ The product crosses the following trust boundaries:
   say "reproducibly built", which was a stronger promise than the
   pipeline keeps. In-app updater artifacts are signed, and the desktop app
   verifies them against its compiled-in public key.
-- **The desktop problem history stays on your machine.** It is on by default.
+- **Sharing is one choice, and nothing is shared until you make it.** Settings →
+  Privacy & sharing has four levels: Nothing (the default), Daily count,
+  + Prices and + Diagnostics. Each includes the ones before it, and each kind
+  is described below. The app asks once above its views; ignoring that question
+  shares nothing. Lowering the level stops what it leaves out before the choice
+  is saved. If saving fails, Settings says so, and what was stopped would start
+  again with the app. Installs that shared something before the levels existed
+  keep exactly that until they pick one. If a level later covers something new,
+  the app asks before sending it.
+- **The desktop problem history is a file on your machine.** It is on by default.
   When part of the app fails, the app adds an entry to `diagnostics.json` in
   its data directory: the part of the app, a fixed code, the HTTP status if there was
   one, the UTC hour, the app version and a count. If the app crashes, `crash.json` holds
@@ -217,7 +226,9 @@ The product crosses the following trust boundaries:
   to the app's error output. The app's page reports only which kind of failure
   it had. Entries cannot hold free text, so no error message,
   path, URL, item, player, account or sign-in data is written. The code that
-  keeps it has no network access, and the app never sends the file. The diagnostics
+  keeps it has no network access, and the app never sends the file. On the
+  Diagnostics level a separate part of the app reads the codes from it and sends
+  those, as described under Desktop diagnostics. The diagnostics
   report shows recent entries with a checkbox; they leave the app only in a report that you
   send, open on GitHub, copy or download. Reporting Something broke shows the same
   report and checkbox in place; posting or saving it, or a send that fails, also writes the reviewed
@@ -227,8 +238,8 @@ The product crosses the following trust boundaries:
   the history, clears it, or turns it off, which also deletes it; if deleting
   fails, Settings says so and the app tries again at its next start while the
   saved choice is off.
-- **Desktop usage sharing is opt-in and off by default.** Only after an explicit
-  choice in Settings does Rust send a random token to our first-party
+- **The desktop daily count is opt-in and off by default.** Only after you
+  choose a level does Rust send a random token to our first-party
   collector. It records at most one accepted check-in a day; a check-in that
   fails is retried with the same token, up to ten attempts that day. It counts
   installations running that UTC day (including in the tray), not people. No account details, inventory, screenshots, hardware IDs,
@@ -254,10 +265,10 @@ The product crosses the following trust boundaries:
   item pictures and item text from tennoworth.app. Those requests name
   TennoWorth and the installed app version in `User-Agent`, with no token or
   installation identifier, and the delivery infrastructure sees that version
-  beside the IP address. The opt-in check-ins and price reports send no app
-  version.
+  beside the IP address. The daily count and price reports send no app
+  version; diagnostics do.
 
-- **Desktop price sharing is opt-in and off by default.** Once enabled, Rust
+- **Desktop price sharing is opt-in and off by default.** From the + Prices level, Rust
   sends the item, quantity, price, side and UTC day of trades for platinum
   recorded after that moment, under an id that changes every ISO week. Never
   the trading partner, time of day, inventory, game or warframe.market account,
@@ -268,6 +279,21 @@ The product crosses the following trust boundaries:
   the riven's stats or name, and only for installs whose consent covers riven
   sales. A roll guide rating is sent only when the player clicks. See
   [price reports](docs/price-reports.md).
+
+- **Desktop diagnostics are opt-in and off by default.** On the + Diagnostics
+  level, Rust sends at most one report per UTC day for each app version, and
+  none when nothing went wrong. It holds a contract version, a random token used
+  for that report only, the app version, Windows or Linux, and the fixed code of
+  each problem with "one", "few" (2 to 9) or "many" (10 or more). It never holds
+  an error message, the crash location, the HTTP status, the hour, the part of
+  the app, an installation identifier or anything you own. Reports start with
+  the first full UTC hour after you choose the level, so earlier history is
+  never sent. One that cannot be delivered is dropped after 7 days. Lowering the
+  level, clearing the problem history or turning it off discards what is waiting
+  and cancels a request in flight. The service adds a report to daily totals
+  and keeps no copy, only the token for 14 days so that a repeat is not counted
+  twice. A delivered report therefore cannot be withdrawn, and the totals
+  cannot say how many people had a problem.
 
 See [daily installation counts](docs/usage-counting.md) for the data flow,
 recovery behaviour, testing exclusions, and known counting limitations.

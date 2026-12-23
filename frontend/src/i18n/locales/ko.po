@@ -10147,8 +10147,8 @@ msgstr "+ 가격"
 #. Under that level.
 #, fuzzy
 msgctxt "sharing.prices.hint"
-msgid "And what your trades sold for."
-msgstr "그리고 거래가 팔린 가격."
+msgid "And the item, quantity, price and day of your platinum trades."
+msgstr "그리고 플래티넘 거래의 아이템, 수량, 가격, 날짜."
 
 #. Bold start of a paragraph.
 #, fuzzy
@@ -10177,8 +10177,8 @@ msgstr "+ 진단"
 #. Under that level.
 #, fuzzy
 msgctxt "sharing.diagnostics.hint"
-msgid "And codes for what broke."
-msgstr "그리고 문제가 생긴 부분의 코드."
+msgid "And codes for what broke, the app version, and Windows or Linux."
+msgstr "그리고 문제가 생긴 부분의 코드, 앱 버전, Windows 또는 Linux 여부."
 
 #. Bold start of a paragraph.
 #, fuzzy

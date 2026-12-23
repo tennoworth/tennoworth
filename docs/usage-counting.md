@@ -1,6 +1,6 @@
 # Daily installation counts
 
-Sharing is off until explicitly enabled in desktop Settings. A running app,
+Off until the player chooses Daily count or a higher sharing level. A running app,
 including one hidden in the tray, contributes at most one installation per UTC
 day. Downloads and website visitors do not contribute. Multiple computers or
 local app profiles can count separately. Resetting app storage can count again.

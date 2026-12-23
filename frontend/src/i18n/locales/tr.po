@@ -10147,8 +10147,8 @@ msgstr "+ Fiyatlar"
 #. Under that level.
 #, fuzzy
 msgctxt "sharing.prices.hint"
-msgid "And what your trades sold for."
-msgstr "Ve takaslarının kaça satıldığı."
+msgid "And the item, quantity, price and day of your platinum trades."
+msgstr "Ve platin takaslarının eşyası, miktarı, fiyatı ve günü."
 
 #. Bold start of a paragraph.
 #, fuzzy
@@ -10177,8 +10177,8 @@ msgstr "+ Tanılama"
 #. Under that level.
 #, fuzzy
 msgctxt "sharing.diagnostics.hint"
-msgid "And codes for what broke."
-msgstr "Ve bozulan şeylerin kodları."
+msgid "And codes for what broke, the app version, and Windows or Linux."
+msgstr "Ve bozulan şeylerin kodları, uygulama sürümü ve Windows veya Linux."
 
 #. Bold start of a paragraph.
 #, fuzzy

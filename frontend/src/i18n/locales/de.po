@@ -10147,8 +10147,8 @@ msgstr "+ Preise"
 #. Under that level.
 #, fuzzy
 msgctxt "sharing.prices.hint"
-msgid "And what your trades sold for."
-msgstr "Und wofür deine Trades verkauft wurden."
+msgid "And the item, quantity, price and day of your platinum trades."
+msgstr "Und Gegenstand, Menge, Preis und Tag deiner Platin-Trades."
 
 #. Bold start of a paragraph.
 #, fuzzy
@@ -10177,8 +10177,8 @@ msgstr "+ Diagnose"
 #. Under that level.
 #, fuzzy
 msgctxt "sharing.diagnostics.hint"
-msgid "And codes for what broke."
-msgstr "Und Codes für das, was kaputtging."
+msgid "And codes for what broke, the app version, and Windows or Linux."
+msgstr "Und Codes für das, was kaputtging, die App-Version und Windows oder Linux."
 
 #. Bold start of a paragraph.
 #, fuzzy

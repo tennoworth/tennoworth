@@ -10147,8 +10147,8 @@ msgstr "+ 價格"
 #. Under that level.
 #, fuzzy
 msgctxt "sharing.prices.hint"
-msgid "And what your trades sold for."
-msgstr "以及你的交易賣了多少。"
+msgid "And the item, quantity, price and day of your platinum trades."
+msgstr "以及你的白金交易的物品、數量、價格和日期。"
 
 #. Bold start of a paragraph.
 #, fuzzy
@@ -10177,8 +10177,8 @@ msgstr "+ 診斷"
 #. Under that level.
 #, fuzzy
 msgctxt "sharing.diagnostics.hint"
-msgid "And codes for what broke."
-msgstr "以及出錯部分的代碼。"
+msgid "And codes for what broke, the app version, and Windows or Linux."
+msgstr "以及出錯部分的代碼、應用程式版本和 Windows 或 Linux。"
 
 #. Bold start of a paragraph.
 #, fuzzy

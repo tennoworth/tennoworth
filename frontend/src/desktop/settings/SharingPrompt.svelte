@@ -24,7 +24,7 @@
   const applies = (value: SharingStatus) => value.available && !value.chosen && value.level === 'nothing';
   // Re-read on each return from Settings, which may have changed the level.
   $effect(() => {
-    if (!active) return;
+    if (!active) { answered = false; return; }
     void transport.getSharing().then(value => {
       status = value;
       if (!applies(value)) session.pass(SHARING_PROMPT.id);

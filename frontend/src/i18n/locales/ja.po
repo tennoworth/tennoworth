@@ -10147,8 +10147,8 @@ msgstr "+ 価格"
 #. Under that level.
 #, fuzzy
 msgctxt "sharing.prices.hint"
-msgid "And what your trades sold for."
-msgstr "さらに、取引で売れた価格。"
+msgid "And the item, quantity, price and day of your platinum trades."
+msgstr "さらに、プラチナ取引のアイテム、数量、価格、日付。"
 
 #. Bold start of a paragraph.
 #, fuzzy
@@ -10177,8 +10177,8 @@ msgstr "+ 診断"
 #. Under that level.
 #, fuzzy
 msgctxt "sharing.diagnostics.hint"
-msgid "And codes for what broke."
-msgstr "さらに、不具合のコード。"
+msgid "And codes for what broke, the app version, and Windows or Linux."
+msgstr "さらに、不具合のコード、アプリのバージョン、Windows か Linux か。"
 
 #. Bold start of a paragraph.
 #, fuzzy
