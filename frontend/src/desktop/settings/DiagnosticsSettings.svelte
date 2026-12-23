@@ -140,7 +140,7 @@
 <style>
   .more { padding: var(--s2) var(--inset) 0; }
   .more > summary { min-height: var(--ctl); cursor: pointer; color: var(--muted); font-size: var(--text-control); }
-  .more > p { margin: var(--s2) 0 0; max-width: 65ch; font-size: var(--text-control); line-height: var(--leading-body); color: var(--muted); }
+  .more > p { margin: var(--s2) 0 0; max-width: 65ch; font-size: var(--text-control); line-height: var(--leading-body); color: var(--muted); overflow-wrap: anywhere; }
   .entries { margin: var(--s2) 0 0; padding: 0; list-style: none; font-size: var(--text-control); }
   .entries li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s1) var(--s4); padding-block: var(--s2); border-top: 1px var(--rule) var(--hairline); }
   .entries code { font-size: inherit; overflow-wrap: anywhere; }

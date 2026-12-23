@@ -143,6 +143,14 @@ describe('sharing scale', () => {
     expect(save).toHaveBeenCalledTimes(2);
   });
 
+  it('says an unsaved level when the app is reloaded, and Try again saves that level', async () => {
+    const { save } = mount({ ...at('nothing'), unsaved: { level: 'nothing', survives_restart: false } });
+    expect((await screen.findByRole('alert')).textContent).toContain('would start again with TennoWorth');
+    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(save).toHaveBeenCalledExactlyOnceWith('nothing');
+  });
+
   it('never says Sent for what a damaged record stops, and choosing again repairs it', async () => {
     const { transport } = mount({ ...at('diagnostics'), blocked: ['prices', 'diagnostics'] });
     await ready();

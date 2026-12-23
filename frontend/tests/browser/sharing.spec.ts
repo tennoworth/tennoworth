@@ -49,7 +49,7 @@ for (const sample of ['sharing', 'sharing-blocked', 'sharing-rivens']) {
       await page.goto(`/?preview-desktop&sample=${sample}&lang=pseudo`);
       await page.locator('.sidebar .nav-item').last().click();
       const sharing = page.locator('#settings-sharing');
-      await sharing.locator('summary').click();
+      for (const summary of await page.locator('.settings summary').all()) if (await summary.isVisible()) await summary.click();
       const wide = await sharing.evaluate((el) => [...el.parentElement!.querySelectorAll('p, .text, .text *')].filter((node) => {
         const box = node.closest('.ui-section-group')?.getBoundingClientRect();
         const range = document.createRange();
