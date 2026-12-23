@@ -5,7 +5,7 @@
 name = "tennoworth-desktop"
 # Authoritative version: CARGO_PKG_VERSION feeds update.rs and the bundle, and
 # release.ts prepare/check keeps it in step with Cargo.lock; do not edit by hand.
-version = "0.10.116"
+version = "0.10.117"
 edition = "2021"
 description = "TennoWorth desktop shell (Tauri v2). Webview loads the SPA; game-acquisition and wfm-trading invoked via Tauri commands."
 license = "MIT"

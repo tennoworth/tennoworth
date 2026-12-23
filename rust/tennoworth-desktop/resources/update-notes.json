@@ -1,5 +1,5 @@
 {
-  "version": "0.10.116",
+  "version": "0.10.117",
   "coverage_since": "0.7.1",
   "releases": [
     {
@@ -3218,6 +3218,23 @@
           "kind": "improved",
           "title": "Post on GitHub, or keep it",
           "body": "Post on GitHub opens a prefilled issue and copies the picture for you to paste. Save the report keeps the picture and text under Documents/TennoWorth/reports, to share on Discord or anywhere else. Other players' names are blacked out in both.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        }
+      ]
+    },
+    {
+      "version": "0.10.117",
+      "date": "2026-12-22",
+      "changes": [
+        {
+          "id": "fixes-and-security-2026-12",
+          "kind": "improved",
+          "title": "Fixes and security improvements",
+          "body": "The parts TennoWorth is built on are up to date, with small fixes.",
           "platforms": [
             "windows",
             "linux"

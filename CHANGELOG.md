@@ -54,6 +54,24 @@ After editing, run `bun scripts/release.ts app-notes`. Release checks and fronte
 builds reject a stale bundle. Historical releases through 0.7.1 keep their original
 format; the app explicitly identifies incomplete coverage for older upgrades.
 
+## 0.10.117 - 2026-12-22
+
+# 🔒 TennoWorth Desktop 0.10.117
+
+TennoWorth Desktop 0.10.117 is ready.
+
+This is a maintenance release for everyone on Windows and Linux.
+
+## Changelog (1)
+
+### Maintenance
+
+- **Fixes and security improvements** The parts TennoWorth is built on are up to date, with small fixes. <!-- app-note {"id":"fixes-and-security-2026-12","kind":"improved"} -->
+
+## Updating
+
+TennoWorth checks for updates automatically at launch and every 30 minutes while it is open. Downloads for Windows and Linux, including Steam Deck, are available in the assets below.
+
 ## 0.10.116 - 2026-12-21
 
 # 📣 TennoWorth Desktop 0.10.116
