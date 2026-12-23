@@ -18,7 +18,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Send feedback', exact: true }).click();
     await openDiagnostics(page);
     const dialog = page.getByRole('dialog', { name: 'Send feedback' });
-    await expect(dialog.getByRole('status')).toHaveCount(0);
+    await expect(dialog.getByRole('status')).toBeEmpty();
     await dialog.getByText('Review app-state snapshot', { exact: true }).click();
     for (const [width, height] of [[1440, 900], [1440, 480], [760, 600], [320, 480]]) {
       await page.setViewportSize({ width, height });
@@ -81,7 +81,7 @@ test('loaded inventory feedback retains update failures and offers a link if the
   await openDiagnostics(page);
   const dialog = page.locator('dialog.report-review');
   await dialog.getByRole('button', { name: 'Post on GitHub…' }).click();
-  await expect(dialog.getByRole('alert')).toContainText('Couldn’t open your browser');
+  await expect(dialog.locator('p.err[role="alert"]')).toContainText('Couldn’t open your browser');
   const link = await dialog.getByRole('textbox', { name: 'Issue link' }).inputValue();
   const saved = await page.evaluate(() => (window as any).__previewSavedReport.text as string);
   expect(saved).toContain('not_found');
