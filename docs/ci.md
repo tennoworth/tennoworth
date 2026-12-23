@@ -17,7 +17,7 @@ Cargo and Actions branches; creates the
 immutable `desktop-v*` tag during publication, then announces the release in
 the project's Discord), the manual `announce-release` (re-announces a published
 release, for a backfill or after a failed announcement), `build-web`,
-`build-usage` and `build-reports` (thin callers of the shared
+`build-usage`, `build-reports` and `build-feedback` (thin callers of the shared
 `collector-build`), the manual `build-publisher`, `audit` (which also runs only `cargo-audit`,
 `bun-audit` and `linux-libs` on a daily schedule, so a new advisory shows on `develop` before it
 reaches a pull request), `ui-smoke` (the Windows and Linux desktop probes,
@@ -28,8 +28,8 @@ lists the crates it compiles and the files their tests read, and it builds
 with line tables only, which a failing test's file:line needs, instead of full
 debug info, which nothing in the job reads; the intent is a smaller cache, an
 effect not yet measured), the weekly
-`republish-rolling` (which re-dispatches `build-web`, `build-usage` and
-`build-reports`), the hourly `refresh-web` (which dispatches `build-web` on
+`republish-rolling` (which re-dispatches `build-web`, `build-usage`,
+`build-reports` and `build-feedback`), the hourly `refresh-web` (which dispatches `build-web` on
 `main` when the box serves a newer market snapshot than the published pages
 were prerendered from), the weekly `de-endpoints` (the live Digital Extremes
 export check, kept out of `audit` so an outage is visible without reddening

@@ -1,12 +1,13 @@
 #!/bin/sh
 set -eu
-# Install the newest verified build of one opt-in collector (usage or reports).
+# Install the newest verified build of one collector (usage, reports or feedback).
 # Checksum verification precedes replacement; failed health checks restore the
 # previous binary.
 case "${1:-}" in
   usage) port=8082; label=Usage ;;
   reports) port=8083; label=Reports ;;
-  *) echo 'usage: pull-collector.sh usage|reports' >&2; exit 2 ;;
+  feedback) port=8086; label=Feedback ;;
+  *) echo 'usage: pull-collector.sh usage|reports|feedback' >&2; exit 2 ;;
 esac
 name=$1
 exec 9>"/srv/wfm/.$name-pull.lock"

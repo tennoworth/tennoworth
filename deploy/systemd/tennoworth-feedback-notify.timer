@@ -1,0 +1,7 @@
+[Unit]
+Description=Check the feedback inbox for new reports
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=10min
+[Install]
+WantedBy=timers.target
