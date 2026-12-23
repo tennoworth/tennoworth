@@ -229,18 +229,26 @@ impl Store {
     }
 
     /// The first day of the months that a range this long also takes in, whole.
+    /// The month it starts in may be deleted already; then it is the next one.
     pub fn months_from(days: i64, now: Timestamp) -> anyhow::Result<Option<i64>> {
         if days <= KEEP_DAILY_DAYS {
             return Ok(None);
         }
-        month_of(day_of(now) - days + 1).map(Some)
+        let today = day_of(now);
+        let first = month_of(today - days + 1)?;
+        if first <= today - KEEP_TOTALS_DAYS {
+            return month_of(first + 31).map(Some);
+        }
+        Ok(Some(first))
     }
 
-    /// The days in the range that refused a report because they were full.
+    /// The days [`Self::totals`] covers that refused a report because they were
+    /// full.
     pub fn full_days(&self, days: i64, now: Timestamp) -> anyhow::Result<Vec<Date>> {
+        let first = Self::months_from(days, now)?.unwrap_or(day_of(now) - days + 1);
         self.conn
-            .prepare("SELECT day FROM full_day WHERE day > ?1 ORDER BY day")?
-            .query_map([day_of(now) - days], |r| r.get::<_, i64>(0))?
+            .prepare("SELECT day FROM full_day WHERE day >= ?1 ORDER BY day")?
+            .query_map([first], |r| r.get::<_, i64>(0))?
             .map(|day| date_of(day?))
             .collect()
     }

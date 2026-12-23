@@ -91,6 +91,8 @@ long as the backup is kept.
 - 1,000 reports per UTC day. A retry does not count again.
 - 64 versions per UTC day. A report for any later version is counted under
   `other`, so invented versions cost the version of later reports, not the
+  reports. `counts` says when that happened, also when it is asked for one
+  version. Real use should not reach 64, so such a day probably had forged
   reports.
 - 512 MiB for the database. A year at these limits fits inside it.
 
@@ -99,6 +101,12 @@ block the rest until midnight UTC; `counts` lists the days that refused reports.
 Ten junk requests a second, or 16 that stall, also block every report while they
 last. They store nothing and `/health` keeps answering, so neither `counts` nor
 the monitor shows it. Limits per sender belong at Cloudflare.
+
+The service trusts the host's clock. If the clock runs far ahead, even for a
+minute, tokens and totals that would have expired by then are deleted for good,
+and reports taken meanwhile stay in every range until that day passes. The
+service does not guard against this: after a quiet spell the newest report is
+old anyway, so it cannot tell a wrong clock from few people sharing.
 
 ## Running it
 
@@ -124,6 +132,6 @@ runuser -u tennoworth-diagnostics -- /srv/wfm/bin/tennoworth-diagnostics counts
 
 | Option | Does |
 |---|---|
-| `--days <n>` | The last `n` UTC days, today included; 30 unless given, up to 365. Past 14 days it takes in whole months, and says from which |
+| `--days <n>` | The last `n` UTC days, today included; 30 unless given, up to 365. Past 14 days it takes in whole months, and says from which. The longest ranges reach back to the oldest month still kept |
 | `--code <code>` | One problem |
 | `--version <x.y.z>` | One app version, or `other` |

@@ -266,8 +266,14 @@ fn a_day_takes_a_bounded_number_of_reports_and_versions() {
     assert_eq!(totals.len(), MAX_VERSIONS_PER_DAY as usize + 1);
     assert_eq!((&*totals[0].version, totals[0].reports()), (OTHER, 2));
     let table = counts(&store, &["--version", "other"], now()).unwrap();
-    assert!(table.contains("may count one install twice"), "{table}");
+    let note = "Reports from any version,\nthe one asked for included, may be in it";
+    assert!(table.contains(note), "{table}");
     assert!(!table.contains("Full days"), "{table}");
+    let missing = counts(&store, &["--version", "0.10.118"], now()).unwrap();
+    assert!(missing.starts_with("No reports"), "{missing}");
+    assert!(missing.contains(note), "{missing}");
+    let elsewhere = counts(&store, &["--code", "ocr_failed"], now()).unwrap();
+    assert!(!elsewhere.contains("'other'"), "{elsewhere}");
     for n in MAX_VERSIONS_PER_DAY as usize..MAX_REPORTS_PER_DAY as usize - 2 {
         assert_eq!(
             store.accept(&report(n, "9.9.1", "linux", &[("panic", "one")]), now()),
@@ -290,6 +296,72 @@ fn a_day_takes_a_bounded_number_of_reports_and_versions() {
         "a retry is not a new report"
     );
     assert_eq!(store.accept(&next, days_later(1)), Ok(()));
+}
+
+#[test]
+fn full_days_are_listed_for_every_day_the_table_covers() {
+    let store = store();
+    let today = now().as_second() / DAY;
+    // 30 October, 10 November and 9 December.
+    for ago in [54, 43, 14] {
+        store
+            .connection()
+            .execute("INSERT INTO full_day(day) VALUES(?1)", [today - ago])
+            .unwrap();
+    }
+    let month = counts(&store, &["--days", "30"], now()).unwrap();
+    assert!(month.contains("whole months from 2026-11"), "{month}");
+    assert!(
+        month.contains("later reports: 2026-11-10, 2026-12-09."),
+        "{month}"
+    );
+    let short = counts(&store, &["--days", "14"], now()).unwrap();
+    assert!(!short.contains("Full days"), "{short}");
+}
+
+#[test]
+fn a_long_range_never_names_a_month_that_is_gone() {
+    let mut store = store();
+    let at = |date: &str| -> Timestamp { format!("{date}T12:00:00Z").parse().unwrap() };
+    store
+        .accept(
+            &report(1, "0.10.118", "linux", &[("panic", "one")]),
+            at("2026-01-20"),
+        )
+        .unwrap();
+    for (today, days, from, there) in [
+        ("2026-12-31", "365", "2026-01", true),
+        ("2027-01-01", "365", "2026-02", false),
+        ("2027-01-10", "360", "2026-02", false),
+    ] {
+        store.tick(at(today)).unwrap();
+        let table = counts(&store, &["--days", days], at(today)).unwrap();
+        assert!(
+            table.contains(&format!("whole months from {from} are")),
+            "{today}: {table}"
+        );
+        assert_eq!(table.contains(".panic"), there);
+    }
+}
+
+#[test]
+fn what_is_deleted_leaves_the_database_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("diagnostics.db");
+    let mut store = Store::open(&path).unwrap();
+    let sent = report(0xfeed_face, "77.66.55", "linux", &[("panic", "one")]);
+    store.accept(&sent, now()).unwrap();
+    let holds = |text: &str| {
+        let file = std::fs::read(&path).unwrap();
+        file.windows(text.len()).any(|part| part == text.as_bytes())
+    };
+    assert!(holds(&sent.token) && holds("77.66.55linuxpanic"));
+    store.tick(days_later(KEEP_DAILY_DAYS)).unwrap();
+    assert!(!holds(&sent.token), "the token");
+    assert!(!holds("77.66.55linuxpanic"), "the day's row");
+    assert!(holds("77.66.55panic"), "the month's row");
+    store.tick(days_later(KEEP_TOTALS_DAYS)).unwrap();
+    assert!(!holds("77.66.55"), "the month's row");
 }
 
 #[test]

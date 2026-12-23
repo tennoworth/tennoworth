@@ -48,11 +48,10 @@ pub fn run(
         }
     }
     ensure!((1..=KEEP_TOTALS_DAYS).contains(&days), USAGE);
-    let totals: Vec<_> = store
-        .totals(days, now)?
-        .into_iter()
-        .filter(|t| code.is_none_or(|c| t.code == c) && version.is_none_or(|v| t.version == v))
-        .collect();
+    let mut totals = store.totals(days, now)?;
+    totals.retain(|t| code.is_none_or(|c| t.code == c));
+    let has_other = totals.iter().any(|t| t.version == OTHER);
+    totals.retain(|t| version.is_none_or(|v| t.version == v));
     let mut notes = String::new();
     if let Some(first) = Store::months_from(days, now)? {
         let first = date_of(first)?;
@@ -70,8 +69,12 @@ pub fn run(
             full.join(", ")
         );
     }
-    if totals.iter().any(|t| t.version == OTHER) {
-        notes += "'other' is every version past the first 64 in a day, so its busiest day may count one install twice.\n";
+    if has_other {
+        notes += "\
+'other' is every version past the first 64 in a day. Reports from any version,
+the one asked for included, may be in it, and its busiest day may count one
+install twice. A day with that many versions probably had forged reports.
+";
     }
     if totals.is_empty() {
         writeln!(
