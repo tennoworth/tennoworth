@@ -15408,18 +15408,6 @@ msgctxt "report.prompt.none"
 msgid "What happened, or what would you like?"
 msgstr "무슨 일이 있었나요, 아니면 무엇을 원하나요?"
 
-#. Lead-in before the link to the diagnostics report.
-#, fuzzy
-msgctxt "report.diagnosticsHint"
-msgid "A crash or a sign-in problem?"
-msgstr "충돌이나 로그인 문제인가요?"
-
-#. Link: open the bug report that includes the app-state snapshot.
-#, fuzzy
-msgctxt "report.diagnostics"
-msgid "Report it with diagnostics instead"
-msgstr "대신 진단 정보와 함께 보고"
-
 #. Heading of the list of open reports about the marked item.
 #, fuzzy
 msgctxt "report.already"
@@ -15474,6 +15462,12 @@ msgctxt "report.trimmed"
 msgid "Too long for the link: some facts are left out of the issue and kept in the saved file."
 msgstr "링크에 담기에 너무 깁니다. 일부 정보는 이슈에서 빠지고 저장된 파일에 남습니다."
 
+#. Note when the issue link could not carry the app-state snapshot. The whole report is the button Copy the whole report.
+#, fuzzy
+msgctxt "report.stateLeftOut"
+msgid "Too long for the link: the app-state snapshot is left out of the issue. Copy the whole report and paste it there, or attach the saved file."
+msgstr "링크에 담기에 너무 깁니다. 앱 상태 정보는 이슈에서 빠집니다. 전체 보고서를 복사해 붙여넣거나 저장된 파일을 첨부하세요."
+
 #. Title rail after opening the issue.
 #, fuzzy
 msgctxt "report.done.github"
@@ -15516,6 +15510,18 @@ msgctxt "report.step.paste"
 msgid "The picture is on your clipboard. Click in the text box and press Ctrl+V."
 msgstr "이미지가 클립보드에 있습니다. 텍스트 상자를 클릭하고 Ctrl+V를 누르세요."
 
+#. Step 2 after choosing an open report.
+#, fuzzy
+msgctxt "report.step.pasteNote"
+msgid "Your note and the figures are on your clipboard. Click in the comment box and press Ctrl+V."
+msgstr "메모와 수치가 클립보드에 있습니다. 댓글 상자를 클릭하고 Ctrl+V를 누르세요."
+
+#. Step 3 after choosing an open report: the picture is a second paste.
+#, fuzzy
+msgctxt "report.step.thenPicture"
+msgid "Press Copy picture below, then press Ctrl+V in the same box."
+msgstr "아래의 이미지 복사를 누른 다음 같은 상자에서 Ctrl+V를 누르세요."
+
 #. Step 3 after posting. Create and Comment are GitHub’s English button names.
 #, fuzzy
 msgctxt "report.step.create"
@@ -15534,7 +15540,25 @@ msgctxt "report.copyAgain"
 msgid "Copy picture again"
 msgstr "이미지 다시 복사"
 
-#. Status after copying the picture.
+#. Button: put the note, figures and any app-state snapshot on the clipboard as text.
+#, fuzzy
+msgctxt "report.copyNote"
+msgid "Copy the whole report"
+msgstr "전체 보고서 복사"
+
+#. Button: put the picture on the clipboard, after the text was pasted.
+#, fuzzy
+msgctxt "report.copyPicture"
+msgid "Copy picture"
+msgstr "이미지 복사"
+
+#. Status when copying the report text failed.
+#, fuzzy
+msgctxt "report.copyNoteFailed"
+msgid "Couldn’t copy the report. Copy the text from the saved file instead."
+msgstr "보고서를 복사하지 못했습니다. 대신 저장된 파일에서 텍스트를 복사하세요."
+
+#. Status after copying the picture or the report text.
 #, fuzzy
 msgctxt "report.copied"
 msgid "Copied."

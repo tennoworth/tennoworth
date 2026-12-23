@@ -15408,18 +15408,6 @@ msgctxt "report.prompt.none"
 msgid "What happened, or what would you like?"
 msgstr "何が起きましたか、またはどうしてほしいですか？"
 
-#. Lead-in before the link to the diagnostics report.
-#, fuzzy
-msgctxt "report.diagnosticsHint"
-msgid "A crash or a sign-in problem?"
-msgstr "クラッシュやサインインの問題ですか？"
-
-#. Link: open the bug report that includes the app-state snapshot.
-#, fuzzy
-msgctxt "report.diagnostics"
-msgid "Report it with diagnostics instead"
-msgstr "代わりに診断情報付きで報告する"
-
 #. Heading of the list of open reports about the marked item.
 #, fuzzy
 msgctxt "report.already"
@@ -15474,6 +15462,12 @@ msgctxt "report.trimmed"
 msgid "Too long for the link: some facts are left out of the issue and kept in the saved file."
 msgstr "リンクに収まりません。一部の情報は Issue から外れ、保存したファイルに残ります。"
 
+#. Note when the issue link could not carry the app-state snapshot. The whole report is the button Copy the whole report.
+#, fuzzy
+msgctxt "report.stateLeftOut"
+msgid "Too long for the link: the app-state snapshot is left out of the issue. Copy the whole report and paste it there, or attach the saved file."
+msgstr "リンクに収まりません。アプリの状態は Issue に含まれません。レポート全体をコピーして貼り付けるか、保存したファイルを添付してください。"
+
 #. Title rail after opening the issue.
 #, fuzzy
 msgctxt "report.done.github"
@@ -15516,6 +15510,18 @@ msgctxt "report.step.paste"
 msgid "The picture is on your clipboard. Click in the text box and press Ctrl+V."
 msgstr "画像はクリップボードにあります。テキスト欄をクリックして Ctrl+V を押してください。"
 
+#. Step 2 after choosing an open report.
+#, fuzzy
+msgctxt "report.step.pasteNote"
+msgid "Your note and the figures are on your clipboard. Click in the comment box and press Ctrl+V."
+msgstr "メモと数値はクリップボードにあります。コメント欄をクリックして Ctrl+V を押してください。"
+
+#. Step 3 after choosing an open report: the picture is a second paste.
+#, fuzzy
+msgctxt "report.step.thenPicture"
+msgid "Press Copy picture below, then press Ctrl+V in the same box."
+msgstr "下の「画像をコピー」を押し、同じ欄でもう一度 Ctrl+V を押してください。"
+
 #. Step 3 after posting. Create and Comment are GitHub’s English button names.
 #, fuzzy
 msgctxt "report.step.create"
@@ -15534,7 +15540,25 @@ msgctxt "report.copyAgain"
 msgid "Copy picture again"
 msgstr "画像をもう一度コピー"
 
-#. Status after copying the picture.
+#. Button: put the note, figures and any app-state snapshot on the clipboard as text.
+#, fuzzy
+msgctxt "report.copyNote"
+msgid "Copy the whole report"
+msgstr "レポート全体をコピー"
+
+#. Button: put the picture on the clipboard, after the text was pasted.
+#, fuzzy
+msgctxt "report.copyPicture"
+msgid "Copy picture"
+msgstr "画像をコピー"
+
+#. Status when copying the report text failed.
+#, fuzzy
+msgctxt "report.copyNoteFailed"
+msgid "Couldn’t copy the report. Copy the text from the saved file instead."
+msgstr "レポートをコピーできませんでした。代わりに保存したファイルから文章をコピーしてください。"
+
+#. Status after copying the picture or the report text.
 #, fuzzy
 msgctxt "report.copied"
 msgid "Copied."

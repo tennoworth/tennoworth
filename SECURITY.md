@@ -180,7 +180,8 @@ The product crosses the following trust boundaries:
   prices and trades are not hidden: they identify no one, and they are what
   a report is about. The app uploads nothing: Post on GitHub opens a prefilled
   issue in your browser and puts the picture on the clipboard for you to
-  paste, and both are also saved under Documents/TennoWorth/reports. A
+  paste (adding to an open issue puts the report's text there first), and both
+  are also saved under Documents/TennoWorth/reports. A
   GitHub issue is public. To list reports already open about an item, the
   app reads `open-reports.json` from tennoworth.app, sending nothing about
   you or the report.
@@ -208,7 +209,9 @@ The product crosses the following trust boundaries:
   path, URL, item, player, account or sign-in data is written. The code that
   keeps it has no network access, and the app never sends the file. The diagnostics
   report shows recent entries with a checkbox; they leave the app only in a report that you
-  open on GitHub, copy or download. It keeps at
+  open on GitHub, copy or download. Reporting Something broke shows the same
+  report and checkbox in place; posting or saving it also writes the reviewed
+  copy under Documents/TennoWorth/reports, which stays until you delete it. The history keeps at
   most 200 entries. Entries older than 7 days are removed while the history is
   on, or when the app next starts. Settings → Privacy & sharing shows
   the history, clears it, or turns it off, which also deletes it; if deleting

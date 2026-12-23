@@ -15408,18 +15408,6 @@ msgctxt "report.prompt.none"
 msgid "What happened, or what would you like?"
 msgstr "Що сталося або чого б ви хотіли?"
 
-#. Lead-in before the link to the diagnostics report.
-#, fuzzy
-msgctxt "report.diagnosticsHint"
-msgid "A crash or a sign-in problem?"
-msgstr "Збій або проблема зі входом?"
-
-#. Link: open the bug report that includes the app-state snapshot.
-#, fuzzy
-msgctxt "report.diagnostics"
-msgid "Report it with diagnostics instead"
-msgstr "Краще повідомити з діагностикою"
-
 #. Heading of the list of open reports about the marked item.
 #, fuzzy
 msgctxt "report.already"
@@ -15474,6 +15462,12 @@ msgctxt "report.trimmed"
 msgid "Too long for the link: some facts are left out of the issue and kept in the saved file."
 msgstr "Задовго для посилання: частина даних не потрапила в issue і збережена у файлі."
 
+#. Note when the issue link could not carry the app-state snapshot. The whole report is the button Copy the whole report.
+#, fuzzy
+msgctxt "report.stateLeftOut"
+msgid "Too long for the link: the app-state snapshot is left out of the issue. Copy the whole report and paste it there, or attach the saved file."
+msgstr "Задовго для посилання: знімок стану застосунку не потрапив в issue. Скопіюйте весь звіт і вставте його туди або додайте збережений файл."
+
 #. Title rail after opening the issue.
 #, fuzzy
 msgctxt "report.done.github"
@@ -15516,6 +15510,18 @@ msgctxt "report.step.paste"
 msgid "The picture is on your clipboard. Click in the text box and press Ctrl+V."
 msgstr "Знімок у буфері обміну. Клацніть у текстовому полі й натисніть Ctrl+V."
 
+#. Step 2 after choosing an open report.
+#, fuzzy
+msgctxt "report.step.pasteNote"
+msgid "Your note and the figures are on your clipboard. Click in the comment box and press Ctrl+V."
+msgstr "Ваша нотатка й цифри в буфері обміну. Клацніть у полі коментаря й натисніть Ctrl+V."
+
+#. Step 3 after choosing an open report: the picture is a second paste.
+#, fuzzy
+msgctxt "report.step.thenPicture"
+msgid "Press Copy picture below, then press Ctrl+V in the same box."
+msgstr "Натисніть «Скопіювати знімок» нижче, а потім Ctrl+V у тому самому полі."
+
 #. Step 3 after posting. Create and Comment are GitHub’s English button names.
 #, fuzzy
 msgctxt "report.step.create"
@@ -15534,7 +15540,25 @@ msgctxt "report.copyAgain"
 msgid "Copy picture again"
 msgstr "Скопіювати знімок знову"
 
-#. Status after copying the picture.
+#. Button: put the note, figures and any app-state snapshot on the clipboard as text.
+#, fuzzy
+msgctxt "report.copyNote"
+msgid "Copy the whole report"
+msgstr "Скопіювати весь звіт"
+
+#. Button: put the picture on the clipboard, after the text was pasted.
+#, fuzzy
+msgctxt "report.copyPicture"
+msgid "Copy picture"
+msgstr "Скопіювати знімок"
+
+#. Status when copying the report text failed.
+#, fuzzy
+msgctxt "report.copyNoteFailed"
+msgid "Couldn’t copy the report. Copy the text from the saved file instead."
+msgstr "Не вдалося скопіювати звіт. Скопіюйте текст зі збереженого файлу."
+
+#. Status after copying the picture or the report text.
 #, fuzzy
 msgctxt "report.copied"
 msgid "Copied."

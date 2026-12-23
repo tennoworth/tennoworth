@@ -1,6 +1,6 @@
 /// <reference types="node" />
-import { describe, expect, it } from 'vitest';
-import { bugReportUrl, feedbackLink, feedbackProblems, feedbackSnapshot, reportText, webviewMajor, type FeedbackState } from './feedback';
+import { describe, expect, it, vi } from 'vitest';
+import { bugReportUrl, captureDiagnostics, capturedSnapshot, feedbackLink, feedbackProblems, feedbackSnapshot, reportText, webviewMajor, type FeedbackState } from './feedback';
 import { problemSignatures, type ComponentStates, type ProblemEntry } from '../../contracts/diagnostics';
 import { DesktopCmdError } from '../../contracts/errors';
 import type { UpdateStatus } from '../../contracts/update';
@@ -184,5 +184,41 @@ describe('bug report links', () => {
     expect(url.searchParams.get('version')).toBe('build abc1234');
     expect(url.searchParams.has('operating-system')).toBe(false);
     expect(url.searchParams.has('attachments')).toBe(false);
+  });
+});
+
+describe('reading the app state', () => {
+  const sources = {
+    operation: () => null,
+    updateStatus: async (): Promise<UpdateStatus> => { throw new Error('refused'); },
+    componentStates: async () => components,
+    problemHistory: async () => ({ available: true, enabled: true, saved: true, entries: [entry('scan', 'credentials_not_found'), entry('storage', 'open_failed')] }),
+  };
+
+  it('keeps what answered when one read fails and another never does', async () => {
+    vi.useFakeTimers();
+    try {
+      const { now, settled } = captureDiagnostics(state, { ...sources, problemHistory: () => new Promise(() => {}) });
+      expect(now).toMatchObject({ update: null, components: null, history: 'unknown' });
+      await vi.advanceTimersByTimeAsync(1500);
+      expect(await settled).toMatchObject({ update: null, components, history: 'unknown' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('leaves recent problems and their codes out when the player does', async () => {
+    const capture = await captureDiagnostics(state, sources).settled;
+    expect(capturedSnapshot(capture, true).signatures).toContain('storage.open_failed');
+    const without = capturedSnapshot(capture, false);
+    expect(without.history).toBe('left_out');
+    expect(without.signatures).toEqual(['market.http_error.503']);
+  });
+
+  it('fits a full problem history in a GitHub comment', () => {
+    const entries = Array.from({ length: 200 }, () => entry('scan', 'credentials_not_found', { http_status: 403, location: 'src/services/inventory/auto_scan.rs:1234' }));
+    const text = reportText(feedbackSnapshot(state, null, null, components, entries));
+    expect(text.length).toBeLessThan(60_000);
+    expect(JSON.parse(text.split('```json\n')[1].split('\n```')[0]).history).toHaveLength(200);
   });
 });

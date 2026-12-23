@@ -737,8 +737,8 @@ enabled. Privacy & sharing ends with the problem history
 disclosure listing the entries, and an inline confirmation before anything is
 deleted. Turning it off asks too when there are entries to lose, and the box
 changes only once the app has answered. The diagnostics report (Report a
-bug, the crash notice's Review report, and the link under Something broke in
-Point and report) previews everything it will carry. Recent problems have their own checkbox, shown only when
+bug and the crash notice's Review report) previews everything it will carry, as
+Something broke does in Point and report. Recent problems have their own checkbox, shown only when
 there are some, and problem signatures (`area.code`, plus any HTTP status) are
 listed as code above the preview. Copy report says in a polite live region
 whether it worked. An entry for a run that left no sign of closing says
@@ -1019,7 +1019,11 @@ is wrong instead of describing it, and posts it as a public GitHub issue.
   with Marked area, Whole window or No picture, Hide more (drag to black out
   more) and the blackout checkbox, the open reports about the marked item
   under "Already reported?" with Add to it instead, what the app knew about
-  each mark as ticked facts in mono values, and a note. The crop takes in at
+  each mark as ticked facts in mono values, and a note. Something broke adds the
+  app state in place, between the facts and the note, so choosing it never drops
+  the marks or what was typed: a checkbox for the snapshot, another for recent
+  problems when there are some, and a disclosure with exactly what goes.
+  A post or save pressed while it is still being read waits for it. The crop takes in at
   least 560px and no wider than 2.4:1, so one cell keeps its row around it.
   The footer's fine print says the issue and the picture are public; Save the
   report sits before the primary Post on GitHub…, both off until a type is
@@ -1042,7 +1046,12 @@ is wrong instead of describing it, and posts it as a public GitHub issue.
   picture on the clipboard, and saves the picture and the report text under
   Documents/TennoWorth/reports. The finish screen numbers the steps (the form
   is open, press Ctrl+V for the picture, press Create) and offers Copy picture
-  again, Open it again and Show the saved files. Save the report alone is for
+  again, Open it again and Show the saved files. When the app state does not fit
+  the link, the issue keeps its problem codes and the finish screen says the rest
+  is left out and offers Copy the whole report. Add to it instead opens an issue
+  whose comment box a link cannot fill, so the note and figures go on the
+  clipboard as text and the picture is a second paste, with Copy picture beside
+  it. Save the report alone is for
   players without a GitHub account and offers Open Discord. A browser that
   cannot open shows the link as text, as Send feedback always did.
 
