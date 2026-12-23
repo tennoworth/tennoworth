@@ -15321,26 +15321,26 @@ msgstr "撤销上一次"
 #. Checkbox label under the picture.
 #, fuzzy
 msgctxt "report.blackout"
-msgid "Other players' names are blacked out. This picture will be public."
-msgstr "其他玩家的名字已涂黑。此图片将公开。"
+msgid "Other players' names are blacked out."
+msgstr "其他玩家的名字已涂黑。"
 
 #. Shown in place of the picture when No picture is chosen.
 #, fuzzy
 msgctxt "report.noPicture"
-msgid "Only the facts below and your note are posted."
-msgstr "只会发布下面的信息和你的备注。"
+msgid "Only the facts below and your note are sent."
+msgstr "只会发送下面的信息和你的备注。"
 
 #. Notice when the window picture failed.
 #, fuzzy
 msgctxt "report.pictureFailed"
-msgid "Couldn’t take a picture of the window. The report can still be posted with the facts and your note."
-msgstr "无法拍摄窗口画面。仍可只用信息和备注发布报告。"
+msgid "Couldn’t take a picture of the window. The report can still be sent with the facts and your note."
+msgstr "无法拍摄窗口画面。仍可只用信息和备注发送报告。"
 
 #. Accessible description of the picture preview.
 #, fuzzy
 msgctxt "report.pictureAlt"
-msgid "The picture that will be posted"
-msgstr "将要发布的图片"
+msgid "The picture that will be sent"
+msgstr "将要发送的图片"
 
 #. Label above the list of facts.
 #, fuzzy
@@ -15447,8 +15447,113 @@ msgstr "保存报告"
 #. Fine print under the send buttons.
 #, fuzzy
 msgctxt "report.public"
-msgid "Public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
-msgstr "公开：任何人都能阅读该 issue，并原样看到上面的图片。你需要 GitHub 账号，新的匿名账号也可以。不会包含你的 warframe.market 名称和游戏账号。"
+msgid "Post on GitHub is public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
+msgstr "发布到 GitHub 是公开的：任何人都能阅读该 issue，并原样看到上面的图片。你需要 GitHub 账号，新的匿名账号也可以。不会包含你的 warframe.market 名称和游戏账号。"
+
+#. Fine print under the send buttons: who can read a report sent with Send, and for how long.
+#, fuzzy
+msgctxt "report.private"
+msgid "Send is private: only TennoWorth’s maintainer can read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "“发送”是私密的：只有 TennoWorth 的维护者能阅读。图片和你的 Discord 名称在 90 天后删除，其余内容在一年后删除；服务器备份可能会保留更久。"
+
+#. Label of the optional field for a name to reply to.
+#, fuzzy
+msgctxt "report.contact"
+msgid "Discord name"
+msgstr "Discord 名称"
+
+#. Hint after the Discord name label.
+#, fuzzy
+msgctxt "report.contactHint"
+msgid "optional, for a reply"
+msgstr "可选，用于回复"
+
+#. Text under the Discord name field. Send is the button that sends the report privately.
+#, fuzzy
+msgctxt "report.contactHelp"
+msgid "Goes only with Send, never to GitHub, and is deleted after 90 days."
+msgstr "仅随“发送”提交，绝不会发到 GitHub，并在 90 天后删除。"
+
+#. Primary button: send the report privately to the maintainer.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.send"
+msgid "Send"
+msgstr "发送"
+
+#. The Send button while the report is on its way.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sending"
+msgid "Sending…"
+msgstr "正在发送…"
+
+#. The Send button after a failed send.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sendAgain"
+msgid "Send again"
+msgstr "重新发送"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.unconfirmed"
+msgid "Couldn’t confirm that the report arrived. Your report is still here, and sending it again never makes a copy. You can also post it on GitHub."
+msgstr "无法确认报告是否送达。报告仍在这里，重新发送绝不会产生副本。你也可以将它发布到 GitHub。"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.busy"
+msgid "TennoWorth can’t take more reports right now. Your report is still here: send it again later, or post it on GitHub."
+msgstr "TennoWorth 目前无法接收更多报告。你的报告仍在这里：请稍后重新发送，或发布到 GitHub。"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.refused"
+msgid "TennoWorth couldn’t accept this report. Try a shorter note or no picture, or post it on GitHub."
+msgstr "TennoWorth 无法接受此报告。请缩短备注或不附图片再试，或发布到 GitHub。"
+
+#. After a failed send, with the saved file’s path.
+#, fuzzy
+msgctxt "report.failed.saved"
+msgid "A copy is saved at {path}."
+msgstr "副本已保存到 {path}。"
+
+#. Title rail after sending the report.
+#, fuzzy
+msgctxt "report.done.sent"
+msgid "Sent"
+msgstr "已发送"
+
+#. Text after sending the report.
+#, fuzzy
+msgctxt "report.sentThanks"
+msgid "Thank you. Your report arrived, and only TennoWorth’s maintainer can read it."
+msgstr "谢谢。你的报告已送达，只有 TennoWorth 的维护者能阅读。"
+
+#. After a report was sent without its picture.
+#, fuzzy
+msgctxt "report.sentNoPicture"
+msgid "The picture did not fit and was not sent."
+msgstr "图片放不下，未发送。"
+
+#. Follows “The picture did not fit and was not sent.”, with the saved file’s path.
+#, fuzzy
+msgctxt "report.sentCopy"
+msgid "The whole report, picture included, is saved at {path}."
+msgstr "包含图片的完整报告已保存到 {path}。"
+
+#. Label before the short code of a sent report.
+#, fuzzy
+msgctxt "report.sentCode"
+msgid "Report code"
+msgstr "报告代码"
+
+#. Text under the report code.
+#, fuzzy
+msgctxt "report.sentHow"
+msgid "Quote this code on Discord to ask about your report or have it deleted."
+msgstr "在 Discord 上提供此代码，即可询问你的报告或要求将其删除。"
 
 #. Fine print while no type is chosen.
 #, fuzzy
@@ -15663,8 +15768,8 @@ msgstr "打开它并添加评论，而不是发布新报告。"
 #. Website: fine print in the report sheet.
 #, fuzzy
 msgctxt "report.site.public"
-msgid "Opens GitHub · Reports are public · You need a GitHub account; a new anonymous one is fine."
-msgstr "将打开 GitHub · 报告是公开的 · 你需要 GitHub 账号，新的匿名账号也可以。"
+msgid "Post on GitHub is public and needs a GitHub account; a new anonymous one is fine."
+msgstr "发布到 GitHub 是公开的，并且需要 GitHub 账号，新的匿名账号也可以。"
 
 #. Website button: copy the report text, for Discord.
 #, fuzzy
@@ -15828,6 +15933,12 @@ msgstr "没有 TennoWorth 账户，也不上传库存：网站只下载公开的
 msgctxt "faq.local.a2"
 msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with."
 msgstr "没有网站分析。可选的桌面版使用统计共享在你启用之前是关闭的，价格共享也是如此；价格共享会发送你用白金进行的交易中的物品和价格，但绝不发送你的交易对象。"
+
+#. FAQ answer. Keep the tags and the technical names in <code>.
+#, fuzzy
+msgctxt "faq.local.sent"
+msgid "A report leaves only when you press Send on it. It goes to TennoWorth’s maintainer alone and holds what the review showed you, which can include items you own."
+msgstr "只有当你按下“发送”时，报告才会离开。它只会送到 TennoWorth 的维护者，内容就是预览中显示的内容，其中可能包括你拥有的物品。"
 
 #. Question.
 #, fuzzy

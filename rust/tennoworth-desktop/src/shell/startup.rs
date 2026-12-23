@@ -321,6 +321,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             crate::services::report::capture_report_picture,
             crate::services::report::copy_report_picture,
             crate::services::report::save_report,
+            crate::services::report::send_report,
             crate::services::report::show_saved_reports,
             crate::services::report::open_reports,
             crate::services::watches::offer::recheck_watch_offer,

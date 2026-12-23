@@ -6,8 +6,8 @@
   import { busy, roving } from '../../ui/keyboard-actions';
   import { capturedSnapshot, hasRecentProblems, reportText as diagnosticsText, type captureDiagnostics, type DiagnosticsCapture } from '../feedback/feedback';
   import {
-    alreadyReported, boxMark, collectRegions, commentText, cropRect, fileDate, issueLink, issueUrl, markOf, pointableRoot, privateRects, regionsAt,
-    reportText, REPORT_TYPES, type Fact, type FactGroup, type IssueFields, type Mark, type Rect, type Region, type ReportType,
+    alreadyReported, boxMark, collectRegions, commentText, cropRect, fileDate, issueLink, issueUrl, markOf, MAX_CONTACT, newReportRef, pointableRoot, privateRects, privateReport, regionsAt,
+    reportCode, reportText, REPORT_TYPES, sendOutcome, type Fact, type FactGroup, type IssueFields, type Mark, type Rect, type Region, type ReportType, type SendOutcome,
   } from './report';
 
   interface Props {
@@ -26,7 +26,7 @@
   const DISCORD = 'https://discord.gg/rTEsjdk8hy';
 
   type Stage = 'idle' | 'capturing' | 'pointing' | 'review' | 'done';
-  type Done = { kind: 'github' | 'add' | 'saved'; url?: string; number?: number; saved?: SavedReport | null };
+  type Done = { kind: 'sent' | 'github' | 'add' | 'saved'; url?: string; number?: number; saved?: SavedReport | null; pictureLeftOut?: boolean; copy?: string };
 
   let stage = $state<Stage>('idle');
   let picture = $state<HTMLImageElement | null>(null);
@@ -49,6 +49,13 @@
   let unticked = $state(new Set<string>());
   let open = $state<OpenReports | null>(null);
   let done = $state<Done | null>(null);
+  let ref = $state('');
+  let contact = $state('');
+  let sending = $state(false);
+  let sendFailed = $state<{ outcome: Exclude<SendOutcome, 'sent'>; path: string | null } | null>(null);
+  // The copy a failed send left on disk, so pressing Send again writes one
+  // only for a report that has changed.
+  let kept: { content: string; path: string } | null = null;
   let working = $state(false);
   let copyStatus = $state<'copied' | 'failed' | 'textFailed' | null>(null);
   let captured = $state.raw<DiagnosticsCapture | null>(null);
@@ -102,6 +109,7 @@
     type = initialType; crop = 'marks'; blackout = true; extra = []; brushing = false; note = '';
     unticked = new Set(); open = null; done = null; copyStatus = null; saveError = null; noBrowserUrl = null;
     trimmed = false; stateLeftOut = false; includeState = true; includeHistory = true; lastPng = null; pictureFailed = false; folderFailed = false;
+    ref = newReportRef(); contact = ''; working = false; sending = false; sendFailed = null; kept = null;
   }
 
   // Read as the report starts, before the player's next steps change it.
@@ -242,6 +250,8 @@
 
   let snapshot = $derived(captured && type === 'broke' ? capturedSnapshot(captured, includeHistory) : null);
 
+  // The version and system are facts like any other: unticked, they stay here.
+  const ticked = (key: string) => sentGroups.at(-1)?.facts.some((f) => f.key === key) ?? false;
   function fields(): IssueFields {
     const s = surface();
     return {
@@ -251,8 +261,8 @@
       note,
       groups: sentGroups,
       surface: 'Desktop app',
-      version: s.version,
-      os: s.os,
+      version: ticked('App') ? s.version : 'Not given',
+      os: ticked('OS') ? s.os : null,
       diagnostics: snapshot && includeState ? { text: diagnosticsText(snapshot), signatures: snapshot.signatures } : undefined,
     };
   }
@@ -329,8 +339,7 @@
     return btoa(binary);
   }
 
-  async function save(png: string | null, link: string): Promise<SavedReport | null> {
-    const f = fields();
+  async function save(png: string | null, link: string, f = fields()): Promise<SavedReport | null> {
     const subject = f.type === 'wrong' && f.item ? f.item.name : f.subject || 'report';
     try {
       return await svc.saveReport({ date: fileDate(new Date()), subject, text: reportText(f, link), pngBase64: png });
@@ -377,8 +386,10 @@
 
   async function post(issue?: OpenIssue) {
     if (working || !type) return;
+    const id = captures;
     working = true;
     saveError = null;
+    sendFailed = null;
     copyStatus = null;
     try {
       if (!(await stateReady())) return;
@@ -398,12 +409,50 @@
       await tick();
       reviewDialog.querySelector<HTMLElement>('.done-actions button')?.focus();
     } finally {
-      working = false;
+      if (id === captures) working = false;
+    }
+  }
+
+  async function send() {
+    if (working || !type) return;
+    const id = captures;
+    working = sending = true;
+    saveError = null;
+    sendFailed = null;
+    try {
+      if (!(await stateReady())) return;
+      const png = await pngBase64();
+      const sent = fields();
+      const answer = await svc.sendReport(privateReport(sent, { ref, surface: 'desktop', contact, picture: png })).catch(() => null);
+      const outcome = sendOutcome(answer?.status ?? null);
+      const pictureLeftOut = outcome === 'sent' && !!answer?.pictureLeftOut;
+      // Closed while it was on its way: what was not sent still reaches the folder.
+      const here = () => id === captures && stage === 'review';
+      if (outcome !== 'sent' || pictureLeftOut) {
+        const content = `${reportText(sent)}\n${png ?? ''}`;
+        if (kept?.content !== content) {
+          const saved = await save(png, issueLink(sent).url, sent);
+          if (id === captures) kept = saved && { content, path: saved.picture ?? saved.text };
+        }
+      }
+      if (!here()) return;
+      if (outcome !== 'sent') {
+        sendFailed = { outcome, path: kept?.path ?? null };
+        return;
+      }
+      lastPng = pictureLeftOut ? null : png;
+      done = { kind: 'sent', pictureLeftOut, copy: pictureLeftOut ? kept?.path : undefined };
+      stage = 'done';
+      await tick();
+      reviewDialog.querySelector<HTMLElement>('.done-actions button')?.focus();
+    } finally {
+      if (id === captures) working = sending = false;
     }
   }
 
   async function saveOnly() {
     if (working || !type) return;
+    const id = captures;
     working = true;
     saveError = null;
     try {
@@ -416,7 +465,7 @@
       await tick();
       reviewDialog.querySelector<HTMLElement>('.done-actions button')?.focus();
     } finally {
-      working = false;
+      if (id === captures) working = false;
     }
   }
 
@@ -524,7 +573,7 @@
         {#if picture}<button type="button" class="btn" onclick={markAgain}>{t('report.markAgain')}</button>{/if}
         <button type="button" class="btn" onclick={() => finish()}>{t('report.close')}</button>
       </header>
-      <div class="body">
+      <div class="body" inert={sending}>
         <div class="part">
           <span class="caption" id="report-type">{t('report.type')}</span>
           <div class="ui-segmented type-choice" role="group" aria-labelledby="report-type" {@attach roving()}>
@@ -605,25 +654,45 @@
           <span class="caption">{t('report.note')} <span class="opt">({t('report.noteOptional')})</span></span>
           <textarea class="ui-input" rows="3" bind:value={note} placeholder={t(type ? PROMPT[type] : 'report.prompt.none')}></textarea>
         </label>
+        <div class="part">
+          <label class="contact">
+            <span class="caption">{t('report.contact')} <span class="opt">({t('report.contactHint')})</span></span>
+            <input class="ui-input" type="text" autocomplete="off" spellcheck="false" maxlength={MAX_CONTACT} bind:value={contact} aria-describedby="report-contact-help" />
+          </label>
+          <p class="fine" id="report-contact-help">{t('report.contactHelp')}</p>
+        </div>
       </div>
       <footer>
+        <p class="fine">{t('report.private')}</p>
         <p class="fine">{type ? t('report.public') : t('report.pickType')}</p>
+        {#if sendFailed}<p class="err" role="alert">{t(`report.failed.${sendFailed.outcome}`)}{#if sendFailed.path}{' '}{t('report.failed.saved', { path: sendFailed.path })}{/if}</p>{/if}
         {#if saveError}<p class="err" role="alert">{t('report.saveFailed', { error: saveError })}</p>{/if}
         <div class="actions">
           <button type="button" class="btn lg" disabled={!type} {@attach busy(() => working)} onclick={saveOnly}>{t('report.save')}</button>
-          <button type="button" class="btn primary lg" disabled={!type} {@attach busy(() => working)} onclick={() => post()}>{t('report.post')}</button>
+          <button type="button" class="btn lg" disabled={!type} {@attach busy(() => working)} onclick={() => post()}>{t('report.post')}</button>
+          <button type="button" class="btn primary lg" disabled={!type} {@attach busy(() => working)} onclick={send}>{t(sending ? 'report.sending' : sendFailed ? 'report.sendAgain' : 'report.send')}</button>
         </div>
       </footer>
     </form>
   {:else if stage === 'done' && done}
     <form method="dialog" onsubmit={(event) => event.preventDefault()}>
       <header>
-        <h3 id="report-title">{done.kind === 'saved' ? t('report.done.saved') : done.kind === 'add' ? t('report.done.add', { number: done.number ?? 0 }) : t('report.done.github')}</h3>
+        <h3 id="report-title">{done.kind === 'sent' ? t('report.done.sent') : done.kind === 'saved' ? t('report.done.saved') : done.kind === 'add' ? t('report.done.add', { number: done.number ?? 0 }) : t('report.done.github')}</h3>
         <button type="button" class="btn" onclick={() => finish()}>{t('report.close')}</button>
       </header>
       <div class="body">
         <p>{t('report.done.summary', { type: type ? typeLabel(type) : '', marks: marks.length, picture: lastPng || (done.kind === 'saved' && done.saved?.picture) ? 'yes' : 'no' })}</p>
-        {#if done.kind === 'saved'}
+        {#if done.kind === 'sent'}
+          <p>{t('report.sentThanks')}</p>
+          {#if done.pictureLeftOut}<p>{t('report.sentNoPicture')}{#if done.copy}{' '}{t('report.sentCopy', { path: done.copy })}{/if}</p>{/if}
+          <span class="caption">{t('report.sentCode')}</span>
+          <p class="code">{reportCode(ref)}</p>
+          <p>{t('report.sentHow')}</p>
+          <div class="ui-toolbar done-actions">
+            <button type="button" class="btn" onclick={() => openLink(DISCORD)}>{t('report.openDiscord')}</button>
+            {#if done.copy}<button type="button" class="btn ghost" onclick={showFiles}>{t('report.showFiles')}</button>{/if}
+          </div>
+        {:else if done.kind === 'saved'}
           <span class="caption">{t('report.savedTo')}</span>
           <p class="paths">{#if done.saved?.picture}{done.saved.picture}<br />{/if}{done.saved?.text}</p>
           <p>{t('report.savedHow')}</p>
@@ -771,7 +840,8 @@
   .fact .k { color: var(--muted); min-width: 8rem; font-family: var(--font-ui); }
   .fact .v { font-family: var(--font-mono); overflow-wrap: anywhere; }
   .fact .v.muted { color: var(--muted); font-family: var(--font-ui); }
-  .report-review .note { text-transform: none; letter-spacing: 0; color: var(--fg); font-size: var(--text-control); }
+  .report-review :is(.note, .contact) { text-transform: none; letter-spacing: 0; color: var(--fg); font-size: var(--text-control); }
+  .contact { display: flex; flex-direction: column; gap: var(--s2); }
   .note textarea { min-height: 5rem; resize: vertical; text-transform: none; }
   .report-review footer { flex-direction: column; align-items: stretch; gap: var(--s2); border-top: 1px var(--rule) var(--hairline); padding-top: var(--s3); }
   .report-review footer .actions { display: flex; justify-content: flex-end; gap: var(--s2); flex-wrap: wrap; }
@@ -779,6 +849,7 @@
   .muted { color: var(--muted); }
   .steps { margin: 0; padding-left: var(--s4); display: flex; flex-direction: column; gap: var(--s2); }
   .paths { margin: 0; font-family: var(--font-mono); font-size: var(--text-caption); overflow-wrap: anywhere; }
+  .code { font: 600 var(--text-section)/var(--leading-body) var(--font-mono); user-select: all; }
   .status { margin: 0; min-height: 1.4em; }
   .body p { margin: 0; }
   .state summary { min-height: var(--ctl-xs); cursor: pointer; color: var(--muted); font-size: var(--text-control); }

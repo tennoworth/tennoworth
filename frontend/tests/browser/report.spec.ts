@@ -37,7 +37,7 @@ for (const theme of ['light', 'dark'] as const) {
     await point.getByRole('button', { name: 'Review report' }).click();
 
     const review = page.locator('dialog.report-review');
-    await expect(review.getByRole('img', { name: 'The picture that will be posted' })).toBeVisible();
+    await expect(review.getByRole('img', { name: 'The picture that will be sent' })).toBeVisible();
     await expect(review.getByRole('checkbox', { name: /Other players' names are blacked out/ })).toBeChecked();
     const facts = review.getByRole('group', { name: /What the app knew/ });
     await expect(facts).toContainText('Mark 1 · Row · Arcane Energize');
@@ -288,4 +288,173 @@ test('without a picture, reporting goes straight to the review and says why', as
   await expect(review).toContainText('Couldn’t take a picture of the window');
   await expect(page.getByRole('dialog', { name: 'Point at it' }).getByRole('toolbar')).toHaveCount(0);
   await expect(review.getByRole('button', { name: 'Mark again' })).toHaveCount(0);
+});
+
+/** Answers each Send with the next status; 'hold' waits until released. */
+async function inbox(page: Page, answers: (number | 'offline' | 'hold' | 'no picture')[]) {
+  await page.evaluate((answers) => {
+    const w = window as any;
+    const original = (w.previewInvoke ??= w.__TAURI__.core.invoke);
+    w.sentReports = []; w.savedReports = []; w.otherSends = [];
+    w.__TAURI__.core.invoke = (command: string, args: any) => {
+      if (command === 'open_external_url' || command === 'copy_report_picture' || command === 'copy_text') { w.otherSends.push(command); if (command === 'open_external_url') return Promise.resolve(true); }
+      if (command === 'save_report') w.savedReports.push(args);
+      if (command !== 'send_report') return original(command, args);
+      w.sentReports.push(args.report);
+      const answer = answers.shift();
+      if (answer === 'offline') return Promise.reject('Could not send the report.');
+      if (answer === 'hold') return new Promise((resolve) => { w.releaseSend = (status: number) => resolve({ status, pictureLeftOut: false }); });
+      return Promise.resolve(answer === 'no picture' ? { status: 204, pictureLeftOut: true } : { status: answer, pictureLeftOut: false });
+    };
+  }, answers);
+}
+const sentReports = (page: Page) => page.evaluate(() => (window as any).sentReports as any[]);
+const savedReports = (page: Page) => page.evaluate(() => (window as any).savedReports as any[]);
+
+async function reviewPrice(page: Page) {
+  const row = page.locator('main .scroll tbody tr[data-report-item="arcane_energize"]').last();
+  await row.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'This price looks wrong' }).click();
+  const review = page.locator('dialog.report-review');
+  await expect(review.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
+  return review;
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme} Send delivers the reviewed report privately and shows its code`, async ({ page }, info) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.setViewportSize({ width: 1360, height: 880 });
+    await page.goto('/?preview-desktop&sample');
+    await expect(page.locator('.shell')).toBeVisible();
+    await inbox(page, [204]);
+    const review = await reviewPrice(page);
+    expect(await sentReports(page)).toEqual([]);
+    await expect(review).toContainText('only TennoWorth’s maintainer can read it');
+    await expect(review).toContainText('Post on GitHub is public');
+    await review.getByRole('textbox', { name: /Note/ }).fill('it sells for 7p in chat');
+    await review.getByRole('textbox', { name: /Discord name/ }).fill('tenno');
+    await review.getByRole('checkbox', { name: /^Own/ }).uncheck();
+    await review.getByRole('checkbox', { name: /^OS/ }).uncheck();
+    for (const [width, height] of [[1360, 880], [1200, 480], [960, 700]]) {
+      await page.setViewportSize({ width, height });
+      expect(await review.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+      await expect(review.getByRole('button', { name: 'Send', exact: true })).toBeInViewport();
+      await review.getByRole('textbox', { name: /Discord name/ }).scrollIntoViewIfNeeded();
+      await expect(review.getByRole('textbox', { name: /Discord name/ })).toBeInViewport();
+      await page.screenshot({ path: info.outputPath(`${theme}-send-${width}-${height}.png`) });
+    }
+    await review.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(review.getByRole('heading', { name: 'Sent', exact: true })).toBeVisible();
+    const [sent, ...more] = await sentReports(page);
+    expect(more).toEqual([]);
+    expect(sent).toMatchObject({ v: 1, kind: 'wrong', surface: 'desktop', item: 'arcane_energize', contact: 'tenno', os: null });
+    expect(sent.ref).toMatch(/^[0-9a-f]{64}$/);
+    expect(sent.text).toContain('it sells for 7p in chat');
+    expect(sent.text).toContain('Low ask:');
+    expect(sent.text).not.toMatch(/Own:|OS:|tenno\b/);
+    expect(sent.picture.length).toBeGreaterThan(100);
+    await expect(review).toContainText(sent.ref.slice(0, 8));
+    // Private: nothing is copied, opened or written elsewhere.
+    expect(await page.evaluate(() => (window as any).otherSends)).toEqual([]);
+    expect(await savedReports(page)).toEqual([]);
+    await page.screenshot({ path: info.outputPath(`${theme}-sent.png`) });
+    await expect(review.getByRole('button', { name: 'Open Discord' })).toBeFocused();
+  });
+}
+
+test('a failed Send keeps the report, saves a copy and sends the same report again', async ({ page }, info) => {
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.locator('.shell')).toBeVisible();
+  await inbox(page, ['offline', 503, 429, 409]);
+  const review = await reviewPrice(page);
+  await review.getByRole('textbox', { name: /Note/ }).fill('first note');
+  await review.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(review.getByRole('alert')).toContainText('Couldn’t confirm that the report arrived');
+  await expect(review.getByRole('alert')).toContainText('post it on GitHub. A copy is saved at /home/tenno/Documents/TennoWorth/reports/');
+  await expect(review.getByRole('textbox', { name: /Note/ })).toHaveValue('first note');
+  await expect(review.getByRole('button', { name: 'Post on GitHub…' })).toBeEnabled();
+  const again = review.getByRole('button', { name: 'Send again' });
+  await expect(again).toBeFocused();
+  await page.screenshot({ path: info.outputPath('failed.png') });
+  // The same report writes one copy; a changed one writes another.
+  await again.click();
+  await expect.poll(async () => (await sentReports(page)).length).toBe(2);
+  await expect(again).toBeVisible();
+  expect(await savedReports(page)).toHaveLength(1);
+  await review.getByRole('textbox', { name: /Note/ }).fill('second note');
+  await again.click();
+  await expect(review.getByRole('alert')).toContainText('can’t take more reports right now');
+  expect(await savedReports(page)).toHaveLength(2);
+  // Kept by an earlier press whose answer never arrived.
+  await again.click();
+  await expect(review.getByRole('heading', { name: 'Sent', exact: true })).toBeVisible();
+  const refs = (await sentReports(page)).map((report) => report.ref);
+  expect(new Set(refs).size).toBe(1);
+  await review.getByRole('button', { name: 'Close' }).click();
+  await inbox(page, [204]);
+  const next = await reviewPrice(page);
+  await expect(next.getByRole('textbox', { name: /Discord name/ })).toHaveValue('');
+  await next.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(next.getByRole('heading', { name: 'Sent', exact: true })).toBeVisible();
+  expect((await sentReports(page))[0].ref).not.toBe(refs[0]);
+});
+
+test('closing while a report is on its way neither loses it nor holds up the next one', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.locator('.shell')).toBeVisible();
+  await inbox(page, ['hold', 204]);
+  const review = await reviewPrice(page);
+  await review.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(review.getByRole('button', { name: 'Sending…' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(review).toBeHidden();
+  const next = await reviewPrice(page);
+  await page.evaluate(() => (window as any).releaseSend(503));
+  await expect.poll(async () => (await savedReports(page)).length).toBe(1);
+  await expect(next.getByRole('alert')).toHaveCount(0);
+  await next.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(next.getByRole('heading', { name: 'Sent', exact: true })).toBeVisible();
+});
+
+test('Something broke sends the app state only while it is ticked', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.locator('.shell')).toBeVisible();
+  await inbox(page, [503, 204]);
+  const review = await reviewPrice(page);
+  await review.getByRole('button', { name: 'Something broke', exact: true }).click();
+  await review.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(review.getByRole('alert')).toBeVisible();
+  await review.getByRole('checkbox', { name: 'Include app-state snapshot with bug report' }).uncheck();
+  await review.getByRole('button', { name: 'No picture' }).click();
+  await review.getByRole('button', { name: 'Send again' }).click();
+  await expect(review.getByRole('heading', { name: 'Sent', exact: true })).toBeVisible();
+  const [whole, less] = await sentReports(page);
+  expect(whole.text).toContain('"schema": 3');
+  expect(less.text).not.toContain('"schema"');
+  expect(less.picture).toBeNull();
+});
+
+test('a report kept without its picture says so and points to the saved copy', async ({ page }, info) => {
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.locator('.shell')).toBeVisible();
+  await inbox(page, [503, 'no picture']);
+  const review = await reviewPrice(page);
+  await review.getByRole('button', { name: 'Send', exact: true }).click();
+  await review.getByRole('button', { name: 'Send again' }).click();
+  await expect(review.getByRole('heading', { name: 'Sent', exact: true })).toBeVisible();
+  await expect(review).toContainText('The picture did not fit and was not sent.');
+  await expect(review).toContainText(/picture included, is saved at \/home\/tenno\/Documents\/TennoWorth\/reports\/.+\.png/);
+  await expect(review.getByRole('alert')).toHaveCount(0);
+  // The failed press already saved this report; it is not written twice.
+  const saved = await savedReports(page);
+  expect(saved).toHaveLength(1);
+  expect(saved[0].pngBase64.length).toBeGreaterThan(100);
+  await page.screenshot({ path: info.outputPath('sent-without-picture.png') });
+
+  await review.getByRole('button', { name: 'Close' }).click();
+  await inbox(page, ['no picture']);
+  const next = await reviewPrice(page);
+  await next.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(next).toContainText('The picture did not fit and was not sent.');
+  expect(await savedReports(page)).toHaveLength(1);
 });

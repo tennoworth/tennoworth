@@ -15321,26 +15321,26 @@ msgstr "Скасувати останнє"
 #. Checkbox label under the picture.
 #, fuzzy
 msgctxt "report.blackout"
-msgid "Other players' names are blacked out. This picture will be public."
-msgstr "Імена інших гравців зафарбовано. Це зображення буде публічним."
+msgid "Other players' names are blacked out."
+msgstr "Імена інших гравців зафарбовано."
 
 #. Shown in place of the picture when No picture is chosen.
 #, fuzzy
 msgctxt "report.noPicture"
-msgid "Only the facts below and your note are posted."
-msgstr "Публікуються лише дані нижче та ваша нотатка."
+msgid "Only the facts below and your note are sent."
+msgstr "Надсилаються лише дані нижче та ваша нотатка."
 
 #. Notice when the window picture failed.
 #, fuzzy
 msgctxt "report.pictureFailed"
-msgid "Couldn’t take a picture of the window. The report can still be posted with the facts and your note."
-msgstr "Не вдалося зробити знімок вікна. Звіт усе одно можна опублікувати з даними та нотаткою."
+msgid "Couldn’t take a picture of the window. The report can still be sent with the facts and your note."
+msgstr "Не вдалося зробити знімок вікна. Звіт усе одно можна надіслати з даними та нотаткою."
 
 #. Accessible description of the picture preview.
 #, fuzzy
 msgctxt "report.pictureAlt"
-msgid "The picture that will be posted"
-msgstr "Знімок, який буде опубліковано"
+msgid "The picture that will be sent"
+msgstr "Знімок, який буде надіслано"
 
 #. Label above the list of facts.
 #, fuzzy
@@ -15447,8 +15447,113 @@ msgstr "Зберегти звіт"
 #. Fine print under the send buttons.
 #, fuzzy
 msgctxt "report.public"
-msgid "Public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
-msgstr "Публічно: будь-хто може прочитати issue і побачити знімок вище саме таким. Потрібен обліковий запис GitHub; підійде новий анонімний. Ваше ім’я на warframe.market та ігровий обліковий запис ніколи не додаються."
+msgid "Post on GitHub is public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
+msgstr "Публікація на GitHub публічна: будь-хто може прочитати issue і побачити знімок вище саме таким. Потрібен обліковий запис GitHub; підійде новий анонімний. Ваше ім’я на warframe.market та ігровий обліковий запис ніколи не додаються."
+
+#. Fine print under the send buttons: who can read a report sent with Send, and for how long.
+#, fuzzy
+msgctxt "report.private"
+msgid "Send is private: only TennoWorth’s maintainer can read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "Надсилання приватне: звіт може прочитати лише супровідник TennoWorth. Знімки та ваше ім’я в Discord видаляються через 90 днів, решта через рік; резервні копії сервера можуть зберігатися довше."
+
+#. Label of the optional field for a name to reply to.
+#, fuzzy
+msgctxt "report.contact"
+msgid "Discord name"
+msgstr "Ім’я в Discord"
+
+#. Hint after the Discord name label.
+#, fuzzy
+msgctxt "report.contactHint"
+msgid "optional, for a reply"
+msgstr "необов’язково, для відповіді"
+
+#. Text under the Discord name field. Send is the button that sends the report privately.
+#, fuzzy
+msgctxt "report.contactHelp"
+msgid "Goes only with Send, never to GitHub, and is deleted after 90 days."
+msgstr "Передається лише під час надсилання нам, ніколи на GitHub, і видаляється через 90 днів."
+
+#. Primary button: send the report privately to the maintainer.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.send"
+msgid "Send"
+msgstr "Надіслати"
+
+#. The Send button while the report is on its way.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sending"
+msgid "Sending…"
+msgstr "Надсилання…"
+
+#. The Send button after a failed send.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sendAgain"
+msgid "Send again"
+msgstr "Надіслати знову"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.unconfirmed"
+msgid "Couldn’t confirm that the report arrived. Your report is still here, and sending it again never makes a copy. You can also post it on GitHub."
+msgstr "Не вдалося підтвердити, що звіт дійшов. Він досі тут, і повторне надсилання ніколи не створює копії. Його також можна опублікувати на GitHub."
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.busy"
+msgid "TennoWorth can’t take more reports right now. Your report is still here: send it again later, or post it on GitHub."
+msgstr "TennoWorth зараз не може прийняти більше звітів. Ваш досі тут: надішліть його пізніше або опублікуйте на GitHub."
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.refused"
+msgid "TennoWorth couldn’t accept this report. Try a shorter note or no picture, or post it on GitHub."
+msgstr "TennoWorth не зміг прийняти цей звіт. Спробуйте скоротити нотатку чи прибрати знімок або опублікуйте його на GitHub."
+
+#. After a failed send, with the saved file’s path.
+#, fuzzy
+msgctxt "report.failed.saved"
+msgid "A copy is saved at {path}."
+msgstr "Копію збережено: {path}."
+
+#. Title rail after sending the report.
+#, fuzzy
+msgctxt "report.done.sent"
+msgid "Sent"
+msgstr "Надіслано"
+
+#. Text after sending the report.
+#, fuzzy
+msgctxt "report.sentThanks"
+msgid "Thank you. Your report arrived, and only TennoWorth’s maintainer can read it."
+msgstr "Дякуємо. Звіт дійшов, і прочитати його може лише супровідник TennoWorth."
+
+#. After a report was sent without its picture.
+#, fuzzy
+msgctxt "report.sentNoPicture"
+msgid "The picture did not fit and was not sent."
+msgstr "Знімок не вмістився і не був надісланий."
+
+#. Follows “The picture did not fit and was not sent.”, with the saved file’s path.
+#, fuzzy
+msgctxt "report.sentCopy"
+msgid "The whole report, picture included, is saved at {path}."
+msgstr "Увесь звіт разом зі знімком збережено: {path}."
+
+#. Label before the short code of a sent report.
+#, fuzzy
+msgctxt "report.sentCode"
+msgid "Report code"
+msgstr "Код звіту"
+
+#. Text under the report code.
+#, fuzzy
+msgctxt "report.sentHow"
+msgid "Quote this code on Discord to ask about your report or have it deleted."
+msgstr "Назвіть цей код у Discord, щоб запитати про звіт або попросити його видалити."
 
 #. Fine print while no type is chosen.
 #, fuzzy
@@ -15663,8 +15768,8 @@ msgstr "Відкрийте його й додайте коментар замі�
 #. Website: fine print in the report sheet.
 #, fuzzy
 msgctxt "report.site.public"
-msgid "Opens GitHub · Reports are public · You need a GitHub account; a new anonymous one is fine."
-msgstr "Відкриється GitHub · Звіти публічні · Потрібен обліковий запис GitHub; підійде новий анонімний."
+msgid "Post on GitHub is public and needs a GitHub account; a new anonymous one is fine."
+msgstr "Публікація на GitHub публічна й потребує облікового запису GitHub; підійде новий анонімний."
 
 #. Website button: copy the report text, for Discord.
 #, fuzzy
@@ -15828,6 +15933,12 @@ msgstr "Акаунтів TennoWorth немає, інвентар нікуди н
 msgctxt "faq.local.a2"
 msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with."
 msgstr "Жодної аналітики на сайті. Необов’язкове надсилання статистики використання з ПК вимкнене, доки ви його не ввімкнете, так само як і надсилання цін, яке передає предмет і ціну ваших обмінів на платину й ніколи - з ким ви обмінювалися."
+
+#. FAQ answer. Keep the tags and the technical names in <code>.
+#, fuzzy
+msgctxt "faq.local.sent"
+msgid "A report leaves only when you press Send on it. It goes to TennoWorth’s maintainer alone and holds what the review showed you, which can include items you own."
+msgstr "Звіт іде, лише коли ви натискаєте «Надіслати». Він потрапляє тільки до супровідника TennoWorth і містить те, що показав перегляд, зокрема, можливо, ваші предмети."
 
 #. Question.
 #, fuzzy

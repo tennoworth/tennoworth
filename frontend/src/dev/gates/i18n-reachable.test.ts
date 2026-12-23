@@ -36,6 +36,7 @@ const TEMPLATES: Record<string, typeof FAMILY | readonly string[]> = {
   'cal.view.${}': FAMILY,
   'demand.phrase.${}': FAMILY,
   'note.cat.${}': FAMILY,
+  'report.failed.${}': ['unconfirmed', 'busy', 'refused'],
   'note.go.${}': FAMILY,
   'notify.label.${}': FAMILY,
   'notify.timing.${}': FAMILY,

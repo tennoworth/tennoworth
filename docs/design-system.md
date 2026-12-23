@@ -995,7 +995,8 @@ the inversion is the light bar itself and hover is `--rail-hover` instead.
 ### Point and report
 
 Send feedback (the sidebar foot and the More menu) lets the player show what
-is wrong instead of describing it, and posts it as a public GitHub issue.
+is wrong instead of describing it, and sends it privately to the maintainer or
+posts it as a public GitHub issue.
 
 - **Point.** The window is frozen as a picture of TennoWorth's own webview
   (never the desktop or the game), taken as reporting starts, and marking
@@ -1023,11 +1024,20 @@ is wrong instead of describing it, and posts it as a public GitHub issue.
   app state in place, between the facts and the note, so choosing it never drops
   the marks or what was typed: a checkbox for the snapshot, another for recent
   problems when there are some, and a disclosure with exactly what goes.
-  A post or save pressed while it is still being read waits for it. The crop takes in at
+  A send, post or save pressed while it is still being read waits for it. The crop takes in at
   least 560px and no wider than 2.4:1, so one cell keeps its row around it.
-  The footer's fine print says the issue and the picture are public; Save the
-  report sits before the primary Post on GitHub…, both off until a type is
-  chosen.
+  Last comes an optional Discord name for a reply, with help text saying it goes
+  only with Send and is deleted after 90 days. The footer's fine print says who
+  can read a sent report and for how long, then that Post on GitHub is public.
+  Save the report and Post on GitHub… sit before the primary Send, all off
+  until a type is chosen.
+- **Send.** The button reads Sending… and the fields are inert while the report
+  is on its way. Success replaces the review with a Sent rail, the report code
+  (the first eight characters of its reference, in mono) and Open Discord. When
+  the picture did not fit, it says so and names the saved copy. A failure keeps
+  everything in place: one `.err` alert says whether the report was refused,
+  could not be taken now or could not be confirmed, and where the copy was
+  saved; the button becomes Send again, and Post on GitHub… stays beside it.
 - **Names private by default.** Anything marked `data-report-private` is
   blacked out in the picture (a solid `--fg` fill) and its facts read
   "hidden (player name)", unticked and disabled: every other player's name
@@ -1058,10 +1068,11 @@ is wrong instead of describing it, and posts it as a public GitHub issue.
 - **On the site.** The hosted landing has no window picture: the page is
   public. A right-click on a market row, or a long press on a phone, opens a
   `dialog.cryptobox` report sheet for that row: the same type choice, the
-  row's figures as ticked facts, "Already reported?" from the same-origin
-  `open-reports.json`, a note, then Cancel, Copy report (for Discord) and
-  the primary Post on GitHub… link, which opens the prefilled form marked
-  Website. The footer says how to reach it ("Wrong price? Right-click or
+  row's figures and the page's own facts as ticked facts, "Already reported?"
+  from the same-origin `open-reports.json`, a note and the optional Discord
+  name, then Cancel, Copy report (for Discord), the Post on GitHub… link, which
+  opens the prefilled form marked Website, and the primary Send, which never
+  carries a picture and fails and succeeds as it does in the app. The footer says how to reach it ("Wrong price? Right-click or
   long-press its row."). `site-report.spec.ts` covers both themes from
   320px.
 

@@ -15321,26 +15321,26 @@ msgstr "ยกเลิกอันล่าสุด"
 #. Checkbox label under the picture.
 #, fuzzy
 msgctxt "report.blackout"
-msgid "Other players' names are blacked out. This picture will be public."
-msgstr "ชื่อผู้เล่นอื่นถูกปิดทับ รูปนี้จะเป็นสาธารณะ"
+msgid "Other players' names are blacked out."
+msgstr "ชื่อผู้เล่นอื่นถูกปิดทับ"
 
 #. Shown in place of the picture when No picture is chosen.
 #, fuzzy
 msgctxt "report.noPicture"
-msgid "Only the facts below and your note are posted."
-msgstr "จะโพสต์เฉพาะข้อมูลด้านล่างและบันทึกของคุณ"
+msgid "Only the facts below and your note are sent."
+msgstr "จะส่งเฉพาะข้อมูลด้านล่างและบันทึกของคุณ"
 
 #. Notice when the window picture failed.
 #, fuzzy
 msgctxt "report.pictureFailed"
-msgid "Couldn’t take a picture of the window. The report can still be posted with the facts and your note."
-msgstr "ถ่ายภาพหน้าต่างไม่ได้ ยังโพสต์รายงานพร้อมข้อมูลและบันทึกได้"
+msgid "Couldn’t take a picture of the window. The report can still be sent with the facts and your note."
+msgstr "ถ่ายภาพหน้าต่างไม่ได้ ยังส่งรายงานพร้อมข้อมูลและบันทึกได้"
 
 #. Accessible description of the picture preview.
 #, fuzzy
 msgctxt "report.pictureAlt"
-msgid "The picture that will be posted"
-msgstr "ภาพที่จะโพสต์"
+msgid "The picture that will be sent"
+msgstr "ภาพที่จะส่ง"
 
 #. Label above the list of facts.
 #, fuzzy
@@ -15447,8 +15447,113 @@ msgstr "บันทึกรายงาน"
 #. Fine print under the send buttons.
 #, fuzzy
 msgctxt "report.public"
-msgid "Public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
-msgstr "สาธารณะ: ทุกคนอ่าน issue และเห็นภาพด้านบนได้ตามนี้ทุกประการ ต้องมีบัญชี GitHub ใช้บัญชีใหม่แบบไม่ระบุตัวตนก็ได้ จะไม่ใส่ชื่อ warframe.market และบัญชีเกมของคุณ"
+msgid "Post on GitHub is public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
+msgstr "การโพสต์บน GitHub เป็นสาธารณะ: ทุกคนอ่าน issue และเห็นภาพด้านบนได้ตามนี้ทุกประการ ต้องมีบัญชี GitHub ใช้บัญชีใหม่แบบไม่ระบุตัวตนก็ได้ จะไม่ใส่ชื่อ warframe.market และบัญชีเกมของคุณ"
+
+#. Fine print under the send buttons: who can read a report sent with Send, and for how long.
+#, fuzzy
+msgctxt "report.private"
+msgid "Send is private: only TennoWorth’s maintainer can read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "การส่งเป็นส่วนตัว: มีเพียงผู้ดูแล TennoWorth เท่านั้นที่อ่านได้ ภาพและชื่อ Discord ของคุณจะถูกลบหลัง 90 วัน ส่วนที่เหลือหลังหนึ่งปี ข้อมูลสำรองของเซิร์ฟเวอร์อาจเก็บสำเนาไว้นานกว่านั้น"
+
+#. Label of the optional field for a name to reply to.
+#, fuzzy
+msgctxt "report.contact"
+msgid "Discord name"
+msgstr "ชื่อ Discord"
+
+#. Hint after the Discord name label.
+#, fuzzy
+msgctxt "report.contactHint"
+msgid "optional, for a reply"
+msgstr "ไม่บังคับ สำหรับการตอบกลับ"
+
+#. Text under the Discord name field. Send is the button that sends the report privately.
+#, fuzzy
+msgctxt "report.contactHelp"
+msgid "Goes only with Send, never to GitHub, and is deleted after 90 days."
+msgstr "ส่งไปเฉพาะเมื่อกดส่งเท่านั้น ไม่ส่งไป GitHub และจะถูกลบหลัง 90 วัน"
+
+#. Primary button: send the report privately to the maintainer.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.send"
+msgid "Send"
+msgstr "ส่ง"
+
+#. The Send button while the report is on its way.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sending"
+msgid "Sending…"
+msgstr "กำลังส่ง…"
+
+#. The Send button after a failed send.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sendAgain"
+msgid "Send again"
+msgstr "ส่งอีกครั้ง"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.unconfirmed"
+msgid "Couldn’t confirm that the report arrived. Your report is still here, and sending it again never makes a copy. You can also post it on GitHub."
+msgstr "ยืนยันไม่ได้ว่ารายงานไปถึงแล้ว รายงานยังอยู่ที่นี่ และการส่งอีกครั้งจะไม่ทำให้เกิดสำเนาซ้ำ คุณโพสต์บน GitHub ได้ด้วย"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.busy"
+msgid "TennoWorth can’t take more reports right now. Your report is still here: send it again later, or post it on GitHub."
+msgstr "ตอนนี้ TennoWorth รับรายงานเพิ่มไม่ได้ รายงานของคุณยังอยู่ที่นี่ ส่งอีกครั้งภายหลังหรือโพสต์บน GitHub"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.refused"
+msgid "TennoWorth couldn’t accept this report. Try a shorter note or no picture, or post it on GitHub."
+msgstr "TennoWorth รับรายงานนี้ไม่ได้ ลองใช้บันทึกที่สั้นลงหรือไม่แนบภาพ หรือโพสต์บน GitHub"
+
+#. After a failed send, with the saved file’s path.
+#, fuzzy
+msgctxt "report.failed.saved"
+msgid "A copy is saved at {path}."
+msgstr "บันทึกสำเนาไว้ที่ {path}"
+
+#. Title rail after sending the report.
+#, fuzzy
+msgctxt "report.done.sent"
+msgid "Sent"
+msgstr "ส่งแล้ว"
+
+#. Text after sending the report.
+#, fuzzy
+msgctxt "report.sentThanks"
+msgid "Thank you. Your report arrived, and only TennoWorth’s maintainer can read it."
+msgstr "ขอบคุณ รายงานของคุณไปถึงแล้ว และมีเพียงผู้ดูแล TennoWorth เท่านั้นที่อ่านได้"
+
+#. After a report was sent without its picture.
+#, fuzzy
+msgctxt "report.sentNoPicture"
+msgid "The picture did not fit and was not sent."
+msgstr "ภาพมีขนาดไม่พอดีและไม่ได้ถูกส่ง"
+
+#. Follows “The picture did not fit and was not sent.”, with the saved file’s path.
+#, fuzzy
+msgctxt "report.sentCopy"
+msgid "The whole report, picture included, is saved at {path}."
+msgstr "รายงานฉบับเต็มพร้อมภาพบันทึกไว้ที่ {path}"
+
+#. Label before the short code of a sent report.
+#, fuzzy
+msgctxt "report.sentCode"
+msgid "Report code"
+msgstr "รหัสรายงาน"
+
+#. Text under the report code.
+#, fuzzy
+msgctxt "report.sentHow"
+msgid "Quote this code on Discord to ask about your report or have it deleted."
+msgstr "แจ้งรหัสนี้บน Discord เพื่อสอบถามเรื่องรายงานหรือขอให้ลบ"
 
 #. Fine print while no type is chosen.
 #, fuzzy
@@ -15663,8 +15768,8 @@ msgstr "เปิดรายงานนั้นแล้วเพิ่มค
 #. Website: fine print in the report sheet.
 #, fuzzy
 msgctxt "report.site.public"
-msgid "Opens GitHub · Reports are public · You need a GitHub account; a new anonymous one is fine."
-msgstr "เปิด GitHub · รายงานเป็นสาธารณะ · ต้องมีบัญชี GitHub ใช้บัญชีใหม่แบบไม่ระบุตัวตนก็ได้"
+msgid "Post on GitHub is public and needs a GitHub account; a new anonymous one is fine."
+msgstr "การโพสต์บน GitHub เป็นสาธารณะและต้องมีบัญชี GitHub ใช้บัญชีใหม่แบบไม่ระบุตัวตนก็ได้"
 
 #. Website button: copy the report text, for Discord.
 #, fuzzy
@@ -15828,6 +15933,12 @@ msgstr "ไม่มีบัญชี TennoWorth และไม่มีกา
 msgctxt "faq.local.a2"
 msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with."
 msgstr "ไม่มีการวิเคราะห์เว็บไซต์ การแชร์การใช้งานเดสก์ท็อปซึ่งไม่บังคับจะปิดไว้จนกว่าคุณจะเปิด การแชร์ราคาก็เช่นกัน ซึ่งส่งไอเทมและราคาของเทรดที่คุณทำด้วยแพลทินัม และไม่เคยส่งว่าคุณเทรดกับใคร"
+
+#. FAQ answer. Keep the tags and the technical names in <code>.
+#, fuzzy
+msgctxt "faq.local.sent"
+msgid "A report leaves only when you press Send on it. It goes to TennoWorth’s maintainer alone and holds what the review showed you, which can include items you own."
+msgstr "รายงานจะถูกส่งเมื่อคุณกดส่งเท่านั้น โดยไปถึงผู้ดูแล TennoWorth เพียงคนเดียว และมีเฉพาะสิ่งที่หน้าตรวจทานแสดง ซึ่งอาจรวมถึงไอเทมที่คุณมี"
 
 #. Question.
 #, fuzzy

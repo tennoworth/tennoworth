@@ -547,6 +547,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     captureReportPicture: () => transport.captureReportPicture(),
     copyReportPicture: (png: string) => transport.copyReportPicture(png),
     saveReport: (report: Parameters<typeof transport.saveReport>[0]) => transport.saveReport(report),
+    sendReport: (report: Parameters<typeof transport.sendReport>[0]) => transport.sendReport(report),
     showSavedReports: () => transport.showSavedReports(),
     openReports: () => transport.openReports(),
     copyText: (text: string) => transport.copyText(text),

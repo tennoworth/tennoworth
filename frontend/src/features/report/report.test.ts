@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import {
-  alreadyReported, boxMark, collectRegions, commentText, cropRect, factsMarkdown, fileDate, issueLink, MAX_LINK, pointableRoot, privateRects,
+  alreadyReported, boxMark, newReportRef, privateReport, sendOutcome, collectRegions, commentText, cropRect, factsMarkdown, fileDate, issueLink, MAX_LINK, pointableRoot, privateRects,
   regionsAt, reportText, rowFacts, type IssueFields,
 } from './report';
 
@@ -292,4 +292,34 @@ describe('already reported', () => {
 
 it('names the saved file by the local date', () => {
   expect(fileDate(new Date(2026, 11, 5, 23, 59))).toBe('2026-12-05');
+});
+
+describe('a report sent to the private inbox', () => {
+  const fields: IssueFields = {
+    type: 'wrong', item: { slug: 'arcane_energize', name: 'Arcane Energize' }, subject: 'Row', note: 'sells for 7p',
+    groups: [{ title: 'Mark 1', facts: [{ key: 'Low ask', value: '62p' }, { key: 'Seller', value: 'SomePlayer123', private: true }] }],
+    surface: 'Desktop app', version: '0.10.118 (build 1a2b3c4)', os: 'Linux',
+  };
+
+  it('carries the note and the facts, never a private value or a GitHub link', () => {
+    const ref = newReportRef();
+    expect(ref).toMatch(/^[0-9a-f]{64}$/);
+    expect(newReportRef()).not.toBe(ref);
+    const sent = privateReport(fields, { ref, surface: 'desktop', contact: '  tenno ', picture: 'cGljdHVyZQ==' });
+    expect(sent).toEqual({ v: 1, ref, kind: 'wrong', surface: 'desktop', version: '0.10.118 (build 1a2b3c4)', os: 'Linux', item: 'arcane_energize', text: reportText(fields), contact: 'tenno', picture: 'cGljdHVyZQ==' });
+    expect(sent.text).toContain('sells for 7p');
+    expect(sent.text).toContain('Low ask: 62p');
+    expect(sent.text).not.toMatch(/SomePlayer123|github/i);
+  });
+
+  it('leaves out what the player did not give', () => {
+    expect(privateReport({ ...fields, item: undefined, os: null }, { ref: 'a', surface: 'website', contact: ' ', picture: null })).toMatchObject({ os: null, item: null, contact: null, picture: null });
+  });
+
+  it('counts a report kept by an earlier press as sent, and never an unclear answer', () => {
+    expect([204, 409].map(sendOutcome)).toEqual(['sent', 'sent']);
+    expect([400, 413, 422].map(sendOutcome)).toEqual(['refused', 'refused', 'refused']);
+    expect(sendOutcome(429)).toBe('busy');
+    expect([null, 200, 302, 404, 408, 500, 503].map(sendOutcome)).toEqual(Array(7).fill('unconfirmed'));
+  });
 });

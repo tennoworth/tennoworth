@@ -15321,26 +15321,26 @@ msgstr "Annulla ultimo"
 #. Checkbox label under the picture.
 #, fuzzy
 msgctxt "report.blackout"
-msgid "Other players' names are blacked out. This picture will be public."
-msgstr "I nomi degli altri giocatori sono oscurati. Questa immagine sarà pubblica."
+msgid "Other players' names are blacked out."
+msgstr "I nomi degli altri giocatori sono oscurati."
 
 #. Shown in place of the picture when No picture is chosen.
 #, fuzzy
 msgctxt "report.noPicture"
-msgid "Only the facts below and your note are posted."
-msgstr "Vengono pubblicati solo i dati qui sotto e la tua nota."
+msgid "Only the facts below and your note are sent."
+msgstr "Vengono inviati solo i dati qui sotto e la tua nota."
 
 #. Notice when the window picture failed.
 #, fuzzy
 msgctxt "report.pictureFailed"
-msgid "Couldn’t take a picture of the window. The report can still be posted with the facts and your note."
-msgstr "Impossibile fotografare la finestra. Puoi comunque pubblicare la segnalazione con i dati e la tua nota."
+msgid "Couldn’t take a picture of the window. The report can still be sent with the facts and your note."
+msgstr "Impossibile fotografare la finestra. Puoi comunque inviare la segnalazione con i dati e la tua nota."
 
 #. Accessible description of the picture preview.
 #, fuzzy
 msgctxt "report.pictureAlt"
-msgid "The picture that will be posted"
-msgstr "L’immagine che verrà pubblicata"
+msgid "The picture that will be sent"
+msgstr "L’immagine che verrà inviata"
 
 #. Label above the list of facts.
 #, fuzzy
@@ -15447,8 +15447,113 @@ msgstr "Salva la segnalazione"
 #. Fine print under the send buttons.
 #, fuzzy
 msgctxt "report.public"
-msgid "Public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
-msgstr "Pubblico: chiunque può leggere la segnalazione e vedere l’immagine qui sopra così com’è. Serve un account GitHub; ne basta uno nuovo e anonimo. Il tuo nome su warframe.market e il tuo account di gioco non sono mai inclusi."
+msgid "Post on GitHub is public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
+msgstr "Pubblica su GitHub è pubblico: chiunque può leggere la segnalazione e vedere l’immagine qui sopra così com’è. Serve un account GitHub; ne basta uno nuovo e anonimo. Il tuo nome su warframe.market e il tuo account di gioco non sono mai inclusi."
+
+#. Fine print under the send buttons: who can read a report sent with Send, and for how long.
+#, fuzzy
+msgctxt "report.private"
+msgid "Send is private: only TennoWorth’s maintainer can read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "Invia è privato: solo il responsabile di TennoWorth può leggere la segnalazione. Le immagini e il tuo nome Discord vengono eliminati dopo 90 giorni, il resto dopo un anno; i backup del server possono conservarne copie più a lungo."
+
+#. Label of the optional field for a name to reply to.
+#, fuzzy
+msgctxt "report.contact"
+msgid "Discord name"
+msgstr "Nome Discord"
+
+#. Hint after the Discord name label.
+#, fuzzy
+msgctxt "report.contactHint"
+msgid "optional, for a reply"
+msgstr "facoltativo, per una risposta"
+
+#. Text under the Discord name field. Send is the button that sends the report privately.
+#, fuzzy
+msgctxt "report.contactHelp"
+msgid "Goes only with Send, never to GitHub, and is deleted after 90 days."
+msgstr "Viene inviato solo con Invia, mai a GitHub, ed è eliminato dopo 90 giorni."
+
+#. Primary button: send the report privately to the maintainer.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.send"
+msgid "Send"
+msgstr "Invia"
+
+#. The Send button while the report is on its way.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sending"
+msgid "Sending…"
+msgstr "Invio…"
+
+#. The Send button after a failed send.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sendAgain"
+msgid "Send again"
+msgstr "Invia di nuovo"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.unconfirmed"
+msgid "Couldn’t confirm that the report arrived. Your report is still here, and sending it again never makes a copy. You can also post it on GitHub."
+msgstr "Non è stato possibile confermare l’arrivo della segnalazione. È ancora qui, e inviarla di nuovo non crea mai una copia. Puoi anche pubblicarla su GitHub."
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.busy"
+msgid "TennoWorth can’t take more reports right now. Your report is still here: send it again later, or post it on GitHub."
+msgstr "TennoWorth non può ricevere altre segnalazioni in questo momento. La tua è ancora qui: inviala più tardi o pubblicala su GitHub."
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.refused"
+msgid "TennoWorth couldn’t accept this report. Try a shorter note or no picture, or post it on GitHub."
+msgstr "TennoWorth non ha potuto accettare questa segnalazione. Prova con una nota più breve o senza immagine, oppure pubblicala su GitHub."
+
+#. After a failed send, with the saved file’s path.
+#, fuzzy
+msgctxt "report.failed.saved"
+msgid "A copy is saved at {path}."
+msgstr "Una copia è salvata in {path}."
+
+#. Title rail after sending the report.
+#, fuzzy
+msgctxt "report.done.sent"
+msgid "Sent"
+msgstr "Inviata"
+
+#. Text after sending the report.
+#, fuzzy
+msgctxt "report.sentThanks"
+msgid "Thank you. Your report arrived, and only TennoWorth’s maintainer can read it."
+msgstr "Grazie. La tua segnalazione è arrivata e solo il responsabile di TennoWorth può leggerla."
+
+#. After a report was sent without its picture.
+#, fuzzy
+msgctxt "report.sentNoPicture"
+msgid "The picture did not fit and was not sent."
+msgstr "L’immagine non ci stava e non è stata inviata."
+
+#. Follows “The picture did not fit and was not sent.”, with the saved file’s path.
+#, fuzzy
+msgctxt "report.sentCopy"
+msgid "The whole report, picture included, is saved at {path}."
+msgstr "La segnalazione completa, immagine inclusa, è salvata in {path}."
+
+#. Label before the short code of a sent report.
+#, fuzzy
+msgctxt "report.sentCode"
+msgid "Report code"
+msgstr "Codice della segnalazione"
+
+#. Text under the report code.
+#, fuzzy
+msgctxt "report.sentHow"
+msgid "Quote this code on Discord to ask about your report or have it deleted."
+msgstr "Indica questo codice su Discord per chiedere della tua segnalazione o farla eliminare."
 
 #. Fine print while no type is chosen.
 #, fuzzy
@@ -15663,8 +15768,8 @@ msgstr "Aprila e aggiungi un commento invece di pubblicare una nuova segnalazion
 #. Website: fine print in the report sheet.
 #, fuzzy
 msgctxt "report.site.public"
-msgid "Opens GitHub · Reports are public · You need a GitHub account; a new anonymous one is fine."
-msgstr "Apre GitHub · Le segnalazioni sono pubbliche · Serve un account GitHub; ne basta uno nuovo e anonimo."
+msgid "Post on GitHub is public and needs a GitHub account; a new anonymous one is fine."
+msgstr "Pubblica su GitHub è pubblico e richiede un account GitHub; ne basta uno nuovo e anonimo."
 
 #. Website button: copy the report text, for Discord.
 #, fuzzy
@@ -15828,6 +15933,12 @@ msgstr "Non ci sono account TennoWorth né caricamenti dell’inventario: il sit
 msgctxt "faq.local.a2"
 msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with."
 msgstr "Nessuna analisi del sito web. La condivisione facoltativa dell’uso dell’app desktop resta disattivata finché non la attivi, e così la condivisione dei prezzi, che invia oggetto e prezzo degli scambi che fai per platino e mai con chi hai scambiato."
+
+#. FAQ answer. Keep the tags and the technical names in <code>.
+#, fuzzy
+msgctxt "faq.local.sent"
+msgid "A report leaves only when you press Send on it. It goes to TennoWorth’s maintainer alone and holds what the review showed you, which can include items you own."
+msgstr "Una segnalazione parte solo quando premi Invia. Va soltanto al responsabile di TennoWorth e contiene ciò che ti ha mostrato la revisione, che può includere oggetti che possiedi."
 
 #. Question.
 #, fuzzy

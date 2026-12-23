@@ -1,5 +1,5 @@
-// Point-and-report: marking part of the window and posting it as a GitHub
-// issue. The issue's title and its own labels stay English; the figures it
+// Point-and-report: marking part of the window, then sending it privately or
+// posting it as a GitHub issue. The issue's title and its own labels stay English; the figures it
 // carries are written as the player saw them, in the app's language.
 import { m, type Source } from '../source';
 
@@ -29,10 +29,10 @@ export const REPORT = {
   'report.hideMore': m('Hide more…', 'Button: black out more of the picture by dragging on it.'),
   'report.hiding': m('Drag on the picture to black out', 'Pressed state of Hide more: what to do now.'),
   'report.undoHide': m('Undo last', 'Button: remove the last blacked-out box.'),
-  'report.blackout': m("Other players' names are blacked out. This picture will be public.", 'Checkbox label under the picture.'),
-  'report.noPicture': m('Only the facts below and your note are posted.', 'Shown in place of the picture when No picture is chosen.'),
-  'report.pictureFailed': m('Couldn’t take a picture of the window. The report can still be posted with the facts and your note.', 'Notice when the window picture failed.'),
-  'report.pictureAlt': m('The picture that will be posted', 'Accessible description of the picture preview.'),
+  'report.blackout': m("Other players' names are blacked out.", 'Checkbox label under the picture.'),
+  'report.noPicture': m('Only the facts below and your note are sent.', 'Shown in place of the picture when No picture is chosen.'),
+  'report.pictureFailed': m('Couldn’t take a picture of the window. The report can still be sent with the facts and your note.', 'Notice when the window picture failed.'),
+  'report.pictureAlt': m('The picture that will be sent', 'Accessible description of the picture preview.'),
   'report.facts': m('What the app knew · untick anything', 'Label above the list of facts.'),
   'report.factsGroup.mark': m('Mark {n} · {name}', 'Heading of the facts about one mark.'),
   'report.factsGroup.app': m('App', 'Heading of the facts about the app (version, view, window).'),
@@ -50,7 +50,24 @@ export const REPORT = {
   'report.addTo': m('Add to it instead', 'Button: comment on the open report instead of posting a new one.'),
   'report.post': m('Post on GitHub…', 'Primary button: open the GitHub issue.'),
   'report.save': m('Save the report', 'Button: save the picture and text as files.'),
-  'report.public': m('Public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included.', 'Fine print under the send buttons.'),
+  'report.public': m('Post on GitHub is public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included.', 'Fine print under the send buttons.'),
+  'report.private': m('Send is private: only TennoWorth’s maintainer can read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer.', 'Fine print under the send buttons: who can read a report sent with Send, and for how long.'),
+  'report.contact': m('Discord name', 'Label of the optional field for a name to reply to.'),
+  'report.contactHint': m('optional, for a reply', 'Hint after the Discord name label.'),
+  'report.contactHelp': m('Goes only with Send, never to GitHub, and is deleted after 90 days.', 'Text under the Discord name field. Send is the button that sends the report privately.'),
+  'report.send': m('Send', 'Primary button: send the report privately to the maintainer.', 24),
+  'report.sending': m('Sending…', 'The Send button while the report is on its way.', 24),
+  'report.sendAgain': m('Send again', 'The Send button after a failed send.', 24),
+  'report.failed.unconfirmed': m('Couldn’t confirm that the report arrived. Your report is still here, and sending it again never makes a copy. You can also post it on GitHub.', 'Error after a failed send.'),
+  'report.failed.busy': m('TennoWorth can’t take more reports right now. Your report is still here: send it again later, or post it on GitHub.', 'Error after a failed send.'),
+  'report.failed.refused': m('TennoWorth couldn’t accept this report. Try a shorter note or no picture, or post it on GitHub.', 'Error after a failed send.'),
+  'report.failed.saved': m('A copy is saved at {path}.', 'After a failed send, with the saved file’s path.'),
+  'report.done.sent': m('Sent', 'Title rail after sending the report.'),
+  'report.sentThanks': m('Thank you. Your report arrived, and only TennoWorth’s maintainer can read it.', 'Text after sending the report.'),
+  'report.sentNoPicture': m('The picture did not fit and was not sent.', 'After a report was sent without its picture.'),
+  'report.sentCopy': m('The whole report, picture included, is saved at {path}.', 'Follows “The picture did not fit and was not sent.”, with the saved file’s path.'),
+  'report.sentCode': m('Report code', 'Label before the short code of a sent report.'),
+  'report.sentHow': m('Quote this code on Discord to ask about your report or have it deleted.', 'Text under the report code.'),
   'report.pickType': m('Pick what it is first.', 'Fine print while no type is chosen.'),
   'report.trimmed': m('Too long for the link: some facts are left out of the issue and kept in the saved file.', 'Note when the issue link could not carry every fact.'),
   'report.stateLeftOut': m('Too long for the link: the app-state snapshot is left out of the issue. Copy the whole report and paste it there, or attach the saved file.', 'Note when the issue link could not carry the app-state snapshot. The whole report is the button Copy the whole report.'),
@@ -86,7 +103,7 @@ export const REPORT = {
   'report.menu.label': m('Report', 'Accessible name of the row menu.'),
   'report.site.title': m('Report · {name}', 'Website: title of the report sheet for one table row.'),
   'report.site.addHint': m('Open it and add a comment instead of posting a new report.', 'Website: under the list of open reports about the item.'),
-  'report.site.public': m('Opens GitHub · Reports are public · You need a GitHub account; a new anonymous one is fine.', 'Website: fine print in the report sheet.'),
+  'report.site.public': m('Post on GitHub is public and needs a GitHub account; a new anonymous one is fine.', 'Website: fine print in the report sheet.'),
   'report.site.copy': m('Copy report', 'Website button: copy the report text, for Discord.'),
   'report.site.copied': m('Copied. Paste it on Discord or anywhere you like:', 'Website status after copying.'),
   'report.site.copyFailed': m('Couldn’t copy. Select the note and figures and copy them yourself.', 'Website status when copying failed.'),

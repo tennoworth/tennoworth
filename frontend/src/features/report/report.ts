@@ -1,6 +1,7 @@
 // Point-and-report: what a player marked, what the app knew about it, and the
-// GitHub issue that carries both. Reports go to the public tracker.
-import type { OpenIssue, OpenReports } from '../../contracts/desktop';
+// report that carries both: sent privately to the maintainer, or posted to the
+// public tracker.
+import type { OpenIssue, OpenReports, PrivateReport } from '../../contracts/desktop';
 import { signatureText } from '../feedback/feedback';
 
 export type ReportType = 'wrong' | 'broke' | 'confusing' | 'idea';
@@ -361,8 +362,8 @@ export function commentText(fields: IssueFields): string {
   return [fields.note.trim(), factsMarkdown(fields.groups), fields.diagnostics?.text.trim(), `${fields.surface} ${fields.version}${fields.os ? ` · ${fields.os}` : ''}`].filter(Boolean).join('\n\n');
 }
 
-/** The report as plain text, for the saved file and for Discord. */
-export function reportText(fields: IssueFields, link: string): string {
+/** The report as plain text, for the inbox, the saved file and Discord. */
+export function reportText(fields: IssueFields, link?: string): string {
   const about = fields.type === 'wrong' && fields.item ? `${fields.item.name} (${fields.item.slug})` : fields.subject;
   const lines = [`${TITLES[fields.type]}${about ? `: ${about}` : ''}`, ''];
   if (fields.note.trim()) lines.push(fields.note.trim(), '');
@@ -371,10 +372,40 @@ export function reportText(fields: IssueFields, link: string): string {
     lines.push(g.title, ...facts.map((f) => `  ${f.key}: ${f.value}`), '');
   }
   if (fields.diagnostics) lines.push(fields.diagnostics.text.trim(), '');
-  lines.push(`${fields.surface} ${fields.version}${fields.os ? ` · ${fields.os}` : ''}`, '', `Post it on GitHub: ${link}`);
+  lines.push(`${fields.surface} ${fields.version}${fields.os ? ` · ${fields.os}` : ''}`);
+  if (link) lines.push('', `Post it on GitHub: ${link}`);
   return lines.join('\n');
 }
 
+/** The Discord name a player may leave for a reply, at most what the inbox keeps. */
+export const MAX_CONTACT = 64;
+
+export function newReportRef(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** What a player quotes to ask about a report or have it deleted. */
+export const reportCode = (ref: string) => ref.slice(0, 8);
+
+export function privateReport(fields: IssueFields, options: { ref: string; surface: PrivateReport['surface']; contact: string; picture: string | null }): PrivateReport {
+  return {
+    v: 1, ref: options.ref, kind: fields.type, surface: options.surface,
+    version: fields.version.slice(0, 64), os: fields.os?.slice(0, 64) ?? null,
+    item: fields.item?.slug ?? null, text: reportText(fields),
+    contact: options.contact.trim().slice(0, MAX_CONTACT) || null, picture: options.picture,
+  };
+}
+
+export type SendOutcome = 'sent' | 'refused' | 'busy' | 'unconfirmed';
+
+/** What an answer from the inbox means for the player; null when none came. */
+export function sendOutcome(status: number | null): SendOutcome {
+  // 409: kept by an earlier press whose answer never arrived.
+  if (status === 204 || status === 409) return 'sent';
+  if (status === 400 || status === 413 || status === 422) return 'refused';
+  if (status === 429) return 'busy';
+  return 'unconfirmed';
+}
 
 /** Open reports about the marked items, each issue once. */
 export function alreadyReported(open: OpenReports | null, items: (ReportItem | undefined)[]): (OpenIssue & { item: ReportItem })[] {
