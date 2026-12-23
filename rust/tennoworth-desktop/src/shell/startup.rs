@@ -672,10 +672,10 @@ mod tests {
         let (release, stuck) = std::sync::mpsc::channel::<()>();
         let started = Instant::now();
         within(Duration::from_millis(20), move || {
-            let _ = stuck.recv();
+            let _ = stuck.recv_timeout(Duration::from_secs(10));
         })
         .await;
-        assert!(started.elapsed() < Duration::from_secs(10));
+        assert!(started.elapsed() < Duration::from_secs(5));
         let _ = release.send(());
     }
 

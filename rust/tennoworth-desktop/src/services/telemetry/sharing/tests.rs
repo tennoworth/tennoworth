@@ -475,6 +475,22 @@ fn a_stop_while_closing_or_after_a_failed_update_takes_the_file_back() {
     assert_eq!(runs.next("14:00").since(), "14:00");
 }
 
+/// An empty file can still fit where a level does not.
+#[test]
+fn a_lost_stop_is_not_vouched_for_and_nothing_is_stored_once_closed() {
+    let runs = Runs::sharing(Prices);
+    runs.close("12:30");
+    runs.files_full_but_closed();
+    let runs = runs.next("13:00");
+    assert_eq!(runs.since(), "12:20");
+    assert!(runs.it.install.choose(Nothing).is_err());
+    runs.close("13:30");
+    runs.it.refuse(false);
+    runs.keep("13:31");
+    assert!(runs.it.install.status().unsaved.is_some());
+    assert_eq!(runs.next("14:00").since(), "14:00");
+}
+
 impl Runs {
     /// As [`Self::files`], but the file the close left stays.
     fn files_full_but_closed(&self) {
@@ -531,11 +547,11 @@ fn a_repair_starts_over_from_now_and_turns_nothing_on() {
     let install = install.restart();
     install.db.set_setting("reports.key-v1", "{").unwrap();
     assert_eq!(install.status().blocked, [Prices]);
-    let repaired = |install: &Install| {
-        repair(&install.db, &install.sharing, &install.kinds(), at("16:00")).unwrap();
+    let repaired = |install: &Install, time: &str| {
+        repair(&install.db, &install.sharing, &install.kinds(), at(time)).unwrap();
         assert!(install.status().blocked.is_empty());
     };
-    repaired(&install);
+    repaired(&install, "16:00");
     assert_eq!(install.on(), (false, true, false));
     assert_eq!(install.status().level, None);
     assert!(!install.status().chosen);
@@ -546,7 +562,11 @@ fn a_repair_starts_over_from_now_and_turns_nothing_on() {
     // Also when only the boundary could not be stored.
     install.prices.trust(false);
     assert_eq!(install.status().blocked, [Prices]);
-    repaired(&install);
+    repaired(&install, "17:00");
+    assert_eq!(
+        install.setting(SINCE).unwrap(),
+        at("17:00").as_second().to_string()
+    );
 
     let codes = Install::new();
     codes.choose(Diagnostics).unwrap();
@@ -554,10 +574,10 @@ fn a_repair_starts_over_from_now_and_turns_nothing_on() {
         .db
         .set_setting("diagnostics.sharing-queue-v1", "{")
         .unwrap();
-    repaired(&codes);
+    repaired(&codes, "16:00");
     assert_eq!(codes.on(), (true, true, true));
     let off = Install::new();
-    repaired(&off);
+    repaired(&off, "16:00");
     assert_eq!(off.on(), (false, false, false));
 }
 
