@@ -15740,8 +15740,8 @@ msgstr "TennoWorth non ha potuto accettare questa segnalazione. Prova con una no
 #. Error after sending a report the player changed since an earlier try. Send again is the button.
 #, fuzzy
 msgctxt "report.failed.earlier"
-msgid "An earlier version of this report already arrived, with the code {code}, and can no longer be changed. Send again to send this version as a new report."
-msgstr "Una versione precedente di questa segnalazione è già arrivata, con il codice {code}, e non si può più modificare. Invia di nuovo per mandare questa versione come nuova segnalazione."
+msgid "This report already arrived, with the code {code}, but maybe without your last changes. Send again sends this version as a new report."
+msgstr "Questa segnalazione è già arrivata, con il codice {code}, ma forse senza le tue ultime modifiche. Invia di nuovo manda questa versione come nuova segnalazione."
 
 #. Follows the error after a failed send with a picture. No picture is a button in the report.
 #, fuzzy
@@ -15755,11 +15755,41 @@ msgctxt "report.waiting"
 msgid "Reading the app state. The buttons work once all of it is shown."
 msgstr "Lettura dello stato dell’app. I pulsanti funzioneranno quando sarà tutto visibile."
 
-#. Message after the player closed a report while it was being sent and the send failed.
+#. Message after the player closed a report while it was being saved.
 #, fuzzy
-msgctxt "report.closedUnsent"
+msgctxt "report.closedUnsaved"
+msgid "Couldn’t save the report you closed: {error}"
+msgstr "Impossibile salvare la segnalazione che hai chiuso: {error}"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.sent"
+msgid "The report you closed arrived, with the code {code}."
+msgstr "La segnalazione che hai chiuso è arrivata, con il codice {code}."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.unconfirmed"
 msgid "Couldn’t confirm that the report you closed arrived."
 msgstr "Non è stato possibile confermare l’arrivo della segnalazione che hai chiuso."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.earlier"
+msgid "The report you closed already arrived, with the code {code}, but maybe without your last changes."
+msgstr "La segnalazione che hai chiuso era già arrivata, con il codice {code}, ma forse senza le tue ultime modifiche."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.refused"
+msgid "TennoWorth couldn’t accept the report you closed."
+msgstr "TennoWorth non ha potuto accettare la segnalazione che hai chiuso."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.busy"
+msgid "TennoWorth can’t take more reports right now, so the report you closed did not arrive."
+msgstr "TennoWorth non può ricevere altre segnalazioni in questo momento, quindi quella che hai chiuso non è arrivata."
 
 #. After a failed send, with the saved file’s path.
 #, fuzzy

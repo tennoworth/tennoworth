@@ -57,9 +57,10 @@
   let sendFailed = $state<{ outcome: Exclude<SendOutcome, 'sent'>; code: string; copy: string; slow: boolean } | null>(null);
   // What went before under this reference and may have been kept.
   let unconfirmed: string[] = [];
-  const toasts = createToastQueue(8000);
-  let sentOnce = $state(false);
-  onDestroy(toasts.dispose);
+  // What became of a report the player closed while it was under way.
+  const notices = createToastQueue(8000, { lasting: true });
+  let acted = $state(false);
+  onDestroy(notices.dispose);
   // The copy a failed send left on disk, so pressing Send again writes one
   // only for a report that has changed.
   let kept: { content: string; path: string } | null = null;
@@ -351,64 +352,60 @@
     const subject = f.type === 'wrong' && f.item ? f.item.name : f.subject || 'report';
     return svc.saveReport({ date: fileDate(new Date()), subject, text: reportText(f, link), pngBase64: png });
   }
-  async function save(png: string | null, link: string, f: IssueFields): Promise<SavedReport | null> {
-    try {
-      return await writeCopy(png, link, f);
-    } catch (error) {
-      saveError = String(error);
-      return null;
-    }
+  // The player can close a report, or start the next, while any of these is
+  // under way: only the report still on screen takes the result.
+  const onScreen = (id: number) => id === captures && stage === 'review';
+  function saveFailed(id: number, error: unknown) {
+    if (onScreen(id)) saveError = String(error);
+    else notices.push(t('report.closedUnsaved', { error: String(error) }), 'error');
   }
   async function copyPicture(png: string | null) {
     if (!png) return;
-    try {
-      await svc.copyReportPicture(png);
-      copyStatus = 'copied';
-    } catch {
-      copyStatus = 'failed';
-    }
+    const id = captures;
+    const status = await svc.copyReportPicture(png).then(() => 'copied' as const, () => 'failed' as const);
+    if (id === captures) copyStatus = status;
   }
-  async function copyNote() {
-    try {
-      await svc.copyText(commentText(fields()));
-      copyStatus = 'copied';
-    } catch {
-      copyStatus = 'textFailed';
-    }
+  async function copyNote(f = fields()) {
+    const id = captures;
+    const status = await svc.copyText(commentText(f)).then(() => 'copied' as const, () => 'textFailed' as const);
+    if (id === captures) copyStatus = status;
   }
   async function showFiles() {
-    try { await svc.showSavedReports(); } catch { folderFailed = true; }
+    const id = captures;
+    try { await svc.showSavedReports(); } catch { if (id === captures) folderFailed = true; }
   }
   async function openLink(url: string) {
+    const id = captures;
     noBrowserUrl = null;
-    try {
-      if (!(await svc.desktopOpenExternalUrl(url))) noBrowserUrl = url;
-    } catch {
-      noBrowserUrl = url;
-    }
+    const opened = await svc.desktopOpenExternalUrl(url).catch(() => false);
+    if (!opened && id === captures) noBrowserUrl = url;
   }
 
   async function post(issue?: OpenIssue) {
     if (working || waiting || !type) return;
     const id = captures;
-    working = true;
+    working = acted = true;
     saveError = null;
     sendFailed = null;
     copyStatus = null;
     try {
       const posted = fields();
       const png = await pngBase64();
-      if (id !== captures || stage !== 'review') return;
+      // Closing the review cancels a post: nothing more is copied or opened.
+      if (!onScreen(id)) return;
       lastPng = png;
       const link = issueLink(posted);
       // A comment is pasted whole, so nothing is cut from it.
       trimmed = !issue && link.trimmed;
       stateLeftOut = !issue && link.stateLeftOut;
       const url = issue ? issueUrl(issue.number) : link.url;
-      const saved = await save(png, url, posted);
-      await (issue ? copyNote() : copyPicture(png));
+      const saved = await writeCopy(png, url, posted).catch((error) => { saveFailed(id, error); return null; });
+      if (!onScreen(id)) return;
+      await (issue ? copyNote(posted) : copyPicture(png));
+      if (!onScreen(id)) return;
       if (copyStatus === 'copied') copyStatus = null;
       await openLink(url);
+      if (!onScreen(id)) return;
       done = issue ? { kind: 'add', url, number: issue.number, saved } : { kind: 'github', url, saved };
       stage = 'done';
       await tick();
@@ -421,7 +418,7 @@
   async function send() {
     if (working || waiting || !type) return;
     const id = captures;
-    working = sending = sentOnce = true;
+    working = sending = acted = true;
     saveError = null;
     sendFailed = null;
     const code = reportCode(ref);
@@ -435,7 +432,6 @@
       const status = answer?.status ?? null;
       const outcome = sendOutcome(status, changed);
       const pictureLeftOut = outcome === 'sent' && !!answer?.pictureLeftOut;
-      const here = () => id === captures && stage === 'review';
       let copy = '', error = '';
       if (outcome !== 'sent' || pictureLeftOut) {
         const content = `${reportText(sent)}\n${png ?? ''}`;
@@ -450,10 +446,14 @@
           }
         }
       }
-      if (!here()) {
-        const where = copy ? t(pictureLeftOut ? 'report.sentCopy' : 'report.failed.saved', { path: copy }) : t('report.saveFailed', { error });
-        if (pictureLeftOut) toasts.push(`${t('report.sentNoPicture')} ${where}`, copy ? 'info' : 'error');
-        else if (outcome !== 'sent') toasts.push(`${t('report.closedUnsent')} ${where}`, 'error');
+      if (!onScreen(id)) {
+        const parts = [
+          t(`report.closed.${outcome}`, { code }),
+          pictureLeftOut && t('report.sentNoPicture'),
+          copy && t(pictureLeftOut ? 'report.sentCopy' : 'report.failed.saved', { path: copy }),
+          error && t('report.saveFailed', { error }),
+        ];
+        notices.push(parts.filter(Boolean).join(' '), outcome !== 'sent' || error ? 'error' : pictureLeftOut ? 'info' : 'success');
         return;
       }
       if (error) saveError = error;
@@ -476,14 +476,14 @@
   async function saveOnly() {
     if (working || waiting || !type) return;
     const id = captures;
-    working = true;
+    working = acted = true;
     saveError = null;
     try {
-      const kept = fields();
+      const reviewed = fields();
       const png = await pngBase64();
-      if (id !== captures || stage !== 'review') return;
-      const saved = await save(png, issueLink(kept).url, kept);
-      if (!saved) return;
+      // Closing the review does not take back a save the player asked for.
+      const saved = await writeCopy(png, issueLink(reviewed).url, reviewed).catch((error) => { saveFailed(id, error); return null; });
+      if (!saved || !onScreen(id)) return;
       done = { kind: 'saved', saved };
       stage = 'done';
       await tick();
@@ -556,8 +556,12 @@
   }
 </script>
 
-<!-- In the page from the first Send, so its first message is read out. -->
-{#if sentOnce}<Toast toasts={toasts.toasts} ondismiss={toasts.dismiss} />{/if}
+<!-- In the page from the first Send, Post or Save, so its first message is read
+     out. A modal dialog covers the page, so the open one holds the messages. -->
+{#snippet closedNotices(place: 'corner' | 'top' | 'flow')}
+  {#if acted}<Toast toasts={notices.toasts} ondismiss={notices.dismiss} {place} />{/if}
+{/snippet}
+{#if stage === 'idle' || stage === 'capturing'}{@render closedNotices('top')}{/if}
 
 {#if menu}
   <div class="report-menu" role="menu" aria-label={t('report.menu.label')} bind:this={menuEl} style="left:{menu.x}px;top:{menu.y}px" tabindex="-1" onkeydown={menuKey} {@attach roving(':scope > button')}>
@@ -569,6 +573,7 @@
 <p class="sr-only" role="status">{stage === 'capturing' ? t('report.point.taking') : ''}</p>
 
 <dialog bind:this={pointDialog} class="report-point" aria-label={t('report.point.title')} oncancel={(event) => { event.preventDefault(); if (stage === 'pointing') finish(); }} onkeydown={(event) => { onPointKey(event); containFocus(event); }}>
+  {#if stage === 'pointing'}{@render closedNotices('corner')}{/if}
   {#if stage !== 'idle'}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="point-stage" onmousemove={stage === 'pointing' ? onMove : undefined} onmousedown={stage === 'pointing' ? onDown : undefined} onmouseup={stage === 'pointing' ? onUp : undefined} onwheel={stage === 'pointing' ? onWheel : undefined}>
@@ -597,9 +602,10 @@
     <form method="dialog" onsubmit={(event) => event.preventDefault()}>
       <header>
         <h3 id="report-title">{t('report.title')}</h3>
-        {#if picture}<button type="button" class="btn" disabled={sending} onclick={markAgain}>{t('report.markAgain')}</button>{/if}
+        {#if picture}<button type="button" class="btn" disabled={working} onclick={markAgain}>{t('report.markAgain')}</button>{/if}
         <button type="button" class="btn" onclick={() => finish()}>{t('report.close')}</button>
       </header>
+      {@render closedNotices('flow')}
       <div class="body" inert={sending}>
         <div class="part">
           <span class="caption" id="report-type">{t('report.type')}</span>
@@ -707,6 +713,7 @@
         <h3 id="report-title">{done.kind === 'sent' ? t('report.done.sent') : done.kind === 'saved' ? t('report.done.saved') : done.kind === 'add' ? t('report.done.add', { number: done.number ?? 0 }) : t('report.done.github')}</h3>
         <button type="button" class="btn" onclick={() => finish()}>{t('report.close')}</button>
       </header>
+      {@render closedNotices('flow')}
       <div class="body">
         <p>{t('report.done.summary', { type: type ? typeLabel(type) : '', marks: marks.length, picture: lastPng || (done.kind === 'saved' && done.saved?.picture) ? 'yes' : 'no' })}</p>
         {#if done.kind === 'sent'}
@@ -738,7 +745,7 @@
           </ol>
           <p class="muted">{t('report.step.replies')}</p>
           <div class="ui-toolbar done-actions">
-            {#if done.kind === 'add' || trimmed || stateLeftOut}<button type="button" class="btn" onclick={copyNote}>{t('report.copyNote')}</button>{/if}
+            {#if done.kind === 'add' || trimmed || stateLeftOut}<button type="button" class="btn" onclick={() => copyNote()}>{t('report.copyNote')}</button>{/if}
             {#if lastPng}<button type="button" class="btn" onclick={() => copyPicture(lastPng)}>{t(done.kind === 'add' ? 'report.copyPicture' : 'report.copyAgain')}</button>{/if}
             <button type="button" class="btn" onclick={() => done?.url && openLink(done.url)}>{t('report.openAgain')}</button>
             {#if done.saved}<button type="button" class="btn ghost" onclick={showFiles}>{t('report.showFiles')}</button>{/if}
@@ -876,7 +883,7 @@
   .muted { color: var(--muted); }
   .steps { margin: 0; padding-left: var(--s4); display: flex; flex-direction: column; gap: var(--s2); }
   .paths { margin: 0; font-family: var(--font-mono); font-size: var(--text-caption); overflow-wrap: anywhere; }
-  .waiting:empty { display: none; }
+  .waiting:empty { position: absolute; }
   .code { font: 600 var(--text-section)/var(--leading-body) var(--font-mono); user-select: all; }
   .status { margin: 0; min-height: 1.4em; }
   .body p { margin: 0; }

@@ -9,7 +9,9 @@ interface PushOptions {
   fade?: boolean;
 }
 
-export function createToastQueue(duration: number) {
+/** `lasting`: nothing but a success fades and no message replaces another, for
+ *  results the player was not there to see. */
+export function createToastQueue(duration: number, { lasting = false } = {}) {
   let toasts = $state<ToastMessage[]>([]);
   let sequence = 0;
   let disposed = false;
@@ -43,7 +45,7 @@ export function createToastQueue(duration: number) {
   // time: a stack of them would cover the table it is about.
   function push(text: string, kind: ToastMessage['kind'] = 'success', options: PushOptions = {}): void {
     if (disposed) return;
-    if (kind === 'error') {
+    if (kind === 'error' && !lasting) {
       for (const toast of toasts) {
         if (toast.kind !== 'error') continue;
         if (options.fade && !timers.has(toast.id)) held = toast;
@@ -55,7 +57,7 @@ export function createToastQueue(duration: number) {
     }
     const id = ++sequence;
     toasts = [...toasts, { id, kind, text, about: options.about }];
-    if (kind !== 'error' || options.fade) timers.set(id, window.setTimeout(() => dismiss(id), duration));
+    if (kind === 'success' || (!lasting && kind !== 'error') || options.fade) timers.set(id, window.setTimeout(() => dismiss(id), duration));
   }
 
   /** The action an error was about has since worked: its error no longer
