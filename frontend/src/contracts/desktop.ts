@@ -1,3 +1,4 @@
+import type { SharingCapability } from './sharing';
 import type { PingResponse, PlanItemInput, OrderPatch, PendingPlan, PlanResponse, ItemResult, Market, OverlaySettings, OverlayStatus } from './data';
 import type { History } from '../domain/history';
 import type { TradeReading } from './generated/web';
@@ -158,21 +159,7 @@ export interface AppIconCapability {
   setAppIcon(colour: AppIconColour): Promise<AppIconOutcome>;
 }
 
-interface UsageCapability {
-  getUsagePreferences(): Promise<import('./usage').UsagePreferences>;
-  setUsagePreferences(enabled: boolean): Promise<import('./usage').UsagePreferences>;
-}
-
-interface PriceReportCapability {
-  getPriceReportPreferences(): Promise<import('./price-reports').PriceReportPreferences>;
-  setPriceReportPreferences(enabled: boolean): Promise<import('./price-reports').PriceReportPreferences>;
-  /** Deletes this install's reports from the weeks the service still holds raw. */
-  erasePriceReports(): Promise<void>;
-  /** Extends an existing consent to riven sales from now on. */
-  includeRivenSales(): Promise<import('./price-reports').PriceReportPreferences>;
-}
-
-export interface DesktopCapabilities extends DiagnosticsCapability, UsageCapability, PriceReportCapability, MarketCapability, InventoryCapability, OrderCapability, OverlayCapability, AutoScanCapability, PresenceCapability, AppIconCapability, ItemTextCapability, ClipboardCapability, ReportCapability { }
+export interface DesktopCapabilities extends DiagnosticsCapability, SharingCapability, MarketCapability, InventoryCapability, OrderCapability, OverlayCapability, AutoScanCapability, PresenceCapability, AppIconCapability, ItemTextCapability, ClipboardCapability, ReportCapability { }
 
 // `withGlobalTauri: true` injects `window.__TAURI__` (the public API surface,
 // with `.core.invoke`); `__TAURI_INTERNALS__` is the lower-level object the

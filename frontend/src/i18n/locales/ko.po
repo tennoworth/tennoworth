@@ -10078,23 +10078,295 @@ msgctxt "privacy.whatIsSent"
 msgid "What is sent and what is not"
 msgstr "보내는 것과 보내지 않는 것"
 
+#. Group heading.
+#, fuzzy
+msgctxt "sharing.title"
+msgid "Sharing"
+msgstr "공유"
+
+#. Accessible name of the four levels.
+#, fuzzy
+msgctxt "sharing.scale"
+msgid "Sharing level"
+msgstr "공유 단계"
+
+#. Under the heading, above the four levels.
+#, fuzzy
+msgctxt "sharing.lead"
+msgid "Nothing is shared until you choose. Each level includes the ones before it."
+msgstr "선택하기 전에는 아무것도 공유되지 않습니다. 각 단계는 이전 단계를 포함합니다."
+
+#. Sharing level.
+#, fuzzy
+msgctxt "sharing.nothing"
+msgid "Nothing"
+msgstr "없음"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.nothing.hint"
+msgid "The default. Nothing is shared."
+msgstr "기본값입니다. 아무것도 공유되지 않습니다."
+
+#. Sharing level.
+#, fuzzy
+msgctxt "sharing.count"
+msgid "Daily count"
+msgstr "일일 집계"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.count.hint"
+msgid "That the app ran today."
+msgstr "오늘 앱이 실행되었다는 사실."
+
+#. Bold start of a paragraph.
+#, fuzzy
+msgctxt "sharing.count.kind"
+msgid "Daily count."
+msgstr "일일 집계."
+
+#. What the level sends.
+#, fuzzy
+msgctxt "sharing.count.what"
+msgid "One check-in a day that this install ran."
+msgstr "이 설치본이 실행되었음을 하루에 한 번 알립니다."
+
+#. What the level sends, continued.
+#, fuzzy
+msgctxt "sharing.count.more"
+msgid "It carries a random token that changes daily."
+msgstr "매일 바뀌는 무작위 토큰이 담깁니다."
+
+#. Sharing level: the previous one, and prices.
+#, fuzzy
+msgctxt "sharing.prices"
+msgid "+ Prices"
+msgstr "+ 가격"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.prices.hint"
+msgid "And what your trades sold for."
+msgstr "그리고 거래가 팔린 가격."
+
+#. Bold start of a paragraph.
+#, fuzzy
+msgctxt "sharing.prices.kind"
+msgid "Sale prices."
+msgstr "판매 가격."
+
+#. What the level sends.
+#, fuzzy
+msgctxt "sharing.prices.what"
+msgid "For completed platinum trades: the item, quantity, price, sale or purchase, and day."
+msgstr "완료된 플래티넘 거래의 아이템, 수량, 가격, 판매 또는 구매 여부, 날짜."
+
+#. What the level sends, continued.
+#, fuzzy
+msgctxt "sharing.prices.more"
+msgid "For a riven you sell, the weapon and roll verdict stand in for the item. Rating a verdict sends your answer. An item’s price is published only once five installs report it in a week."
+msgstr "리벤을 판매하면 아이템 대신 무기와 옵션 판정을 보냅니다. 판정을 평가하면 답변이 전송됩니다. 아이템 가격은 한 주에 설치본 다섯 곳이 보고해야만 공개됩니다."
+
+#. Sharing level: the previous one, and diagnostics.
+#, fuzzy
+msgctxt "sharing.diagnostics"
+msgid "+ Diagnostics"
+msgstr "+ 진단"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.diagnostics.hint"
+msgid "And codes for what broke."
+msgstr "그리고 문제가 생긴 부분의 코드."
+
+#. Bold start of a paragraph.
+#, fuzzy
+msgctxt "sharing.diagnostics.kind"
+msgid "Diagnostics."
+msgstr "진단."
+
+#. What the level sends.
+#, fuzzy
+msgctxt "sharing.diagnostics.what"
+msgid "A short code for each problem in the app, with roughly how often it happened, the app version, and Windows or Linux."
+msgstr "앱에서 생긴 문제마다 짧은 코드와 대략적인 발생 횟수, 앱 버전, Windows 또는 Linux 여부."
+
+#. What the level sends, continued. Keep permission_denied as it is.
+#, fuzzy
+msgctxt "sharing.diagnostics.more"
+msgid "For example permission_denied, when a scan could not read the game. Never the error text."
+msgstr "예: 스캔이 게임을 읽지 못했을 때 permission_denied. 오류 문구는 보내지 않습니다."
+
+#. Terms, after the bold word “Diagnostics.”
+#, fuzzy
+msgctxt "sharing.diagnostics.terms"
+msgid "At most one report a day for each app version, and none when nothing broke. It holds the codes from the problem history below, each with “once”, “2 to 9 times” or “10 or more”, and a random token used for that report only. It never holds the time, the place in the code or anything from before you chose this level. TennoWorth adds it to daily totals and keeps only the token, for 14 days, so a repeat is not counted twice. It cannot be deleted later."
+msgstr "앱 버전마다 하루에 최대 한 번 보고하며, 문제가 없으면 보내지 않습니다. 아래 문제 기록의 코드에 각각 “한 번”, “2~9번”, “10번 이상”을 붙이고, 그 보고에만 쓰는 무작위 토큰을 담습니다. 시각, 코드 내 위치, 이 단계를 선택하기 전의 내용은 담지 않습니다. TennoWorth는 이를 일일 합계에 더하고, 재전송이 두 번 집계되지 않도록 토큰만 14일간 보관합니다. 나중에 삭제할 수 없습니다."
+
+#. Beside a kind of data that is shared.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sharing.sent"
+msgid "Sent"
+msgstr "전송함"
+
+#. Beside a kind of data that is not shared.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sharing.notSent"
+msgid "Not sent"
+msgstr "전송 안 함"
+
+#. Accessible name of a list.
+#, fuzzy
+msgctxt "sharing.kinds"
+msgid "What is sent now"
+msgstr "현재 전송되는 항목"
+
+#. Disclosure, and the accessible name of the list in it.
+#, fuzzy
+msgctxt "sharing.eachLevel"
+msgid "What each level sends"
+msgstr "단계별 전송 항목"
+
+#. Note beside Diagnostics.
+#, fuzzy
+msgctxt "sharing.historyOff"
+msgid "The problem history is off, so there are no codes to send."
+msgstr "문제 기록이 꺼져 있어 보낼 코드가 없습니다."
+
+#. Note to someone who chose this before the levels existed.
+#, fuzzy
+msgctxt "sharing.pricesOnly"
+msgid "You share sale prices without the daily count. That stays exactly as it is until you pick a level here."
+msgstr "일일 집계 없이 판매 가격을 공유하고 있습니다. 여기서 단계를 선택할 때까지 그대로 유지됩니다."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.nothing"
+msgid "Nothing is shared."
+msgstr "아무것도 공유하지 않습니다."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.count"
+msgid "Sharing the daily count."
+msgstr "일일 집계를 공유합니다."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.prices"
+msgid "Sharing the daily count and sale prices from now on."
+msgstr "이제부터 일일 집계와 판매 가격을 공유합니다."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.diagnostics"
+msgid "Sharing the daily count, sale prices and diagnostics from now on."
+msgstr "이제부터 일일 집계, 판매 가격, 진단을 공유합니다."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.pricesOnly"
+msgid "Sharing sale prices."
+msgstr "판매 가격을 공유합니다."
+
+#. Terms. Keep <b> around the opening words.
+#, fuzzy
+msgctxt "sharing.never"
+msgid "<b>Never sent, at any level:</b> who you traded with, your inventory, a riven’s stats or name, your game or warframe.market account, screenshots, file paths or error text."
+msgstr "<b>어떤 단계에서도 보내지 않는 것:</b> 거래 상대, 소지품, 리벤의 능력치나 이름, 게임 또는 warframe.market 계정, 스크린샷, 파일 경로, 오류 문구."
+
+#. Terms.
+#, fuzzy
+msgctxt "sharing.newKinds"
+msgid "If a level ever covers something new, it is not sent until you agree to it."
+msgstr "단계에 새로운 내용이 추가되면 동의하기 전에는 보내지 않습니다."
+
+#. Terms, before a link. Keep the trailing space.
+#, fuzzy
+msgctxt "sharing.delivery"
+msgid "Sending anything shows your IP address to the hosting infrastructure. The connection is encrypted up to Cloudflare, which passes it on to TennoWorth and could technically read it. See the "
+msgstr "전송 과정에서 호스팅 인프라에 IP 주소가 노출됩니다. 연결은 Cloudflare까지 암호화되며, Cloudflare는 이를 TennoWorth로 전달하고 기술적으로 읽을 수 있습니다. 보관 기간은 "
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "sharing.loadFailed"
+msgid "Could not read what is shared. No change has been made."
+msgstr "공유 중인 내용을 읽지 못했습니다. 변경된 것은 없습니다."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "sharing.raiseFailed"
+msgid "Couldn’t save this level. Nothing new is shared."
+msgstr "이 단계를 저장하지 못했습니다. 새로 공유되는 것은 없습니다."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "sharing.lowerFailed"
+msgid "Couldn’t save this level. What it leaves out has stopped for now, but would start again with TennoWorth. Try again before closing it."
+msgstr "이 단계를 저장하지 못했습니다. 제외된 항목은 지금 멈췄지만 TennoWorth를 다시 실행하면 재개됩니다. 닫기 전에 다시 시도하세요."
+
+#. Setting help.
+#, fuzzy
+msgctxt "sharing.removeHelp"
+msgid "Deletes this install’s price reports from this week and last week. Older weeks are already merged into totals that no longer link to any install. The daily count and diagnostics are only added to totals, so they cannot be deleted."
+msgstr "이 설치본의 이번 주와 지난주 보고를 삭제합니다. 그 이전 주는 이미 어떤 설치본과도 연결되지 않는 합계로 합쳐졌습니다. 일일 집계와 진단은 합계에 더해지기만 하므로 삭제할 수 없습니다."
+
+#. Group heading.
+#, fuzzy
+msgctxt "sharing.yourCall"
+msgid "Always your call"
+msgstr "항상 직접 결정"
+
+#. Setting.
+#, fuzzy
+msgctxt "sharing.feedback"
+msgid "Feedback you write"
+msgstr "직접 쓰는 피드백"
+
+#. Setting help.
+#, fuzzy
+msgctxt "sharing.feedbackHelp"
+msgid "Leaves this computer only when you send or post a report you have reviewed. No level changes that."
+msgstr "검토한 보고를 보내거나 게시할 때만 이 컴퓨터를 벗어납니다. 어떤 단계도 이를 바꾸지 않습니다."
+
+#. Button.
+#, fuzzy
+msgctxt "sharing.sendFeedback"
+msgid "Send feedback"
+msgstr "의견 보내기"
+
+#. Title of a question asked once.
+#, fuzzy
+msgctxt "sharing.ask"
+msgid "Choose what you share"
+msgstr "공유할 내용 선택"
+
+#. Under that title.
+#, fuzzy
+msgctxt "sharing.askBody"
+msgid "Nothing is shared now. Pick a level once and TennoWorth won’t ask again. Each level includes the ones before it, and you can change it in Settings."
+msgstr "지금은 아무것도 공유하지 않습니다. 단계를 한 번 선택하면 TennoWorth가 다시 묻지 않습니다. 각 단계는 이전 단계를 포함하며 설정에서 바꿀 수 있습니다."
+
 #. Error.
 #, fuzzy
-msgctxt "prices.loadFailed"
-msgid "Could not load the price sharing preference. No change has been made."
-msgstr "가격 공유 설정을 불러오지 못했습니다. 바뀐 것은 없습니다."
+msgctxt "sharing.askFailed"
+msgid "Couldn’t save your choice. Nothing is shared; try again or use Settings."
+msgstr "선택을 저장하지 못했습니다. 아무것도 공유되지 않습니다. 다시 시도하거나 설정을 이용하세요."
 
-#. Error before a Try again button.
+#. Title once a level was picked.
 #, fuzzy
-msgctxt "prices.onFailed"
-msgid "Couldn’t turn price sharing on."
-msgstr "가격 공유를 켜지 못했습니다."
+msgctxt "sharing.saved"
+msgid "Your choice is saved"
+msgstr "선택이 저장되었습니다"
 
-#. Error before a Try again button.
+#. Follows the status.
 #, fuzzy
-msgctxt "prices.offFailed"
-msgid "Couldn’t turn price sharing off."
-msgstr "가격 공유를 끄지 못했습니다."
+msgctxt "sharing.changeLater"
+msgid "You can change this in Settings at any time."
+msgstr "설정에서 언제든 바꿀 수 있습니다."
 
 #. Error before a Try again button.
 #, fuzzy
@@ -10108,25 +10380,6 @@ msgctxt "prices.eraseFailed"
 msgid "Could not delete this week’s reports. Nothing was removed; try again later."
 msgstr "이번 주 보고를 삭제하지 못했습니다. 삭제된 것은 없으니 나중에 다시 시도하세요."
 
-#. Group heading.
-#, fuzzy
-msgctxt "prices.title"
-msgid "Price sharing"
-msgstr "가격 공유"
-
-#. Setting and button.
-#, fuzzy
-msgctxt "prices.share"
-msgid "Share sale prices"
-msgstr "판매 가격 공유"
-
-#. Setting help.
-#, fuzzy
-#| msgid "Off unless you choose to enable it. When a trade for platinum completes from now on, the item and the price are sent so TennoWorth can publish what items really sell for. An item’s price is published only once five installs report it in the same week."
-msgctxt "prices.shareHelp"
-msgid "Off unless you choose to enable it. When a trade for platinum completes from now on, the item and the price are sent so TennoWorth can publish what items really sell for; for a riven, its weapon and roll verdict stand in for the item. A price is published only once five installs report it in the same week."
-msgstr "직접 켜지 않으면 꺼져 있습니다. 켜면 앞으로 플래티넘 거래가 완료될 때 아이템과 가격을 보내, TennoWorth가 아이템의 실제 판매 가격을 공개할 수 있게 합니다. 같은 주에 5개 설치본이 보고한 아이템의 가격만 공개됩니다."
-
 #. Status. Keep <b> around the number.
 #, fuzzy
 msgctxt "prices.sharedThisWeek"
@@ -10138,12 +10391,6 @@ msgstr "{count, plural, one {이번 주 판매 <b>#</b>건 공유함.} other {�
 msgctxt "prices.remove"
 msgid "Remove what you shared"
 msgstr "공유한 내용 삭제"
-
-#. Setting help.
-#, fuzzy
-msgctxt "prices.removeHelp"
-msgid "Deletes this install’s reports from this week and last week. Older weeks are already merged into totals that no longer link to any install."
-msgstr "이 설치본의 이번 주와 지난주 보고를 삭제합니다. 그 이전 주는 이미 어떤 설치본과도 연결되지 않는 합계로 합쳐졌습니다."
 
 #. Button while busy.
 #, fuzzy
@@ -10183,10 +10430,9 @@ msgstr "플래티넘과 한 종류의 아이템을 교환한 거래만 해당합
 
 #. Terms.
 #, fuzzy
-#| msgid "Never sent: who you traded with, the time of day, your inventory, riven trades, your game or warframe.market account, the app version or your platform. Reports carry an id that changes every week, so weeks cannot be linked to each other or to you."
 msgctxt "prices.terms2"
-msgid "Never sent: who you traded with, the time of day, your inventory, a riven’s stats or name, your game or warframe.market account, the app version or your platform. Reports carry an id that changes every week, so weeks cannot be linked to each other or to you."
-msgstr "보내지 않는 것: 거래 상대, 거래 시각, 소지품, 리벤 거래, 게임 또는 warframe.market 계정, 앱 버전, 플랫폼. 보고에는 매주 바뀌는 ID가 붙으므로 주끼리 또는 사용자와 연결할 수 없습니다."
+msgid "A price report never carries who you traded with, the time of day, your inventory, a riven’s stats or name, your game or warframe.market account, the app version or your platform. Reports carry an id that changes every week, so weeks cannot be linked to each other or to you."
+msgstr "가격 보고에는 거래 상대, 시각, 소지품, 리벤의 능력치나 이름, 게임 또는 warframe.market 계정, 앱 버전, 플랫폼이 담기지 않습니다. 보고의 식별자는 매주 바뀌므로 주끼리 또는 사용자와 연결할 수 없습니다."
 
 #. Terms.
 msgctxt "prices.termsRivens"
@@ -10237,30 +10483,6 @@ msgctxt "prices.erased"
 msgid "Recent reports deleted from the service."
 msgstr "최근 보고를 서비스에서 삭제했습니다."
 
-#. Error.
-#, fuzzy
-msgctxt "prices.turnOnFailed"
-msgid "Price sharing could not be turned on. Nothing was changed."
-msgstr "가격 공유를 켜지 못했습니다. 바뀐 것은 없습니다."
-
-#. Error.
-#, fuzzy
-msgctxt "prices.turnOnFailedRetry"
-msgid "Price sharing could not be turned on. Nothing was changed; try again or use Settings."
-msgstr "가격 공유를 켜지 못했습니다. 바뀐 것은 없습니다. 다시 시도하거나 설정을 이용하세요."
-
-#. Prompt title.
-#, fuzzy
-msgctxt "prices.promptOn"
-msgid "Price sharing is on"
-msgstr "가격 공유가 켜졌습니다"
-
-#. Prompt title.
-#, fuzzy
-msgctxt "prices.promptAsk"
-msgid "Help show what items really sell for"
-msgstr "아이템의 실제 판매 가격을 알리는 데 도움을 주세요"
-
 #. Button.
 #, fuzzy
 msgctxt "prices.close"
@@ -10273,83 +10495,18 @@ msgctxt "prices.notNow"
 msgid "Not now"
 msgstr "나중에"
 
-#. Prompt.
-#, fuzzy
-msgctxt "prices.thanks"
-msgid "Thank you. Trades you complete from now on are shared. You can turn this off or delete recent reports in Settings at any time."
-msgstr "감사합니다. 앞으로 완료하는 거래가 공유됩니다. 언제든 설정에서 끄거나 최근 보고를 삭제할 수 있습니다."
-
-#. Prompt.
-#, fuzzy
-msgctxt "prices.pitch"
-msgid "Optional. When you trade for platinum, TennoWorth can share the item, quantity, price and day, and publishes an item’s price once five installs report it. It never sends who you traded with, your inventory or your accounts. Ignoring this changes nothing."
-msgstr "선택 사항입니다. 플래티넘으로 거래하면 TennoWorth가 아이템, 수량, 가격, 날짜를 공유하고, 5개 설치본이 보고한 아이템의 가격을 공개합니다. 거래 상대, 소지품, 계정 정보는 절대 보내지 않습니다. 무시해도 아무것도 바뀌지 않습니다."
-
-#. Button while busy.
-#, fuzzy
-msgctxt "prices.turningOn"
-msgid "Turning on…"
-msgstr "켜는 중…"
-
 #. Button.
 #, fuzzy
 msgctxt "prices.settings"
 msgid "Settings"
 msgstr "설정"
 
-#. Button.
+#. Terms, after the bold words “Daily count.”
 #, fuzzy
-msgctxt "prices.whatIsSent"
-msgid "What is sent"
-msgstr "보내는 내용"
-
-#. Error.
-#, fuzzy
-msgctxt "usage.loadFailed"
-msgid "Could not load usage preference. No change has been made."
-msgstr "사용 현황 설정을 불러오지 못했습니다. 바뀐 것은 없습니다."
-
-#. Error before a Try again button.
-#, fuzzy
-msgctxt "usage.onFailed"
-msgid "Couldn’t turn usage sharing on."
-msgstr "사용 현황 공유를 켜지 못했습니다."
-
-#. Error before a Try again button.
-#, fuzzy
-msgctxt "usage.offFailed"
-msgid "Couldn’t turn usage sharing off."
-msgstr "사용 현황 공유를 끄지 못했습니다."
-
-#. Group heading.
-#, fuzzy
-msgctxt "usage.title"
-msgid "Usage sharing"
-msgstr "사용 현황 공유"
-
-#. Setting.
-#, fuzzy
-msgctxt "usage.share"
-msgid "Share a daily usage count"
-msgstr "일일 사용 횟수 공유"
-
-#. Setting help.
-#, fuzzy
-msgctxt "usage.shareHelp"
-msgid "Off unless you choose to enable it. Contributes one installation per UTC day while the app is running, including in the tray, to our public community chart."
-msgstr "직접 켜지 않으면 꺼져 있습니다. 앱이 실행되는 동안(트레이 포함) UTC 기준 하루에 설치본 1개로 공개 커뮤니티 차트에 집계됩니다."
-
-#. Terms.
-#, fuzzy
+#| msgid "One check-in per UTC day, sent at startup or day rollover. If it does not get through, the same token is offered again once a minute, at most 10 times that day, and never for a past day. Only a token that changes daily is sent. No account details, inventory, screenshots, hardware identifiers, or activity events. Turning this off stops future check-ins; previous aggregate counts remain."
 msgctxt "usage.terms1"
-msgid "One check-in per UTC day, sent at startup or day rollover. If it does not get through, the same token is offered again once a minute, at most 10 times that day, and never for a past day. Only a token that changes daily is sent. No account details, inventory, screenshots, hardware identifiers, or activity events. Turning this off stops future check-ins; previous aggregate counts remain."
+msgid "One check-in per UTC day, sent at startup or day rollover. If it does not get through, the same token is offered again once a minute, at most 10 times that day, and never for a past day. Only a token that changes daily is sent. Choosing Nothing stops future check-ins; previous aggregate counts remain."
 msgstr "UTC 기준 하루에 한 번, 시작할 때나 날짜가 바뀔 때 보냅니다. 전달되지 않으면 같은 토큰을 1분마다 그날 최대 10회 다시 보내며, 지난 날짜로는 보내지 않습니다. 매일 바뀌는 토큰만 보냅니다. 계정 정보, 소지품, 스크린샷, 하드웨어 식별자, 활동 이벤트는 보내지 않습니다. 끄면 이후 전송이 멈추며, 이전 집계 수치는 남습니다."
-
-#. Terms, before a link. Keep the trailing space.
-#, fuzzy
-msgctxt "usage.terms2"
-msgid "Delivery exposes your IP address to the hosting infrastructure. See the "
-msgstr "전송 과정에서 호스팅 인프라에 IP 주소가 노출됩니다. 보관 기간은 "
 
 #. Link text.
 #, fuzzy
@@ -10373,10 +10530,22 @@ msgctxt "problems.keep"
 msgid "Keep a problem history"
 msgstr ""
 
-#. Setting help.
+#. Setting help. One of the next two sentences may follow.
 msgctxt "problems.keepHelp"
-msgid "On unless you turn it off. When part of TennoWorth fails, it notes a short code on this computer to help explain what went wrong. TennoWorth never sends this history on its own; a bug report includes it only if you choose to. Turning it off deletes it."
+msgid "On unless you turn it off. When part of TennoWorth fails, it notes a short code on this computer to help explain what went wrong. Turning it off deletes it."
 msgstr ""
+
+#. Follows the setting help.
+#, fuzzy
+msgctxt "problems.notShared"
+msgid "Your sharing level does not send it. A bug report includes it only if you choose to."
+msgstr "현재 공유 단계에서는 보내지 않습니다. 버그 보고에는 원할 때만 포함됩니다."
+
+#. Follows the setting help.
+#, fuzzy
+msgctxt "problems.shared"
+msgid "Your sharing level sends the codes once a day; turning this off stops that too. A bug report includes the history only if you choose to."
+msgstr "현재 공유 단계에서는 코드를 하루에 한 번 보냅니다. 이 설정을 끄면 전송도 멈춥니다. 버그 보고에는 원할 때만 기록이 포함됩니다."
 
 #. Setting.
 msgctxt "problems.recorded"
@@ -10470,7 +10639,7 @@ msgstr ""
 
 #. Notice text.
 msgctxt "crash.body"
-msgid "A short code for the crash was kept on this computer. You can review a report before deciding whether to send it. Nothing has been sent."
+msgid "A short code for the crash was kept on this computer. You can review a report before deciding whether to send it. This report has not been sent."
 msgstr ""
 
 #. Button. Opens Send feedback.
@@ -12020,10 +12189,11 @@ msgctxt "riven.rate.cancel"
 msgid "Cancel"
 msgstr ""
 
-#. Shown when a rating is tried with price sharing off.
+#. Shown when a rating is tried without sharing prices. {level} is the sharing level’s name.
+#, fuzzy
 msgctxt "riven.rate.needsSharing"
-msgid "Turn on price sharing in Settings to rate verdicts."
-msgstr ""
+msgid "Choose “{level}” or higher under Sharing in Settings to rate verdicts."
+msgstr "판정을 평가하려면 설정의 공유에서 “{level}” 이상을 선택하세요."
 
 #. After a rating is sent.
 msgctxt "riven.rate.thanks"
@@ -15991,8 +16161,8 @@ msgstr "우리가 관리하는 곳으로는 어디에도 가지 않습니다. �
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.data.a2"
-msgid "No TennoWorth accounts or website analytics. Desktop usage counting is optional and off by default. Only a daily token is sent after you enable it in Settings; inventory stays local."
-msgstr "TennoWorth 계정도, 웹사이트 분석 도구도 없습니다. 데스크톱 사용 현황 집계는 선택 사항이며 기본적으로 꺼져 있습니다. 설정에서 켠 뒤에도 일일 토큰만 보내며, 소지품은 로컬에 남습니다."
+msgid "No TennoWorth accounts or website analytics. Sharing from the desktop app is optional and off by default. You choose a level in Settings: a daily count that the app ran, then what your platinum trades sold for, then codes for what broke in the app. Inventory stays local."
+msgstr "TennoWorth 계정도, 웹사이트 분석 도구도 없습니다. 데스크톱 앱의 공유는 선택 사항이며 기본적으로 꺼져 있습니다. 설정에서 단계를 고릅니다. 앱이 실행되었다는 일일 집계, 그다음 플래티넘 거래가 팔린 가격, 그다음 앱에서 문제가 생긴 부분의 코드입니다. 소지품은 로컬에 남습니다."
 
 #. Column heading.
 #, fuzzy

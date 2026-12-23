@@ -436,7 +436,8 @@ async fn lowering_the_level_or_deleting_the_history_stops_a_request_at_once() {
 
         // Made before the change, so agreeing again does not let it out.
         problems.switch(true);
-        assert!(!deliver(&client, &service.url, &report, signal, &mut receiver).await);
-        assert!(service.requests.try_recv().is_err());
+        let mut answering = self::service(&[204]).await;
+        assert!(!deliver(&client, &answering.url, &report, signal, &mut receiver).await);
+        assert!(answering.requests.try_recv().is_err());
     }
 }

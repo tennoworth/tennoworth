@@ -6,6 +6,7 @@ import { loadDomainEvaluator } from './domain-wasm';
 import type { DomainRequest } from '../../contracts/generated/domain';
 import type { UpdateStatus } from '../../contracts/update';
 import type { ComponentStates, ProblemEntry, ProblemHistory } from '../../contracts/diagnostics';
+import { SHARING_LEVELS, type SharingLevel, type SharingStatus } from '../../contracts/sharing';
 import { previewProtection } from './protection-preview';
 import type { ProtectionInventory, ProtectionPlan } from '../../contracts/protection';
 import type { Market } from '../../contracts/data';
@@ -73,7 +74,6 @@ export async function installPreview() {
     order_verdicts: { evidence: { kind: 'none', gap: 'no_scan' }, orders: {} },
     get_notification_preferences: { popups: true, copy_whisper: false, categories: Object.fromEntries(NOTIFICATION_CATEGORIES.map(k => [k, { enabled: true, native: true, in_game: false }])) },
     latest_watch_offer: null, current_game_notice: null,
-    get_usage_preferences: { enabled: false, available: false },
     get_overlay_settings: { enabled: false, autoDetect: true, shortcut: 'Ctrl+Shift+O', scale: 1, livePrices: true, showOwned: true, diagnostics: false, ocrLanguage: 'auto' },
     overlay_status: { state: 'disabled', backend: 'x11-window', presentationBackend: 'tauri-window', placement: 'anchored', ocrReady: true, ocrLanguage: 'en' },
     setup_overlay_capture: { state: 'watching', backend: 'x11-window', presentationBackend: 'tauri-window', placement: 'anchored', ocrReady: true, ocrLanguage: 'en' },
@@ -86,8 +86,15 @@ export async function installPreview() {
   // via get_setting/set_setting; back those onto localStorage so a seeded
   // browser snapshot round-trips exactly like the real thing.
   let protectionPlan: ProtectionPlan = { reserves: {}, goal: null };
-  // `price-sharing` offers the opt-in prompt; `price-sharing-error` refuses the save.
-  let priceReports = { enabled: false, available: scenario?.startsWith('price-sharing') ?? false, sent_this_week: 0, rivens: false };
+  // `sharing` asks the one-time question; `sharing-error` refuses the save. `sharing-prices` is an
+  // install that shares prices alone, `sharing-rivens` one from before riven sales were covered.
+  const sharingOn = (level: SharingLevel): SharingStatus => {
+    const at = SHARING_LEVELS.indexOf(level);
+    return { level, available: true, chosen: true, count: at >= 1, prices: at >= 2, rivens: at >= 2, diagnostics: at >= 3, sent_this_week: 0 };
+  };
+  let sharing: SharingStatus = scenario === 'sharing-prices' ? { ...sharingOn('prices'), level: null, chosen: false, count: false, sent_this_week: 3 }
+    : scenario === 'sharing-rivens' ? { ...sharingOn('prices'), chosen: false, rivens: false, sent_this_week: 12 }
+    : { ...sharingOn('nothing'), chosen: false, available: scenario?.startsWith('sharing') ?? false };
   // `problem-history` has entries; `problem-history-error` also refuses to delete them.
   const problemSamples: ProblemEntry[] = [
     { hour: new Date(Math.floor(Date.now() / 3_600_000 - 26) * 3_600_000).toISOString(), version: '0.10.110', area: 'storage', code: 'diagnostics_reset', count: 1 },
@@ -214,14 +221,14 @@ export async function installPreview() {
         orders: protectionPlan.goal ? null : [], ordersError: 'Open the protected-plan sample to preview a pinned goal.',
       }, args?.inventory as ProtectionInventory, (args?.inventory as ProtectionInventory).rows));
     }
-    if (cmd === 'get_price_report_preferences') return Promise.resolve({ ...priceReports });
+    if (cmd === 'get_sharing') return Promise.resolve({ ...sharing });
     if (cmd === 'include_riven_sales') {
-      priceReports = { ...priceReports, rivens: priceReports.enabled };
-      return Promise.resolve({ ...priceReports });
+      sharing = { ...sharing, rivens: sharing.prices };
+      return Promise.resolve({ ...sharing });
     }
     if (cmd === 'get_roll_votes') return Promise.resolve([...rollVotes]);
     if (cmd === 'send_roll_vote') {
-      if (!priceReports.enabled) return Promise.reject(new Error('Turn on price sharing in Settings to rate verdicts.'));
+      if (!sharing.prices) return Promise.reject(new Error('Share sale prices in Settings to rate verdicts.'));
       const vote = args?.vote as RollVote;
       rollVotes = [...rollVotes.filter((v) => v.weapon !== vote.weapon), vote];
       return Promise.resolve([...rollVotes]);
@@ -239,10 +246,11 @@ export async function installPreview() {
       if (deletes) problems = { ...problems, entries: [] };
       return Promise.resolve(structuredClone(problems));
     }
-    if (cmd === 'set_price_report_preferences') {
-      if (scenario === 'price-sharing-error') return Promise.reject(new Error('Sample price sharing save failed.'));
-      priceReports = { ...priceReports, enabled: Boolean(args?.enabled), rivens: Boolean(args?.enabled) };
-      return Promise.resolve({ ...priceReports });
+    if (cmd === 'set_sharing_level') {
+      if (scenario === 'sharing-error') return Promise.reject(new Error('Sample sharing save failed.'));
+      const next = sharingOn(args?.level as SharingLevel);
+      sharing = { ...next, rivens: next.prices && (sharing.prices ? sharing.rivens : true), sent_this_week: sharing.sent_this_week };
+      return Promise.resolve({ ...sharing });
     }
     if (cmd === 'get_setting') return Promise.resolve(localStorage.getItem(String(args?.key)));
     if (cmd === 'set_setting') { localStorage.setItem(String(args?.key), String(args?.value)); return Promise.resolve(null); }

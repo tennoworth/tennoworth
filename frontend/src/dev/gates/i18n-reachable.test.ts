@@ -5,6 +5,7 @@ import { SECTIONS } from '../../desktop/gaming/sections';
 import { PRESENCE_CHOICES } from '../../desktop/presence/presence';
 import { OPTIONAL_TASKS, ROUTINE_TASKS } from '../../desktop/routines/controller.svelte';
 import { APP_ICON_CHOICES } from '../../desktop/settings/app-icon.svelte';
+import { SHARING_LEVELS } from '../../contracts/sharing';
 import { EN } from '../../i18n/en';
 
 // A message no code can ask for is dead weight in every catalog and every
@@ -18,7 +19,14 @@ import { EN } from '../../i18n/en';
 // of its own and may cover the family.
 const FAMILY = 'family';
 const TASKS: readonly string[] = [ROUTINE_TASKS, OPTIONAL_TASKS].flatMap((lists) => Object.values(lists).flat());
+const SHARED = SHARING_LEVELS.slice(1);
 const TEMPLATES: Record<string, typeof FAMILY | readonly string[]> = {
+  'sharing.${}': SHARING_LEVELS,
+  'sharing.${}.hint': SHARING_LEVELS,
+  'sharing.${}.kind': SHARED,
+  'sharing.${}.what': SHARED,
+  'sharing.${}.more': SHARED,
+  'sharing.now.${}': [...SHARING_LEVELS, 'pricesOnly'],
   'gaming.${}': SECTIONS,
   'presence.${}': PRESENCE_CHOICES,
   'icon.${}': APP_ICON_CHOICES,

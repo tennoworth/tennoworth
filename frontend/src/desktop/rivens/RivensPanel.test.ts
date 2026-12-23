@@ -314,7 +314,7 @@ describe('RivensPanel', () => {
 describe('RivensPanel ratings and player prices', () => {
   function sharingInvoke(enabled: boolean, available = true) {
     return vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
-      if (cmd === 'get_price_report_preferences') return { enabled, available, sent_this_week: 0 };
+      if (cmd === 'get_sharing') return { prices: enabled, available, sent_this_week: 0 };
       if (cmd === 'get_roll_votes') return [];
       if (cmd === 'send_roll_vote') return [args?.vote];
       if (cmd === 'community_riven_prices') return [
@@ -354,10 +354,10 @@ describe('RivensPanel ratings and player prices', () => {
     const off = sharingInvoke(false);
     installTauri(off, undefined);
     render(RivensPanel, { props: { market, rivens: resolveRivens(RAW_RIVENS, market) } });
-    await waitFor(() => expect(off).toHaveBeenCalledWith('get_price_report_preferences'));
+    await waitFor(() => expect(off).toHaveBeenCalledWith('get_sharing'));
     const [first] = await screen.findAllByTestId('roll-rating');
     await fireEvent.click(within(first!).getByRole('button', { name: 'Yes' }));
-    expect(within(first!).getByRole('status').textContent).toContain('Turn on price sharing in Settings');
+    expect(within(first!).getByRole('status').textContent).toContain('Choose “+ Prices” or higher under Sharing in Settings');
     expect(off).not.toHaveBeenCalledWith('send_roll_vote', expect.anything());
     cleanup();
 

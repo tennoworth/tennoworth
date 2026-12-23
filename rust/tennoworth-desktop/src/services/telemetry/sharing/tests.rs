@@ -169,6 +169,11 @@ fn an_old_price_consent_covers_riven_sales_only_once_the_player_agrees() {
     assert!(!install.status().rivens);
     let install = install.restart();
     assert!(!install.status().rivens, "a restart is not consent");
+    // Settings says they stay unsent until the player includes them.
+    install.choose(Diagnostics).unwrap();
+    assert!(!install.status().rivens, "nor is a higher level");
+    install.choose(Prices).unwrap();
+    assert!(!install.status().rivens);
     reports::include_rivens(&install.db, &install.prices).unwrap();
     assert!(install.status().rivens);
     assert_eq!(install.status().level, Some(Prices));

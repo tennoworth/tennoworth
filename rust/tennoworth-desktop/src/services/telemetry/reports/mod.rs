@@ -333,8 +333,9 @@ fn boundary_rows(db: &Db, now: i64) -> Result<Vec<super::Row>, ()> {
 
 /// What to store when this kind of sharing changes. Consent covers trades from
 /// now on, never the ledger already recorded nor a sale made before it and read
-/// from the log later. Sharing that is already on keeps its place in the ledger,
-/// so sales still waiting to be sent are not lost.
+/// from the log later. Consent already given stays as it is: sales waiting to be
+/// sent keep their place, and an install on the first terms still shares no
+/// riven sales until it includes them.
 pub(super) fn consent_rows(
     db: &Db,
     reports: &PriceReports,
@@ -348,15 +349,16 @@ pub(super) fn consent_rows(
             (CONSENT, "false".into()),
         ]);
     }
-    let mut rows = Vec::new();
-    if !(reports.is_on() && opted_in(db)) {
-        if load_key(db)?.is_none() {
-            let mut key = [0u8; 32];
-            SysRng.try_fill_bytes(&mut key).map_err(|_| ())?;
-            rows.push((KEY, hex(&key)));
-        }
-        rows.extend(boundary_rows(db, now.as_second())?);
+    if reports.is_on() && opted_in(db) {
+        return Ok(Vec::new());
     }
+    let mut rows = Vec::new();
+    if load_key(db)?.is_none() {
+        let mut key = [0u8; 32];
+        SysRng.try_fill_bytes(&mut key).map_err(|_| ())?;
+        rows.push((KEY, hex(&key)));
+    }
+    rows.extend(boundary_rows(db, now.as_second())?);
     rows.push((RIVEN_CONSENT, "true".into()));
     rows.push((CONSENT, "true".into()));
     Ok(rows)
@@ -394,7 +396,7 @@ pub(super) fn sent_now(db: &Db) -> u32 {
 
 pub(super) fn include_rivens(db: &Db, reports: &PriceReports) -> Result<(), String> {
     if !reports.available || !reports.is_on() || !opted_in(db) {
-        return Err("Turn on price sharing first.".into());
+        return Err("Share sale prices first.".into());
     }
     db.set_setting(RIVEN_CONSENT, "true")
         .map_err(|_| "Could not save this preference. Nothing has been shared.".to_string())
@@ -678,10 +680,10 @@ async fn rate(
     vote: RollVote,
 ) -> Result<Vec<RollVote>, String> {
     if !reports.available || !*reports.consent.borrow() || !opted_in(db) {
-        return Err("Turn on price sharing in Settings to rate verdicts.".into());
+        return Err("Share sale prices in Settings to rate verdicts.".into());
     }
     let Ok(Some(key)) = load_key(db) else {
-        return Err("Turn on price sharing in Settings to rate verdicts.".into());
+        return Err("Share sale prices in Settings to rate verdicts.".into());
     };
     let week = iso_week(utc_date(Timestamp::now()));
     let ids = week_ids(&key, &week);

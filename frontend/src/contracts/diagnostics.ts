@@ -2,7 +2,8 @@ import type { ComponentStates, ProblemEntry, ProblemHistory } from './generated/
 
 export type { ComponentStates, ProblemEntry, ProblemHistory } from './generated/desktop';
 
-/** The local problem history. The app sends none of it: a bug report holds it only if the user keeps it in. */
+/** The local problem history. A bug report holds it only if the user keeps it in;
+ *  the Diagnostics sharing level sends its codes (contracts/sharing.ts). */
 export interface DiagnosticsCapability {
   getDiagnostics(): Promise<ProblemHistory>;
   /** Turning it off also deletes the history. May be partly done when it rejects, so read it again. */

@@ -10078,23 +10078,295 @@ msgctxt "privacy.whatIsSent"
 msgid "What is sent and what is not"
 msgstr "Что отправляется, а что нет"
 
+#. Group heading.
+#, fuzzy
+msgctxt "sharing.title"
+msgid "Sharing"
+msgstr "Отправка данных"
+
+#. Accessible name of the four levels.
+#, fuzzy
+msgctxt "sharing.scale"
+msgid "Sharing level"
+msgstr "Уровень отправки данных"
+
+#. Under the heading, above the four levels.
+#, fuzzy
+msgctxt "sharing.lead"
+msgid "Nothing is shared until you choose. Each level includes the ones before it."
+msgstr "Ничего не отправляется, пока вы не выберете. Каждый уровень включает предыдущие."
+
+#. Sharing level.
+#, fuzzy
+msgctxt "sharing.nothing"
+msgid "Nothing"
+msgstr "Ничего"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.nothing.hint"
+msgid "The default. Nothing is shared."
+msgstr "По умолчанию. Ничем не делиться."
+
+#. Sharing level.
+#, fuzzy
+msgctxt "sharing.count"
+msgid "Daily count"
+msgstr "Ежедневный учёт"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.count.hint"
+msgid "That the app ran today."
+msgstr "Что приложение сегодня работало."
+
+#. Bold start of a paragraph.
+#, fuzzy
+msgctxt "sharing.count.kind"
+msgid "Daily count."
+msgstr "Ежедневный учёт."
+
+#. What the level sends.
+#, fuzzy
+msgctxt "sharing.count.what"
+msgid "One check-in a day that this install ran."
+msgstr "Одна отметка в день о том, что эта установка работала."
+
+#. What the level sends, continued.
+#, fuzzy
+msgctxt "sharing.count.more"
+msgid "It carries a random token that changes daily."
+msgstr "В ней случайный токен, который меняется каждый день."
+
+#. Sharing level: the previous one, and prices.
+#, fuzzy
+msgctxt "sharing.prices"
+msgid "+ Prices"
+msgstr "+ Цены"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.prices.hint"
+msgid "And what your trades sold for."
+msgstr "И за сколько вы продали в обменах."
+
+#. Bold start of a paragraph.
+#, fuzzy
+msgctxt "sharing.prices.kind"
+msgid "Sale prices."
+msgstr "Цены продаж."
+
+#. What the level sends.
+#, fuzzy
+msgctxt "sharing.prices.what"
+msgid "For completed platinum trades: the item, quantity, price, sale or purchase, and day."
+msgstr "Для завершённых обменов за платину: предмет, количество, цена, продажа или покупка и день."
+
+#. What the level sends, continued.
+#, fuzzy
+msgctxt "sharing.prices.more"
+msgid "For a riven you sell, the weapon and roll verdict stand in for the item. Rating a verdict sends your answer. An item’s price is published only once five installs report it in a week."
+msgstr "Для проданного мода Разлома вместо предмета отправляются оружие и вердикт. При оценке вердикта отправляется ваш ответ. Цена предмета публикуется, только если за неделю о ней сообщили пять установок."
+
+#. Sharing level: the previous one, and diagnostics.
+#, fuzzy
+msgctxt "sharing.diagnostics"
+msgid "+ Diagnostics"
+msgstr "+ Диагностика"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.diagnostics.hint"
+msgid "And codes for what broke."
+msgstr "И коды того, что сломалось."
+
+#. Bold start of a paragraph.
+#, fuzzy
+msgctxt "sharing.diagnostics.kind"
+msgid "Diagnostics."
+msgstr "Диагностика."
+
+#. What the level sends.
+#, fuzzy
+msgctxt "sharing.diagnostics.what"
+msgid "A short code for each problem in the app, with roughly how often it happened, the app version, and Windows or Linux."
+msgstr "Короткий код для каждой проблемы в приложении, примерно сколько раз она случилась, версия приложения и Windows или Linux."
+
+#. What the level sends, continued. Keep permission_denied as it is.
+#, fuzzy
+msgctxt "sharing.diagnostics.more"
+msgid "For example permission_denied, when a scan could not read the game. Never the error text."
+msgstr "Например, permission_denied, если сканирование не смогло прочитать игру. Никогда не текст ошибки."
+
+#. Terms, after the bold word “Diagnostics.”
+#, fuzzy
+msgctxt "sharing.diagnostics.terms"
+msgid "At most one report a day for each app version, and none when nothing broke. It holds the codes from the problem history below, each with “once”, “2 to 9 times” or “10 or more”, and a random token used for that report only. It never holds the time, the place in the code or anything from before you chose this level. TennoWorth adds it to daily totals and keeps only the token, for 14 days, so a repeat is not counted twice. It cannot be deleted later."
+msgstr "Не больше одного отчёта в день для каждой версии приложения и ни одного, если ничего не сломалось. В нём коды из истории проблем ниже, каждый с пометкой «один раз», «от 2 до 9 раз» или «10 и более», и случайный токен только для этого отчёта. В нём никогда нет времени, места в коде и того, что было до выбора этого уровня. TennoWorth добавляет его к дневным итогам и хранит только токен, 14 дней, чтобы повтор не засчитался дважды. Удалить его потом нельзя."
+
+#. Beside a kind of data that is shared.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sharing.sent"
+msgid "Sent"
+msgstr "Отправляется"
+
+#. Beside a kind of data that is not shared.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sharing.notSent"
+msgid "Not sent"
+msgstr "Нет"
+
+#. Accessible name of a list.
+#, fuzzy
+msgctxt "sharing.kinds"
+msgid "What is sent now"
+msgstr "Что отправляется сейчас"
+
+#. Disclosure, and the accessible name of the list in it.
+#, fuzzy
+msgctxt "sharing.eachLevel"
+msgid "What each level sends"
+msgstr "Что отправляет каждый уровень"
+
+#. Note beside Diagnostics.
+#, fuzzy
+msgctxt "sharing.historyOff"
+msgid "The problem history is off, so there are no codes to send."
+msgstr "История проблем выключена, поэтому отправлять нечего."
+
+#. Note to someone who chose this before the levels existed.
+#, fuzzy
+msgctxt "sharing.pricesOnly"
+msgid "You share sale prices without the daily count. That stays exactly as it is until you pick a level here."
+msgstr "Вы делитесь ценами продаж без ежедневного учёта. Всё останется именно так, пока вы не выберете уровень здесь."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.nothing"
+msgid "Nothing is shared."
+msgstr "Ничего не отправляется."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.count"
+msgid "Sharing the daily count."
+msgstr "Отправляется ежедневный учёт."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.prices"
+msgid "Sharing the daily count and sale prices from now on."
+msgstr "С этого момента отправляются ежедневный учёт и цены продаж."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.diagnostics"
+msgid "Sharing the daily count, sale prices and diagnostics from now on."
+msgstr "С этого момента отправляются ежедневный учёт, цены продаж и диагностика."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.pricesOnly"
+msgid "Sharing sale prices."
+msgstr "Отправляются цены продаж."
+
+#. Terms. Keep <b> around the opening words.
+#, fuzzy
+msgctxt "sharing.never"
+msgid "<b>Never sent, at any level:</b> who you traded with, your inventory, a riven’s stats or name, your game or warframe.market account, screenshots, file paths or error text."
+msgstr "<b>Не отправляется ни на одном уровне:</b> с кем вы обменивались, ваш инвентарь, характеристики или имя мода Разлома, ваш игровой аккаунт или аккаунт warframe.market, снимки экрана, пути к файлам и тексты ошибок."
+
+#. Terms.
+#, fuzzy
+msgctxt "sharing.newKinds"
+msgid "If a level ever covers something new, it is not sent until you agree to it."
+msgstr "Если уровень когда-нибудь охватит что-то новое, это не будет отправляться без вашего согласия."
+
+#. Terms, before a link. Keep the trailing space.
+#, fuzzy
+msgctxt "sharing.delivery"
+msgid "Sending anything shows your IP address to the hosting infrastructure. The connection is encrypted up to Cloudflare, which passes it on to TennoWorth and could technically read it. See the "
+msgstr "При отправке ваш IP-адрес виден хостинговой инфраструктуре. Соединение зашифровано до Cloudflare, которая передаёт его в TennoWorth и технически могла бы его прочитать. См. "
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "sharing.loadFailed"
+msgid "Could not read what is shared. No change has been made."
+msgstr "Не удалось узнать, что отправляется. Ничего не изменено."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "sharing.raiseFailed"
+msgid "Couldn’t save this level. Nothing new is shared."
+msgstr "Не удалось сохранить этот уровень. Ничего нового не отправляется."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "sharing.lowerFailed"
+msgid "Couldn’t save this level. What it leaves out has stopped for now, but would start again with TennoWorth. Try again before closing it."
+msgstr "Не удалось сохранить этот уровень. То, что в него не входит, пока остановлено, но возобновится вместе с TennoWorth. Повторите попытку перед закрытием."
+
+#. Setting help.
+#, fuzzy
+msgctxt "sharing.removeHelp"
+msgid "Deletes this install’s price reports from this week and last week. Older weeks are already merged into totals that no longer link to any install. The daily count and diagnostics are only added to totals, so they cannot be deleted."
+msgstr "Удаляет отчёты этой установки за эту и прошлую неделю. Более старые недели уже объединены в итоги, не связанные ни с одной установкой. Ежедневный учёт и диагностика только добавляются к итогам, поэтому удалить их нельзя."
+
+#. Group heading.
+#, fuzzy
+msgctxt "sharing.yourCall"
+msgid "Always your call"
+msgstr "Решаете всегда вы"
+
+#. Setting.
+#, fuzzy
+msgctxt "sharing.feedback"
+msgid "Feedback you write"
+msgstr "Отзывы, которые вы пишете"
+
+#. Setting help.
+#, fuzzy
+msgctxt "sharing.feedbackHelp"
+msgid "Leaves this computer only when you send or post a report you have reviewed. No level changes that."
+msgstr "Покидают этот компьютер, только когда вы отправляете или публикуете проверенный вами отчёт. Уровень на это не влияет."
+
+#. Button.
+#, fuzzy
+msgctxt "sharing.sendFeedback"
+msgid "Send feedback"
+msgstr "Отправить отзыв"
+
+#. Title of a question asked once.
+#, fuzzy
+msgctxt "sharing.ask"
+msgid "Choose what you share"
+msgstr "Выберите, чем делиться"
+
+#. Under that title.
+#, fuzzy
+msgctxt "sharing.askBody"
+msgid "Nothing is shared now. Pick a level once and TennoWorth won’t ask again. Each level includes the ones before it, and you can change it in Settings."
+msgstr "Сейчас ничего не отправляется. Выберите уровень один раз, и TennoWorth больше не спросит. Каждый уровень включает предыдущие, изменить его можно в настройках."
+
 #. Error.
 #, fuzzy
-msgctxt "prices.loadFailed"
-msgid "Could not load the price sharing preference. No change has been made."
-msgstr "Не удалось загрузить настройку отправки цен. Ничего не изменено."
+msgctxt "sharing.askFailed"
+msgid "Couldn’t save your choice. Nothing is shared; try again or use Settings."
+msgstr "Не удалось сохранить выбор. Ничего не отправляется; попробуйте ещё раз или откройте настройки."
 
-#. Error before a Try again button.
+#. Title once a level was picked.
 #, fuzzy
-msgctxt "prices.onFailed"
-msgid "Couldn’t turn price sharing on."
-msgstr "Не удалось включить отправку цен."
+msgctxt "sharing.saved"
+msgid "Your choice is saved"
+msgstr "Ваш выбор сохранён"
 
-#. Error before a Try again button.
+#. Follows the status.
 #, fuzzy
-msgctxt "prices.offFailed"
-msgid "Couldn’t turn price sharing off."
-msgstr "Не удалось выключить отправку цен."
+msgctxt "sharing.changeLater"
+msgid "You can change this in Settings at any time."
+msgstr "Это можно изменить в настройках в любой момент."
 
 #. Error before a Try again button.
 #, fuzzy
@@ -10108,25 +10380,6 @@ msgctxt "prices.eraseFailed"
 msgid "Could not delete this week’s reports. Nothing was removed; try again later."
 msgstr "Не удалось удалить отчёты этой недели. Ничего не удалено; попробуйте позже."
 
-#. Group heading.
-#, fuzzy
-msgctxt "prices.title"
-msgid "Price sharing"
-msgstr "Отправка цен"
-
-#. Setting and button.
-#, fuzzy
-msgctxt "prices.share"
-msgid "Share sale prices"
-msgstr "Отправлять цены продаж"
-
-#. Setting help.
-#, fuzzy
-#| msgid "Off unless you choose to enable it. When a trade for platinum completes from now on, the item and the price are sent so TennoWorth can publish what items really sell for. An item’s price is published only once five installs report it in the same week."
-msgctxt "prices.shareHelp"
-msgid "Off unless you choose to enable it. When a trade for platinum completes from now on, the item and the price are sent so TennoWorth can publish what items really sell for; for a riven, its weapon and roll verdict stand in for the item. A price is published only once five installs report it in the same week."
-msgstr "Выключено, пока вы сами не включите. С этого момента при завершении обмена на платину предмет и цена отправляются, чтобы TennoWorth мог публиковать реальные цены продаж. Цена предмета публикуется, только когда о ней за одну неделю сообщат пять установок."
-
 #. Status. Keep <b> around the number.
 #, fuzzy
 msgctxt "prices.sharedThisWeek"
@@ -10138,12 +10391,6 @@ msgstr "{count, plural, one {На этой неделе отправлена <b>
 msgctxt "prices.remove"
 msgid "Remove what you shared"
 msgstr "Удалить отправленное"
-
-#. Setting help.
-#, fuzzy
-msgctxt "prices.removeHelp"
-msgid "Deletes this install’s reports from this week and last week. Older weeks are already merged into totals that no longer link to any install."
-msgstr "Удаляет отчёты этой установки за эту и прошлую неделю. Более старые недели уже объединены в итоги, не связанные ни с одной установкой."
 
 #. Button while busy.
 #, fuzzy
@@ -10183,10 +10430,9 @@ msgstr "Только обмены, в которых платина обмени
 
 #. Terms.
 #, fuzzy
-#| msgid "Never sent: who you traded with, the time of day, your inventory, riven trades, your game or warframe.market account, the app version or your platform. Reports carry an id that changes every week, so weeks cannot be linked to each other or to you."
 msgctxt "prices.terms2"
-msgid "Never sent: who you traded with, the time of day, your inventory, a riven’s stats or name, your game or warframe.market account, the app version or your platform. Reports carry an id that changes every week, so weeks cannot be linked to each other or to you."
-msgstr "Никогда не отправляется: с кем вы торговали, время суток, ваш инвентарь, обмены модами Разлома, ваш игровой аккаунт или аккаунт warframe.market, версия приложения и платформа. Отчёты содержат идентификатор, который меняется каждую неделю, поэтому недели нельзя связать друг с другом или с вами."
+msgid "A price report never carries who you traded with, the time of day, your inventory, a riven’s stats or name, your game or warframe.market account, the app version or your platform. Reports carry an id that changes every week, so weeks cannot be linked to each other or to you."
+msgstr "Отчёт о ценах никогда не содержит того, с кем вы обменивались, времени, вашего инвентаря, характеристик или имени мода Разлома, вашего игрового аккаунта или аккаунта warframe.market, версии приложения и платформы. Идентификатор отчётов меняется каждую неделю, поэтому недели нельзя связать ни между собой, ни с вами."
 
 #. Terms.
 msgctxt "prices.termsRivens"
@@ -10237,30 +10483,6 @@ msgctxt "prices.erased"
 msgid "Recent reports deleted from the service."
 msgstr "Недавние отчёты удалены из сервиса."
 
-#. Error.
-#, fuzzy
-msgctxt "prices.turnOnFailed"
-msgid "Price sharing could not be turned on. Nothing was changed."
-msgstr "Не удалось включить отправку цен. Ничего не изменено."
-
-#. Error.
-#, fuzzy
-msgctxt "prices.turnOnFailedRetry"
-msgid "Price sharing could not be turned on. Nothing was changed; try again or use Settings."
-msgstr "Не удалось включить отправку цен. Ничего не изменено; попробуйте ещё раз или воспользуйтесь настройками."
-
-#. Prompt title.
-#, fuzzy
-msgctxt "prices.promptOn"
-msgid "Price sharing is on"
-msgstr "Отправка цен включена"
-
-#. Prompt title.
-#, fuzzy
-msgctxt "prices.promptAsk"
-msgid "Help show what items really sell for"
-msgstr "Помогите показать реальные цены продаж"
-
 #. Button.
 #, fuzzy
 msgctxt "prices.close"
@@ -10273,83 +10495,18 @@ msgctxt "prices.notNow"
 msgid "Not now"
 msgstr "Не сейчас"
 
-#. Prompt.
-#, fuzzy
-msgctxt "prices.thanks"
-msgid "Thank you. Trades you complete from now on are shared. You can turn this off or delete recent reports in Settings at any time."
-msgstr "Спасибо. Обмены, которые вы завершите с этого момента, будут отправляться. Выключить это или удалить недавние отчёты можно в настройках в любой момент."
-
-#. Prompt.
-#, fuzzy
-msgctxt "prices.pitch"
-msgid "Optional. When you trade for platinum, TennoWorth can share the item, quantity, price and day, and publishes an item’s price once five installs report it. It never sends who you traded with, your inventory or your accounts. Ignoring this changes nothing."
-msgstr "Необязательно. Когда вы обмениваете предмет на платину, TennoWorth может отправить предмет, количество, цену и день, а цена предмета публикуется, когда о ней сообщат пять установок. Приложение никогда не отправляет, с кем вы торговали, ваш инвентарь или аккаунты. Если проигнорировать это, ничего не изменится."
-
-#. Button while busy.
-#, fuzzy
-msgctxt "prices.turningOn"
-msgid "Turning on…"
-msgstr "Включение…"
-
 #. Button.
 #, fuzzy
 msgctxt "prices.settings"
 msgid "Settings"
 msgstr "Настройки"
 
-#. Button.
+#. Terms, after the bold words “Daily count.”
 #, fuzzy
-msgctxt "prices.whatIsSent"
-msgid "What is sent"
-msgstr "Что отправляется"
-
-#. Error.
-#, fuzzy
-msgctxt "usage.loadFailed"
-msgid "Could not load usage preference. No change has been made."
-msgstr "Не удалось загрузить настройку статистики использования. Ничего не изменено."
-
-#. Error before a Try again button.
-#, fuzzy
-msgctxt "usage.onFailed"
-msgid "Couldn’t turn usage sharing on."
-msgstr "Не удалось включить отправку данных об использовании."
-
-#. Error before a Try again button.
-#, fuzzy
-msgctxt "usage.offFailed"
-msgid "Couldn’t turn usage sharing off."
-msgstr "Не удалось выключить отправку данных об использовании."
-
-#. Group heading.
-#, fuzzy
-msgctxt "usage.title"
-msgid "Usage sharing"
-msgstr "Статистика использования"
-
-#. Setting.
-#, fuzzy
-msgctxt "usage.share"
-msgid "Share a daily usage count"
-msgstr "Отправлять ежедневную отметку"
-
-#. Setting help.
-#, fuzzy
-msgctxt "usage.shareHelp"
-msgid "Off unless you choose to enable it. Contributes one installation per UTC day while the app is running, including in the tray, to our public community chart."
-msgstr "Выключено, пока вы сами не включите. Учитывает одну установку за день по UTC, пока приложение работает (в том числе в трее), в нашем публичном графике сообщества."
-
-#. Terms.
-#, fuzzy
+#| msgid "One check-in per UTC day, sent at startup or day rollover. If it does not get through, the same token is offered again once a minute, at most 10 times that day, and never for a past day. Only a token that changes daily is sent. No account details, inventory, screenshots, hardware identifiers, or activity events. Turning this off stops future check-ins; previous aggregate counts remain."
 msgctxt "usage.terms1"
-msgid "One check-in per UTC day, sent at startup or day rollover. If it does not get through, the same token is offered again once a minute, at most 10 times that day, and never for a past day. Only a token that changes daily is sent. No account details, inventory, screenshots, hardware identifiers, or activity events. Turning this off stops future check-ins; previous aggregate counts remain."
+msgid "One check-in per UTC day, sent at startup or day rollover. If it does not get through, the same token is offered again once a minute, at most 10 times that day, and never for a past day. Only a token that changes daily is sent. Choosing Nothing stops future check-ins; previous aggregate counts remain."
 msgstr "Одна отметка за день по UTC, отправляется при запуске или смене дня. Если она не дошла, тот же токен повторяется раз в минуту, не больше 10 раз за день, и никогда - за прошедший день. Отправляется только токен, который меняется ежедневно. Никаких данных аккаунта, инвентаря, снимков экрана, идентификаторов оборудования или событий активности. При выключении новые отметки прекращаются; прежние сводные счётчики остаются."
-
-#. Terms, before a link. Keep the trailing space.
-#, fuzzy
-msgctxt "usage.terms2"
-msgid "Delivery exposes your IP address to the hosting infrastructure. See the "
-msgstr "При отправке ваш IP-адрес виден хостинговой инфраструктуре. См. "
 
 #. Link text.
 #, fuzzy
@@ -10373,10 +10530,22 @@ msgctxt "problems.keep"
 msgid "Keep a problem history"
 msgstr ""
 
-#. Setting help.
+#. Setting help. One of the next two sentences may follow.
 msgctxt "problems.keepHelp"
-msgid "On unless you turn it off. When part of TennoWorth fails, it notes a short code on this computer to help explain what went wrong. TennoWorth never sends this history on its own; a bug report includes it only if you choose to. Turning it off deletes it."
+msgid "On unless you turn it off. When part of TennoWorth fails, it notes a short code on this computer to help explain what went wrong. Turning it off deletes it."
 msgstr ""
+
+#. Follows the setting help.
+#, fuzzy
+msgctxt "problems.notShared"
+msgid "Your sharing level does not send it. A bug report includes it only if you choose to."
+msgstr "Ваш уровень её не отправляет. В отчёт об ошибке она попадёт, только если вы захотите."
+
+#. Follows the setting help.
+#, fuzzy
+msgctxt "problems.shared"
+msgid "Your sharing level sends the codes once a day; turning this off stops that too. A bug report includes the history only if you choose to."
+msgstr "Ваш уровень отправляет коды раз в день; выключение остановит и это. В отчёт об ошибке история попадёт, только если вы захотите."
 
 #. Setting.
 msgctxt "problems.recorded"
@@ -10470,7 +10639,7 @@ msgstr ""
 
 #. Notice text.
 msgctxt "crash.body"
-msgid "A short code for the crash was kept on this computer. You can review a report before deciding whether to send it. Nothing has been sent."
+msgid "A short code for the crash was kept on this computer. You can review a report before deciding whether to send it. This report has not been sent."
 msgstr ""
 
 #. Button. Opens Send feedback.
@@ -12020,10 +12189,11 @@ msgctxt "riven.rate.cancel"
 msgid "Cancel"
 msgstr ""
 
-#. Shown when a rating is tried with price sharing off.
+#. Shown when a rating is tried without sharing prices. {level} is the sharing level’s name.
+#, fuzzy
 msgctxt "riven.rate.needsSharing"
-msgid "Turn on price sharing in Settings to rate verdicts."
-msgstr ""
+msgid "Choose “{level}” or higher under Sharing in Settings to rate verdicts."
+msgstr "Чтобы оценивать вердикты, выберите «{level}» или выше в разделе «Отправка данных» в настройках."
 
 #. After a rating is sent.
 msgctxt "riven.rate.thanks"
@@ -15991,8 +16161,8 @@ msgstr "Никуда, что мы контролируем. Приложение
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.data.a2"
-msgid "No TennoWorth accounts or website analytics. Desktop usage counting is optional and off by default. Only a daily token is sent after you enable it in Settings; inventory stays local."
-msgstr "Нет ни аккаунтов TennoWorth, ни аналитики на сайте. Подсчёт использования в приложении необязателен и по умолчанию выключен. После включения в настройках отправляется только ежедневный токен; инвентарь остаётся локально."
+msgid "No TennoWorth accounts or website analytics. Sharing from the desktop app is optional and off by default. You choose a level in Settings: a daily count that the app ran, then what your platinum trades sold for, then codes for what broke in the app. Inventory stays local."
+msgstr "Нет ни аккаунтов TennoWorth, ни аналитики на сайте. Отправка данных из приложения необязательна и по умолчанию выключена. Вы выбираете уровень в настройках: ежедневный учёт того, что приложение работало, затем за сколько вы продали в обменах за платину, затем коды того, что сломалось в приложении. Инвентарь остаётся локально."
 
 #. Column heading.
 #, fuzzy

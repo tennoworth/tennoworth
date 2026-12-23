@@ -10078,23 +10078,295 @@ msgctxt "privacy.whatIsSent"
 msgid "What is sent and what is not"
 msgstr "อะไรถูกส่งและอะไรไม่ถูกส่ง"
 
+#. Group heading.
+#, fuzzy
+msgctxt "sharing.title"
+msgid "Sharing"
+msgstr "การแชร์"
+
+#. Accessible name of the four levels.
+#, fuzzy
+msgctxt "sharing.scale"
+msgid "Sharing level"
+msgstr "ระดับการแชร์"
+
+#. Under the heading, above the four levels.
+#, fuzzy
+msgctxt "sharing.lead"
+msgid "Nothing is shared until you choose. Each level includes the ones before it."
+msgstr "จะไม่มีการแชร์อะไรจนกว่าคุณจะเลือก แต่ละระดับรวมระดับก่อนหน้าไว้ด้วย"
+
+#. Sharing level.
+#, fuzzy
+msgctxt "sharing.nothing"
+msgid "Nothing"
+msgstr "ไม่แชร์"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.nothing.hint"
+msgid "The default. Nothing is shared."
+msgstr "ค่าเริ่มต้น ไม่มีการแชร์อะไร"
+
+#. Sharing level.
+#, fuzzy
+msgctxt "sharing.count"
+msgid "Daily count"
+msgstr "การนับรายวัน"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.count.hint"
+msgid "That the app ran today."
+msgstr "บอกว่าวันนี้แอปทำงาน"
+
+#. Bold start of a paragraph.
+#, fuzzy
+msgctxt "sharing.count.kind"
+msgid "Daily count."
+msgstr "การนับรายวัน:"
+
+#. What the level sends.
+#, fuzzy
+msgctxt "sharing.count.what"
+msgid "One check-in a day that this install ran."
+msgstr "แจ้งวันละครั้งว่าการติดตั้งนี้ทำงาน"
+
+#. What the level sends, continued.
+#, fuzzy
+msgctxt "sharing.count.more"
+msgid "It carries a random token that changes daily."
+msgstr "มีโทเค็นสุ่มที่เปลี่ยนทุกวัน"
+
+#. Sharing level: the previous one, and prices.
+#, fuzzy
+msgctxt "sharing.prices"
+msgid "+ Prices"
+msgstr "+ ราคา"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.prices.hint"
+msgid "And what your trades sold for."
+msgstr "และราคาที่คุณขายได้จากการเทรด"
+
+#. Bold start of a paragraph.
+#, fuzzy
+msgctxt "sharing.prices.kind"
+msgid "Sale prices."
+msgstr "ราคาขาย:"
+
+#. What the level sends.
+#, fuzzy
+msgctxt "sharing.prices.what"
+msgid "For completed platinum trades: the item, quantity, price, sale or purchase, and day."
+msgstr "สำหรับเทรดแพลทินัมที่เสร็จแล้ว: ไอเทม จำนวน ราคา ขายหรือซื้อ และวัน"
+
+#. What the level sends, continued.
+#, fuzzy
+msgctxt "sharing.prices.more"
+msgid "For a riven you sell, the weapon and roll verdict stand in for the item. Rating a verdict sends your answer. An item’s price is published only once five installs report it in a week."
+msgstr "เมื่อคุณขายริเวน จะส่งอาวุธและผลประเมินแทนไอเทม การให้คะแนนผลประเมินจะส่งคำตอบของคุณ ราคาไอเทมจะเผยแพร่ก็ต่อเมื่อมีห้าการติดตั้งรายงานในหนึ่งสัปดาห์"
+
+#. Sharing level: the previous one, and diagnostics.
+#, fuzzy
+msgctxt "sharing.diagnostics"
+msgid "+ Diagnostics"
+msgstr "+ การวินิจฉัย"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.diagnostics.hint"
+msgid "And codes for what broke."
+msgstr "และรหัสของสิ่งที่ผิดพลาด"
+
+#. Bold start of a paragraph.
+#, fuzzy
+msgctxt "sharing.diagnostics.kind"
+msgid "Diagnostics."
+msgstr "การวินิจฉัย:"
+
+#. What the level sends.
+#, fuzzy
+msgctxt "sharing.diagnostics.what"
+msgid "A short code for each problem in the app, with roughly how often it happened, the app version, and Windows or Linux."
+msgstr "รหัสสั้นๆ ของแต่ละปัญหาในแอป พร้อมจำนวนครั้งโดยประมาณ เวอร์ชันแอป และ Windows หรือ Linux"
+
+#. What the level sends, continued. Keep permission_denied as it is.
+#, fuzzy
+msgctxt "sharing.diagnostics.more"
+msgid "For example permission_denied, when a scan could not read the game. Never the error text."
+msgstr "เช่น permission_denied เมื่อการสแกนอ่านเกมไม่ได้ ไม่ส่งข้อความแสดงข้อผิดพลาดเด็ดขาด"
+
+#. Terms, after the bold word “Diagnostics.”
+#, fuzzy
+msgctxt "sharing.diagnostics.terms"
+msgid "At most one report a day for each app version, and none when nothing broke. It holds the codes from the problem history below, each with “once”, “2 to 9 times” or “10 or more”, and a random token used for that report only. It never holds the time, the place in the code or anything from before you chose this level. TennoWorth adds it to daily totals and keeps only the token, for 14 days, so a repeat is not counted twice. It cannot be deleted later."
+msgstr "รายงานไม่เกินวันละหนึ่งครั้งต่อเวอร์ชันแอป และไม่ส่งเลยถ้าไม่มีอะไรผิดพลาด มีรหัสจากประวัติปัญหาด้านล่าง แต่ละรหัสกำกับด้วย “หนึ่งครั้ง” “2 ถึง 9 ครั้ง” หรือ “10 ครั้งขึ้นไป” และโทเค็นสุ่มที่ใช้กับรายงานนั้นเท่านั้น ไม่มีเวลา ตำแหน่งในโค้ด หรือสิ่งที่เกิดก่อนคุณเลือกระดับนี้ TennoWorth นำไปรวมกับยอดรายวันและเก็บเฉพาะโทเค็นไว้ 14 วัน เพื่อไม่ให้การส่งซ้ำถูกนับสองครั้ง ลบภายหลังไม่ได้"
+
+#. Beside a kind of data that is shared.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sharing.sent"
+msgid "Sent"
+msgstr "ส่ง"
+
+#. Beside a kind of data that is not shared.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sharing.notSent"
+msgid "Not sent"
+msgstr "ไม่ส่ง"
+
+#. Accessible name of a list.
+#, fuzzy
+msgctxt "sharing.kinds"
+msgid "What is sent now"
+msgstr "สิ่งที่ส่งอยู่ตอนนี้"
+
+#. Disclosure, and the accessible name of the list in it.
+#, fuzzy
+msgctxt "sharing.eachLevel"
+msgid "What each level sends"
+msgstr "สิ่งที่แต่ละระดับส่ง"
+
+#. Note beside Diagnostics.
+#, fuzzy
+msgctxt "sharing.historyOff"
+msgid "The problem history is off, so there are no codes to send."
+msgstr "ประวัติปัญหาปิดอยู่ จึงไม่มีรหัสให้ส่ง"
+
+#. Note to someone who chose this before the levels existed.
+#, fuzzy
+msgctxt "sharing.pricesOnly"
+msgid "You share sale prices without the daily count. That stays exactly as it is until you pick a level here."
+msgstr "คุณแชร์ราคาขายโดยไม่มีการนับรายวัน จะคงไว้แบบนี้ทุกประการจนกว่าคุณจะเลือกระดับที่นี่"
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.nothing"
+msgid "Nothing is shared."
+msgstr "ไม่มีการแชร์อะไร"
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.count"
+msgid "Sharing the daily count."
+msgstr "กำลังแชร์การนับรายวัน"
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.prices"
+msgid "Sharing the daily count and sale prices from now on."
+msgstr "แชร์การนับรายวันและราคาขายตั้งแต่ตอนนี้"
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.diagnostics"
+msgid "Sharing the daily count, sale prices and diagnostics from now on."
+msgstr "แชร์การนับรายวัน ราคาขาย และการวินิจฉัยตั้งแต่ตอนนี้"
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.pricesOnly"
+msgid "Sharing sale prices."
+msgstr "กำลังแชร์ราคาขาย"
+
+#. Terms. Keep <b> around the opening words.
+#, fuzzy
+msgctxt "sharing.never"
+msgid "<b>Never sent, at any level:</b> who you traded with, your inventory, a riven’s stats or name, your game or warframe.market account, screenshots, file paths or error text."
+msgstr "<b>ไม่ส่งในทุกระดับ:</b> คนที่คุณเทรดด้วย คลังของคุณ ค่าสถานะหรือชื่อริเวน บัญชีเกมหรือบัญชี warframe.market ภาพหน้าจอ ที่อยู่ไฟล์ หรือข้อความแสดงข้อผิดพลาด"
+
+#. Terms.
+#, fuzzy
+msgctxt "sharing.newKinds"
+msgid "If a level ever covers something new, it is not sent until you agree to it."
+msgstr "หากวันหนึ่งระดับใดครอบคลุมสิ่งใหม่ จะไม่ส่งจนกว่าคุณจะยินยอม"
+
+#. Terms, before a link. Keep the trailing space.
+#, fuzzy
+msgctxt "sharing.delivery"
+msgid "Sending anything shows your IP address to the hosting infrastructure. The connection is encrypted up to Cloudflare, which passes it on to TennoWorth and could technically read it. See the "
+msgstr "การส่งข้อมูลจะเปิดเผยที่อยู่ IP ของคุณต่อโครงสร้างพื้นฐานของโฮสต์ การเชื่อมต่อเข้ารหัสไปถึง Cloudflare ซึ่งส่งต่อให้ TennoWorth และในทางเทคนิคสามารถอ่านได้ ดู "
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "sharing.loadFailed"
+msgid "Could not read what is shared. No change has been made."
+msgstr "อ่านไม่ได้ว่ากำลังแชร์อะไร ไม่มีการเปลี่ยนแปลง"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "sharing.raiseFailed"
+msgid "Couldn’t save this level. Nothing new is shared."
+msgstr "บันทึกระดับนี้ไม่ได้ ไม่มีการแชร์สิ่งใหม่"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "sharing.lowerFailed"
+msgid "Couldn’t save this level. What it leaves out has stopped for now, but would start again with TennoWorth. Try again before closing it."
+msgstr "บันทึกระดับนี้ไม่ได้ สิ่งที่ระดับนี้ไม่รวมหยุดไว้ก่อนแล้ว แต่จะเริ่มใหม่พร้อม TennoWorth โปรดลองอีกครั้งก่อนปิด"
+
+#. Setting help.
+#, fuzzy
+msgctxt "sharing.removeHelp"
+msgid "Deletes this install’s price reports from this week and last week. Older weeks are already merged into totals that no longer link to any install. The daily count and diagnostics are only added to totals, so they cannot be deleted."
+msgstr "ลบรายงานของการติดตั้งนี้จากสัปดาห์นี้และสัปดาห์ที่แล้ว สัปดาห์ที่เก่ากว่าถูกรวมเป็นยอดรวมที่ไม่เชื่อมโยงกับการติดตั้งใดแล้ว การนับรายวันและการวินิจฉัยถูกรวมเป็นยอดรวมเท่านั้น จึงลบไม่ได้"
+
+#. Group heading.
+#, fuzzy
+msgctxt "sharing.yourCall"
+msgid "Always your call"
+msgstr "คุณเป็นผู้ตัดสินใจเสมอ"
+
+#. Setting.
+#, fuzzy
+msgctxt "sharing.feedback"
+msgid "Feedback you write"
+msgstr "ความคิดเห็นที่คุณเขียน"
+
+#. Setting help.
+#, fuzzy
+msgctxt "sharing.feedbackHelp"
+msgid "Leaves this computer only when you send or post a report you have reviewed. No level changes that."
+msgstr "ออกจากคอมพิวเตอร์นี้ก็ต่อเมื่อคุณส่งหรือโพสต์รายงานที่ตรวจแล้ว ไม่มีระดับใดเปลี่ยนสิ่งนี้"
+
+#. Button.
+#, fuzzy
+msgctxt "sharing.sendFeedback"
+msgid "Send feedback"
+msgstr "ส่งความคิดเห็น"
+
+#. Title of a question asked once.
+#, fuzzy
+msgctxt "sharing.ask"
+msgid "Choose what you share"
+msgstr "เลือกสิ่งที่คุณแชร์"
+
+#. Under that title.
+#, fuzzy
+msgctxt "sharing.askBody"
+msgid "Nothing is shared now. Pick a level once and TennoWorth won’t ask again. Each level includes the ones before it, and you can change it in Settings."
+msgstr "ตอนนี้ไม่มีการแชร์อะไร เลือกระดับครั้งเดียวแล้ว TennoWorth จะไม่ถามอีก แต่ละระดับรวมระดับก่อนหน้า และเปลี่ยนได้ในการตั้งค่า"
+
 #. Error.
 #, fuzzy
-msgctxt "prices.loadFailed"
-msgid "Could not load the price sharing preference. No change has been made."
-msgstr "โหลดการตั้งค่าการแชร์ราคาไม่ได้ ไม่มีการเปลี่ยนแปลงใด ๆ"
+msgctxt "sharing.askFailed"
+msgid "Couldn’t save your choice. Nothing is shared; try again or use Settings."
+msgstr "บันทึกตัวเลือกไม่ได้ ไม่มีการแชร์อะไร ลองอีกครั้งหรือใช้การตั้งค่า"
 
-#. Error before a Try again button.
+#. Title once a level was picked.
 #, fuzzy
-msgctxt "prices.onFailed"
-msgid "Couldn’t turn price sharing on."
-msgstr "เปิดการแชร์ราคาไม่ได้"
+msgctxt "sharing.saved"
+msgid "Your choice is saved"
+msgstr "บันทึกตัวเลือกของคุณแล้ว"
 
-#. Error before a Try again button.
+#. Follows the status.
 #, fuzzy
-msgctxt "prices.offFailed"
-msgid "Couldn’t turn price sharing off."
-msgstr "ปิดการแชร์ราคาไม่ได้"
+msgctxt "sharing.changeLater"
+msgid "You can change this in Settings at any time."
+msgstr "คุณเปลี่ยนได้ทุกเมื่อในการตั้งค่า"
 
 #. Error before a Try again button.
 #, fuzzy
@@ -10108,25 +10380,6 @@ msgctxt "prices.eraseFailed"
 msgid "Could not delete this week’s reports. Nothing was removed; try again later."
 msgstr "ลบรายงานของสัปดาห์นี้ไม่ได้ ไม่มีอะไรถูกลบ ลองใหม่ภายหลัง"
 
-#. Group heading.
-#, fuzzy
-msgctxt "prices.title"
-msgid "Price sharing"
-msgstr "การแชร์ราคา"
-
-#. Setting and button.
-#, fuzzy
-msgctxt "prices.share"
-msgid "Share sale prices"
-msgstr "แชร์ราคาขาย"
-
-#. Setting help.
-#, fuzzy
-#| msgid "Off unless you choose to enable it. When a trade for platinum completes from now on, the item and the price are sent so TennoWorth can publish what items really sell for. An item’s price is published only once five installs report it in the same week."
-msgctxt "prices.shareHelp"
-msgid "Off unless you choose to enable it. When a trade for platinum completes from now on, the item and the price are sent so TennoWorth can publish what items really sell for; for a riven, its weapon and roll verdict stand in for the item. A price is published only once five installs report it in the same week."
-msgstr "ปิดไว้จนกว่าคุณจะเลือกเปิด เมื่อเปิดแล้ว ทุกครั้งที่เทรดด้วยแพลทินัมเสร็จ จะส่งไอเทมและราคาเพื่อให้ TennoWorth เผยแพร่ว่าไอเทมขายได้จริงเท่าไร ราคาของไอเทมจะถูกเผยแพร่ก็ต่อเมื่อมีห้าการติดตั้งรายงานในสัปดาห์เดียวกัน"
-
 #. Status. Keep <b> around the number.
 #, fuzzy
 msgctxt "prices.sharedThisWeek"
@@ -10138,12 +10391,6 @@ msgstr "{count, plural, one {แชร์การขาย <b>#</b> ครั�
 msgctxt "prices.remove"
 msgid "Remove what you shared"
 msgstr "ลบสิ่งที่คุณแชร์ไป"
-
-#. Setting help.
-#, fuzzy
-msgctxt "prices.removeHelp"
-msgid "Deletes this install’s reports from this week and last week. Older weeks are already merged into totals that no longer link to any install."
-msgstr "ลบรายงานของการติดตั้งนี้จากสัปดาห์นี้และสัปดาห์ที่แล้ว สัปดาห์ที่เก่ากว่าถูกรวมเป็นยอดรวมที่ไม่เชื่อมโยงกับการติดตั้งใดแล้ว"
 
 #. Button while busy.
 #, fuzzy
@@ -10183,10 +10430,9 @@ msgstr "เฉพาะเทรดที่แลกแพลทินัมก
 
 #. Terms.
 #, fuzzy
-#| msgid "Never sent: who you traded with, the time of day, your inventory, riven trades, your game or warframe.market account, the app version or your platform. Reports carry an id that changes every week, so weeks cannot be linked to each other or to you."
 msgctxt "prices.terms2"
-msgid "Never sent: who you traded with, the time of day, your inventory, a riven’s stats or name, your game or warframe.market account, the app version or your platform. Reports carry an id that changes every week, so weeks cannot be linked to each other or to you."
-msgstr "ไม่ส่งเด็ดขาด: คนที่คุณเทรดด้วย เวลาของวัน คลังของคุณ การเทรด Riven บัญชีเกมหรือ warframe.market ของคุณ เวอร์ชันแอปหรือแพลตฟอร์มของคุณ รายงานมีรหัสที่เปลี่ยนทุกสัปดาห์ จึงเชื่อมโยงแต่ละสัปดาห์เข้าด้วยกันหรือกับตัวคุณไม่ได้"
+msgid "A price report never carries who you traded with, the time of day, your inventory, a riven’s stats or name, your game or warframe.market account, the app version or your platform. Reports carry an id that changes every week, so weeks cannot be linked to each other or to you."
+msgstr "รายงานราคาไม่มีข้อมูลคนที่คุณเทรดด้วย เวลา คลังของคุณ ค่าสถานะหรือชื่อริเวน บัญชีเกมหรือบัญชี warframe.market เวอร์ชันแอป หรือแพลตฟอร์มของคุณ รหัสของรายงานเปลี่ยนทุกสัปดาห์ จึงเชื่อมโยงแต่ละสัปดาห์เข้าหากันหรือกับคุณไม่ได้"
 
 #. Terms.
 msgctxt "prices.termsRivens"
@@ -10237,30 +10483,6 @@ msgctxt "prices.erased"
 msgid "Recent reports deleted from the service."
 msgstr "ลบรายงานล่าสุดออกจากบริการแล้ว"
 
-#. Error.
-#, fuzzy
-msgctxt "prices.turnOnFailed"
-msgid "Price sharing could not be turned on. Nothing was changed."
-msgstr "เปิดการแชร์ราคาไม่ได้ ไม่มีการเปลี่ยนแปลงใด ๆ"
-
-#. Error.
-#, fuzzy
-msgctxt "prices.turnOnFailedRetry"
-msgid "Price sharing could not be turned on. Nothing was changed; try again or use Settings."
-msgstr "เปิดการแชร์ราคาไม่ได้ ไม่มีการเปลี่ยนแปลงใด ๆ ลองอีกครั้งหรือใช้การตั้งค่า"
-
-#. Prompt title.
-#, fuzzy
-msgctxt "prices.promptOn"
-msgid "Price sharing is on"
-msgstr "การแชร์ราคาเปิดอยู่"
-
-#. Prompt title.
-#, fuzzy
-msgctxt "prices.promptAsk"
-msgid "Help show what items really sell for"
-msgstr "ช่วยแสดงว่าไอเทมขายได้จริงเท่าไร"
-
 #. Button.
 #, fuzzy
 msgctxt "prices.close"
@@ -10273,83 +10495,18 @@ msgctxt "prices.notNow"
 msgid "Not now"
 msgstr "ไว้ทีหลัง"
 
-#. Prompt.
-#, fuzzy
-msgctxt "prices.thanks"
-msgid "Thank you. Trades you complete from now on are shared. You can turn this off or delete recent reports in Settings at any time."
-msgstr "ขอบคุณ เทรดที่คุณทำเสร็จจากนี้ไปจะถูกแชร์ คุณปิดตัวเลือกนี้หรือลบรายงานล่าสุดได้ทุกเมื่อในการตั้งค่า"
-
-#. Prompt.
-#, fuzzy
-msgctxt "prices.pitch"
-msgid "Optional. When you trade for platinum, TennoWorth can share the item, quantity, price and day, and publishes an item’s price once five installs report it. It never sends who you traded with, your inventory or your accounts. Ignoring this changes nothing."
-msgstr "ไม่บังคับ เมื่อคุณเทรดด้วยแพลทินัม TennoWorth จะแชร์ไอเทม จำนวน ราคา และวัน และจะเผยแพร่ราคาของไอเทมเมื่อมีห้าการติดตั้งรายงาน ไม่ส่งข้อมูลว่าคุณเทรดกับใคร คลัง หรือบัญชีของคุณ ถ้าไม่สนใจตัวเลือกนี้ก็ไม่มีอะไรเปลี่ยน"
-
-#. Button while busy.
-#, fuzzy
-msgctxt "prices.turningOn"
-msgid "Turning on…"
-msgstr "กำลังเปิด…"
-
 #. Button.
 #, fuzzy
 msgctxt "prices.settings"
 msgid "Settings"
 msgstr "การตั้งค่า"
 
-#. Button.
+#. Terms, after the bold words “Daily count.”
 #, fuzzy
-msgctxt "prices.whatIsSent"
-msgid "What is sent"
-msgstr "อะไรถูกส่ง"
-
-#. Error.
-#, fuzzy
-msgctxt "usage.loadFailed"
-msgid "Could not load usage preference. No change has been made."
-msgstr "โหลดการตั้งค่าการใช้งานไม่ได้ ไม่มีการเปลี่ยนแปลงใด ๆ"
-
-#. Error before a Try again button.
-#, fuzzy
-msgctxt "usage.onFailed"
-msgid "Couldn’t turn usage sharing on."
-msgstr "เปิดการแชร์ข้อมูลการใช้งานไม่ได้"
-
-#. Error before a Try again button.
-#, fuzzy
-msgctxt "usage.offFailed"
-msgid "Couldn’t turn usage sharing off."
-msgstr "ปิดการแชร์ข้อมูลการใช้งานไม่ได้"
-
-#. Group heading.
-#, fuzzy
-msgctxt "usage.title"
-msgid "Usage sharing"
-msgstr "การแชร์การใช้งาน"
-
-#. Setting.
-#, fuzzy
-msgctxt "usage.share"
-msgid "Share a daily usage count"
-msgstr "แชร์จำนวนการใช้งานรายวัน"
-
-#. Setting help.
-#, fuzzy
-msgctxt "usage.shareHelp"
-msgid "Off unless you choose to enable it. Contributes one installation per UTC day while the app is running, including in the tray, to our public community chart."
-msgstr "ปิดไว้จนกว่าคุณจะเลือกเปิด นับเป็นหนึ่งการติดตั้งต่อวันตาม UTC ขณะแอปทำงาน รวมถึงในถาดระบบ เพื่อแสดงในกราฟชุมชนสาธารณะของเรา"
-
-#. Terms.
-#, fuzzy
+#| msgid "One check-in per UTC day, sent at startup or day rollover. If it does not get through, the same token is offered again once a minute, at most 10 times that day, and never for a past day. Only a token that changes daily is sent. No account details, inventory, screenshots, hardware identifiers, or activity events. Turning this off stops future check-ins; previous aggregate counts remain."
 msgctxt "usage.terms1"
-msgid "One check-in per UTC day, sent at startup or day rollover. If it does not get through, the same token is offered again once a minute, at most 10 times that day, and never for a past day. Only a token that changes daily is sent. No account details, inventory, screenshots, hardware identifiers, or activity events. Turning this off stops future check-ins; previous aggregate counts remain."
+msgid "One check-in per UTC day, sent at startup or day rollover. If it does not get through, the same token is offered again once a minute, at most 10 times that day, and never for a past day. Only a token that changes daily is sent. Choosing Nothing stops future check-ins; previous aggregate counts remain."
 msgstr "เช็กอินหนึ่งครั้งต่อวันตาม UTC ส่งตอนเปิดแอปหรือตอนขึ้นวันใหม่ หากส่งไม่สำเร็จ จะเสนอโทเค็นเดิมอีกครั้งทุกนาที สูงสุด 10 ครั้งในวันนั้น และไม่ส่งย้อนหลังสำหรับวันที่ผ่านไปแล้ว ส่งเพียงโทเค็นที่เปลี่ยนทุกวันเท่านั้น ไม่มีรายละเอียดบัญชี คลัง ภาพหน้าจอ รหัสฮาร์ดแวร์ หรือเหตุการณ์กิจกรรม การปิดจะหยุดการเช็กอินในอนาคต ยอดรวมก่อนหน้ายังคงอยู่"
-
-#. Terms, before a link. Keep the trailing space.
-#, fuzzy
-msgctxt "usage.terms2"
-msgid "Delivery exposes your IP address to the hosting infrastructure. See the "
-msgstr "การส่งข้อมูลจะเปิดเผยที่อยู่ IP ของคุณต่อโครงสร้างพื้นฐานของโฮสต์ ดู "
 
 #. Link text.
 #, fuzzy
@@ -10373,10 +10530,22 @@ msgctxt "problems.keep"
 msgid "Keep a problem history"
 msgstr ""
 
-#. Setting help.
+#. Setting help. One of the next two sentences may follow.
 msgctxt "problems.keepHelp"
-msgid "On unless you turn it off. When part of TennoWorth fails, it notes a short code on this computer to help explain what went wrong. TennoWorth never sends this history on its own; a bug report includes it only if you choose to. Turning it off deletes it."
+msgid "On unless you turn it off. When part of TennoWorth fails, it notes a short code on this computer to help explain what went wrong. Turning it off deletes it."
 msgstr ""
+
+#. Follows the setting help.
+#, fuzzy
+msgctxt "problems.notShared"
+msgid "Your sharing level does not send it. A bug report includes it only if you choose to."
+msgstr "ระดับการแชร์ของคุณไม่ส่งประวัตินี้ รายงานข้อบกพร่องจะรวมไว้เฉพาะเมื่อคุณเลือก"
+
+#. Follows the setting help.
+#, fuzzy
+msgctxt "problems.shared"
+msgid "Your sharing level sends the codes once a day; turning this off stops that too. A bug report includes the history only if you choose to."
+msgstr "ระดับการแชร์ของคุณส่งรหัสวันละครั้ง การปิดตัวเลือกนี้จะหยุดการส่งด้วย รายงานข้อบกพร่องจะรวมประวัติเฉพาะเมื่อคุณเลือก"
 
 #. Setting.
 msgctxt "problems.recorded"
@@ -10470,7 +10639,7 @@ msgstr ""
 
 #. Notice text.
 msgctxt "crash.body"
-msgid "A short code for the crash was kept on this computer. You can review a report before deciding whether to send it. Nothing has been sent."
+msgid "A short code for the crash was kept on this computer. You can review a report before deciding whether to send it. This report has not been sent."
 msgstr ""
 
 #. Button. Opens Send feedback.
@@ -12020,10 +12189,11 @@ msgctxt "riven.rate.cancel"
 msgid "Cancel"
 msgstr ""
 
-#. Shown when a rating is tried with price sharing off.
+#. Shown when a rating is tried without sharing prices. {level} is the sharing level’s name.
+#, fuzzy
 msgctxt "riven.rate.needsSharing"
-msgid "Turn on price sharing in Settings to rate verdicts."
-msgstr ""
+msgid "Choose “{level}” or higher under Sharing in Settings to rate verdicts."
+msgstr "เลือก “{level}” หรือสูงกว่าใต้การแชร์ในการตั้งค่าเพื่อให้คะแนนผลประเมิน"
 
 #. After a rating is sent.
 msgctxt "riven.rate.thanks"
@@ -15991,8 +16161,8 @@ msgstr "ไม่ไปที่ใดที่เราควบคุม แ�
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.data.a2"
-msgid "No TennoWorth accounts or website analytics. Desktop usage counting is optional and off by default. Only a daily token is sent after you enable it in Settings; inventory stays local."
-msgstr "ไม่มีบัญชี TennoWorth หรือการวิเคราะห์เว็บไซต์ การนับการใช้งานเดสก์ท็อปไม่บังคับและปิดเป็นค่าเริ่มต้น จะส่งเพียงโทเค็นรายวันหลังจากคุณเปิดในการตั้งค่า คลังยังอยู่ในเครื่อง"
+msgid "No TennoWorth accounts or website analytics. Sharing from the desktop app is optional and off by default. You choose a level in Settings: a daily count that the app ran, then what your platinum trades sold for, then codes for what broke in the app. Inventory stays local."
+msgstr "ไม่มีบัญชี TennoWorth หรือการวิเคราะห์เว็บไซต์ การแชร์จากแอปเดสก์ท็อปไม่บังคับและปิดเป็นค่าเริ่มต้น คุณเลือกระดับในการตั้งค่า: การนับรายวันว่าแอปทำงาน จากนั้นราคาที่ขายได้จากเทรดแพลทินัม จากนั้นรหัสของสิ่งที่ผิดพลาดในแอป คลังยังอยู่ในเครื่อง"
 
 #. Column heading.
 #, fuzzy

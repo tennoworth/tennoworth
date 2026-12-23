@@ -5,11 +5,13 @@
   import { focusLater } from '../../ui/keyboard-actions';
   // An optional invitation that is safe to ignore. The owner mounts it only
   // while it applies; the session decides whether this launch asks it.
-  let { session, id, title, dismissLabel, children, actions }: {
+  let { session, id, title, dismissLabel, dismissible = true, children, actions }: {
     session: PromptSession;
     id: string;
     title: string;
     dismissLabel?: string;
+    /** False when the body already holds an answer that changes nothing. */
+    dismissible?: boolean;
     children: Snippet;
     actions?: Snippet;
   } = $props();
@@ -23,10 +25,10 @@
       <strong>{title}</strong>
       {@render children()}
     </div>
-    <div class="gb-actions">
+    {#if dismissible}<div class="gb-actions">
       {@render actions?.()}
       <button type="button" class="btn ghost" onclick={() => { session.decline(); focusLater(); }}>{dismissLabel ?? t('prices.notNow')}</button>
-    </div>
+    </div>{/if}
   </section>
 {/if}
 

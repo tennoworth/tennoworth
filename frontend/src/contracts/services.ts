@@ -69,7 +69,7 @@ export interface DesktopServices extends UpdateNotesServices {
   desktopLiveTopPrices(queries: LiveTopQuery[], requestId?: number): Promise<LiveTop[]>;
   isDesktopRuntime(): boolean;
   desktopRivenComps(weapon: string, stats?: RivenStatFilter | null): Promise<RivenAuction[]>;
-  desktopPriceSharing(): Promise<import('./price-reports').PriceReportPreferences>;
+  desktopSharing(): Promise<import('./sharing').SharingStatus>;
   desktopRollVotes(): Promise<import('./price-reports').RollVote[]>;
   desktopSendRollVote(vote: import('./price-reports').RollVote): Promise<import('./price-reports').RollVote[]>;
   desktopCommunityRivenPrices(): Promise<import('./price-reports').CommunityRivenPrice[]>;

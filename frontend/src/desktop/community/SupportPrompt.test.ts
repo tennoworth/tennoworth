@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import SupportPrompt from './SupportPrompt.svelte';
-import PriceSharingPrompt from '../settings/PriceSharingPrompt.svelte';
+import SharingPrompt from '../settings/SharingPrompt.svelte';
 import type { DesktopCapabilities } from '../../contracts/desktop';
-import type { PriceReportPreferences } from '../../contracts/price-reports';
+import type { SharingStatus } from '../../contracts/sharing';
 import type { SettingsStore } from '../../contracts/state-store';
 import { PromptSession } from '../prompts/prompt-session.svelte';
 import { PROMPT_ORDER } from '../prompts/policies';
@@ -11,9 +11,9 @@ afterEach(cleanup);
 
 const DAY = 86_400_000;
 const T0 = Date.UTC(2026, 9, 1);
-const off: PriceReportPreferences = { enabled: false, available: true, sent_this_week: 0, rivens: false };
+const off: SharingStatus = { level: 'nothing', available: true, chosen: false, count: false, prices: false, rivens: false, diagnostics: false, sent_this_week: 0 };
 function transport(overrides: Partial<DesktopCapabilities> = {}): DesktopCapabilities {
-  return { getPriceReportPreferences: async () => off, setPriceReportPreferences: async (enabled: boolean) => ({ ...off, enabled }), ...overrides } as unknown as DesktopCapabilities;
+  return { getSharing: async () => off, ...overrides } as unknown as DesktopCapabilities;
 }
 function session(saved: object | null = null, now = T0, updated = false) {
   const values = new Map<string, string>(saved ? [['prompts', JSON.stringify(saved)]] : []);
@@ -23,14 +23,14 @@ function session(saved: object | null = null, now = T0, updated = false) {
   s.notes(updated ? 'dismissed' : 'none');
   return { session: s, saved: () => JSON.parse(values.get('prompts') ?? '{}') };
 }
-const invitation = () => screen.queryByRole('region', { name: 'Help show what items really sell for' });
+const invitation = () => screen.queryByRole('region', { name: 'Choose what you share' });
 const support = () => screen.queryByRole('region', { name: 'Support TennoWorth' });
 
 describe('support prompt', () => {
   const used = { first_seen: T0 - 20 * DAY, launches: 6, prompts: {} };
   const shown = (saved: object, now: number, updated: boolean) => {
     const s = session(saved, now, updated);
-    s.session.pass('price-sharing-v1');
+    s.session.pass('sharing-level-v1');
     render(SupportPrompt, { session: s.session, active: true });
     return s;
   };
@@ -66,18 +66,18 @@ describe('support prompt', () => {
     expect(s.saved().prompts['support-v1']).toMatchObject({ asks: 1, done: true });
   });
 
-  it('gives way to the price sharing invitation on the same launch', async () => {
+  it('gives way to the sharing question on the same launch', async () => {
     const s = session(used, T0, true);
     render(SupportPrompt, { session: s.session, active: true });
-    render(PriceSharingPrompt, { transport: transport(), session: s.session, active: true, onsettings: () => {} });
+    render(SharingPrompt, { transport: transport(), session: s.session, active: true, onsettings: () => {} });
     await waitFor(() => expect(invitation()).not.toBeNull());
     expect(support()).toBeNull();
   });
 
-  it('shows once price sharing does not apply', async () => {
+  it('shows once the sharing question does not apply', async () => {
     const s = session(used, T0, true);
     render(SupportPrompt, { session: s.session, active: true });
-    render(PriceSharingPrompt, { transport: transport({ getPriceReportPreferences: async () => ({ ...off, enabled: true }) }), session: s.session, active: true, onsettings: () => {} });
+    render(SharingPrompt, { transport: transport({ getSharing: async () => ({ ...off, level: 'count', count: true }) }), session: s.session, active: true, onsettings: () => {} });
     await waitFor(() => expect(support()).not.toBeNull());
   });
 });

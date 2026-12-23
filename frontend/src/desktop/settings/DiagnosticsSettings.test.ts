@@ -13,7 +13,7 @@ const recorded: ProblemHistory = {
   ],
 };
 
-function mount(start: ProblemHistory, overrides: Partial<DiagnosticsCapability> = {}) {
+function mount(start: ProblemHistory, overrides: Partial<DiagnosticsCapability> = {}, shared: boolean | null = null) {
   const state = { history: start };
   const transport = {
     getDiagnostics: vi.fn(async () => state.history),
@@ -21,7 +21,7 @@ function mount(start: ProblemHistory, overrides: Partial<DiagnosticsCapability> 
     clearDiagnostics: vi.fn(async () => (state.history = { ...state.history, entries: [] })),
     ...overrides,
   };
-  render(DiagnosticsSettings, { props: { transport } });
+  render(DiagnosticsSettings, { props: { transport, shared } });
   return { transport, state };
 }
 
@@ -29,11 +29,24 @@ const box = () => screen.getByRole('checkbox', { name: /Keep a problem history/ 
 const ready = () => waitFor(() => expect(box().disabled).toBe(false));
 
 describe('problem history settings', () => {
-  it('says it is on, that it is never sent, and lists the newest problem first', async () => {
+  it.each([
+    [true, /sends the codes once a day; turning this off stops that too/],
+    [false, /Your sharing level does not send it/],
+  ])('says whether the sharing level sends it (%s)', async (shared, text) => {
+    mount(recorded, {}, shared);
+    await ready();
+    expect(screen.getByText(text)).toBeTruthy();
+    cleanup();
+    // Unread, it claims neither.
+    mount(recorded);
+    await ready();
+    expect(screen.queryByText(/sharing level/)).toBeNull();
+  });
+
+  it('says it is on and lists the newest problem first', async () => {
     mount(recorded);
     await ready();
     expect(box().checked).toBe(true);
-    expect(screen.getByText(/TennoWorth never sends this history on its own/)).toBeTruthy();
     expect(screen.getByText('3 in the last 7 days.')).toBeTruthy();
     expect([...document.querySelectorAll('.entries code')].map((code) => code.textContent)).toEqual(['scan.endpoint_rejected.403', 'storage.backup_failed']);
     expect(screen.getByText(/version 0\.10\.111 · 2 times$/)).toBeTruthy();
