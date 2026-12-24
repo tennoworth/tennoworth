@@ -41,8 +41,8 @@
   onMount(startMotion);
   let ducatRows = $state<HTMLElement>();
   const glide = rowGlide();
-  $effect.pre(() => { void rows; glide.before(ducatRows); });
-  $effect(() => { void rows; glide.after(ducatRows); });
+  $effect.pre(() => { void query; void sort; glide.before(ducatRows); });
+  $effect(() => { void query; void sort; glide.after(ducatRows); });
   onMount(() => {
     now = Date.now();
     const clock = window.setInterval(() => { now = Date.now(); }, 60_000);

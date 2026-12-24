@@ -1,5 +1,5 @@
-// The hosted site's share of the motion: prices land behind one line, choices
-// carry the ink, and words that were readable at first paint are never covered.
+// The hosted site's share of the motion: prices land behind one line and choices
+// carry the ink. tests/public/ holds the prerendered pages to theirs.
 import { expect, test, type Page } from '@playwright/test';
 
 const OVERLAYS = ['ink-travel', 'ink-cover', 'ink-edge', 'ink-stamp', 'ink-scan', 'ink-dots', 'ink-wait'];
@@ -32,12 +32,42 @@ test('a slow price load runs one line, then the prices are uncovered', async ({ 
   await expect.poll(() => leftovers(page)).toBe(0);
 });
 
-test('the search box works while the prices are being uncovered', async ({ page }) => {
+test('the prices under a cover take the click', async ({ page }) => {
+  await open(page);
+  const hits = await page.evaluate(async () => {
+    while (!document.querySelector('.ink-cover')) await new Promise(requestAnimationFrame);
+    const covers = [...document.querySelectorAll('.ink-cover')].map((el) => el.getBoundingClientRect());
+    return [...document.querySelectorAll('.movers tbody a')].flatMap((el) => {
+      const box = el.getBoundingClientRect();
+      const x = box.left + box.width / 2, y = box.top + box.height / 2;
+      if (!covers.some((c) => x > c.left && x < c.right && y > c.top + 60 && y < c.bottom && y < innerHeight)) return [];
+      return [!document.elementFromPoint(x, y)?.closest('.ink-cover')];
+    });
+  });
+  expect(hits.length).toBeGreaterThan(0);
+  expect(hits).not.toContain(false);
+});
+
+test('on a phone the ink crosses wrapped tabs without flooding the strip', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
   await open(page);
   await ready(page);
-  await page.locator('#item-search').fill('prime');
-  await expect(page.locator('table.results tbody tr').first()).toBeVisible();
   await expect.poll(() => leftovers(page)).toBe(0);
+  const share = await page.evaluate(async () => {
+    const strip = document.querySelector<HTMLElement>('[aria-label="Desktop app surfaces"]')!;
+    const tabs = strip.querySelectorAll<HTMLElement>('[role=tab]');
+    strip.scrollIntoView();
+    tabs[tabs.length - 1].click();
+    let most = 0;
+    for (let i = 0; i < 25; i++) {
+      await new Promise(requestAnimationFrame);
+      const ink = strip.querySelector('.ink-travel')?.getBoundingClientRect();
+      if (ink) most = Math.max(most, ink.height / strip.getBoundingClientRect().height);
+    }
+    return most;
+  });
+  expect(share).toBeGreaterThan(0);
+  expect(share).toBeLessThan(0.6);
 });
 
 test('the desktop demo carries the ink to the chosen view', async ({ page }) => {

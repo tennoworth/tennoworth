@@ -515,3 +515,24 @@ test('Back from an item page returns to the same search', async ({ page }) => {
   await expect(search).toHaveValue('bo prime');
   await expect(results.getByRole('link', { name:'Bo Prime Set', exact:true })).toBeVisible();
 });
+
+test('prerendered words are never covered, and sorting the ducat table glides its rows', async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).covers = 0;
+    new MutationObserver((changes) => {
+      for (const { addedNodes } of changes) for (const node of addedNodes) if (node instanceof Element && node.matches('.ink-cover')) (window as any).covers++;
+    }).observe(document, { subtree: true, childList: true });
+  });
+  await page.goto('/tools/ducats-vs-platinum/');
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'flow');
+  const byName = page.getByRole('button', { name: 'Prime part' });
+  await expect(byName).toBeEnabled();
+  await byName.scrollIntoViewIfNeeded();
+  const gliding = await byName.evaluate(async (button: HTMLElement) => {
+    button.click();
+    await new Promise(requestAnimationFrame);
+    return [...document.querySelectorAll('tbody tr')].filter((row) => row.getAnimations().length > 0).length;
+  });
+  expect(gliding).toBeGreaterThan(0);
+  expect(await page.evaluate(() => (window as any).covers)).toBe(0);
+});

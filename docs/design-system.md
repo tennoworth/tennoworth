@@ -582,7 +582,7 @@ them, and no section waits for the reader to scroll to it.
 
 | Moment | What moves | Length |
 |---|---|---|
-| A choice changes (sidebar, `.ui-segmented`) | The ink block stretches to the new place, front edge first | 240 ms |
+| A choice changes (sidebar, `.ui-segmented`, tab lists) | The ink block stretches to the new place, front edge first; between wrapped rows it slides without stretching | 240 ms |
 | A view opens for the first time this session | The title decodes, rails draw, panels unroll; trend lines and bars draw with them | about 0.5 s |
 | A view opens again | A short fade | 130 ms |
 | Data replaces a placeholder | Rows are uncovered from the top behind one line | up to 340 ms |
@@ -600,7 +600,7 @@ them, and no section waits for the reader to scroll to it.
   it (the item picture viewer) opens without it.
 - A panel on its way is covered by its outline and placeholder rows, never a
   blank: a blank reads as "no data".
-- Resizing the window settles everything at once.
+- Changing the window's width settles everything at once.
 - A view hidden behind another never plays: its data is simply there on return.
 - Nothing new runs at rest. The app sits beside a game.
 - The block follows the saved mark (`aria-pressed`, `aria-checked`,
