@@ -402,6 +402,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             app.manage(crate::services::inventory::auto_scan::AutoScanState::from_db(&store));
             app.manage(crate::services::wfm::presence::PresenceState::from_db(&store));
             app.manage(store);
+            app.manage(crate::services::report::Unanswered::default());
             crate::services::telemetry::usage::start(app.handle().clone());
             crate::services::telemetry::reports::start(app.handle().clone());
             crate::shell::update_notes::initialize(app.handle(), profile_existed);
@@ -626,11 +627,13 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
         .run(move |app, event| {
             // What TennoWorth kept up must not outlive it: say Invisible first.
             if matches!(event, tauri::RunEvent::Exit) {
+                let reports = crate::services::report::keep_unanswered(app);
                 diagnostics::end_session();
                 if let Some(presence) = app.try_state::<crate::services::wfm::presence::PresenceState>() {
                     presence.shutdown();
                 }
                 diagnostics::flush(DIAGNOSTICS_FLUSH);
+                reports.finish();
             }
             if ocr_boot_probe && matches!(event, tauri::RunEvent::Ready) {
                 app.cleanup_before_exit();

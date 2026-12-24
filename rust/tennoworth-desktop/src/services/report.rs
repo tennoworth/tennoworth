@@ -7,11 +7,13 @@
 //! here: what is copied or saved is exactly what the player reviewed.
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::sync::{mpsc, Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 
+use crate::poison::guard;
 use crate::services::market::cache::{artifact_client, read_bounded};
 
 const MAX_PICTURE_BYTES: usize = 16 * 1024 * 1024;
@@ -386,9 +388,113 @@ pub struct SendAnswer {
 /// Send a reviewed report to the maintainer's private inbox, only when the
 /// player pressed Send. An error means that no answer came.
 #[tauri::command]
-pub async fn send_report(report: PrivateReport) -> Result<SendAnswer, String> {
+pub async fn send_report(
+    app: tauri::AppHandle,
+    report: PrivateReport,
+) -> Result<SendAnswer, String> {
+    use tauri::Manager;
     let url = send_url().ok_or_else(|| "This build does not send reports.".to_string())?;
+    let _sending = app.state::<Unanswered>().hold(&report);
     send_to(&url, report).await
+}
+
+/// Reports on their way to the inbox. One still here when TennoWorth closes is
+/// saved, because nobody will see its answer.
+#[derive(Default)]
+pub struct Unanswered(Arc<Mutex<Vec<Arc<PrivateReport>>>>);
+
+struct Sending(Arc<Mutex<Vec<Arc<PrivateReport>>>>, Arc<PrivateReport>);
+
+impl Drop for Sending {
+    fn drop(&mut self) {
+        guard(&self.0).retain(|report| !Arc::ptr_eq(report, &self.1));
+    }
+}
+
+impl Unanswered {
+    fn hold(&self, report: &PrivateReport) -> Sending {
+        let report = Arc::new(report.clone());
+        guard(&self.0).push(Arc::clone(&report));
+        Sending(Arc::clone(&self.0), report)
+    }
+
+    fn save_into(&self, dir: &Path) {
+        let reports = guard(&self.0).clone();
+        for report in reports {
+            let code: String = report.reference.chars().take(8).collect();
+            let text = format!(
+                "{}\n\nReport code: {code}\nTennoWorth closed while sending this report, so it may not have arrived.\n",
+                report.text
+            );
+            let stem = file_stem(&today(), report.item.as_deref().unwrap_or("report"));
+            let png = report
+                .picture
+                .as_deref()
+                .and_then(|png_base64| picture(png_base64).ok());
+            let saved = match &png {
+                Some((png, _)) => save_into(dir, &stem, &text, Some(png))
+                    .or_else(|_| save_into(dir, &stem, &text, None)),
+                None => save_into(dir, &stem, &text, None),
+            };
+            if let Err(e) = saved {
+                tracing::error!("a report being sent could not be saved: {e}");
+            }
+        }
+    }
+}
+
+fn today() -> String {
+    jiff::Timestamp::now()
+        .to_string()
+        .chars()
+        .take(10)
+        .collect()
+}
+
+/// No longer than closing already waits for the goodbye to warframe.market.
+const KEEP_LIMIT: Duration = Duration::from_secs(3);
+
+/// Saves the reports still being sent, beside the rest of the exit work.
+pub struct Keeping(Option<(Instant, mpsc::Receiver<()>)>);
+
+pub fn keep_unanswered(app: &tauri::AppHandle) -> Keeping {
+    use tauri::Manager;
+    let Some(unanswered) = app.try_state::<Unanswered>() else {
+        return Keeping(None);
+    };
+    if guard(&unanswered.0).is_empty() {
+        return Keeping(None);
+    }
+    let reports = Unanswered(Arc::clone(&unanswered.0));
+    let app = app.clone();
+    keep(move || match reports_dir(&app) {
+        Ok(dir) => reports.save_into(&dir),
+        Err(e) => tracing::error!("a report being sent could not be saved: {e}"),
+    })
+}
+
+fn keep(save: impl FnOnce() + Send + 'static) -> Keeping {
+    let (tx, rx) = mpsc::channel();
+    let started = Instant::now();
+    let spawned = std::thread::Builder::new()
+        .name("keep-reports".into())
+        .spawn(move || {
+            save();
+            let _ = tx.send(());
+        });
+    Keeping(spawned.is_ok().then_some((started, rx)))
+}
+
+impl Keeping {
+    pub fn finish(self) {
+        self.finish_within(KEEP_LIMIT);
+    }
+
+    fn finish_within(self, limit: Duration) {
+        if let Some((started, saved)) = self.0 {
+            let _ = saved.recv_timeout(limit.saturating_sub(started.elapsed()));
+        }
+    }
 }
 
 /// Development builds and probes never reach the real inbox.
@@ -462,13 +568,15 @@ fn shrink_to(mut png: Vec<u8>, rgba: image::RgbaImage, limit: usize) -> Result<V
 }
 
 #[tauri::command]
-pub fn show_saved_reports(app: tauri::AppHandle) -> Result<(), String> {
-    use tauri_plugin_opener::OpenerExt;
+pub async fn show_saved_reports(app: tauri::AppHandle) -> Result<(), String> {
     let dir = reports_dir(&app)?;
     std::fs::create_dir_all(&dir).map_err(|_| "Could not open the reports folder.".to_string())?;
-    app.opener()
-        .open_path(dir.display().to_string(), None::<&str>)
-        .map_err(|_| "Could not open the reports folder.".to_string())
+    crate::services::browser::open_folder(app, dir)
+        .await
+        .map_err(|e| {
+            tracing::warn!("could not open the reports folder: {e}");
+            "Could not open the reports folder.".to_string()
+        })
 }
 
 /// An issue by number and the day it was opened, never its title: anyone can
@@ -844,6 +952,67 @@ mod tests {
             answer(422, false)
         );
         served.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_report_still_being_sent_when_the_app_closes_is_saved() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let unanswered = Unanswered::default();
+        let mut sent = report(Some(png_of(4, 3)));
+        sent.contact = Some("tenno".into());
+        let dir = tempfile::tempdir().unwrap();
+        {
+            let _sending = unanswered.hold(&sent);
+            let waiting = send_to(&url, sent.clone());
+            assert!(tokio::time::timeout(Duration::from_millis(200), waiting)
+                .await
+                .is_err());
+            unanswered.save_into(dir.path());
+        }
+        let files: Vec<PathBuf> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|file| file.unwrap().path())
+            .collect();
+        assert_eq!(files.len(), 2, "{files:?}");
+        let with = |ending: &str| {
+            let path = files.iter().find(|p| p.extension().unwrap() == ending);
+            std::fs::read(path.unwrap()).unwrap()
+        };
+        let text = String::from_utf8(with("txt")).unwrap();
+        assert!(text.contains(&sent.text));
+        assert!(text.contains("Report code: abababab\n") && text.contains("may not have arrived"));
+        assert!(!text.contains(sent.contact.as_deref().unwrap()));
+        assert_eq!(
+            base64::engine::general_purpose::STANDARD.encode(with("png")),
+            sent.picture.unwrap()
+        );
+
+        // Answered: nothing is left to save.
+        let later = tempfile::tempdir().unwrap();
+        unanswered.save_into(later.path());
+        assert_eq!(std::fs::read_dir(later.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn closing_waits_for_the_copy_but_not_for_a_stuck_disk() {
+        let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let saved = Arc::clone(&done);
+        keep(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            saved.store(true, std::sync::atomic::Ordering::SeqCst);
+        })
+        .finish_within(Duration::from_secs(30));
+        assert!(done.load(std::sync::atomic::Ordering::SeqCst));
+
+        let (release, stuck) = mpsc::channel::<()>();
+        let started = Instant::now();
+        keep(move || {
+            let _ = stuck.recv_timeout(Duration::from_secs(20));
+        })
+        .finish_within(Duration::from_millis(50));
+        assert!(started.elapsed() < Duration::from_secs(10));
+        let _ = release.send(());
     }
 
     #[test]

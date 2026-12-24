@@ -321,7 +321,9 @@ fn build_updater(app: &AppHandle) -> Option<tauri_plugin_updater::Updater> {
         .timeout(CHECK_TIMEOUT)
         // Windows: the updater exits without `RunEvent::Exit`, so this hook does that cleanup.
         .on_before_exit(move || {
+            let reports = crate::services::report::keep_unanswered(&exiting);
             diagnostics::end_session();
+            reports.finish();
             exiting.cleanup_before_exit();
         });
     if let Ok(raw) = std::env::var("TENNOWORTH_UPDATE_URL") {
