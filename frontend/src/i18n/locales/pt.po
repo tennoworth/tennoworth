@@ -10344,17 +10344,17 @@ msgctxt "sharing.loadFailed"
 msgid "Could not read what is shared. No change has been made."
 msgstr "Não foi possível ler o que é compartilhado. Nada foi alterado."
 
-#. Error before a Try again button.
+#. Error before a Try again button. {level} is the name of a sharing level.
 #, fuzzy
 msgctxt "sharing.raiseFailed"
-msgid "Couldn’t save this level. Nothing new is shared."
-msgstr "Não foi possível salvar este nível. Nada de novo é compartilhado."
+msgid "Couldn’t save “{level}”. Nothing new is shared."
+msgstr "Não foi possível salvar “{level}”. Nada de novo é compartilhado."
 
-#. Error before a Try again button.
+#. Error before a Try again button. {level} is the name of a sharing level.
 #, fuzzy
 msgctxt "sharing.lowerFailed"
-msgid "Couldn’t save this level. What it leaves out has stopped for now, but would start again with TennoWorth. Nothing from the time it was stopped is ever sent. Try again before closing it."
-msgstr "Não foi possível salvar este nível. O que ele deixa de fora parou por enquanto, mas voltaria com o TennoWorth. Nada do período em que ficou parado é enviado. Tente de novo antes de fechá-lo."
+msgid "Couldn’t save “{level}”. What it leaves out has stopped for now, but would start again with TennoWorth. Nothing from the time it was stopped is ever sent. Try again before closing it."
+msgstr "Não foi possível salvar “{level}”. O que ele deixa de fora parou por enquanto, mas voltaria com o TennoWorth. Nada do período em que ficou parado é enviado. Tente de novo antes de fechá-lo."
 
 #. Error before a Try again button.
 #, fuzzy

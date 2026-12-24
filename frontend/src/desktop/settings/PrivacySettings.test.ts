@@ -124,7 +124,47 @@ describe('sharing scale', () => {
     await ready();
     await fireEvent.click(rung('Nothing'));
     expect((await screen.findByRole('alert')).textContent).toMatch(/would start again with TennoWorth\. Nothing from the time it was stopped is ever sent\. Try again before closing it/);
-    expect(chosen()).toEqual(['Nothing']);
+    expect(screen.getByRole('alert').textContent).toContain('Couldn’t save “Nothing”');
+    // In force, but not saved, so it is not marked as the choice.
+    expect(chosen()).toEqual(['+ Diagnostics']);
+    expect(document.querySelector('.status')?.textContent).toContain('Nothing is shared.');
+  });
+
+  it('moves the mark only once a choice is saved', async () => {
+    const { save, state } = mount(at('prices'));
+    await ready();
+    const moves: string[] = [];
+    const watch = new MutationObserver((changes) => {
+      for (const { target } of changes) moves.push(`${(target as Element).querySelector('.step')?.textContent} ${(target as Element).getAttribute('aria-checked')}`);
+    });
+    watch.observe(screen.getByRole('radiogroup'), { subtree: true, attributeFilter: ['aria-checked'] });
+    const seen = async () => { await new Promise((resolve) => setTimeout(resolve, 0)); return moves.splice(0); };
+    let finish = (_: boolean) => {};
+    const answer = (saved: SharingStatus, refused: SharingStatus = saved) => save.mockImplementationOnce(() => new Promise((resolve, reject) => {
+      finish = (ok) => { state.sharing = ok ? saved : refused; if (ok) resolve(saved); else reject(new Error('disk full')); };
+    }));
+
+    // Raising: nothing while it is being saved, nothing when it is refused.
+    answer(at('diagnostics'), at('prices'));
+    await fireEvent.click(rung('+ Diagnostics'));
+    expect(await seen()).toEqual([]);
+    finish(false);
+    await screen.findByRole('alert');
+    expect(await seen()).toEqual([]);
+    // Lowering that nothing could keep: in force, but the mark waits.
+    answer(at('count'), { ...at('count'), unsaved: { level: 'count', survives_restart: false } });
+    await fireEvent.click(rung('Daily count'));
+    finish(false);
+    await waitFor(() => expect(document.querySelector('.status')?.textContent).toContain('Sharing the daily count.'));
+    expect(await seen()).toEqual([]);
+    expect(chosen()).toEqual(['+ Prices']);
+    answer(at('count'));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    expect(await seen()).toEqual([]);
+    finish(true);
+    await waitFor(() => expect(chosen()).toEqual(['Daily count']));
+    expect((await seen()).sort()).toEqual(['+ Prices false', 'Daily count true']);
+    watch.disconnect();
   });
 
   it('still says an unsaved level after leaving Settings, and lets it be chosen again', async () => {

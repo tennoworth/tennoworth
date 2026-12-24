@@ -18,20 +18,28 @@
     active?: boolean;
   } = $props();
   let saving = $state(false);
-  let failed = $state<{ what: 'load' | 'level' | 'rivens' | 'repair'; retry: () => Promise<void> } | null>(null);
+  // The level the scale marks. One that nothing could keep is already in force,
+  // but the next start would not follow it, so the mark stays on the last saved one.
+  let settled = $state<SharingLevel | null>(null);
+  function show(next: SharingStatus) {
+    status = next;
+    if (!next.unsaved || next.unsaved.survives_restart) settled = next.level;
+  }
+  let failed = $state<{ what: 'load' | 'level' | 'rivens' | 'repair'; retry: () => Promise<void>; level?: SharingLevel } | null>(null);
+  const name = (level: SharingLevel) => t(`sharing.${level}`);
   // A level the settings refused is still unsaved after leaving and coming
   // back, or a reload, so the native status says so and not only this panel.
   const problem = $derived.by(() => {
     const unsaved = status?.unsaved;
     if (failed?.what === 'load') return { message: t('sharing.loadFailed'), retry: failed.retry };
-    if (unsaved) return { message: t(unsaved.survives_restart ? 'sharing.lowerKept' : 'sharing.lowerFailed'), retry: () => choose(unsaved.level) };
-    if (failed?.what === 'level') return { message: t(status ? 'sharing.raiseFailed' : 'sharing.lowerFailed'), retry: failed.retry };
+    if (unsaved) return { message: unsaved.survives_restart ? t('sharing.lowerKept') : t('sharing.lowerFailed', { level: name(unsaved.level) }), retry: () => choose(unsaved.level) };
+    if (failed?.what === 'level') return { message: status ? t('sharing.raiseFailed', { level: name(failed.level!) }) : t('sharing.lowerFailed', { level: name(failed.level!) }), retry: failed.retry };
     if (status?.blocked.length) return { message: t(failed?.what === 'repair' ? 'sharing.repairFailed' : 'sharing.blockedHelp') + (status.blocked.includes('prices') ? ` ${t('sharing.blockedPrices')}` : ''), retry: repair, label: t('sharing.repair') };
     return null;
   });
 
   async function load() {
-    try { status = await transport.getSharing(); if (failed?.what === 'load' || (failed?.what === 'level' && !status.unsaved)) failed = null; }
+    try { const next = await transport.getSharing(); show(next); if (failed?.what === 'load' || (failed?.what === 'level' && !next.unsaved)) failed = null; }
     catch { status = null; failed = { what: 'load', retry: load }; }
   }
   let mounted = $state(false);
@@ -40,23 +48,23 @@
 
   async function choose(level: SharingLevel) {
     saving = true; failed = null;
-    try { status = await transport.setSharingLevel(level); }
+    try { show(await transport.setSharingLevel(level)); }
     catch {
-      try { status = await transport.getSharing(); }
+      try { show(await transport.getSharing()); }
       catch { status = null; }
-      failed = { what: 'level', retry: () => choose(level) };
+      failed = { what: 'level', level, retry: () => choose(level) };
     }
     finally { saving = false; }
   }
   async function repair() {
     saving = true; failed = null;
-    try { status = await transport.repairSharing(); }
+    try { show(await transport.repairSharing()); }
     catch { failed = { what: 'repair', retry: repair }; }
     finally { saving = false; }
   }
   async function includeRivens() {
     saving = true; failed = null;
-    try { status = await transport.includeRivenSales(); }
+    try { show(await transport.includeRivenSales()); }
     catch { failed = { what: 'rivens', retry: includeRivens }; }
     finally { saving = false; }
   }
@@ -68,7 +76,7 @@
   <h4 id="sharing-title">{t('sharing.title')}</h4>
   <p class="lead">{t('sharing.lead')}</p>
   {#if status && status.level === null}<div class="ui-notice inset kept">{t('sharing.pricesOnly')}</div>{/if}
-  <div class="inset"><SharingScale level={status?.level ?? null} {saving} disabled={!status?.available} again={Boolean(status?.unsaved)} onchoose={choose} /></div>
+  <div class="inset"><SharingScale level={settled} {saving} disabled={!status?.available} again={Boolean(status?.unsaved)} onchoose={choose} /></div>
   {#if problem}{@render failure(problem)}{/if}
   <div class="inset status" role="status">
     {#if status}{t(sharingSentence(status, historyOff))}{:else if !failed}{t('privacy.loading')}{/if}

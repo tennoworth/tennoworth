@@ -10344,17 +10344,17 @@ msgctxt "sharing.loadFailed"
 msgid "Could not read what is shared. No change has been made."
 msgstr "Neyin paylaşıldığı okunamadı. Hiçbir şey değiştirilmedi."
 
-#. Error before a Try again button.
+#. Error before a Try again button. {level} is the name of a sharing level.
 #, fuzzy
 msgctxt "sharing.raiseFailed"
-msgid "Couldn’t save this level. Nothing new is shared."
-msgstr "Bu düzey kaydedilemedi. Yeni bir şey paylaşılmıyor."
+msgid "Couldn’t save “{level}”. Nothing new is shared."
+msgstr "“{level}” kaydedilemedi. Yeni bir şey paylaşılmıyor."
 
-#. Error before a Try again button.
+#. Error before a Try again button. {level} is the name of a sharing level.
 #, fuzzy
 msgctxt "sharing.lowerFailed"
-msgid "Couldn’t save this level. What it leaves out has stopped for now, but would start again with TennoWorth. Nothing from the time it was stopped is ever sent. Try again before closing it."
-msgstr "Bu düzey kaydedilemedi. Dışarıda bıraktıkları şimdilik durdu, ancak TennoWorth ile yeniden başlar. Durduğu süreden hiçbir şey asla gönderilmez. Kapatmadan önce tekrar dene."
+msgid "Couldn’t save “{level}”. What it leaves out has stopped for now, but would start again with TennoWorth. Nothing from the time it was stopped is ever sent. Try again before closing it."
+msgstr "“{level}” kaydedilemedi. Dışarıda bıraktıkları şimdilik durdu, ancak TennoWorth ile yeniden başlar. Durduğu süreden hiçbir şey asla gönderilmez. Kapatmadan önce tekrar dene."
 
 #. Error before a Try again button.
 #, fuzzy

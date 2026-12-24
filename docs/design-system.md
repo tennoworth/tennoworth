@@ -762,8 +762,10 @@ line says so too. A damaged record gets one error with a Start fresh button,
 which repairs it without changing the level. After a failed save, the text says
 whether what was stopped stays stopped after a restart, and stays until the
 level is stored; Try again saves that lower level, never a higher one chosen
-since. A level never gains a new kind silently: old
-consents keep their meaning and get a row of their own, as riven sales do.
+since. The mark (`aria-checked`) moves only once a level is saved: not on a click,
+not while it is being saved, and not for one that was refused. A lowered level
+that only the fallback file could keep counts as saved. A level never gains a new
+kind silently: old consents keep their meaning and get a row of their own, as riven sales do.
 Text about delivery names Cloudflare, where the encryption ends. Select Sharing scale in the living
 styleguide's Data state control.
 

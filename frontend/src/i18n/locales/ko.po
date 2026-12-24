@@ -10344,17 +10344,17 @@ msgctxt "sharing.loadFailed"
 msgid "Could not read what is shared. No change has been made."
 msgstr "공유 중인 내용을 읽지 못했습니다. 변경된 것은 없습니다."
 
-#. Error before a Try again button.
+#. Error before a Try again button. {level} is the name of a sharing level.
 #, fuzzy
 msgctxt "sharing.raiseFailed"
-msgid "Couldn’t save this level. Nothing new is shared."
-msgstr "이 단계를 저장하지 못했습니다. 새로 공유되는 것은 없습니다."
+msgid "Couldn’t save “{level}”. Nothing new is shared."
+msgstr "“{level}”을(를) 저장하지 못했습니다. 새로 공유되는 것은 없습니다."
 
-#. Error before a Try again button.
+#. Error before a Try again button. {level} is the name of a sharing level.
 #, fuzzy
 msgctxt "sharing.lowerFailed"
-msgid "Couldn’t save this level. What it leaves out has stopped for now, but would start again with TennoWorth. Nothing from the time it was stopped is ever sent. Try again before closing it."
-msgstr "이 단계를 저장하지 못했습니다. 제외된 항목은 지금 멈췄지만 TennoWorth를 다시 실행하면 재개됩니다. 멈춰 있던 동안의 내용은 절대 보내지 않습니다. 닫기 전에 다시 시도하세요."
+msgid "Couldn’t save “{level}”. What it leaves out has stopped for now, but would start again with TennoWorth. Nothing from the time it was stopped is ever sent. Try again before closing it."
+msgstr "“{level}”을(를) 저장하지 못했습니다. 제외된 항목은 지금 멈췄지만 TennoWorth를 다시 실행하면 재개됩니다. 멈춰 있던 동안의 내용은 절대 보내지 않습니다. 닫기 전에 다시 시도하세요."
 
 #. Error before a Try again button.
 #, fuzzy

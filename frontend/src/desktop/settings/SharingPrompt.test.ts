@@ -87,6 +87,7 @@ describe('the one-time sharing question', () => {
     await fireEvent.click(await rung(/^\+ Prices/));
     expect((await screen.findByRole('alert')).textContent).toMatch(/Nothing is shared/);
     expect(question()).not.toBeNull();
+    expect(screen.getAllByRole('radio').map((el) => el.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false', 'false']);
     expect(s.saved().prompts[ID].done).toBeUndefined();
     // Every answer needs a save, so without a way out it could never be put away.
     await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
