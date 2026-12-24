@@ -38,7 +38,7 @@ jobs:
       # One publisher failing must not stop the other from being dispatched.
       fail-fast: false
       matrix:
-        workflow: [build-web.yml, build-usage.yml, build-reports.yml]
+        workflow: [build-web.yml, build-usage.yml, build-reports.yml, build-feedback.yml, build-diagnostics.yml]
     steps:
       # Dispatch `${{ matrix.workflow }}` on `main` and then require it to have
       # actually done something. `gh workflow run` exits 0 as soon as the run is
@@ -54,6 +54,15 @@ jobs:
           WORKFLOW: ${{ matrix.workflow }}
         run: |
           set -euo pipefail
+
+          # This list comes from `develop`, so a new publisher is on it before a
+          # promotion brings its workflow to `main`. Until then there is nothing
+          # to repair.
+          published=$(gh api "repos/$GITHUB_REPOSITORY/contents/.github/workflows?ref=main" --jq '.[].name')
+          if ! grep -qx "$WORKFLOW" <<<"$published"; then
+            echo "::notice::$WORKFLOW is not on main yet."
+            exit 0
+          fi
 
           # The id of the newest dispatch run before we fire, so the wait below
           # cannot mistake someone else's run for ours.

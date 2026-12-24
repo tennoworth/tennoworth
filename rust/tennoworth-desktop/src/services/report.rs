@@ -352,6 +352,8 @@ fn save_into(
 const SEND_URL: &str = "https://tennoworth.app/api/feedback/report";
 /// What the inbox accepts for one picture.
 const MAX_SENT_PICTURE_BYTES: usize = 1536 * 1024;
+/// The inbox's answer to a valid report whose picture it cannot keep.
+const SEND_WITHOUT_PICTURE: u16 = 422;
 const SEND_TIMEOUT: Duration = Duration::from_secs(40);
 
 /// A reviewed report as the feedback inbox takes it. `reference` identifies it
@@ -413,8 +415,7 @@ async fn send_to(url: &str, mut report: PrivateReport) -> Result<SendAnswer, Str
         .build()
         .map_err(|_| "Could not send the report.".to_string())?;
     let mut status = deliver(&client, url, &report).await?;
-    // 422: a valid report whose picture the inbox cannot keep.
-    let picture_left_out = status == 422 && report.picture.take().is_some();
+    let picture_left_out = status == SEND_WITHOUT_PICTURE && report.picture.take().is_some();
     if picture_left_out {
         status = deliver(&client, url, &report).await?;
     }
@@ -687,6 +688,37 @@ mod tests {
             "text": "It sells for 7p.", "contact": null, "picture": picture,
         }))
         .unwrap()
+    }
+
+    /// The contract the inbox's own tests read too.
+    #[test]
+    fn the_app_sends_what_the_inbox_takes() {
+        let shared: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../tests/fixtures/feedback.json")).unwrap();
+        for accepted in shared["accepted"].as_array().unwrap() {
+            let ours: PrivateReport = serde_json::from_value(accepted.clone()).unwrap();
+            let sent = serde_json::to_value(ours).unwrap();
+            for (field, value) in sent.as_object().unwrap() {
+                assert_eq!(value, &accepted[field], "{field}");
+            }
+        }
+        let fields = |value: &serde_json::Value| {
+            let mut names: Vec<String> = value.as_object().unwrap().keys().cloned().collect();
+            names.sort();
+            names
+        };
+        assert_eq!(
+            fields(&serde_json::to_value(report(None)).unwrap()),
+            fields(&shared["accepted"][0])
+        );
+        let limits = &shared["limits"];
+        assert_eq!(limits["picture_bytes"], MAX_SENT_PICTURE_BYTES);
+        assert_eq!(limits["picture_side"], MAX_PICTURE_SIDE);
+        assert_eq!(limits["text_bytes"], MAX_TEXT_BYTES);
+        assert_eq!(
+            shared["answers"]["send_without_picture"],
+            SEND_WITHOUT_PICTURE
+        );
     }
 
     type Received = (String, serde_json::Value);

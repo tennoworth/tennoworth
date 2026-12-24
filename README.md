@@ -261,11 +261,14 @@ DE public data  ── drop tables + world state ►      └── optional WFM
 ```
 
 - TennoWorth has no user-account backend or inventory upload service. The
-  hosted site is static and never receives inventory. The only collectors
-  belong to one desktop sharing scale, off by default, where each level includes
-  the ones before it: a daily [installation count](docs/usage-counting.md),
-  anonymous [price reports](docs/price-reports.md) of your platinum trades, and
-  codes for what broke in the app.
+  hosted site is static and never receives inventory. What the desktop app
+  shares on its own belongs to one sharing scale, off by default, where each
+  level includes the ones before it: a daily
+  [installation count](docs/usage-counting.md), anonymous
+  [price reports](docs/price-reports.md) of your platinum trades, and
+  [codes for what broke](docs/diagnostics-counts.md) in the app. A private
+  [feedback inbox](docs/feedback-inbox.md) takes the reports you choose to
+  send from the app or the site.
 - The desktop scan extracts the session values needed to request inventory
   from Digital Extremes. The resulting inventory, snapshots, settings, watches,
   ledger, protected selling plan, notification history, and pending listing
@@ -313,8 +316,8 @@ and its development-only `?styleguide` reference.
 `develop` is the integration branch. `main` is production and deploys the web
 app; production promotion is fast-forward only. Desktop releases are built
 from `main` and tagged `desktop-v<version>`. The site, usage collector, price-report
-service and signed policy use rolling release tags and are not desktop versions; the
-host-only scrape pipeline is deployed directly from a reviewed revision.
+service, feedback inbox, problem-code counter and signed policy use rolling release tags and are not
+desktop versions; the host-only scrape pipeline is deployed directly from a reviewed revision.
 
 See [`CHANGELOG.md`](CHANGELOG.md) for desktop release history and
 [`docs/releasing.md`](docs/releasing.md) for the release policy and procedure.

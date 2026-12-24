@@ -1,0 +1,35 @@
+{
+  "answers": {
+    "kept": 204,
+    "invalid": 400,
+    "already_kept": 409,
+    "too_large": 413,
+    "send_without_picture": 422,
+    "too_many": 429,
+    "unavailable": 503
+  },
+  "kinds": ["wrong", "broke", "confusing", "idea"],
+  "limits": {
+    "text_bytes": 65536,
+    "picture_bytes": 1572864,
+    "picture_side": 8192,
+    "contact_chars": 64,
+    "version_chars": 64,
+    "os_chars": 64
+  },
+  "accepted": [
+    { "v": 1, "ref": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "kind": "wrong", "surface": "desktop", "version": "0.10.118 (build 1a2b3c4)", "os": "Windows", "item": "arcane_energize", "text": "It sells for 7p, not 62p.\n\nLow ask: 62p", "contact": "tenno", "picture": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" },
+    { "v": 1, "ref": "f123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", "kind": "idea", "surface": "website", "version": "1a2b3c4", "text": "أضف العربية" }
+  ],
+  "refused": [
+    { "why": "another contract version", "change": { "v": 2 } },
+    { "why": "a reference that is not 64 lowercase hex characters", "change": { "ref": "0123" } },
+    { "why": "an unknown type", "change": { "kind": "praise" } },
+    { "why": "a surface no client has", "change": { "surface": "discord" } },
+    { "why": "no app version", "change": { "version": " " } },
+    { "why": "an item that is not a warframe.market id", "change": { "item": "Arcane Energize" } },
+    { "why": "no text", "change": { "text": " \n " } },
+    { "why": "a picture that is not a PNG", "change": { "picture": "R0lGODlhAQABAAAAACw=" } },
+    { "why": "a field the contract does not name", "change": { "account": "private" } }
+  ]
+}

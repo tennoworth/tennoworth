@@ -1,12 +1,15 @@
 #!/bin/sh
 set -eu
-# Install the newest verified build of one opt-in collector (usage or reports).
+# Install the newest verified build of one collector (usage, reports, feedback
+# or diagnostics).
 # Checksum verification precedes replacement; failed health checks restore the
 # previous binary.
 case "${1:-}" in
   usage) port=8082; label=Usage ;;
   reports) port=8083; label=Reports ;;
-  *) echo 'usage: pull-collector.sh usage|reports' >&2; exit 2 ;;
+  feedback) port=8086; label=Feedback ;;
+  diagnostics) port=8087; label=Diagnostics ;;
+  *) echo 'usage: pull-collector.sh usage|reports|feedback|diagnostics' >&2; exit 2 ;;
 esac
 name=$1
 exec 9>"/srv/wfm/.$name-pull.lock"
@@ -33,7 +36,14 @@ case "$comment" in
 esac
 bin="/srv/wfm/bin/$binary"
 mkdir -p /srv/wfm/bin
-if cmp -s "$stage/$binary" "$bin"; then exit 0; fi
+# install-services.sh leaves the monitor enabled but not started until there is a
+# build, so it is started here. Every run does it, which also covers a box where
+# it never started; `systemctl disable` keeps it off.
+start_monitor() {
+  monitor="tennoworth-collector-monitor@$name.timer"
+  if systemctl is-enabled --quiet "$monitor"; then systemctl start "$monitor"; fi
+}
+if cmp -s "$stage/$binary" "$bin"; then start_monitor; exit 0; fi
 if [ -f "$bin" ]; then cp "$bin" "$bin.previous"; fi
 install -m 0755 "$stage/$binary" "$bin.new"
 mv "$bin.new" "$bin"
@@ -52,3 +62,4 @@ if ! (systemctl restart "$unit" && healthy); then
   echo "$label collector health check failed" >&2
   exit 1
 fi
+start_monitor

@@ -50,14 +50,31 @@ The product crosses the following trust boundaries:
    scan does.
 
 3. **Opt-in collectors** (`rust/tennoworth-collectors`). Separate loopback
-   services receive daily usage tokens, anonymous trade-price reports, riven
-   sales by weapon and verdict, roll guide ratings, and problem codes through
-   the public proxy. They receive no inventory or account credentials. A report sent with Send
-   takes the same route, only when the player presses it, and can show items
-   they own. Their unauthenticated inputs
-   are untrusted: random contributor ids do not establish independent people.
-   Reported prices remain separate from sell-priority scoring. Retention and
-   infrastructure visibility are described below.
+   services receive daily usage tokens and anonymous trade-price reports, riven
+   sales by weapon and verdict, and roll guide ratings through the public
+   proxy. They receive no inventory or account credentials. Their
+   unauthenticated inputs are untrusted: random contributor ids do not
+   establish independent people. Reported prices remain separate from
+   sell-priority scoring. Retention and infrastructure visibility are described
+   below.
+
+   A third service of the same crate is a **private feedback inbox**: a
+   write-only public route that takes the reports a player reviewed and sent
+   from the app or the website. A report can show items the player owns; "A
+   report leaves only when you send, post or paste it" below says what it
+   holds. Its input is untrusted text and pictures. Nothing on the host decodes
+   a picture, the text loses control characters before it is stored, and no
+   route reads either back. See [the feedback inbox](docs/feedback-inbox.md)
+   for limits, retention and what backups may hold.
+
+   A fourth service is a write-only **problem-code counter**. The desktop app
+   sends to it only on the + Diagnostics level, as "Desktop diagnostics" below
+   says. It takes closed problem codes, a coarse count, the app version and Windows or Linux,
+   and refuses a report with anything else in it. It keeps no report: only
+   totals, by day for 14 days and by month for at most 365, and each report's
+   one-use token with its day for 14 days. With few people sharing, a day's
+   totals can be one player's whole report, and the maintainer could follow a
+   version only one player uses over time. See [diagnostics counts](docs/diagnostics-counts.md).
 
 4. **Private announcement publisher** (`rust/tennoworth-publisher`). Its
    separately built dashboard is protected by Cloudflare Access. The API
@@ -181,14 +198,15 @@ The product crosses the following trust boundaries:
   before the review has shown it. A picture over the inbox's limit is made
   smaller first. If the inbox still cannot keep it, the report is sent once
   more without the picture, and the app says so. A sent report has no public
-  page, and the maintainer reads it on the host. Cloudflare carries it and
-  ends its encryption, so it could technically read the content and it sees
-  your IP address, which the inbox does not store. Pictures and Discord names
-  are deleted after 90 days and the rest after 365 days; a name typed in the
-  note stays as long as the note, and host backups can hold copies longer.
-  Quote the report code on Discord to have a report deleted. When a send
-  fails, or its picture is not kept, the report is saved under
-  Documents/TennoWorth/reports. **Post on GitHub** is public: it opens a
+  page, and the maintainer reads it on the host. The maintainer never copies
+  your words or picture into a public issue without asking you. Cloudflare
+  carries the report and ends its encryption, so it could technically read the
+  content and it sees your IP address, which the inbox does not store.
+  Pictures and Discord names are deleted after 90 days and the rest after 365
+  days; a name typed in the note stays as long as the note, and host backups
+  can hold copies longer. Quote the report code on Discord to have a report
+  deleted. When a send fails, or its picture is not kept, the report is saved
+  under Documents/TennoWorth/reports. **Post on GitHub** is public: it opens a
   prefilled issue in your browser and puts the picture on the clipboard for
   you to paste (adding to an open issue puts the report's text there first),
   and both are also saved in that folder. The website's report sheet has the
@@ -304,7 +322,8 @@ The product crosses the following trust boundaries:
   for 14 days so that a repeat is not counted twice. With few people sharing, a
   day's totals can be one player's whole report, and the maintainer could follow
   a version only one player uses over time. A delivered report cannot be
-  withdrawn, and the totals cannot say how many people had a problem.
+  withdrawn, and the totals cannot say how many people had a problem. See
+  [diagnostics counts](docs/diagnostics-counts.md).
 
 See [daily installation counts](docs/usage-counting.md) for the data flow,
 recovery behaviour, testing exclusions, and known counting limitations.

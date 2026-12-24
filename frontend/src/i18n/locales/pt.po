@@ -15677,8 +15677,8 @@ msgstr "Publicar no GitHub é público: qualquer pessoa pode ler a issue e ver a
 #. Fine print under the send buttons: who can read a report sent with Send, and for how long.
 #, fuzzy
 msgctxt "report.private"
-msgid "Send is not public: the report goes to TennoWorth’s maintainer. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
-msgstr "Enviar não é público: o relato vai para o responsável pelo TennoWorth. A Cloudflare o transporta e tecnicamente poderia lê-lo. As imagens e seu nome do Discord são apagados após 90 dias, e o resto após um ano; os backups do servidor podem guardar cópias por mais tempo."
+msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "Enviar não é público: o relato vai para o responsável pelo TennoWorth, que nunca copia suas palavras ou sua imagem para uma issue pública sem perguntar a você. A Cloudflare o transporta e tecnicamente poderia lê-lo. As imagens e seu nome do Discord são apagados após 90 dias, e o resto após um ano; os backups do servidor podem guardar cópias por mais tempo."
 
 #. Label of the optional field for a name to reply to.
 #, fuzzy

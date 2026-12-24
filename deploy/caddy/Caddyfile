@@ -3,7 +3,7 @@
 # hostname at it. Bound to loopback below - the tunnel reaches it, nothing else
 # does; a bare `:8081` would listen on every interface.
 
-# Proxying shared by the opt-in collectors: client identity headers never reach
+# Proxying shared by the collectors: client identity headers never reach
 # the loopback service, and a stalled service fails fast instead of holding the
 # connection. Imported inside each collector's reverse_proxy block.
 (collector_upstream) {
@@ -123,6 +123,29 @@
 		}
 	}
 
+	# Reports a player chose to send to the private inbox: write-only, stripped
+	# and unlogged like the collectors. The service has its own, smaller limit.
+	@feedback path /api/feedback/report
+	skip_log @feedback
+	handle @feedback {
+		request_body {
+			max_size 3MB
+		}
+		reverse_proxy 127.0.0.1:8086 {
+			import collector_upstream
+		}
+	}
+
+	# Problem codes from players who chose Diagnostics: write-only, stripped and
+	# unlogged like the other collectors.
+	@diagnostics path /api/diagnostics/report
+	skip_log @diagnostics
+	handle @diagnostics {
+		reverse_proxy 127.0.0.1:8087 {
+			import collector_upstream
+		}
+	}
+
 	# Handled proxy outages stay out of runtime error logs, which otherwise include client metadata.
 	# Keep debug logging disabled in production.
 	handle_errors {
@@ -131,6 +154,14 @@
 		respond @usageError "Usage counts are currently unavailable." 503
 		@reportsError path /api/reports/*
 		respond @reportsError "Price reports are currently unavailable." 503
+		# An oversized report must read as 413, not as an outage to retry.
+		@feedbackError {
+			path /api/feedback/report
+			not expression {http.error.status_code} == 413
+		}
+		respond @feedbackError "Reports cannot be received right now." 503
+		@diagnosticsError path /api/diagnostics/report
+		respond @diagnosticsError "Diagnostics cannot be received right now." 503
 		# file_server inside handle_errors keeps the error status, so this stays a
 		# real 404 rather than a soft one. The root is restated because the
 		# live-data and announcement handlers point elsewhere; API paths keep their

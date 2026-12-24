@@ -1,6 +1,6 @@
 name: collector-build
 
-# Publish one opt-in collector service from production. Each collector keeps
+# Publish one collector service from production. Each collector keeps
 # its own caller workflow, rolling release and host units; this file holds the
 # classification and publication they share.
 on:
@@ -61,7 +61,7 @@ jobs:
       # `build` covers the paths the binary is built from, not a fail-closed net:
       # an unrelated change - a frontend-only promotion - must not republish a
       # collector. Its inputs are its own module and bin, the shared gate and
-      # crate root, and the manifests; the other collector's module is not one.
+      # crate root, and the manifests; another collector's module is not one.
       - uses: ./.github/actions/classify-changes
         id: classify
         with:
@@ -174,7 +174,7 @@ jobs:
 
       # deploy/bin/pull-collector.sh requires the trusted comment to start with
       # "tennoworth-collector <binary> ", so a signature for one collector cannot
-      # install as the other.
+      # install as another.
       - name: Sign
         uses: ./.github/actions/sign-with-collector-key
         with:

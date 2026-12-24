@@ -15677,8 +15677,8 @@ msgstr "GitHub への投稿は公開されます：誰でも Issue を読めて�
 #. Fine print under the send buttons: who can read a report sent with Send, and for how long.
 #, fuzzy
 msgctxt "report.private"
-msgid "Send is not public: the report goes to TennoWorth’s maintainer. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
-msgstr "「送信」は公開されません。報告は TennoWorth の管理者に届きます。Cloudflare が中継するため、技術的には内容を読める立場にあります。画像と Discord 名は 90 日後、残りは 1 年後に削除されます。サーバーのバックアップにはより長く残ることがあります。"
+msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "「送信」は公開されません。報告は TennoWorth の管理者に届きます。管理者が、あなたに確認せずに文章や画像を公開の Issue に転載することはありません。Cloudflare が中継するため、技術的には内容を読める立場にあります。画像と Discord 名は 90 日後、残りは 1 年後に削除されます。サーバーのバックアップにはより長く残ることがあります。"
 
 #. Label of the optional field for a name to reply to.
 #, fuzzy

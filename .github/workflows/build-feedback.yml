@@ -1,0 +1,22 @@
+name: build-feedback
+
+# Publish the private feedback inbox service from production.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    uses: ./.github/workflows/collector-build.yml
+    secrets:
+      COLLECTOR_SIGNING_KEY: ${{ secrets.COLLECTOR_SIGNING_KEY }}
+    with:
+      crate: tennoworth-feedback
+      module: feedback
+      caller: build-feedback.yml
+      tag: feedback-latest
+      body: Rolling build of the private feedback inbox from main.

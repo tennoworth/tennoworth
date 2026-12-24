@@ -1,9 +1,12 @@
-//! The opt-in collectors that run on the host: the daily installation count
-//! (`usage`) and anonymous price and riven-shape reports (`reports`). They share
-//! the request quota and serve loop in `gate`, and nothing else: each binary is
-//! its own process with its own database and quota, so neither can starve the
-//! other.
+//! The collectors that run on the host: the opt-in daily installation count
+//! (`usage`), opt-in anonymous price and riven-shape reports (`reports`), opt-in
+//! problem codes (`diagnostics`), and the private inbox for reports players choose
+//! to send (`feedback`). They share the request quota and serve loop in `gate`,
+//! and nothing else: each binary is its own process with its own database and
+//! quota, so none can starve another.
 
+pub mod diagnostics;
+pub mod feedback;
 pub mod gate;
 pub mod reports;
 pub mod usage;

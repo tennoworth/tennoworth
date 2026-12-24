@@ -1,6 +1,6 @@
-//! The request gate and serve loop shared by the opt-in collectors. Each
+//! The request gate and serve loop shared by the collectors. Each
 //! collector stays its own process with its own database and quota, so a flood
-//! of one cannot starve the other; only this plumbing is common.
+//! of one cannot starve another; only this plumbing is common.
 
 use axum::{
     extract::State,
@@ -46,14 +46,20 @@ struct Lane {
 }
 
 impl Lane {
-    fn new() -> Self {
+    fn new(slots: usize) -> Self {
         Self {
             window: Mutex::new(Window {
                 started: Instant::now(),
                 requests: 0,
             }),
-            slots: tokio::sync::Semaphore::new(SLOTS),
+            slots: tokio::sync::Semaphore::new(slots),
         }
+    }
+
+    fn charge(&self, allowance: u32) -> bool {
+        self.window
+            .lock()
+            .is_ok_and(|mut window| window.charge(allowance))
     }
 }
 
@@ -65,14 +71,20 @@ pub struct Gate {
     reads: Lane,
     writes: Lane,
     allowance: u32,
+    pub(crate) timeout: Duration,
 }
 
 impl Gate {
     pub fn new(allowance: u32) -> Self {
+        Self::with_uploads(allowance, SLOTS, REQUEST_TIMEOUT)
+    }
+
+    pub fn with_uploads(allowance: u32, slots: usize, timeout: Duration) -> Self {
         Self {
-            reads: Lane::new(),
-            writes: Lane::new(),
+            reads: Lane::new(slots),
+            writes: Lane::new(slots),
             allowance,
+            timeout,
         }
     }
 
@@ -99,18 +111,13 @@ pub async fn admit<S: Gated>(
 ) -> Response {
     let gate = state.gate();
     let lane = gate.lane(request.method());
-    {
-        let Ok(mut window) = lane.window.try_lock() else {
-            return StatusCode::TOO_MANY_REQUESTS.into_response();
-        };
-        if !window.charge(gate.allowance) {
-            return StatusCode::TOO_MANY_REQUESTS.into_response();
-        }
+    if !lane.charge(gate.allowance) {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
     }
     let Ok(_slot) = lane.slots.try_acquire() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    tokio::time::timeout(REQUEST_TIMEOUT, next.run(request))
+    tokio::time::timeout(gate.timeout, next.run(request))
         .await
         .unwrap_or_else(|_| StatusCode::REQUEST_TIMEOUT.into_response())
 }
@@ -155,6 +162,30 @@ mod tests {
     use super::*;
 
     const ALLOWANCE: u32 = 20;
+
+    #[test]
+    fn requests_that_arrive_together_are_all_counted_not_refused() {
+        for _ in 0..200 {
+            let lane = Lane::new(SLOTS);
+            let together = std::sync::Barrier::new(8);
+            let admitted = std::thread::scope(|scope| {
+                let senders: Vec<_> = (0..8)
+                    .map(|_| {
+                        scope.spawn(|| {
+                            together.wait();
+                            lane.charge(8)
+                        })
+                    })
+                    .collect();
+                senders
+                    .into_iter()
+                    .map(|sender| sender.join().unwrap())
+                    .filter(|admitted| *admitted)
+                    .count()
+            });
+            assert_eq!(admitted, 8);
+        }
+    }
 
     fn fresh() -> Window {
         Window {

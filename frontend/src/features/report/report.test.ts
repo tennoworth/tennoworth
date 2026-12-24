@@ -1,8 +1,9 @@
 /// <reference types="node" />
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import inbox from '../../../../tests/fixtures/feedback.json';
 import {
-  alreadyReported, boxMark, newReportRef, privateReport, sendOutcome, collectRegions, commentText, cropRect, factsMarkdown, fileDate, issueLink, MAX_LINK, pointableRoot, privateRects,
+  alreadyReported, boxMark, newReportRef, privateReport, REPORT_TYPES, sendOutcome, collectRegions, commentText, cropRect, factsMarkdown, fileDate, issueLink, MAX_LINK, pointableRoot, privateRects,
   regionsAt, reportText, rowFacts, type IssueFields,
 } from './report';
 
@@ -321,6 +322,24 @@ describe('a report sent to the private inbox', () => {
     expect([400, 413, 422].map((status) => sendOutcome(status, false))).toEqual(['refused', 'refused', 'refused']);
     expect(sendOutcome(429, false)).toBe('busy');
     expect([null, 200, 302, 404, 408, 500, 503].map((status) => sendOutcome(status, false))).toEqual(Array(7).fill('unconfirmed'));
+  });
+
+  // The contract the inbox's own tests read too.
+  it('sends what the inbox takes, within its limits', () => {
+    const long = privateReport({ ...fields, version: 'v'.repeat(200), os: 'o'.repeat(200) }, { ref: newReportRef(), surface: 'desktop', contact: 'c'.repeat(200), picture: null });
+    expect(Object.keys(long).sort()).toEqual(Object.keys(inbox.accepted[0]).sort());
+    expect({ contact: long.contact?.length, version: long.version.length, os: long.os?.length })
+      .toEqual({ contact: inbox.limits.contact_chars, version: inbox.limits.version_chars, os: inbox.limits.os_chars });
+    expect(REPORT_TYPES).toEqual(inbox.kinds);
+    expect(inbox.accepted.map((report) => report.surface)).toEqual(['desktop', 'website']);
+    expect(inbox.accepted.map((report) => report.v)).toEqual([long.v, long.v]);
+  });
+
+  it('gives every answer of the inbox its meaning', () => {
+    const meaning = Object.fromEntries(Object.entries(inbox.answers).map(([name, status]) => [name, sendOutcome(status, false)]));
+    expect(meaning).toEqual({
+      kept: 'sent', already_kept: 'sent', invalid: 'refused', too_large: 'refused', send_without_picture: 'refused', too_many: 'busy', unavailable: 'unconfirmed',
+    });
   });
 
   it('never calls an edited resend sent when an earlier version is what was kept', () => {

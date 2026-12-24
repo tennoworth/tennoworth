@@ -1,8 +1,10 @@
-# Opt-in collectors: @usage (daily installation counter, :8082) and @reports
-# (anonymous price reports, :8083). Each runs as its own user from its own
+# Collectors: @usage (opt-in daily installation counter, :8082), @reports
+# (opt-in anonymous price reports, :8083), @diagnostics (opt-in problem codes,
+# :8087) and @feedback (the private inbox for
+# reports players choose to send, :8086). Each runs as its own user from its own
 # binary and keeps state in /var/lib/tennoworth-<instance>.
 [Unit]
-Description=Opt-in %i collector
+Description=TennoWorth %i collector
 After=network.target
 OnFailure=tennoworth-alert@%n.service
 

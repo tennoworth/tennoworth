@@ -91,7 +91,8 @@ rust/
   atomic-file/               the one way a file is replaced in place
   comment-only/              CI-only comment-diff classifier for the changes job
   tennoworth-publisher/      private publisher API, SQLite history and feed export
-  tennoworth-collectors/     opt-in usage and price-report services, shared quota gate
+  tennoworth-collectors/     opt-in usage, price-report and problem-code services, the
+                             private feedback inbox, shared quota gate
 scripts/                     release, CSP, probe and deployment checks
 tests/fixtures/             shared parity and pipeline inputs/expectations
 deploy/                      the host: setup-container.sh provisions it, install-pipeline.sh
