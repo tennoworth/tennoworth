@@ -48,6 +48,36 @@ for (const width of [1200, 1600]) {
   });
 }
 
+// The strip is the only title bar, so scrolling the first-run page must leave
+// the window movable and closable, with or without the Linux frame, and must
+// not hide what the keyboard reaches behind it.
+for (const [width, height] of [[1200, 480], [1600, 900]]) {
+  for (const framed of [false, true]) {
+    test(`the first-run strip stays while the page scrolls at ${width}x${height}${framed ? ' in the Linux frame' : ''}`, async ({ page }) => {
+      await page.setViewportSize({ width: width + (framed ? 2 * INSET.side : 0), height: height + (framed ? INSET.top + INSET.bottom : 0) });
+      await page.goto('/?preview-desktop');
+      await expect(page.getByTestId('desktop-first-run')).toBeVisible();
+      if (framed) await page.evaluate(() => document.documentElement.setAttribute('data-window-inset', ''));
+      const strip = page.locator('header.statusbar');
+      const before = (await strip.boundingBox())!;
+      const questions = page.locator('main details summary');
+      await expect(questions.first()).toBeAttached();
+      await questions.last().scrollIntoViewIfNeeded();
+      await expect(questions.last()).toBeInViewport();
+      expect(await strip.boundingBox()).toEqual(before);
+      await page.locator('.window-controls').getByRole('button').last().click({ trial: true });
+
+      await questions.last().focus();
+      for (let i = await questions.count(); i > 1; i--) await page.keyboard.press('Shift+Tab');
+      const focused = await page.evaluate(() => document.activeElement!.getBoundingClientRect().top);
+      expect(focused, 'focus behind the strip').toBeGreaterThanOrEqual(before.y + before.height);
+
+      await page.getByRole('button', { name: 'More ▾', exact: true }).click();
+      await page.getByRole('button', { name: 'Send feedback', exact: true }).click({ trial: true });
+    });
+  }
+}
+
 test('the strip drags the window but its controls and menus do not', async ({ page }) => {
   await page.goto('/?preview-desktop&sample');
   await expect(page.locator('header.statusbar')).toHaveAttribute('data-tauri-drag-region', 'deep');
