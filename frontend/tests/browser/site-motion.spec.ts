@@ -22,6 +22,14 @@ async function open(page: Page, delay = 0) {
 const seen = (page: Page): Promise<string[]> => page.evaluate(() => (window as any).inkSeen);
 const forget = (page: Page) => page.evaluate(() => { (window as any).inkSeen = []; });
 const leftovers = (page: Page) => page.evaluate((names) => document.querySelectorAll([...names.map((n) => `.${n}`), '[data-ink-pane]', '[data-ink-moving]', '[data-ink-to]'].join()).length, OVERLAYS);
+// A slow runner can spend a whole quarter-second animation between two frames.
+const stretch = (page: Page) => page.addInitScript(() => {
+  const animate = Element.prototype.animate;
+  Element.prototype.animate = function (frames, options) {
+    const o = options as KeyframeAnimationOptions;
+    return animate.call(this, frames, { ...o, duration: Number(o.duration) * 4, delay: (o.delay ?? 0) * 4 });
+  };
+});
 const ready = (page: Page) => expect(page.locator('.movers tbody tr').first()).toBeVisible({ timeout: 20_000 });
 
 test('a slow price load runs one line, then the prices are uncovered', async ({ page }) => {
@@ -33,6 +41,7 @@ test('a slow price load runs one line, then the prices are uncovered', async ({ 
 });
 
 test('the prices under a cover take the click', async ({ page }) => {
+  await stretch(page);
   await open(page);
   const hits = await page.evaluate(async () => {
     while (!document.querySelector('.ink-cover')) await new Promise(requestAnimationFrame);
@@ -49,6 +58,7 @@ test('the prices under a cover take the click', async ({ page }) => {
 });
 
 test('on a phone the ink crosses wrapped tabs without flooding the strip', async ({ page }) => {
+  await stretch(page);
   await page.setViewportSize({ width: 390, height: 800 });
   await open(page);
   await ready(page);
@@ -59,7 +69,7 @@ test('on a phone the ink crosses wrapped tabs without flooding the strip', async
     strip.scrollIntoView();
     tabs[tabs.length - 1].click();
     let most = 0;
-    for (let i = 0; i < 25; i++) {
+    for (let i = 0; i < 90 && (i < 5 || strip.querySelector('.ink-travel')); i++) {
       await new Promise(requestAnimationFrame);
       const ink = strip.querySelector('.ink-travel')?.getBoundingClientRect();
       if (ink) most = Math.max(most, ink.height / strip.getBoundingClientRect().height);

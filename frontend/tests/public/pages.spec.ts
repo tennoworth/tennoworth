@@ -519,6 +519,10 @@ test('Back from an item page returns to the same search', async ({ page }) => {
 test('prerendered words are never covered, and sorting the ducat table glides its rows', async ({ page }) => {
   await page.addInitScript(() => {
     (window as any).covers = 0;
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      return animate.call(this, frames, { ...(options as KeyframeAnimationOptions), duration: Number((options as KeyframeAnimationOptions).duration) * 8 });
+    };
     new MutationObserver((changes) => {
       for (const { addedNodes } of changes) for (const node of addedNodes) if (node instanceof Element && node.matches('.ink-cover')) (window as any).covers++;
     }).observe(document, { subtree: true, childList: true });
