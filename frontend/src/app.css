@@ -1220,9 +1220,9 @@ html[data-window-inset] ::backdrop {
 :root[data-motion] :is(nav, .ui-segmented)[data-ink-moving] { position: relative; isolation: isolate; }
 :root[data-motion] [data-ink-moving] :is(button, a) { position: relative; z-index: 1; }
 :root[data-motion][data-look] [data-ink-moving] [data-ink-to] { background: transparent; border-left-color: transparent; }
-[data-ink-pane] { position: relative; isolation: isolate; }
-.ink-backing {
-  position: absolute; z-index: -1; box-sizing: border-box; pointer-events: none; overflow: hidden;
+[data-ink-pane] { position: relative; }
+.ink-cover {
+  position: absolute; z-index: 1; box-sizing: border-box; pointer-events: none; overflow: hidden;
   border: 1px solid var(--border);
   background:
     linear-gradient(var(--rail-bg), var(--rail-bg)) 0 0 / 100% var(--ink-rail) no-repeat,
@@ -1231,7 +1231,7 @@ html[data-window-inset] ::backdrop {
     linear-gradient(transparent 0.78rem, var(--hairline) 0 1.22rem, transparent 0) calc(100% - var(--inset)) var(--ink-rail) / 10% var(--row) repeat-y,
     var(--panel);
 }
-.ink-edge { position: absolute; z-index: 1; height: 2px; background: var(--fg); pointer-events: none; }
+.ink-edge { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--fg); }
 .ink-stamp { position: absolute; left: 0; right: 0; z-index: 1; background: var(--ink-bar); pointer-events: none; }
 [data-ink-stamped] { position: relative; }
 .ink-scan { position: fixed; z-index: var(--layer-chrome); height: 2px; background: var(--fg); pointer-events: none; }
@@ -1245,17 +1245,19 @@ html[data-window-inset] ::backdrop {
 .ink-wait::before { content: ""; display: block; width: 25%; height: 100%; background: var(--rail-fg); animation: ink-wait 1.5s cubic-bezier(0.5, 0, 0.5, 1) infinite; }
 .loading-rows .ink-wait::before { background: var(--fg); }
 @keyframes ink-wait { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
-:root[data-motion] :is(.btn:not(.primary, .link, .ghost, .x), .pick-list):not(:disabled, [aria-disabled="true"]) {
-  background-image: linear-gradient(var(--ink-bar), var(--ink-bar));
-  background-repeat: no-repeat; background-size: 0 100%; background-position: 100% 0;
-  transition: background-size 110ms cubic-bezier(0.2, 0.8, 0.2, 1), color 110ms;
+@media (forced-colors: none) {
+  :root[data-motion] :is(.btn:not(.primary, .link, .ghost, .x), .pick-list):not(:disabled, [aria-disabled="true"]) {
+    background-image: linear-gradient(var(--ink-bar), var(--ink-bar));
+    background-repeat: no-repeat; background-size: 0 100%; background-position: 100% 0;
+    transition: background-size 110ms cubic-bezier(0.2, 0.8, 0.2, 1), color 110ms;
+  }
+  :root[data-motion] :is(.btn:not(.primary, .link, .ghost, .x), .pick-list):not(:disabled, [aria-disabled="true"]):hover {
+    background-size: 100% 100%; background-position: 0 0;
+    transition: background-size 110ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0s 110ms, color 110ms;
+  }
+  :root[data-motion] .pick-list:hover:not(:disabled) { background-color: var(--ink-bar); border-color: var(--ink-bar); color: var(--on-ink); }
+  :root[data-motion] :is(.modal, dialog.cryptobox[open]:not(.item-art-viewer)) { animation: ink-unroll 260ms linear; }
 }
-:root[data-motion] :is(.btn:not(.primary, .link, .ghost, .x), .pick-list):not(:disabled, [aria-disabled="true"]):hover {
-  background-size: 100% 100%; background-position: 0 0;
-  transition: background-size 110ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0s 110ms, color 110ms;
-}
-:root[data-motion] .pick-list:hover:not(:disabled) { background-color: var(--ink-bar); border-color: var(--ink-bar); color: var(--on-ink); }
-:root[data-motion] :is(.modal, dialog.cryptobox[open]) { animation: ink-unroll 260ms linear; }
 @keyframes ink-unroll {
   from { clip-path: inset(0 100% calc(100% - 3rem) 0); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
   38% { clip-path: inset(0 -8px calc(100% - 3rem) 0); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }

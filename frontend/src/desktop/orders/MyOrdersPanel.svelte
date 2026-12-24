@@ -21,8 +21,11 @@
   // Rows on screen but not freshly confirmed (refreshing, or the refresh
   // failed): they stay readable, and changes wait for a confirmed list.
   let unconfirmed = $derived(controller.phase !== 'done');
-  // Before the first answer the listings are unknown, which is not none.
-  let unknown = $derived(unconfirmed && controller.orders.length === 0);
+  // Before the first answer the listings are unknown, which is not none; an
+  // answer of none stays known through a refresh, until the session closes.
+  let answered = $state(false);
+  $effect(() => { if (controller.phase === 'done') answered = true; else if (controller.phase === 'locked') answered = false; });
+  let unknown = $derived(unconfirmed && !answered && controller.orders.length === 0);
   let waitingForFirst = $derived(unknown && (controller.phase === 'loading' || controller.phase === 'idle'));
   // Retained quotes outlive the moment they describe once the view is left and
   // revisited, so the rail says when they were taken.

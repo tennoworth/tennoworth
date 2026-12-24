@@ -16,7 +16,8 @@ const settlers = new Set<() => void>();
 export function startMotion(): () => void {
   on = true;
   document.documentElement.dataset.motion = 'flow';
-  return () => { settleMotion(); on = false; delete document.documentElement.dataset.motion; };
+  addEventListener('resize', settleMotion);
+  return () => { removeEventListener('resize', settleMotion); settleMotion(); on = false; delete document.documentElement.dataset.motion; };
 }
 
 function moves(): boolean {
@@ -24,9 +25,24 @@ function moves(): boolean {
   return !matchMedia('(prefers-reduced-motion: reduce)').matches && !matchMedia('(forced-colors: active)').matches;
 }
 
-export function settleMotion(): void {
-  for (const [animation, end] of [...running]) { animation.finish(); end(); }
-  for (const settle of [...settlers]) settle();
+/** True when something was still moving, so the finished screen is yet to paint. */
+export function settleMotion(): boolean {
+  let moving = settle(true);
+  for (const animation of document.getAnimations?.() ?? []) {
+    if ((animation as CSSAnimation).animationName !== 'ink-unroll') continue;
+    animation.finish();
+    moving = true;
+  }
+  for (const line of document.querySelectorAll('.ink-wait')) { line.remove(); moving = true; }
+  return moving;
+}
+
+function settle(travels: boolean): boolean {
+  const ending = [...running].filter(([animation]) => travels || !((animation.effect as KeyframeEffect).target as Element | null)?.classList.contains('ink-travel'));
+  const moving = ending.length > 0 || settlers.size > 0;
+  for (const [animation, end] of ending) { animation.finish(); end(); }
+  for (const stop of [...settlers]) stop();
+  return moving;
 }
 
 function play(el: Element, frames: Keyframe[], ms: number, options: KeyframeAnimationOptions = {}, done?: () => void): Animation {
@@ -116,41 +132,41 @@ function railHeight(panel: HTMLElement): number {
 }
 
 // A panel on its way shows placeholder rows: a blank reads as "no data".
-function backing(pane: HTMLElement, panel: HTMLElement, rail: number): HTMLElement {
-  const frame = pane.getBoundingClientRect();
-  const box = panel.getBoundingClientRect();
-  const el = overlay('ink-backing');
-  Object.assign(el.style, { left: `${box.left - frame.left + pane.scrollLeft}px`, top: `${box.top - frame.top + pane.scrollTop}px`, width: `${box.width}px`, height: `${box.height}px` });
-  el.style.setProperty('--ink-rail', `${rail}px`);
-  pane.append(el);
-  return el;
-}
-
-function uncover(pane: HTMLElement, panels: HTMLElement[], railDraws: boolean): void {
-  pane.dataset.inkPane = '';
-  let left = panels.length;
-  panels.slice(0, 6).forEach((panel, i) => {
+function cover(pane: HTMLElement, panels: HTMLElement[], railDraws: boolean): void {
+  const items = panels.slice(0, 6).map((panel, i) => {
     const box = panel.getBoundingClientRect();
     const rail = railHeight(panel);
     const seen = Math.max(rail + 1, Math.min(box.height, innerHeight - box.top));
-    const under = backing(pane, panel, rail);
+    const sheet = overlay('ink-cover');
+    sheet.style.setProperty('--ink-rail', `${rail}px`);
     const delay = i * 40;
-    const hidden = `inset(0 -8px ${box.height - rail}px 0)`;
-    const open = `inset(0 -8px ${seen >= box.height ? -8 : box.height - seen}px 0)`;
-    const frames: Keyframe[] = railDraws
-      ? [{ clipPath: `inset(0 100% ${box.height - rail}px 0)`, easing: OUT }, { clipPath: hidden, offset: 0.38, easing: OUT }, { clipPath: open }]
-      : [{ clipPath: hidden }, { clipPath: open }];
-    const ms = railDraws ? 260 : Math.min(340, 130 + seen * 0.35);
-    if (!railDraws) {
+    const shape = (x: string, y: number): Keyframe => ({ clipPath: `polygon(${x} 0, 100% 0, 100% 100%, 0 100%, 0 ${y}px, ${x} ${y}px)` });
+    pane.append(sheet);
+    if (railDraws) {
+      play(sheet, [{ ...shape('0%', rail), easing: OUT }, { ...shape('100%', rail), offset: 0.38, easing: OUT }, shape('100%', seen)], 260, { delay, easing: 'linear' }, () => sheet.remove());
+    } else {
+      const ms = Math.min(340, 130 + seen * 0.35);
       const edge = overlay('ink-edge');
-      Object.assign(edge.style, { left: under.style.left, top: under.style.top, width: under.style.width });
-      pane.append(edge);
-      play(edge, [{ transform: `translateY(${rail}px)` }, { transform: `translateY(${seen}px)` }], ms, { delay, easing: 'linear' }, () => edge.remove());
+      sheet.append(edge);
+      play(sheet, [shape('100%', rail), shape('100%', seen)], ms, { delay, easing: 'linear' }, () => sheet.remove());
+      play(edge, [{ transform: `translateY(${rail}px)` }, { transform: `translateY(${seen}px)` }], ms, { delay, easing: 'linear' });
     }
-    play(panel, frames, ms, { delay, easing: 'linear' }, () => { under.remove(); if (--left === 0) delete pane.dataset.inkPane; });
+    return { panel, sheet };
   });
-  left = Math.min(left, 6);
-  if (!left) delete pane.dataset.inkPane;
+  if (!items.length) return;
+  pane.dataset.inkPane = '';
+  const follow = () => {
+    const live = items.filter(({ sheet }) => sheet.isConnected);
+    if (!live.length) { if (!pane.querySelector(':scope > .ink-cover')) delete pane.dataset.inkPane; return; }
+    const frame = pane.getBoundingClientRect();
+    for (const { panel, sheet } of live) {
+      const box = panel.getBoundingClientRect();
+      if (!panel.isConnected || !box.width) { sheet.remove(); continue; }
+      Object.assign(sheet.style, { left: `${box.left - frame.left}px`, top: `${box.top - frame.top}px`, right: `${frame.right - box.right}px`, height: `${box.height}px` });
+    }
+    requestAnimationFrame(follow);
+  };
+  follow();
 }
 
 function drawData(root: Element): void {
@@ -179,11 +195,11 @@ function decodeTitle(pane: Element): void {
 }
 
 export function enterView(pane: HTMLElement | null | undefined, first: boolean): void {
-  settleMotion();
+  settle(false);
   if (!pane || !moves()) return;
   if (!first) { play(pane, [{ opacity: 0.35 }, { opacity: 1 }], 130); return; }
   decodeTitle(pane);
-  uncover(pane, panelsIn(pane), true);
+  cover(pane, panelsIn(pane), true);
   drawData(pane);
 }
 
@@ -194,6 +210,7 @@ const landed = new WeakSet<Element>();
 export function awaitData(once?: string): Attachment<HTMLElement> {
   return fromAction((node: HTMLElement) => {
     const panel = node.closest<HTMLElement>(PANEL);
+    const pane = node.closest<HTMLElement>('.view-pane');
     const main = node.closest<HTMLElement>('main');
     const named = node.matches('.rail') ? node : node.querySelector<HTMLElement>('[role="status"]');
     let line: HTMLElement | null = null;
@@ -206,22 +223,22 @@ export function awaitData(once?: string): Attachment<HTMLElement> {
       destroy() {
         clearTimeout(timer);
         line?.remove();
-        void tick().then(() => land(panel, main, once));
+        void tick().then(() => land(panel, pane, main, once));
       },
     };
   });
 }
 
-function land(panel: HTMLElement | null, main: HTMLElement | null, once?: string): void {
+function land(panel: HTMLElement | null, held: HTMLElement | null, main: HTMLElement | null, once?: string): void {
   if (!moves()) return;
   const own = panel?.isConnected ? panel : null;
-  const pane = own?.closest<HTMLElement>('.view-pane') ?? [...(main?.querySelectorAll<HTMLElement>('.view-pane') ?? [])].find(shown);
+  const pane = held?.isConnected ? held : held?.dataset.view ? main?.querySelector<HTMLElement>(`.view-pane[data-view="${held.dataset.view}"]`) : null;
   if (!pane?.isConnected || !shown(pane)) return;
   if (once) { if (landed.has(pane)) return; landed.add(pane); }
   const arrived = (own ? [own] : panelsIn(pane)).filter((el) => (!once || el.matches(once)) && el.querySelector('tbody tr') && !el.querySelector('[role="alert"], .pending, .loading-rows'));
   if (!arrived.length) return;
-  settleMotion();
-  uncover(pane, arrived, false);
+  settle(false);
+  cover(pane, arrived, false);
   drawData(pane);
 }
 
@@ -273,7 +290,7 @@ export function sweepScan(root: HTMLElement | undefined, before: Figures): void 
   const changed = [...readFigures(root)].filter(([el, now]) => now && before.get(el) && before.get(el) !== now && shown(el)).map(([el]) => el);
   const main = root.querySelector<HTMLElement>('main');
   if (!changed.length || !main) return;
-  settleMotion();
+  settle(false);
   const box = main.getBoundingClientRect();
   const ms = 520;
   const line = overlay('ink-scan');

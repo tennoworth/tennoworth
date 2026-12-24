@@ -583,16 +583,20 @@ Gaming Mode, the reward overlay and the in-game notice stay still.
 | Data replaces a placeholder | Rows are uncovered from the top behind one line | up to 340 ms |
 | A wait passes 400 ms | One thin line runs on the title rail | while it waits |
 | A scan changed something | One line crosses the view and the dot grid lights behind it; figures that changed roll and invert, then settle | 520 ms, marks up to 900 ms |
-| The player sorts or filters | Rows glide to their new place | 240 ms |
+| The player sorts, filters or turns the page | Rows glide to their new place; rows new to the page fade in | 240 ms |
 | A listing went out | Ink crosses the pick and leaves its receipt, once the review closes | 430 ms |
 | A dialog opens | The rail draws and the body unrolls | 260 ms |
 | Pointer over an inverting button | Ink fills from the left and drains to the right | 110 ms |
 
 - The screen holds its final state before anything plays. Each piece is an
-  overlay or a clip that removes itself, so a dropped animation leaves the
-  finished screen, never a wrong one, and nothing waits for an animation.
-- A panel on its way shows its outline and placeholder rows, never a blank:
-  a blank reads as "no data".
+  overlay that ignores the pointer and removes itself, so a dropped animation
+  leaves the finished screen and every control works from the first instant.
+  A dialog's unroll is the one clip; a dialog that closes on a click outside
+  it (the item picture viewer) opens without it.
+- A panel on its way is covered by its outline and placeholder rows, never a
+  blank: a blank reads as "no data".
+- Resizing the window settles everything at once.
+- A view hidden behind another never plays: its data is simply there on return.
 - Nothing new runs at rest. The app sits beside a game.
 - The block follows the saved mark (`aria-pressed`, `aria-checked`,
   `aria-selected`, `aria-current`), never a click, focus or arrow key. A choice
@@ -607,7 +611,8 @@ Gaming Mode, the reward overlay and the in-game notice stay still.
 - A report picture settles running motion first (`settleMotion`).
 - Reduced motion and forced colours play none of it.
 
-`tests/browser/motion.spec.ts` checks these rules. A new moment needs a state it
+The living styleguide stays still because only the shell turns motion on; see it
+in the desktop preview. `tests/browser/motion.spec.ts` checks these rules. A new moment needs a state it
 makes clearer; add it to the table, or leave it out.
 
 ## Keeping and quantity status

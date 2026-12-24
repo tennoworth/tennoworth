@@ -3,7 +3,7 @@
 // each one as it is added rather than the test racing to catch it.
 import { expect, test, type Page } from '@playwright/test';
 
-const OVERLAYS = ['ink-travel', 'ink-backing', 'ink-edge', 'ink-stamp', 'ink-scan', 'ink-dots', 'ink-wait'];
+const OVERLAYS = ['ink-travel', 'ink-cover', 'ink-edge', 'ink-stamp', 'ink-scan', 'ink-dots', 'ink-wait'];
 
 async function record(page: Page) {
   await page.addInitScript((names) => {
@@ -35,7 +35,7 @@ async function openSell(page: Page, query = 'sample') {
 test('a view draws in on its first visit only, and leaves nothing behind', async ({ page }) => {
   await openSell(page);
   await nav(page, /^Relics/).click();
-  await expect.poll(() => seen(page)).toEqual(expect.arrayContaining(['ink-travel', 'ink-backing']));
+  await expect.poll(() => seen(page)).toEqual(expect.arrayContaining(['ink-travel', 'ink-cover']));
   await expect(page.getByRole('heading', { name: 'Relics', exact: true, level: 2 })).toBeVisible();
   await expect.poll(() => leftovers(page)).toBe(0);
   await nav(page, /^Sell/).click();
@@ -108,6 +108,79 @@ test('a scan that changed nothing does not sweep', async ({ page }) => {
   expect(await seen(page)).not.toContain('ink-scan');
 });
 
+test('the sidebar block is still travelling after the view has opened', async ({ page }) => {
+  await openSell(page);
+  const painted = await page.evaluate(async () => {
+    [...document.querySelectorAll<HTMLElement>('.sidebar .nav-item')].find((el) => el.textContent?.includes('Settings'))!.click();
+    const frame = () => new Promise(requestAnimationFrame);
+    await frame(); await frame(); await frame();
+    return document.querySelectorAll('.sidebar .ink-travel').length;
+  });
+  expect(painted).toBe(1);
+});
+
+test('controls under a cover take the click', async ({ page }) => {
+  await openSell(page);
+  const hits = await page.evaluate(async () => {
+    [...document.querySelectorAll<HTMLElement>('.sidebar .nav-item')].find((el) => el.textContent?.includes('Settings'))!.click();
+    await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+    const covers = [...document.querySelectorAll('.ink-cover')].map((el) => el.getBoundingClientRect());
+    return [...document.querySelectorAll<HTMLElement>('.view-pane:not([hidden]) :is(button, input, select)')].flatMap((el) => {
+      const box = el.getBoundingClientRect();
+      const x = box.left + box.width / 2, y = box.top + box.height / 2;
+      if (!box.width || !covers.some((c) => x > c.left && x < c.right && y > c.top + 60 && y < c.bottom && y < innerHeight - 60)) return [];
+      return [!document.elementFromPoint(x, y)?.closest('.ink-cover')];
+    });
+  });
+  expect(hits.length).toBeGreaterThan(0);
+  expect(hits).not.toContain(false);
+});
+
+test('relics recalculated behind Sell do not sweep Sell', async ({ page }) => {
+  await openSell(page);
+  await nav(page, /^Relics/).click();
+  await nav(page, /^Sell/).click();
+  await expect.poll(() => leftovers(page)).toBe(0);
+  await forget(page);
+  await scanFinds(page, 7);
+  await expect.poll(() => seen(page)).toContain('ink-scan');
+  await expect.poll(() => leftovers(page)).toBe(0);
+  expect(await seen(page)).not.toContain('ink-cover');
+});
+
+test('shrinking the window settles motion at once', async ({ page }) => {
+  await openSell(page);
+  await nav(page, /^Ledger/).click();
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('forced colours play none of it', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openSell(page);
+  await nav(page, /^Relics/).click();
+  await nav(page, /^Sell/).click();
+  await page.locator('.picks .pick-list').first().click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(await seen(page)).toEqual([]);
+  expect(await page.locator('.modal').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+});
+
+test('a report picture is taken of the settled screen', async ({ page }) => {
+  await openSell(page);
+  await page.evaluate(() => {
+    const w = window as any;
+    const original = w.__TAURI__.core.invoke;
+    w.__TAURI__.core.invoke = (command: string, args: any) => {
+      if (command === 'capture_report_picture') w.coversInPicture = document.querySelectorAll('.ink-cover, .ink-travel, .ink-wait').length;
+      return original(command, args);
+    };
+    [...document.querySelectorAll<HTMLElement>('.sidebar .nav-item')].find((el) => el.textContent?.includes('Ledger'))!.click();
+    [...document.querySelectorAll<HTMLElement>('button')].find((el) => el.textContent?.includes('Send feedback'))!.click();
+  });
+  await expect.poll(() => page.evaluate(() => (window as any).coversInPicture)).toBe(0);
+});
+
 test('sorting glides the rows to the same order it shows at rest', async ({ page }) => {
   await openSell(page, 'sample=large');
   const names = () => page.locator('.results tbody tr').evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.reportName));
@@ -173,8 +246,8 @@ test('reduced motion plays none of it', async ({ page }) => {
   await nav(page, /^Sell/).click();
   await page.locator('.results').getByRole('button', { name: /^Low ask/ }).click();
   await scanFinds(page, 7);
-  await expect(page.locator('.results td.col-owned').first()).toHaveText(/\d/);
-  await page.waitForTimeout(400);
+  await expect(page.locator('.statusbar .act')).toContainText(/scan applied/i);
+  await page.waitForTimeout(600);
   expect(await seen(page)).toEqual([]);
 });
 
