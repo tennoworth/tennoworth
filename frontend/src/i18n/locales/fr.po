@@ -15663,6 +15663,18 @@ msgctxt "report.step.openedAdd"
 msgid "Issue #{number} opened in your browser."
 msgstr "Le ticket #{number} s’est ouvert dans votre navigateur."
 
+#. Step 1 after posting, when the browser could not be opened. The link field is under the steps.
+#, fuzzy
+msgctxt "report.step.link"
+msgid "Open the link below in your browser."
+msgstr "Ouvrez le lien ci-dessous dans votre navigateur."
+
+#. Follows the step above. Copying the link replaces the picture or the text on the clipboard. {button} is the name of a button below the steps.
+#, fuzzy
+msgctxt "report.step.linkCopy"
+msgid "If you copy it, press {button} before you paste on GitHub."
+msgstr "Si vous le copiez, appuyez sur {button} avant de coller sur GitHub."
+
 #. Step 2 after posting.
 #, fuzzy
 msgctxt "report.step.paste"

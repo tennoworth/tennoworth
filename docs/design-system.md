@@ -1009,7 +1009,10 @@ posts it as a public GitHub issue.
   number square, never amber: a mark is not a caution. A bar at the top says
   what to do, counts the marks and offers Review report, which also works with
   no marks (the picture is then the whole window). When the picture cannot be
-  taken, reporting goes straight to the review, whose notice says so.
+  taken, reporting goes straight to the review, whose notice says so. On Linux
+  the marking screen and the drawer cover the window and never its transparent
+  margin, and the picture and the window size leave that margin out
+  (`windowRect` in `report.ts`).
 - **From a row.** A right-click on any table row opens a menu (the shared
   menu shape: `--panel-2`, ink outline, offset shadow) with "This price looks
   wrong" for a priced item and "Report this row…"; either marks that row and
@@ -1040,12 +1043,16 @@ posts it as a public GitHub issue.
   everything in place: one `.err` alert says whether the report was refused,
   could not be taken now or could not be confirmed, and where the copy was
   saved; the button becomes Send again, and Post on GitHub… stays beside it.
-  With a picture and no answer, the alert also suggests No picture. When a
+  With a picture and no answer, the alert also suggests No picture, and a
+  toggle for it stands left of the actions, because in a short window the
+  picture's own choice is scrolled away. When a
   report already arrived but perhaps without the last changes, it gives that
   report's code and Send again sends this version as a new one. A report closed
   while it is on its way still gets its answer in a toast: what the inbox said,
   the code when it arrived, and the saved copy. A save that fails after closing
-  is said the same way. Closing cancels a Post, and never a Save. These toasts
+  is said the same way. Quitting while a report is on its way saves it in the
+  reports folder first, with a line saying that it may not have arrived.
+  Closing cancels a Post, and never a Save. These toasts
   are about something no longer on screen, so only a plain success fades, none
   replaces another, and they stand below the header, clear of each view's own
   corner. While a dialog is open it holds them: under the review's title rail,
@@ -1074,8 +1081,10 @@ posts it as a public GitHub issue.
   whose comment box a link cannot fill, so the note and figures go on the
   clipboard as text and the picture is a second paste, with Copy picture beside
   it. Save the report alone is for
-  players without a GitHub account and offers Open Discord. A browser that
-  cannot open shows the link as text, as Send feedback always did.
+  players without a GitHub account and offers Open Discord. When the browser
+  cannot open, step 1 points to the link shown as text below, says which button
+  restores the clipboard after copying it, and Open it again reads Try again.
+  The steps never say the form opened unless it did.
 
 - **On the site.** The hosted landing has no window picture: the page is
   public. A right-click on a market row, or a long press on a phone, opens a

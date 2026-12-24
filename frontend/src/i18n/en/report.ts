@@ -86,6 +86,8 @@ export const REPORT = {
   'report.done.summary': m('{type} · {marks, plural, =0 {whole window} one {# mark} other {# marks}} · {picture, select, yes {picture} other {no picture}}', 'One line summing up the report.'),
   'report.step.opened': m('The issue form opened in your browser, with the title, the facts and your note filled in.', 'Step 1 after posting.'),
   'report.step.openedAdd': m('Issue #{number} opened in your browser.', 'Step 1 after choosing an open report.'),
+  'report.step.link': m('Open the link below in your browser.', 'Step 1 after posting, when the browser could not be opened. The link field is under the steps.'),
+  'report.step.linkCopy': m('If you copy it, press {button} before you paste on GitHub.', 'Follows the step above. Copying the link replaces the picture or the text on the clipboard. {button} is the name of a button below the steps.'),
   'report.step.paste': m('The picture is on your clipboard. Click in the text box and press Ctrl+V.', 'Step 2 after posting.'),
   'report.step.pasteNote': m('Your note and the figures are on your clipboard. Click in the comment box and press Ctrl+V.', 'Step 2 after choosing an open report.'),
   'report.step.thenPicture': m('Press Copy picture below, then press Ctrl+V in the same box.', 'Step 3 after choosing an open report: the picture is a second paste.'),

@@ -55,7 +55,7 @@
     <div class="toast-group" role={group.role}>
       {#each toasts.filter(toast => group.kinds.includes(toast.kind)) as t (t.id)}
         <div class="toast {t.kind}" data-id={t.id}>
-          <span class="toast-text">{t.text}</span>
+          <p class="toast-text">{t.text}</p>
           <button class="toast-dismiss" onclick={() => ondismiss?.(t.id)} aria-label={tr('ui.dismiss')}>×</button>
         </div>
       {/each}
@@ -98,7 +98,7 @@
      with nothing gained or broken is info and takes none. */
   .toast.error { border-left: 3px solid var(--bad); }
   .toast.success { border-left: 3px solid var(--good); }
-  .toast-text { min-width: 0; }
+  .toast-text { min-width: 0; margin: 0; }
   .toast-dismiss {
     min-width: var(--ctl-xs);
     min-height: var(--ctl-xs);
