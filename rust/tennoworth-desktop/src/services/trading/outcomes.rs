@@ -243,7 +243,7 @@ pub fn summarize(
         });
         let total: i64 = given.iter().map(|item| item.2).sum();
         let unit =
-            (one_kind && total > 0 && sale.plat > 0).then(|| sale.plat as f64 / total as f64);
+            (one_kind && total > 0 && sale.plat > 0).then_some(sale.plat as f64 / total as f64);
 
         for (_, slug, qty) in given {
             let Some(slug) = slug else {
@@ -336,7 +336,7 @@ impl Group {
     fn finish(mut self) -> OutcomeGroup {
         self.hours.sort_by(f64::total_cmp);
         self.out.median_hours_to_first_sale = median(&self.hours);
-        self.out.price_ratio = (self.listed > 0.0).then(|| self.realised / self.listed);
+        self.out.price_ratio = (self.listed > 0.0).then_some(self.realised / self.listed);
         self.out
     }
 }
