@@ -673,3 +673,98 @@ test('a report that arrives after it was closed gives its code', async ({ page }
   await expect(page.locator('.toast.success')).toContainText(`The report you closed arrived, with the code ${(await sentReports(page))[0].ref.slice(0, 8)}.`);
   expect(await savedReports(page)).toEqual([]);
 });
+
+test('the steps say the form opened only when it did, and their numbers are whole', async ({ page }, info) => {
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.locator('.shell')).toBeVisible();
+  await page.evaluate(() => {
+    const w = window as any, original = w.__TAURI__.core.invoke;
+    w.browserOpens = false;
+    w.__TAURI__.core.invoke = (command: string, args: any) => command === 'open_external_url' ? Promise.resolve(w.browserOpens) : original(command, args);
+  });
+  const review = await reviewPrice(page);
+  await review.getByRole('button', { name: 'Post on GitHub…' }).click();
+  const steps = review.locator('.steps li');
+  await expect(steps.first()).toHaveText('Open the link below in your browser. If you copy it, press Copy picture again before you paste on GitHub.');
+  await expect(review).not.toContainText('opened in your browser');
+  await expect(review.getByLabel('Issue link')).toHaveValue(/issues\/new/);
+  // The body clips what stands left of it, so the list's own indent must hold the number.
+  expect(await review.locator('.steps').evaluate((list) => {
+    const style = getComputedStyle(list), ctx = document.createElement('canvas').getContext('2d')!;
+    ctx.font = `${style.fontSize} ${style.fontFamily}`;
+    return parseFloat(style.paddingLeft) - ctx.measureText('3. ').width;
+  })).toBeGreaterThanOrEqual(0);
+  await page.screenshot({ path: info.outputPath('no-browser.png') });
+  await page.evaluate(() => { (window as any).browserOpens = true; });
+  await review.getByRole('button', { name: 'Try again' }).click();
+  await expect(steps.first()).toContainText('The issue form opened in your browser');
+  await expect(review.getByLabel('Issue link')).toHaveCount(0);
+  await expect(review.getByRole('button', { name: 'Open it again' })).toBeVisible();
+});
+
+// The preview has no transparent window, so the test turns the frame on.
+for (const theme of ['dark', 'light'] as const) test(`${theme} on Linux a report stays inside the window and leaves its transparent margin out`, async ({ page }, info) => {
+  await page.emulateMedia({ colorScheme: theme });
+  await page.setViewportSize({ width: 1228, height: 908 });
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.locator('main .scroll tbody tr[data-report-item="arcane_energize"]').last()).toBeVisible();
+  await page.evaluate(() => {
+    document.documentElement.setAttribute('data-window-inset', '');
+    const w = window as any, original = w.__TAURI__.core.invoke;
+    w.__TAURI__.core.invoke = (command: string, args: any) => {
+      if (command !== 'capture_report_picture') return original(command, args);
+      const canvas = document.createElement('canvas'), app = document.getElementById('app')!.getBoundingClientRect();
+      canvas.width = innerWidth; canvas.height = innerHeight;
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#ff0000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#0000ff'; ctx.fillRect(app.x, app.y, app.width, app.height);
+      return new Promise((resolve) => canvas.toBlob((blob) => blob!.arrayBuffer().then(resolve), 'image/png'));
+    };
+  });
+  const app = (await page.locator('#app').boundingBox())!;
+  const cell = (await page.locator('main .scroll tbody tr[data-report-item="arcane_energize"] td').first().boundingBox())!;
+  await page.getByRole('button', { name: 'Send feedback' }).first().click();
+  const point = page.locator('dialog.report-point');
+  await expect(point.locator('.point-bar')).toBeVisible();
+  expect(await point.boundingBox()).toEqual(app);
+  await page.mouse.move(cell.x + cell.width / 2, cell.y + cell.height / 2);
+  const hover = (await point.locator('.hover').boundingBox())!;
+  expect(Math.abs(hover.x - cell.x)).toBeLessThan(1);
+  expect(Math.abs(hover.y - cell.y)).toBeLessThan(1);
+  await page.screenshot({ path: info.outputPath('point.png') });
+  await point.getByRole('button', { name: 'Review report' }).click();
+  const review = page.locator('dialog.report-review');
+  const box = (await review.boundingBox())!;
+  expect([box.y, box.height, box.x + box.width]).toEqual([app.y, app.height, app.x + app.width]);
+  await expect(review.locator('.fact', { hasText: 'Window' }).first()).toContainText(`${app.width} × ${app.height}`);
+  const picture = await review.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    let margin = 0;
+    for (let i = 0; i < data.length; i += 4) if (data[i] === 255 && data[i + 2] === 0) margin += 1;
+    return { size: [canvas.width, canvas.height], margin };
+  });
+  expect(picture).toEqual({ size: [app.width, app.height], margin: 0 });
+  await page.screenshot({ path: info.outputPath('review.png') });
+});
+
+for (const theme of ['dark', 'light'] as const) test(`${theme} at the smallest height a failed Send keeps No picture within reach`, async ({ page }, info) => {
+  await page.emulateMedia({ colorScheme: theme });
+  await page.setViewportSize({ width: 1200, height: 480 });
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.locator('.shell')).toBeVisible();
+  await inbox(page, ['offline', 204]);
+  const review = await reviewPrice(page);
+  await review.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(review.locator('p.err')).toContainText('No picture makes the report much smaller');
+  const without = review.locator('footer').getByRole('button', { name: 'No picture' });
+  await expect(without).toBeInViewport({ ratio: 1 });
+  await expect(without).toHaveAttribute('aria-pressed', 'false');
+  await without.click();
+  await expect(without).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: info.outputPath('short-failed.png') });
+  await review.getByRole('button', { name: 'Send again' }).click();
+  await expect(review.getByRole('heading', { name: 'Sent', exact: true })).toBeVisible();
+  const [first, second] = await sentReports(page);
+  expect(first.picture).toBeTruthy();
+  expect(second.picture).toBeNull();
+});

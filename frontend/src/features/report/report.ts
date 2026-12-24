@@ -51,10 +51,20 @@ function cut(text: string, max: number): string {
 /** Half an emoji, which a paste can leave behind, refuses the whole report. */
 const wellFormed = (text: string) => text.replace(/\p{Surrogate}/gu, '\uFFFD');
 
-function visibleRect(el: Element, viewport: { w: number; h: number }): Rect | null {
+/** TennoWorth's window inside the page: on Linux the page also holds a
+ *  transparent margin around the window. */
+export function windowRect(): Rect {
+  const app = document.documentElement.hasAttribute('data-window-inset') ? document.getElementById('app') : null;
+  if (!app) return { x: 0, y: 0, w: innerWidth, h: innerHeight };
+  const r = app.getBoundingClientRect();
+  return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+}
+
+/** What of an element shows in the window, measured from the window's corner. */
+function visibleRect(el: Element, frame: Rect): Rect | null {
   const r = el.getBoundingClientRect();
-  let x0 = Math.max(0, r.left), y0 = Math.max(0, r.top);
-  let x1 = Math.min(viewport.w, r.right), y1 = Math.min(viewport.h, r.bottom);
+  let x0 = Math.max(frame.x, r.left), y0 = Math.max(frame.y, r.top);
+  let x1 = Math.min(frame.x + frame.w, r.right), y1 = Math.min(frame.y + frame.h, r.bottom);
   // A row scrolled out of its pane is not on screen, whatever its box says.
   for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
     const style = getComputedStyle(a);
@@ -66,7 +76,7 @@ function visibleRect(el: Element, viewport: { w: number; h: number }): Rect | nu
   if (x1 - x0 < 4 || y1 - y0 < 4) return null;
   const style = getComputedStyle(el);
   if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) return null;
-  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  return { x: x0 - frame.x, y: y0 - frame.y, w: x1 - x0, h: y1 - y0 };
 }
 
 const isMarked = (el: Element | null | undefined) => !!el?.closest('[data-report-private]');
@@ -140,11 +150,11 @@ function heading(el: Element): string {
   return h && !isPrivate(h) ? short(readText(h)) : '';
 }
 
-export function collectRegions(root: Element, viewport: { w: number; h: number }, skip?: Element | null): Region[] {
+export function collectRegions(root: Element, frame: Rect, skip?: Element | null): Region[] {
   const out: Region[] = [];
   const push = (el: Element, region: Omit<Region, keyof Rect | 'element'>) => {
     if (out.length >= MAX_REGIONS || (skip && skip.contains(el))) return;
-    const rect = visibleRect(el, viewport);
+    const rect = visibleRect(el, frame);
     if (rect) out.push({ ...rect, ...region, element: el });
   };
   for (const row of Array.from(root.querySelectorAll<HTMLTableRowElement>('tbody tr'))) {
@@ -185,7 +195,7 @@ export function pointableRoot(doc: Document, skip?: Element | null): Element {
 
 /** Rectangles of other players' names on screen, blacked out in the picture by default.
  *  A private column header hides its whole column. */
-export function privateRects(root: Element, viewport: { w: number; h: number }): Rect[] {
+export function privateRects(root: Element, frame: Rect): Rect[] {
   const hidden = new Set<Element>(root.querySelectorAll('[data-report-private]'));
   for (const th of Array.from(root.querySelectorAll<HTMLTableCellElement>('thead th[data-report-private]'))) {
     const table = th.closest('table');
@@ -193,7 +203,7 @@ export function privateRects(root: Element, viewport: { w: number; h: number }):
       for (const cell of Array.from(row.cells)) if (headerOf(cell) === th) hidden.add(cell);
     }
   }
-  return Array.from(hidden).flatMap((el) => visibleRect(el, viewport) ?? []);
+  return Array.from(hidden).flatMap((el) => visibleRect(el, frame) ?? []);
 }
 
 const area = (r: Rect) => r.w * r.h;

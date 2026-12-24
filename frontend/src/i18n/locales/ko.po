@@ -15887,6 +15887,18 @@ msgctxt "report.step.openedAdd"
 msgid "Issue #{number} opened in your browser."
 msgstr "브라우저에서 이슈 #{number}을(를) 열었습니다."
 
+#. Step 1 after posting, when the browser could not be opened. The link field is under the steps.
+#, fuzzy
+msgctxt "report.step.link"
+msgid "Open the link below in your browser."
+msgstr "아래 링크를 브라우저에서 여세요."
+
+#. Follows the step above. Copying the link replaces the picture or the text on the clipboard. {button} is the name of a button below the steps.
+#, fuzzy
+msgctxt "report.step.linkCopy"
+msgid "If you copy it, press {button} before you paste on GitHub."
+msgstr "링크를 복사했다면 GitHub에 붙여넣기 전에 {button} 버튼을 누르세요."
+
 #. Step 2 after posting.
 #, fuzzy
 msgctxt "report.step.paste"

@@ -7,7 +7,7 @@ import {
   regionsAt, reportText, rowFacts, type IssueFields,
 } from './report';
 
-const VIEWPORT = { w: 1360, h: 820 };
+const VIEWPORT = { x: 0, y: 0, w: 1360, h: 820 };
 
 // jsdom has no layout: each element gets the rectangle the test gives it.
 function place(el: Element, x: number, y: number, w: number, h: number) {
@@ -102,6 +102,14 @@ describe('what the app knew about a row', () => {
     expect(rowFacts(document.querySelector('tbody tr') as HTMLTableRowElement)).toEqual([{ key: 'Item', value: 'A' }, { key: 'Qty', value: '', private: true }]);
   });
 
+  it('measures from the window, not from the transparent margin around it', () => {
+    sellTable();
+    expect(privateRects(document.body, { x: 14, y: 10, w: 600, h: 150 })).toEqual([
+      { x: 427, y: 90, w: 173, h: 30 },
+      { x: 427, y: 130, w: 173, h: 20 },
+    ]);
+  });
+
   it('finds the private rectangles to black out', () => {
     sellTable();
     expect(privateRects(document.body, VIEWPORT)).toEqual([
@@ -135,7 +143,7 @@ describe('the picture', () => {
   });
 
   it('is the whole window without marks', () => {
-    expect(cropRect([], VIEWPORT)).toEqual({ x: 0, y: 0, ...VIEWPORT });
+    expect(cropRect([], VIEWPORT)).toEqual(VIEWPORT);
   });
 });
 
