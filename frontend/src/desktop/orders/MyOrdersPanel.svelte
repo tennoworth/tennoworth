@@ -10,6 +10,7 @@
   import Toast from '../../ui/Toast.svelte';
   import ItemArt from '../../ui/ItemArt.svelte';
   import RetryNotice from '../../ui/RetryNotice.svelte';
+  import LoadingRows from '../../ui/LoadingRows.svelte';
   import { LIQUID_VOL } from '../../domain/sell-priority';
   import { MAX_PLATINUM } from '../../domain/limits';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
@@ -20,6 +21,9 @@
   // Rows on screen but not freshly confirmed (refreshing, or the refresh
   // failed): they stay readable, and changes wait for a confirmed list.
   let unconfirmed = $derived(controller.phase !== 'done');
+  // Before the first answer the listings are unknown, which is not none.
+  let unknown = $derived(unconfirmed && controller.orders.length === 0);
+  let waitingForFirst = $derived(unknown && (controller.phase === 'loading' || controller.phase === 'idle'));
   // Retained quotes outlive the moment they describe once the view is left and
   // revisited, so the rail says when they were taken.
   // Listings listed or raised since the scan: the rest were measured, and
@@ -130,8 +134,8 @@
 <section class="wrap tw orders" aria-label={t('orders.listingsLabel')}>
   <div class="rail">
     <h3>{t('orders.listings')}</h3>
-    <span class="exp">
-      {#if controller.phase === 'loading' || controller.phase === 'idle'}{t(controller.orders.length > 0 ? 'orders.refreshing' : 'orders.fetching')}
+    {#if !waitingForFirst}<span class="exp">
+      {#if controller.phase === 'loading' || controller.phase === 'idle'}{t('orders.refreshing')}
       {:else if controller.phase === 'locked'}{t(controller.authCode === 'needs_login' ? 'orders.signedOut' : 'orders.unlockRequired')}
       {:else if controller.phase === 'error'}{t('orders.couldNotLoad')}
       {:else if controller.counts.issues === 0 && controller.queue.length > 0}{t('orders.mayNeedAttention', { count: controller.queue.length })}
@@ -142,7 +146,7 @@
       {:else if controller.ownedChecked}{t('orders.noIssuesScan', { count: controller.measured.count })}
       {:else}{t('orders.nothingFlagged')}
       {/if}{#if controller.uncheckedText} · {controller.uncheckedText}{/if}
-    </span>
+    </span>{/if}
     <span class="grow"></span>
     {#if controller.healthSummary.overpriced + controller.healthSummary.underbid > 1}
       <button class="btn fix-all" onclick={controller.fixAllPrices} disabled={unconfirmed} {@attach waiting(() => controller.fixAllBusy)} title={controller.fixAllTitle}>{t('orders.fixAll')}</button>
@@ -167,11 +171,11 @@
   {/if}
   <div class="bar order-filters">
     <span class="ui-segmented" role="group" aria-label={t('orders.show')} {@attach roving()}>
-      <button type="button" aria-pressed={controller.show === 'all'} onclick={() => (controller.show = 'all')}>{t('orders.filter.all')} <span class="n">{controller.counts.all}</span></button>
-      <button type="button" aria-pressed={controller.show === 'sell'} onclick={() => (controller.show = 'sell')}>{t('orders.filter.sell')} <span class="n">{controller.counts.sell}</span></button>
-      <button type="button" aria-pressed={controller.show === 'buy'} onclick={() => (controller.show = 'buy')}>{t('orders.filter.buy')} <span class="n">{controller.counts.buy}</span></button>
-      <button type="button" aria-pressed={controller.show === 'hidden'} onclick={() => (controller.show = 'hidden')}>{t('orders.filter.hidden')} <span class="n">{controller.counts.hidden}</span></button>
-      <button type="button" class={{ issues: controller.counts.issues > 0 }} aria-pressed={controller.show === 'issues'} onclick={() => (controller.show = 'issues')}>{t('orders.filter.issues')} <span class="n">{controller.counts.issues}</span></button>
+      <button type="button" aria-pressed={controller.show === 'all'} onclick={() => (controller.show = 'all')}>{t('orders.filter.all')} <span class="n">{unknown ? '-' : controller.counts.all}</span></button>
+      <button type="button" aria-pressed={controller.show === 'sell'} onclick={() => (controller.show = 'sell')}>{t('orders.filter.sell')} <span class="n">{unknown ? '-' : controller.counts.sell}</span></button>
+      <button type="button" aria-pressed={controller.show === 'buy'} onclick={() => (controller.show = 'buy')}>{t('orders.filter.buy')} <span class="n">{unknown ? '-' : controller.counts.buy}</span></button>
+      <button type="button" aria-pressed={controller.show === 'hidden'} onclick={() => (controller.show = 'hidden')}>{t('orders.filter.hidden')} <span class="n">{unknown ? '-' : controller.counts.hidden}</span></button>
+      <button type="button" class={{ issues: controller.counts.issues > 0 }} aria-pressed={controller.show === 'issues'} onclick={() => (controller.show = 'issues')}>{t('orders.filter.issues')} <span class="n">{unknown ? '-' : controller.counts.issues}</span></button>
     </span>
     <input class="input order-search" {@attach searchShortcut()} type="text" placeholder={t('orders.filterPlaceholder')} aria-label={t('orders.filterLabel')} bind:value={controller.nameFilter} />
     <button
@@ -203,6 +207,8 @@
         <button type="button" class="btn" onclick={() => controller.requestAuth('needs_login')}>{t('orders.signInAgain')}</button>
       {/if}
     </div>
+  {:else if waitingForFirst}
+    <LoadingRows label={t('orders.fetching')} />
   {:else if controller.phase === 'done' && controller.orders.length === 0}
     <div class="line"><span class="exp">{t('orders.none')}</span></div>
   {:else if controller.orders.length > 0}

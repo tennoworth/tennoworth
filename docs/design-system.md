@@ -35,7 +35,8 @@ Warframe. Reduce decision time, not increase time spent managing the app.
   dark theme. Both are first-class; neither is a cosmetic afterthought.
 - Use compact analytical layouts, square edges, faded secondary dividers,
   and restrained filled title rails. Avoid ornamental card grids, rounded
-  pills, decorative gradients, glows, and entrance animations.
+  pills, decorative gradients and glows. Motion follows [Motion](#motion):
+  ink that travels, draws or stamps, never bounce, blur or parallax.
 - Depth is a flat offset: outer windows (panels, dialogs, menus) cast a 6px
   `--shadow-offset` shadow down and right, with no blur. A panel nested in
   another stays flat. A filled square is the one marker shape: it leads view
@@ -450,17 +451,20 @@ the first-run page appears only once the saved scan is known to be absent.
 Placeholders are static hairline bars at the final row height (no shimmer),
 and Top Picks holds its place while sale values calculate, so the table below
 does not drop when they arrive. Nav entries that depend on prices stay in
-place while the market snapshot loads. The hosted landing holds a screen of
+place while the market snapshot loads. At startup Sell holds its own shape: the
+heading and lede, the Top picks panel with the named wait, and a second panel
+of rows. The hosted landing holds a screen of
 placeholder rows under its loading notice, and the sections that follow the
 market (Community usage, Questions) wait for it, so a refresh never shows them
 at the top and then drops them below the market panels. A deep link into
 those sections lands once they render.
 
 Loading is not empty. A list or view that is still fetching (Watches, Ledger,
-notification history, the Sell layout at startup, the hosted landing) shows
+My orders, notification history, the Sell layout at startup, the hosted landing) shows
 `ui/LoadingRows.svelte`: a `role="status"` line naming what loads ("Loading
 your trades…") over static hairline rows, and no count, total or "No … yet"
-line until the answer is in. The views built on prices (Relics, Rivens,
+line until the answer is in; the My orders filters read `-` until then, and
+after a first load that failed. The views built on prices (Relics, Rivens,
 Calendar, Meta Drift) sit behind one market gate in the desktop shell. While
 a scan is loaded or loading and the market is on its way, the gate shows the
 view's title over loading rows; with no scan there is nothing of the
@@ -519,7 +523,7 @@ its own row (listed, hidden or visible, Make visible, My orders), and Own
 shows what this session listed. Hiding a pick leaves an Undo receipt in its
 slot until the pick set changes. A scan that lands while the table is on
 screen updates values in place and keeps the row order; the count bar offers
-Re-sort, and sorting or filtering applies the new order. Nothing animates in. Empty inventory is not
+Re-sort, and sorting or filtering applies the new order. Empty inventory is not
 a failed request. Missing data is not zero. Estimates must be labeled as such,
 and background refresh must not silently replace user edits.
 
@@ -564,6 +568,47 @@ listed on its own starts ticked. The live column's ▲ compares the
 price with what the player's rule takes from the live asks, plus the My orders
 tolerance, so the price "Use live" sets is never marked ▲. Select Listing
 review in the living styleguide's Data state control for a row in each state.
+
+## Motion
+
+The desktop shell moves the ink it already has. [motion.ts](../frontend/src/ui/motion.ts)
+owns all of it and `data-motion` on the root marks it as on. The hosted site,
+Gaming Mode, the reward overlay and the in-game notice stay still.
+
+| Moment | What moves | Length |
+|---|---|---|
+| A choice changes (sidebar, `.ui-segmented`) | The ink block stretches to the new place, front edge first | 240 ms |
+| A view opens for the first time this session | The title decodes, rails draw, panels unroll; trend lines and bars draw with them | about 0.5 s |
+| A view opens again | A short fade | 130 ms |
+| Data replaces a placeholder | Rows are uncovered from the top behind one line | up to 340 ms |
+| A wait passes 400 ms | One thin line runs on the title rail | while it waits |
+| A scan changed something | One line crosses the view and the dot grid lights behind it; figures that changed roll and invert, then settle | 520 ms, marks up to 900 ms |
+| The player sorts or filters | Rows glide to their new place | 240 ms |
+| A listing went out | Ink crosses the pick and leaves its receipt, once the review closes | 430 ms |
+| A dialog opens | The rail draws and the body unrolls | 260 ms |
+| Pointer over an inverting button | Ink fills from the left and drains to the right | 110 ms |
+
+- The screen holds its final state before anything plays. Each piece is an
+  overlay or a clip that removes itself, so a dropped animation leaves the
+  finished screen, never a wrong one, and nothing waits for an animation.
+- A panel on its way shows its outline and placeholder rows, never a blank:
+  a blank reads as "no data".
+- Nothing new runs at rest. The app sits beside a game.
+- The block follows the saved mark (`aria-pressed`, `aria-checked`,
+  `aria-selected`, `aria-current`), never a click, focus or arrow key. A choice
+  that saves first moves once it is saved; a refused one does not move.
+- The scan sweep means new data and is used for nothing else. It compares the
+  figures once quantities are checked and prices are in, and a scan that
+  changed no figure plays nothing. Rows still keep their order until Re-sort.
+- Only a figure that changed rolls. Prices in a listing review, warnings,
+  errors, banners and toasts appear at once.
+- An empty or failed answer stops the waiting line and shows its message, with
+  no sweep, because no data arrived.
+- A report picture settles running motion first (`settleMotion`).
+- Reduced motion and forced colours play none of it.
+
+`tests/browser/motion.spec.ts` checks these rules. A new moment needs a state it
+makes clearer; add it to the table, or leave it out.
 
 ## Keeping and quantity status
 
@@ -1240,8 +1285,8 @@ certification:
 - Modal surfaces contain keyboard focus and restore it on closing. Nonmodal
   popovers do not trap focus unnecessarily. Use established accessible behavior
   rather than duplicating incomplete dialog handlers.
-- Motion only clarifies state, never delays work or hides content. Respect
-  reduced-motion preferences and avoid unnecessary movement by default.
+- Motion only clarifies state and never delays work; the rules are under
+  [Motion](#motion).
 
 ## Surface variants and exceptions
 
@@ -1427,8 +1472,8 @@ language (following the game when they agree); both stay separately
 changeable in Settings. A failed save says so in place and lets the second
 press go on, and the next launch asks again.
 
-It is an exception to the rules against entrance animation and decorative
-motion, scoped to this one dialog, which appears once: the title rail draws
+It goes further than [Motion](#motion) allows elsewhere, in this one dialog,
+which appears once: the title rail draws
 across, the body scans in under a 2px line, the title cycles "Language" in
 every language until the player acts, changed text decodes character by
 character, and Continue collapses the dialog like a CRT switching off before
