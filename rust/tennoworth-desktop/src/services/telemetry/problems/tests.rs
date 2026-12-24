@@ -414,19 +414,14 @@ async fn only_a_final_answer_settles_a_report() {
     let problems = Problems::new(true, true);
     let signal = problems.switch.now();
     let client = usage::client().unwrap();
-    // The last group is not the service's: a proxy's challenge, a route that is
-    // not there yet, a redirect.
-    for (statuses, settled) in [
-        (listed("counted"), true),
-        (listed("final"), true),
-        (listed("later"), false),
-        (vec![401, 403, 404, 405, 422, 302, 500, 502], false),
-    ] {
-        for status in statuses {
-            let service = service(Vec::leak(vec![status])).await;
-            let done = deliver(&client, &service.url, &sample(), &problems.switch, signal).await;
-            assert_eq!(done, settled, "{status}");
-        }
+    let settling = [listed("counted"), listed("final")].concat();
+    assert!(listed("later").iter().all(|s| !settling.contains(s)));
+    // Every status, because some answers are not the service's: a proxy's
+    // challenge, a route that is not there yet, a redirect.
+    for status in 200..600 {
+        let service = service(Vec::leak(vec![status])).await;
+        let done = deliver(&client, &service.url, &sample(), &problems.switch, signal).await;
+        assert_eq!(done, settling.contains(&status), "{status}");
     }
     assert!(
         !deliver(
