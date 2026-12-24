@@ -22,6 +22,14 @@ const forget = (page: Page) => page.evaluate(() => { (window as any).inkSeen = [
 const leftovers = (page: Page) => page.evaluate((names) =>
   document.querySelectorAll([...names.map((n) => `.${n}`), '[data-ink-pane]', '[data-ink-moving]', '[data-ink-to]', '[data-ink-stamped]', 'h2[aria-label]'].join()).length
   + document.getAnimations().filter((a) => a.playState === 'running' && a.timeline instanceof DocumentTimeline).length, OVERLAYS);
+// A slow runner can spend a whole quarter-second animation between two frames.
+const stretch = (page: Page) => page.addInitScript(() => {
+  const animate = Element.prototype.animate;
+  Element.prototype.animate = function (frames, options) {
+    const o = options as KeyframeAnimationOptions;
+    return animate.call(this, frames, { ...o, duration: Number(o.duration) * 8, delay: (o.delay ?? 0) * 8 });
+  };
+});
 const nav = (page: Page, name: RegExp) => page.locator('.sidebar').getByRole('button', { name });
 
 async function openSell(page: Page, query = 'sample') {
@@ -109,6 +117,7 @@ test('a scan that changed nothing does not sweep', async ({ page }) => {
 });
 
 test('the sidebar block is still travelling after the view has opened', async ({ page }) => {
+  await stretch(page);
   await openSell(page);
   const painted = await page.evaluate(async () => {
     [...document.querySelectorAll<HTMLElement>('.sidebar .nav-item')].find((el) => el.textContent?.includes('Settings'))!.click();
@@ -120,6 +129,7 @@ test('the sidebar block is still travelling after the view has opened', async ({
 });
 
 test('controls under a cover take the click', async ({ page }) => {
+  await stretch(page);
   await openSell(page);
   const hits = await page.evaluate(async () => {
     [...document.querySelectorAll<HTMLElement>('.sidebar .nav-item')].find((el) => el.textContent?.includes('Settings'))!.click();
@@ -182,6 +192,7 @@ test('a report picture is taken of the settled screen', async ({ page }) => {
 });
 
 test('sorting glides the rows to the same order it shows at rest', async ({ page }) => {
+  await stretch(page);
   await openSell(page, 'sample=large');
   const names = () => page.locator('.results tbody tr').evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.reportName));
   await page.locator('.results').getByRole('button', { name: /^Low ask/ }).click();
