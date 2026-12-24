@@ -125,6 +125,12 @@ const SERVICES: &[Service] = &[
         health_port: Some(8086),
     },
     Service {
+        label: "Diagnostics counter",
+        unit: "tennoworth-collector@diagnostics.service",
+        timer: None,
+        health_port: Some(8087),
+    },
+    Service {
         label: "Announcement publisher",
         unit: "tennoworth-publisher.service",
         timer: None,

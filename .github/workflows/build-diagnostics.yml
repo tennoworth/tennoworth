@@ -1,0 +1,22 @@
+name: build-diagnostics
+
+# Publish the opt-in problem-code counter from production.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    uses: ./.github/workflows/collector-build.yml
+    secrets:
+      COLLECTOR_SIGNING_KEY: ${{ secrets.COLLECTOR_SIGNING_KEY }}
+    with:
+      crate: tennoworth-diagnostics
+      module: diagnostics
+      caller: build-diagnostics.yml
+      tag: diagnostics-latest
+      body: Rolling build of the opt-in problem-code counter from main.
