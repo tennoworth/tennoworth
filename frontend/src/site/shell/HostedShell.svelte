@@ -5,6 +5,7 @@ import { ago, marketFreshness as marketFreshnessBucket, plat } from '../../ui/fo
 import SiteHeader from './SiteHeader.svelte';
 import SiteFooter from './SiteFooter.svelte';
 import { onMount, tick } from 'svelte';
+import { followSelection, startMotion } from '../../ui/motion';
 import MarketBrowser from '../../features/market/MarketBrowser.svelte';
 import SiteReportSheet from '../../features/report/SiteReportSheet.svelte';
 import MarketAnnouncement from '../../features/announcements/MarketAnnouncement.svelte';
@@ -75,6 +76,7 @@ $effect(() => {
   const id = decodeURIComponent(location.hash.slice(1));
   if (id) void tick().then(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }));
 });
+onMount(startMotion);
 onMount(() => startHostedMarketRevalidation(async () => {
   if (!market) return;
   const next = await revalidateHomeMarket(market);
@@ -97,7 +99,7 @@ let marketFreshness = $derived(marketFreshnessBucket(market?.updated_at, display
 </script>
 
 <a class="skip-navigation" href={market ? '#item-search' : '#hosted-content'} onclick={(event) => { event.preventDefault(); (document.querySelector<HTMLElement>('[data-shortcut-search]') ?? document.getElementById('hosted-content'))?.focus(); }}>{market ? 'Skip to item search' : 'Skip to content'}</a>
-<main id="hosted-content" tabindex="-1" data-shell class="landing" oncontextmenu={(e) => reportSheet?.contextmenu(e)} onpointerdown={(e) => reportSheet?.pointerdown(e)} onpointermove={(e) => reportSheet?.pointermove(e)} onpointerup={() => reportSheet?.pointerup()} onpointercancel={() => reportSheet?.pointerup()} onclickcapture={(e) => reportSheet?.click(e)}>
+<main id="hosted-content" tabindex="-1" data-shell class="landing" {@attach followSelection()} oncontextmenu={(e) => reportSheet?.contextmenu(e)} onpointerdown={(e) => reportSheet?.pointerdown(e)} onpointermove={(e) => reportSheet?.pointermove(e)} onpointerup={() => reportSheet?.pointerup()} onpointercancel={() => reportSheet?.pointerup()} onclickcapture={(e) => reportSheet?.click(e)}>
   <SiteHeader home stamp={market?.updated_at ?? null} now={displayNow} loading={!market && !marketError} failed={marketError && !market} baro={baroState} baroPending={!market && !marketError} />
   <!-- One lede line under the strip (the strip's descriptor already says what this is); search is the first control. -->
   <Introduction />

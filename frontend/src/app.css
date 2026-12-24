@@ -1217,7 +1217,7 @@ html[data-window-inset] ::backdrop {
 
 /* ---------- motion --------------------------------------------------------- */
 .ink-travel { position: absolute; left: 0; top: 0; z-index: 0; background: var(--ink-bar); pointer-events: none; }
-:root[data-motion] :is(nav, .ui-segmented)[data-ink-moving] { position: relative; isolation: isolate; }
+:root[data-motion] :is(nav, .ui-segmented, [role="tablist"])[data-ink-moving] { position: relative; isolation: isolate; }
 :root[data-motion] [data-ink-moving] :is(button, a) { position: relative; z-index: 1; }
 :root[data-motion][data-look] [data-ink-moving] [data-ink-to] { background: transparent; border-left-color: transparent; }
 [data-ink-pane] { position: relative; }

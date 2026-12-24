@@ -82,7 +82,7 @@ export function followSelection(): Attachment<HTMLElement> {
       const lost = new Map<Element, Element>();
       const won = new Map<Element, Element>();
       for (const { target } of changes as (MutationRecord & { target: Element })[]) {
-        const group = target.closest('.ui-segmented, nav');
+        const group = target.closest('.ui-segmented, nav, [role="tablist"]');
         if (group) (selected(target) ? won : lost).set(group, target);
       }
       for (const [group, to] of won) {
@@ -210,7 +210,7 @@ const landed = new WeakSet<Element>();
 export function awaitData(once?: string): Attachment<HTMLElement> {
   return fromAction((node: HTMLElement) => {
     const panel = node.closest<HTMLElement>(PANEL);
-    const pane = node.closest<HTMLElement>('.view-pane');
+    const pane = node.closest<HTMLElement>('.view-pane, main.landing');
     const main = node.closest<HTMLElement>('main');
     const named = node.matches('.rail') ? node : node.querySelector<HTMLElement>('[role="status"]');
     let line: HTMLElement | null = null;
@@ -234,6 +234,7 @@ function land(panel: HTMLElement | null, held: HTMLElement | null, main: HTMLEle
   const own = panel?.isConnected ? panel : null;
   const pane = held?.isConnected ? held : held?.dataset.view ? main?.querySelector<HTMLElement>(`.view-pane[data-view="${held.dataset.view}"]`) : null;
   if (!pane?.isConnected || !shown(pane)) return;
+  if (!own && pane.matches('main') && pane.querySelector(':scope > [role="alert"]')) return;
   if (once) { if (landed.has(pane)) return; landed.add(pane); }
   const arrived = (own ? [own] : panelsIn(pane)).filter((el) => (!once || el.matches(once)) && el.querySelector('tbody tr') && !el.querySelector('[role="alert"], .pending, .loading-rows'));
   if (!arrived.length) return;

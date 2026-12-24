@@ -571,9 +571,14 @@ review in the living styleguide's Data state control for a row in each state.
 
 ## Motion
 
-The desktop shell moves the ink it already has. [motion.ts](../frontend/src/ui/motion.ts)
-owns all of it and `data-motion` on the root marks it as on. The hosted site,
-Gaming Mode, the reward overlay and the in-game notice stay still.
+The desktop shell and the hosted site move the ink they already have. [motion.ts](../frontend/src/ui/motion.ts)
+owns all of it and `data-motion` on the root marks it as on. Gaming Mode, the
+reward overlay and the in-game notice stay still.
+
+The site uses the shared moments only: the waiting line, prices uncovered when
+they land, the ink block on tabs, row glide on the ducat table, dialogs and
+button ink. Prerendered words are readable at first paint, so nothing covers
+them, and no section waits for the reader to scroll to it.
 
 | Moment | What moves | Length |
 |---|---|---|
@@ -611,8 +616,9 @@ Gaming Mode, the reward overlay and the in-game notice stay still.
 - A report picture settles running motion first (`settleMotion`).
 - Reduced motion and forced colours play none of it.
 
-The living styleguide stays still because only the shell turns motion on; see it
-in the desktop preview. `tests/browser/motion.spec.ts` checks these rules. A new moment needs a state it
+The living styleguide stays still because only the two shells turn motion on;
+see it in the desktop preview. `tests/browser/motion.spec.ts` and
+`site-motion.spec.ts` check these rules. A new moment needs a state it
 makes clearer; add it to the table, or leave it out.
 
 ## Keeping and quantity status
