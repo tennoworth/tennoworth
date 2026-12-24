@@ -191,13 +191,13 @@ The product crosses the following trust boundaries:
   more without the picture, and the app says so. A sent report has no public
   page, and the maintainer reads it on the host. The maintainer never copies
   your words or picture into a public issue without asking you. Cloudflare
-  carries it and ends its encryption, so it could technically read the content
-  and it sees your IP address, which the inbox does not store. Pictures and
-  Discord names are deleted after 90 days and the rest after 365 days; a name
-  typed in the note stays as long as the note, and host backups can hold
-  copies longer. Quote the report code on Discord to have a report deleted.
-  When a send fails, or its picture is not kept, the report is saved under
-  Documents/TennoWorth/reports. **Post on GitHub** is public: it opens a
+  carries the report and ends its encryption, so it could technically read the
+  content and it sees your IP address, which the inbox does not store.
+  Pictures and Discord names are deleted after 90 days and the rest after 365
+  days; a name typed in the note stays as long as the note, and host backups
+  can hold copies longer. Quote the report code on Discord to have a report
+  deleted. When a send fails, or its picture is not kept, the report is saved
+  under Documents/TennoWorth/reports. **Post on GitHub** is public: it opens a
   prefilled issue in your browser and puts the picture on the clipboard for
   you to paste (adding to an open issue puts the report's text there first),
   and both are also saved in that folder. The website's report sheet has the
