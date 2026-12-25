@@ -116,6 +116,62 @@ test('a rule removed or cancelled does not come back from the item fields', asyn
   await expect(summary).toContainText('0 extra item rules');
 });
 
+test('choosing another item adds the filled-in one and starts from the next one\'s rule', async ({ page }) => {
+  const { summary, dialog, item, extra, save, reopen } = await openKeep(page);
+  await pickOption(item, 'primed_flow');
+  await extra.fill('5');
+  await save.click();
+  await expect(summary).toContainText('1 extra item rule');
+
+  await reopen();
+  await pickOption(item, 'akbolto_prime_barrel');
+  await extra.fill('1.5');
+  await pickOption(item, 'primed_flow');
+  // An invalid row stays in the fields with its reason.
+  await expect(item).toHaveAttribute('data-value', 'akbolto_prime_barrel');
+  await expect(extra).toHaveValue('1.5');
+  await expect(extra).toBeFocused();
+  await expect(dialog.getByRole('alert')).toHaveText('Choose a whole quantity from 0 to 1000000.');
+  await extra.fill('3');
+  await pickOption(item, 'primed_flow');
+  await expect(dialog.getByText('Akbolto Prime Barrel ×3')).toBeVisible();
+  await expect(extra).toHaveValue('5');
+  await save.click();
+  await expect(dialog).not.toBeVisible();
+  await expect(summary).toContainText('2 extra item rules');
+  await reopen();
+  await expect(dialog.getByText('Akbolto Prime Barrel ×3')).toBeVisible();
+  await expect(dialog.getByText('Primed Flow ×5')).toBeVisible();
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme} an unreadable copies count can be set again, 0 included, and keeps the saved rules`, async ({ page }, info) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto('/?preview-desktop&sample=protection-count-unreadable');
+    await page.getByRole('button', { name: 'Change what I keep', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'What I’m keeping', exact: true });
+    const copies = dialog.getByLabel('Copies of every item');
+    const save = dialog.getByRole('button', { name: 'Save keep rules', exact: true });
+    // Unknown is not 0: the player says how many.
+    await expect(copies).toHaveValue('');
+    await expect(dialog.getByText('Your saved item rules could not be loaded', { exact: false })).toBeVisible();
+    for (const [width, height] of [[1440, 900], [1200, 480], [320, 480]]) {
+      await page.setViewportSize({ width, height });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+      expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+      await page.screenshot({ path: info.outputPath(`count-unreadable-${theme}-${width}.png`) });
+    }
+    await save.click();
+    await expect(copies).toBeFocused();
+    await copies.fill('0');
+    await save.click();
+    await expect(dialog).not.toBeVisible();
+    const summary = page.getByRole('region', { name: 'What I’m keeping', exact: true });
+    await expect(summary).toContainText('0 copies of each item');
+    await expect(summary).toContainText('1 extra item rule');
+  });
+}
+
 test('the copies of every item apply on Save, and Cancel and Escape discard them', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));

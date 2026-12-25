@@ -3921,11 +3921,36 @@ msgctxt "keep.leveledNote"
 msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
 msgstr "レベル済みのものは自動的に除外されます。個別ルールやクラフトに必要な分で、この最低数より多く保持できます。"
 
-#. Warning.
+#. Warning in the keep editor, above a checkbox that replaces them.
 #, fuzzy
+#| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
-msgstr "保存済みの個別ルールを読み込めませんでした。保存すると置き換わるため、保持したいアイテムとクラフト目標をすべて入力し直してください。"
+msgid "Your saved item rules could not be loaded, so they are not shown here. Saving leaves them as they are unless you choose to replace them."
+msgstr "保存済みの個別ルールを読み込めなかったため、ここには表示されていません。置き換えを選ばない限り、保存してもそのまま残ります。"
+
+#. Checkbox under the warning that the saved rules could not be loaded.
+#, fuzzy
+msgctxt "keep.replaceSaved"
+msgid "Replace my saved rules with the ones entered here"
+msgstr "保存済みのルールをここで入力したものに置き換える"
+
+#. Error on Save, when rules were entered but the saved ones could not be loaded. The box is the checkbox that replaces them.
+#, fuzzy
+msgctxt "keep.replaceFirst"
+msgid "Tick the box to replace your saved item rules, or remove the ones entered here."
+msgstr "保存済みの個別ルールを置き換えるにはチェックを入れるか、ここで入力したものを削除してください。"
+
+#. Status in the keep editor.
+#, fuzzy
+msgctxt "keep.rulesLoading"
+msgid "Loading your saved item rules…"
+msgstr "保存済みの個別ルールを読み込み中…"
+
+#. Error on Save.
+#, fuzzy
+msgctxt "keep.rulesWait"
+msgid "Your saved item rules are still loading. Save again once they show here."
+msgstr "保存済みの個別ルールをまだ読み込んでいます。ここに表示されてから、もう一度保存してください。"
 
 #. Field label.
 #, fuzzy

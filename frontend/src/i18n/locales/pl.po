@@ -3921,11 +3921,36 @@ msgctxt "keep.leveledNote"
 msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
 msgstr "Rozwinięte kopie są pomijane automatycznie. Dodatkowe reguły przedmiotów i potrzeby tworzenia mogą zachować więcej niż to minimum."
 
-#. Warning.
+#. Warning in the keep editor, above a checkbox that replaces them.
 #, fuzzy
+#| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
-msgstr "Nie udało się wczytać zapisanych reguł przedmiotów. Zapis je zastąpi; wpisz ponownie każdy przedmiot i cel tworzenia, który chcesz zachować."
+msgid "Your saved item rules could not be loaded, so they are not shown here. Saving leaves them as they are unless you choose to replace them."
+msgstr "Nie udało się wczytać zapisanych reguł przedmiotów, więc nie są tu widoczne. Zapis pozostawi je bez zmian, chyba że zdecydujesz się je zastąpić."
+
+#. Checkbox under the warning that the saved rules could not be loaded.
+#, fuzzy
+msgctxt "keep.replaceSaved"
+msgid "Replace my saved rules with the ones entered here"
+msgstr "Zastąp moje zapisane reguły wpisanymi tutaj"
+
+#. Error on Save, when rules were entered but the saved ones could not be loaded. The box is the checkbox that replaces them.
+#, fuzzy
+msgctxt "keep.replaceFirst"
+msgid "Tick the box to replace your saved item rules, or remove the ones entered here."
+msgstr "Zaznacz pole, aby zastąpić zapisane reguły przedmiotów, albo usuń te wpisane tutaj."
+
+#. Status in the keep editor.
+#, fuzzy
+msgctxt "keep.rulesLoading"
+msgid "Loading your saved item rules…"
+msgstr "Wczytywanie zapisanych reguł przedmiotów…"
+
+#. Error on Save.
+#, fuzzy
+msgctxt "keep.rulesWait"
+msgid "Your saved item rules are still loading. Save again once they show here."
+msgstr "Zapisane reguły przedmiotów nadal się wczytują. Zapisz ponownie, gdy się tu pojawią."
 
 #. Field label.
 #, fuzzy

@@ -96,24 +96,66 @@ describe('ProtectedPlan choices and details', () => {
     expect(options).toEqual(['Choose an owned item', 'Barrel', 'Murkray']);
   });
 
-  // The strip can open the editor before the first answer lands. Rules that
-  // arrive later join the draft: saving must not replace what was never shown.
-  it('takes in rules that load while the editor is open', async () => {
-    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
-    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
-    const save = vi.fn(async () => 'refused');
-    const controller = new ProtectionController({ desktopProtectionState: vi.fn(), desktopSaveProtectionPlan: vi.fn() });
-    controller.save = save;
-    const view = open({ controller });
-    const press = (name: string) => fireEvent.click(view.getByRole('button', { name }));
-    await press('Change what I keep');
-    await fireEvent.input(view.getByLabelText('Copies of every item'), { target: { value: '2' } });
-    await press('Save keep rules');
-    expect(save).toHaveBeenLastCalledWith(null, 2);
-    controller.savedPlan = { reserves: { barrel: 3 }, goal: null };
-    await view.findByText('Barrel ×3');
-    await press('Save keep rules');
-    expect(save).toHaveBeenLastCalledWith({ reserves: { barrel: 3 }, goal: null }, 2);
+  // The strip can open the editor before the saved rules are read, or after
+  // the read failed. Saving never replaces rules the player was not shown
+  // unless they say so.
+  describe('before the saved rules load', () => {
+    async function unloaded(error: string | null) {
+      HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+      HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+      const save = vi.fn(async (): Promise<string | null> => 'refused');
+      const controller = new ProtectionController({ desktopProtectionState: vi.fn(), desktopSaveProtectionPlan: vi.fn() });
+      controller.save = save;
+      controller.error = error;
+      controller.loading = !error;
+      const view = open({ controller, market: { items: { barrel: {}, murkray: {} } } });
+      const press = (name: string) => fireEvent.click(view.getByRole('button', { name }));
+      const pick = async (name: string) => {
+        await fireEvent.click(view.getByRole('combobox', { name: 'Item to keep' }));
+        await fireEvent.click(await view.findByRole('option', { name }));
+      };
+      await press('Change what I keep');
+      return { view, controller, save, press, pick };
+    }
+
+    it('sends no rules when none were entered', async () => {
+      for (const error of [null, 'offline']) {
+        const { view, save, press } = await unloaded(error);
+        await press('Save keep rules');
+        expect(save).not.toHaveBeenCalled();
+        await press('Change what I keep');
+        await fireEvent.input(view.getByLabelText('Copies of every item'), { target: { value: '2' } });
+        await press('Save keep rules');
+        expect(save).toHaveBeenLastCalledWith(null, 2);
+        view.unmount();
+      }
+    });
+
+    it('waits for the saved rules and adds the entered ones to them', async () => {
+      const { view, controller, save, press, pick } = await unloaded(null);
+      expect(view.queryByText(/could not be loaded/)).toBeNull();
+      view.getByText(/Loading your saved item rules/);
+      await pick('Murkray');
+      await press('Save keep rules');
+      expect(save).not.toHaveBeenCalled();
+      expect(view.getByRole('alert').textContent).toContain('still loading');
+      controller.savedPlan = { reserves: { barrel: 3 }, goal: null };
+      await view.findByText('Barrel ×3');
+      expect(view.queryByRole('alert')).toBeNull();
+      await press('Save keep rules');
+      expect(save).toHaveBeenLastCalledWith({ reserves: { barrel: 3, murkray: 1 }, goal: null }, null);
+    });
+
+    it('replaces rules it could not load only when told to', async () => {
+      const { view, save, press, pick } = await unloaded('offline');
+      await pick('Murkray');
+      await press('Save keep rules');
+      expect(save).not.toHaveBeenCalled();
+      view.getByText('Tick the box to replace your saved item rules, or remove the ones entered here.');
+      await fireEvent.click(view.getByRole('checkbox', { name: 'Replace my saved rules with the ones entered here' }));
+      await press('Save keep rules');
+      expect(save).toHaveBeenLastCalledWith({ reserves: { murkray: 1 }, goal: null }, null);
+    });
   });
 
   it('lists ranked copies in the quantity details', () => {

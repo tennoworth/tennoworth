@@ -64,7 +64,11 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
   // `goal-unresolved`: a saved crafting goal whose set the market data no
   // longer names, so guidance estimates and listing waits for the goal.
   const retiredGoal = 'retired_prime_set';
-  let protectionPlan: ProtectionPlan = { reserves: {}, goal: scenario === 'goal-unresolved' ? retiredGoal : null };
+  // `protection-count-unreadable`: a stored copies count native refuses to
+  // read, so neither it nor the saved rules load until it is set again.
+  let countUnreadable = scenario === 'protection-count-unreadable';
+  const unreadable = 'The keep-copy setting is invalid. Set how many copies to keep again.';
+  let protectionPlan: ProtectionPlan = { reserves: countUnreadable ? { primed_flow: 2 } : {}, goal: scenario === 'goal-unresolved' ? retiredGoal : null };
   const sampleRecipe = { akbolto_prime_barrel: 2, akbolto_prime_blueprint: 1, akbolto_prime_link: 1, akbolto_prime_receiver: 2 };
   // `orders-unowned` lists an Akbolto Prime Set: the scan holds its parts,
   // never the assembled set, and the parts make one.
@@ -300,7 +304,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     if (command === 'save_protection_plan') {
       if (scenario === 'protection-save-error') throw new Error('Sample protection save failed. Your edits are retained.');
       if (args?.plan) protectionPlan = JSON.parse(JSON.stringify(args.plan)) as ProtectionPlan;
-      if (args?.keepCopies != null) settings.set('reserve-copies', String(args.keepCopies));
+      if (args?.keepCopies != null) { settings.set('reserve-copies', String(args.keepCopies)); countUnreadable = false; }
       return null;
     }
     if (command === 'wfm_logout') { responses.wfm_auth_status = { logged_in: false, unlocked: false }; return null; }
@@ -318,6 +322,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       const unlocked = (responses.wfm_auth_status as { unlocked: boolean }).unlocked;
       return { ...structuredClone(responses.trade_session_state as object), supported_slugs: unlocked ? [...owned.keys(), 'arcane_energize'] : null };
     }
+    if (countUnreadable && ['protection_state', 'get_keep_copies'].includes(command)) throw new Error(unreadable);
     if (command === 'protection_state' || command === 'order_verdicts') {
       if (!native) throw new Error('The preview has no native holdings.');
       const unknown = scenario === 'protection-error' || !(responses.wfm_auth_status as { unlocked: boolean }).unlocked;
@@ -381,7 +386,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     if (command === 'get_setting') return settings.get(String(args?.key)) ?? null;
     if (command === 'set_setting') { settings.set(String(args?.key), String(args?.value)); return null; }
     if (command === 'get_keep_copies') return Number(settings.get('reserve-copies') ?? 0);
-    if (command === 'set_keep_copies') { settings.set('reserve-copies', String(args?.count)); return Number(args?.count); }
+    if (command === 'set_keep_copies') { countUnreadable = false; settings.set('reserve-copies', String(args?.count)); return Number(args?.count); }
     if (command in responses) {
       if (scenario === 'loading') await new Promise(resolve => setTimeout(resolve, 1500));
       if (scenario === 'error' && ['fetch_orders', 'list_watches', 'list_trades', 'riven_comps', 'trade_session_state'].includes(command)) {

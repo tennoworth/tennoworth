@@ -3921,11 +3921,36 @@ msgctxt "keep.leveledNote"
 msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
 msgstr "Las copias con nivel se excluyen automáticamente. Las reglas adicionales por objeto y las necesidades de fabricación pueden reservar más que este mínimo."
 
-#. Warning.
+#. Warning in the keep editor, above a checkbox that replaces them.
 #, fuzzy
+#| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
-msgstr "No se pudieron cargar las reglas por objeto guardadas. Al guardar se sustituyen; vuelve a introducir cada objeto y objetivo de fabricación que quieras conservar."
+msgid "Your saved item rules could not be loaded, so they are not shown here. Saving leaves them as they are unless you choose to replace them."
+msgstr "No se pudieron cargar tus reglas por objeto guardadas, así que no se muestran aquí. Al guardar se dejan como están, salvo que elijas reemplazarlas."
+
+#. Checkbox under the warning that the saved rules could not be loaded.
+#, fuzzy
+msgctxt "keep.replaceSaved"
+msgid "Replace my saved rules with the ones entered here"
+msgstr "Reemplazar mis reglas guardadas por las introducidas aquí"
+
+#. Error on Save, when rules were entered but the saved ones could not be loaded. The box is the checkbox that replaces them.
+#, fuzzy
+msgctxt "keep.replaceFirst"
+msgid "Tick the box to replace your saved item rules, or remove the ones entered here."
+msgstr "Marca la casilla para reemplazar tus reglas por objeto guardadas o quita las introducidas aquí."
+
+#. Status in the keep editor.
+#, fuzzy
+msgctxt "keep.rulesLoading"
+msgid "Loading your saved item rules…"
+msgstr "Cargando tus reglas por objeto guardadas…"
+
+#. Error on Save.
+#, fuzzy
+msgctxt "keep.rulesWait"
+msgid "Your saved item rules are still loading. Save again once they show here."
+msgstr "Tus reglas por objeto guardadas aún se están cargando. Vuelve a guardar cuando aparezcan aquí."
 
 #. Field label.
 #, fuzzy

@@ -586,7 +586,16 @@ the copies of every item, the crafting goal and the item rules together or not
 at all, and Cancel or Escape discards all of them. An item and quantity filled
 in but not yet added with Set quantity are saved too; an unfinished or invalid
 one keeps the dialog open with the reason under its field and focus on it.
-Choosing an item that already has a rule fills in its quantity. Show actual
+Choosing an item that already has a rule fills in its quantity, and choosing
+another item first adds the one filled in to the list below, or stays on it
+with the reason when it is invalid. A saved goal that stopped resolving does
+not block the other rules; only a newly chosen goal must resolve. Until the
+saved rules load the editor says so in a neutral status and does not save rules
+entered beside them; once loaded, they join the entered ones. When they cannot
+be loaded, a bad-toned notice says saving leaves them alone, and only its
+checkbox replaces them. A stored count that cannot be read shows as blank, never
+0, until the player enters one. Check it in
+`?preview-desktop&sample=protection-count-unreadable`. Show actual
 saved minimum-copy settings, automatic leveled exclusions, and crafting/item
 rules. Never advertise a last-copy default that is not enabled. Missing data stays
 unavailable; scan-only quantities are estimates before existing listings.

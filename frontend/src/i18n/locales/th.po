@@ -3921,11 +3921,36 @@ msgctxt "keep.leveledNote"
 msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
 msgstr "ชิ้นที่อัปเลเวลแล้วจะไม่ถูกนับโดยอัตโนมัติ กฎไอเทมเพิ่มเติมและความต้องการในการสร้างอาจเก็บไว้มากกว่าขั้นต่ำนี้"
 
-#. Warning.
+#. Warning in the keep editor, above a checkbox that replaces them.
 #, fuzzy
+#| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
-msgstr "โหลดกฎไอเทมที่บันทึกไว้ไม่ได้ การบันทึกจะแทนที่กฎเดิม ให้ใส่ทุกไอเทมและเป้าหมายการสร้างที่ต้องการเก็บใหม่"
+msgid "Your saved item rules could not be loaded, so they are not shown here. Saving leaves them as they are unless you choose to replace them."
+msgstr "โหลดกฎไอเทมที่บันทึกไว้ไม่ได้ จึงไม่แสดงที่นี่ การบันทึกจะคงกฎเดิมไว้ เว้นแต่คุณเลือกแทนที่"
+
+#. Checkbox under the warning that the saved rules could not be loaded.
+#, fuzzy
+msgctxt "keep.replaceSaved"
+msgid "Replace my saved rules with the ones entered here"
+msgstr "แทนที่กฎที่บันทึกไว้ด้วยกฎที่ใส่ที่นี่"
+
+#. Error on Save, when rules were entered but the saved ones could not be loaded. The box is the checkbox that replaces them.
+#, fuzzy
+msgctxt "keep.replaceFirst"
+msgid "Tick the box to replace your saved item rules, or remove the ones entered here."
+msgstr "ทำเครื่องหมายในช่องเพื่อแทนที่กฎไอเทมที่บันทึกไว้ หรือลบกฎที่ใส่ที่นี่"
+
+#. Status in the keep editor.
+#, fuzzy
+msgctxt "keep.rulesLoading"
+msgid "Loading your saved item rules…"
+msgstr "กำลังโหลดกฎไอเทมที่บันทึกไว้…"
+
+#. Error on Save.
+#, fuzzy
+msgctxt "keep.rulesWait"
+msgid "Your saved item rules are still loading. Save again once they show here."
+msgstr "กฎไอเทมที่บันทึกไว้ยังโหลดอยู่ บันทึกอีกครั้งเมื่อกฎแสดงที่นี่"
 
 #. Field label.
 #, fuzzy

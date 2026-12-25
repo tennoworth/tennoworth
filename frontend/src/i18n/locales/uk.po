@@ -3921,11 +3921,36 @@ msgctxt "keep.leveledNote"
 msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
 msgstr "Прокачані копії виключаються автоматично. Додаткові правила й потреби крафту можуть залишати більше за цей мінімум."
 
-#. Warning.
+#. Warning in the keep editor, above a checkbox that replaces them.
 #, fuzzy
+#| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
-msgstr "Не вдалося завантажити збережені правила предметів. Збереження замінить їх; введіть знову всі предмети й цілі крафту, які хочете залишити."
+msgid "Your saved item rules could not be loaded, so they are not shown here. Saving leaves them as they are unless you choose to replace them."
+msgstr "Не вдалося завантажити збережені правила предметів, тому тут їх немає. Збереження залишить їх без змін, якщо ви не вирішите їх замінити."
+
+#. Checkbox under the warning that the saved rules could not be loaded.
+#, fuzzy
+msgctxt "keep.replaceSaved"
+msgid "Replace my saved rules with the ones entered here"
+msgstr "Замінити мої збережені правила введеними тут"
+
+#. Error on Save, when rules were entered but the saved ones could not be loaded. The box is the checkbox that replaces them.
+#, fuzzy
+msgctxt "keep.replaceFirst"
+msgid "Tick the box to replace your saved item rules, or remove the ones entered here."
+msgstr "Поставте позначку, щоб замінити збережені правила предметів, або видаліть введені тут."
+
+#. Status in the keep editor.
+#, fuzzy
+msgctxt "keep.rulesLoading"
+msgid "Loading your saved item rules…"
+msgstr "Завантаження збережених правил предметів…"
+
+#. Error on Save.
+#, fuzzy
+msgctxt "keep.rulesWait"
+msgid "Your saved item rules are still loading. Save again once they show here."
+msgstr "Збережені правила предметів ще завантажуються. Збережіть знову, коли вони з’являться тут."
 
 #. Field label.
 #, fuzzy

@@ -3921,11 +3921,36 @@ msgctxt "keep.leveledNote"
 msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
 msgstr "Прокачанные копии исключаются автоматически. Доп. правила для предметов и нужды крафта могут оставить больше этого минимума."
 
-#. Warning.
+#. Warning in the keep editor, above a checkbox that replaces them.
 #, fuzzy
+#| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
-msgstr "Не удалось загрузить сохранённые правила предметов. Сохранение заменит их; заново укажите все предметы и цели крафта, которые хотите оставить."
+msgid "Your saved item rules could not be loaded, so they are not shown here. Saving leaves them as they are unless you choose to replace them."
+msgstr "Не удалось загрузить сохранённые правила предметов, поэтому здесь их нет. Сохранение оставит их без изменений, если вы не решите их заменить."
+
+#. Checkbox under the warning that the saved rules could not be loaded.
+#, fuzzy
+msgctxt "keep.replaceSaved"
+msgid "Replace my saved rules with the ones entered here"
+msgstr "Заменить мои сохранённые правила введёнными здесь"
+
+#. Error on Save, when rules were entered but the saved ones could not be loaded. The box is the checkbox that replaces them.
+#, fuzzy
+msgctxt "keep.replaceFirst"
+msgid "Tick the box to replace your saved item rules, or remove the ones entered here."
+msgstr "Поставьте галочку, чтобы заменить сохранённые правила предметов, или удалите введённые здесь."
+
+#. Status in the keep editor.
+#, fuzzy
+msgctxt "keep.rulesLoading"
+msgid "Loading your saved item rules…"
+msgstr "Загрузка сохранённых правил предметов…"
+
+#. Error on Save.
+#, fuzzy
+msgctxt "keep.rulesWait"
+msgid "Your saved item rules are still loading. Save again once they show here."
+msgstr "Сохранённые правила предметов ещё загружаются. Сохраните снова, когда они появятся здесь."
 
 #. Field label.
 #, fuzzy

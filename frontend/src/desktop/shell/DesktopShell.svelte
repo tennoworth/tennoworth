@@ -129,7 +129,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   // initializers below read synchronously with no first-paint flash. Snapshot
   // methods are async. `theme` is the boot-time ThemeController driven by
   // Settings → Appearance.
-  let { store, theme, keepCopies }: { store: StateStore; theme: ThemeController; keepCopies: number } = $props();
+  let { store, theme, keepCopies }: { store: StateStore; theme: ThemeController; keepCopies: number | null } = $props();
   const updates = untrack(() => new UpdateController(notesServices, store));
   onMount(() => updates.start());
   const filters = untrack(() => new FilterController(store, keepCopies, desktopSetKeepCopies));
@@ -168,7 +168,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   // filters and every view then read the same count.
   const protection = new ProtectionController({ desktopProtectionState, desktopSaveProtectionPlan: async (plan, copies) => {
     await desktopSaveProtectionPlan(plan, copies);
-    if (copies !== null) filters.reserveCopies = copies;
+    if (copies !== null) filters.keepSaved(copies);
     keepError = null;
   } });
   // The Sell filters' keep-copies input and the filter chip save here, so each
@@ -1018,7 +1018,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
 {#snippet keepSection()}
   <ProtectedPlan controller={protection} owned={inventory.resolved.owned} market={inventory.market} onconnect={connectForListings} account={!listing.wfmStatus || listing.wfmStatus.unlocked ? null : listing.wfmStatus.logged_in ? 'locked' : 'signed-out'}
-    reserveCopies={filters.reserveCopies} {keepError}
+    reserveCopies={filters.keepUnread ? null : filters.reserveCopies} {keepError}
     unavailableCount={unknownSlugs.size} unavailable={guidanceUnavailable} scanning={inventory.pullingInventory} onscan={() => inventory.pullInventory()} />
   <!-- Only while the listings are what is unchecked: with an unresolved goal
        the goal notice above says what to do, and this would contradict it. -->

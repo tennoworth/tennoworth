@@ -7,7 +7,7 @@
   import { t } from '../../i18n/i18n.svelte';
   import { keepCopies, MAX_PROTECTED } from '../../domain/limits';
   import { tierText } from '../../ui/format';
-  let { controller, owned, market, onconnect, account = null, reserveCopies, keepError, unavailableCount, unavailable, onscan, scanning = false }: { controller: ProtectionController; owned: Map<string, OwnedRecord>; market: Market | null; onconnect(): void; account?: 'signed-out' | 'locked' | null; reserveCopies: number; keepError: string | null; unavailableCount: number; unavailable: boolean; onscan(): void; scanning?: boolean } = $props();
+  let { controller, owned, market, onconnect, account = null, reserveCopies, keepError, unavailableCount, unavailable, onscan, scanning = false }: { controller: ProtectionController; owned: Map<string, OwnedRecord>; market: Market | null; onconnect(): void; account?: 'signed-out' | 'locked' | null; reserveCopies: number | null; keepError: string | null; unavailableCount: number; unavailable: boolean; onscan(): void; scanning?: boolean } = $props();
   let editing = $state(false);
   let dialog: HTMLDialogElement;
   let search = $state('');
@@ -22,6 +22,9 @@
   let reserves = $state<Record<string, number>>({});
   // Whether the draft started from the saved rules, or has taken them in since.
   let loaded = $state(false);
+  let loadFailed = $derived(!loaded && !!controller.error);
+  // The player's word that rules they were not shown may be replaced.
+  let replaceUnseen = $state(false);
   let formError = $state<{ at: 'copies' | 'item' | 'quantity' | 'save'; message: string } | null>(null);
   let copiesInput: HTMLInputElement;
   let quantityInput = $state<HTMLInputElement>();
@@ -59,7 +62,7 @@
   });
   let goalUnresolved = $derived(!!controller.state?.goal_unresolved);
   let keepRules = $derived([
-    t('keep.copiesRule', { count: reserveCopies }),
+    ...(reserveCopies === null ? [] : [t('keep.copiesRule', { count: reserveCopies })]),
     t('keep.leveledOut'),
     ...(controller.savedPlan ? [goalName ? t('keep.partsFor', { set: goalName }) : t('keep.noGoal'), t('keep.extraRules', { count: manualCount })] : []),
   ].join(' · '));
@@ -76,6 +79,7 @@
     reserves = { ...controller.savedPlan?.reserves };
     goal = controller.savedPlan?.goal ?? '';
     loaded = !!controller.savedPlan;
+    replaceUnseen = false;
     search = '';
     clearRow();
     formError = null;
@@ -91,7 +95,8 @@
       reserves = { ...plan.reserves, ...reserves };
       goal ||= plan.goal ?? '';
       loaded = true;
-      if (selected) choose(selected);
+      if (selected && !quantityTouched) quantity = reserves[selected] ?? 1;
+      clearError('save');
     });
   });
   function clearRow() {
@@ -100,8 +105,12 @@
     quantityTouched = false;
   }
   // An item that already has a rule shows it, so saving without touching the
-  // quantity never lowers what is kept.
+  // quantity never lowers what is kept. Moving on to another item adds the one
+  // already filled in, so its copies are not lost and its number is not taken
+  // for the next item's.
   function choose(slug: string) {
+    if (!slug) { clearRow(); clearError('item', 'quantity'); return; }
+    if (selected && !reserve()) return;
     selected = slug;
     if (!quantityTouched) quantity = reserves[slug] ?? 1;
     clearError('item', 'quantity');
@@ -144,9 +153,13 @@
     const typed = quantityTouched && (quantity != null || !!quantityInput?.validity.badInput);
     if ((selected || typed) && !reserve()) return;
     formError = null;
-    // Rules that never loaded are replaced only by rules entered here, not by
-    // a change to the copies of every item alone.
-    const plan = !loaded && copiesTouched && !goal && !Object.keys(reserves).length ? null : { reserves, goal: goal || null };
+    const replacing = loadFailed && replaceUnseen;
+    if (!loaded && !replacing && (goal || Object.keys(reserves).length)) {
+      formError = { at: 'save', message: t(loadFailed ? 'keep.replaceFirst' : 'keep.rulesWait') };
+      return;
+    }
+    const plan = loaded || replacing ? { reserves, goal: goal || null } : null;
+    if (!plan && !copiesTouched) { dialog.close(); return; }
     const refused = await controller.save(plan, copiesTouched ? count : null);
     if (refused !== null) formError = { at: 'save', message: refused };
     else dialog.close();
@@ -209,7 +222,12 @@
     <p class="muted">{t('keep.leveledNote')}</p>
   {#if editing}
     <div class="ui-stack">
-      {#if !loaded}<p class="ui-notice" data-tone="bad">{t('keep.notLoaded')}</p>{/if}
+      {#if loadFailed}
+        <div class="ui-notice ui-stack" data-tone="bad">
+          <p>{t('keep.notLoaded')}</p>
+          <label class="ui-setting-check"><input type="checkbox" bind:checked={replaceUnseen} {@attach busy(() => controller.saving)} onchange={() => clearError('save')} /><span>{t('keep.replaceSaved')}</span></label>
+        </div>
+      {:else if !loaded}<p class="ui-notice" role="status">{t('keep.rulesLoading')}</p>{/if}
       <div class="ui-field"><span>{t('keep.partsForSet')}</span>
         <Select label={t('keep.partsForSet')} value={goal} options={goalOptions} onchange={(next) => (goal = next)} disabled={controller.saving} />
       </div>
