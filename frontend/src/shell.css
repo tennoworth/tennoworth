@@ -157,12 +157,14 @@
      width reserved: when the strip wraps (enlarged text, the first-run strip)
      they stay where a window's buttons belong. */
   .statusbar.has-chrome[data-shell] { --window-controls: calc(3 * var(--window-button) + 2 * var(--s1) + 2 * var(--s2) + 1px); --window-button: 1.625rem; padding-right: var(--window-controls); }
-  .statusbar.has-chrome:not(.shell-strip)[data-shell] { position: relative; }
+  .statusbar.has-chrome:not(.shell-strip)[data-shell] { position: sticky; top: 0; z-index: var(--layer-chrome); }
+  .statusbar.has-chrome:not(.shell-strip)[data-shell]:has([aria-expanded="true"]) { z-index: var(--layer-menu); }
   .statusbar .window-controls[data-shell] { position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: var(--s1); height: var(--strip); padding-inline: var(--s2); border-left: 1px solid var(--border); }
   /* The stacked strip of a narrow page (the browser preview; the desktop
      window is never this narrow) gives them a row of their own on top. */
   @media (max-width: 900px) {
     .statusbar.has-chrome[data-shell] { padding-right: 0; }
+    .statusbar.has-chrome:not(.shell-strip)[data-shell] { position: relative; }
     .statusbar .window-controls[data-shell] { position: static; order: -1; flex: 1 0 100%; box-sizing: border-box; justify-content: flex-end; border-left: 0; border-bottom: 1px var(--rule) var(--hairline); }
   }
   .statusbar .window-controls button[data-shell] {
