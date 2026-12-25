@@ -1202,6 +1202,39 @@ test('riven bands draw the median inside their min-max range on one shared scale
   expect(high.x).toBeGreaterThan(low.x);
 });
 
+for (const lang of ['en', 'es', 'ru', 'uk', 'ja', 'ko', 'zh-hans', 'zh-hant', 'pseudo']) {
+  test(`Rivens headers show whole words: ${lang}`, async ({ page }) => {
+    for (const width of [1920, 1360, 1200, 1080, 960]) {
+      await page.setViewportSize({ width, height: 880 });
+      await page.goto(`/?preview-desktop&sample&lang=${lang}`);
+      // By place, since the name is translated.
+      await page.locator('.sidebar button.nav-item').nth(4).click();
+      const heads = page.getByTestId('rivens-view').locator('thead th:visible');
+      await expect(heads.first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const cut = await heads.evaluateAll(all => all.flatMap(th => {
+        const text = document.createRange();
+        text.selectNodeContents(th);
+        const label = text.getBoundingClientRect(), cell = th.getBoundingClientRect(), style = getComputedStyle(th);
+        // Tracking adds a blank after the last letter; it is not the label.
+        const tracking = parseFloat(style.letterSpacing) || 0;
+        // A word on two lines has two boxes at different heights.
+        const node = th.firstChild!, words = [...th.textContent!.matchAll(/\S+/g)];
+        const split = words.some(word => {
+          text.setStart(node, word.index); text.setEnd(node, word.index + word[0].length);
+          return new Set([...text.getClientRects()].map(r => Math.round(r.top))).size > 1;
+        });
+        return split || label.left < cell.left + parseFloat(style.paddingLeft) - 0.5
+          || label.right - tracking > cell.right - parseFloat(style.paddingRight) + 0.5
+          || th.scrollHeight > th.clientHeight + 1
+          ? [`${th.textContent} ${Math.round(label.width)} in ${Math.round(cell.width)}`] : [];
+      }));
+      expect(cut, `${lang} at ${width}px`).toEqual([]);
+      expect(await overflowingTables(page), `${lang} at ${width}px`).toEqual([]);
+    }
+  });
+}
+
 test('column groups draw one straight line from header to last row, and the pointer lights its column', async ({ page }) => {
   await page.goto('/?preview-desktop&sample');
   await page.locator('.sidebar').getByRole('button', { name: /^Rivens/ }).click();

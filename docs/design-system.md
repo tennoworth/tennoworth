@@ -976,7 +976,11 @@ numbers share a line, stats list one per line with the sign in its own
 gutter, and Comps and Check offer sit under the weapon and open drawers under
 the row. Its rows grow with their stats, so their rule is a snapped border
 rather than the shared background tile, which Chromium blurs when a row edge
-lands on a half pixel.
+lands on a half pixel. The columns widen to their header, so a longer language is
+neither cut nor split inside a word; `word-break: keep-all` holds Japanese,
+Korean and Chinese labels together too. The table keeps the class `fixed` though
+its layout is automatic: without it the shared item-column rule would widen all
+four text columns.
 
 With price sharing available, a quiet rating sits under each verdict's
 reasons, above a dotted rule: "Verdict right?" with Yes and No. No opens a
