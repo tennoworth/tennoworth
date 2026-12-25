@@ -708,6 +708,8 @@ export const NOTIFICATIONS_EVENT = "notifications-changed" as const;
 
 export const MARKET_REFRESHED_EVENT = "market-refreshed" as const;
 
+export const HISTORY_REFRESHED_EVENT = "history-refreshed" as const;
+
 export const ANNOUNCEMENTS_CHANGED_EVENT = "announcements-changed" as const;
 
 export const LIVE_TOP_PROGRESS_EVENT = "live-top-progress" as const;

@@ -184,6 +184,10 @@ mod tests {
             v["market_event"]
         );
         assert_eq!(
+            crate::services::notifications::reminders::HISTORY_EVENT,
+            v["history_event"]
+        );
+        assert_eq!(
             serde_json::to_value(crate::contracts::notification::CATEGORIES).unwrap(),
             v["categories"]
         );

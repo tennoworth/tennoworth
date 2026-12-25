@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import contract from '../../../tests/fixtures/notifications/contracts.json';
 import vaultCases from '../../../tests/fixtures/notifications/vault.json';
-import { NOTIFICATIONS_EVENT, MARKET_REFRESHED_EVENT } from '../contracts/events';
+import { NOTIFICATIONS_EVENT, MARKET_REFRESHED_EVENT, HISTORY_REFRESHED_EVENT } from '../contracts/events';
 import { NOTIFICATION_CATEGORIES } from '../contracts/desktop';
 import { buildCalendar } from '../domain/calendar-feed';
 import type { Market, OwnedRecord, VaultRotation } from '../contracts/data';
@@ -11,6 +11,7 @@ describe('notification contracts shared with Rust', () => {
   it('uses the same event names and categories', () => {
     expect(NOTIFICATIONS_EVENT).toBe(contract.event);
     expect(MARKET_REFRESHED_EVENT).toBe(contract.market_event);
+    expect(HISTORY_REFRESHED_EVENT).toBe(contract.history_event);
     expect([...NOTIFICATION_CATEGORIES]).toEqual(contract.categories);
   });
   for (const c of vaultCases) it(c.name, () => {

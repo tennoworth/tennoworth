@@ -8,7 +8,7 @@
   import { listingPrice } from '../selling/listing-price';
   import { busy } from '../../ui/keyboard-actions';
 
-  let { results, market, priceRule, bulkSlugs, liveListed = () => 0, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, tradeAllowance, adviceError, adviceRetrying, calculationError, marketLoadError, marketReloading, onreloadmarket, onlist, oncheck, onretry }: {
+  let { results, market, priceRule, bulkSlugs, liveListed = () => 0, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, tradeAllowance, adviceError, adviceRetrying, historyNote, calculationError, marketLoadError, marketReloading, onreloadmarket, onlist, oncheck, onretry }: {
     results: SellRow[];
     market: Market | null;
     priceRule: PriceRule;
@@ -37,6 +37,8 @@
     /** The advice is being worked out again: Retry says so and ignores a
      *  second press, which would restart the run in flight. */
     adviceRetrying: boolean;
+    /** Why the picks rank without the year of price history. */
+    historyNote: 'loading' | 'missing' | null;
     /** Why the market snapshot did not load; nothing can be worked out
      *  without it. */
     marketLoadError: string | null;
@@ -91,6 +93,9 @@
       <p>{t('shell.adviceUnavailable', { error: adviceError })}</p>
       <button type="button" class="gm-action" {@attach busy(() => adviceRetrying)} onclick={onretry}>{adviceRetrying ? t('shell.retryingCalculations') : t('shell.retryCalculations')}</button>
     </div>
+  {/if}
+  {#if hasInventory && historyNote}
+    <div class="gm-notice" role="status"><p>{t(historyNote === 'loading' ? 'shell.historyLoading' : 'shell.historyMissing')}</p></div>
   {/if}
   {#if hasInventory && marketLoadError}
     <div class="gm-notice" data-tone="bad" role="alert">

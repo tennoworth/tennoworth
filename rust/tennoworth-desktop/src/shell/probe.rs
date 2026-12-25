@@ -280,7 +280,15 @@ const PROBE_JS: &str = r#"(function(){
     // Across launches this shows 200 -> cache written, then 304 -> cache kept.
     .then(function(){ return invk('cached_market').then(function(v){ R.cachedMarketBefore = (typeof v === 'string' && v.length > 0); R.cachedMarketBeforeLen = (typeof v === 'string') ? v.length : 0; }); })
     .then(function(){ return invk('refresh_market').then(function(v){ R.marketRefresh = (v && typeof v === 'object') ? { updated: v.updated, updated_at: v.updated_at, etag: v.etag, bodyLen: v.body ? v.body.length : 0 } : v; }); })
-    .then(function(){ return invk('cached_market').then(function(v){ R.cachedMarketAfter = (typeof v === 'string' && v.length > 0); R.cachedMarketAfterLen = (typeof v === 'string') ? v.length : 0; }); })
+    .then(function(){ return invk('cached_market').then(function(v){ R.cachedMarketAfter = (typeof v === 'string' && v.length > 0); R.cachedMarketAfterLen = (typeof v === 'string') ? v.length : 0; return v; }); })
+    // Advice on the snapshot the page would show: the cache, else the bundle.
+    .then(function(v){ return typeof v === 'string' && v.indexOf('ERR:') !== 0 ? JSON.parse(v) : fetch('/market.json').then(function(r){ return r.json(); }); })
+    .then(function(market){
+      var slugs = Object.keys(market.calendar.primes).slice(0, 20);
+      return invk('sell_advice', { slugs: slugs, snapshot: market.updated_at }).then(function(v){
+        R.sellAdvice = v && v.verdicts ? { asked: slugs.length, answered: Object.keys(v.verdicts).length, history: v.history } : v;
+      });
+    })
     // Cross-restart persistence: the value a PRIOR run wrote.
     .then(function(){ return invk('get_keep_copies').then(function(v){ R.reserveAtStart = v; }); })
     .then(function(){ return invk('list_snapshots', { limit: 50 }).then(function(v){ R.snapshotsAtStart = v; }); })

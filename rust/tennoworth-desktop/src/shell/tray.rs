@@ -13,7 +13,9 @@ use crate::poison::guard;
 use crate::persistence::Db;
 use crate::services::inventory::acquisition::{publish_scan, scan_and_record};
 use crate::services::market::cache::MarketCache;
-use crate::services::market::sellables::{self, MarketData, ScanNotification, SellableRow};
+use crate::services::market::sellables::{
+    self, AdviceSource, MarketData, ScanNotification, SellableRow,
+};
 use crate::services::wfm::presence::{self, PresenceChoice, PresenceState};
 
 /// How many sellables the tray menu shows.
@@ -61,15 +63,18 @@ fn rank_all(app: &AppHandle) -> (Vec<SellableRow>, Vec<SellableRow>) {
         &market,
         crate::services::trading::protection::app_orders(app),
     );
-    let raw = MarketData::raw(&cache).unwrap_or(serde_json::Value::Null);
-    let top = tray_picks(&rows, &raw, crate::services::notifications::now());
+    let source = AdviceSource::load(&cache).unwrap_or(AdviceSource {
+        market: serde_json::Value::Null,
+        history: None,
+    });
+    let top = tray_picks(&rows, &source, crate::services::notifications::now());
     (rows, top)
 }
 
 /// The tray's sell list: Sell's Top picks, the same ones the evening digest
 /// names, not the best scores, which can be rows Top picks say to wait on.
-fn tray_picks(rows: &[SellableRow], market: &serde_json::Value, now: i64) -> Vec<SellableRow> {
-    sellables::top_picks(rows, market, now, TRAY_LIMIT)
+fn tray_picks(rows: &[SellableRow], source: &AdviceSource, now: i64) -> Vec<SellableRow> {
+    sellables::top_picks(rows, source, now, TRAY_LIMIT)
 }
 
 /// Build the tray menu from the top sellables: one enabled item per sellable
@@ -342,9 +347,9 @@ mod tests {
     // the evening digest name, not whatever scores best.
     #[test]
     fn the_tray_lists_top_picks_not_the_best_scores() {
-        let (market, now, lists) = sellables::pick_lists();
+        let (source, now, lists) = sellables::pick_lists();
         for (name, rows, picks) in lists {
-            let listed: Vec<_> = tray_picks(&rows, &market, now)
+            let listed: Vec<_> = tray_picks(&rows, &source, now)
                 .into_iter()
                 .map(|r| r.name)
                 .collect();

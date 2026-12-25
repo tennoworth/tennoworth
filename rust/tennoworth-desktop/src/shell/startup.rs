@@ -277,6 +277,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             crate::services::telemetry::reports::community::community_riven_prices,
             crate::commands::auth::wfm_access_status,
             crate::commands::domain::evaluate_domain,
+            crate::commands::market::sell_advice,
             crate::commands::inventory::scan_inventory,
             crate::commands::inventory::import_snapshot,
             crate::commands::inventory::encrypt_snapshot,

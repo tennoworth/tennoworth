@@ -53,6 +53,7 @@ build host, or maintainer configuration is not required.
 | `/?preview-desktop&sample=support-prompt` | Support invitation on the launch after an update, once What’s new is closed |
 | `/?preview-desktop&sample=long-history` | 250 rivens, trades and notifications, paged 100 at a time |
 | `/?preview-desktop&sample=ledger-totals-error` | The Ledger's history with totals that failed to load |
+| `/?preview-desktop&sample=no-history` | Advice without the year of price history, as before its first download |
 | `/?preview-desktop&sample=large` | A long-time player's inventory: 1,500 items from the bundled snapshot, for performance work |
 | `/?styleguide` | Living design reference, both themes, controls, and editable dialog |
 

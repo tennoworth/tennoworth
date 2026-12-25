@@ -6,14 +6,12 @@ import type { InventoryController } from '../inventory/controller.svelte';
 import { pendingListableKeys, type ProtectionController } from './protection.svelte';
 import type { ListingController } from './controller.svelte';
 import type { FilterController, View } from './filters.svelte';
-import type { DesktopCapabilities } from '../../contracts/desktop';
 import type { DesktopServices } from '../../contracts/services';
 import type { SellRow, TableSort } from '../../contracts/selling';
 import { stagedRows, type TableView } from './staging';
-import type { CompleteSet, RelicPlanEntry, SetReco, Verdict, ScoredInventoryFact } from '../../contracts/generated/domain';
+import type { CompleteSet, RelicPlanEntry, SetReco, HistoryState, Verdict, ScoredInventoryFact } from '../../contracts/generated/domain';
 import { withSets } from './set-rows';
 import { createPreviousScan, placeCopies, setMarket } from './previous-scan.svelte';
-import type { History } from '../../domain/history';
 import { DomainResult } from './domain-result.svelte';
 import { computeResults as computeFilteredResults, computeAvailableTags, computeEmptyReason, type FilterState } from '../../domain/filter-engine';
 import { PRESETS, presetStillMatches } from '../../domain/presets';
@@ -21,7 +19,7 @@ import { baroPhase } from '../../domain/baro-board';
 import { baroLocation } from '../../ui/format';
 import { allocationId, lookup } from '../../domain/market';
 
-export function createSellWorkspace({ inventory, filters, protection, listing, transport, services, getView, getNow }: { inventory: InventoryController; filters: FilterController; protection: ProtectionController; listing: ListingController; transport: DesktopCapabilities; services: Pick<DesktopServices, 'scoreInventoryNative' | 'evaluateAdvisor' | 'setRecos' | 'completeSets' | 'relicPlan' | 'baroValue'>; getView: () => View; getNow: () => number }) {
+export function createSellWorkspace({ inventory, filters, protection, listing, services, getView, getNow }: { inventory: InventoryController; filters: FilterController; protection: ProtectionController; listing: ListingController; services: Pick<DesktopServices, 'scoreInventoryNative' | 'evaluateAdvisor' | 'setRecos' | 'completeSets' | 'relicPlan' | 'baroValue'>; getView: () => View; getNow: () => number }) {
   const { scoreInventoryNative, evaluateAdvisor, setRecos: loadSetRecos, completeSets: loadCompleteSets, relicPlan: loadRelicPlan } = services;
   let allocationMatches = $derived(protection.matchesInventory(inventory.resolved.owned, inventory.nativeSnapshotId));
   // Native holdings, row by row: which rows can be listed and the copies
@@ -118,11 +116,6 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     adviceOnly: !!preset?.adviceOnly,
   });
 
-  // The year-long history loads once, on demand, the first time a surface
-  // that uses advice opens (the Sell / Wait preset or the Set picks view).
-  // Verdicts degrade to the calendar-only rules until it lands.
-  const historyResult = new DomainResult<History | null>(() => null);
-  let advisorHistory = $derived(historyResult.value);
   // The per-calculation gates live in features/selling/calc-inputs so they can be
   // tested without mounting this component. The effects below supply the inputs
   // and the recompute epoch; the policies decide whether there is anything to run.
@@ -134,34 +127,41 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get market() { return inventory.market; },
     get available() { return scoredSets.availability; },
     get sparesOnly() { return sparesOnly; },
-    get advisorHistory() { return advisorHistory; },
     get setSlugs() { return completeSetSlugs; },
   };
 
-  $effect(() => {
-    const wanted = filters.activePreset === 'holdsell' || getView() === 'sets';
-    if (!wanted || untrack(() => historyResult.phase === 'done')) return;
-    return untrack(() => historyResult.start(() => transport.loadHistory()));
-  });
   let calculationEpoch = $state(0);
   // Whether complete sets are known (or will not come): scoring and advice
   // both wait for them, since a set row needs both and a run before them
   // would be repeated a moment later.
   let setsSettled = $derived(completeResult.phase === 'done' || completeResult.phase === 'error' || !!preset?.sparesOnly || guidanceUnavailable || !setInput(calcInputs));
   const advisorResult = new DomainResult<Map<string, Verdict>>(() => new Map());
+  let historyState = $state<HistoryState>('current');
+  let historyEpoch = $state(0);
   $effect(() => {
     void calculationEpoch;
+    // A new price history can change which rows the calendar says to sell now.
+    void historyEpoch;
     const run = advisorInput(calcInputs);
     if (!run) {
-      untrack(() => advisorResult.clear());
+      untrack(() => { advisorResult.clear(); advised = false; historyState = 'current'; });
       return;
     }
     if (!setsSettled) return;
     // The last advice stays up while new advice loads, so a rescan does not
     // briefly offer as picks the rows the advisor says to hold.
-    return untrack(() => advisorResult.start(async () => new Map(Object.entries(await evaluateAdvisor({ slugs: run.slugs, market: run.market, history: run.history, now_ms: Date.now() }))), { keep: true }));
+    return untrack(() => advisorResult.start(async () => {
+      const { verdicts, history } = await evaluateAdvisor({ slugs: run.slugs, snapshot: run.market.updated_at });
+      historyState = history;
+      return new Map(Object.entries(verdicts));
+    }, { keep: true }));
   });
   let adviceMap = $derived(advisorResult.value);
+  // Whether the advisor has answered for this inventory at all. Picks shown
+  // before then would reorder under the player a moment later; after it, the
+  // last advice stays up while new advice loads.
+  let advised = $state(false);
+  $effect(() => { if (advisorResult.phase === 'done' || advisorResult.phase === 'error') advised = true; });
 
   $effect(() => {
     // Depend ONLY on the filter primitives that define a preset (the void reads
@@ -225,6 +225,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   let calculationError = $derived((guidanceUnavailable ? t('listing.calculationBlocked') : null) ?? currentFacts.error ?? (filterState.adviceOnly ? advisorResult.error : null));
   let calculationPending = $derived(inventory.resolved.owned.size > 0 && !!inventory.market &&
     ((!protection.state && protection.loading) || currentFacts.phase === 'idle' || currentFacts.phase === 'loading' || (filterState.adviceOnly && advisorResult.phase === 'loading')));
+  let picksPending = $derived(calculationPending || (!calculationError && !advised && advisorInput(calcInputs) !== null));
   let calculationsReady = $derived(!calculationPending && !calculationError && currentFacts.phase === 'done');
   // The rows the bulk "List on WFM" action stages (desktop/selling/staging.ts).
   let listableRows = $derived(!calculationsReady || estimatedGuidance ? [] : stagedRows(results, tableView));
@@ -396,7 +397,9 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get presetSort() { return presetSort; },
     get sparesOnly() { return sparesOnly; },
     get filterState() { return filterState; },
-    get advisorHistory() { return advisorHistory; },
+    /** Why advice has no price history behind it, for the notice above the views it ranks. */
+    get historyNote() { return historyState === 'current' ? null : historyState; },
+    reloadHistory: () => { historyEpoch += 1; },
     get calculationEpoch() { return calculationEpoch; },
     set calculationEpoch(value: typeof calculationEpoch) { calculationEpoch = value; },
     get adviceMap() { return adviceMap; },
@@ -404,6 +407,8 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get calculationError() { return calculationError; },
     get calculationPending() { return calculationPending; },
     get calculationsReady() { return calculationsReady; },
+    /** Top picks wait for the first advice as well as the scores. */
+    get picksPending() { return picksPending; },
     get listableRows() { return listableRows; },
     get setRecos() { return setRecos; },
     get availableTags() { return availableTags; },
@@ -412,7 +417,6 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get prevSummary() { return prevSummary; },
     get sinceScan() { return sinceScan; },
     get emptyReason() { return emptyReason; },
-    get historyResult() { return historyResult; },
     get advisorResult() { return advisorResult; },
     get defaultFacts() { return defaultFacts; },
     /** Facts for Trade Session: scored on `availability`, before any set takes its parts. */

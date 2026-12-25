@@ -1023,9 +1023,10 @@ msgstr "Proche de son plus haut sur 90 jours - un bon moment pour publier"
 
 #. Why a pick is suggested although its price is low.
 #, fuzzy
+#| msgid "Near its 90-day low on heavy selling - about half of drops like this recover within a month, so waiting is a gamble"
 msgctxt "sell.reasonDrop"
-msgid "Near its 90-day low on heavy selling - about half of drops like this recover within a month, so waiting is a gamble"
-msgstr "Proche de son plus bas sur 90 jours à cause d’une forte vente - environ la moitié des baisses de ce type remontent en un mois, attendre est donc un pari"
+msgid "Near its 90-day low on heavy selling - fewer than half of drops like this recover within a month, so waiting is a gamble"
+msgstr "Proche de son plus bas sur 90 jours à cause d’une forte vente - moins de la moitié des baisses de ce type remontent en un mois, attendre est donc un pari"
 
 #. Why a pick is suggested.
 #, fuzzy
@@ -1038,6 +1039,55 @@ msgstr "En hausse de {pct} % par rapport à sa référence sur 90 jours"
 msgctxt "sell.reasonDown"
 msgid "Down {pct}% vs its 90-day baseline"
 msgstr "En baisse de {pct} % par rapport à sa référence sur 90 jours"
+
+#. Why a pick is suggested: a new prime. d = days. Keep it short; a price move such as "down 14%" may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.released"
+msgid "Released {days} d ago: new primes lose value"
+msgstr "Sorti il y a {days} j : les nouveaux Prime baissent"
+
+#. Why a pick is suggested: the prime returned to the drop tables for good. d = days. Keep it short; a price move may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.unvaulted"
+msgid "Unvaulted {days} d ago: supply is growing"
+msgstr "Dévoûté il y a {days} j : l’offre augmente"
+
+#. Why a pick is suggested: Prime Resurgence sells this prime until the date. Resurgence is a game event (Prime Resurgence). Keep it short; a price move may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.reprint"
+msgid "Resurgence until {date}: supply is growing"
+msgstr "Resurgence jusqu’au {date} : l’offre augmente"
+
+#. Why a pick is suggested: relics Prime Resurgence sells drop this item until the date. Keep it short; a price move may follow it.
+#. Max 54 characters.
+#, fuzzy
+msgctxt "sell.why.relicReprint"
+msgid "Resurgence relics until {date}: supply is growing"
+msgstr "Reliques Resurgence → {date} : l’offre augmente"
+
+#. Why a pick is suggested: the price is close to its highest in a year. A price move may follow it.
+#. Max 40 characters.
+#, fuzzy
+msgctxt "sell.why.yearHigh"
+msgid "At {pct}% of its 1-year high"
+msgstr "À {pct} % de son plus haut annuel"
+
+#. After the reason a pick is suggested, joined by " · ": today's price against its 90-day median.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sell.move.up"
+msgid "up {pct}%"
+msgstr "en hausse de {pct} %"
+
+#. After the reason a pick is suggested, joined by " · ": today's price against its 90-day median.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sell.move.down"
+msgid "down {pct}%"
+msgstr "en baisse de {pct} %"
 
 #. Why a pick is suggested.
 #, fuzzy
@@ -2133,8 +2183,8 @@ msgstr "▲ = prix qui monte vers un pic (vendez maintenant) ; ▼ = en baisse"
 #, fuzzy
 #| msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
 msgctxt "table.help.advice"
-msgid "One answer per row, with its reason under it. For primes with dated events (release decay, Resurgence reprints, post-vault ramps) the prime calendar decides first, because it knows what supply is coming. Otherwise the price's place in its 90-day range decides: near the high says sell now, a dip near the low says wait. A price falling on heavy selling gets no verdict, because only about half of those recover, and neither does a Resurgence reprint while its price holds below its high: the row names the reprint instead. Hover the advice for the numbers behind it. Advice only - nothing is automated."
-msgstr "Une réponse par ligne, avec sa raison dessous. Pour les primes à dates (baisse après la sortie, rééditions Resurgence, hausse après la voûte), le calendrier prime décide d'abord, car il sait quelle offre arrive. Sinon, la place du prix dans sa fourchette de 90 jours décide : près du haut, vendre ; un creux près du bas, attendre. Un prix qui chute sur de fortes ventes n'a pas de verdict, car seule la moitié environ se reprend, pas plus qu'une réédition Resurgence tant que son prix tient sous son haut : la ligne nomme alors la réédition. Survolez le conseil pour les chiffres. Simple conseil : rien n'est automatisé."
+msgid "One answer per row, with its reason under it. For primes with dated events (release decay, Resurgence reprints, post-vault ramps) the prime calendar decides first, because it knows what supply is coming. Otherwise the price's place in its 90-day range decides: near the high says sell now, a dip near the low says wait. A price falling on heavy selling gets no verdict, because fewer than half of those recover, and neither does a Resurgence reprint while its price holds below its high: the row names the reprint instead. Hover the advice for the numbers behind it. Advice only - nothing is automated."
+msgstr "Une réponse par ligne, avec sa raison dessous. Pour les primes à dates (baisse après la sortie, rééditions Resurgence, hausse après la voûte), le calendrier prime décide d'abord, car il sait quelle offre arrive. Sinon, la place du prix dans sa fourchette de 90 jours décide : près du haut, vendre ; un creux près du bas, attendre. Un prix qui chute sur de fortes ventes n'a pas de verdict, car moins de la moitié se reprennent, pas plus qu'une réédition Resurgence tant que son prix tient sous son haut : la ligne nomme alors la réédition. Survolez le conseil pour les chiffres. Simple conseil : rien n'est automatisé."
 
 #. Column guide: how to read Advice.
 #, fuzzy
@@ -2217,8 +2267,8 @@ msgstr "creux"
 #, fuzzy
 #| msgid "Price near its 90-day low (e.g. Baro just flooded it) - usually recovers, consider waiting"
 msgctxt "table.pill.hold.what"
-msgid "Price near its 90-day low on ordinary volume - about 9 in 10 dips like this recover within a month, consider waiting"
-msgstr "Prix proche de son plus bas sur 90 jours (p. ex. Baro vient d’inonder le marché) - remonte en général, envisagez d’attendre"
+msgid "Price near its 90-day low on ordinary volume - about half of dips like this are followed by a higher price within a month, consider waiting"
+msgstr "Prix proche de son plus bas sur 90 jours avec un volume ordinaire - environ la moitié des creux de ce type sont suivis d’un prix plus haut en un mois, envisagez d’attendre"
 
 #. Filter chip, and a muted word in a narrow Advice column: price near its 90-day low on heavy selling, waiting may not pay.
 #. Max 10 characters.
@@ -2230,9 +2280,10 @@ msgstr "en chute"
 
 #. Tooltip of the falling filter chip.
 #, fuzzy
+#| msgid "Price near its 90-day low while it sells at 3x its normal pace - only about half of these recover within a month"
 msgctxt "table.pill.drop.what"
-msgid "Price near its 90-day low while it sells at 3x its normal pace - only about half of these recover within a month"
-msgstr "Prix proche de son plus bas sur 90 jours alors qu’il se vend à 3 fois son rythme normal - seulement la moitié environ de ces cas remontent en un mois"
+msgid "Price near its 90-day low while it sells at 3x its normal pace - fewer than half of these recover within a month"
+msgstr "Prix proche de son plus bas sur 90 jours alors qu’il se vend à 3 fois son rythme normal - moins de la moitié de ces cas remontent en un mois"
 
 #. Badge and filter chip: many sellers at almost the same price.
 #. Max 10 characters.
@@ -2419,14 +2470,21 @@ msgstr "Volume inférieur à 2 échanges/48 h - l’annonce restera un moment av
 #, fuzzy
 #| msgid "Price is near its 90-day low - you'd be selling into a trough. Common right after a Baro visit floods the mod; it typically recovers over weeks. Consider holding."
 msgctxt "table.badge.hold"
-msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider waiting."
-msgstr "Le prix est proche de son bas sur 90 jours avec un volume ordinaire : vous vendriez au creux. Sur l'année passée, environ 9 creux de ce type sur 10 sont revenus près du prix habituel en un mois, la plupart en quelques jours. Mieux vaut attendre."
+msgid "Price is near its 90-day low, at least a tenth under its 90-day median, on ordinary volume. Over the past year about half of dips like this were followed by a higher price over the next month, and about 1 in 6 by a lower one. Consider waiting."
+msgstr "Le prix est proche de son plus bas sur 90 jours et au moins un dixième sous sa médiane sur 90 jours, avec un volume ordinaire. Sur l’année passée, environ la moitié des creux de ce type ont été suivis d’un prix plus haut au cours du mois suivant, et environ 1 sur 6 d’un prix plus bas. Mieux vaut attendre."
+
+#. Tooltip of the "Wait" advice when the price decides it, for an item whose usual price is 100 platinum or more.
+#, fuzzy
+msgctxt "table.badge.holdDear"
+msgid "Price is near its 90-day low, at least a tenth under its 90-day median, on ordinary volume. At around 100p and over, dips like this went on to a lower price almost as often as to a higher one over the past year, so waiting is close to a coin flip."
+msgstr "Le prix est proche de son plus bas sur 90 jours et au moins un dixième sous sa médiane sur 90 jours, avec un volume ordinaire. À partir d’environ 100p, les creux de ce type ont été suivis sur l’année passée d’un prix plus bas presque aussi souvent que d’un prix plus haut : attendre revient presque à jouer à pile ou face."
 
 #. Tooltip of the Advice cell when the price is falling on heavy selling.
 #, fuzzy
+#| msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
 msgctxt "table.badge.drop"
-msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
-msgstr "Le prix est proche de son plus bas sur 90 jours et les ventes se font à trois fois leur rythme normal : le marché le réévalue. Sur l’année écoulée, seulement la moitié environ des baisses de ce type étaient revenues près du prix habituel en un mois. Attendre est un pari ; vendez si vous voulez le platine."
+msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year fewer than half of drops like this were followed by a higher price over the next month, and about a third by a lower one. Waiting is a gamble; sell if you want the platinum."
+msgstr "Le prix est proche de son plus bas sur 90 jours et les ventes se font à trois fois leur rythme normal : le marché le réévalue. Sur l’année écoulée, moins de la moitié des baisses de ce type ont été suivies d’un prix plus haut au cours du mois suivant, et environ un tiers d’un prix plus bas. Attendre est un pari ; vendez si vous voulez le platine."
 
 #. Tooltip of the crowded badge.
 #, fuzzy
@@ -5987,6 +6045,18 @@ msgstr "build {commit}"
 msgctxt "shell.colourMode"
 msgid "Colour mode"
 msgstr "Mode de couleur"
+
+#. Notice above Sell, Set picks and Trade Session. Price history is a year of daily prices.
+#, fuzzy
+msgctxt "shell.historyLoading"
+msgid "Price history is still loading. Until it arrives, advice uses the prime calendar and 90-day prices, so Top picks may change."
+msgstr "L’historique des prix est en cours de chargement. En attendant, les conseils s’appuient sur le calendrier Prime et les prix sur 90 jours ; les meilleurs choix peuvent donc changer."
+
+#. Notice above Sell, Set picks and Trade Session. Price history is a year of daily prices.
+#, fuzzy
+msgctxt "shell.historyMissing"
+msgid "Price history is unavailable, so advice uses only the prime calendar and 90-day prices. It is used as soon as it can be downloaded."
+msgstr "L’historique des prix est indisponible : les conseils s’appuient uniquement sur le calendrier Prime et les prix sur 90 jours. Il sera utilisé dès qu’il pourra être téléchargé."
 
 #. Warning; error is technical. The prime calendar advice is what the Advice column bases Sell now and Wait on for primes.
 #, fuzzy

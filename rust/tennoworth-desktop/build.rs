@@ -27,6 +27,7 @@ const COMMANDS: &[&str] = &[
     "community_riven_prices",
     "wfm_access_status",
     "evaluate_domain",
+    "sell_advice",
     "scan_inventory",
     "import_snapshot",
     "encrypt_snapshot",

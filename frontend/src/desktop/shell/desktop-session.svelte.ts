@@ -6,11 +6,11 @@ import type { ListingController } from '../selling/controller.svelte';
 import type { DesktopCapabilities } from '../../contracts/desktop';
 import type { DesktopServices } from '../../contracts/services';
 import type { StateStore } from '../../contracts/state-store';
-import { NOTIFICATIONS_EVENT, MARKET_REFRESHED_EVENT } from '../../contracts/events';
+import { NOTIFICATIONS_EVENT, MARKET_REFRESHED_EVENT, HISTORY_REFRESHED_EVENT } from '../../contracts/events';
 import { TRAY_HINT_EVENT } from '../../contracts/update';
 import { startMarketRefreshLoop, type MarketRefreshLoop } from '../../adapters/market';
 
-export function createDesktopSession({ inventory, listing, transport, store, services }: { inventory: InventoryController; listing: ListingController; transport: DesktopCapabilities; store: StateStore; services: Pick<DesktopServices, 'desktopNotifications' | 'listenForTauriEvent' | 'desktopWfmStatus'> }) {
+export function createDesktopSession({ inventory, listing, transport, store, services, onHistoryRefreshed }: { inventory: InventoryController; listing: ListingController; transport: DesktopCapabilities; store: StateStore; services: Pick<DesktopServices, 'desktopNotifications' | 'listenForTauriEvent' | 'desktopWfmStatus'>; onHistoryRefreshed: () => void }) {
   const { desktopNotifications, listenForTauriEvent, desktopWfmStatus } = services;
   let desktopAppVersion = $state<string | null>(null);
   let desktopPlatform = $state<string | null>(null);
@@ -31,8 +31,9 @@ export function createDesktopSession({ inventory, listing, transport, store, ser
       const cached = await transport.loadCachedMarket().catch(() => null);
       if (active && cached && replacesMarket(inventory.market?.updated_at, cached.updated_at, Date.now())) inventory.market = cached;
     });
+    const stopHistory = listenForTauriEvent(HISTORY_REFRESHED_EVENT, onHistoryRefreshed);
     void reload();
-    return () => { active = false; stop(); stopMarket(); };
+    return () => { active = false; stop(); stopMarket(); stopHistory(); };
   });
 
   let marketRefreshLoop: MarketRefreshLoop | null = null;

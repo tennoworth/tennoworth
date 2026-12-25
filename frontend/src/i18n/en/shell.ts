@@ -63,6 +63,8 @@ export const SHELL = {
   'shell.trust': m('Trust & safety', 'Footer link and FAQ heading.'),
   'shell.build': m('build {commit}', 'Tooltip on the version number.'),
   'shell.colourMode': m('Colour mode', 'Theme switcher label.'),
+  'shell.historyLoading': m('Price history is still loading. Until it arrives, advice uses the prime calendar and 90-day prices, so Top picks may change.', 'Notice above Sell, Set picks and Trade Session. Price history is a year of daily prices.'),
+  'shell.historyMissing': m('Price history is unavailable, so advice uses only the prime calendar and 90-day prices. It is used as soon as it can be downloaded.', 'Notice above Sell, Set picks and Trade Session. Price history is a year of daily prices.'),
   'shell.adviceUnavailable': m('Prime calendar advice unavailable: {error}', 'Warning; error is technical. The prime calendar advice is what the Advice column bases Sell now and Wait on for primes.'),
   'shell.retryCalculations': m('Retry calculations', 'Button.'),
   'shell.retryingCalculations': m('Retrying…', 'The Retry calculations button while the retry runs.'),

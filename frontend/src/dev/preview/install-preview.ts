@@ -6,6 +6,7 @@ import { loadDomainEvaluator } from './domain-wasm';
 import type { DomainRequest } from '../../contracts/generated/domain';
 import type { UpdateStatus } from '../../contracts/update';
 import type { ComponentStates, ProblemEntry, ProblemHistory } from '../../contracts/diagnostics';
+import { previewAdvice } from './advice';
 import { previewProtection } from './protection-preview';
 import type { ProtectionInventory, ProtectionPlan } from '../../contracts/protection';
 import type { Market } from '../../contracts/data';
@@ -189,6 +190,7 @@ export async function installPreview() {
     if (cmd === 'update_notes') return Promise.resolve(structuredClone(notes));
     if (cmd === 'update_notes_can_present') return Promise.resolve(true);
     if (cmd === 'acknowledge_update_notes') { notes.auto_show = false; return Promise.resolve(null); }
+    if (cmd === 'sell_advice') return Promise.all([domain, previewMarket()]).then(([evaluate, market]) => previewAdvice(evaluate, market, args?.slugs as string[], scenario !== 'no-history'));
     if (cmd === 'evaluate_domain') return domain.then(evaluate => evaluate(args?.request as DomainRequest));
     if (args?.key === 'routine-checklist') {
       if (cmd === 'get_setting') return Promise.resolve(localStorage.getItem('routine-checklist'));

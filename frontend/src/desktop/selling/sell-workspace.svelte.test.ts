@@ -5,6 +5,7 @@ import { reviewRow } from './listing-review.svelte';
 import type { CompleteSet, ScoredInventoryFact } from '../../contracts/generated/domain';
 import type { Market, OwnedRecord } from '../../contracts/data';
 import { allocationId } from '../../domain/market';
+import type { AdviceAnswer, HistoryState } from '../../contracts/generated/domain';
 
 const record = (slug: string): OwnedRecord => ({ slug, name: slug, count: 1, type: 'Warframe', subtype: null, kept_lvl: null, leveled: 0 });
 const allocation = { owned: 1, protected: 0, estimated: 1, listed: 0, available: 1 };
@@ -17,7 +18,7 @@ const winner: CompleteSet = {
 };
 
 function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id: 1, items: Object.fromEntries(winner.parts.map((part) => [part.slug, allocation])),
-  rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false }) {
+  rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false }, advise: () => Promise<AdviceAnswer> = async () => ({ verdicts: {}, history: 'current' })) {
   const owned = new Map(winner.parts.map((part) => [`${part.slug}|`, record(part.slug)]));
   const market = { updated_at: '2026-12-01T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
     items: { ash_prime_blueprint: { low_sell: 20, vol: 30 }, ash_prime_chassis: { low_sell: 20, vol: 30 }, ash_prime_set: { low_sell: 60, vol: 40 } },
@@ -25,7 +26,7 @@ function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id
     set_to_parts: { ash_prime_set: { name: 'Ash Prime', parts: winner.parts.map((part) => ({ slug: part.slug, component_name: part.name, quantity: 1 })) } } } as unknown as Market;
   const services = {
     scoreInventoryNative: vi.fn(async () => new Map()),
-    evaluateAdvisor: vi.fn(async () => ({})),
+    evaluateAdvisor: vi.fn(advise),
     setRecos: vi.fn(async () => []),
     completeSets: vi.fn(async () => [winner]),
     relicPlan: vi.fn(async () => []),
@@ -38,7 +39,6 @@ function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id
       filters: { activePreset: null, reserveCopies: 0, minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: Infinity, activeTags: new Set(), columnChoice: {}, columnKey: '' } as never,
       protection: { state, error: null, matchesInventory: () => true } as never,
       listing: { wfmStatus: { unlocked: true } } as never,
-      transport: { loadHistory: async () => null } as never,
       services: services as never,
       getView: () => view as never,
       getNow: () => Date.parse('2026-12-01T00:00:00Z'),
@@ -114,6 +114,36 @@ describe('sell workspace', () => {
     });
   });
 
+  // Native advice reads the snapshot and the year of prices itself, so the page
+  // names the snapshot it shows and Top picks wait for the answer.
+  it('ranks Top picks on advice for the snapshot on screen, asked for once', async () => {
+    let answer!: (a: AdviceAnswer) => void;
+    const { ws, services, stop } = workspace('sell', undefined, () => new Promise((resolve) => { answer = resolve; }));
+    cleanup = stop;
+    await vi.waitFor(() => { flushSync(); expect(services.evaluateAdvisor).toHaveBeenCalled(); });
+    expect(services.evaluateAdvisor.mock.calls.at(-1)).toEqual([{ slugs: expect.arrayContaining(['ash_prime_blueprint', 'ash_prime_set']), snapshot: '2026-12-01T00:00:00Z' }]);
+    expect(ws().picksPending).toBe(true);
+    answer({ verdicts: {}, history: 'current' });
+    await vi.waitFor(() => { flushSync(); expect(ws().picksPending).toBe(false); });
+    expect(ws().historyNote).toBeNull();
+    expect(services.evaluateAdvisor).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['loading', 'missing'] as const)('says the price history is %s, and ranks again when it arrives with the picks kept up', async (state) => {
+    let history: HistoryState = state;
+    const { ws, services, stop } = workspace('sell', undefined, async () => ({ verdicts: {}, history }));
+    cleanup = stop;
+    await vi.waitFor(() => { flushSync(); expect(ws().historyNote).toBe(state); });
+    expect(ws().picksPending).toBe(false);
+    history = 'current';
+    ws().reloadHistory();
+    flushSync();
+    expect(ws().picksPending).toBe(false);
+    expect(ws().historyNote).toBe(state);
+    await vi.waitFor(() => { flushSync(); expect(ws().historyNote).toBeNull(); });
+    expect(services.evaluateAdvisor).toHaveBeenCalledTimes(2);
+  });
+
   // Sell's set split changes only Sell's copies, so it must not restart the
   // session's scoring and blank its batch.
   it('does not score Trade Session again when Sell splits off a set', async () => {
@@ -177,7 +207,7 @@ describe('sell workspace over native holdings', () => {
       // Native scoring caps each row at the availability it is handed.
       scoreInventoryNative: vi.fn(async (rows: Map<string, OwnedRecord>, _m: unknown, _r: unknown, _s: unknown, available?: Map<string, number>) =>
         new Map([...rows.keys()].map(key => [key, fact(key, available?.get(key) ?? 0)]))),
-      evaluateAdvisor: vi.fn(async () => ({})), setRecos: vi.fn(async () => []), completeSets: vi.fn(async () => []),
+      evaluateAdvisor: vi.fn(async () => ({ verdicts: {}, history: 'current' })), setRecos: vi.fn(async () => []), completeSets: vi.fn(async () => []),
       relicPlan: vi.fn(async () => []), baroValue: vi.fn(async () => ({})),
     };
     let ws!: ReturnType<typeof createSellWorkspace>;
@@ -187,7 +217,6 @@ describe('sell workspace over native holdings', () => {
         filters: { activePreset: null, reserveCopies: c.input.keep.reserve_copies, minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: Infinity, activeTags: new Set(), columnChoice: {}, columnKey: '' } as never,
         protection: { state, error: null, matchesInventory: () => true } as never,
         listing: { wfmStatus: { unlocked: true } } as never,
-        transport: { loadHistory: async () => null } as never,
         services: services as never,
         getView: () => 'sell' as never,
         getNow: () => Date.parse('2026-12-01T00:00:00Z'),
@@ -245,7 +274,7 @@ describe('sell workspace since the last scan', () => {
           return [key, { key, sellable, clearing_price: 10, sell_score: 20 + sellable, patience: false, ducats: null, plat_per_100d: null, potential_plat: 10 * sellable, raw_value: 10 * sellable,
             medians_7d: [], median_90d: null, delta_90d_pct: null, timing: 'neutral', demand: { usage: null, inherited: false, liquidity: 'sells-today', band: null } }];
         }))),
-      evaluateAdvisor: vi.fn(async () => ({})), setRecos: vi.fn(async () => []), completeSets: vi.fn(async () => sets),
+      evaluateAdvisor: vi.fn(async () => ({ verdicts: {}, history: 'current' })), setRecos: vi.fn(async () => []), completeSets: vi.fn(async () => sets),
       relicPlan: vi.fn(async () => []), baroValue: vi.fn(async () => ({})),
     };
     const owned = rows(now);
@@ -255,7 +284,7 @@ describe('sell workspace since the last scan', () => {
         inventory: { resolved: { owned }, market, nativeSnapshotId: 2, pullingInventory: false, previousOwned: rows(before), deltas: new Map() } as never,
         filters: { activePreset: preset, reserveCopies: COPIES.kept, minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: Infinity, activeTags: new Set(), columnChoice: {}, columnKey: '' } as never,
         protection: { state: { snapshot_id: 2, items: {}, rows: shares(now), previous: { ...shares(before), ...previous }, unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false }, error: null, matchesInventory: () => true } as never,
-        listing: { wfmStatus: { unlocked: true } } as never, transport: { loadHistory: async () => null } as never, services: services as never,
+        listing: { wfmStatus: { unlocked: true } } as never, services: services as never,
         getView: () => 'sell' as never, getNow: () => Date.parse('2026-12-01T00:00:00Z'),
       });
     });

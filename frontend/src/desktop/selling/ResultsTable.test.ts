@@ -438,7 +438,7 @@ describe('one answer per row', () => {
     const falling = advice({ row_advice: { act: null, basis: 'price', overruled: false } });
     expect(falling.verdict).toBeNull();
     expect(falling.lines).toEqual(['falling on heavy selling']);
-    expect(falling.title).toMatch(/only about half/);
+    expect(falling.title).toMatch(/fewer than half/);
     const reprint = advice({ row_advice: calendar(null), advice_cause: { kind: 'reprint', until: '2026-09-01' }, advice_reasons: ['Prime Resurgence is reprinting it until 2026-09-01', 'price holding so far (-2% / 30 d)'] });
     expect(reprint.verdict).toBeNull();
     expect(reprint.lines).toEqual(['Resurgence until Sep 1']);

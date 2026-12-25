@@ -257,13 +257,23 @@ pub fn mastery_band(by_mr: &[f64]) -> Option<MasteryBand> {
 }
 
 /// A dip's daily volume against its 28-day normal at which it stops reading as
-/// a dip. Over a year of history, Hold-band days on under 1.5x normal volume
-/// were back near the 90-day median within 30 days 94% of the time; on 3x or
-/// more, 52% (`tests/fixtures/sell-priority/timing.json`).
+/// a dip. Over a year of history, 60% of dips on less were followed by a higher
+/// price over the next month and 13% by a lower one; on 3x or more, 45% and
+/// 33% (`tests/fixtures/sell-priority/timing.json`).
 pub const FLOOD_RATIO: f64 = 3.0;
 /// The measurement covered items trading at least 5 a day; below that, three
 /// times normal is a handful of trades, not a flood.
 pub const FLOOD_MIN_DAILY: f64 = 5.0;
+
+/// How far today's price must be from the 90-day median before its place in
+/// the range means anything. Over a year of history a low price within 5% of
+/// its median rose no more often than any other price; from about 10% down,
+/// most were higher over the next month (figures and limits in
+/// `tests/fixtures/sell-priority/timing.json`).
+pub const MIN_GAP_PCT: f64 = 10.0;
+/// Prices are whole platinum, so on a cheap item 10% is under one step: 7p and
+/// 8p are the same price a trade apart.
+pub const MIN_GAP_PLAT: f64 = 2.0;
 
 fn flooded(m: &ScoringMarketEntry) -> bool {
     let normal = m.vol_28d.unwrap_or(0.0);
@@ -271,16 +281,29 @@ fn flooded(m: &ScoringMarketEntry) -> bool {
     normal >= FLOOD_MIN_DAILY && daily >= normal * FLOOD_RATIO
 }
 
-/// Where `price` sits in the 90-day channel. Top picks drop a `Hold` row, and
-/// the desktop digest reads this so it drops the same rows.
+/// Whether two prices are far enough apart to be a move rather than an item's
+/// ordinary back and forth.
+fn moved(from: f64, to: f64) -> bool {
+    let gap = (to - from).abs();
+    gap >= MIN_GAP_PLAT && gap * 100.0 >= from * MIN_GAP_PCT
+}
+
+/// Where `price` sits in the 90-day channel, when it has moved from the 90-day
+/// median at all. Top picks drop a `Hold` row, and the desktop digest reads
+/// this so it drops the same rows.
 pub fn timing(price: f64, m: &ScoringMarketEntry) -> Timing {
     let top = m.donch_top_90d.unwrap_or(0.0);
     let bot = m.donch_bot_90d.unwrap_or(0.0);
     if price <= 0.0 || top <= 0.0 || bot <= 0.0 || top <= bot {
         return Timing::Neutral;
     }
+    // An item with no 90-day median has no usual price to be under or over.
+    let median = m.median_90d.unwrap_or(0.0);
+    if median <= 0.0 || !moved(median, price) {
+        return Timing::Neutral;
+    }
     let position = (price - bot) / (top - bot);
-    if position <= 0.2 {
+    if position <= 0.2 && price < median {
         return if flooded(m) {
             Timing::Drop
         } else {
@@ -289,7 +312,10 @@ pub fn timing(price: f64, m: &ScoringMarketEntry) -> Timing {
     }
     let ask = m.low_sell.unwrap_or(0.0);
     let buy = m.top_buy.unwrap_or(0.0);
-    if position >= 0.8 && ((ask > 0.0 && price <= ask * 2.0) || (buy > 0.0 && price <= buy * 2.0)) {
+    if position >= 0.8
+        && price > median
+        && ((ask > 0.0 && price <= ask * 2.0) || (buy > 0.0 && price <= buy * 2.0))
+    {
         Timing::Peak
     } else {
         Timing::Neutral
@@ -527,6 +553,8 @@ mod tests {
         .unwrap();
         assert_eq!(fixture["flood_ratio"].as_f64(), Some(FLOOD_RATIO));
         assert_eq!(fixture["flood_min_daily"].as_f64(), Some(FLOOD_MIN_DAILY));
+        assert_eq!(fixture["min_gap_pct"].as_f64(), Some(MIN_GAP_PCT));
+        assert_eq!(fixture["min_gap_plat"].as_f64(), Some(MIN_GAP_PLAT));
         for c in fixture["cases"].as_array().unwrap() {
             let f = |k: &str| c[k].as_f64();
             let m = ScoringMarketEntry {
@@ -536,6 +564,7 @@ mod tests {
                 top_buy: f("top_buy"),
                 donch_top_90d: f("top"),
                 donch_bot_90d: f("bot"),
+                median_90d: f("median"),
                 ..Default::default()
             };
             let got = serde_json::to_value(timing(f("price").unwrap(), &m)).unwrap();

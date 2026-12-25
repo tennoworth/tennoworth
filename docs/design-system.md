@@ -453,7 +453,13 @@ the Sell layout with placeholder rows and the strip says the scan is loading;
 the first-run page appears only once the saved scan is known to be absent.
 Placeholders are static hairline bars at the final row height (no shimmer),
 and Top Picks holds its place while sale values calculate, so the table below
-does not drop when they arrive. Nav entries that depend on prices stay in
+does not drop when they arrive. It also waits for the first prime calendar
+advice, so the picks do not reorder once read, and that advice waits up to two
+seconds for the year of price history. Past that, or when there is
+none that ends within the last five days, the picks show on the calendar and
+90-day prices alone, a plain notice above the view (in Gaming Mode, above the
+picks) says so, and they rank once more when the history lands. Check it in
+`?preview-desktop&sample=no-history`. Nav entries that depend on prices stay in
 place while the market snapshot loads. The hosted landing holds a screen of
 placeholder rows under its loading notice, and the sections that follow the
 market (Community usage, Questions) wait for it, so a refresh never shows them
@@ -817,7 +823,10 @@ leads from the snapshot (a flip or a cheap ask) whose Live cell says "not
 checked" until Check live confirms or retires each one, so a stale lead is
 never shown as current. Ledger separates totals,
 listing automation, and trade history. Top picks labels its decision facts
-independently of the inventory’s optional analytical columns. Each pick names
+independently of the inventory’s optional analytical columns. A pick the prime
+calendar ranked first leads its reason with that event and puts the price move
+second, short (“Unvaulted 13 d ago: supply is growing · down 14%”); every
+other pick words its 90-day move and names a running reprint after it. Each pick names
 the trades it needs in the lot its listing goes out in (a bulk item the
 largest lot of up to six that divides its copies and stays within the lot
 price limit, others one), and the head states how many of today’s trades the picks use.
@@ -957,8 +966,11 @@ of a column. Three marks on a header cell define its column, and
   coming supply makes it a calendar Sell now, and otherwise it carries a
   verdictless `reprint` note so a dip never turns it into Wait; otherwise the
   price's place in its 90-day channel decides: near the high is Sell now, a
-  dip near the low is Wait. A price falling on heavy selling gets no verdict,
-  only its muted reason, since about half of those recover; no opinion leaves
+  dip near the low is Wait. Either needs the price to be at least 10% and 2p
+  from its 90-day median, so an item that moves between 7p and 8p gives no
+  advice at 7p. A price falling on heavy selling gets no verdict,
+  only its muted reason, since fewer than half of those rise again within a
+  month; no opinion leaves
   the cell empty, and "neutral" is never shown. The Advice sort orders Sell
   now, Wait, then the notes, the calendar before the price within each.
   The two verdict words are `--font-ui` 600 behind a small filled square,
@@ -981,7 +993,8 @@ of a column. Three marks on a header cell define its column, and
   answer differs. A set's answer comes from one native call,
   `sell_filter::set_advice`, on the calendar's verdict and the set's own
   price position, so its Sell row, Set picks and Trade Session cannot differ;
-  a set the snapshot does not price has the calendar's answer alone.
+  a set the snapshot does not price has the calendar's answer alone. A note
+  shows its own word there too (reprint, falling).
 - `data-key` washes the column the table is about, header included
   (`--col-key`, `--col-key-head`): Verdict on Rivens and Baro, Potential on
   Trade Session, Health on My orders, Margin on Bargains, the price being set in

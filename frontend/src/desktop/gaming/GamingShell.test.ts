@@ -27,7 +27,7 @@ const row: SellRow = {
 const props = {
   ordersIssues: 0, market: { items: {} } as unknown as Market, priceRule: { basis: 'lowest-ask' as const, offset: 0 }, bulkSlugs: null,
   results: [row], ready: false, pending: true, hasInventory: true, canList: true, blockReason: null, actionLabel: null,
-  oncheck: vi.fn(), adviceError: null, adviceRetrying: false, calculationError: null, marketLoadError: null, marketReloading: false, onreloadmarket: vi.fn(), onretry: vi.fn(),
+  oncheck: vi.fn(), adviceError: null, adviceRetrying: false, historyNote: null, calculationError: null, marketLoadError: null, marketReloading: false, onreloadmarket: vi.fn(), onretry: vi.fn(),
   tradeAllowance: null, scanning: false, scanText: 'Scanned', wfmStatus: null,
   autoScan: { settings: null, save: vi.fn() } as never,
   overlayPort: {
