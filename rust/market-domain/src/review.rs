@@ -17,8 +17,8 @@
 //! suggestion: the market moved, and that is worth a second look.
 use crate::limits::{max_lot, MAX_PLAN_ITEMS, MAX_PLATINUM, MIN_PLATINUM, SLUG_MISMATCH_RATIO};
 use crate::listing::{
-    bulk_lot, listing_price, reasonable_lowest_ask, worth_repricing, ListingPriceRequest,
-    LiveAskRead, LiveBook, PriceBasis, PriceEvidence, PriceRule,
+    bulk_lot, listing_price, price_before_minimum, reasonable_lowest_ask, worth_repricing,
+    ListingPriceRequest, LiveAskRead, LiveBook, PriceBasis, PriceEvidence, PriceRule,
 };
 use crate::math::avg_is_90d_median;
 use crate::math::sell_priority::{clearing_price, PricedEntry, TROLL_UNDERCUT_RATIO};
@@ -73,6 +73,9 @@ pub struct VerdictRow {
     /// The 48-hour volume of the entry `avg` comes from (its rank or size):
     /// 0 means `avg` is the 90-day median.
     pub vol: Option<f64>,
+    /// The clearing price the suggestion was worked out from.
+    #[ts(type = "number")]
+    pub clearing_price: Option<f64>,
     /// The snapshot's lowest ask at the row's rank or size, compared with until
     /// a live check answers.
     #[ts(type = "number")]
@@ -132,6 +135,7 @@ impl VerdictRow {
             prefill: page::number(v, "prefill"),
             avg: page::number(v, "avg"),
             vol: page::number(v, "vol"),
+            clearing_price: page::number(v, "clearing_price"),
             low_sell: page::number(v, "low_sell"),
             evidence,
             median,
@@ -331,20 +335,19 @@ fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVer
     let platinum = row.platinum.unwrap_or(f64::NAN);
     // A Trade Session row was priced by its plan, so the rule does not move it.
     let rule = rule.filter(|_| !row.session);
-    let rule_price = |ask: f64| {
-        listing_price(&ListingPriceRequest {
-            ask,
-            rule: rule.copied(),
-            evidence: row.evidence.clone(),
-            session: row.session || row.session_market.is_some(),
-            bulk: row.bulk,
-            quantity: row.quantity,
-            item: None,
-            apply_variant: None,
-            subtype: None,
-            rank: None,
-        })
+    let from_ask = |ask: f64| ListingPriceRequest {
+        ask,
+        rule: rule.copied(),
+        evidence: row.evidence.clone(),
+        session: row.session || row.session_market.is_some(),
+        bulk: row.bulk,
+        quantity: row.quantity,
+        item: None,
+        apply_variant: None,
+        subtype: None,
+        rank: None,
     };
+    let rule_price = |ask: f64| listing_price(&from_ask(ask));
     let live = row
         .live
         .as_ref()
@@ -359,10 +362,14 @@ fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVer
             reasonable_lowest_ask(&live.sells, row.median)
         }
     });
-    let cheapest = believable_ask(
-        read.map_or(row.low_sell, |read| read.ask),
-        row.prefill.unwrap_or(0.0),
-    );
+    // Neo C6 clears at 1.5p and lists at the 5p minimum: a 10p ask is six times
+    // what it fetches, not twice.
+    let prefill = row.prefill.unwrap_or(0.0);
+    let suggested = row
+        .clearing_price
+        .filter(|price| *price > 0.0 && prefill <= f64::from(MIN_PLATINUM))
+        .map_or(prefill, |price| price_before_minimum(&from_ask(price)));
+    let cheapest = believable_ask(read.map_or(row.low_sell, |read| read.ask), suggested);
     // A rule of the player's own may undercut on purpose, so the gap is
     // measured from the price that rule asks for.
     let under_ask = cheapest.filter(|ask| {
@@ -1178,6 +1185,26 @@ mod tests {
         };
         assert!(at(90.0), "three times the suggestion still counts");
         assert!(!at(91.0));
+    }
+
+    /// Neo C6 on 22 December clears at 1.5p, is listed at the 5p minimum and
+    /// had one 10p ask. Ten is six times what it fetches, whatever the minimum.
+    #[test]
+    fn the_minimum_price_makes_no_ask_believable() {
+        let under = |clearing: f64, ask: f64, rule: Value, session: bool| {
+            let row = json!({ "platinum": 5, "prefill": 5, "clearing_price": clearing, "avg": 1.5,
+                              "vol": 0, "low_sell": ask, "session": session });
+            one(row, rule, 0.0).under_ask.map(|under| under.ask)
+        };
+        assert_eq!(under(1.5, 10.0, Value::Null, false), None);
+        assert_eq!(under(1.5, 10.0, Value::Null, true), None);
+        // Three times the whole price it would have been, as elsewhere.
+        assert_eq!(under(3.2, 12.0, Value::Null, false), Some(12.0));
+        assert_eq!(under(3.2, 13.0, Value::Null, false), None);
+        // The price the player's own rule would have set decides for them.
+        let rule = json!({ "basis": "lowest-ask", "offset": -2 });
+        assert_eq!(under(6.0, 12.0, rule.clone(), false), Some(12.0));
+        assert_eq!(under(6.0, 13.0, rule, false), None);
     }
 
     fn off(platinum: f64, prefill: f64, avg: f64, rule: Value, tolerance: f64) -> Option<PriceOff> {

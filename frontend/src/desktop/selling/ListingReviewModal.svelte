@@ -171,6 +171,8 @@
                   <td><input type="checkbox" aria-label={t('review.includeItem', { item: label })} bind:checked={controller.plan[i].include} /></td>
                   <td>{row.name}{#if rank}<span class={why.rank ? 'refused' : 'muted'} title={why.rank}>{' · '}{rank}{#if why.rank}<span class="visually-hidden">{' '}{why.rank}</span>{/if}</span>{/if}{#if row.variant}<span class="muted">{' · '}{row.variant}</span>{/if}
                     {#if row.held}<br /><span class="muted">{t('review.adviceHold')}</span>{/if}
+                    {const askNote = $derived(controller.lowestAskNote(i))}
+                    {#if askNote}<br /><span class="muted">{askNote}</span>{/if}
                     {#if !controller.hasSession}
                       {const lot = $derived(controller.review.lots[i] ?? 1)}
                       {#if lot > 1 || (row.bulk && row.listed > 0)}<br /><span class="muted">{t('review.lotNote', { units: lot, lot: row.platinum * lot })}</span>{/if}
@@ -471,6 +473,7 @@
   input[type="number"].off { border-color: var(--warn); border-style: dashed; }
   /* As .ui-field: a value the send would refuse is marked invalid. */
   input[type="number"][aria-invalid="true"] { border-color: var(--bad); }
+  input[type="number"]:is(.off, [aria-invalid="true"]):focus-visible { outline-offset: 1px; }
   footer {
     display: flex;
     justify-content: space-between;

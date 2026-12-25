@@ -437,7 +437,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       const m = r.session ? r.market : undefined;
       const item = r.market ?? input.market?.items?.[r.slug] ?? null;
       return {
-        platinum: r.platinum, prefill: r.prefill, avg: r.avg, vol: r.vol, low_sell: r.low_sell,
+        platinum: r.platinum, prefill: r.prefill, avg: r.avg, vol: r.vol, clearing_price: r.clearing_price, low_sell: r.low_sell,
         item, apply_variant: r.market == null, subtype: r.subtype ?? undefined, rank: r.rank ?? undefined,
         live: liveFor(r) ?? null, session: !!r.session,
         session_market: m ? { vol: m.vol, avg: m.avg, median_now: m.median_now, median_90d: m.median_90d, thin_median: m.thin_median ?? null } : null,
@@ -533,7 +533,17 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   function cautionText(i: number): string | null {
     const row = plan[i];
     if (!row?.include) return null;
-    return [priceOffText(i), underAskText(i, row.platinum)].filter(Boolean).join(' ') || null;
+    const off = priceOffText(i);
+    const under = underAskText(i, row.platinum);
+    return off && under ? t('review.twoCautions', { first: off, second: under }) : off ?? under;
+  }
+  /** The lowest ask beside what the item has sold for, when the price sits
+   *  well under that ask: shown in the row, so the choice is seen unasked. */
+  function lowestAskNote(i: number): string | null {
+    const under = verdicts[i]?.under_ask;
+    if (!under) return null;
+    if (under.sold == null) return t('review.lowestAsk', { ask: under.ask });
+    return t('review.lowestAskSold', { ask: under.ask, sold: Number(under.sold.toFixed(under.sold < 1 ? 1 : 0)) });
   }
   function underAskText(i: number, price: number): string | null {
     const under = verdicts[i]?.under_ask;
@@ -712,6 +722,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     get sendNote() { return sendNote; },
     get refusals() { return refusals; },
     cautionText,
+    lowestAskNote,
     get updatedCount() { return updatedCount; },
     get okCount() { return okCount; },
     get pendingCount() { return pendingCount; },

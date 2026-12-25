@@ -115,6 +115,37 @@ describe('ListingReviewModal', () => {
     expect(price.getAttribute('aria-invalid')).toBeNull();
   });
 
+  // Athodai Receiver on 22 December: a player who never hovers the price field
+  // listed 20p under the cheapest seller without seeing there was a choice.
+  it('says in the row when the lowest ask is well over the price, until the price is not', async () => {
+    const row = { ...rows[1], low_sell: 50, avg_price: 19.8, volume_48h: 21, clearing_price: 29.7 };
+    openModal({ rows: [row] });
+    const line = 'Lowest ask 50p, sold for about 20p';
+    expect(screen.getByText(line).closest('td')?.textContent).toContain('Ash Prime Blueprint');
+    const price = screen.getByLabelText('Price for Ash Prime Blueprint, platinum');
+    await fireEvent.input(price, { target: { value: '50' } });
+    expect(screen.queryByText(line)).toBeNull();
+    cleanup();
+    openModal({ rows: [{ ...row, avg_price: 0 }] });
+    expect(screen.getByText('Lowest ask 50p')).toBeTruthy();
+    cleanup();
+    openModal({ rows: [{ ...row, low_sell: 30 }] });
+    expect(screen.queryByText(/^Lowest ask/)).toBeNull();
+  });
+
+  // Arcane Swindle Helmet opens with both: far off its average, and well
+  // under the cheapest seller.
+  it('reads two cautions on one price as two sentences', () => {
+    openModal({ rows: [{ ...rows[1], low_sell: 599, avg_price: 799, volume_48h: 1, clearing_price: 450 }] });
+    expect(screen.getByLabelText('Price for Ash Prime Blueprint, platinum').getAttribute('title')).toBe(
+      'More than 30% off the 48h average (799p) - double-check before sending. Your price (450p) is well under the lowest ask (599p), while the item sold for 799p on average in the last 48h: you may be able to ask for more.');
+  });
+
+  it('introduces a suggested price as checked against a high ask as well as a low one', () => {
+    openModal();
+    expect(screen.getByText(/lone troll listing can't drag it down and an ask far above recent sales can't pull it up/)).toBeTruthy();
+  });
+
   // The snapshot gives an item with no trade in 48 hours its 90-day median as
   // its average, and the caution says which one it is.
   it('names the 90-day median for an item with no trade in 48h', async () => {

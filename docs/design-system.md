@@ -568,7 +568,11 @@ tooltip, described to assistive technology but not marked invalid, and Send
 stays on. So is a price well under the cheapest seller, by the gates that mark a
 listing underpriced in My orders: the suggestion follows what an item has sold
 for, so the tooltip names the ask beside what the item has sold for and says the
-player may ask for more. A price already under the asks is never called too high
+player may ask for more. That choice is not left to a hover: a muted line under
+the item name, where the wait advice sits, reads "Lowest ask 50p, sold for about
+20p" for as long as it applies. Two cautions on one price read as two sentences.
+The focus ring sits outside a marked field's border here, not over it, so the
+dashed or red mark stays in sight while the price is edited. A price already under the asks is never called too high
 for its average or its suggestion, which would argue it further down; Trade
 Session's mark follows the same rule. An ask past three times the suggestion is a
 wish and counts for neither. A value the send would refuse (a
