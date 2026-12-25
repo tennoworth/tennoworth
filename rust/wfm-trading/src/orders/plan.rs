@@ -84,8 +84,10 @@ pub struct PlanItem {
     /// rivens). Omitting the field for items that require it returns 400.
     #[serde(default)]
     pub subtype: Option<String>,
-    /// The item's clearing price from the market snapshot, used for
-    /// slug-mismatch detection. A pending plan from an earlier release holds the
+    /// What the review compared the price with: the item's clearing price in
+    /// the market snapshot, or a full book's lower average
+    /// (`market_domain::review::RowBounds::reference`), used for slug-mismatch
+    /// detection. A pending plan from an earlier release holds the
     /// raw lowest ask here. Caller is expected to populate this from market.json.
     #[serde(default)]
     pub reference_low_sell: Option<u32>,

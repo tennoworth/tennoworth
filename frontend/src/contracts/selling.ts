@@ -36,6 +36,8 @@ export interface SellRow {
   low_sell: number;
   clearing_price: number;
   low5_avg: number;
+  /** The asks in the book `low5_avg` comes from (the row's rank or size). */
+  sells?: number;
   top_buy: number;
   volume_48h: number;
   ratio: number;
