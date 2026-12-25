@@ -322,6 +322,7 @@ fn build_updater(app: &AppHandle) -> Option<tauri_plugin_updater::Updater> {
         // Windows: the updater exits without `RunEvent::Exit`, so this hook does that cleanup.
         .on_before_exit(move || {
             let reports = crate::services::report::keep_unanswered(&exiting);
+            crate::services::telemetry::sharing::end(&exiting);
             diagnostics::end_session();
             reports.finish();
             exiting.cleanup_before_exit();
@@ -425,6 +426,7 @@ pub async fn install_pending(app: &AppHandle) -> Result<(), CmdError> {
         .map_err(|e| {
             // The installer can fail to launch after `on_before_exit` ran.
             diagnostics::resume_session();
+            crate::services::telemetry::sharing::resume(app);
             if classify_check_error(&e) != UpdateCheckOutcome::Offline {
                 app.state::<UpdateState>()
                     .install_fault

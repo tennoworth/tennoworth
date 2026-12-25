@@ -27,6 +27,7 @@ fn desktop_bindings_match_rust() {
     types.add::<crate::services::diagnostics::ComponentStates>();
     types.add::<crate::services::diagnostics::FrontendFailure>();
     types.add::<crate::services::diagnostics::ProblemHistory>();
+    types.add::<crate::services::telemetry::sharing::SharingStatus>();
     types.add::<market_domain::holdings::HoldingsInput>();
     types.add::<market_domain::holdings::Holdings>();
     types.add::<market_domain::trade_session::SessionCopies>();

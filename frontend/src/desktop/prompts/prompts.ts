@@ -17,6 +17,9 @@ export interface PromptPolicy {
   /** The first ask waits for a launch that installed an update, once its
    *  release notes are out of the way. */
   firstOnUpdate?: boolean;
+  /** An earlier prompt about the same thing. Someone who let it run out after
+   *  this many asks, without accepting, is asked this one once. */
+  replaces?: { id: string; asks: number };
 }
 
 interface PromptRecord { asks: number; last_ask?: number; done?: boolean }
@@ -53,7 +56,9 @@ export function readPromptState(store: SettingsStore): PromptState {
 
 export function promptDue(state: PromptState, policy: PromptPolicy, now: number, updated = false): boolean {
   const record = state.prompts[policy.id] ?? { asks: 0 };
-  if (record.done || record.asks >= policy.maxAsks) return false;
+  const earlier = policy.replaces && state.prompts[policy.replaces.id];
+  const refused = policy.replaces && earlier && !earlier.done && earlier.asks >= policy.replaces.asks;
+  if (record.done || record.asks >= (refused ? 1 : policy.maxAsks)) return false;
   if (policy.firstOnUpdate && record.asks === 0 && !updated) return false;
   if (state.first_seen === undefined || now - state.first_seen < policy.delayDays * DAY) return false;
   if (state.launches < policy.minLaunches) return false;

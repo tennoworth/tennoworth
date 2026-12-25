@@ -33,7 +33,7 @@ export const FAQ = {
   'faq.risk.a2': m('And if DE’s stance ever changes, only the memory-scan path stops: the <b>market browser on this site keeps working</b>.', answer),
   'faq.data.q': m('Where does my inventory data actually go?', 'Question.'),
   'faq.data.a1': m('Nowhere we control. The desktop app scans the game and keeps your inventory locally (SQLite + your browser’s storage). This site is informational - it never receives or stores your inventory. The market snapshot and public aggregate usage counts are the same for every visitor.', answer),
-  'faq.data.a2': m('No TennoWorth accounts or website analytics. Desktop usage counting is optional and off by default. Only a daily token is sent after you enable it in Settings; inventory stays local.', answer),
+  'faq.data.a2': m('No TennoWorth accounts or website analytics. Sharing from the desktop app is optional and off by default. You choose a level in Settings: a daily count that the app ran, then the prices of your platinum trades, then codes for what broke in the app. Inventory stays local.', answer),
   'faq.using': m('Using TennoWorth', 'Column heading.'),
   'faq.count.q': m('What does the community usage count measure?', 'Question.'),
   'faq.count.a1': m('Only opted-in desktop installations running that UTC day, including in the tray. Two computers count twice. Downloads and visits do not count, and we do not estimate total people. ', answer + ' Ends before a link; keep the trailing space.'),

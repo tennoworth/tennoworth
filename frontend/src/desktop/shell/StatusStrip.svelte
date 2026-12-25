@@ -46,9 +46,9 @@ import type { PresenceController } from '../presence/presence.svelte';
     /** Desktop only: the window's own buttons, since it has no system title bar. */
     chrome?: WindowChrome;
   } = $props();
-  function headerClearance(node: HTMLElement, inShell: boolean) {
+  function headerClearance(node: HTMLElement, pinned: boolean) {
     const root = document.documentElement;
-    let enabled = inShell;
+    let enabled = pinned;
     const update = () => {
       if (enabled && getComputedStyle(node).position === 'sticky') root.style.setProperty('--sticky-header-clearance', `${node.offsetHeight}px`);
       else root.style.removeProperty('--sticky-header-clearance');
@@ -163,7 +163,7 @@ import type { PresenceController } from '../presence/presence.svelte';
        Restore / Clear) live one click deeper in the Refresh menu. With its own
        buttons the strip is also the window's title bar: drag it by anything
        that is not a control, double-click to maximize. -->
-  <header data-shell class={['statusbar', { 'shell-strip': inShell, 'has-chrome': !!chrome }]} data-tauri-drag-region={chrome ? 'deep' : undefined} {@attach fromAction(headerClearance, () => inShell)} {@attach fromAction(fitOneLine, () => inShell)}>
+  <header data-shell class={['statusbar', { 'shell-strip': inShell, 'has-chrome': !!chrome }]} data-tauri-drag-region={chrome ? 'deep' : undefined} {@attach fromAction(headerClearance, () => inShell || !!chrome)} {@attach fromAction(fitOneLine, () => inShell)}>
     <div data-shell class="brand">
       <h1 data-shell>TennoWorth</h1>
       {#if !inShell}<span data-shell class="sub">{t('strip.tagline')}</span>{/if}

@@ -5,22 +5,39 @@ use market_domain::stamp::utc_date;
 use rand::{rngs::SysRng, TryRng};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
-use tauri::{Manager, State};
+use tauri::Manager;
 use tokio::sync::watch;
 
 const CONSENT: &str = "usage.consent-v1";
 const DAILY: &str = "usage.daily-v1";
 const ENDPOINT: &str = "https://tennoworth.app/api/usage/check-in";
 
-#[derive(Serialize)]
-pub struct UsageStatus {
-    pub enabled: bool,
-    pub available: bool,
-}
 pub struct Usage {
     consent: watch::Sender<bool>,
-    mutation: std::sync::Mutex<()>,
     available: bool,
+}
+
+impl Usage {
+    pub(super) fn new(available: bool, on: bool) -> Self {
+        Self {
+            consent: watch::channel(on).0,
+            available,
+        }
+    }
+
+    pub(super) fn available(&self) -> bool {
+        self.available
+    }
+
+    pub(super) fn is_on(&self) -> bool {
+        *self.consent.borrow()
+    }
+
+    /// Takes effect at once: a request in flight is cancelled.
+    pub(super) fn switch(&self, on: bool) {
+        self.consent
+            .send_if_modified(|now| std::mem::replace(now, on) != on);
+    }
 }
 #[derive(Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -50,49 +67,36 @@ pub(crate) fn allowed() -> bool {
         && crate::services::is_user_session()
         && std::env::var("TENNOWORTH_DISABLE_USAGE").ok().as_deref() != Some("1")
 }
-fn opted_in(db: &Db) -> bool {
+pub(super) fn opted_in(db: &Db) -> bool {
     db.get_setting(CONSENT).ok().flatten().as_deref() == Some("true")
 }
 
-#[tauri::command]
-pub fn get_usage_preferences(usage: State<'_, Usage>) -> UsageStatus {
-    UsageStatus {
-        enabled: *usage.consent.borrow(),
-        available: usage.available,
-    }
+/// What to store when this kind of sharing changes.
+pub(super) fn consent_rows(on: bool) -> Vec<super::Row> {
+    vec![(CONSENT, on.to_string())]
 }
-#[tauri::command]
-pub fn set_usage_preferences(
-    db: State<'_, Db>,
-    usage: State<'_, Usage>,
-    enabled: bool,
-) -> Result<UsageStatus, String> {
-    update_preferences(&db, &usage, enabled)
+
+fn readable(raw: &str) -> Option<DailyState> {
+    let state: DailyState = serde_json::from_str(raw).ok()?;
+    let dated = state.day.is_empty() || state.day.parse::<jiff::civil::Date>().is_ok();
+    dated.then_some(state)
 }
-fn update_preferences(db: &Db, usage: &Usage, enabled: bool) -> Result<UsageStatus, String> {
-    let _mutation = usage
-        .mutation
-        .lock()
-        .map_err(|_| "Usage preferences are unavailable.".to_string())?;
-    if enabled && !usage.available {
-        return Err("Usage sharing is disabled in this build or launch.".into());
-    }
-    // Revoke in memory even if persisting the withdrawal fails.
-    if !enabled {
-        usage.consent.send_replace(false);
-    }
-    db.set_setting(CONSENT, if enabled { "true" } else { "false" }).map_err(|_| "Could not save usage preference. Sharing is stopped for this session; retry before restarting.".to_string())?;
-    usage.consent.send_replace(enabled);
-    Ok(UsageStatus {
-        enabled,
-        available: usage.available,
-    })
+
+fn store(db: &Db, state: &DailyState) -> Result<(), ()> {
+    let raw = serde_json::to_string(state).map_err(|_| ())?;
+    db.set_setting(DAILY, &raw).map_err(|_| ())
 }
 
 fn prepare(db: &Db, day: &str) -> Result<Option<DailyState>, ()> {
     let raw = db.get_setting(DAILY).map_err(|_| ())?;
-    let mut state: DailyState = match raw {
-        Some(raw) => serde_json::from_str(&raw).map_err(|_| ())?,
+    let mut state: DailyState = match &raw {
+        // Whether today was already counted is lost with the record, so today
+        // counts as done and the next day is offered as usual.
+        Some(raw) => readable(raw).unwrap_or_else(|| DailyState {
+            day: day.into(),
+            attempted: true,
+            ..DailyState::default()
+        }),
         None => DailyState::default(),
     };
     if state.day.as_str() > day {
@@ -101,7 +105,7 @@ fn prepare(db: &Db, day: &str) -> Result<Option<DailyState>, ()> {
     if state.day != day {
         let mut bytes = [0u8; 32];
         SysRng.try_fill_bytes(&mut bytes).map_err(|_| ())?;
-        let random: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+        let random = super::hex(&bytes);
         state = DailyState {
             day: day.into(),
             token: format!("{day}.{random}"),
@@ -110,6 +114,9 @@ fn prepare(db: &Db, day: &str) -> Result<Option<DailyState>, ()> {
         };
     }
     if state.attempted {
+        if raw.is_some_and(|raw| readable(&raw).is_none()) {
+            store(db, &state)?;
+        }
         return Ok(None);
     }
     if state.attempts >= MAX_ATTEMPTS_PER_DAY {
@@ -118,8 +125,7 @@ fn prepare(db: &Db, day: &str) -> Result<Option<DailyState>, ()> {
     // The day is only finished by `confirm`, so a send that never landed
     // leaves it retryable.
     state.attempts += 1;
-    db.set_setting(DAILY, &serde_json::to_string(&state).map_err(|_| ())?)
-        .map_err(|_| ())?;
+    store(db, &state)?;
     Ok(Some(state))
 }
 
@@ -137,9 +143,7 @@ fn confirm(db: &Db, day: &str, token: &str) {
         return;
     }
     state.attempted = true;
-    if let Ok(json) = serde_json::to_string(&state) {
-        let _ = db.set_setting(DAILY, &json);
-    }
+    let _ = store(db, &state);
 }
 pub(crate) fn client() -> Result<reqwest::Client, reqwest::Error> {
     wfm_client::client_builder()
@@ -172,15 +176,11 @@ async fn report_if_enabled(
         sent = report(client, endpoint, token) => sent,
     }
 }
-pub fn start(app: tauri::AppHandle) {
+pub(super) fn start(app: tauri::AppHandle, on: bool) {
     let available = allowed();
-    let enabled = available && opted_in(&app.state::<Db>());
-    let (consent, mut receiver) = watch::channel(enabled);
-    app.manage(Usage {
-        consent,
-        available,
-        mutation: std::sync::Mutex::new(()),
-    });
+    let usage = Usage::new(available, available && on);
+    let mut receiver = usage.consent.subscribe();
+    app.manage(usage);
     if !available {
         return;
     }
@@ -207,6 +207,9 @@ pub fn start(app: tauri::AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::services::telemetry::problems::Problems;
+    use crate::services::telemetry::reports::PriceReports;
+    use crate::services::telemetry::sharing::{choose, Kinds, Sharing, SharingLevel};
     #[tokio::test]
     async fn no_connection_without_consent_and_minimal_payload_after_opt_in() {
         use std::io::{Read, Write};
@@ -321,21 +324,24 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("state.db");
         let db = Db::open(&path).unwrap();
-        let (consent, _) = watch::channel(false);
-        let usage = Usage {
-            consent,
-            available: true,
-            mutation: std::sync::Mutex::new(()),
+        let usage = Usage::new(true, false);
+        let share = |level| {
+            let kinds = Kinds {
+                usage: &usage,
+                prices: &PriceReports::new(true, false),
+                problems: &Problems::new(true, false),
+            };
+            choose(&db, &Sharing::default(), &kinds, level, Timestamp::now())
         };
-        update_preferences(&db, &usage, true).unwrap();
+        share(SharingLevel::Count).unwrap();
         let conn = rusqlite::Connection::open(&path).unwrap();
         conn.execute_batch("CREATE TRIGGER fail_setting BEFORE INSERT ON setting BEGIN SELECT RAISE(ABORT,'test'); END;").unwrap();
-        assert!(update_preferences(&db, &usage, false).is_err());
+        assert!(share(SharingLevel::Nothing).is_err());
         assert!(!*usage.consent.borrow());
         assert!(prepare(&db, "2026-09-11").is_err());
         assert!(db.get_setting(DAILY).unwrap().is_none());
         conn.execute_batch("DROP TRIGGER fail_setting;").unwrap();
-        update_preferences(&db, &usage, false).unwrap();
+        share(SharingLevel::Nothing).unwrap();
         drop(db);
         assert!(!opted_in(&Db::open(&path).unwrap()));
     }
@@ -362,13 +368,6 @@ mod tests {
             prepare(&db, "2026-09-12").unwrap().unwrap().token
         );
     }
-    #[test]
-    fn corrupt_daily_state_fails_closed() {
-        let db = Db::open_in_memory().unwrap();
-        db.set_setting(DAILY, "broken").unwrap();
-        assert!(prepare(&db, "2026-09-11").is_err());
-    }
-
     #[test]
     fn the_stated_retry_terms_are_the_ones_the_client_uses() {
         let terms: serde_json::Value = serde_json::from_str(include_str!(
@@ -431,5 +430,17 @@ mod tests {
             retry.expect("retry").token,
             "the retry must carry the day's token, which is what lets the service dedupe it"
         );
+    }
+
+    #[test]
+    fn a_damaged_day_is_not_counted_twice_and_the_next_one_is_counted() {
+        for broken in ["", "{", r#"{"day":"soon","token":"x","attempted":false}"#] {
+            let db = Db::open_in_memory().unwrap();
+            db.set_setting(DAILY, broken).unwrap();
+            assert!(prepare(&db, "2026-12-23").unwrap().is_none(), "{broken}");
+            assert!(prepare(&db, "2026-12-23").unwrap().is_none(), "{broken}");
+            let next = prepare(&db, "2026-12-24").unwrap().unwrap();
+            assert!(next.token.starts_with("2026-12-24."));
+        }
     }
 }

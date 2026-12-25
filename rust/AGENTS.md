@@ -132,6 +132,13 @@ These bind every crate here, including callers:
 - On Linux without a Secret Service daemon the sign-in key goes to
   `wfm-jwt.key` beside the sign-in file and logs `keyring unavailable, keeping
   the sign-in key in a file` - the designed fallback, not a bug.
+- Every exit path calls `sharing::end` before `diagnostics::end_session`:
+  storing a refused sharing choice can resume the problem history, which marks
+  the session as open again. The Linux signal handler waits for it only
+  `END_LIMIT`, because it needs the database and a stuck one must not make the
+  app ignore the signal.
+- `Db` commits without an fsync, but `set_settings` flushes: it stores the
+  sharing choices, and a power cut must not undo a lower one.
 - `regex` with `default-features = false` cannot compile `\d` or `\b`; keep
   default features.
 

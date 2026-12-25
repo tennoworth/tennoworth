@@ -75,7 +75,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   import type { LanguageCode } from '../../i18n/languages';
   import SettingsPanel from '../settings/SettingsPanel.svelte';
   import GamingShell from '../gaming/GamingShell.svelte';
-  import PriceSharingPrompt from '../settings/PriceSharingPrompt.svelte';
+  import SharingPrompt from '../settings/SharingPrompt.svelte';
   import SupportPrompt from '../community/SupportPrompt.svelte';
   import { PromptSession } from '../prompts/prompt-session.svelte';
   import { PROMPT_ORDER } from '../prompts/policies';
@@ -118,7 +118,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     { label: t('shell.go.account'), keywords: 'warframe.market sign in log out status presence online invisible', run: () => openSettings('account') },
     { label: t('shell.go.overlay'), keywords: 'reward screen ocr', run: () => openSettings('overlay') },
     { label: t('shell.go.updates'), keywords: 'update version install what\'s new release', run: () => openSettings('updates') },
-    { label: t('shell.go.privacy'), keywords: 'privacy usage statistics price sharing telemetry', run: () => openSettings('privacy') },
+    { label: t('shell.go.privacy'), keywords: 'privacy usage statistics price sharing diagnostics telemetry', run: () => openSettings('privacy') },
   ]);
 
   const notesServices = useDesktopServices();
@@ -970,7 +970,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('settings')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'settings')}>
-      <SettingsPanel {store} {pricing} active={effectiveView === 'settings'} onlanguage={changeLanguage} {updates} onwhatsnew={() => updateNotesRef?.open()} {theme} {transport} {autoScan} {appIcon} {presence} wfmStatus={listing.wfmStatus} onwfmlogout={() => listing.handleWfmLogout()} onwfmauth={(code) => wfmAuthDialogsRef?.open(code)} ongaminglayout={session.gamingMode ? () => chooseLayout('gaming') : undefined} section={settingsSection} onsectionshown={() => (settingsSection = null)} />
+      <SettingsPanel {store} {pricing} active={effectiveView === 'settings'} onlanguage={changeLanguage} {updates} onwhatsnew={() => updateNotesRef?.open()} {theme} {transport} {autoScan} {appIcon} {presence} wfmStatus={listing.wfmStatus} onwfmlogout={() => listing.handleWfmLogout()} onwfmauth={(code) => wfmAuthDialogsRef?.open(code)} ongaminglayout={session.gamingMode ? () => chooseLayout('gaming') : undefined} section={settingsSection} onsectionshown={() => (settingsSection = null)} onfeedback={startReport} />
     </div>
     {/if}
 
@@ -1100,7 +1100,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   <WatchOfferBanner onwatches={effectiveView === 'watches' ? undefined : () => filters.setView('watches')} />
   <!-- Kept out of first run and of trading, where it would compete with the task. -->
   <CrashNotice bind:outcome={crashOutcome} active={crashActive} take={() => transport.takeCrashNotice()} onreview={reportBug} />
-  <PriceSharingPrompt {transport} session={prompts} active={promptsActive && effectiveView !== 'settings'} onsettings={() => { settingsSection = 'price-sharing'; filters.setView('settings'); }} />
+  <SharingPrompt {transport} session={prompts} active={promptsActive && effectiveView !== 'settings'} onsettings={() => { settingsSection = 'sharing'; filters.setView('settings'); }} />
   <SupportPrompt session={prompts} active={promptsActive} />
     <DesktopUpdateBanner {updates} />
   

@@ -581,6 +581,33 @@ hidden: boolean,
  */
 cap: number, };
 
+export type SharingLevel = "nothing" | "count" | "prices" | "diagnostics";
+
+export type SharingStatus = {
+/**
+ * Null for prices without the daily count, which the separate switches
+ * before the scale allowed. It stays so until the player picks a level.
+ */
+level: SharingLevel | null,
+/**
+ * False in builds and launches that never send.
+ */
+available: boolean, chosen: boolean, count: boolean, prices: boolean,
+/**
+ * Riven sales are covered. False for an install that shared prices under
+ * the first terms, which left riven trades out.
+ */
+rivens: boolean, diagnostics: boolean,
+/**
+ * Sales the service accepted during the current ISO week.
+ */
+sent_this_week: number,
+/**
+ * Kinds that are on but send nothing, because a stored record cannot be
+ * used. [`repair_sharing`] starts them over.
+ */
+blocked: Array<SharingLevel>, unsaved: Unsaved | null, };
+
 export type TradeWindow = { given: { [key in string]: TradedCopies },
 /**
  * Copies given in sales whose listing the next scan settles: the app
@@ -601,6 +628,13 @@ copies: number,
  * Copies by the rank recorded with them, rank 0 included.
  */
 ranks: { [key in number]: number }, };
+
+export type Unsaved = { level: SharingLevel,
+/**
+ * It is kept in a file instead, so a restart stays stopped. If not, a
+ * restart shares again, without anything from while it was stopped.
+ */
+survives_restart: boolean, };
 
 export type WatchOffer = { watch_id: number, slug: string, name: string,
 /**

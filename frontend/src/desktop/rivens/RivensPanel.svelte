@@ -1,7 +1,7 @@
 <script lang="ts">
   import { fitTable } from '../../ui/table-fit';
   import { useDesktopServices } from '../shell/desktop-context';
-  const { desktopRivenComps, desktopPriceSharing, desktopRollVotes, desktopSendRollVote, desktopCommunityRivenPrices } = useDesktopServices();
+  const { desktopRivenComps, desktopSharing, desktopRollVotes, desktopSendRollVote, desktopCommunityRivenPrices } = useDesktopServices();
   import RivenOffer from './RivenOffer.svelte';
   import RollRating from './RollRating.svelte';
   import { onMount } from 'svelte';
@@ -241,8 +241,8 @@
   let myVotes = $state<RollVote[]>([]);
   let community = $state<CommunityRivenPrice[]>([]);
   onMount(() => {
-    desktopPriceSharing()
-      .then((p) => { sharing = !p.available ? 'unavailable' : p.enabled ? 'on' : 'off'; })
+    desktopSharing()
+      .then((p) => { sharing = !p.available ? 'unavailable' : p.prices ? 'on' : 'off'; })
       .catch(() => {});
     desktopRollVotes().then((v) => { myVotes = v; }).catch(() => {});
     desktopCommunityRivenPrices().then((c) => { community = c; }).catch(() => {});

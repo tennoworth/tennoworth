@@ -57,6 +57,15 @@ fn install_definitions(
 #[cfg(target_os = "linux")]
 const SIGNAL_EXIT_LIMIT: std::time::Duration = std::time::Duration::from_secs(8);
 
+#[cfg(target_os = "linux")]
+const END_LIMIT: std::time::Duration = std::time::Duration::from_secs(2);
+
+#[cfg(target_os = "linux")]
+async fn within(limit: std::time::Duration, work: impl FnOnce() + Send + 'static) {
+    let work = tauri::async_runtime::spawn_blocking(work);
+    let _ = tokio::time::timeout(limit, work).await;
+}
+
 /// A signal skips `RunEvent::Exit`, which would look like a crash and leave the
 /// player's warframe.market status up.
 #[cfg(target_os = "linux")]
@@ -76,6 +85,11 @@ fn exit_on_signals(app: &tauri::AppHandle) {
             _ = hangup.recv() => {}
         }
         // First, in case the event loop is stuck and never reaches `Exit`.
+        let ending = app.clone();
+        within(END_LIMIT, move || {
+            crate::services::telemetry::sharing::end(&ending);
+        })
+        .await;
         diagnostics::end_session();
         app.exit(0);
         tokio::time::sleep(SIGNAL_EXIT_LIMIT).await;
@@ -112,12 +126,13 @@ fn is_display_gone(message: &str) -> bool {
 /// GTK then logs a message and calls `_exit`, so this is the only chance to say
 /// it was not a crash. On X11 it exits without a message.
 #[cfg(target_os = "linux")]
-fn end_session_with_display() {
+fn end_session_with_display(app: tauri::AppHandle) {
     // GTK uses structured logging, which skips handlers set for a domain; a
     // writer can be set only once per process.
-    gtk::glib::log_set_writer_func(|level, fields| {
+    gtk::glib::log_set_writer_func(move |level, fields| {
         let field = |key| fields.iter().find(|field| field.key() == key)?.value_str();
         if field("GLIB_DOMAIN") == Some("Gdk") && field("MESSAGE").is_some_and(is_display_gone) {
+            crate::services::telemetry::sharing::end(&app);
             diagnostics::end_session();
         }
         gtk::glib::log_writer_default(level, fields)
@@ -266,13 +281,12 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             crate::shell::update_notes::acknowledge_update_notes,
             crate::shell::update_notes::update_notes_can_present,
             health,
-            crate::services::telemetry::usage::get_usage_preferences,
-            crate::services::telemetry::usage::set_usage_preferences,
-            crate::services::telemetry::reports::get_price_report_preferences,
-            crate::services::telemetry::reports::set_price_report_preferences,
+            crate::services::telemetry::sharing::get_sharing,
+            crate::services::telemetry::sharing::set_sharing_level,
             crate::services::telemetry::reports::erase_price_reports,
             crate::services::telemetry::reports::get_roll_votes,
-            crate::services::telemetry::reports::include_riven_sales,
+            crate::services::telemetry::sharing::include_riven_sales,
+            crate::services::telemetry::sharing::repair_sharing,
             crate::services::telemetry::reports::send_roll_vote,
             crate::services::telemetry::reports::community::community_riven_prices,
             crate::commands::auth::wfm_access_status,
@@ -387,7 +401,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             #[cfg(target_os = "linux")]
             {
                 exit_on_signals(app.handle());
-                end_session_with_display();
+                end_session_with_display(app.handle().clone());
             }
             crash_if_testing();
             if !probe && !ocr_boot_probe {
@@ -403,8 +417,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             app.manage(crate::services::wfm::presence::PresenceState::from_db(&store));
             app.manage(store);
             app.manage(crate::services::report::Unanswered::default());
-            crate::services::telemetry::usage::start(app.handle().clone());
-            crate::services::telemetry::reports::start(app.handle().clone());
+            crate::services::telemetry::sharing::start(app.handle().clone(), &data_dir);
             crate::shell::update_notes::initialize(app.handle(), profile_existed);
             publish_access_changes(app.handle().clone());
 
@@ -628,6 +641,7 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             // What TennoWorth kept up must not outlive it: say Invisible first.
             if matches!(event, tauri::RunEvent::Exit) {
                 let reports = crate::services::report::keep_unanswered(app);
+                crate::services::telemetry::sharing::end(app);
                 diagnostics::end_session();
                 if let Some(presence) = app.try_state::<crate::services::wfm::presence::PresenceState>() {
                     presence.shutdown();
@@ -646,6 +660,27 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_signal_waits_for_the_last_writes_but_not_for_a_stuck_database() {
+        use std::time::{Duration, Instant};
+        let (done, finished) = std::sync::mpsc::channel();
+        let quick = done.clone();
+        within(Duration::from_secs(30), move || {
+            let _ = quick.send(());
+        })
+        .await;
+        assert!(finished.try_recv().is_ok());
+        let (release, stuck) = std::sync::mpsc::channel::<()>();
+        let started = Instant::now();
+        within(Duration::from_millis(20), move || {
+            let _ = stuck.recv_timeout(Duration::from_secs(10));
+        })
+        .await;
+        assert!(started.elapsed() < Duration::from_secs(5));
+        let _ = release.send(());
+    }
 
     #[cfg(target_os = "linux")]
     #[test]

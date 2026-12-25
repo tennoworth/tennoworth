@@ -1,4 +1,3 @@
-export interface UsagePreferences { enabled: boolean; available: boolean }
 export interface UsageDay { date: string; count: number; complete: boolean }
 export interface UsageDaily { updated_at: string; days: UsageDay[] }
 

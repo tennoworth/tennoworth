@@ -1,7 +1,8 @@
-//! The local problem history must stay local and must not be able to hold
-//! text. The types enforce most of that; this reads the sources for what they
-//! cannot: no network code in the module, and no text field in anything that
-//! can be written to the file.
+//! The problem history must not be able to hold text, and only the opt-in sender
+//! may take anything from it. The types enforce most of that; this reads the
+//! sources for what they cannot: no network code in the recorder, no text field
+//! in anything written to the file or sent, and nothing sent but the closed
+//! codes, a coarse count, the app version and the system.
 
 #![cfg(test)]
 
@@ -24,6 +25,9 @@ const NETWORK: &[&str] = &[
 ];
 /// Holds bytes, but only `rust/<our crate>/src/....rs` gets in: see its tests.
 const LOCATION: (&str, &str) = ("CrashLocation", "u8");
+/// Random bytes, made in the sender and used for one report.
+const TOKEN: (&str, &str) = ("Token", "u8");
+const SENDER: &str = "src/services/telemetry/problems.rs";
 const PLAIN: &[&str] = &["bool", "u16", "u32", "i64", "Vec", "Option"];
 
 fn sources() -> Vec<(String, String)> {
@@ -151,7 +155,7 @@ fn text_fields(sources: &[&str]) -> Vec<String> {
         .flat_map(|(name, used)| {
             used.iter()
                 .filter(|used| !PLAIN.contains(&used.as_str()) && !types.contains(*used))
-                .filter(|used| (name.as_str(), used.as_str()) != LOCATION)
+                .filter(|used| ![LOCATION, TOKEN].contains(&(name.as_str(), used.as_str())))
                 .map(move |used| format!("{name}: {used}"))
         })
         .collect()
@@ -171,6 +175,138 @@ fn nothing_written_can_hold_text() {
     let sources = sources();
     let texts: Vec<_> = sources.iter().map(|(_, text)| text.as_str()).collect();
     assert_eq!(text_fields(&texts), Vec::<String>::new());
+}
+
+fn sender() -> String {
+    std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(SENDER)).unwrap()
+}
+
+fn code_of(source: &str) -> String {
+    source
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .map(|line| format!("{line}\n"))
+        .collect()
+}
+
+#[test]
+fn nothing_sent_can_hold_text() {
+    let mut sources: Vec<_> = sources().into_iter().map(|(_, text)| text).collect();
+    sources.push(sender());
+    let texts: Vec<_> = sources.iter().map(String::as_str).collect();
+    assert_eq!(text_fields(&texts), Vec::<String>::new());
+}
+
+/// A field added to either type needs a new consent and a new contract first.
+#[test]
+fn a_report_has_exactly_the_agreed_fields() {
+    let file = syn::parse_file(&sender()).unwrap();
+    let fields = |name: &str| -> Vec<String> {
+        file.items
+            .iter()
+            .find_map(|item| match item {
+                syn::Item::Struct(item) if item.ident == name => Some(
+                    item.fields
+                        .iter()
+                        .map(|field| field.ident.as_ref().unwrap().to_string())
+                        .collect(),
+                ),
+                _ => None,
+            })
+            .unwrap()
+    };
+    assert_eq!(
+        fields("Report"),
+        ["v", "token", "version", "os", "problems"]
+    );
+    assert_eq!(fields("Reported"), ["code", "count"]);
+}
+
+#[test]
+fn the_sender_posts_one_typed_report_and_reads_no_detail() {
+    let code = code_of(&sender());
+    assert_eq!(code.matches(".json(").count(), 1);
+    assert!(code.contains(".json(report)"));
+    assert!(code.contains("report: &Report,"));
+    for detail in [
+        "location",
+        "http_status",
+        "json!",
+        ".header(",
+        ".query(",
+        "format!(",
+    ] {
+        assert!(!code.contains(detail), "{detail}");
+    }
+}
+
+/// The sender is the only code outside the recorder and its Settings commands
+/// that reads the history.
+#[test]
+fn only_settings_and_the_sender_read_the_history() {
+    fn walk(dir: &Path, found: &mut Vec<String>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                walk(&path, found);
+            } else if path.extension().is_some_and(|ext| ext == "rs")
+                && code_of(&std::fs::read_to_string(&path).unwrap())
+                    .contains("diagnostics::history")
+            {
+                let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+                let name = path.strip_prefix(root).unwrap().to_string_lossy();
+                found.push(name.replace('\\', "/"));
+            }
+        }
+    }
+    let mut found = Vec::new();
+    walk(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut found,
+    );
+    found.sort();
+    assert_eq!(found, ["src/commands/diagnostics.rs", SENDER]);
+}
+
+/// The service refuses a report with a code it does not know, so a new code is
+/// added to the shared list, and to the service, first.
+#[test]
+fn the_service_knows_every_code() {
+    let sources = sources();
+    let (_, codes) = sources.iter().find(|(name, _)| name == "codes.rs").unwrap();
+    let file = syn::parse_file(codes).unwrap();
+    let here: BTreeSet<String> = file
+        .items
+        .iter()
+        .find_map(|item| match item {
+            syn::Item::Enum(item) if item.ident == "ProblemCode" => Some(&item.variants),
+            _ => None,
+        })
+        .unwrap()
+        .iter()
+        .map(|variant| {
+            let mut name = String::new();
+            for c in variant.ident.to_string().chars() {
+                if c.is_uppercase() && !name.is_empty() {
+                    name.push('_');
+                }
+                name.extend(c.to_lowercase());
+            }
+            name
+        })
+        .collect();
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../tests/fixtures/diagnostics-report.json"
+    ))
+    .unwrap();
+    let shared: BTreeSet<String> = fixture["codes"]
+        .as_object()
+        .unwrap()
+        .values()
+        .flat_map(|codes| codes.as_array().unwrap())
+        .map(|code| code.as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(here, shared);
 }
 
 #[test]

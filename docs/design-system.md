@@ -240,7 +240,8 @@ ink pair; Close still hides to the
 tray. Anything in the strip that is not a control drags the window, and a
 double-click maximizes; its menus do not. On the first-run page the strip is
 the window's top edge too, full width and unframed, with the reading column
-below it. On Windows the platform resizes from outside the window, draws the
+below it. That page scrolls as a whole, and the strip stays in place above it,
+so the window can always be moved and closed. On Windows the platform resizes from outside the window, draws the
 outline and (Windows 11) rounds the corners. Linux draws none of that for a
 frameless window, so there the window is transparent and, unless maximized,
 the page sits inset in it: a drop shadow (`--shadow-window`) in the margin
@@ -257,7 +258,7 @@ and the Alt+Space system menu are not offered. Below 900px (the browser
 preview only) the buttons take a row of their own above the stacked strip.
 The desktop window opens 880px tall, so every view in the sidebar and its foot
 show without scrolling, and shrinks to the screen's usable height on a shorter
-screen. Only the workspace scrolls: the page itself never does, so content
+screen. In the shell only the workspace scrolls: the page itself never does, so content
 inside the workspace is positioned against it, never against the page.
 The desktop window's minimum width is 1200px: the widest view, Sell, fits
 beside the full sidebar from 1360px and beside the icon rail from 1200px,
@@ -352,7 +353,7 @@ narrow and enlarged layouts. This is a measured layout value, not a fixed spacer
 | Buttons and links | Clear action labels, consistent emphasis, visible focus; navigation uses links and actions use buttons. Links carry a solid `--faint` underline; inside table cells it shows only on row hover or focus |
 | Fields | Persistent accessible labels, units and constraints nearby, actionable validation; placeholders are not labels. Checkboxes and radios use the shared square box in `app.css` (checked is the ink inversion); components may size it, not recolour it. Text-entry focus draws over the field's own border so it reads as one frame. Number fields hide spinner arrows; arrow keys still step. Dropdowns are `Select.svelte`, never a native `<select>`: the platform draws a native select's field and list (a white GTK box and menu on Linux) and neither takes the theme. Its field is the text input's box with a trailing ▾; its list is a menu (`--panel-2`, ink outline, offset shadow) in the top layer, opening below the field or above it when that has more room, and scrolling within the window. The chosen option is the ink inversion and the option under the keyboard or pointer carries the row cursor's square. It keeps a native select's keys (arrows, Home/End, Page Up/Down, typing to jump, Enter, Space, Tab and Escape) and its name and value for assistive technology. Name it with `labelledby` or `label`, not a wrapping `<label>`, which would read the chosen option into the name. Option labels do not repeat the field label |
 | Mode selectors | Explicit selected state and accessible semantics; descriptions remain readable when the group wraps. Single-choice groups use `.ui-segmented` (joined, faded inner rules, wraps rather than scrolls); the selected option is always the ink inversion, whether it is marked with `aria-pressed`, `aria-checked` or `aria-selected`. Mode cards that carry descriptions keep the card shape but use the same selected fill, with a title that outranks the description |
-| Prompt banners | `PromptBanner.svelte` offers something optional that is safe to ignore, such as an opt-in or a support link. It uses the neutral panel with no toned edge, because an invitation is not a warning, and says that ignoring it changes nothing. Its title names the benefit, the body states what happens, and the actions are the accept action, an optional link to the full control, and Not now. A launch shows at most one prompt, never while that launch's automatic “What’s new” is pending or open, and asks are at least a week apart across prompts. Each prompt sets its own delay, launch minimum, gap and ask limit, and may wait for an update launch for its first ask (`frontend/src/desktop/prompts/policies.ts`, highest priority first); showing it counts as an ask, so ignoring it equals Not now, and accepting retires it. Prompts stay out of first run and active trading, and step aside on the view that already holds the full control. Select Prompt banner in the living styleguide's Data state control |
+| Prompt banners | `PromptBanner.svelte` offers something optional that is safe to ignore, such as an opt-in or a support link. It uses the neutral panel with no toned edge, because an invitation is not a warning, and says that ignoring it changes nothing. Its title names the benefit, the body states what happens, and the actions are the accept action, an optional link to the full control, and Not now. A launch shows at most one prompt, never while that launch's automatic “What’s new” is pending or open, and asks are at least a week apart across prompts. Each prompt sets its own delay, launch minimum, gap and ask limit, and may wait for an update launch for its first ask (`frontend/src/desktop/prompts/policies.ts`, highest priority first); showing it counts as an ask, so ignoring it equals Not now, and accepting retires it. A question whose answers include “nothing” passes `dismissible={false}` and has no Not now: it is answered in its body, then confirms with a link to Settings and Close. If saving the answer fails, it offers those two as well, because no answer could put it away. Prompts stay out of first run and active trading, and step aside on the view that already holds the full control. Select Prompt banner in the living styleguide's Data state control |
 | Status and notices | Explain what happened, its consequence, and any next action; never rely on color or a transient toast alone for critical information. A live region is in the page before its first message, so that message is read out; a confirmation toast is polite and fades, an error toast is an alert and stays until dismissed or until the same action succeeds, one at a time (a new error replaces it; a batch such as Fix all reports its failures in one). A price check on an edit fades like a confirmation and brings back the error it covered. When a focused error goes, focus returns to the control it was about (the row's Fix, ✎ or Remove), or to the view if that is gone; it never moves to a toast that fades. A 3px left edge is reserved for meaning (toned notices, toned toasts, action-needed notes, Baro's visit window): dashed `--warn` for a caution, solid `--good` or `--bad` for a gain or a failure, solid ink for an action or the visit window. A toast with nothing gained or broken (no watch hit) is info and has no edge; never nest one edged surface in another. Stale market data is a caution: a dashed `--warn` chip in the header and a warn-toned notice, not a red dot; a stale inventory dot is a hollow dashed amber square, and a refresh that failed takes the filled red dot. The pending-batch banner's edge follows its phase: ink while a batch waits to resume, dashed amber only while some listings' outcome is unknown, red when resuming or saving failed |
 | Tables | Preserve meaningful columns and item identity; align comparable numbers. Every table fits its pane through the shared fit steps (see Fitting tables), so the page and the table do not scroll sideways at any supported width. Overlay scrollbars hide that a table scrolls, so a scroll box holding a table that still overflows (enlarged text) fades its right edge while more columns sit beyond it, and drops the fade at the end or when the table fits; the sidebar's view list fades its bottom edge the same way on a short window. Prefer content-sized columns (no `fixed` layout) where numbers and buttons have a natural width, so the item and prose columns take the rest. An item picture and its name sit together in `.item-id`, so a long name wraps beside the picture, not under it. Pictures carry no per-image credit; their source is credited in the Item lists setting, where pictures are turned on, and in the site footer. The price a row is about (`td.price`) is ink at 600 with a quiet unit; volume and other context stay muted. A sortable header is a button inside its `th`, which carries `aria-sort`, and its column is wide enough for the label plus the sort arrow. Column explanations live in one Column guide dialog beside the Columns menu, not in per-header popovers. A table's action column sits beside the item, so Top Picks keeps List and hide in view while price and reason scroll. Select Sell table in the living styleguide's Data state control for the production pattern |
 | Sparklines | `Sparkline.svelte` draws recent medians in ink, a dotted `--faint` rule at the 90-day median, and an ink endpoint dot whose height against that rule shows the move; direction is never coloured. The baseline shares the line's scale, so its distance from the line is honest. Sell's Top picks always show a Trend column beside Low ask, whatever the table's Columns choice, because the 7-day shape helps decide between selling now and waiting. To fit, it hides first (rank 1), before Vol 48h (rank 2) |
@@ -732,8 +733,8 @@ cheaper book or rule is told to come down to that minimum, in words that say
 which of the two fell under it rather than naming a price nobody can list. Status comes
 before the controls that change it. Troubleshooting detail and full privacy
 terms sit in disclosures, and diagnostics open with their warning in view when
-enabled. Privacy & sharing ends with the problem history
-(`DiagnosticsSettings.svelte`), which stays on the computer: its count, a
+enabled. Privacy & sharing opens with the sharing scale and ends with the problem history
+(`DiagnosticsSettings.svelte`), whose text says whether the sharing level sends its codes: its count, a
 disclosure listing the entries, and an inline confirmation before anything is
 deleted. Turning it off asks too when there are entries to lose, and the box
 changes only once the app has answered. The diagnostics report (Report a
@@ -745,8 +746,32 @@ whether it worked. An entry for a run that left no sign of closing says
 TennoWorth didn’t close normally, never that it crashed, because a forced quit
 looks the same.
 
+The sharing scale (`SharingScale.svelte`) is one ladder for everything the app
+can send by itself: Nothing, Daily count, + Prices, + Diagnostics. Each level
+includes the ones before it. The chosen level is the ink inversion, included
+levels keep a filled square and the others an open one, so the state never
+depends on colour. It is a radio group whose arrow keys move without choosing,
+because choosing sends data: Enter, Space or a click chooses. It stacks into
+one column when narrow. With no level chosen, no option is marked, including
+when an older choice matches no level; a sentence then says what is shared.
+`SharingKinds.svelte` lists each kind under it with Sent or Not sent and its
+full description, on or not, so a player reads what a level sends before
+choosing it. Settings and the one-time question (`SharingPrompt.svelte`) use
+the same two parts. A kind that is on but cannot send, because a stored record
+is damaged or the problem history is off, says Not sent and why, and the status
+line says so too. A damaged record gets one error with a Start fresh button,
+which repairs it without changing the level. After a failed save, the text says
+whether what was stopped stays stopped after a restart, and stays until the
+level is stored; Try again saves that lower level, never a higher one chosen
+since. The mark (`aria-checked`) moves only once a level is saved: not on a click,
+not while it is being saved, and not for one that was refused. A lowered level
+that only the fallback file could keep counts as saved. A level never gains a new
+kind silently: old consents keep their meaning and get a row of their own, as riven sales do.
+Text about delivery names Cloudflare, where the encryption ends. Select Sharing scale in the living
+styleguide's Data state control.
+
 After a panic, `CrashNotice.svelte` offers Review report once. It uses the
-`general-banner` pattern without a toned edge, says nothing has been sent, and
+`general-banner` pattern without a toned edge, says this report has not been sent, and
 opens the normal Send feedback preview with focus on Report a bug, since the
 player asked to review a crash report. It waits until startup has looked for
 the saved scan and stays out of trading and listing review. It may appear on

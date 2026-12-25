@@ -1,6 +1,6 @@
 # Daily installation counts
 
-Sharing is off until explicitly enabled in desktop Settings. A running app,
+Off until the player chooses Daily count or a higher sharing level. A running app,
 including one hidden in the tray, contributes at most one installation per UTC
 day. Downloads and website visitors do not contribute. Multiple computers or
 local app profiles can count separately. Resetting app storage can count again.
@@ -27,9 +27,12 @@ The dedicated client sends no cookie, credentials, version, platform or WFM
 headers and refuses redirects. Consent is enforced in Rust; private usage
 settings cannot be read or changed through generic settings IPC commands.
 Turning off cancels pending work; an already-delivered request cannot be undone.
-If saving withdrawal fails, reporting stops for the session and the UI asks the
-user to retry before restarting. Daily state survives restarts and same-day
-opt-out/opt-in to avoid duplicate attempts. Corrupt daily state fails closed.
+If saving withdrawal fails, reporting stops at once and the lower level is kept in
+a file that applies after a restart. If that fails too, the UI says that
+reporting would start again with the app and asks the user to try again. Daily
+state survives restarts and same-day
+opt-out/opt-in to avoid duplicate attempts. If daily state cannot be read, that
+day counts as done and the next one is offered as usual.
 
 The collector atomically inserts a SHA-256 token hash and increments that day's
 count only for a new hash. It stores no per-token metadata besides the UTC date.
@@ -88,7 +91,8 @@ identifiers.
 
 Debug builds, unit tests, OCR test builds, and all probe modes never report to
 production. Set `TENNOWORTH_DISABLE_USAGE=1` when launching an installed release
-for maintainer testing on Windows or Linux. A normal release without that
+for maintainer testing on Windows or Linux. That launch sends nothing, and no
+later one sends its trades or problem codes. A normal release without that
 exclusion still reports only after explicit consent.
 
 The shared `tests/fixtures/usage/daily.json` pins the Rust/TypeScript public

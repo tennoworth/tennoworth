@@ -116,7 +116,7 @@ export const RIVENS = {
   'riven.rate.other': m('Something else', 'Correction option when none of the listed ones fits.'),
   'riven.rate.send': m('Send', 'Button: send the rating.', 12),
   'riven.rate.cancel': m('Cancel', 'Button: close the list of corrections without rating.', 12),
-  'riven.rate.needsSharing': m('Turn on price sharing in Settings to rate verdicts.', 'Shown when a rating is tried with price sharing off.'),
+  'riven.rate.needsSharing': m('Choose “{level}” or higher under Sharing in Settings to rate verdicts.', 'Shown when a rating is tried without sharing prices. {level} is the sharing level’s name.'),
   'riven.rate.thanks': m('Thanks. The guide is reviewed when enough players who sold rivens for this weapon say the same.', 'After a rating is sent.'),
   'riven.rate.saidRight': m('You rated this verdict right this week.', 'This install’s rating for the weapon.'),
   'riven.rate.saidWrong': m('You rated this verdict wrong this week.', 'This install’s rating for the weapon.'),

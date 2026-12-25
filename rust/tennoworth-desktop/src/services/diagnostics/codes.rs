@@ -402,6 +402,11 @@ impl Hour {
         Self(time.as_second().div_euclid(3600))
     }
 
+    /// Whole hours since 1970.
+    pub fn number(self) -> i64 {
+        self.0
+    }
+
     /// Hours from `earlier` to `self`, negative when `earlier` is later.
     pub fn since(self, earlier: Hour) -> i64 {
         self.0.saturating_sub(earlier.0)

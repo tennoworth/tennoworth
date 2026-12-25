@@ -6,9 +6,10 @@ use crate::persistence::Db;
 use crate::services::diagnostics::{
     self, ComponentState, ComponentStates, FrontendFailure, NotDone, ProblemHistory,
 };
+use crate::services::telemetry::problems::Problems;
 use crate::services::{inventory, market, trading, watches, wfm};
 use crate::shell::update::UpdateState;
-use tauri::State;
+use tauri::{Manager, State};
 
 async fn off_thread<T: Send + 'static>(
     work: fn() -> Result<T, NotDone>,
@@ -29,20 +30,37 @@ pub async fn get_diagnostics() -> Result<ProblemHistory, CmdError> {
 /// Turning it off also deletes the history. A failure may be partial, so the
 /// caller reads the history again and offers a retry.
 #[tauri::command]
-pub async fn set_diagnostics_enabled(enabled: bool) -> Result<ProblemHistory, CmdError> {
+pub async fn set_diagnostics_enabled(
+    app: tauri::AppHandle,
+    enabled: bool,
+) -> Result<ProblemHistory, CmdError> {
     let change: fn() -> Result<(), NotDone> = if enabled {
         || diagnostics::set_enabled(true)
     } else {
         || diagnostics::set_enabled(false)
     };
-    off_thread(change, "The problem history setting was not fully applied.").await?;
+    let changed = off_thread(change, "The problem history setting was not fully applied.").await;
+    if !enabled {
+        forget_unsent(&app)?;
+    }
+    changed?;
     get_diagnostics().await
 }
 
 #[tauri::command]
-pub async fn clear_diagnostics() -> Result<ProblemHistory, CmdError> {
-    off_thread(diagnostics::clear, "The problem history was not deleted.").await?;
+pub async fn clear_diagnostics(app: tauri::AppHandle) -> Result<ProblemHistory, CmdError> {
+    let cleared = off_thread(diagnostics::clear, "The problem history was not deleted.").await;
+    forget_unsent(&app)?;
+    cleared?;
     get_diagnostics().await
+}
+
+/// Codes waiting to be sent came from the history, so they are deleted with it.
+/// After the history, so nothing can be taken from it again in between.
+fn forget_unsent(app: &tauri::AppHandle) -> Result<(), CmdError> {
+    app.state::<Problems>()
+        .forget_waiting(&app.state::<Db>(), jiff::Timestamp::now())
+        .map_err(|()| CmdError::internal("Problem codes waiting to be sent were not deleted."))
 }
 
 /// How each part of the app last did, for a bug report. Off the main thread

@@ -58,6 +58,11 @@ fn resolve(name: &str) -> Option<Resolved> {
     }
 }
 
+const EVER: Since = Since {
+    sales: i64::MIN,
+    rivens: i64::MIN,
+};
+
 fn today() -> Date {
     "2026-10-08".parse().unwrap()
 }
@@ -162,8 +167,7 @@ fn batches_follow_weeks_and_the_mark_covers_skipped_trades() {
         sale(13, THURSDAY, "Primed Flow", 41), // W41
         sale(14, THURSDAY, "Unknown Thing", 5),
     ];
-    let (batches, last) = plan(&trades, today(), i64::MIN, &resolve);
-    assert_eq!(last, Some(14));
+    let batches = plan(&trades, today(), EVER, &resolve);
     let summary: Vec<(&str, Vec<i64>, i64)> = batches
         .iter()
         .map(|b| {
@@ -185,7 +189,7 @@ fn a_full_batch_starts_another() {
     let trades: Vec<TradeRow> = (1..=51)
         .map(|id| sale(id, THURSDAY, "Primed Flow", 40))
         .collect();
-    let (batches, _) = plan(&trades, today(), i64::MIN, &resolve);
+    let batches = plan(&trades, today(), EVER, &resolve);
     assert_eq!(
         batches.iter().map(|b| b.sales.len()).collect::<Vec<_>>(),
         [50, 1]
@@ -205,7 +209,7 @@ fn the_service_accepts_what_the_app_builds_and_it_names_no_partner() {
             vec![item("Ash Prime Set", 1, "received")],
         ),
     ];
-    let (batches, _) = plan(&trades, today(), i64::MIN, &resolve);
+    let batches = plan(&trades, today(), EVER, &resolve);
     let body = body(&key(), &batches[0]);
     let parsed: tennoworth_collectors::reports::contract::SalesBatch =
         serde_json::from_value(body.clone()).unwrap();
@@ -220,13 +224,23 @@ fn the_service_accepts_what_the_app_builds_and_it_names_no_partner() {
 }
 
 fn reports(available: bool) -> PriceReports {
-    let (consent, _) = watch::channel(false);
-    PriceReports {
-        consent,
-        available,
-        mutation: std::sync::Mutex::new(()),
-        delivery: tokio::sync::Mutex::new(()),
-    }
+    PriceReports::new(available, false)
+}
+
+/// Turn price sharing on or off as a player does, by choosing a level.
+fn update_preferences(db: &Db, state: &PriceReports, on: bool) -> Result<(), String> {
+    use crate::services::telemetry::sharing::{choose, Kinds, Sharing, SharingLevel};
+    let kinds = Kinds {
+        usage: &usage::Usage::new(true, false),
+        prices: state,
+        problems: &crate::services::telemetry::problems::Problems::new(true, false),
+    };
+    let level = if on {
+        SharingLevel::Prices
+    } else {
+        SharingLevel::Nothing
+    };
+    choose(db, &Sharing::default(), &kinds, level, Timestamp::now())
 }
 
 fn record(db: &Db, id_hint: u64, at: i64, name: &str, plat: i64) -> i64 {
@@ -256,7 +270,7 @@ fn opting_in_covers_trades_from_now_on_only() {
     update_preferences(&db, &state, true).unwrap();
     assert!(opted_in(&db));
     assert_eq!(mark(&db).unwrap(), before);
-    assert!(load_key(&db, false).unwrap().is_some());
+    assert!(load_key(&db).unwrap().is_some());
     let after = record(&db, 2, Timestamp::now().as_second(), "Primed Flow", 41);
     let pending = db
         .trades_after(mark(&db).unwrap(), TRADES_PER_PASS)
@@ -284,15 +298,22 @@ fn a_sale_from_before_consent_recorded_after_it_is_not_sent() {
         "both are queued by id"
     );
     let today = utc_date(Timestamp::from_second(boundary).unwrap());
-    let (batches, last) = plan(&pending, today, boundary, &resolve);
+    let batches = plan(
+        &pending,
+        today,
+        Since {
+            sales: boundary,
+            rivens: 0,
+        },
+        &resolve,
+    );
     let sent: Vec<i64> = batches
         .iter()
         .flat_map(|b| b.sales.iter().map(|s| s.trade_id))
         .collect();
     assert_eq!(sent, [later]);
     assert_eq!(
-        last,
-        Some(later),
+        batches[0].through, later,
         "the skipped sale is handled all the same"
     );
 
@@ -314,7 +335,7 @@ fn a_damaged_key_fails_closed() {
     let db = Db::open_in_memory().unwrap();
     for broken in ["", "zz", &"g".repeat(64)] {
         db.set_setting(KEY, broken).unwrap();
-        assert!(load_key(&db, true).is_err(), "{broken:?}");
+        assert!(load_key(&db).is_err(), "{broken:?}");
     }
 }
 
@@ -352,17 +373,9 @@ async fn run_pass(endpoint: &str, consent_on: bool) -> (Db, i64, i64) {
     for i in 0..3 {
         record(&db, 10 + i, now, "Primed Flow", 40 + i as i64);
     }
-    let (_sender, mut receiver) = watch::channel(consent_on);
+    state.switch(consent_on);
     let catalog = || market();
-    pass(
-        &db,
-        &catalog,
-        &usage::client().unwrap(),
-        endpoint,
-        &mut receiver,
-        &state,
-    )
-    .await;
+    pass(&db, &catalog, &usage::client().unwrap(), endpoint, &state).await;
     let newest = db.last_trade_id().unwrap();
     assert!(newest > opted);
     (db, opted, newest)
@@ -460,15 +473,14 @@ async fn deleting_reports_skips_queued_trades_even_if_the_service_is_unavailable
             opted_in(&db),
             "deletion preserves consent for future trades"
         );
-        let mut receiver = state.consent.subscribe();
-        assert!(pass(&db, &market, &client, &endpoint, &mut receiver, &state).await);
+        assert!(pass(&db, &market, &client, &endpoint, &state).await);
         assert_eq!(
             sent_this_week(&db, &iso_week(utc_date(Timestamp::now()))),
             0
         );
         if status == 204 {
             let future = record(&db, 11, Timestamp::now().as_second(), "Primed Flow", 41);
-            assert!(pass(&db, &market, &client, &endpoint, &mut receiver, &state).await);
+            assert!(pass(&db, &market, &client, &endpoint, &state).await);
             assert_eq!(mark(&db).unwrap(), future);
             assert_eq!(
                 sent_this_week(&db, &iso_week(utc_date(Timestamp::now()))),
@@ -525,8 +537,7 @@ async fn deletion_waits_for_an_active_upload_then_erases_its_results() {
     let endpoint = base.clone();
     let server = tokio::spawn(axum::serve(listener, app).into_future());
     let client = usage::client().unwrap();
-    let mut receiver = state.consent.subscribe();
-    let upload = pass(&db, &market, &client, &endpoint, &mut receiver, &state);
+    let upload = pass(&db, &market, &client, &endpoint, &state);
     let delete = async {
         entered.notified().await;
         let deletion = erase_recent(&db, &state, &client, &base);
@@ -562,7 +573,7 @@ fn a_sold_riven_is_reported_by_weapon_and_verdict_in_its_own_batch() {
         sale(2, THURSDAY, "Acceltra Critacan", 150),
         sale(3, THURSDAY, "Primed Flow", 41),
     ];
-    let (batches, _) = plan(&trades, today(), i64::MIN, &resolve);
+    let batches = plan(&trades, today(), EVER, &resolve);
     let shape: Vec<(bool, Vec<i64>, i64)> = batches
         .iter()
         .map(|b| {
@@ -737,19 +748,8 @@ async fn a_pass_sends_riven_sales_to_their_own_endpoint() {
     record(&db, 11, now, "Primed Flow", 40);
     let newest = record(&db, 12, now, "Soma Critatox", 90);
     let (base, seen, task) = recording(204).await;
-    let (_sender, mut receiver) = watch::channel(true);
     let catalog = || market.clone();
-    assert!(
-        pass(
-            &db,
-            &catalog,
-            &usage::client().unwrap(),
-            &base,
-            &mut receiver,
-            &state
-        )
-        .await
-    );
+    assert!(pass(&db, &catalog, &usage::client().unwrap(), &base, &state).await);
     let seen = seen.lock().unwrap().clone();
     let paths: Vec<&str> = seen.iter().map(|(p, _)| p.as_str()).collect();
     assert_eq!(paths, ["/api/reports/riven-sales", "/api/reports/sales"]);
@@ -791,7 +791,6 @@ async fn a_rating_needs_sharing_on_and_is_kept_one_per_weapon_this_week() {
     );
 
     update_preferences(&db, &state, true).unwrap();
-    state.consent.send_replace(true);
     rate(&db, &state, &client, &base, vote("acceltra", true))
         .await
         .unwrap();
@@ -825,7 +824,6 @@ async fn a_refused_or_failed_rating_is_not_kept() {
         let db = Db::open_in_memory().unwrap();
         let state = reports(true);
         update_preferences(&db, &state, true).unwrap();
-        state.consent.send_replace(true);
         let (base, _, task) = recording(status).await;
         let client = usage::client().unwrap();
         assert!(rate(&db, &state, &client, &base, vote("acceltra", true))
@@ -843,7 +841,7 @@ async fn an_install_that_opted_in_before_rivens_sends_none_until_it_includes_the
     update_preferences(&db, &state, true).unwrap();
     // Consent given under the first terms, which left riven trades out.
     db.set_setting(RIVEN_CONSENT, "").unwrap();
-    assert!(!status(&db, &state).rivens);
+    assert!(!rivens_opted_in(&db));
     let market = riven_market();
     remember_scan(&db, &market, &inventory_with_a_dex_riven());
     assert!(
@@ -872,27 +870,15 @@ async fn an_install_that_opted_in_before_rivens_sends_none_until_it_includes_the
         300,
     );
     let (base, seen, task) = recording(204).await;
-    let (_sender, mut receiver) = watch::channel(true);
     let catalog = || market.clone();
-    assert!(
-        pass(
-            &db,
-            &catalog,
-            &usage::client().unwrap(),
-            &base,
-            &mut receiver,
-            &state
-        )
-        .await
-    );
+    assert!(pass(&db, &catalog, &usage::client().unwrap(), &base, &state).await);
     assert!(
         seen.lock().unwrap().is_empty(),
         "the riven sale is not sent"
     );
 
-    include_rivens(&db, &state).unwrap();
-    state.consent.send_replace(true);
-    assert!(status(&db, &state).rivens);
+    include_rivens(&db, &state, Timestamp::now()).unwrap();
+    assert!(rivens_opted_in(&db));
     remember_scan(&db, &market, &inventory_with_a_dex_riven());
     record(
         &db,
@@ -901,17 +887,7 @@ async fn an_install_that_opted_in_before_rivens_sends_none_until_it_includes_the
         "Dex Nikana Critatox",
         310,
     );
-    assert!(
-        pass(
-            &db,
-            &catalog,
-            &usage::client().unwrap(),
-            &base,
-            &mut receiver,
-            &state
-        )
-        .await
-    );
+    assert!(pass(&db, &catalog, &usage::client().unwrap(), &base, &state).await);
     let seen = seen.lock().unwrap().clone();
     assert_eq!(seen.len(), 1);
     assert_eq!(
@@ -924,7 +900,7 @@ async fn an_install_that_opted_in_before_rivens_sends_none_until_it_includes_the
 
     update_preferences(&db, &state, false).unwrap();
     assert!(
-        include_rivens(&db, &state).is_err(),
+        include_rivens(&db, &state, Timestamp::now()).is_err(),
         "rivens need price sharing on"
     );
 }
@@ -951,4 +927,193 @@ fn stored_report_identities_are_stable() {
         sale_ref(&key(), 42),
         "c17039b0892315bfa93fe36ebedd9a28f91b1eabb5009f5c6416d29900589223"
     );
+}
+
+/// Holds each request open and says when one has arrived.
+async fn holding() -> (String, std::sync::Arc<tokio::sync::Notify>) {
+    let arrived = std::sync::Arc::new(tokio::sync::Notify::new());
+    let app = axum::Router::new().fallback({
+        let arrived = arrived.clone();
+        move || {
+            arrived.notify_one();
+            std::future::pending::<()>()
+        }
+    });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(axum::serve(listener, app).into_future());
+    (base, arrived)
+}
+
+#[tokio::test]
+async fn a_sale_read_before_sharing_was_turned_off_and_on_is_not_sent() {
+    let db = Db::open_in_memory().unwrap();
+    let state = reports(true);
+    update_preferences(&db, &state, true).unwrap();
+    record(&db, 10, Timestamp::now().as_second(), "Primed Flow", 40);
+    let (base, seen, task) = recording(204).await;
+    let boundary = std::sync::atomic::AtomicI64::new(0);
+    let catalog = || {
+        update_preferences(&db, &state, false).unwrap();
+        record(&db, 11, Timestamp::now().as_second(), "Primed Flow", 41);
+        update_preferences(&db, &state, true).unwrap();
+        boundary.store(mark(&db).unwrap(), std::sync::atomic::Ordering::Relaxed);
+        market()
+    };
+    let client = usage::client().unwrap();
+    assert!(!pass(&db, &catalog, &client, &base, &state).await);
+    assert!(seen.lock().unwrap().is_empty());
+    assert_eq!(
+        mark(&db).unwrap(),
+        boundary.load(std::sync::atomic::Ordering::Relaxed)
+    );
+    assert!(pass(&db, &market, &client, &base, &state).await);
+    assert!(seen.lock().unwrap().is_empty(), "nor by the next pass");
+    task.abort();
+}
+
+#[test]
+fn a_pass_from_before_a_new_consent_does_not_move_its_boundary() {
+    let db = Db::open_in_memory().unwrap();
+    let state = reports(true);
+    update_preferences(&db, &state, true).unwrap();
+    let before = state.switch.now();
+    let newest = record(&db, 10, 1, "Primed Flow", 40);
+    update_preferences(&db, &state, false).unwrap();
+    update_preferences(&db, &state, true).unwrap();
+    assert!(!state.advance(&db, before, 0));
+    assert_eq!(mark(&db).unwrap(), newest);
+}
+
+#[tokio::test]
+async fn turning_sharing_off_stops_a_rating_at_once() {
+    let db = Db::open_in_memory().unwrap();
+    let state = reports(true);
+    update_preferences(&db, &state, true).unwrap();
+    let (base, arrived) = holding().await;
+    let client = usage::client().unwrap();
+    let sending = rate(&db, &state, &client, &base, vote("acceltra", true));
+    let stopping = async {
+        arrived.notified().await;
+        update_preferences(&db, &state, false).unwrap();
+    };
+    let (sent, ()) = tokio::time::timeout(Duration::from_secs(3), async {
+        tokio::join!(sending, stopping)
+    })
+    .await
+    .expect("cancelled, not timed out");
+    assert!(sent.is_err());
+    assert!(week_votes(&db, &iso_week(utc_date(Timestamp::now()))).is_empty());
+}
+
+#[test]
+fn choosing_again_repairs_a_damaged_record_and_starts_from_now() {
+    for (key, broken) in [(KEY, "zz"), (MARK, ""), (SINCE, "soon"), (RIVEN_SINCE, "x")] {
+        for rivens in ["true", ""] {
+            let db = Db::open_in_memory().unwrap();
+            let state = reports(true);
+            update_preferences(&db, &state, true).unwrap();
+            db.set_setting(RIVEN_CONSENT, rivens).unwrap();
+            assert!(readable(&db));
+            db.set_setting(key, broken).unwrap();
+            assert!(!readable(&db), "{key}");
+            let waiting = record(&db, 10, 1, "Primed Flow", 40);
+            update_preferences(&db, &state, true).unwrap();
+            assert!(readable(&db), "{key}");
+            assert_eq!(mark(&db).unwrap(), waiting, "{key}");
+            assert_eq!(rivens_opted_in(&db), rivens == "true", "{key}");
+        }
+    }
+}
+
+async fn sent_plats(db: &Db, reports: &PriceReports) -> Vec<i64> {
+    let (base, seen, task) = recording(204).await;
+    assert!(pass(db, &market, &usage::client().unwrap(), &base, reports).await);
+    task.abort();
+    let seen = seen.lock().unwrap();
+    let sales = seen.iter().flat_map(|(_, body)| {
+        let sales = body["sales"].as_array().unwrap().clone();
+        sales.into_iter().map(|sale| sale["plat"].as_i64().unwrap())
+    });
+    sales.collect()
+}
+
+#[tokio::test]
+async fn starting_over_leaves_out_every_earlier_sale_and_waits_until_it_is_stored() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("state.db");
+    let db = Db::open(&path).unwrap();
+    let state = reports(true);
+    update_preferences(&db, &state, true).unwrap();
+    db.set_setting(SINCE, "0").unwrap();
+    let now = Timestamp::now();
+    let at = now.as_second();
+    record(&db, 10, at - 900, "Primed Flow", 41);
+    let conn = rusqlite::Connection::open(&path).unwrap();
+    conn.execute_batch(
+        "CREATE TRIGGER refuse BEFORE INSERT ON setting BEGIN SELECT RAISE(ABORT,'test'); END;",
+    )
+    .unwrap();
+    state.trust(false);
+    assert!(start_over(&db, &state, now).is_err());
+    assert!(!sendable(&db, &state));
+    assert_eq!(sent_plats(&db, &state).await, [0; 0]);
+    conn.execute_batch("DROP TRIGGER refuse;").unwrap();
+    start_over(&db, &state, now).unwrap();
+    // Read from the game log only now, but made before.
+    record(&db, 11, at - 500, "Primed Flow", 42);
+    record(&db, 12, at, "Primed Flow", 43);
+    assert_eq!(sent_plats(&db, &state).await, [43]);
+}
+
+#[tokio::test]
+async fn a_sale_the_ledger_held_back_counts_from_when_it_was_seen() {
+    let db = Db::open_in_memory().unwrap();
+    let state = reports(true);
+    update_preferences(&db, &state, true).unwrap();
+    let now = Timestamp::now().as_second();
+    db.set_setting(SINCE, &(now - 60).to_string()).unwrap();
+    for (hint, seen, plat) in [(10, now - 600, 41), (11, now - 30, 42)] {
+        let position = LogPosition {
+            session: "s".into(),
+            start: hint * 10,
+            end: hint * 10 + 5,
+            observed_after: seen,
+        };
+        let event = TradeEvent {
+            partner: "SomeTenno".into(),
+            kind: "sale".into(),
+            plat,
+            items: vec![item("Primed Flow", 1, "given")],
+            log_stamp: None,
+        };
+        db.insert_trade(&event, now, &position, &[]).unwrap();
+    }
+    assert_eq!(sent_plats(&db, &state).await, [42]);
+}
+
+#[tokio::test]
+async fn a_sale_from_before_the_clock_was_set_back_is_not_sent() {
+    let db = Db::open_in_memory().unwrap();
+    let state = reports(true);
+    update_preferences(&db, &state, true).unwrap();
+    let now = Timestamp::now().as_second();
+    db.set_setting(SINCE, "0").unwrap();
+    record(&db, 10, now + 900, "Primed Flow", 41);
+    record(&db, 11, now, "Primed Flow", 42);
+    assert_eq!(sent_plats(&db, &state).await, [42]);
+}
+
+#[test]
+fn a_riven_sold_before_rivens_were_included_stays_out() {
+    let riven = |at| sale(1, at, "Dex Nikana Critatox", 300);
+    let known = |_: &str| Some(Resolved::Riven("dex_nikana".into(), SaleVerdict::Weak));
+    let at = Timestamp::now().as_second();
+    let since = Since {
+        sales: 0,
+        rivens: at,
+    };
+    let day = utc_date(Timestamp::now());
+    assert!(plan(&[riven(at - 1)], day, since, &known).is_empty());
+    assert_eq!(plan(&[riven(at)], day, since, &known).len(), 1);
 }

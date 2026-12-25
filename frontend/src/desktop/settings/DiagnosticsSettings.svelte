@@ -4,9 +4,13 @@
   import { problemSignature, type DiagnosticsCapability, type ProblemHistory } from '../../contracts/diagnostics';
   import { busy as pending, focusLater } from '../../ui/keyboard-actions';
 
-  let { transport }: { transport: Omit<DiagnosticsCapability, 'componentStates' | 'takeCrashNotice'> } = $props();
+  let { transport, history = $bindable(null), shared = null }: {
+    transport: Omit<DiagnosticsCapability, 'componentStates' | 'takeCrashNotice'>;
+    history?: ProblemHistory | null;
+    /** Whether the sharing level sends these codes. Null when it cannot be read. */
+    shared?: boolean | null;
+  } = $props();
   type Action = 'on' | 'off' | 'clear';
-  let history = $state<ProblemHistory | null>(null);
   let working = $state(false);
   let failed = $state<Action | 'load' | null>(null);
   let asking = $state<'off' | 'clear' | null>(null);
@@ -76,13 +80,13 @@
   const when = (hour: string) => new Date(hour).toLocaleString(formatLocale(), { month: 'short', day: 'numeric', hour: 'numeric' });
 </script>
 
-<!-- Beside the sharing choices, but this one never sends anything. -->
+<!-- Kept on this computer. The Diagnostics level sends its codes, never the entries. -->
 <div class="ui-section-group" bind:this={group}>
   <h4>{t('problems.title')}</h4>
   <div class="ui-setting-row">
     <div class="ui-setting-copy">
       <label for="problem-history">{t('problems.keep')}</label>
-      <p>{t('problems.keepHelp')}</p>
+      <p>{t('problems.keepHelp')}{#if shared !== null}{' '}{t(shared ? 'problems.shared' : 'problems.notShared')}{/if}</p>
     </div>
     <label class="ui-setting-check"><input id="problem-history" type="checkbox" checked={history?.enabled ?? false} disabled={!history?.available} {@attach pending(() => working)} onchange={(event) => change(event.currentTarget)}><span>{t('privacy.enabled')}</span></label>
   </div>
@@ -136,7 +140,7 @@
 <style>
   .more { padding: var(--s2) var(--inset) 0; }
   .more > summary { min-height: var(--ctl); cursor: pointer; color: var(--muted); font-size: var(--text-control); }
-  .more > p { margin: var(--s2) 0 0; max-width: 65ch; font-size: var(--text-control); line-height: var(--leading-body); color: var(--muted); }
+  .more > p { margin: var(--s2) 0 0; max-width: 65ch; font-size: var(--text-control); line-height: var(--leading-body); color: var(--muted); overflow-wrap: anywhere; }
   .entries { margin: var(--s2) 0 0; padding: 0; list-style: none; font-size: var(--text-control); }
   .entries li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s1) var(--s4); padding-block: var(--s2); border-top: 1px var(--rule) var(--hairline); }
   .entries code { font-size: inherit; overflow-wrap: anywhere; }

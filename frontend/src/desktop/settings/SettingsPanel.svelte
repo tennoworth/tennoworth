@@ -1,8 +1,6 @@
 <script lang="ts">
   import { busy as pending, focusLater, roving } from '../../ui/keyboard-actions';
-  import DiagnosticsSettings from './DiagnosticsSettings.svelte';
-  import UsageSettings from './UsageSettings.svelte';
-  import PriceReportSettings from './PriceReportSettings.svelte';
+  import PrivacySettings from './PrivacySettings.svelte';
   import NotificationSettings from '../notifications/NotificationSettings.svelte';
   import ThemeSwitcher from '../../ui/ThemeSwitcher.svelte';
   import Select from '../../ui/Select.svelte';
@@ -50,7 +48,7 @@
     /** Opens the sign-in, or the saved sign-in when it is locked. */
     onwfmauth?: (code: 'needs_login' | 'needs_unlock') => void;
     /** Opens the page at this section (the inbox's "Notification settings",
-     *  the price sharing prompt's "What is sent"), unfolding it first. */
+     *  the sharing question's "Settings"), unfolding it first. */
     section?: SettingsTarget | null;
     /** Keeps which sections are collapsed; without it they fold for this visit only. */
     store?: SettingsStore;
@@ -59,12 +57,14 @@
     /** Whether Settings is on screen; it stays mounted while hidden. */
     active?: boolean;
     onsectionshown?: () => void;
+    /** Desktop only: starts a report the player writes. */
+    onfeedback?: () => void;
     /** Desktop only: switches and saves the app language. */
     onlanguage?: (code: LanguageCode) => Promise<void>;
     /** Steam Gaming Mode only: switches back to the controller layout. */
     ongaminglayout?: () => void;
   }
-  let { theme, updates, onwhatsnew, transport, autoScan, appIcon, presence, wfmStatus = null, onwfmlogout, onwfmauth, section = null, onsectionshown, active = true, onlanguage, ongaminglayout, store, pricing }: Props = $props();
+  let { theme, updates, onwhatsnew, transport, autoScan, appIcon, presence, wfmStatus = null, onwfmlogout, onwfmauth, section = null, onsectionshown, onfeedback, active = true, onlanguage, ongaminglayout, store, pricing }: Props = $props();
   const display = useDisplay();
   const sections = untrack(() => new SettingsSections(store));
 
@@ -530,7 +530,7 @@
   </SettingsSection>
   {#if transport}
     <SettingsSection id="privacy" title={t('settings.privacy')} {sections}>
-      <UsageSettings {transport} /><PriceReportSettings {transport} /><DiagnosticsSettings {transport} />
+      <PrivacySettings {transport} {active} {onfeedback} />
     </SettingsSection>
   {/if}
 </div>

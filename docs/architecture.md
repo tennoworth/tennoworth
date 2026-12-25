@@ -48,8 +48,8 @@ rust/
       wfm/                   signed-in session, sign-in window, presence
       watches/               order-book poll, live order stream, ready whisper offer
       market/                snapshot cache, scan definitions, sellable ranking
-      telemetry/             opt-in check-in, price reports and riven ratings
-      diagnostics/           local problem history and crash records: fixed codes, never sent automatically
+      telemetry/             sharing level; opt-in check-in, price reports, riven ratings and problem codes
+      diagnostics/           local problem history and crash records: fixed codes, no network code
       notifications/         notification delivery and clock-driven reminders
       clipboard.rs           the process-lifetime clipboard owner
       report.rs              a report's window picture, the private send, its clipboard copy and saved files, the open-reports list
@@ -184,6 +184,9 @@ its own migration for data already on users' machines or the host.
 | `app.tennoworth.desktop` | Tauri identifier, which names the app data directory holding the SQLite database |
 | `crash.json`, `session.marker` | the last panic, imported and deleted at the next start, and the sign that a run has not ended (both schema 1), in the app data directory |
 | `diagnostics.json`, `diagnostics-enabled` | the problem history (schema 1, with its area and code names) and its on/off choice, in the app data directory; a missing choice means on, so renaming that file would turn the history back on for people who turned it off |
+| `usage.consent-v1`, `reports.sales-consent-v1`, `reports.riven-sales-consent-v1`, `diagnostics.sharing-consent-v1`, `sharing.chosen-v1` | each sharing consent and whether the player has picked a level, in the SQLite settings table; renaming a consent would silently stop that sharing |
+| `sharing-lowered.json` | a lower sharing level the settings would not store, in the app data directory; it caps every consent at startup until it is stored, so renaming it could turn sharing back on |
+| `sharing-closed` | an empty file in the app data directory that a run leaves when it closes properly; without it, sales not yet sent are left out |
 | IPC command and event names | `tauri::generate_handler!` registrations and the generated event constants |
 | `desktop-v*`, `*-latest` | release tags and rolling artifacts the updater and host pullers fetch |
 | `/srv/wfm`, user `wfm` | host layout and service account; live data under `/srv/wfm/data/{scrape,public}` |

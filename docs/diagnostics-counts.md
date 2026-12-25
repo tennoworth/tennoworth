@@ -3,9 +3,11 @@
 Which parts of the app fail, on which version and system, counted from players
 who chose to share it.
 
-**Nothing sends to it yet.** The service comes first; the app change that lets a
-player opt in is separate, and the promises in [SECURITY.md](../SECURITY.md)
-about what the app sends change with that one.
+**Only the desktop app sends to it**, and only for a player who chose the
++ Diagnostics level of the sharing scale in Settings → Privacy & sharing. That
+level is off by default. The website sends nothing here. [SECURITY.md](../SECURITY.md)
+says what the app sends and when it stops. Until this service answers, the app
+keeps a report and drops it after 7 days.
 
 The service is `rust/tennoworth-collectors/src/diagnostics`: its own process,
 system account and database, beside the [usage counter](usage-counting.md),
