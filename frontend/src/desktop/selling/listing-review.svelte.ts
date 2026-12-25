@@ -358,8 +358,10 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     ordersBusy = true;
     try {
       // The orders first: the session's copies are counted on this same read.
-      const orders: OwnOrder[] = await input.transport.fetchOrders();
+      const { orders, unread } = await input.transport.fetchOrders();
       if (!input.open || epoch !== reviewEpoch) return false;
+      // A send replaces the listing it finds, so it needs to know them all.
+      if (unread.length) throw new Error(t('listing.ordersUnread', { count: unread.length }));
       if (!await refreshSession() || !sessionState) return false;
       let changed = false;
       const unchanged = new Set<string>();

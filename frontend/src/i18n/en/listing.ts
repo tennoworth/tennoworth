@@ -22,6 +22,7 @@ export const LISTING = {
   'listing.orderAmbiguous': m('{item} has more than one existing order, so it is unclear which one to update. Resolve them in My orders first.', 'Error before listing; item is an item name.'),
   'listing.planUpdated': m('A listing changed - plan updated. Check the batch, then send.', 'Review dialog notice: the trade session batch was planned again because a live listing changed.'),
   'listing.planRead': m('Orders read - plan updated with your live listings.', 'Review dialog notice: the trade session batch was planned again once the account\'s orders could be read.'),
+  'listing.ordersUnread': m('This version can\'t read {count} of your listings, so it can\'t tell what a send would replace. Check your orders on warframe.market.', 'Review dialog error: warframe.market returned orders in a form the app does not understand, so nothing can be sent.'),
   'listing.ordersChanged': m('Existing orders changed. Review the updated before/after details, then confirm again. Your edits were kept.', 'Review dialog warning.'),
   'listing.componentsOver': m('These edited quantities reuse components or exceed their available copies. Reduce a set or part quantity.', 'Review dialog warning.'),
   'listing.reviewFirst': m('Review quantities, units per trade, prices, and the remaining allowance before submitting.', 'Review dialog warning.'),

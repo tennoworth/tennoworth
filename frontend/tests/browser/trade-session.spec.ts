@@ -71,7 +71,7 @@ test('changed existing orders require another confirmation without losing edits'
     runtime.core.invoke = async (cmd, args) => {
       if (cmd === 'submit_plan') (window as any).submittedSessionPlans.push(args);
       const response = await original(cmd, args);
-      if (cmd === 'fetch_orders') response.find((o: any) => o.id === 'preview-flow').platinum = 27;
+      if (cmd === 'fetch_orders') response.orders.find((o: any) => o.id === 'preview-flow').platinum = 27;
       return response;
     };
   });
@@ -107,7 +107,7 @@ test('a listing changed under the batch plans it again and holds that send', asy
     runtime.core.invoke = async (cmd: string, args: unknown) => {
       if (cmd === 'submit_plan') (window as any).submittedSessionPlans.push(args);
       const response = await original(cmd, args);
-      if (cmd === 'fetch_orders') response.find((o: any) => o.id === 'preview-flow').quantity -= 1;
+      if (cmd === 'fetch_orders') response.orders.find((o: any) => o.id === 'preview-flow').quantity -= 1;
       if (cmd === 'trade_session_state') {
         const copies = response.copies.primed_flow;
         copies.listed -= 1;

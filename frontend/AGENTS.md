@@ -224,7 +224,26 @@ from Rust) and `http_status`; both are set where the error is produced and read
 by diagnostics/feedback, never recovered by matching message text. Controllers
 that show a display string keep the typed detail beside it (`errorDetail`).
 
-An auth-gated surface that fetches on mount (MyOrdersPanel) must route a
+The shell owns the one orders controller (`desktop/orders/controller.svelte.ts`);
+My orders, Gaming Mode's Orders, Sell's receipts and the fix counts all read
+it, so a view never fetches orders of its own. Every completed holdings read
+(`protection_state`) carries the account's orders as `account`, and
+`ProtectionController` hands them to `orders.adopt`; whatever can change a
+listing (a send, a trade, an edit) therefore asks for holdings, not for orders.
+A new session (`sessionEpoch`: an unlock, a sign-out, a resumed batch) asks for
+holdings too, through `onsession`, and `adopt` ends the load of a view waiting
+for it, asking for the sign-in as a load would; never pair the epoch with a
+refresh of your own. `fetch_orders` is for the player's own view (opening My
+orders, Refresh) and a holdings read that could not answer at all. Otherwise
+`adopt` and a
+quiet load never open a sign-in, never report to `onchanged` (that would start
+another holdings read) and keep the rows on failure. An answer older than a
+change made here is never committed. Orders the app cannot decode arrive as
+`unread`: nothing may treat one as "not listed". A failed orders read is asked
+for again after `PROTECTION_RETRY_MS`, the time native lets a failed read
+stand; do not add a faster retry above the transport's own.
+
+An auth-gated surface that fetches on mount (My orders) must route a
 `needs_login` / `needs_unlock` rejection to the auth dialogs via an
 `onauthrequired` prop and refetch when the session unlocks (`sessionEpoch`)
 - never render `humanError(e)` for those codes. That routing is what opens

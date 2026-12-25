@@ -1,6 +1,8 @@
 import type { Market, OwnedRecord } from '../../contracts/data';
 import { call } from '../../domain/native';
+import type { ReadStart } from '../orders/controller.svelte';
 import type { DesktopServices } from '../../contracts/services';
+import type { AccountOrders } from '../../contracts/generated/desktop';
 import { t } from '../../i18n/i18n.svelte';
 import type { Allocation, ProtectionPlan, ProtectionState, ProtectionInventory } from '../../contracts/protection';
 import { humanError } from '../../contracts/errors';
@@ -22,6 +24,15 @@ export const PROTECTION_REFRESH_EVENTS = [ALLOWANCE_CHANGED_EVENT, TRADE_DETECTE
  * quantities current.
  */
 export const PROTECTION_BACKSTOP_MS = 5 * 60_000;
+
+/**
+ * How long after a read of the orders failed they are asked for again: the
+ * change that asked for them (a sale, a send) will not ask twice, and a listing
+ * it closed would stay on screen until the backstop. The transport has already
+ * retried by then, so this is the two minutes native lets a failed read stand
+ * (`FAILED_READ`), and a market that is down costs one request in that time.
+ */
+export const PROTECTION_RETRY_MS = 2 * 60_000;
 
 /**
  * While a listing review or Trade Session is open, the quantities refresh this
@@ -66,8 +77,18 @@ export function pendingListableKeys(owned: ReadonlyMap<string, OwnedRecord>, mar
   return rows.filter((_, index) => identities[index] === 'listable').map(([key]) => key);
 }
 
+/** Where the account's orders go that each holdings read comes with. */
+export interface OrdersSink {
+  /** Before a read is asked for; `adopt` takes it back with the answer. */
+  begin(): ReadStart;
+  adopt(read: AccountOrders, began: ReadStart): void;
+  /** Asks for the orders alone, when holdings could not answer at all; false
+   *  when the market could not be reached. */
+  refresh(): Promise<boolean>;
+}
+
 export class ProtectionController {
-  constructor(private port: Pick<DesktopServices, 'desktopProtectionState' | 'desktopSaveProtectionPlan'>) {}
+  constructor(private port: Pick<DesktopServices, 'desktopProtectionState' | 'desktopSaveProtectionPlan'>, private orders?: OrdersSink) {}
   state = $state<ProtectionState | null>(null);
   savedPlan = $state<ProtectionPlan | null>(null);
   loading = $state(false);
@@ -78,6 +99,8 @@ export class ProtectionController {
   editRequests = $state(0);
   private input = $state.raw<{ owned: Map<string, OwnedRecord>; snapshotId: number | null; request: ProtectionInventory } | null>(null);
   private request = 0;
+  /** The last read could not reach the orders of an unlocked session. */
+  private ordersFailed = false;
 
   matchesInventory(owned: Map<string, OwnedRecord>, snapshotId: number | null) {
     return this.input?.owned === owned && this.input.snapshotId === snapshotId;
@@ -135,8 +158,15 @@ export class ProtectionController {
   private async read(input: ProtectionInventory) {
     const request = ++this.request;
     this.loading = true;
+    const began = this.orders?.begin();
     try {
-      const state = await this.port.desktopProtectionState(input);
+      const { account, ...state } = await this.port.desktopProtectionState(input).catch((error: unknown) => {
+        if (!this.disposed) void this.orders?.refresh().then(read => { if (request === this.request) this.ordersFailed = !read; });
+        throw error;
+      });
+      if (this.disposed) return;
+      this.ordersFailed = account?.status === 'failed' && account.error.code !== 'needs_login' && account.error.code !== 'needs_unlock';
+      if (account && began) this.orders?.adopt(account, began);
       if (request !== this.request || this.disposed) return;
       if (!state?.plan || !state.items || !Array.isArray(state.issues)) throw new Error(t('listing.protectedUnavailable'));
       const quantity = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 0xffff_ffff;
@@ -197,7 +227,7 @@ export class ProtectionController {
     schedule.document.addEventListener('visibilitychange', onVisibility);
     const timer = schedule.setInterval(() => {
       if (schedule.document.hidden || !idle()) return;
-      if (schedule.reviewing() || schedule.now() - last >= PROTECTION_BACKSTOP_MS) refresh();
+      if (schedule.reviewing() || schedule.now() - last >= (this.ordersFailed ? PROTECTION_RETRY_MS : PROTECTION_BACKSTOP_MS)) refresh();
     }, PROTECTION_REVIEW_MS);
     return () => {
       schedule.clearInterval(timer);

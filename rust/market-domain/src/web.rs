@@ -258,7 +258,7 @@ web_operations! {
     AssessListings: HealthRequest => HealthReport = |input: HealthRequest| input.assess(),
     #[cfg(feature = "desktop-views")]
     SelectDrifted: DriftRequest => Vec<DriftRow> = |input: DriftRequest| Ok::<_, String>(
-        listing::select_drifted(&input.orders, input.limit.unwrap_or(listing::DRIFT_LIMIT))
+        listing::select_drifted(&input.orders, &input.prefs, input.limit.unwrap_or(listing::DRIFT_LIMIT))
     ),
     #[cfg(feature = "desktop-views")]
     InterruptedBatch: BatchRequest => Option<InterruptedBatch> = |input: BatchRequest| Ok::<_, String>(
