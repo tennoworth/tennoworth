@@ -12489,6 +12489,12 @@ msgctxt "relic.lede"
 msgid "Ranked by expected plat per solo crack; the ladder shows what refining would add."
 msgstr "Упорядочено по ожидаемой платине за одиночное вскрытие; лесенка показывает, что даст улучшение."
 
+#. Line under the heading, when the player ranks by whole stack.
+#, fuzzy
+msgctxt "relic.ledeStack"
+msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
+msgstr "По стоимости всего вашего запаса каждой реликвии, если следовать её решению; лесенка показывает, что даст улучшение."
+
 #. Warning; age reads like "3d 4h".
 #, fuzzy
 msgctxt "relic.dropAge"
@@ -12555,6 +12561,32 @@ msgstr "{count, plural, one {# реликвия} few {# реликвии} many {
 msgctxt "relic.perCrack"
 msgid "expected platinum per solo crack"
 msgstr "ожидаемая платина за одиночное вскрытие"
+
+#. After the count, when the player ranks by whole stack.
+#, fuzzy
+msgctxt "relic.perStack"
+msgid "platinum for the whole stack"
+msgstr "платины за весь запас"
+
+#. Screen reader name of the choice between Per crack and Whole stack.
+#, fuzzy
+msgctxt "relic.order"
+msgid "Rank by"
+msgstr "Сортировать"
+
+#. Choice: rank relics by what one solo crack is worth.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "relic.order.crack"
+msgid "Per crack"
+msgstr "За вскрытие"
+
+#. Choice: rank relics by what all owned copies are worth together.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "relic.order.stack"
+msgid "Whole stack"
+msgstr "Весь запас"
 
 #. Column header.
 #. Max 10 characters.
@@ -12718,9 +12750,10 @@ msgstr "В инвентаре нет реликвий."
 
 #. Empty state.
 #, fuzzy
+#| msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
 msgctxt "relic.emptyHelp"
-msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
-msgstr "Когда у вас появятся реликвии, планировщик упорядочит их по ожидаемой платине за вскрытие."
+msgid "Once you pick up relics, this planner says whether to crack, refine or sell each."
+msgstr "Когда у вас появятся реликвии, планировщик подскажет, вскрыть, улучшить или продать каждую."
 
 #. Window title.
 #, fuzzy

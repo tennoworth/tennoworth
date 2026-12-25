@@ -39,6 +39,7 @@ export type SettingKey =
   /** Desktop sidebar (JSON: width in px, collapsed to the icon rail). */
   | 'sidebar'
   | 'relic-crack-anyway'
+  | 'relic-order'
   /** Desktop app language: a code from i18n/languages.ts. Missing means English. */
   | 'app-language'
   /** Desktop Settings sections the user collapsed (JSON list of section ids). */

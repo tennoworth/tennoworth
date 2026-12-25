@@ -12,7 +12,10 @@ import RetryNotice from '../../ui/RetryNotice.svelte';
 import { REFINE_WORTH_IT } from '../../contracts/generated/web';
 import type { RelicDecision } from '../../contracts/generated/domain';
 import type { CrackAnyway } from './crack-anyway.svelte';
-  let { relicShowAll = $bindable(false), relicResult, relicSurfaceAge, relicPlan, onretry, crackAnyway }: {
+import type { RelicOrder } from './relic-order.svelte';
+import { roving } from '../../ui/keyboard-actions';
+import { untrack } from 'svelte';
+  let { relicShowAll = $bindable(false), relicResult, relicSurfaceAge, relicPlan, onretry, crackAnyway, order }: {
     relicShowAll?: boolean;
     relicResult: DomainResult<RelicPlanEntry[]>;
     relicSurfaceAge: string | null;
@@ -20,9 +23,10 @@ import type { CrackAnyway } from './crack-anyway.svelte';
     onretry: () => void;
     /** The player's own "crack it anyway" calls; without it the advice stands. */
     crackAnyway?: CrackAnyway;
+    /** What the player ranks by; without it, one solo crack. */
+    order?: RelicOrder;
   } = $props();
 const RELIC_PREVIEW = 6;
-let relicVisible = $derived(relicShowAll ? relicPlan : relicPlan.slice(0, RELIC_PREVIEW));
 // Every figure is a SOLO crack; a squad of four changes the maths.
 const RUNGS = ['intact', 'exceptional', 'flawless', 'radiant'] as const;
 const RUNG_KEY = {
@@ -40,6 +44,15 @@ const overrulable = (p: RelicPlanEntry) => p.decision?.verdict === 'sell-intact'
 const crackingAnyway = (p: RelicPlanEntry) => overrulable(p) && !!crackAnyway?.has(p.relic_slug);
 const sellsIntact = (p: RelicPlanEntry) => p.decision?.verdict === 'sell-intact' && p.sell_now > 0 && !crackingAnyway(p);
 const advisedValue = (p: RelicPlanEntry) => (sellsIntact(p) ? p.sell_now * p.owned : p.epp_owned);
+let byStack = $derived(order?.by === 'stack');
+// The plan arrives ranked per crack. Overruling a decision changes what its
+// row is worth but not its place, so the row stays under the pointer.
+let ranked = $derived.by(() => {
+  if (!byStack) return relicPlan;
+  const worth = untrack(() => new Map(relicPlan.map((p) => [p.relic_slug, advisedValue(p)])));
+  return [...relicPlan].sort((a, b) => worth.get(b.relic_slug)! - worth.get(a.relic_slug)!);
+});
+let relicVisible = $derived(relicShowAll ? ranked : ranked.slice(0, RELIC_PREVIEW));
 let expectedTotal = $derived(relicPlan.reduce((n, p) => n + advisedValue(p), 0));
 function rung(decision: RelicDecision | null | undefined, refinement: string) {
   return decision?.ladder.find((l) => l.refinement === refinement) ?? null;
@@ -84,7 +97,7 @@ function rarityInitial(rarity: string): string {
           {#if relicResult.phase === 'loading'}
             {t('relic.loading')}
           {:else}
-            {t('relic.lede')}
+            {t(byStack ? 'relic.ledeStack' : 'relic.lede')}
           {/if}
           {#if relicSurfaceAge}
             <span data-shell class="muted">· {t('relic.dropAge', { age: relicSurfaceAge })}</span>
@@ -105,7 +118,13 @@ function rarityInitial(rarity: string): string {
         <RetryNotice message={t('relic.unavailable', { error: relicResult.error })} {onretry} label={t('relic.retry')} />
       {:else if relicPlan.length > 0}
         <section data-shell class="wrap tw relic-planner">
-          <div data-shell class="rail"><h3 data-shell>{t('relic.decisions')}</h3><span data-shell class="exp">{relicPlan.length > relicVisible.length ? t('relic.topOf', { shown: relicVisible.length, total: relicPlan.length }) : t('relic.count', { count: relicPlan.length })} · {t('relic.perCrack')}</span></div>
+          <div data-shell class="rail"><h3 data-shell>{t('relic.decisions')}</h3><span data-shell class="exp">{relicPlan.length > relicVisible.length ? t('relic.topOf', { shown: relicVisible.length, total: relicPlan.length }) : t('relic.count', { count: relicPlan.length })} · {t(byStack ? 'relic.perStack' : 'relic.perCrack')}</span>
+            {#if order}
+              <span class="ui-segmented xs relic-order" role="group" aria-label={t('relic.order')} {@attach roving()}>
+                <button type="button" aria-pressed={!byStack} onclick={() => order.set('crack')}>{t('relic.order.crack')}</button>
+                <button type="button" aria-pressed={byStack} onclick={() => order.set('stack')}>{t('relic.order.stack')}</button>
+              </span>
+            {/if}</div>
           <!-- One row per relic, so thirty relics compare down columns instead
                of filling thirty cards. The refinement ladder is four cells on
                one scale per row; the recommended rung is the inverted cell. -->

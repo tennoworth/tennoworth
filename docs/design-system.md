@@ -676,7 +676,10 @@ purpose, in every language: the player overrules the advice, the tag reads
 Cracking anyway, the Intact rung is picked, the row and the Expected total
 count the crack, Why keeps the original advice, and the same button turns into "Fine, sell intact"
 (or "Fine, refine") so focus never moves. The choice is kept per relic on this
-device.
+device. Relics ranks by one solo crack; the rail's Per crack / Whole stack choice
+ranks by the Expected column instead, is remembered, and the lede and the rail
+name the order in force. Overruling a decision leaves its row in place until
+the order is next worked out, so the button does not move from under focus.
 Do in Set picks is the row's instruction as a button: it opens Sell's listing
 review with the named parts and quantities, and is disabled, with the reason as
 its tooltip, until quantities are checked (the view header then carries that

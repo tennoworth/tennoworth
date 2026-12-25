@@ -12489,6 +12489,12 @@ msgctxt "relic.lede"
 msgid "Ranked by expected plat per solo crack; the ladder shows what refining would add."
 msgstr "按每次单人开启的预期白金收益排序；阶梯显示精炼能带来的额外收益。"
 
+#. Line under the heading, when the player ranks by whole stack.
+#, fuzzy
+msgctxt "relic.ledeStack"
+msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
+msgstr "按照每种遗物的建议处理时，你全部存货的总价值排序；阶梯显示精炼能带来的额外收益。"
+
 #. Warning; age reads like "3d 4h".
 #, fuzzy
 msgctxt "relic.dropAge"
@@ -12555,6 +12561,32 @@ msgstr "{count, plural, other {# 个遗物}}"
 msgctxt "relic.perCrack"
 msgid "expected platinum per solo crack"
 msgstr "每次单人开启的预期白金"
+
+#. After the count, when the player ranks by whole stack.
+#, fuzzy
+msgctxt "relic.perStack"
+msgid "platinum for the whole stack"
+msgstr "全部存货的白金"
+
+#. Screen reader name of the choice between Per crack and Whole stack.
+#, fuzzy
+msgctxt "relic.order"
+msgid "Rank by"
+msgstr "排序方式"
+
+#. Choice: rank relics by what one solo crack is worth.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "relic.order.crack"
+msgid "Per crack"
+msgstr "每次开启"
+
+#. Choice: rank relics by what all owned copies are worth together.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "relic.order.stack"
+msgid "Whole stack"
+msgstr "全部存货"
 
 #. Column header.
 #. Max 10 characters.
@@ -12718,9 +12750,10 @@ msgstr "你的仓库中没有遗物。"
 
 #. Empty state.
 #, fuzzy
+#| msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
 msgctxt "relic.emptyHelp"
-msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
-msgstr "获得遗物后，此规划器会按每次开启的预期白金收益为它们排名。"
+msgid "Once you pick up relics, this planner says whether to crack, refine or sell each."
+msgstr "获得遗物后，此规划器会告诉你每个该开启、精炼还是出售。"
 
 #. Window title.
 #, fuzzy

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { CrackAnyway } from './crack-anyway.svelte';
+import { RelicOrder } from './relic-order.svelte';
 import RelicPlannerView from './RelicPlannerView.svelte';
 import { DomainResult } from '../selling/domain-result.svelte';
 import type { RelicPlanEntry, RelicVerdict } from '../../contracts/generated/domain';
@@ -39,6 +40,34 @@ describe('RelicPlannerView', () => {
     expect(selling.classList.contains('ok-text')).toBe(true);
     expect(cracking.classList.contains('ok-text')).toBe(false);
     expect(document.querySelector('.bad-text')).toBeNull();
+  });
+
+  it('sorts by the whole stack on request, says so, and remembers it', async () => {
+    // Per crack, as the planner sends them; by stack the 17 small ones lead.
+    const plan = [entry('Meso O2 Relic', 2, 9, 0, 'crack'), entry('Axi A1 Relic', 3, 6, 20, 'sell-intact'), entry('Meso T7 Relic', 17, 5, 0, 'crack')];
+    const relicResult = new DomainResult<RelicPlanEntry[]>(() => []);
+    relicResult.value = plan;
+    relicResult.phase = 'done';
+    const saved = new Map<string, string>();
+    const store = { getSetting: (key: string) => saved.get(key) ?? null, setSetting: async (key: string, value: string) => { saved.set(key, value); } };
+    const props = () => ({ relicResult, relicPlan: plan, relicSurfaceAge: null, onretry: () => {}, order: new RelicOrder(store as never), crackAnyway: new CrackAnyway(store as never) });
+    const names = () => screen.getAllByRole('row').slice(1).map((row) => within(row).getByRole('link').textContent);
+    const view = render(RelicPlannerView, { props: props() });
+    expect(names()).toEqual(['Meso O2 Relic', 'Axi A1 Relic', 'Meso T7 Relic']);
+    expect(screen.getByText(/Ranked by expected plat per solo crack/)).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Whole stack' }));
+    // 17 cracked at 5p, 3 sold intact at 20p, 2 cracked at 9p.
+    expect(names()).toEqual(['Meso T7 Relic', 'Axi A1 Relic', 'Meso O2 Relic']);
+    expect(screen.getByText(/Ranked by what your whole stack/)).toBeTruthy();
+    expect(screen.queryByText(/per solo crack/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Whole stack' }).getAttribute('aria-pressed')).toBe('true');
+    // Overruling a decision changes the row's value, not its place under the
+    // pointer; the next time the order is chosen it counts.
+    await fireEvent.click(screen.getByRole('button', { name: /crack Axi A1 Relic anyway/ }));
+    expect(names()).toEqual(['Meso T7 Relic', 'Axi A1 Relic', 'Meso O2 Relic']);
+    view.unmount();
+    render(RelicPlannerView, { props: props() });
+    expect(names()[0]).toBe('Meso T7 Relic');
   });
 
   it("cracks a relic anyway on the player's say-so, counts the crack and remembers it", async () => {

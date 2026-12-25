@@ -12489,6 +12489,12 @@ msgctxt "relic.lede"
 msgid "Ranked by expected plat per solo crack; the ladder shows what refining would add."
 msgstr "เรียงตามแพลทินัมที่คาดว่าจะได้ต่อการเปิดคนเดียว ขั้นบันไดแสดงว่าการอัปเกรดจะเพิ่มเท่าไร"
 
+#. Line under the heading, when the player ranks by whole stack.
+#, fuzzy
+msgctxt "relic.ledeStack"
+msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
+msgstr "เรียงตามมูลค่าของเรลิกแต่ละชนิดทั้งหมดที่คุณมีเมื่อทำตามคำแนะนำ ขั้นบันไดแสดงว่าการอัปเกรดจะเพิ่มเท่าไร"
+
 #. Warning; age reads like "3d 4h".
 #, fuzzy
 msgctxt "relic.dropAge"
@@ -12555,6 +12561,32 @@ msgstr "{count, plural, other {เรลิก # ชิ้น}}"
 msgctxt "relic.perCrack"
 msgid "expected platinum per solo crack"
 msgstr "แพลทินัมที่คาดว่าจะได้ต่อการเปิดคนเดียว"
+
+#. After the count, when the player ranks by whole stack.
+#, fuzzy
+msgctxt "relic.perStack"
+msgid "platinum for the whole stack"
+msgstr "แพลทินัมของทั้งหมดที่มี"
+
+#. Screen reader name of the choice between Per crack and Whole stack.
+#, fuzzy
+msgctxt "relic.order"
+msgid "Rank by"
+msgstr "เรียงตาม"
+
+#. Choice: rank relics by what one solo crack is worth.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "relic.order.crack"
+msgid "Per crack"
+msgstr "ต่อการเปิด"
+
+#. Choice: rank relics by what all owned copies are worth together.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "relic.order.stack"
+msgid "Whole stack"
+msgstr "ทั้งหมดที่มี"
 
 #. Column header.
 #. Max 10 characters.
@@ -12718,9 +12750,10 @@ msgstr "ไม่มีเรลิกในคลังของคุณ"
 
 #. Empty state.
 #, fuzzy
+#| msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
 msgctxt "relic.emptyHelp"
-msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
-msgstr "เมื่อคุณมีเรลิกแล้ว แพลนเนอร์นี้จะจัดอันดับตามแพลทินัมที่คาดว่าจะได้ต่อการเปิด"
+msgid "Once you pick up relics, this planner says whether to crack, refine or sell each."
+msgstr "เมื่อคุณมีเรลิก ตัววางแผนนี้จะบอกว่าควรเปิด อัปเกรด หรือขายแต่ละอัน"
 
 #. Window title.
 #, fuzzy

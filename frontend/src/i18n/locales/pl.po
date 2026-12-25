@@ -12489,6 +12489,12 @@ msgctxt "relic.lede"
 msgid "Ranked by expected plat per solo crack; the ladder shows what refining would add."
 msgstr "Według oczekiwanej platyny za otwarcie w pojedynkę; drabinka pokazuje, co dałaby rafinacja."
 
+#. Line under the heading, when the player ranks by whole stack.
+#, fuzzy
+msgctxt "relic.ledeStack"
+msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
+msgstr "Według wartości całego twojego zapasu każdego reliktu, gdy pójdziesz za jego decyzją; drabinka pokazuje, co dałaby rafinacja."
+
 #. Warning; age reads like "3d 4h".
 #, fuzzy
 msgctxt "relic.dropAge"
@@ -12555,6 +12561,32 @@ msgstr "{count, plural, one {# relikt} few {# relikty} many {# reliktów} other 
 msgctxt "relic.perCrack"
 msgid "expected platinum per solo crack"
 msgstr "oczekiwana platyna za otwarcie w pojedynkę"
+
+#. After the count, when the player ranks by whole stack.
+#, fuzzy
+msgctxt "relic.perStack"
+msgid "platinum for the whole stack"
+msgstr "platyny za cały zapas"
+
+#. Screen reader name of the choice between Per crack and Whole stack.
+#, fuzzy
+msgctxt "relic.order"
+msgid "Rank by"
+msgstr "Sortuj według"
+
+#. Choice: rank relics by what one solo crack is worth.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "relic.order.crack"
+msgid "Per crack"
+msgstr "Za otwarcie"
+
+#. Choice: rank relics by what all owned copies are worth together.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "relic.order.stack"
+msgid "Whole stack"
+msgstr "Cały zapas"
 
 #. Column header.
 #. Max 10 characters.
@@ -12718,9 +12750,10 @@ msgstr "Brak reliktów w Ekwipunku."
 
 #. Empty state.
 #, fuzzy
+#| msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
 msgctxt "relic.emptyHelp"
-msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
-msgstr "Gdy zdobędziesz relikty, ten planer ułoży je według oczekiwanej platyny za otwarcie."
+msgid "Once you pick up relics, this planner says whether to crack, refine or sell each."
+msgstr "Gdy zdobędziesz relikty, ten planer powie, czy każdy otworzyć, rafinować czy sprzedać."
 
 #. Window title.
 #, fuzzy

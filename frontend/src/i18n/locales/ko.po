@@ -12489,6 +12489,12 @@ msgctxt "relic.lede"
 msgid "Ranked by expected plat per solo crack; the ladder shows what refining would add."
 msgstr "솔로 개봉당 예상 플래티넘 순으로 정렬합니다. 단계별 표는 정제로 얼마가 늘어나는지 보여 줍니다."
 
+#. Line under the heading, when the player ranks by whole stack.
+#, fuzzy
+msgctxt "relic.ledeStack"
+msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
+msgstr "각 성유물의 결정을 따를 때 보유분 전체의 가치 순입니다. 단계별 표는 정제로 얼마가 늘어나는지 보여 줍니다."
+
 #. Warning; age reads like "3d 4h".
 #, fuzzy
 msgctxt "relic.dropAge"
@@ -12555,6 +12561,32 @@ msgstr "{count, plural, other {성유물 #개}}"
 msgctxt "relic.perCrack"
 msgid "expected platinum per solo crack"
 msgstr "솔로 개봉당 예상 플래티넘"
+
+#. After the count, when the player ranks by whole stack.
+#, fuzzy
+msgctxt "relic.perStack"
+msgid "platinum for the whole stack"
+msgstr "보유분 전체의 플래티넘"
+
+#. Screen reader name of the choice between Per crack and Whole stack.
+#, fuzzy
+msgctxt "relic.order"
+msgid "Rank by"
+msgstr "정렬 기준"
+
+#. Choice: rank relics by what one solo crack is worth.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "relic.order.crack"
+msgid "Per crack"
+msgstr "1회 개봉"
+
+#. Choice: rank relics by what all owned copies are worth together.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "relic.order.stack"
+msgid "Whole stack"
+msgstr "보유분 전체"
 
 #. Column header.
 #. Max 10 characters.
@@ -12718,9 +12750,10 @@ msgstr "소지품에 성유물이 없습니다."
 
 #. Empty state.
 #, fuzzy
+#| msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
 msgctxt "relic.emptyHelp"
-msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
-msgstr "성유물을 얻으면 이 계획에서 개봉당 예상 플래티넘 순으로 정렬합니다."
+msgid "Once you pick up relics, this planner says whether to crack, refine or sell each."
+msgstr "성유물을 얻으면 이 플래너가 각각 개봉, 정제, 판매 중 무엇이 좋은지 알려 줍니다."
 
 #. Window title.
 #, fuzzy

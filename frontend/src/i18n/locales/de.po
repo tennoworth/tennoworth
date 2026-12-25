@@ -12489,6 +12489,12 @@ msgctxt "relic.lede"
 msgid "Ranked by expected plat per solo crack; the ladder shows what refining would add."
 msgstr "Nach erwartetem Platin pro Solo-Öffnung sortiert; die Leiter zeigt, was Verfeinern bringen würde."
 
+#. Line under the heading, when the player ranks by whole stack.
+#, fuzzy
+msgctxt "relic.ledeStack"
+msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
+msgstr "Sortiert danach, was dein ganzer Stapel jedes Relikts wert ist, wenn du seiner Entscheidung folgst; die Leiter zeigt, was Verfeinern bringen würde."
+
 #. Warning; age reads like "3d 4h".
 #, fuzzy
 msgctxt "relic.dropAge"
@@ -12555,6 +12561,32 @@ msgstr "{count, plural, one {# Relikt} other {# Relikte}}"
 msgctxt "relic.perCrack"
 msgid "expected platinum per solo crack"
 msgstr "erwartetes Platin pro Solo-Öffnung"
+
+#. After the count, when the player ranks by whole stack.
+#, fuzzy
+msgctxt "relic.perStack"
+msgid "platinum for the whole stack"
+msgstr "Platin für den ganzen Stapel"
+
+#. Screen reader name of the choice between Per crack and Whole stack.
+#, fuzzy
+msgctxt "relic.order"
+msgid "Rank by"
+msgstr "Sortieren nach"
+
+#. Choice: rank relics by what one solo crack is worth.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "relic.order.crack"
+msgid "Per crack"
+msgstr "Pro Öffnung"
+
+#. Choice: rank relics by what all owned copies are worth together.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "relic.order.stack"
+msgid "Whole stack"
+msgstr "Ganzer Stapel"
 
 #. Column header.
 #. Max 10 characters.
@@ -12718,9 +12750,10 @@ msgstr "Keine Relikte in deinem Inventar."
 
 #. Empty state.
 #, fuzzy
+#| msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
 msgctxt "relic.emptyHelp"
-msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
-msgstr "Sobald du Relikte einsammelst, sortiert dieser Planer sie nach erwartetem Platin pro Öffnung."
+msgid "Once you pick up relics, this planner says whether to crack, refine or sell each."
+msgstr "Sobald du Relikte hast, sagt dir dieser Planer, ob du jedes öffnen, verfeinern oder verkaufen solltest."
 
 #. Window title.
 #, fuzzy
