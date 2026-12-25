@@ -306,8 +306,8 @@
                     </span>
                   {:else}
                     <span class="issue may" title={controller.driftWhy(q.d)}>
-                      <span class="to">{Number(q.d.listed.toFixed(2))}p → <b>{q.d.suggested}p</b></span>
-                      {t(q.d.kind === 'overpriced' ? 'orders.drift.over' : 'orders.drift.under', { pct: Math.round(q.d.delta_pct * 100) })}
+                      <span class="to">{Number(q.d.listed.toFixed(2))}p → <b>{Number(q.d.suggested.toFixed(2))}p</b></span>
+                      {controller.driftText(q.d)}
                       {#if q.d.thin}<span class="tag thin" title={t('orders.thinTitle', { volume: LIQUID_VOL })}>{t('orders.thin')}</span>{/if}
                     </span>
                   {/if}

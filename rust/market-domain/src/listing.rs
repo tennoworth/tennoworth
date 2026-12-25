@@ -721,6 +721,36 @@ pub(crate) fn whole_lot(unit: f64, lot: f64) -> f64 {
     js_max(1.0, ceiling)
 }
 
+/// Where a price rule puts one lot of a listing: whole platinum, and never
+/// under the minimum warframe.market accepts.
+struct LotTarget {
+    lot_price: f64,
+    /// The rule's own figure sits under that minimum.
+    under_floor: bool,
+}
+
+impl LotTarget {
+    /// `None` when the rule's basis is unknown for the item. A market lot is
+    /// whole platinum: comparing against the fractional target flagged a 16p
+    /// ask against 15.4p, and Reprice then sent 16p. warframe.market refuses a
+    /// lot under the minimum per copy, so a book below it flagged a listing
+    /// already there and Reprice failed.
+    fn of(rule: PriceRule, evidence: &PriceEvidence, lot: f64) -> Option<Self> {
+        let market = whole_lot(price_from_rule(rule, evidence)?, lot);
+        let floor = f64::from(MIN_PLATINUM) * lot;
+        Some(Self {
+            lot_price: js_max(market, floor),
+            under_floor: market < floor,
+        })
+    }
+}
+
+/// Whether an ask `gap` platinum a copy away from its target is worth a
+/// reprice: both drift gates must pass.
+fn worth_repricing(gap: f64, listed: f64) -> bool {
+    gap >= MIN_DRIFT_PLAT && gap / listed >= DRIFT_PCT
+}
+
 /// The health verdicts for one listing. Only sell listings are assessed: a buy
 /// order is the player's own bid, and "someone asks less than your bid" is a
 /// purchase, not a problem.
@@ -781,25 +811,17 @@ pub fn assess_listing(o: &HealthInput, prefs: &HealthPrefs) -> Vec<HealthIssue> 
             avg_48h: stats.avg_48h,
             median_90d: stats.median_90d,
         };
-        // A market lot is whole platinum: comparing against the fractional
-        // target flagged a 16p ask against 15.4p, and Reprice then sent 16p.
-        let market_lot =
-            price_from_rule(prefs.rule, &evidence).map(|target| whole_lot(target, lot));
-        // warframe.market refuses a lot under the minimum per copy, so a
-        // book below it flagged a listing already there and Reprice failed.
-        let floor_lot = f64::from(MIN_PLATINUM) * lot;
-        let under_floor = market_lot.is_some_and(|market| market < floor_lot);
-        let target_lot = market_lot.map(|target| js_max(target, floor_lot));
+        let target = LotTarget::of(prefs.rule, &evidence, lot);
         let priced = |kind, lot_price: f64| HealthIssue {
             suggested_lot: Some(lot_price),
             ..issue(kind, platinum, lot_price / lot)
         };
-        match (target_lot, t.top_buy) {
-            (Some(target), _) if listed_lot > target + prefs.tolerance * lot => {
+        match (target, t.top_buy) {
+            (Some(target), _) if listed_lot > target.lot_price + prefs.tolerance * lot => {
                 out.push(HealthIssue {
                     ignored_ask: read.ignored,
-                    floored: under_floor.then_some(true),
-                    ..priced(HealthKind::Overpriced, target)
+                    floored: target.under_floor.then_some(true),
+                    ..priced(HealthKind::Overpriced, target.lot_price)
                 })
             }
             (_, Some(bid)) if platinum < bid => {
@@ -807,12 +829,11 @@ pub fn assess_listing(o: &HealthInput, prefs: &HealthPrefs) -> Vec<HealthIssue> 
             }
             // Raising an ask to a minimum the market itself sits under leaves
             // no platinum on the table.
-            (Some(target), _) if !under_floor => {
-                let gap = target / lot - platinum;
-                if gap >= MIN_DRIFT_PLAT && gap / platinum >= DRIFT_PCT {
+            (Some(target), _) if !target.under_floor => {
+                if worth_repricing(target.lot_price / lot - platinum, platinum) {
                     out.push(HealthIssue {
                         thin: o.vol.is_some_and(|vol| vol < LIQUID_VOL).then_some(true),
-                        ..priced(HealthKind::Underpriced, target)
+                        ..priced(HealthKind::Underpriced, target.lot_price)
                     });
                 }
             }
@@ -948,7 +969,7 @@ pub fn assess_listings(orders: &[HealthInput], prefs: &HealthPrefs) -> HealthRep
     }
 }
 
-/// The snapshot fields the clearing price reads.
+/// The snapshot fields the clearing price and the price rule's bases read.
 #[derive(Debug, Clone, Default, TS)]
 #[ts(optional_fields = nullable)]
 pub struct DriftMarket {
@@ -958,6 +979,43 @@ pub struct DriftMarket {
     pub median_now: Option<f64>,
     pub median_90d: Option<f64>,
     pub thin_median: Option<f64>,
+    pub low5_avg: Option<f64>,
+    pub low20_avg: Option<f64>,
+}
+
+impl DriftMarket {
+    fn read(v: &Value) -> Self {
+        Self {
+            vol: page::number(v, "vol"),
+            low_sell: page::number(v, "low_sell"),
+            avg: page::number(v, "avg"),
+            median_now: page::number(v, "median_now"),
+            median_90d: page::number(v, "median_90d"),
+            thin_median: page::number(v, "thin_median"),
+            low5_avg: page::number(v, "low5_avg"),
+            low20_avg: page::number(v, "low20_avg"),
+        }
+    }
+
+    /// What a price rule reads from the snapshot: the clearing price stands
+    /// in for the lowest other ask, since the snapshot cannot tell whose
+    /// order is whose.
+    fn evidence(&self) -> PriceEvidence {
+        PriceEvidence {
+            lowest_ask: Some(sell_priority::clearing_price(&PricedEntry {
+                vol: num(self.vol),
+                low_sell: num(self.low_sell),
+                avg: num(self.avg),
+                median_now: num(self.median_now),
+                median_90d: num(self.median_90d),
+                thin_median: num(self.thin_median),
+            })),
+            low5_avg: self.low5_avg,
+            low20_avg: self.low20_avg,
+            avg_48h: self.avg,
+            median_90d: self.median_90d,
+        }
+    }
 }
 
 #[derive(Debug, Clone, TS)]
@@ -972,43 +1030,26 @@ pub struct DriftInput {
     #[ts(rename = "type")]
     pub side: Option<OrderSide>,
     pub m: Option<DriftMarket>,
-    /// Raw snapshot entry, rank and bulk flag to resolve `m` from.
+    /// Raw snapshot entry and rank to resolve `m` from.
     #[ts(optional, type = "unknown")]
     pub item: Option<Value>,
     #[ts(optional, type = "number")]
     pub rank: Option<f64>,
-    #[ts(optional)]
-    pub bulk: Option<bool>,
+    /// Items per trade; `platinum` is one copy's share of the lot.
+    #[ts(optional, type = "number | null")]
+    pub per_trade: Option<f64>,
 }
 
 impl DriftInput {
     fn read(v: &Value) -> Self {
         let rank = page::number(v, "rank");
-        let bulk = page::flag(v, "bulk");
-        let m = if let Some(item) = v.get("item") {
-            if item.is_object() {
-                crate::tiers::market_at_rank(Some(item), rank)
-                    .map(|tier| crate::tiers::cached_unit(tier, bulk.unwrap_or(false)))
-                    .map(|tier| DriftMarket {
-                        vol: page::number(&tier, "vol"),
-                        low_sell: page::number(&tier, "low_sell"),
-                        avg: page::number(&tier, "avg"),
-                        median_now: page::number(&tier, "median_now"),
-                        median_90d: page::number(&tier, "median_90d"),
-                        thin_median: page::number(&tier, "thin_median"),
-                    })
-            } else {
-                None
-            }
-        } else {
-            page::object(v, "m").map(|m| DriftMarket {
-                vol: page::number(m, "vol"),
-                low_sell: page::number(m, "low_sell"),
-                avg: page::number(m, "avg"),
-                median_now: page::number(m, "median_now"),
-                median_90d: page::number(m, "median_90d"),
-                thin_median: page::number(m, "thin_median"),
-            })
+        let per_trade = page::number(v, "per_trade");
+        let m = match v.get("item") {
+            Some(item) if item.is_object() => crate::tiers::market_at_rank(Some(item), rank)
+                .map(|tier| crate::tiers::cached_unit(tier, per_trade.unwrap_or(1.0) > 1.0))
+                .map(|tier| DriftMarket::read(&tier)),
+            Some(_) => None,
+            None => page::object(v, "m").map(DriftMarket::read),
         };
         Self {
             id: page::text(v, "id").unwrap_or_default(),
@@ -1019,7 +1060,7 @@ impl DriftInput {
             m,
             item: v.get("item").cloned(),
             rank,
-            bulk,
+            per_trade,
         }
     }
 }
@@ -1049,7 +1090,7 @@ pub struct DriftRow {
     /// is weak evidence: the view de-emphasises rather than hides, as the sell
     /// picks treat the same threshold.
     pub thin: bool,
-    /// The clearing price sits under `MIN_PLATINUM`, so the suggestion is
+    /// The rule's figure sits under `MIN_PLATINUM`, so the suggestion is
     /// that minimum rather than the market.
     pub floored: bool,
 }
@@ -1058,42 +1099,40 @@ pub struct DriftRow {
 /// repricing, biggest platinum swing first, which is the order in which
 /// repricing pays.
 ///
-/// The reference is the clearing price, the same clamp the sell score uses,
-/// so drift inherits its refusal to chase a troll 1p ask or trust a lone
-/// aspirational one on a thin book. The snapshot cannot tell whose order is
-/// whose, so `low_sell` includes the listing itself: the lowest ask reports no
-/// drift, which is right, but as a consequence of the data. A reference under
+/// Judged by the player's price rule, tolerance and muted checks, as a live
+/// check judges, so a price their own rule set is never questioned here and
+/// then passed there. A rule on the lowest ask starts from the clearing price,
+/// the same clamp the sell score uses, so drift inherits its refusal to chase
+/// a troll 1p ask or trust a lone aspirational one on a thin book. The
+/// snapshot cannot tell whose order is whose, so `low_sell` includes the
+/// listing itself: the lowest ask reports no drift, which is right, but as a
+/// consequence of the data. A snapshot is weaker evidence than a live book, so
+/// an ask above the rule must also clear the drift gates. A target under
 /// `MIN_PLATINUM` suggests that minimum, which warframe.market will accept.
 /// Buy orders are skipped rather than inverted: every reference here describes
 /// what a SELLER clears at.
-pub fn select_drifted(orders: &[DriftInput], limit: usize) -> Vec<DriftRow> {
+pub fn select_drifted(orders: &[DriftInput], prefs: &HealthPrefs, limit: usize) -> Vec<DriftRow> {
     let mut rows: Vec<DriftRow> = orders
         .iter()
         .filter(|o| o.side != Some(OrderSide::Buy))
         .filter_map(|o| {
             let listed = num(o.platinum);
             let m = o.m.as_ref().filter(|_| listed > 0.0)?;
-            let suggested = sell_priority::clearing_price(&PricedEntry {
-                vol: num(m.vol),
-                low_sell: num(m.low_sell),
-                avg: num(m.avg),
-                median_now: num(m.median_now),
-                median_90d: num(m.median_90d),
-                thin_median: num(m.thin_median),
-            })
-            .ceil();
-            if suggested <= 0.0 {
-                return None;
-            }
-            let floored = suggested < f64::from(MIN_PLATINUM);
-            let suggested = js_max(suggested, f64::from(MIN_PLATINUM));
+            let lot = lot_size(o.per_trade);
+            let target = LotTarget::of(prefs.rule, &m.evidence(), lot)?;
+            let suggested = target.lot_price / lot;
             let delta = suggested - listed;
-            if floored && delta > 0.0 {
-                return None;
-            }
-            let delta_pct = delta.abs() / listed;
-            // Written as the negated pass test so a NaN share passes, as it did.
-            if delta.abs() < MIN_DRIFT_PLAT || delta_pct < DRIFT_PCT {
+            let (kind, muted) = if delta < 0.0 {
+                (DriftKind::Overpriced, HealthKind::Overpriced)
+            } else {
+                (DriftKind::Underpriced, HealthKind::Underpriced)
+            };
+            if prefs.muted.contains(&muted)
+                || (kind == DriftKind::Underpriced && target.under_floor)
+                || (kind == DriftKind::Overpriced
+                    && js_round(listed * lot) <= target.lot_price + prefs.tolerance * lot)
+                || !worth_repricing(delta.abs(), listed)
+            {
                 return None;
             }
             Some(DriftRow {
@@ -1103,14 +1142,10 @@ pub fn select_drifted(orders: &[DriftInput], limit: usize) -> Vec<DriftRow> {
                 listed,
                 suggested,
                 delta,
-                delta_pct,
-                kind: if delta < 0.0 {
-                    DriftKind::Overpriced
-                } else {
-                    DriftKind::Underpriced
-                },
+                delta_pct: delta.abs() / listed,
+                kind,
                 thin: num(m.vol) < LIQUID_VOL,
-                floored,
+                floored: target.under_floor,
             })
         })
         .collect();
@@ -1209,6 +1244,7 @@ impl HealthRequest {
 #[derive(Debug, Clone, TS)]
 pub struct DriftRequest {
     pub orders: Vec<DriftInput>,
+    pub prefs: HealthPrefs,
     /// Defaults to [`DRIFT_LIMIT`].
     #[ts(optional)]
     pub limit: Option<usize>,
@@ -1218,6 +1254,7 @@ impl DriftRequest {
     fn read(v: &Value) -> Self {
         Self {
             orders: each(v, "orders", DriftInput::read),
+            prefs: HealthPrefs::read(v.get("prefs").unwrap_or(&Value::Null)),
             limit: v
                 .get("limit")
                 .and_then(Value::as_u64)
@@ -1862,7 +1899,68 @@ mod tests {
                 DriftInput::read(&base)
             })
             .collect();
-        select_drifted(&orders, limit)
+        let prefs =
+            json!({ "rule": { "basis": "lowest-ask", "offset": 0 }, "tolerance": 0, "muted": [] });
+        select_drifted(&orders, &HealthPrefs::read(&prefs), limit)
+    }
+
+    /// The hint and a live check on the same book: whatever the hint questions,
+    /// the check flags too, at the same price.
+    #[test]
+    fn the_snapshot_hint_never_questions_a_price_a_live_check_accepts() {
+        let stats = json!({ "vol": 20, "low_sell": 30, "avg": 26, "median_now": 30, "median_90d": 22, "low5_avg": 33.4, "low20_avg": 41 });
+        let mut hints = 0;
+        for basis in [
+            "lowest-ask",
+            "low5-avg",
+            "low20-avg",
+            "avg-48h",
+            "median-90d",
+        ] {
+            for (offset, tolerance, lot) in [
+                (0, 0, 1),
+                (10, 0, 1),
+                (-20, 0, 1),
+                (0, 15, 1),
+                (0, 0, 6),
+                (1, 4, 3),
+            ] {
+                for muted in [json!([]), json!(["overpriced"]), json!(["underpriced"])] {
+                    let prefs = HealthPrefs::read(&json!({
+                        "rule": { "basis": basis, "offset": offset }, "tolerance": tolerance, "muted": muted,
+                    }));
+                    for lot_price in (5 * lot..=90 * lot).step_by(lot as usize) {
+                        let platinum = f64::from(lot_price) / f64::from(lot);
+                        let order = json!({
+                            "id": "o", "slug": "x", "name": "X", "type": "sell", "platinum": platinum, "quantity": 6,
+                            "m": stats, "per_trade": lot, "perTrade": lot,
+                            "live": { "sells": [30], "low_sell": 30, "top_buy": null },
+                            "stats": { "low5Avg": 33.4, "low20Avg": 41, "avg48h": 26, "median90d": 22, "median": 30 },
+                        });
+                        let hint = select_drifted(&[DriftInput::read(&order)], &prefs, 1);
+                        let checked =
+                            assess_listing(&HealthInput::read(&order, &mut Vec::new()), &prefs);
+                        let Some(hint) = hint.first() else { continue };
+                        hints += 1;
+                        assert_eq!(
+                            checked
+                                .iter()
+                                .map(|i| (i.kind, i.suggested))
+                                .collect::<Vec<_>>(),
+                            [(
+                                match hint.kind {
+                                    DriftKind::Overpriced => HealthKind::Overpriced,
+                                    DriftKind::Underpriced => HealthKind::Underpriced,
+                                },
+                                hint.suggested
+                            )],
+                            "{basis} {offset} ±{tolerance} lot {lot} at {platinum}"
+                        );
+                    }
+                }
+            }
+        }
+        assert!(hints > 1000, "{hints}");
     }
 
     fn floor_cases() -> Value {

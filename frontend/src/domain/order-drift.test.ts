@@ -95,7 +95,7 @@ describe('selectDrifted', () => {
     const many = Array.from({ length: 10 }, (_, i) =>
       order({ id: `o${i}`, platinum: 100, m: liquid(50) }),
     );
-    expect(selectDrifted(many, 3)).toHaveLength(3);
+    expect(selectDrifted(many, undefined, 3)).toHaveLength(3);
   });
 
   it('is empty for an empty book', () => {

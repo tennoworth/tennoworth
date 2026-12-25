@@ -7350,6 +7350,18 @@ msgctxt "orders.drift.under"
 msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "abaixo do mercado (aumento de {pct}%, instantâneo)"
 
+#. Health cell: as "may be above market", for a player with a price rule of their own.
+#, fuzzy
+msgctxt "orders.drift.overRule"
+msgid "may be above your price rule ({pct}% cut by the snapshot)"
+msgstr "pode estar acima da sua regra de preço (corte de {pct}% pelo instantâneo)"
+
+#. Health cell: as "may be under market", for a player with a price rule of their own.
+#, fuzzy
+msgctxt "orders.drift.underRule"
+msgid "may be under your price rule ({pct}% raise by the snapshot)"
+msgstr "pode estar abaixo da sua regra de preço (aumento de {pct}% pelo instantâneo)"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.thinTitle"
@@ -7599,6 +7611,12 @@ msgstr "Igualar o preço de transação do último instantâneo ({price}p) reduz
 msgctxt "orders.drift.whyFloor"
 msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
 msgstr "O preço de equilíbrio do último snapshot está abaixo do mínimo do warframe.market, {floor}p, por isso {floor}p é o mínimo para o seu preço de {price}p - um ponto de partida, não uma cotação."
+
+#. Tooltip; rule reads like "90-day median sale +1p".
+#, fuzzy
+msgctxt "orders.drift.whyRule"
+msgid "On the last snapshot your price rule ({rule}) gives {target}p (you: {price}p) - a starting point, not a quote."
+msgstr "No último instantâneo, a sua regra de preço ({rule}) dá {target}p (o seu: {price}p) - um ponto de partida, não uma cotação."
 
 #. Tooltip.
 #, fuzzy

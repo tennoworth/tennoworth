@@ -310,10 +310,11 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
             type: o.side,
             item: entry,
             rank: o.rank ?? undefined,
-            bulk: (o.per_trade ?? 1) > 1,
+            per_trade: o.per_trade,
           };
         })
         .filter((r) => r.slug !== '' && Number.isFinite(r.platinum)),
+      input.healthPrefs,
     );
   });
 
@@ -631,10 +632,18 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   function driftWhy(d: DriftRow): string {
     // delta_pct is a fraction of your ask, not of the snapshot price, so the
     // sentence has to name the ask as its basis.
+    if (ownRule) return d.floored
+      ? t('orders.why.overRuleFloor', { rule: ownRule, floor: MIN_PLATINUM, price: plat(d.listed) })
+      : t('orders.drift.whyRule', { rule: ownRule, target: plat(d.suggested), price: plat(d.listed) });
     if (d.floored) return t('orders.drift.whyFloor', { floor: MIN_PLATINUM, price: d.listed });
     const pct = Math.round(d.delta_pct * 100);
     const key = d.kind === 'overpriced' ? (d.thin ? 'orders.drift.whyOverThin' : 'orders.drift.whyOver') : (d.thin ? 'orders.drift.whyUnderThin' : 'orders.drift.whyUnder');
-    return t(key, { price: d.suggested, pct });
+    return t(key, { price: plat(d.suggested), pct });
+  }
+  function driftText(d: DriftRow): string {
+    const pct = Math.round(d.delta_pct * 100);
+    if (d.kind === 'overpriced') return t(ownRule ? 'orders.drift.overRule' : 'orders.drift.over', { pct });
+    return t(ownRule ? 'orders.drift.underRule' : 'orders.drift.under', { pct });
   }
   /** Opens the dialog the locked state needs; `needs_login` for Sign in again. */
   function requestAuth(code: 'needs_login' | 'needs_unlock' | null = authCode): void {
@@ -666,6 +675,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     armOrFix,
     cancelDelete,
     driftWhy,
+    driftText,
     healthWhy,
     uncertain,
     get phase() { return phase; },
