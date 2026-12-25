@@ -833,7 +833,9 @@
   .set-table td.set-name a[data-shell] { font-weight: 600; margin-right: var(--s2); }
   .set-table td.set-name .kind[data-shell], .set-table td.set-name .tag[data-shell] { margin-right: var(--s1); }
   .set-table td.verb[data-shell] { font-weight: 600; white-space: nowrap; }
-  table.tw.set-table th.verb[data-shell] { width: 7rem; }
+  .set-table .do-wait[data-shell] { display: block; margin-bottom: var(--s1); }
+  .set-table td.verb .btn { white-space: nowrap; }
+  table.tw.set-table th.verb[data-shell] { width: 9rem; }
   table.tw.set-table .reco-detail[data-shell] { width: 50%; min-width: 20rem; }
   .set-table td.reco-detail[data-shell] { color: var(--muted); }
   .kind[data-shell] {

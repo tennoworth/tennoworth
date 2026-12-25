@@ -159,7 +159,8 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     return rows.map((r) => {
       // A batch keeps the rows the Advice column says to wait on, so the
       // player can overrule it, but does not send them unless the player
-      // does. A row listed on its own was chosen, so it starts ticked.
+      // does. A row listed on its own, or chosen against that advice, starts
+      // ticked.
       const held = r.row_advice?.act === 'wait';
       // Cap using sellable (owned minus the "Keep copies" reserve), not raw
       // owned - this is the last line of defense against listing a copy the
@@ -179,7 +180,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         subtype: r.subtype ?? null,
         variant: r.variant ?? null,
         name: r.name,
-        include: !held || rows.length === 1,
+        include: !held || rows.length === 1 || r.chosen === true,
         held,
         platinum,
         prefill: platinum,

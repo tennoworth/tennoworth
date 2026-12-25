@@ -1,0 +1,66 @@
+import { flushSync } from 'svelte';
+import { expect, it, vi } from 'vitest';
+import type { Market, OwnedRecord } from '../../contracts/data';
+import type { SellRow } from '../../contracts/selling';
+import type { CompleteSet, ScoredInventoryFact, SetReco, Verdict } from '../../contracts/generated/domain';
+import { createSetPicks, type SetPick } from './set-picks.svelte';
+
+const entry = (low: number) => ({ avg: low, low_sell: low, low5_avg: low, top_buy: 1, vol: 20, ratio: 1, buys: 1, sells: 1 });
+const market = { items: { x_set: entry(60), a: entry(10), b: entry(20) } } as unknown as Market;
+const rec = (slug: string, count: number): OwnedRecord => ({ slug, name: `X Prime ${slug.toUpperCase()}`, count, type: 'Weapon', subtype: null, kept_lvl: null, leveled: 0 });
+const fact = (key: string, sellable: number, timing: ScoredInventoryFact['timing'] = 'neutral'): ScoredInventoryFact => ({ key, sellable, clearing_price: 10, sell_score: 20, patience: false, ducats: null, plat_per_100d: null,
+  potential_plat: 20, raw_value: 20, medians_7d: [], median_90d: null, delta_90d_pct: null, timing, demand: { usage: null, inherited: false, liquidity: 'sells-today', band: null } });
+const parts = [{ slug: 'a', name: 'X Prime A', count: 5, required: 2, low_sell: 10 }, { slug: 'b', name: 'X Prime B', count: 3, required: 1, low_sell: 20 }];
+const sets: CompleteSet = { set_slug: 'x_set', set_name: 'X Prime', copies: 2, set_low_sell: 60, set_vol: 20, parts_low_sell: 40, set_wins: true, parts };
+
+async function pickOf(reco: Partial<SetReco>, { complete = [], timing = {}, advice = new Map(), listed = {} }: { complete?: CompleteSet[]; timing?: Record<string, ScoredInventoryFact['timing']>; advice?: Map<string, Verdict>; listed?: Record<string, number> } = {}): Promise<SetPick> {
+  const sellable = new Map([['a|', rec('a', 5)], ['b|', rec('b', 3)]]);
+  const full = { set_slug: 'x_set', set_name: 'X Prime', parts, net_plat: 1, ...reco } as SetReco;
+  let picks!: ReturnType<typeof createSetPicks>;
+  const stop = $effect.root(() => {
+    picks = createSetPicks({
+      active: true, epoch: 0, market, recos: [full], completeSets: complete, sellable, copies: new Map([['a|', 5], ['b|', 3]]),
+      facts: new Map([['a|', fact('a|', 5, timing.a)], ['b|', fact('b|', 3, timing.b)]]), advice, listedFor: (row: SellRow) => listed[row.slug] ?? 0,
+    }, { scoreInventoryNative: async (owned) => new Map([...owned.keys()].map((key) => [key, fact(key, 2, timing.set)])) });
+  });
+  flushSync();
+  await vi.waitFor(() => expect(picks.settled).toBe(true));
+  const pick = picks.picks.get('x_set')!;
+  stop();
+  return pick;
+}
+const spare = (slug: string, count: number) => ({ slug, name: `X Prime ${slug.toUpperCase()}`, count, low_sell: 10 });
+const listed = (pick: SetPick) => pick.rows.map((row) => [row.slug, row.proposed_quantity ?? row.sellable, row.chosen ?? false]);
+
+it('offers the spares, keeping the copies the set still needs', async () => {
+  const pick = await pickOf({ kind: 'extras', spares: [spare('a', 3)] });
+  expect(pick.action).toBe('list_spares');
+  expect(listed(pick)).toEqual([['a', 3, false]]);
+});
+
+it('keeps what is already on the part\'s own listing on it', async () => {
+  const pick = await pickOf({ kind: 'extras', spares: [spare('a', 3)] }, { listed: { a: 2 } });
+  expect(listed(pick)).toEqual([['a', 5, false]]);
+});
+
+it('says to wait where Sell does, and names the reason', async () => {
+  const pick = await pickOf({ kind: 'extras', spares: [spare('a', 3)] }, { timing: { a: 'hold' } });
+  expect(pick.action).toBe('wait');
+  expect(pick.waits).toEqual([{ slug: 'a', name: 'X Prime A', why: 'dip near 90-day low' }]);
+  expect(listed(pick)).toEqual([['a', 3, true]]);
+});
+
+it('sells the sets with only the copies past them as spares', async () => {
+  const pick = await pickOf({ kind: 'complete-with-extras', set_wins: true, sets: 2, spares: [spare('a', 1), spare('b', 1)] }, { complete: [sets] });
+  expect(pick.action).toBe('sell_sets');
+  expect(listed(pick)).toEqual([['x_set', 2, false], ['a', 1, false], ['b', 1, false]]);
+  // The review may raise a spare no further than the sets leave.
+  expect(pick.rows.map((row) => row.sellable)).toEqual([2, 1, 1]);
+});
+
+it('leaves the spares to list while Sell waits on the set', async () => {
+  const hold: Verdict = { advice: 'hold', cause: { kind: 'post_vault', days: 5 }, reasons: ['vaulted'] };
+  const pick = await pickOf({ kind: 'complete-with-extras', set_wins: true, sets: 2, spares: [spare('a', 1)] }, { complete: [sets], advice: new Map([['x_set', hold]]) });
+  expect(pick.action).toBe('list_spares');
+  expect(pick.waits.map((w) => w.why)).toEqual(['vaulted 5 d ago']);
+});

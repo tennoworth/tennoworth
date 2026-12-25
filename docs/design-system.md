@@ -661,12 +661,13 @@ rather than substituting the install pitch.
 Settings and FAQ use a bounded 64rem reading width. Every other view, Set
 picks, Relics and Routines included, uses the workspace width, so the right
 edge does not move between views; prose inside a panel caps its own line
-length. Ranked lists are tables: Set picks (a plain Do column, a Plat column
+length. Ranked lists are tables: Set picks (a Do column, a Plat column
 and the 48h volume of what the row sells aligned; a complete set's row says
-Sell sets or List parts by the set-or-parts answer, names the spare parts, and
+Sell sets or List parts by the set-or-parts answer, every row names the parts
+it lists and the copies it keeps back for the set, and
 shows the set's advice only when it sells or completes the set; without a
 set price there is no verdict, and the row just lists the parts; "+" marks a
-completion gain only, and the To list total leaves those out) and Relics (one row per relic, the refinement ladder as
+completion gain only, and the To list total leaves those and Wait rows out) and Relics (one row per relic, the refinement ladder as
 four cells on one scale with the chosen rung inverted, picked only for a crack
 or refine verdict; the Or sell price is green when selling intact is the
 advice, and a thin "rewards moving" count is amber). Under a Sell intact or Refine decision a quiet text button
@@ -675,7 +676,15 @@ purpose, in every language: the player overrules the advice, the tag reads
 Cracking anyway, the Intact rung is picked, the row and the Expected total
 count the crack, Why keeps the original advice, and the same button turns into "Fine, sell intact"
 (or "Fine, refine") so focus never moves. The choice is kept per relic on this
-device. My orders is one listings table: listing health is a
+device.
+Do in Set picks is the row's instruction as a button: it opens Sell's listing
+review with the named parts and quantities, and is disabled, with the reason as
+its tooltip, until quantities are checked (the view header then carries that
+check). It never contradicts Sell: a row names what Sell would not hold and
+says which of its items wait and why, and one whose every item waits reads
+Wait over a quiet List anyway. Complete set stays plain text, since nothing is
+listed yet.
+My orders is one listings table: listing health is a
 column and a row state with each fix beside the item, and Live ask and bid are
 always reserved so a live check fills cells rather than moving controls. A
 listing that sells copies the keep rules hold offers Keep rules beside Set

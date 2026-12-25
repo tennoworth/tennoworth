@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
-import { createRawSnippet } from 'svelte';
+import { createRawSnippet, type ComponentProps } from 'svelte';
+import type { ListingCandidate } from '../../contracts/listing';
 import { DESKTOP_CONTEXT } from '../../contracts/services';
 import type { InventoryController } from '../inventory/controller.svelte';
 import type { DomainResult } from './domain-result.svelte';
@@ -8,8 +9,13 @@ import type { ScoredInventoryFact, SetReco, Verdict } from '../../contracts/gene
 import type { Market, OwnedRecord } from '../../contracts/data';
 import { computeResults } from '../../domain/filter-engine';
 import timing from '../../../../tests/fixtures/sell-priority/timing.json';
+import type { SetPick } from './set-picks.svelte';
 import SetPicksView from './SetPicksView.svelte';
 afterEach(cleanup);
+
+// The listing side of the view, for the tests that are not about it.
+const act = { canList: true, checkLabel: 'Check WFM listings', oncheck: () => {}, onlist: () => {} };
+const doing = (recos: SetReco[], action: SetPick['action'] = 'complete_set') => new Map<string, SetPick>(recos.map(r => [r.set_slug, { action, rows: [], waits: [] }]));
 
 const reco = (slug: string): SetReco => ({ kind: 'near-complete', set_slug: slug, set_name: slug, parts: [{ slug: `${slug}_a`, name: 'A', count: 1, required: 1, low_sell: 5 }], missing: [{ slug: `${slug}_b`, name: 'B', quantity: 1, low_sell: 9 } as never], missing_cost: 9, net_plat: 10 });
 
@@ -20,7 +26,7 @@ it('compares building and buying only for the set whose section is opened', asyn
   const setRecos = [reco('one_set'), reco('two_set')];
   render(SetPicksView, {
     props: { inventory, setSurfaceAge: null, keepSection: createRawSnippet(() => ({ render: () => '<div></div>' })), guidanceUnavailable: false,
-      setResult: { phase: 'done', error: null, value: setRecos } as unknown as DomainResult<SetReco[]>, setRecos, adviceMap: new Map(), onretry: () => {} },
+      setResult: { phase: 'done', error: null, value: setRecos } as unknown as DomainResult<SetReco[]>, setRecos, adviceMap: new Map(), onretry: () => {}, picks: doing(setRecos), ...act },
     context: new Map([[DESKTOP_CONTEXT, { buildPlan }]]),
   });
   const sections = screen.getAllByText('build it or buy it');
@@ -42,7 +48,7 @@ it('says a set without a price has nothing to compare, not that its parts win', 
   const market = { items: {}, set_to_parts: {} };
   render(SetPicksView, {
     props: { inventory: { market, resolved: { owned: new Map() } } as unknown as InventoryController, setSurfaceAge: null, keepSection: createRawSnippet(() => ({ render: () => '<div></div>' })), guidanceUnavailable: false,
-      setResult: { phase: 'done', error: null, value: setRecos } as unknown as DomainResult<SetReco[]>, setRecos, adviceMap: new Map(), onretry: () => {} },
+      setResult: { phase: 'done', error: null, value: setRecos } as unknown as DomainResult<SetReco[]>, setRecos, adviceMap: new Map(), onretry: () => {}, picks: doing(setRecos), ...act },
     context: new Map([[DESKTOP_CONTEXT, { buildPlan: vi.fn(() => new Promise(() => {})) }]]),
   });
   const [lost, unpriced] = screen.getAllByRole('row').slice(1);
@@ -75,7 +81,7 @@ it('gives a set the answer its Sell row gives, for a dip, a peak and a calendar 
       sets: 1, spares: [], net_plat: 10, set_wins: true } as unknown as SetReco;
     const view = render(SetPicksView, {
       props: { inventory: { market: { items: { x_set: case_.entry }, set_to_parts: {} }, resolved: { owned: new Map() } } as unknown as InventoryController, setSurfaceAge: null, keepSection: createRawSnippet(() => ({ render: () => '<div></div>' })), guidanceUnavailable: false,
-        setResult: { phase: 'done', error: null, value: [reco] } as unknown as DomainResult<SetReco[]>, setRecos: [reco], adviceMap: new Map(verdict ? [['x_set', verdict]] : []), onretry: () => {} },
+        setResult: { phase: 'done', error: null, value: [reco] } as unknown as DomainResult<SetReco[]>, setRecos: [reco], adviceMap: new Map(verdict ? [['x_set', verdict]] : []), onretry: () => {}, picks: doing([reco], 'sell_sets'), ...act },
       context: new Map([[DESKTOP_CONTEXT, { buildPlan: vi.fn(() => new Promise(() => {})) }]]),
     });
     const tag = view.container.querySelector('.tag.advice')?.firstChild?.textContent ?? null;
@@ -99,4 +105,58 @@ it('gives a set the answer its Sell row gives, for a dip, a peak and a calendar 
     expect(sell?.act ? word[sell.act] : null).toBe(expected);
     expect(setPicksTag(case_, verdict)).toBe(expected);
   }
+});
+
+const part = (slug: string, name: string, more: Partial<ListingCandidate> = {}): ListingCandidate => ({ key: `${slug}|`, slug, name, owned: 4, sellable: 4, low_sell: 15, avg_price: 15, clearing_price: 15, proposed_quantity: 3, ...more });
+const spares: SetReco = { kind: 'extras', set_slug: 'ivara_prime_set', set_name: 'Ivara Prime', net_plat: 45, extras: 3, extras_plat: 45, sell_vol: 20,
+  parts: [{ slug: 'neuroptics', name: 'Ivara Prime Neuroptics Blueprint', count: 4, required: 1, low_sell: 15 }, { slug: 'chassis', name: 'Ivara Prime Chassis Blueprint', count: 0, required: 1, low_sell: 9 }],
+  spares: [{ slug: 'neuroptics', name: 'Ivara Prime Neuroptics Blueprint', count: 3, low_sell: 15 }] };
+const show = (pick: SetPick, more: Partial<ComponentProps<typeof SetPicksView>> = {}) => {
+  const onlist = vi.fn(), oncheck = vi.fn();
+  render(SetPicksView, {
+    props: { inventory: { market: { items: {}, set_to_parts: {} }, resolved: { owned: new Map() } } as unknown as InventoryController, setSurfaceAge: null, keepSection: createRawSnippet(() => ({ render: () => '<div></div>' })), guidanceUnavailable: false,
+      setResult: { phase: 'done', error: null, value: [spares] } as unknown as DomainResult<SetReco[]>, setRecos: [spares], adviceMap: new Map(), onretry: () => {}, picks: new Map([[spares.set_slug, pick]]), ...act, onlist, oncheck, ...more },
+    context: new Map([[DESKTOP_CONTEXT, { buildPlan: vi.fn() }]]),
+  });
+  return { onlist, oncheck, row: screen.getAllByRole('row')[1]! };
+};
+
+it('names the spare parts, says which copy stays back, and opens the review with them', async () => {
+  const rows = [part('neuroptics', 'Ivara Prime Neuroptics Blueprint')];
+  const { onlist, row } = show({ action: 'list_spares', rows, waits: [] });
+  expect(row.textContent).toContain('3 spare copies, 45p: Neuroptics Blueprint ×3.');
+  expect(row.textContent).toContain('1 copy stays back for the set.');
+  await fireEvent.click(screen.getByRole('button', { name: 'List spares: Ivara Prime' }));
+  expect(onlist).toHaveBeenCalledWith(rows);
+});
+
+it('says Wait with the reason Sell gives, and still lets the player list', async () => {
+  const rows = [part('neuroptics', 'Ivara Prime Neuroptics Blueprint', { chosen: true })];
+  const { onlist, row } = show({ action: 'wait', rows, waits: [{ slug: 'neuroptics', name: 'Ivara Prime Neuroptics Blueprint', why: 'dip near 90-day low' }] });
+  expect(row.querySelector('.verb')?.textContent).toContain('Wait');
+  expect(row.textContent).not.toContain('List spares');
+  expect(row.textContent).toContain('Advice: wait on Neuroptics Blueprint (dip near 90-day low).');
+  // Nothing the picks say to list, so no total claims it.
+  expect(screen.queryByText('To list')).toBeNull();
+  await fireEvent.click(screen.getByRole('button', { name: 'List anyway: Ivara Prime' }));
+  expect(onlist).toHaveBeenCalledWith(rows);
+});
+
+it('holds posting until listings are checked and offers the check', async () => {
+  const { onlist, oncheck } = show({ action: 'list_spares', rows: [part('neuroptics', 'Ivara Prime Neuroptics Blueprint')], waits: [] }, { canList: false, blockReason: 'Sign in first.', checkLabel: 'Sign in' });
+  const list = screen.getByRole('button', { name: 'List spares: Ivara Prime' });
+  expect((list as HTMLButtonElement).disabled).toBe(true);
+  expect(list.title).toBe('Sign in first.');
+  await fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+  expect(oncheck).toHaveBeenCalled();
+  expect(onlist).not.toHaveBeenCalled();
+});
+
+it('tells the player nothing to do before Sell has scored the parts', () => {
+  render(SetPicksView, {
+    props: { inventory: { market: { items: {}, set_to_parts: {} }, resolved: { owned: new Map() } } as unknown as InventoryController, setSurfaceAge: null, keepSection: createRawSnippet(() => ({ render: () => '<div></div>' })), guidanceUnavailable: false,
+      setResult: { phase: 'done', error: null, value: [spares] } as unknown as DomainResult<SetReco[]>, setRecos: [spares], adviceMap: new Map(), onretry: () => {}, picks: new Map(), picksPending: true, ...act },
+    context: new Map([[DESKTOP_CONTEXT, { buildPlan: vi.fn() }]]),
+  });
+  expect(screen.getByRole('status').textContent).toBe('Calculating set opportunities…');
 });
