@@ -3609,11 +3609,17 @@ msgctxt "review.backToReview"
 msgid "Back to review"
 msgstr "กลับไปตรวจ"
 
-#. Option and summary: no set chosen to keep parts for.
+#. Summary: no set chosen to keep parts for.
 #, fuzzy
 msgctxt "keep.noGoal"
 msgid "No saved crafting goal"
 msgstr "ไม่มีเป้าหมายการสร้างที่บันทึกไว้"
+
+#. Option: choose no set to keep parts for.
+#, fuzzy
+msgctxt "keep.goalNone"
+msgid "No crafting goal"
+msgstr "ไม่มีเป้าหมายการสร้าง"
 
 #. Option: a saved set whose parts are unknown.
 #, fuzzy
@@ -3921,36 +3927,25 @@ msgctxt "keep.leveledNote"
 msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
 msgstr "ชิ้นที่อัปเลเวลแล้วจะไม่ถูกนับโดยอัตโนมัติ กฎไอเทมเพิ่มเติมและความต้องการในการสร้างอาจเก็บไว้มากกว่าขั้นต่ำนี้"
 
+#. Error in the keep editor, beside Try again.
+#, fuzzy
+msgctxt "keep.readFailed"
+msgid "Your saved keep settings could not be read."
+msgstr "อ่านการตั้งค่าสิ่งที่เก็บที่บันทึกไว้ไม่ได้"
+
 #. Warning in the keep editor, above a checkbox that replaces them.
 #, fuzzy
 #| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Your saved item rules could not be loaded, so they are not shown here. Saving leaves them as they are unless you choose to replace them."
-msgstr "โหลดกฎไอเทมที่บันทึกไว้ไม่ได้ จึงไม่แสดงที่นี่ การบันทึกจะคงกฎเดิมไว้ เว้นแต่คุณเลือกแทนที่"
+msgid "Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them."
+msgstr "อ่านกฎไอเทมและเป้าหมายการสร้างที่บันทึกไว้ไม่ได้ และการลงขายจะรอจนกว่าจะแทนที่ การบันทึกจะคงไว้ตามเดิม เว้นแต่คุณแทนที่"
 
-#. Checkbox under the warning that the saved rules could not be loaded.
+#. Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.
 #, fuzzy
+#| msgid "Replace my saved rules with the ones entered here"
 msgctxt "keep.replaceSaved"
-msgid "Replace my saved rules with the ones entered here"
-msgstr "แทนที่กฎที่บันทึกไว้ด้วยกฎที่ใส่ที่นี่"
-
-#. Error on Save, when rules were entered but the saved ones could not be loaded. The box is the checkbox that replaces them.
-#, fuzzy
-msgctxt "keep.replaceFirst"
-msgid "Tick the box to replace your saved item rules, or remove the ones entered here."
-msgstr "ทำเครื่องหมายในช่องเพื่อแทนที่กฎไอเทมที่บันทึกไว้ หรือลบกฎที่ใส่ที่นี่"
-
-#. Status in the keep editor.
-#, fuzzy
-msgctxt "keep.rulesLoading"
-msgid "Loading your saved item rules…"
-msgstr "กำลังโหลดกฎไอเทมที่บันทึกไว้…"
-
-#. Error on Save.
-#, fuzzy
-msgctxt "keep.rulesWait"
-msgid "Your saved item rules are still loading. Save again once they show here."
-msgstr "กฎไอเทมที่บันทึกไว้ยังโหลดอยู่ บันทึกอีกครั้งเมื่อกฎแสดงที่นี่"
+msgid "Replace my saved item rules and crafting goal"
+msgstr "แทนที่กฎไอเทมและเป้าหมายการสร้างที่บันทึกไว้"
 
 #. Field label.
 #, fuzzy

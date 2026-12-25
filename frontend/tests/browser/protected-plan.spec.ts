@@ -154,7 +154,9 @@ for (const theme of ['light', 'dark'] as const) {
     const save = dialog.getByRole('button', { name: 'Save keep rules', exact: true });
     // Unknown is not 0: the player says how many.
     await expect(copies).toHaveValue('');
-    await expect(dialog.getByText('Your saved item rules could not be loaded', { exact: false })).toBeVisible();
+    // One unreadable setting hides nothing of the other.
+    await expect(dialog.getByText('Primed Flow ×2')).toBeVisible();
+    await expect(dialog.getByRole('checkbox')).toHaveCount(0);
     for (const [width, height] of [[1440, 900], [1200, 480], [320, 480]]) {
       await page.setViewportSize({ width, height });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
@@ -169,6 +171,30 @@ for (const theme of ['light', 'dark'] as const) {
     const summary = page.getByRole('region', { name: 'What I’m keeping', exact: true });
     await expect(summary).toContainText('0 copies of each item');
     await expect(summary).toContainText('1 extra item rule');
+  });
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme} saved rules that cannot be read are replaced only on request`, async ({ page }, info) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto('/?preview-desktop&sample=protection-rules-unreadable');
+    await page.getByRole('button', { name: 'Change what I keep', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'What I’m keeping', exact: true });
+    const replace = dialog.getByRole('checkbox', { name: 'Replace my saved item rules and crafting goal' });
+    await expect(replace).not.toBeChecked();
+    await expect(dialog.getByRole('combobox')).toHaveCount(0);
+    await replace.check();
+    const item = dialog.getByRole('combobox', { name: 'Item to keep', exact: true });
+    await pickOption(item, 'primed_flow');
+    for (const [width, height] of [[1440, 900], [1200, 480], [320, 480]]) {
+      await page.setViewportSize({ width, height });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+      expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+      await page.screenshot({ path: info.outputPath(`rules-unreadable-${theme}-${width}.png`) });
+    }
+    await dialog.getByRole('button', { name: 'Save keep rules', exact: true }).click();
+    await expect(dialog).not.toBeVisible();
+    await expect(page.getByRole('region', { name: 'What I’m keeping', exact: true })).toContainText('1 extra item rule');
   });
 }
 

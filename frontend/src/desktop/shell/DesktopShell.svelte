@@ -33,7 +33,7 @@ import type { PlanResponse, TradeAllowance } from '../../contracts/data';
   import CrashNotice from './CrashNotice.svelte';
   import { TauriTransport, parseScanPayload } from '../../adapters/desktop';
   import { useDesktopServices } from './desktop-context';
-  const { desktopAccessStatus, desktopWfmStatus, desktopWfmLogout, listenForTauriEvent, desktopProtectionState, desktopSaveProtectionPlan, desktopSetKeepCopies, normalizeInventoryNative } = useDesktopServices();
+  const { desktopAccessStatus, desktopWfmStatus, desktopWfmLogout, listenForTauriEvent, desktopProtectionState, desktopSaveProtectionPlan, desktopKeepSettings, desktopSetKeepCopies, normalizeInventoryNative } = useDesktopServices();
   import { ProtectionController } from '../selling/protection.svelte';
   import ProtectedPlan from '../selling/ProtectedPlan.svelte';
   import { captureDiagnostics, webviewMajor, type WfmSession } from '../../features/feedback/feedback';
@@ -166,7 +166,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let keepError = $state<string | null>(null);
   // The Keep editor saves the copies of every item with its rules; the Sell
   // filters and every view then read the same count.
-  const protection = new ProtectionController({ desktopProtectionState, desktopSaveProtectionPlan: async (plan, copies) => {
+  const protection = new ProtectionController({ desktopProtectionState, desktopKeepSettings, desktopSaveProtectionPlan: async (plan, copies) => {
     await desktopSaveProtectionPlan(plan, copies);
     if (copies !== null) filters.keepSaved(copies);
     keepError = null;

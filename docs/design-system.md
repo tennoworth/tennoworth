@@ -589,13 +589,17 @@ one keeps the dialog open with the reason under its field and focus on it.
 Choosing an item that already has a rule fills in its quantity, and choosing
 another item first adds the one filled in to the list below, or stays on it
 with the reason when it is invalid. A saved goal that stopped resolving does
-not block the other rules; only a newly chosen goal must resolve. Until the
-saved rules load the editor says so in a neutral status and does not save rules
-entered beside them; once loaded, they join the entered ones. When they cannot
-be loaded, a bad-toned notice says saving leaves them alone, and only its
-checkbox replaces them. A stored count that cannot be read shows as blank, never
-0, until the player enters one. Check it in
-`?preview-desktop&sample=protection-count-unreadable`. Show actual
+not block the other rules, and neither does a rule for an item the market data
+dropped, which stays listed with its Remove; only a newly chosen goal or rule
+must resolve. The editor opens on the stored settings themselves, not on the
+quantities, so it is complete while warframe.market is slow or unreachable, and
+one unreadable setting never hides the other. If the store does not answer it
+shows only a retry and Cancel. A stored count that cannot be read shows as
+blank, never 0, until the player enters one. Item rules and a crafting goal that
+cannot be read give way to a bad-toned notice that names both; saving leaves
+them alone, and only its checkbox shows empty fields to replace them. Check them
+in `?preview-desktop&sample=protection-count-unreadable` and
+`sample=protection-rules-unreadable`. Show actual
 saved minimum-copy settings, automatic leveled exclusions, and crafting/item
 rules. Never advertise a last-copy default that is not enabled. Missing data stays
 unavailable; scan-only quantities are estimates before existing listings.

@@ -3609,11 +3609,17 @@ msgctxt "review.backToReview"
 msgid "Back to review"
 msgstr "İncelemeye dön"
 
-#. Option and summary: no set chosen to keep parts for.
+#. Summary: no set chosen to keep parts for.
 #, fuzzy
 msgctxt "keep.noGoal"
 msgid "No saved crafting goal"
 msgstr "Kayıtlı üretim hedefi yok"
+
+#. Option: choose no set to keep parts for.
+#, fuzzy
+msgctxt "keep.goalNone"
+msgid "No crafting goal"
+msgstr "Üretim hedefi yok"
 
 #. Option: a saved set whose parts are unknown.
 #, fuzzy
@@ -3921,36 +3927,25 @@ msgctxt "keep.leveledNote"
 msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
 msgstr "Seviyeli kopyalar otomatik olarak hariç tutulur. Ek öge kuralları ve üretim ihtiyaçları bu minimumdan fazlasını saklayabilir."
 
+#. Error in the keep editor, beside Try again.
+#, fuzzy
+msgctxt "keep.readFailed"
+msgid "Your saved keep settings could not be read."
+msgstr "Kayıtlı saklama ayarların okunamadı."
+
 #. Warning in the keep editor, above a checkbox that replaces them.
 #, fuzzy
 #| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Your saved item rules could not be loaded, so they are not shown here. Saving leaves them as they are unless you choose to replace them."
-msgstr "Kayıtlı öge kuralların yüklenemedi, bu yüzden burada gösterilmiyor. Değiştirmeyi seçmediğin sürece kaydetmek onları olduğu gibi bırakır."
+msgid "Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them."
+msgstr "Kayıtlı öge kuralların ve üretim hedefin okunamıyor; bunlar değiştirilene kadar ilan verme bekler. Sen değiştirmedikçe kaydetmek onları olduğu gibi bırakır."
 
-#. Checkbox under the warning that the saved rules could not be loaded.
+#. Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.
 #, fuzzy
+#| msgid "Replace my saved rules with the ones entered here"
 msgctxt "keep.replaceSaved"
-msgid "Replace my saved rules with the ones entered here"
-msgstr "Kayıtlı kurallarımı burada girilenlerle değiştir"
-
-#. Error on Save, when rules were entered but the saved ones could not be loaded. The box is the checkbox that replaces them.
-#, fuzzy
-msgctxt "keep.replaceFirst"
-msgid "Tick the box to replace your saved item rules, or remove the ones entered here."
-msgstr "Kayıtlı öge kurallarını değiştirmek için kutuyu işaretle ya da burada girilenleri kaldır."
-
-#. Status in the keep editor.
-#, fuzzy
-msgctxt "keep.rulesLoading"
-msgid "Loading your saved item rules…"
-msgstr "Kayıtlı öge kuralların yükleniyor…"
-
-#. Error on Save.
-#, fuzzy
-msgctxt "keep.rulesWait"
-msgid "Your saved item rules are still loading. Save again once they show here."
-msgstr "Kayıtlı öge kuralların hâlâ yükleniyor. Burada göründüklerinde yeniden kaydet."
+msgid "Replace my saved item rules and crafting goal"
+msgstr "Kayıtlı öge kurallarımı ve üretim hedefimi değiştir"
 
 #. Field label.
 #, fuzzy

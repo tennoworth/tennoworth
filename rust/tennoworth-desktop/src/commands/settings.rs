@@ -91,6 +91,14 @@ pub fn save_protection_plan(
     Ok(())
 }
 
+/// What the Keep editor opens on (`protection::keep_settings`).
+#[tauri::command]
+pub fn get_keep_settings(
+    db: State<'_, Db>,
+) -> Result<crate::services::trading::protection::KeepSettings, String> {
+    crate::services::trading::protection::keep_settings(&db)
+}
+
 /// The global keep-copies count, or the reason it cannot be read.
 #[tauri::command]
 pub fn get_keep_copies(db: State<'_, Db>) -> Result<u32, String> {

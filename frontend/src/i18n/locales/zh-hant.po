@@ -3609,11 +3609,17 @@ msgctxt "review.backToReview"
 msgid "Back to review"
 msgstr "返回確認"
 
-#. Option and summary: no set chosen to keep parts for.
+#. Summary: no set chosen to keep parts for.
 #, fuzzy
 msgctxt "keep.noGoal"
 msgid "No saved crafting goal"
 msgstr "沒有已儲存的製作目標"
+
+#. Option: choose no set to keep parts for.
+#, fuzzy
+msgctxt "keep.goalNone"
+msgid "No crafting goal"
+msgstr "無製作目標"
 
 #. Option: a saved set whose parts are unknown.
 #, fuzzy
@@ -3921,36 +3927,25 @@ msgctxt "keep.leveledNote"
 msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
 msgstr "已升級的副本會自動排除。額外物品規則和製作需求可以保留比此最低值更多的數量。"
 
+#. Error in the keep editor, beside Try again.
+#, fuzzy
+msgctxt "keep.readFailed"
+msgid "Your saved keep settings could not be read."
+msgstr "無法讀取你已儲存的保留設定。"
+
 #. Warning in the keep editor, above a checkbox that replaces them.
 #, fuzzy
 #| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Your saved item rules could not be loaded, so they are not shown here. Saving leaves them as they are unless you choose to replace them."
-msgstr "無法載入你已儲存的物品規則，因此這裡沒有顯示。除非你選擇取代，否則儲存不會更動它們。"
+msgid "Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them."
+msgstr "無法讀取你已儲存的物品規則和製作目標，取代之前將暫停上架。除非你取代它們，否則儲存不會更動它們。"
 
-#. Checkbox under the warning that the saved rules could not be loaded.
+#. Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.
 #, fuzzy
+#| msgid "Replace my saved rules with the ones entered here"
 msgctxt "keep.replaceSaved"
-msgid "Replace my saved rules with the ones entered here"
-msgstr "以此處輸入的規則取代我已儲存的規則"
-
-#. Error on Save, when rules were entered but the saved ones could not be loaded. The box is the checkbox that replaces them.
-#, fuzzy
-msgctxt "keep.replaceFirst"
-msgid "Tick the box to replace your saved item rules, or remove the ones entered here."
-msgstr "勾選核取方塊以取代已儲存的物品規則，或移除此處輸入的規則。"
-
-#. Status in the keep editor.
-#, fuzzy
-msgctxt "keep.rulesLoading"
-msgid "Loading your saved item rules…"
-msgstr "正在載入已儲存的物品規則…"
-
-#. Error on Save.
-#, fuzzy
-msgctxt "keep.rulesWait"
-msgid "Your saved item rules are still loading. Save again once they show here."
-msgstr "已儲存的物品規則仍在載入。等它們顯示在此處後再儲存。"
+msgid "Replace my saved item rules and crafting goal"
+msgstr "取代我已儲存的物品規則和製作目標"
 
 #. Field label.
 #, fuzzy

@@ -2,8 +2,11 @@
   import { tick, untrack } from 'svelte';
   import { busy, focusLater } from '../../ui/keyboard-actions';
   import type { Market, OwnedRecord } from '../../contracts/data';
+  import type { KeepSettings } from '../../contracts/protection';
   import { keepable, type ProtectionController } from './protection.svelte';
   import Select from '../../ui/Select.svelte';
+  import RetryNotice from '../../ui/RetryNotice.svelte';
+  import { slugName } from '../../domain/listing-plan';
   import { t } from '../../i18n/i18n.svelte';
   import { keepCopies, MAX_PROTECTED } from '../../domain/limits';
   import { tierText } from '../../ui/format';
@@ -14,30 +17,31 @@
   let detailSearch = $state('');
   let detailLimit = $state(25);
   let copies = $state<number | null | undefined>(0);
-  let copiesTouched = $state(false);
   let goal = $state('');
   let selected = $state('');
   let quantity = $state<number | null | undefined>(1);
   let quantityTouched = $state(false);
   let reserves = $state<Record<string, number>>({});
-  // Whether the draft started from the saved rules, or has taken them in since.
-  let loaded = $state(false);
-  let loadFailed = $derived(!loaded && !!controller.error);
-  // The player's word that rules they were not shown may be replaced.
-  let replaceUnseen = $state(false);
+  // The stored settings the draft started from; null when they were not read.
+  let saved = $state.raw<KeepSettings | null>(null);
+  // The player's word that stored rules and a goal nobody can read may go.
+  let replaceUnreadable = $state(false);
+  let rulesOpen = $derived(!!saved?.plan || replaceUnreadable);
   let formError = $state<{ at: 'copies' | 'item' | 'quantity' | 'save'; message: string } | null>(null);
-  let copiesInput: HTMLInputElement;
+  let copiesInput = $state<HTMLInputElement>();
   let quantityInput = $state<HTMLInputElement>();
   let names = $derived(new Map([...owned.values()].map(row => [row.slug, row.name])));
+  // An item the market data dropped has no name here, but its rule stays.
+  const nameOf = (slug: string) => names.get(slug) ?? slugName(slug);
   // Native says what can be kept: unranked market items, a fish by the fish
   // rather than its sizes. Without its answer the editor still works.
-  let choices = $derived((controller.state?.protectable ?? keepable(owned.values(), market)).map(slug => ({ slug, name: names.get(slug) ?? slug })).sort((a, b) => a.name.localeCompare(b.name)));
+  let choices = $derived((controller.state?.protectable ?? keepable(owned.values(), market)).map(slug => ({ slug, name: nameOf(slug) })).sort((a, b) => a.name.localeCompare(b.name)));
   let filteredChoices = $derived(choices.filter(row => row.name.toLowerCase().includes(search.toLowerCase())));
   // The saved goal reads as unresolved whenever native says so, even while
   // the market still lists the set: choosing it again cannot save.
   let unresolvedGoal = $derived(controller.state?.goal_unresolved ? controller.savedPlan?.goal ?? null : null);
   let goalOptions = $derived([
-    { value: '', label: t('keep.noGoal') },
+    { value: '', label: t('keep.goalNone') },
     ...(goal && !market?.set_to_parts?.[goal] ? [{ value: goal, label: t('keep.recipeUnresolved', { goal }) }] : []),
     ...Object.entries(market?.set_to_parts ?? {}).sort((a, b) => a[1].name.localeCompare(b[1].name)).map(([slug, set]) => ({ value: slug,
       label: slug === unresolvedGoal ? t('keep.recipeUnresolved', { goal: set.name }) : set.name })),
@@ -70,35 +74,37 @@
   // Unranked copies by item, each rank's copies beside them; a rank keeps
   // the copies in use.
   let detailRows = $derived([
-    ...Object.entries(controller.state?.items ?? {}).map(([slug, row]) => ({ key: slug, name: names.get(slug) ?? slug, row })),
-    ...Object.entries(controller.state?.ranked ?? {}).flatMap(([slug, ranks]) => Object.entries(ranks).map(([rank, row]) => ({ key: `${slug}||${rank}`, name: `${names.get(slug) ?? slug} · ${tierText(Number(rank), null)}`, row }))),
+    ...Object.entries(controller.state?.items ?? {}).map(([slug, row]) => ({ key: slug, name: nameOf(slug), row })),
+    ...Object.entries(controller.state?.ranked ?? {}).flatMap(([slug, ranks]) => Object.entries(ranks).map(([rank, row]) => ({ key: `${slug}||${rank}`, name: `${nameOf(slug)} · ${tierText(Number(rank), null)}`, row }))),
   ].filter(({ name }) => name.toLowerCase().includes(detailSearch.toLowerCase())).sort((a, b) => a.name.localeCompare(b.name)));
-  function edit() {
-    copies = reserveCopies;
-    copiesTouched = false;
-    reserves = { ...controller.savedPlan?.reserves };
-    goal = controller.savedPlan?.goal ?? '';
-    loaded = !!controller.savedPlan;
-    replaceUnseen = false;
+  // The draft starts from the stored settings themselves, a local read, so the
+  // editor never opens on less than what is stored while quantities wait.
+  let opening = false;
+  async function edit() {
+    if (opening || dialog.open) return;
+    opening = true;
+    await read();
+    editing = true;
+    await tick();
+    opening = false;
+    // The player may have moved to another view, which has its own editor.
+    if (!section || section.checkVisibility?.() === false) editing = false;
+    else dialog.showModal();
+  }
+  async function read() {
+    saved = await controller.readSettings();
+    copies = saved?.keep_copies;
+    reserves = { ...saved?.plan?.reserves };
+    goal = saved?.plan?.goal ?? '';
+    replaceUnreadable = false;
     search = '';
     clearRow();
     formError = null;
-    editing = true;
-    dialog.showModal();
   }
-  // Rules that arrive while the editor is open join the draft, or saving it
-  // would replace rules the player never saw.
-  $effect(() => {
-    const plan = controller.savedPlan;
-    if (!editing || loaded || !plan) return;
-    untrack(() => {
-      reserves = { ...plan.reserves, ...reserves };
-      goal ||= plan.goal ?? '';
-      loaded = true;
-      if (selected && !quantityTouched) quantity = reserves[selected] ?? 1;
-      clearError('save');
-    });
-  });
+  async function retry() {
+    await read();
+    if (saved) focusLater(() => copiesInput);
+  }
   function clearRow() {
     selected = '';
     quantity = 1;
@@ -144,23 +150,19 @@
     const requests = controller.editRequests;
     if (requests === editRequestsSeen) return;
     editRequestsSeen = requests;
-    if (section.checkVisibility() && !dialog.open) untrack(edit);
+    if (section.checkVisibility()) void untrack(edit);
   });
   async function save() {
-    if (controller.saving) return;
+    if (controller.saving || !saved) return;
     const count = keepCopies(copies);
     if (count === null) { refuse('copies', t('keep.wholeQuantity')); return; }
-    const typed = quantityTouched && (quantity != null || !!quantityInput?.validity.badInput);
-    if ((selected || typed) && !reserve()) return;
+    const typed = rulesOpen && quantityTouched && (quantity != null || !!quantityInput?.validity.badInput);
+    if (((rulesOpen && selected) || typed) && !reserve()) return;
     formError = null;
-    const replacing = loadFailed && replaceUnseen;
-    if (!loaded && !replacing && (goal || Object.keys(reserves).length)) {
-      formError = { at: 'save', message: t(loadFailed ? 'keep.replaceFirst' : 'keep.rulesWait') };
-      return;
-    }
-    const plan = loaded || replacing ? { reserves, goal: goal || null } : null;
-    if (!plan && !copiesTouched) { dialog.close(); return; }
-    const refused = await controller.save(plan, copiesTouched ? count : null);
+    const plan = rulesOpen ? { reserves, goal: goal || null } : null;
+    const keep = count === saved.keep_copies ? null : count;
+    if (!plan && keep === null) { dialog.close(); return; }
+    const refused = await controller.save(plan, keep);
     if (refused !== null) formError = { at: 'save', message: refused };
     else dialog.close();
   }
@@ -214,20 +216,21 @@
 <dialog bind:this={dialog} class="keep-dialog" aria-labelledby="keep-title" onclose={() => { editing = false; formError = null; }} onkeydown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); if (!controller.saving) dialog.close(); } }} oncancel={(event) => { if (controller.saving) event.preventDefault(); }}>
   <header class="keep-head"><h2 id="keep-title">{t('keep.title')}</h2></header>
   <div class="ui-stack">
+  {#if editing}
+  {#if saved}
     <p>{t('keep.chooseOnce')}</p>
     <label class="ui-field">{t('keep.copiesOfEvery')}
-      <input class="ui-input" type="number" min="0" max={MAX_PROTECTED} step="1" bind:this={copiesInput} bind:value={copies} aria-invalid={formError?.at === 'copies' || undefined} aria-describedby={formError?.at === 'copies' ? 'keep-error' : undefined} {@attach busy(() => controller.saving)} oninput={() => { copiesTouched = true; clearError('copies'); }} onkeydown={(event) => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); void save(); } }} />
+      <input class="ui-input" type="number" min="0" max={MAX_PROTECTED} step="1" bind:this={copiesInput} bind:value={copies} aria-invalid={formError?.at === 'copies' || undefined} aria-describedby={formError?.at === 'copies' ? 'keep-error' : undefined} {@attach busy(() => controller.saving)} oninput={() => clearError('copies')} onkeydown={(event) => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); void save(); } }} />
     </label>
     {#if formError?.at === 'copies'}{@render problem()}{/if}
     <p class="muted">{t('keep.leveledNote')}</p>
-  {#if editing}
-    <div class="ui-stack">
-      {#if loadFailed}
-        <div class="ui-notice ui-stack" data-tone="bad">
-          <p>{t('keep.notLoaded')}</p>
-          <label class="ui-setting-check"><input type="checkbox" bind:checked={replaceUnseen} {@attach busy(() => controller.saving)} onchange={() => clearError('save')} /><span>{t('keep.replaceSaved')}</span></label>
-        </div>
-      {:else if !loaded}<p class="ui-notice" role="status">{t('keep.rulesLoading')}</p>{/if}
+    {#if !saved.plan}
+      <div class="ui-notice ui-stack" data-tone="bad">
+        <p>{t('keep.notLoaded')}</p>
+        <label class="ui-setting-check"><input type="checkbox" bind:checked={replaceUnreadable} {@attach busy(() => controller.saving)} /><span>{t('keep.replaceSaved')}</span></label>
+      </div>
+    {/if}
+    {#if rulesOpen}
       <div class="ui-field"><span>{t('keep.partsForSet')}</span>
         <Select label={t('keep.partsForSet')} value={goal} options={goalOptions} onchange={(next) => (goal = next)} disabled={controller.saving} />
       </div>
@@ -243,7 +246,7 @@
       </div>
       {#if formError?.at === 'item' || formError?.at === 'quantity'}{@render problem()}{/if}
       {#each Object.entries(reserves) as [slug, count], index (slug)}
-        <div class="ui-toolbar"><span>{names.get(slug) ?? slug} ×{count}</span><button class="btn ghost xs remove-rule" {@attach busy(() => controller.saving)} onclick={() => {
+        <div class="ui-toolbar"><span>{nameOf(slug)} ×{count}</span><button class="btn ghost xs remove-rule" {@attach busy(() => controller.saving)} onclick={() => {
           const next = { ...reserves }; delete next[slug]; reserves = next;
           if (selected === slug) clearRow();
           // The row is gone; the next rule's Remove, or the item picker, takes focus.
@@ -251,11 +254,14 @@
             const left = [...dialog.querySelectorAll<HTMLElement>('.remove-rule')];
             return left[Math.min(index, left.length - 1)] ?? itemField();
           });
-        }}>{t('keep.remove', { item: names.get(slug) ?? slug })}</button></div>
+        }}>{t('keep.remove', { item: nameOf(slug) })}</button></div>
       {/each}
-      {#if formError?.at === 'save'}{@render problem()}{/if}
-      <div class="ui-toolbar keep-actions"><button class="btn ghost" {@attach busy(() => controller.saving)} onclick={() => dialog.close()}>{t('keep.cancel')}</button><button class="btn primary" onclick={save} {@attach busy(() => controller.saving)}>{t(controller.saving ? 'keep.saving' : 'keep.save')}</button></div>
-    </div>
+    {/if}
+    {#if formError?.at === 'save'}{@render problem()}{/if}
+  {:else}
+    <RetryNotice message={t('keep.readFailed')} onretry={retry} />
+  {/if}
+    <div class="ui-toolbar keep-actions"><button class="btn ghost" {@attach busy(() => controller.saving)} onclick={() => dialog.close()}>{t('keep.cancel')}</button>{#if saved}<button class="btn primary" onclick={save} {@attach busy(() => controller.saving)}>{t(controller.saving ? 'keep.saving' : 'keep.save')}</button>{/if}</div>
   {/if}
     {#if controller.error}<p class="ui-notice" data-tone="bad" role="alert">{controller.error}</p>{/if}
   </div>

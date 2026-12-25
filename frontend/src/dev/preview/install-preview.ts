@@ -205,7 +205,7 @@ export async function installPreview() {
     }
     // `sell-sizes` serves a snapshot whose fish sizes carry their own prices.
     if (preview && cmd === 'cached_market' && scenario === 'sell-sizes') return preview(cmd, args);
-    if (preview && ['protection_state', 'save_protection_plan', 'get_keep_copies', 'set_keep_copies', 'get_setting', 'set_setting', 'fetch_orders', 'list_watches', 'list_trades', 'order_verdicts', 'apply_quantity_fix', 'set_trade_reading', 'listing_outcomes', 'set_listing_outcomes', 'set_auto_close', 'get_pending_plan', 'eelog_status', 'riven_comps', 'wfm_auth_status', 'wfm_logout', 'unlock_jwt', 'live_top_prices', 'trade_session_state', 'submit_plan', 'bulk_visibility', 'list_notifications', 'mark_notifications_read', 'clear_notifications', 'get_notification_preferences', 'set_notification_preferences', 'test_notification', 'latest_watch_offer', 'dismiss_watch_offer', 'copy_watch_whisper', 'recheck_watch_offer', 'delete_watch', 'check_watches_now'].includes(cmd)) return preview(cmd, args);
+    if (preview && ['protection_state', 'save_protection_plan', 'get_keep_copies', 'get_keep_settings', 'set_keep_copies', 'get_setting', 'set_setting', 'fetch_orders', 'list_watches', 'list_trades', 'order_verdicts', 'apply_quantity_fix', 'set_trade_reading', 'listing_outcomes', 'set_listing_outcomes', 'set_auto_close', 'get_pending_plan', 'eelog_status', 'riven_comps', 'wfm_auth_status', 'wfm_logout', 'unlock_jwt', 'live_top_prices', 'trade_session_state', 'submit_plan', 'bulk_visibility', 'list_notifications', 'mark_notifications_read', 'clear_notifications', 'get_notification_preferences', 'set_notification_preferences', 'test_notification', 'latest_watch_offer', 'dismiss_watch_offer', 'copy_watch_whisper', 'recheck_watch_offer', 'delete_watch', 'check_watches_now'].includes(cmd)) return preview(cmd, args);
     if (cmd === 'save_protection_plan') {
       if (args?.plan) protectionPlan = JSON.parse(JSON.stringify(args.plan)) as ProtectionPlan;
       if (args?.keepCopies != null) localStorage.setItem('reserve-copies', String(args.keepCopies));
@@ -251,6 +251,7 @@ export async function installPreview() {
     if (cmd === 'get_setting') return Promise.resolve(localStorage.getItem(String(args?.key)));
     if (cmd === 'set_setting') { localStorage.setItem(String(args?.key), String(args?.value)); return Promise.resolve(null); }
     if (cmd === 'get_keep_copies') return Promise.resolve(Number(localStorage.getItem('reserve-copies') ?? 0));
+    if (cmd === 'get_keep_settings') return Promise.resolve({ plan: protectionPlan, keep_copies: Number(localStorage.getItem('reserve-copies') ?? 0) });
     if (cmd === 'set_keep_copies') { localStorage.setItem('reserve-copies', String(args?.count)); return Promise.resolve(Number(args?.count)); }
     if (cmd === 'set_notification_preferences') return Promise.resolve(args?.preferences);
     if (cmd === 'get_auto_scan_settings') return Promise.resolve({ ...autoScanSettings });

@@ -3609,11 +3609,17 @@ msgctxt "review.backToReview"
 msgid "Back to review"
 msgstr "확인 창으로 돌아가기"
 
-#. Option and summary: no set chosen to keep parts for.
+#. Summary: no set chosen to keep parts for.
 #, fuzzy
 msgctxt "keep.noGoal"
 msgid "No saved crafting goal"
 msgstr "저장된 제작 목표 없음"
+
+#. Option: choose no set to keep parts for.
+#, fuzzy
+msgctxt "keep.goalNone"
+msgid "No crafting goal"
+msgstr "제작 목표 없음"
 
 #. Option: a saved set whose parts are unknown.
 #, fuzzy
@@ -3921,36 +3927,25 @@ msgctxt "keep.leveledNote"
 msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
 msgstr "강화한 사본은 자동으로 제외됩니다. 추가 아이템 규칙과 제작 필요 수량에 따라 이 최소치보다 더 보관할 수 있습니다."
 
+#. Error in the keep editor, beside Try again.
+#, fuzzy
+msgctxt "keep.readFailed"
+msgid "Your saved keep settings could not be read."
+msgstr "저장된 보관 설정을 읽지 못했습니다."
+
 #. Warning in the keep editor, above a checkbox that replaces them.
 #, fuzzy
 #| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Your saved item rules could not be loaded, so they are not shown here. Saving leaves them as they are unless you choose to replace them."
-msgstr "저장된 아이템 규칙을 불러오지 못해 여기에 표시되지 않습니다. 교체를 선택하지 않는 한 저장해도 그대로 유지됩니다."
+msgid "Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them."
+msgstr "저장된 아이템 규칙과 제작 목표를 읽을 수 없어, 교체할 때까지 판매 등록이 대기합니다. 교체하지 않는 한 저장해도 그대로 유지됩니다."
 
-#. Checkbox under the warning that the saved rules could not be loaded.
+#. Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.
 #, fuzzy
+#| msgid "Replace my saved rules with the ones entered here"
 msgctxt "keep.replaceSaved"
-msgid "Replace my saved rules with the ones entered here"
-msgstr "저장된 규칙을 여기에 입력한 규칙으로 교체"
-
-#. Error on Save, when rules were entered but the saved ones could not be loaded. The box is the checkbox that replaces them.
-#, fuzzy
-msgctxt "keep.replaceFirst"
-msgid "Tick the box to replace your saved item rules, or remove the ones entered here."
-msgstr "저장된 아이템 규칙을 교체하려면 확인란을 선택하고, 아니면 여기에 입력한 규칙을 제거하세요."
-
-#. Status in the keep editor.
-#, fuzzy
-msgctxt "keep.rulesLoading"
-msgid "Loading your saved item rules…"
-msgstr "저장된 아이템 규칙을 불러오는 중…"
-
-#. Error on Save.
-#, fuzzy
-msgctxt "keep.rulesWait"
-msgid "Your saved item rules are still loading. Save again once they show here."
-msgstr "저장된 아이템 규칙을 아직 불러오는 중입니다. 여기에 표시되면 다시 저장하세요."
+msgid "Replace my saved item rules and crafting goal"
+msgstr "저장된 아이템 규칙과 제작 목표 교체"
 
 #. Field label.
 #, fuzzy

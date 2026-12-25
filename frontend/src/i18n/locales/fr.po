@@ -3609,11 +3609,17 @@ msgctxt "review.backToReview"
 msgid "Back to review"
 msgstr "Retour à la vérification"
 
-#. Option and summary: no set chosen to keep parts for.
+#. Summary: no set chosen to keep parts for.
 #, fuzzy
 msgctxt "keep.noGoal"
 msgid "No saved crafting goal"
 msgstr "Aucun objectif de fabrication enregistré"
+
+#. Option: choose no set to keep parts for.
+#, fuzzy
+msgctxt "keep.goalNone"
+msgid "No crafting goal"
+msgstr "Aucun objectif de fabrication"
 
 #. Option: a saved set whose parts are unknown.
 #, fuzzy
@@ -3921,36 +3927,25 @@ msgctxt "keep.leveledNote"
 msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
 msgstr "Les exemplaires montés sont exclus automatiquement. Les règles d’objet supplémentaires et les besoins de fabrication peuvent garder plus que ce minimum."
 
+#. Error in the keep editor, beside Try again.
+#, fuzzy
+msgctxt "keep.readFailed"
+msgid "Your saved keep settings could not be read."
+msgstr "Vos réglages enregistrés de ce que vous gardez n’ont pas pu être lus."
+
 #. Warning in the keep editor, above a checkbox that replaces them.
 #, fuzzy
 #| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Your saved item rules could not be loaded, so they are not shown here. Saving leaves them as they are unless you choose to replace them."
-msgstr "Vos règles d’objet enregistrées n’ont pas pu être chargées et ne sont donc pas affichées ici. Enregistrer les laisse telles quelles, sauf si vous choisissez de les remplacer."
+msgid "Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them."
+msgstr "Vos règles d’objet et votre objectif de fabrication enregistrés sont illisibles, et la mise en vente attend qu’ils soient remplacés. Enregistrer les laisse tels quels, sauf si vous les remplacez."
 
-#. Checkbox under the warning that the saved rules could not be loaded.
+#. Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.
 #, fuzzy
+#| msgid "Replace my saved rules with the ones entered here"
 msgctxt "keep.replaceSaved"
-msgid "Replace my saved rules with the ones entered here"
-msgstr "Remplacer mes règles enregistrées par celles saisies ici"
-
-#. Error on Save, when rules were entered but the saved ones could not be loaded. The box is the checkbox that replaces them.
-#, fuzzy
-msgctxt "keep.replaceFirst"
-msgid "Tick the box to replace your saved item rules, or remove the ones entered here."
-msgstr "Cochez la case pour remplacer vos règles d’objet enregistrées, ou retirez celles saisies ici."
-
-#. Status in the keep editor.
-#, fuzzy
-msgctxt "keep.rulesLoading"
-msgid "Loading your saved item rules…"
-msgstr "Chargement de vos règles d’objet enregistrées…"
-
-#. Error on Save.
-#, fuzzy
-msgctxt "keep.rulesWait"
-msgid "Your saved item rules are still loading. Save again once they show here."
-msgstr "Vos règles d’objet enregistrées sont encore en cours de chargement. Enregistrez à nouveau quand elles apparaîtront ici."
+msgid "Replace my saved item rules and crafting goal"
+msgstr "Remplacer mes règles d’objet et mon objectif de fabrication enregistrés"
 
 #. Field label.
 #, fuzzy

@@ -67,7 +67,8 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
   // `protection-count-unreadable`: a stored copies count native refuses to
   // read, so neither it nor the saved rules load until it is set again.
   let countUnreadable = scenario === 'protection-count-unreadable';
-  const unreadable = 'The keep-copy setting is invalid. Set how many copies to keep again.';
+  // `protection-rules-unreadable`: the same for the stored item rules and goal.
+  let rulesUnreadable = scenario === 'protection-rules-unreadable';
   let protectionPlan: ProtectionPlan = { reserves: countUnreadable ? { primed_flow: 2 } : {}, goal: scenario === 'goal-unresolved' ? retiredGoal : null };
   const sampleRecipe = { akbolto_prime_barrel: 2, akbolto_prime_blueprint: 1, akbolto_prime_link: 1, akbolto_prime_receiver: 2 };
   // `orders-unowned` lists an Akbolto Prime Set: the scan holds its parts,
@@ -303,6 +304,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     }
     if (command === 'save_protection_plan') {
       if (scenario === 'protection-save-error') throw new Error('Sample protection save failed. Your edits are retained.');
+      if (args?.plan) rulesUnreadable = false;
       if (args?.plan) protectionPlan = JSON.parse(JSON.stringify(args.plan)) as ProtectionPlan;
       if (args?.keepCopies != null) { settings.set('reserve-copies', String(args.keepCopies)); countUnreadable = false; }
       return null;
@@ -322,7 +324,9 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       const unlocked = (responses.wfm_auth_status as { unlocked: boolean }).unlocked;
       return { ...structuredClone(responses.trade_session_state as object), supported_slugs: unlocked ? [...owned.keys(), 'arcane_energize'] : null };
     }
-    if (countUnreadable && ['protection_state', 'get_keep_copies'].includes(command)) throw new Error(unreadable);
+    if (command === 'get_keep_settings') return { plan: rulesUnreadable ? null : structuredClone(protectionPlan), keep_copies: countUnreadable ? null : Number(settings.get('reserve-copies') ?? 0) };
+    if (countUnreadable && ['protection_state', 'get_keep_copies'].includes(command)) throw new Error('The keep-copy setting is invalid. Set how many copies to keep again.');
+    if (rulesUnreadable && command === 'protection_state') throw new Error('Protected plan could not be read. Review protection before selling.');
     if (command === 'protection_state' || command === 'order_verdicts') {
       if (!native) throw new Error('The preview has no native holdings.');
       const unknown = scenario === 'protection-error' || !(responses.wfm_auth_status as { unlocked: boolean }).unlocked;

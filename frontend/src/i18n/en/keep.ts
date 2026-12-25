@@ -2,7 +2,8 @@
 import { m, type Source } from '../source';
 
 export const KEEP = {
-  'keep.noGoal': m('No saved crafting goal', 'Option and summary: no set chosen to keep parts for.'),
+  'keep.noGoal': m('No saved crafting goal', 'Summary: no set chosen to keep parts for.'),
+  'keep.goalNone': m('No crafting goal', 'Option: choose no set to keep parts for.'),
   'keep.recipeUnresolved': m('{goal} · recipe unresolved', 'Option: a saved set whose parts are unknown.'),
   'keep.chooseItem': m('Choose an owned item', 'Placeholder option.'),
   'keep.copiesRule': m('{count, plural, one {# copy of each item} other {# copies of each item}}', 'Keep rule summary.'),
@@ -53,11 +54,9 @@ export const KEEP = {
   'keep.chooseOnce': m('Choose once. Apply across your inventory.', 'Dialog introduction.'),
   'keep.copiesOfEvery': m('Copies of every item', 'Field label.'),
   'keep.leveledNote': m('Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum.', 'Field note.'),
-  'keep.notLoaded': m('Your saved item rules could not be loaded, so they are not shown here. Saving leaves them as they are unless you choose to replace them.', 'Warning in the keep editor, above a checkbox that replaces them.'),
-  'keep.replaceSaved': m('Replace my saved rules with the ones entered here', 'Checkbox under the warning that the saved rules could not be loaded.'),
-  'keep.replaceFirst': m('Tick the box to replace your saved item rules, or remove the ones entered here.', 'Error on Save, when rules were entered but the saved ones could not be loaded. The box is the checkbox that replaces them.'),
-  'keep.rulesLoading': m('Loading your saved item rules…', 'Status in the keep editor.'),
-  'keep.rulesWait': m('Your saved item rules are still loading. Save again once they show here.', 'Error on Save.'),
+  'keep.readFailed': m('Your saved keep settings could not be read.', 'Error in the keep editor, beside Try again.'),
+  'keep.notLoaded': m('Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them.', 'Warning in the keep editor, above a checkbox that replaces them.'),
+  'keep.replaceSaved': m('Replace my saved item rules and crafting goal', 'Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.'),
   'keep.partsForSet': m('Keep parts for a set', 'Field label.'),
   'keep.findOwned': m('Find an owned item', 'Field label.'),
   'keep.searchPlaceholder': m('Search by item name', 'Placeholder.'),

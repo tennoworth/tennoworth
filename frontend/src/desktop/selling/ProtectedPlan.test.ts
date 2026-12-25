@@ -82,7 +82,7 @@ describe('ProtectedPlan choices and details', () => {
   const state: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, issues: [], conflicts: false, rows: {}, unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false, listings_checked: { count: 0, of: 0 }, unchecked_why: null, own_sets: {},
     items: { barrel: allocation(2, 0, 0), murkray: allocation(4, 0, 0) }, ranked: { arcane_energize: { 5: allocation(2, 1, 1) } }, protectable: ['barrel', 'murkray'] };
   const open = (props: Record<string, unknown> = {}) => {
-    const controller = { state, savedPlan: state.plan, loading: false, saving: false, error: null, editRequests: 0, refresh: async () => {}, save: async () => null } as unknown as ProtectionController;
+    const controller = { state, savedPlan: state.plan, loading: false, saving: false, error: null, editRequests: 0, readSettings: async () => ({ plan: state.plan, keep_copies: 0 }), refresh: async () => {}, save: async () => null } as unknown as ProtectionController;
     return render(ProtectedPlan, { props: { controller, owned, market: null, onconnect() {}, reserveCopies: 0, keepError: null, unavailableCount: 0, unavailable: false, onscan() {}, ...props } });
   };
 
@@ -96,65 +96,69 @@ describe('ProtectedPlan choices and details', () => {
     expect(options).toEqual(['Choose an owned item', 'Barrel', 'Murkray']);
   });
 
-  // The strip can open the editor before the saved rules are read, or after
-  // the read failed. Saving never replaces rules the player was not shown
-  // unless they say so.
-  describe('before the saved rules load', () => {
-    async function unloaded(error: string | null) {
+  // The editor reads the saved settings itself, so it never waits for the
+  // quantities or shows less than what is stored.
+  describe('saved settings', () => {
+    type Settings = { plan: { reserves: Record<string, number>; goal: string | null } | null; keep_copies: number | null };
+    async function editor(read: () => Promise<Settings>) {
       HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
       HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
-      const save = vi.fn(async (): Promise<string | null> => 'refused');
-      const controller = new ProtectionController({ desktopProtectionState: vi.fn(), desktopSaveProtectionPlan: vi.fn() });
-      controller.save = save;
-      controller.error = error;
-      controller.loading = !error;
-      const view = open({ controller, market: { items: { barrel: {}, murkray: {} } } });
-      const press = (name: string) => fireEvent.click(view.getByRole('button', { name }));
+      const save = vi.fn(async () => {});
+      // The quantities never arrive: warframe.market is slow or unreachable.
+      const controller = new ProtectionController({ desktopProtectionState: () => new Promise(() => {}), desktopKeepSettings: read, desktopSaveProtectionPlan: save });
+      const view = open({ controller, reserveCopies: 0, market: { items: { barrel: {}, murkray: {} } } });
+      const press = async (name: string) => fireEvent.click(await view.findByRole('button', { name }));
       const pick = async (name: string) => {
-        await fireEvent.click(view.getByRole('combobox', { name: 'Item to keep' }));
+        await fireEvent.click(await view.findByRole('combobox', { name: 'Item to keep' }));
         await fireEvent.click(await view.findByRole('option', { name }));
       };
       await press('Change what I keep');
-      return { view, controller, save, press, pick };
+      return { view, save, press, pick };
     }
 
-    it('sends no rules when none were entered', async () => {
-      for (const error of [null, 'offline']) {
-        const { view, save, press } = await unloaded(error);
-        await press('Save keep rules');
-        expect(save).not.toHaveBeenCalled();
-        await press('Change what I keep');
-        await fireEvent.input(view.getByLabelText('Copies of every item'), { target: { value: '2' } });
-        await press('Save keep rules');
-        expect(save).toHaveBeenLastCalledWith(null, 2);
-        view.unmount();
-      }
+    it('shows the saved rule of a chosen item while the quantities are still being read', async () => {
+      const { view, save, press, pick } = await editor(async () => ({ plan: { reserves: { barrel: 10 }, goal: null }, keep_copies: 1 }));
+      await pick('Barrel');
+      expect((view.getByLabelText('Extra copies') as HTMLInputElement).value).toBe('10');
+      expect((view.getByLabelText('Copies of every item') as HTMLInputElement).value).toBe('1');
+      await press('Save keep rules');
+      expect(save).toHaveBeenLastCalledWith({ reserves: { barrel: 10 }, goal: null }, null);
     });
 
-    it('waits for the saved rules and adds the entered ones to them', async () => {
-      const { view, controller, save, press, pick } = await unloaded(null);
-      expect(view.queryByText(/could not be loaded/)).toBeNull();
-      view.getByText(/Loading your saved item rules/);
-      await pick('Murkray');
+    it('shows and removes a rule for an item the market data dropped', async () => {
+      const { view, save, press } = await editor(async () => ({ plan: { reserves: { retired_part: 5 }, goal: null }, keep_copies: 1 }));
+      await view.findByText('Retired Part ×5');
+      await press('Remove Retired Part');
+      await vi.waitFor(() => expect(document.activeElement).toBe(view.getByRole('combobox', { name: 'Item to keep' })));
       await press('Save keep rules');
-      expect(save).not.toHaveBeenCalled();
-      expect(view.getByRole('alert').textContent).toContain('still loading');
-      controller.savedPlan = { reserves: { barrel: 3 }, goal: null };
-      await view.findByText('Barrel ×3');
-      expect(view.queryByRole('alert')).toBeNull();
-      await press('Save keep rules');
-      expect(save).toHaveBeenLastCalledWith({ reserves: { barrel: 3, murkray: 1 }, goal: null }, null);
+      expect(save).toHaveBeenLastCalledWith({ reserves: {}, goal: null }, null);
     });
 
-    it('replaces rules it could not load only when told to', async () => {
-      const { view, save, press, pick } = await unloaded('offline');
-      await pick('Murkray');
+    it('leaves rules that cannot be read alone unless told to replace them and the goal', async () => {
+      const { view, save, press, pick } = await editor(async () => ({ plan: null, keep_copies: 0 }));
+      const notice = await view.findByText(/cannot be read/);
+      expect(notice.textContent).toContain('crafting goal');
+      expect(view.queryByRole('combobox', { name: 'Keep parts for a set' })).toBeNull();
+      expect(view.queryByText('No saved crafting goal')).toBeNull();
+      await fireEvent.input(view.getByLabelText('Copies of every item'), { target: { value: '2' } });
       await press('Save keep rules');
-      expect(save).not.toHaveBeenCalled();
-      view.getByText('Tick the box to replace your saved item rules, or remove the ones entered here.');
-      await fireEvent.click(view.getByRole('checkbox', { name: 'Replace my saved rules with the ones entered here' }));
+      expect(save).toHaveBeenLastCalledWith(null, 2);
+      await press('Change what I keep');
+      await fireEvent.click(await view.findByRole('checkbox', { name: 'Replace my saved item rules and crafting goal' }));
+      await pick('Murkray');
       await press('Save keep rules');
       expect(save).toHaveBeenLastCalledWith({ reserves: { murkray: 1 }, goal: null }, null);
+    });
+
+    it('offers nothing to save until the settings are read', async () => {
+      let answer: Settings | null = null;
+      const { view, press } = await editor(async () => { if (!answer) throw new Error('database is locked'); return answer; });
+      expect((await view.findByRole('alert')).textContent).toContain('could not be read');
+      expect(view.queryByRole('button', { name: 'Save keep rules' })).toBeNull();
+      answer = { plan: { reserves: { barrel: 3 }, goal: null }, keep_copies: 0 };
+      await press('Try again');
+      await view.findByText('Barrel ×3');
+      expect(view.queryByRole('alert')).toBeNull();
     });
   });
 
@@ -173,7 +177,7 @@ describe('ProtectedPlan with an unresolved goal', () => {
     items: {}, ranked: {}, protectable: [], goal_unresolved: true };
   const open = (over: Partial<ProtectionState> = {}) => {
     const next = { ...state, ...over };
-    const controller = { state: next, savedPlan: next.plan, loading: false, saving: false, error: null, editRequests: 0, refresh: async () => {}, save: async () => null } as unknown as ProtectionController;
+    const controller = { state: next, savedPlan: next.plan, loading: false, saving: false, error: null, editRequests: 0, readSettings: async () => ({ plan: next.plan, keep_copies: 0 }), refresh: async () => {}, save: async () => null } as unknown as ProtectionController;
     return render(ProtectedPlan, { props: { controller, owned: new Map(), market, onconnect() {}, reserveCopies: 0, keepError: null, unavailableCount: 0, unavailable: false, onscan() {} } });
   };
 

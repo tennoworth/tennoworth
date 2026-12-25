@@ -47,6 +47,11 @@ export async function desktopSaveProtectionPlan(plan: import('../contracts/prote
   try { await resolveInvoke()('save_protection_plan', { plan, keepCopies }); } catch (error) { rethrowInvoke(error); }
 }
 
+/** The saved keep settings as the Keep editor opens on them; null marks one that cannot be read. */
+export async function desktopKeepSettings(): Promise<import('../contracts/protection').KeepSettings> {
+  try { return await resolveInvoke()('get_keep_settings'); } catch (error) { return rethrowInvoke(error); }
+}
+
 /** The global keep-copies count; rejects with the reason a stored one is unreadable. */
 export async function desktopKeepCopies(): Promise<number> {
   try { return await resolveInvoke()<number>('get_keep_copies'); } catch (error) { return rethrowInvoke(error); }
