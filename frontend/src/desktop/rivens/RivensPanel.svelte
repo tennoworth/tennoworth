@@ -328,10 +328,10 @@
           <col style="width:9.5rem" />
           <col style="width:13rem" />
           <col />
-          <col style="width:5.25rem" />
-          <col style="width:4.5rem" />
+          <col style="width:4.75rem" />
           <col style="width:4rem" />
-          <col style="width:6rem" />
+          <col style="width:4rem" />
+          <col style="width:5.5rem" />
           <col style="width:10rem" />
         </colgroup>
         <thead>
@@ -585,9 +585,9 @@
      app.css; only riven-specific styles live here. Cells start at the top so a
      riven's weapon, verdict, first stat and numbers share one line however tall
      its stats and reasons make the row. */
-  table { min-width: 63.5rem; }
-  /* A longer language's header takes a second line instead of the next column. */
-  table.tw th { height: auto; min-height: var(--head); padding-block: var(--s1); white-space: normal; overflow-wrap: anywhere; }
+  /* Automatic layout reads the column widths as minimums, so a header longer
+     in another language widens its column instead of being cut. */
+  table.tw.fixed { min-width: 62rem; table-layout: auto; }
   /* A border snaps to whole pixels; the shared 1px row tile blurs on half-pixel rows. */
   tbody > tr:not(:first-child) > td { border-top-color: var(--hairline); background-image: none; }
   td.top { vertical-align: top; padding-block: var(--s2); white-space: normal; line-height: 1.5rem; }
