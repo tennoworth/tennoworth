@@ -230,6 +230,10 @@ web_operations! {
     SetPicks: Vec<planners::SetPickRequest> => planners::SetPicks = |input: Vec<planners::SetPickRequest>| Ok::<_, String>(
         planners::set_picks(&input)
     ),
+    #[cfg(feature = "desktop-views")]
+    RankRelicStacks: Vec<planners::RelicStack> => Vec<usize> = |input: Vec<planners::RelicStack>| Ok::<_, String>(
+        planners::rank_relic_stacks(&input)
+    ),
     YearViews: YearViewsRequest => Vec<YearView> = |input: YearViewsRequest| Ok::<_, String>(advisor::year_views(&input)),
     #[cfg(feature = "desktop-views")]
     RowIdentities: crate::holdings::IdentityRequest => Vec<crate::holdings::Identity> = |input: crate::holdings::IdentityRequest| Ok::<_, String>(

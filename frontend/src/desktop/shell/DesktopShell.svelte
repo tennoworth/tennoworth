@@ -16,6 +16,7 @@ import MarketAnnouncement from '../../features/announcements/MarketAnnouncement.
 import CalendarView from '../../features/calendar/CalendarView.svelte';
 import RelicPlannerView from '../relics/RelicPlannerView.svelte';
 import { CrackAnyway } from '../relics/crack-anyway.svelte';
+import { RelicOrder } from '../relics/relic-order.svelte';
 import SetPicksView from '../selling/SetPicksView.svelte';
 import { createSetPicks } from '../selling/set-picks.svelte';
 import { ActivityLog } from './activity.svelte';
@@ -264,6 +265,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   onMount(() => appIcon.start());
   const display = untrack(() => new DisplayController(store));
   const crackAnyway = untrack(() => new CrackAnyway(store));
+  const relicOrder = untrack(() => new RelicOrder(store));
   const pricing = untrack(() => new PricingController(store));
   provideDisplay(display);
   // The first launch asks for a language once; the game's own language, from
@@ -948,7 +950,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {#if visited.has('relics')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'relics')}>
       {#if marketBlocked}{@render marketGate(t('relic.title'))}
-      {:else}<RelicPlannerView bind:relicShowAll {relicResult} {relicSurfaceAge} {relicPlan} {crackAnyway} onretry={() => workspace.calculationEpoch += 1} />{/if}
+      {:else}<RelicPlannerView shown={effectiveView === 'relics'} bind:relicShowAll {relicResult} {relicSurfaceAge} {relicPlan} {crackAnyway} order={relicOrder} onretry={() => workspace.calculationEpoch += 1} />{/if}
     </div>
     {/if}
     {#if visited.has('rivens')}

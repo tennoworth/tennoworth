@@ -12623,6 +12623,13 @@ msgctxt "relic.lede"
 msgid "Ranked by expected plat per solo crack; the ladder shows what refining would add."
 msgstr "เรียงตามแพลทินัมที่คาดว่าจะได้ต่อการเปิดคนเดียว ขั้นบันไดแสดงว่าการอัปเกรดจะเพิ่มเท่าไร"
 
+#. Line under the heading, when the player ranks by whole stack.
+#, fuzzy
+#| msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
+msgctxt "relic.ledeStack"
+msgid "Ranked by what your whole stack of each relic is worth when you follow its decision, less {threshold}p for each trace a refine takes."
+msgstr "เรียงตามมูลค่าของเรลิกแต่ละชนิดทั้งหมดที่คุณมีเมื่อทำตามคำแนะนำ หัก {threshold}p ต่อร่องรอยที่ใช้อัปเกรด"
+
 #. Warning; age reads like "3d 4h".
 #, fuzzy
 msgctxt "relic.dropAge"
@@ -12644,9 +12651,10 @@ msgstr "คาดว่าได้"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
 msgctxt "relic.expectedHelp"
-msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
-msgstr "ทำตามการตัดสินใจของแต่ละเรลิก หรือตามที่คุณเลือกเปิดเอง: ขายแบบ Intact เมื่อได้มากกว่า และเปิดที่เหลือ ไม่รวมส่วนที่ได้จากการอัปเกรด ผลของการเปิดแต่ละครั้งไม่แน่นอน"
+msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, refining at the refined value less {threshold}p per trace, cracking the rest. Any single crack varies."
+msgstr "ทำตามการตัดสินใจของแต่ละเรลิก หรือตามที่คุณเลือกเปิดเอง: ขายแบบ Intact เมื่อได้มากกว่า อัปเกรดโดยคิดมูลค่าหลังอัปเกรดหัก {threshold}p ต่อร่องรอย และเปิดที่เหลือ ผลของการเปิดแต่ละครั้งไม่แน่นอน"
 
 #. Status.
 #, fuzzy
@@ -12689,6 +12697,32 @@ msgstr "{count, plural, other {เรลิก # ชิ้น}}"
 msgctxt "relic.perCrack"
 msgid "expected platinum per solo crack"
 msgstr "แพลทินัมที่คาดว่าจะได้ต่อการเปิดคนเดียว"
+
+#. After the count, when the player ranks by whole stack.
+#, fuzzy
+msgctxt "relic.perStack"
+msgid "platinum for the whole stack"
+msgstr "แพลทินัมของทั้งหมดที่มี"
+
+#. Screen reader name of the choice between Per crack and Whole stack.
+#, fuzzy
+msgctxt "relic.order"
+msgid "Rank by"
+msgstr "เรียงตาม"
+
+#. Choice: rank relics by what one solo crack is worth.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "relic.order.crack"
+msgid "Per crack"
+msgstr "ต่อการเปิด"
+
+#. Choice: rank relics by what all owned copies are worth together.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "relic.order.stack"
+msgid "Whole stack"
+msgstr "ทั้งหมดที่มี"
 
 #. Column header.
 #. Max 10 characters.
@@ -12774,6 +12808,12 @@ msgctxt "relic.sellAll"
 msgid "Selling all {count} intact at {price}p each."
 msgstr "ขายแบบ Intact ทั้ง {count} ชิ้นที่ {price}p ต่อชิ้น"
 
+#. Tooltip; rung is a refinement level.
+#, fuzzy
+msgctxt "relic.refineAll"
+msgid "Expected value of refining every one you own to {rung} and cracking it, less {threshold}p for each of the {traces} traces; any single crack varies."
+msgstr "มูลค่าที่คาดว่าจะได้จากการอัปเกรดทุกชิ้นเป็น {rung} แล้วเปิด หัก {threshold}p ต่อร่องรอยทั้งหมด {traces} ผลของการเปิดแต่ละครั้งไม่แน่นอน"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "relic.crackAll"
@@ -12852,9 +12892,10 @@ msgstr "ไม่มีเรลิกในคลังของคุณ"
 
 #. Empty state.
 #, fuzzy
+#| msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
 msgctxt "relic.emptyHelp"
-msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
-msgstr "เมื่อคุณมีเรลิกแล้ว แพลนเนอร์นี้จะจัดอันดับตามแพลทินัมที่คาดว่าจะได้ต่อการเปิด"
+msgid "Once you pick up relics, this planner says whether to crack, refine or sell each."
+msgstr "เมื่อคุณมีเรลิก ตัววางแผนนี้จะบอกว่าควรเปิด อัปเกรด หรือขายแต่ละอัน"
 
 #. Window title.
 #, fuzzy
