@@ -390,6 +390,7 @@
   .task-copy .done-mark { color: var(--good); font: var(--text-caption)/var(--leading-control) var(--font-ui); text-transform: uppercase; letter-spacing: 0.04em; }
   .save-error { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
   .save-status, .empty-goal { margin: 0; }
+  .routine-timing { padding: 0; }
   .routine-clocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); }
   .clock { display: flex; flex-direction: column; gap: var(--s1); border-right: 1px var(--rule) var(--rule-ink); padding: var(--s4) var(--inset); background: var(--panel); }
   .clock:last-child { border-right: 0; }
