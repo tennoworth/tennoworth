@@ -74,8 +74,12 @@ impl MarketData {
         cache
             .cached_market_value()
             .filter(|raw| !stamp_older_than_bundle(raw.get("updated_at").and_then(|v| v.as_str())))
-            .or_else(|| serde_json::from_str(BUNDLED_MARKET).ok())
+            .or_else(Self::bundled_value)
             .filter(|raw| raw.get("items").is_some_and(serde_json::Value::is_object))
+    }
+
+    pub(super) fn bundled_value() -> Option<serde_json::Value> {
+        serde_json::from_str(BUNDLED_MARKET).ok()
     }
 
     /// The sets a trade can be read as, the same way the Ledger reads them.

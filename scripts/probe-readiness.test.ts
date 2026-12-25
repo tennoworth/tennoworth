@@ -154,7 +154,8 @@ const passingReport = {
   },
   usageExcluded: true,
   domainRejectedInvalid: true,
-  domainOperations: ['normalize_inventory', 'score_inventory', 'trade_session', 'advisor', 'history', 'relic_plan', 'set_recos', 'ducat_plan', 'build_plan', 'baro_value'],
+  sellAdvice: { asked: 20, answered: 20, history: 'current' },
+  domainOperations: ['normalize_inventory', 'score_inventory', 'trade_session', 'history', 'relic_plan', 'set_recos', 'ducat_plan', 'build_plan', 'baro_value'],
   done: true,
   consoleErrors: [],
   cspViolations: [],
@@ -198,6 +199,21 @@ printf '%s' '${JSON.stringify(passingReport)}' > "${'${TENNOWORTH_PROBE_OUT}'}"
       encoding: 'utf8',
     });
     expect(output).toContain('probe-smoke: OK');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test.each([
+  ['a refused command', 'ERR:not allowed'],
+  ['no verdicts', { asked: 20, answered: 0, history: 'current' }],
+  ['no history state', { asked: 20, answered: 20 }],
+])('the gate rejects advice that came back with %s', (_, sellAdvice) => {
+  const root = mkdtempSync(join(tmpdir(), 'tennoworth-probe-gate-'));
+  const path = join(root, 'probe-report.json');
+  try {
+    writeFileSync(path, JSON.stringify({ ...passingReport, sellAdvice }));
+    expect(() => execFileSync(process.execPath, ['scripts/check-probe-report.ts', path], { cwd: new URL('..', import.meta.url), encoding: 'utf8', stdio: 'pipe' })).toThrow('sell_advice');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

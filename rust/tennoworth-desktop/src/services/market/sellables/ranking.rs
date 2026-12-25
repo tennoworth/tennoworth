@@ -204,16 +204,17 @@ impl AdviceSource {
         Some(Self { market, history })
     }
 
-    /// The inputs for the snapshot the page shows, `stamp`: the one it was
-    /// given, else the native readers' own (the page starts on the same bundle
-    /// when nothing is cached). `None` when neither is that snapshot, since
+    /// The inputs for the snapshot the page shows, `stamp`: one it was given,
+    /// the native readers' own, or the bundle it starts on when nothing newer
+    /// is cached, whatever has been stored since. `None` for any other, since
     /// advice from other prices than those on screen would contradict them.
     fn for_page(cache: &MarketCache, stamp: &str) -> Option<Arc<Self>> {
         cache.page_advice(stamp, || {
-            let market = cache.handed(stamp).or_else(|| {
-                MarketData::raw(cache)
-                    .filter(|raw| raw.get("updated_at").and_then(Value::as_str) == Some(stamp))
-            })?;
+            let asked = |raw: &Value| raw.get("updated_at").and_then(Value::as_str) == Some(stamp);
+            let market = cache
+                .handed(stamp)
+                .or_else(|| MarketData::raw(cache).filter(asked))
+                .or_else(|| MarketData::bundled_value().filter(asked))?;
             let history = cache.price_history(&market);
             Some(Self {
                 market: advice_market(&market),
@@ -590,6 +591,13 @@ pub(crate) mod tests {
         let cache = MarketCache::new(dir.clone());
         assert_eq!(MarketData::hand_to_page(&cache), None);
         let slugs = ["ash_prime_set".to_string()];
+        let answer = page_advice_within(&cache, &slugs, &bundled, at(NOW), Duration::ZERO).unwrap();
+        assert_eq!(answer.verdicts.len(), 1);
+        // The refresh stores newer prices, and the history lands, before the
+        // page has taken either.
+        let newer = json!({"updated_at": "2999-01-02T00:00:00Z", "items": {"a": {}}}).to_string();
+        std::fs::write(dir.join("market.json"), newer).unwrap();
+        relic_reprint(&dir, "2026-09-09", "unused");
         let answer = page_advice_within(&cache, &slugs, &bundled, at(NOW), Duration::ZERO).unwrap();
         assert_eq!(answer.verdicts.len(), 1);
         let _ = std::fs::remove_dir_all(dir);

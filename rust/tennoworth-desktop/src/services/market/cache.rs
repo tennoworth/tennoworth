@@ -296,6 +296,11 @@ impl MarketCache {
         result
     }
 
+    /// Whether the first history download of this run has finished.
+    pub fn history_answered(&self) -> bool {
+        *crate::poison::guard(&self.history_check.done)
+    }
+
     pub(crate) fn finish_history_check(&self) {
         *crate::poison::guard(&self.history_check.done) = true;
         self.history_check.changed.notify_all();

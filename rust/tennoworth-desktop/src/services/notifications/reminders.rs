@@ -17,11 +17,13 @@ use market_domain::{
 };
 use serde_json::Value;
 use std::collections::BTreeSet;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 pub const MARKET_EVENT: &str = "market-refreshed";
 pub const HISTORY_EVENT: &str = "history-refreshed";
+const REFRESH_EVERY: Duration = Duration::from_secs(15 * 60);
 const DAY: i64 = 86400;
 fn string<'a>(v: &'a Value, key: &str) -> &'a str {
     v.get(key).and_then(Value::as_str).unwrap_or("")
@@ -438,6 +440,11 @@ fn evaluate(app: &AppHandle) {
     for candidate in scheduled(&source.market, &held, owned.as_deref(), now) {
         notifications::send(app, candidate);
     }
+    // The digest names a day's picks once, so it waits for the prices that rank
+    // them; the next check is a minute away.
+    if !cache.history_answered() {
+        return;
+    }
     let local = jiff::ZonedDateTime::now();
     if let Some(candidate) = digest(
         &source,
@@ -457,6 +464,31 @@ fn evaluate(app: &AppHandle) {
         tracing::warn!("notification cleanup failed: {e}");
     }
 }
+/// Keep the price history current. The first advice of a run waits for its
+/// first answer, and that answer is news to the page even when nothing was
+/// downloaded: it stops saying the history is loading.
+fn watch_history(app: AppHandle, on_refresh: Arc<impl Fn(&AppHandle) + Send + Sync + 'static>) {
+    if let Err(e) = std::thread::Builder::new()
+        .name("price-history".into())
+        .spawn(move || {
+            let mut first = true;
+            loop {
+                let history = app.state::<MarketCache>().refresh_history();
+                if history.updated {
+                    on_refresh(&app);
+                }
+                if history.updated || first {
+                    let _ = app.emit(HISTORY_EVENT, ());
+                }
+                first = false;
+                std::thread::sleep(REFRESH_EVERY);
+            }
+        })
+    {
+        tracing::error!("price history refresh could not start: {e}");
+    }
+}
+
 /// Start the reminder loop.
 ///
 /// `on_market_refresh` is the presentation work a refreshed market implies -
@@ -464,23 +496,15 @@ fn evaluate(app: &AppHandle) {
 /// replaced. It is injected by the composition root rather than called here
 /// because the tray is the shell's, and a service that names the shell layer
 /// cannot be used without it.
-pub fn start(app: AppHandle, on_market_refresh: impl Fn(&AppHandle) + Send + 'static) {
+pub fn start(app: AppHandle, on_market_refresh: impl Fn(&AppHandle) + Send + Sync + 'static) {
+    let on_market_refresh = Arc::new(on_market_refresh);
+    watch_history(app.clone(), Arc::clone(&on_market_refresh));
     if let Err(e) = std::thread::Builder::new()
         .name("notification-reminders".into())
         .spawn(move || {
             let mut refreshed: Option<Instant> = None;
             loop {
-                if refreshed.is_none_or(|t| t.elapsed() >= Duration::from_secs(15 * 60)) {
-                    // First, because the first advice of a run waits for it.
-                    // The first answer is news to the page even when nothing
-                    // was downloaded: it stops saying the history is loading.
-                    let history = app.state::<MarketCache>().refresh_history();
-                    if history.updated {
-                        on_market_refresh(&app);
-                    }
-                    if history.updated || refreshed.is_none() {
-                        let _ = app.emit(HISTORY_EVENT, ());
-                    }
+                if refreshed.is_none_or(|t| t.elapsed() >= REFRESH_EVERY) {
                     let announcements =
                         market::refresh_announcements(&app.state::<MarketCache>().dir());
                     if announcements.updated {

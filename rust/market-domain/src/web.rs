@@ -290,7 +290,6 @@ web_operations! {
         sell_filter::set_advice(input.verdict.as_ref(), input.market.as_ref())
     ),
     #[cfg(feature = "desktop-views")]
-    #[cfg(feature = "desktop-views")]
     SellTags: SellRowsQuery => Vec<sell_filter::AvailableTag> = |input: SellRowsQuery|
         sell_rows::with(input.rows, |set| sell_filter::available_tags(set, &input.filters)),
     #[cfg(feature = "desktop-views")]
