@@ -688,7 +688,8 @@ check). It never contradicts Sell: a row names what Sell would not hold and
 says which of its items wait and why, and one whose every item waits reads
 Wait over a quiet List anyway. Its Plat, its place, the parts it names and the
 To list total count what it says to list, so a set or a spare that waits is in
-none of them; a row that waits keeps its worth and adds nothing to the total.
+none of them. A row that waits stands after all the others, however much it is
+worth, with its figure muted, and adds nothing to the total.
 The review's note on a row to wait on says whether it is ticked. Complete set stays plain text, since nothing is
 listed yet.
 My orders is one listings table: listing health is a

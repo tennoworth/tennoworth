@@ -124,6 +124,7 @@ const show = (pick: SetPick, more: Partial<ComponentProps<typeof SetPicksView>> 
 it('names the spare parts, says which copy stays back, and opens the review with them', async () => {
   const rows = [part('neuroptics', 'Ivara Prime Neuroptics Blueprint')];
   const { onlist, row } = show({ action: 'list_spares', rows, waits: [], plat: 45, partsPlat: 45 });
+  expect(row.querySelector('.price')!.classList.contains('ghost')).toBe(false);
   expect(row.textContent).toContain('3 spare copies, 45p: Neuroptics Blueprint ×3.');
   expect(row.textContent).toContain('1 copy stays back for the set.');
   await fireEvent.click(screen.getByRole('button', { name: 'List spares: Ivara Prime' }));
@@ -136,6 +137,8 @@ it('says Wait with the reason Sell gives, and still lets the player list', async
   expect(row.querySelector('.verb')?.textContent).toContain('Wait');
   expect(row.textContent).not.toContain('List spares');
   expect(row.textContent).toContain('Advice: wait on Neuroptics Blueprint (dip near 90-day low).');
+  // Its worth is not something to list now, so the figure is quiet.
+  expect(row.querySelector('.price')!.classList.contains('ghost')).toBe(true);
   // Nothing the picks say to list, so no total claims it.
   expect(screen.queryByText('To list')).toBeNull();
   await fireEvent.click(screen.getByRole('button', { name: 'List anyway: Ivara Prime' }));

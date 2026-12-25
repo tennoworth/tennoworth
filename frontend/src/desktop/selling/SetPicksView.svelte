@@ -145,7 +145,7 @@ import type { ListingCandidate } from '../../contracts/listing';
                   <button type="button" class={['btn', { ghost: pick.action === 'wait' }]} aria-label="{label}: {r.set_name}" disabled={!canList || !pick.rows.length} title={canList ? undefined : blockReason} onclick={() => onlist(pick.rows)}>{label}</button>
                 {:else if pick}{t(DO.complete_set)}{/if}
               </td>
-              <td data-shell class="price">{r.kind === 'near-complete' ? '+' : ''}{pick?.plat ?? r.net_plat}<span data-shell class="unit">p</span></td>
+              <td data-shell class={['price', { ghost: pick?.action === 'wait' }]}>{r.kind === 'near-complete' ? '+' : ''}{pick?.plat ?? r.net_plat}<span data-shell class="unit">p</span></td>
               <td data-shell>
                 {#if r.set_vol !== undefined && (r.kind === 'near-complete' || sellsSets(r))}
                   {#if r.set_vol < 1}
