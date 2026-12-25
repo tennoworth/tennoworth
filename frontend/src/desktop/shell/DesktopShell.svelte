@@ -17,6 +17,7 @@ import CalendarView from '../../features/calendar/CalendarView.svelte';
 import RelicPlannerView from '../relics/RelicPlannerView.svelte';
 import { CrackAnyway } from '../relics/crack-anyway.svelte';
 import SetPicksView from '../selling/SetPicksView.svelte';
+import { createSetPicks } from '../selling/set-picks.svelte';
 import { ActivityLog } from './activity.svelte';
 import { ListingReceipts, type ListingReceipt } from '../selling/receipts.svelte';
 import { createOrdersController } from '../orders/controller.svelte';
@@ -233,6 +234,12 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let advisorResult = $derived(workspace.advisorResult);
   let defaultFacts = $derived(workspace.defaultFacts);
   let setResult = $derived(workspace.setResult);
+  const setPicks = createSetPicks({
+    get active() { return visited.has('sets'); }, get epoch() { return workspace.calculationEpoch; }, get market() { return inventory.market; },
+    get recos() { return workspace.setRecos; }, get completeSets() { return workspace.completeSets; }, get sellable() { return workspace.availableOwned; },
+    get copies() { return workspace.guidanceAvailability; }, get facts() { return workspace.defaultFacts.value; }, get advice() { return workspace.adviceMap; },
+    listedFor: (row) => workspace.listedFor(row),
+  }, notesServices);
   let relicResult = $derived(workspace.relicResult);
   let voidTrader = $derived(workspace.voidTrader);
   let ducatStats = $derived(workspace.ducatStats);
@@ -930,7 +937,9 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('sets')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'sets')}>
-      <SetPicksView {inventory} {setSurfaceAge} {keepSection} {guidanceUnavailable} {setResult} {setRecos} {adviceMap} onretry={() => workspace.calculationEpoch += 1} />
+      <SetPicksView {inventory} {setSurfaceAge} {keepSection} {guidanceUnavailable} {setResult} {setRecos} {adviceMap} onretry={() => workspace.calculationEpoch += 1}
+        picks={setPicks.picks} picksPending={workspace.picksPending || defaultFacts.phase === 'loading' || !setPicks.settled} picksError={defaultFacts.error ?? setPicks.error}
+        canList={listingQuantitiesKnown} blockReason={listingBlockReason} checkLabel={listingActionLabel} oncheck={checkListingRequirements} onlist={(rows) => { if (listingQuantitiesKnown) void listing.openListingFlow(rows.map(forReview)); }} />
     </div>
     {/if}
     {#if visited.has('relics')}

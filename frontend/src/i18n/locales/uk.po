@@ -4798,6 +4798,13 @@ msgctxt "sets.listParts"
 msgid "List parts"
 msgstr "Частини окремо"
 
+#. Button under "Wait": list these items although the advice is to wait.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sets.listAnyway"
+msgid "List anyway"
+msgstr "Усе одно"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "sets.rarelyTitle"
@@ -4868,33 +4875,50 @@ msgstr "Миттєвий продаж за найвищою ціною купі�
 
 #. Explanation. Keep <b>.
 #, fuzzy
+#| msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
 msgctxt "sets.sellWhole"
-msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
-msgstr "{count, plural, one {Продайте # повний набір по <b>{ask}p</b>: він помітно вигідніший за свої частини.} few {Продайте # повні набори по <b>{ask}p</b>: набір помітно вигідніший за свої частини.} many {Продайте # повних наборів по <b>{ask}p</b>: набір помітно вигідніший за свої частини.} other {Продайте # повного набору по <b>{ask}p</b>: набір помітно вигідніший за свої частини.}}"
+msgid "{count, plural, one {The full set asks <b>{ask}p</b>, enough over its parts to be worth selling whole.} other {The # full sets ask <b>{ask}p</b> each, enough over their parts to be worth selling whole.}}"
+msgstr "{count, plural, one {# повний набір коштує <b>{ask}p</b>: помітно дорожче за частини, вигідніше продати цілим.} few {# повні набори коштують по <b>{ask}p</b>: помітно дорожче за частини, вигідніше продати цілими.} many {# повних наборів коштують по <b>{ask}p</b>: помітно дорожче за частини, вигідніше продати цілими.} other {# повного набору коштують по <b>{ask}p</b>: помітно дорожче за частини, вигідніше продати цілими.}}"
 
-#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#. Explanation after the full sets; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
 msgctxt "sets.sparesBeside"
-msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
-msgstr "Поруч виставте зайві частини за <b>{plat}p</b>: {parts}."
+msgid "Spares beside them, <b>{plat}p</b>: {parts}."
+msgstr "Крім того, зайві частини, <b>{plat}p</b>: {parts}."
 
 #. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
 msgctxt "sets.partsBeatSet"
-msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
-msgstr "Набір не вигідніший за свої частини, тож виставте частини за <b>{plat}p</b>: {parts}."
+msgid "The set doesn't beat its parts. The parts, <b>{plat}p</b>: {parts}."
+msgstr "Набір не вигідніший за свої частини. Частини, <b>{plat}p</b>: {parts}."
 
 #. Explanation when the market has no price for the whole set; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
 msgctxt "sets.noSetPrice"
-msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
-msgstr "Немає ціни набору для порівняння; виставте частини за <b>{plat}p</b>: {parts}."
+msgid "No set price to compare. The parts, <b>{plat}p</b>: {parts}."
+msgstr "Немає ціни набору для порівняння. Частини, <b>{plat}p</b>: {parts}."
 
-#. Explanation. Keep <b>.
+#. Explanation: copies of parts past what the unfinished set needs; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "{count, plural, one {Duplicates of partial-set parts. List the # spare copy: <b>{plat}p</b>.} other {Duplicates of partial-set parts. List the # spare copies: <b>{plat}p</b>.}}"
 msgctxt "sets.duplicateParts"
-msgid "{count, plural, one {Duplicates of partial-set parts. List the # spare copy: <b>{plat}p</b>.} other {Duplicates of partial-set parts. List the # spare copies: <b>{plat}p</b>.}}"
-msgstr "{count, plural, one {Дублікати частин неповного набору. Виставте # зайву копію: <b>{plat}p</b>.} other {Дублікати частин неповного набору. Виставте {count, plural, one {# зайву копію} few {# зайві копії} many {# зайвих копій} other {# зайвої копії}}: <b>{plat}p</b>.}}"
+msgid "{count, plural, one {# spare copy, <b>{plat}p</b>: {parts}.} other {# spare copies, <b>{plat}p</b>: {parts}.}}"
+msgstr "{count, plural, one {# зайва копія, <b>{plat}p</b>: {parts}.} few {# зайві копії, <b>{plat}p</b>: {parts}.} many {# зайвих копій, <b>{plat}p</b>: {parts}.} other {# зайвої копії, <b>{plat}p</b>: {parts}.}}"
+
+#. After the spare parts: the copies of those parts the row does not list, because the set still needs them.
+#, fuzzy
+msgctxt "sets.keptBack"
+msgid "{count, plural, one {# copy stays back for the set.} other {# copies stay back for the set.}}"
+msgstr "{count, plural, one {# копія лишається для набору.} few {# копії лишаються для набору.} many {# копій лишається для набору.} other {# копії лишається для набору.}}"
+
+#. Explanation; the Advice column says to wait on these items. items is a list with reasons, such as "Barrel (dip near 90-day low), Blueprint (vaulted 5 d ago)".
+#, fuzzy
+msgctxt "sets.waits"
+msgid "Advice: wait on {items}."
+msgstr "Порада: зачекати з {items}."
 
 #. Disclosure that compares building with buying.
 #, fuzzy

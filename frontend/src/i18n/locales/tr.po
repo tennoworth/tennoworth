@@ -4798,6 +4798,13 @@ msgctxt "sets.listParts"
 msgid "List parts"
 msgstr "Parça listele"
 
+#. Button under "Wait": list these items although the advice is to wait.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sets.listAnyway"
+msgid "List anyway"
+msgstr "Yine de listele"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "sets.rarelyTitle"
@@ -4868,33 +4875,50 @@ msgstr "{bid}p olan en yüksek alış teklifine anında satmak, o parçalara gö
 
 #. Explanation. Keep <b>.
 #, fuzzy
+#| msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
 msgctxt "sets.sellWhole"
-msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
-msgstr "{count, plural, one {Tam seti <b>{ask}p</b> fiyatla sat: parçalarını yeterince geçiyor.} other {# tam seti tanesi <b>{ask}p</b> fiyatla sat: set parçalarını yeterince geçiyor.}}"
+msgid "{count, plural, one {The full set asks <b>{ask}p</b>, enough over its parts to be worth selling whole.} other {The # full sets ask <b>{ask}p</b> each, enough over their parts to be worth selling whole.}}"
+msgstr "{count, plural, one {Tam set <b>{ask}p</b> istiyor; parçalarını bütün satmaya değecek kadar geçiyor.} other {# tam set tanesi <b>{ask}p</b> istiyor; parçalarını bütün satmaya değecek kadar geçiyor.}}"
 
-#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#. Explanation after the full sets; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
 msgctxt "sets.sparesBeside"
-msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
-msgstr "Yanlarında fazla parçaları <b>{plat}p</b> karşılığında listele: {parts}."
+msgid "Spares beside them, <b>{plat}p</b>: {parts}."
+msgstr "Yanlarında fazla parçalar, <b>{plat}p</b>: {parts}."
 
 #. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
 msgctxt "sets.partsBeatSet"
-msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
-msgstr "Set parçalarını geçmiyor, bu yüzden parçaları <b>{plat}p</b> karşılığında listele: {parts}."
+msgid "The set doesn't beat its parts. The parts, <b>{plat}p</b>: {parts}."
+msgstr "Set parçalarını geçmiyor. Parçalar, <b>{plat}p</b>: {parts}."
 
 #. Explanation when the market has no price for the whole set; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
 msgctxt "sets.noSetPrice"
-msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
-msgstr "Karşılaştırılacak set fiyatı yok; parçaları <b>{plat}p</b> karşılığında listele: {parts}."
+msgid "No set price to compare. The parts, <b>{plat}p</b>: {parts}."
+msgstr "Karşılaştırılacak set fiyatı yok. Parçalar, <b>{plat}p</b>: {parts}."
 
-#. Explanation. Keep <b>.
+#. Explanation: copies of parts past what the unfinished set needs; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "{count, plural, one {Duplicates of partial-set parts. List the # spare copy: <b>{plat}p</b>.} other {Duplicates of partial-set parts. List the # spare copies: <b>{plat}p</b>.}}"
 msgctxt "sets.duplicateParts"
-msgid "{count, plural, one {Duplicates of partial-set parts. List the # spare copy: <b>{plat}p</b>.} other {Duplicates of partial-set parts. List the # spare copies: <b>{plat}p</b>.}}"
-msgstr "{count, plural, one {Eksik set parçalarının fazla kopyaları. # yedek kopyayı ilana koy: <b>{plat}p</b>.} other {Eksik set parçalarının fazla kopyaları. # yedek kopyayı ilana koy: <b>{plat}p</b>.}}"
+msgid "{count, plural, one {# spare copy, <b>{plat}p</b>: {parts}.} other {# spare copies, <b>{plat}p</b>: {parts}.}}"
+msgstr "{count, plural, one {# fazla kopya, <b>{plat}p</b>: {parts}.} other {# fazla kopya, <b>{plat}p</b>: {parts}.}}"
+
+#. After the spare parts: the copies of those parts the row does not list, because the set still needs them.
+#, fuzzy
+msgctxt "sets.keptBack"
+msgid "{count, plural, one {# copy stays back for the set.} other {# copies stay back for the set.}}"
+msgstr "{count, plural, one {# kopya set için ayrılır.} other {# kopya set için ayrılır.}}"
+
+#. Explanation; the Advice column says to wait on these items. items is a list with reasons, such as "Barrel (dip near 90-day low), Blueprint (vaulted 5 d ago)".
+#, fuzzy
+msgctxt "sets.waits"
+msgid "Advice: wait on {items}."
+msgstr "Öneri: bekle: {items}."
 
 #. Disclosure that compares building with buying.
 #, fuzzy

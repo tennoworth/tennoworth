@@ -1,5 +1,6 @@
 use super::*;
 use std::collections::BTreeMap;
+use crate::sell_filter::Act;
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "kebab-case")]
 pub enum SetRecoKind {
@@ -78,6 +79,50 @@ pub struct SetReco {
     /// What the row is worth: the uplift over the owned parts for a set to
     /// complete, otherwise what its sets and spares sell for.
     pub net_plat: f64,
+}
+/// What a Set picks row tells the player to do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum SetPickAction {
+    CompleteSet,
+    SellSets,
+    ListParts,
+    ListSpares,
+    /// Sell says to wait on everything the row would list.
+    Wait,
+}
+
+/// A Set picks row and the answers Sell gives what it would list.
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct SetPickRequest {
+    pub kind: SetRecoKind,
+    pub set_wins: Option<bool>,
+    /// Sell's answer on the set, for a row that sells sets.
+    pub set_act: Option<Act>,
+    /// Sell's answer on each part the row lists.
+    pub part_acts: Vec<Option<Act>>,
+}
+
+/// The row's instruction. Sell and Set picks must not send the player two
+/// ways about one item, so a row names only what Sell would not hold: a set
+/// to wait on leaves its spares to list, and a row with nothing else waits.
+pub fn set_pick_action(r: &SetPickRequest) -> SetPickAction {
+    if matches!(r.kind, SetRecoKind::NearComplete) {
+        return SetPickAction::CompleteSet;
+    }
+    let sells_sets =
+        matches!(r.kind, SetRecoKind::CompleteWithExtras) && r.set_wins == Some(true);
+    let waits = |act: &Option<Act>| *act == Some(Act::Wait);
+    let parts_wait = r.part_acts.iter().all(waits);
+    if sells_sets && !waits(&r.set_act) {
+        SetPickAction::SellSets
+    } else if parts_wait && (sells_sets || !r.part_acts.is_empty()) {
+        SetPickAction::Wait
+    } else if sells_sets || matches!(r.kind, SetRecoKind::Extras) {
+        SetPickAction::ListSpares
+    } else {
+        SetPickAction::ListParts
+    }
 }
 /// Copies of one part a Set picks row lists as parts.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -740,6 +785,40 @@ mod complete_set_tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_row_never_says_to_list_what_sell_says_to_wait_on() {
+        use SetPickAction::*;
+        let wait = Some(Act::Wait);
+        let sell = Some(Act::SellNow);
+        let action = |kind, set_wins, set_act, part_acts: &[Option<Act>]| {
+            set_pick_action(&SetPickRequest {
+                kind,
+                set_wins,
+                set_act,
+                part_acts: part_acts.to_vec(),
+            })
+        };
+        let extras = |acts: &[Option<Act>]| action(SetRecoKind::Extras, None, None, acts);
+        assert_eq!(extras(&[None]), ListSpares);
+        assert_eq!(extras(&[wait]), Wait);
+        assert_eq!(extras(&[wait, sell]), ListSpares);
+        let whole = |wins, set, acts: &[Option<Act>]| {
+            action(SetRecoKind::CompleteWithExtras, wins, set, acts)
+        };
+        assert_eq!(whole(Some(true), None, &[]), SellSets);
+        assert_eq!(whole(Some(true), sell, &[wait]), SellSets);
+        assert_eq!(whole(Some(true), wait, &[]), Wait);
+        assert_eq!(whole(Some(true), wait, &[wait]), Wait);
+        assert_eq!(whole(Some(true), wait, &[None, wait]), ListSpares);
+        // The parts sell better, so the set's own answer is not asked.
+        assert_eq!(whole(Some(false), wait, &[None]), ListParts);
+        assert_eq!(whole(None, None, &[wait, wait]), Wait);
+        assert_eq!(
+            action(SetRecoKind::NearComplete, None, wait, &[]),
+            CompleteSet
+        );
     }
 
     #[test]

@@ -4798,6 +4798,13 @@ msgctxt "sets.listParts"
 msgid "List parts"
 msgstr "パーツを出品"
 
+#. Button under "Wait": list these items although the advice is to wait.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sets.listAnyway"
+msgid "List anyway"
+msgstr "それでも出品"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "sets.rarelyTitle"
@@ -4868,33 +4875,50 @@ msgstr "最高買値 {bid}p に即売りすると、それらのパーツと比�
 
 #. Explanation. Keep <b>.
 #, fuzzy
+#| msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
 msgctxt "sets.sellWhole"
-msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
-msgstr "{count, plural, one {セット一式を <b>{ask}p</b> で販売: パーツ単体より十分高く売れます。} other {セット一式 # 個をそれぞれ <b>{ask}p</b> で販売: パーツ単体より十分高く売れます。}}"
+msgid "{count, plural, one {The full set asks <b>{ask}p</b>, enough over its parts to be worth selling whole.} other {The # full sets ask <b>{ask}p</b> each, enough over their parts to be worth selling whole.}}"
+msgstr "{count, plural, one {セット一式の出品価格は <b>{ask}p</b>。パーツ単体より十分高く、セットで売る価値があります。} other {セット一式 # 個の出品価格は各 <b>{ask}p</b>。パーツ単体より十分高く、セットで売る価値があります。}}"
 
-#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#. Explanation after the full sets; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
 msgctxt "sets.sparesBeside"
-msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
-msgstr "余ったパーツも <b>{plat}p</b> で一緒に出品: {parts}。"
+msgid "Spares beside them, <b>{plat}p</b>: {parts}."
+msgstr "余ったパーツ、<b>{plat}p</b>: {parts}。"
 
 #. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
 msgctxt "sets.partsBeatSet"
-msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
-msgstr "セットはパーツより高く売れないため、パーツを <b>{plat}p</b> で出品: {parts}。"
+msgid "The set doesn't beat its parts. The parts, <b>{plat}p</b>: {parts}."
+msgstr "セットはパーツより高く売れません。パーツ、<b>{plat}p</b>: {parts}。"
 
 #. Explanation when the market has no price for the whole set; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
 msgctxt "sets.noSetPrice"
-msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
-msgstr "比較できるセット価格がありません。パーツを<b>{plat}p</b>で出品: {parts}。"
+msgid "No set price to compare. The parts, <b>{plat}p</b>: {parts}."
+msgstr "比較できるセット価格がありません。パーツ、<b>{plat}p</b>: {parts}。"
 
-#. Explanation. Keep <b>.
+#. Explanation: copies of parts past what the unfinished set needs; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "{count, plural, one {Duplicates of partial-set parts. List the # spare copy: <b>{plat}p</b>.} other {Duplicates of partial-set parts. List the # spare copies: <b>{plat}p</b>.}}"
 msgctxt "sets.duplicateParts"
-msgid "{count, plural, one {Duplicates of partial-set parts. List the # spare copy: <b>{plat}p</b>.} other {Duplicates of partial-set parts. List the # spare copies: <b>{plat}p</b>.}}"
-msgstr "{count, plural, one {未完成セットのパーツの重複です。余り # 個を出品：<b>{plat}p</b>。} other {未完成セットのパーツの重複です。余り # 個を出品：<b>{plat}p</b>。}}"
+msgid "{count, plural, one {# spare copy, <b>{plat}p</b>: {parts}.} other {# spare copies, <b>{plat}p</b>: {parts}.}}"
+msgstr "{count, plural, one {余り # 個、<b>{plat}p</b>: {parts}。} other {余り # 個、<b>{plat}p</b>: {parts}。}}"
+
+#. After the spare parts: the copies of those parts the row does not list, because the set still needs them.
+#, fuzzy
+msgctxt "sets.keptBack"
+msgid "{count, plural, one {# copy stays back for the set.} other {# copies stay back for the set.}}"
+msgstr "{count, plural, one {# 個はセット用に残します。} other {# 個はセット用に残します。}}"
+
+#. Explanation; the Advice column says to wait on these items. items is a list with reasons, such as "Barrel (dip near 90-day low), Blueprint (vaulted 5 d ago)".
+#, fuzzy
+msgctxt "sets.waits"
+msgid "Advice: wait on {items}."
+msgstr "アドバイス: 待つ: {items}。"
 
 #. Disclosure that compares building with buying.
 #, fuzzy

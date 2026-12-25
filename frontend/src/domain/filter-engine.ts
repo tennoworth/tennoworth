@@ -94,8 +94,8 @@ function join(owned: Map<string, OwnedRecord>, market: Market | null | undefined
 // inventory (about 4 of 5.5 ms on 1,500 items). Every input is replaced, never
 // mutated, when it changes (the market is `$state.raw`, the maps are derived),
 // so identity says whether a held set still describes them. Room for the
-// workspace's three sets plus the trade-session pane's.
-const HELD_SETS = 4;
+// workspace's three sets plus the trade-session pane's and Set picks'.
+const HELD_SETS = 5;
 interface Held {
   module: object;
   inputs: readonly unknown[];

@@ -226,6 +226,10 @@ web_operations! {
     AllocateSets: planners::AllocateSetsRequest => planners::SetAllocation = |input: planners::AllocateSetsRequest| Ok::<_, String>(
         planners::allocate_sets(&input)
     ),
+    #[cfg(feature = "desktop-views")]
+    SetPickAction: planners::SetPickRequest => planners::SetPickAction = |input: planners::SetPickRequest| Ok::<_, String>(
+        planners::set_pick_action(&input)
+    ),
     YearViews: YearViewsRequest => Vec<YearView> = |input: YearViewsRequest| Ok::<_, String>(advisor::year_views(&input)),
     #[cfg(feature = "desktop-views")]
     RowIdentities: crate::holdings::IdentityRequest => Vec<crate::holdings::Identity> = |input: crate::holdings::IdentityRequest| Ok::<_, String>(

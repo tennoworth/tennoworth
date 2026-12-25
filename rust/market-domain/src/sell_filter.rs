@@ -161,7 +161,7 @@ pub const BEST_FIRST: SellSort = SellSort {
 };
 
 /// What a Sell row tells the player to do.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum Act {
     SellNow,

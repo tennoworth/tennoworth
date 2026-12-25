@@ -10,7 +10,9 @@ import ItemArt from '../../ui/ItemArt.svelte';
 import Rich from '../../ui/Rich.svelte';
 import { formatLocale, t } from '../../i18n/i18n.svelte';
 import { NOTE_LABEL, setAdvice } from './advice';
-  let { inventory, setSurfaceAge, keepSection, guidanceUnavailable, setResult, setRecos, adviceMap, onretry }: {
+import type { SetPick } from './set-picks.svelte';
+import type { ListingCandidate } from '../../contracts/listing';
+  let { inventory, setSurfaceAge, keepSection, guidanceUnavailable, setResult, setRecos, adviceMap, onretry, picks, picksPending = false, picksError = null, canList, blockReason = null, checkLabel, oncheck, onlist }: {
     inventory: InventoryController;
     setSurfaceAge: string | null;
     keepSection: Snippet;
@@ -19,7 +21,20 @@ import { NOTE_LABEL, setAdvice } from './advice';
     setRecos: SetReco[];
     adviceMap: Map<string, Verdict>;
     onretry: () => void;
+    /** What each row tells the player to do and the rows it lists, by set. */
+    picks: ReadonlyMap<string, SetPick>;
+    /** Sell has not scored the parts yet, so no row can say what to do. */
+    picksPending?: boolean;
+    picksError?: string | null;
+    /** Listing quantities are checked; otherwise `blockReason` says why not
+     *  and `oncheck` clears it. */
+    canList: boolean;
+    blockReason?: string | null;
+    checkLabel: string;
+    oncheck: () => void;
+    onlist: (rows: ListingCandidate[]) => void;
   } = $props();
+  let error = $derived(setResult.error ?? picksError);
   // Each comparison is a native calculation over the snapshot, so it runs
   // when its section is first opened rather than for every collapsed row.
   let buildOpened = $state<Record<string, boolean>>({});
@@ -27,12 +42,19 @@ import { NOTE_LABEL, setAdvice } from './advice';
   // (planners::sells_as_set, the answer Sell and Trade Session give).
   const sellsSets = (r: SetReco) => r.kind === 'complete-with-extras' && r.set_wins === true;
   // Near-complete rows show the gain from completing a set; the others what
-  // listing brings. Only the latter add up to plat the player can list.
-  let toList = $derived(setRecos.filter((r) => r.kind !== 'near-complete').reduce((n, r) => n + r.net_plat, 0));
+  // listing brings. Only the latter add up to plat the player can list, and
+  // not while the row says to wait.
+  let toList = $derived(setRecos.filter((r) => !['complete_set', 'wait', undefined].includes(picks.get(r.set_slug)?.action)).reduce((n, r) => n + r.net_plat, 0));
+  const partName = (r: SetReco, name: string) => name.startsWith(`${r.set_name} `) ? name.slice(r.set_name.length + 1) : name;
   function spareList(r: SetReco): string {
-    const prefix = `${r.set_name} `;
-    return (r.spares ?? []).map((s) => `${s.name.startsWith(prefix) ? s.name.slice(prefix.length) : s.name}${s.count > 1 ? ` ×${s.count}` : ''}`).join(', ');
+    return (r.spares ?? []).map((s) => `${partName(r, s.name)}${s.count > 1 ? ` ×${s.count}` : ''}`).join(', ');
   }
+  /** Copies of the listed parts the unfinished set still needs. */
+  function keptBack(r: SetReco): number {
+    const listed = new Set((r.spares ?? []).map((s) => s.slug));
+    return r.parts.reduce((n, p) => n + (listed.has(p.slug) ? p.required : 0), 0);
+  }
+  const DO = { complete_set: 'sets.completeSet', sell_sets: 'sets.sellSets', list_parts: 'sets.listParts', list_spares: 'sets.listSpares', wait: 'table.verdict.wait' } as const;
 
 </script>
 
@@ -44,32 +66,35 @@ import { NOTE_LABEL, setAdvice } from './advice';
             <span data-shell class="warn">{t('sets.dataAge', { age: setSurfaceAge })}</span>
           {/if}
         </p>
-        {#if setResult.phase === 'done' && !guidanceUnavailable && setRecos.length > 0}
+        {#if setResult.phase === 'done' && !guidanceUnavailable && !picksPending && !error && setRecos.length > 0}
           <div data-shell class="vh-end">
             <div data-shell class="ui-totals" role="group" aria-label={t('sets.summary')}>
               <div data-shell class="cell"><span data-shell class="k">{t('sets.opportunities')}</span><span data-shell class="v">{setRecos.length}</span></div>
               {#if toList > 0}<div data-shell class="cell"><span data-shell class="k">{t('sets.toList')}</span><span data-shell class="v">{toList.toLocaleString(formatLocale())}<span data-shell class="unit">p</span></span></div>{/if}
             </div>
+            {#if !canList && setRecos.some((r) => picks.get(r.set_slug)?.rows.length)}<button type="button" class="btn" title={blockReason} onclick={oncheck}>{checkLabel}</button>{/if}
           </div>
         {/if}
       </section>
       {@render keepSection()}
       {#if guidanceUnavailable}<p class="muted">{t('sets.waiting')}</p>
-      {:else if setResult.phase === 'loading'}
+      {:else if setResult.phase === 'loading' || (picksPending && setRecos.length > 0)}
         <div class="ui-notice" role="status">{t('sets.calculating')}</div>
-      {:else if setResult.error}
-        <div class="ui-notice" data-tone="bad" role="alert">{t('sets.unavailable', { error: setResult.error })} <button class="btn" onclick={onretry}>{t('sets.retry')}</button></div>
+      {:else if error}
+        <div class="ui-notice" data-tone="bad" role="alert">{t('sets.unavailable', { error })} <button class="btn" onclick={onretry}>{t('sets.retry')}</button></div>
       {:else if setRecos.length > 0}
         <section data-shell class="wrap tw set-recos">
           <div data-shell class="rail"><h3 data-shell>{t('sets.panel')}</h3><span data-shell class="exp">{t('sets.count', { count: setRecos.length })}</span></div>
           <!-- A table like other ranked lists, so net plat and set volume
-               compare down a column; the verb is a plain "Do" column, not a button. -->
+               compare down a column; Do opens the listing review with what the row names. -->
           <div data-shell class="scroll" {@attach fitTable}>
           <table data-shell class="tw set-table">
             <thead data-shell><tr data-shell><th data-shell class="l set-name">{t('sets.col.set')}</th><th data-shell class="l verb">{t('sets.col.do')}</th><th data-shell>{t('sets.col.value')}</th><th data-shell>{t('sets.col.volume')}</th><th data-shell class="l reco-detail">{t('sets.col.detail')}</th></tr></thead>
             <tbody data-shell>
           {#each setRecos as r, i (r.set_slug)}
             {const av = $derived(setAdvice(adviceMap.get(r.set_slug), inventory.market?.items?.[r.set_slug]))}
+            {const pick = $derived(picks.get(r.set_slug))}
+            {const waiting = $derived(r.kind === 'near-complete' && av?.verdict === 'wait' ? [{ name: r.set_name, why: av.why }] : pick?.waits ?? [])}
             {const judged = $derived(r.kind === 'near-complete' || sellsSets(r))}
             <tr data-shell data-report-item={r.set_slug} data-report-name={r.set_name}>
               <td data-shell class="l set-name">
@@ -97,7 +122,13 @@ import { NOTE_LABEL, setAdvice } from './advice';
                   </span>
                 {/if}
               </td>
-              <td data-shell class="l verb">{t(r.kind === 'near-complete' ? 'sets.completeSet' : sellsSets(r) ? 'sets.sellSets' : r.kind === 'complete-with-extras' ? 'sets.listParts' : 'sets.listSpares')}</td>
+              <td data-shell class="l verb">
+                {#if pick && pick.action !== 'complete_set'}
+                  {#if pick.action === 'wait'}<span data-shell class="do-wait">{t('table.verdict.wait')}</span>{/if}
+                  {const label = $derived(t(pick.action === 'wait' ? 'sets.listAnyway' : DO[pick.action]))}
+                  <button type="button" class={['btn', { ghost: pick.action === 'wait' }]} aria-label="{label}: {r.set_name}" disabled={!canList || !pick.rows.length} title={canList ? undefined : blockReason} onclick={() => onlist(pick.rows)}>{label}</button>
+                {:else if pick}{t(DO.complete_set)}{/if}
+              </td>
               <td data-shell class="price">{r.kind === 'near-complete' ? '+' : ''}{r.net_plat}<span data-shell class="unit">p</span></td>
               <td data-shell>
                 {#if r.set_vol !== undefined && (r.kind === 'near-complete' || sellsSets(r))}
@@ -130,8 +161,10 @@ import { NOTE_LABEL, setAdvice } from './advice';
                     <Rich text={t('sets.noSetPrice', { plat: r.net_plat, parts: spareList(r) })} />
                   {/if}
                 {:else}
-                  <Rich text={t('sets.duplicateParts', { count: r.extras ?? 0, plat: r.extras_plat ?? '' })} />
+                  <Rich text={t('sets.duplicateParts', { count: r.extras ?? 0, plat: r.extras_plat ?? '', parts: spareList(r) })} />
+                  {t('sets.keptBack', { count: keptBack(r) })}
                 {/if}
+                {#if waiting.length}<span data-shell>{t('sets.waits', { items: waiting.map((w) => `${partName(r, w.name)} (${w.why})`).join(', ') })}</span>{/if}
                 <!-- The third option the spread above cannot express: buy only
                      what you lack and foundry the rest. Only for sets you are
                      actually assembling - on a spares play there is nothing to

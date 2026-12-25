@@ -39,4 +39,7 @@ export interface ListingCandidate {
   /** The Sell table's answer for the row: a row it says to wait on starts
    *  left out of a batch, for the player to tick back in. */
   row_advice?: import('./generated/web').RowAdvice | null;
+  /** The player asked for this row although Sell says to wait, so it starts
+   *  ticked in a batch too. */
+  chosen?: boolean;
 }

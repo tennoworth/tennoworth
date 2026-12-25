@@ -411,6 +411,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
     get picksPending() { return picksPending; },
     get listableRows() { return listableRows; },
     get setRecos() { return setRecos; },
+    get completeSets() { return completeSets; },
     get availableTags() { return availableTags; },
     get availableTypes() { return availableTypes; },
     get totalPotential() { return totalPotential; },
