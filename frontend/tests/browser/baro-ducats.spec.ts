@@ -49,3 +49,35 @@ test('rules that hold every copy are named, with the way to change them', async 
   await page.locator('.card.empty').getByRole('button', { name: 'Change what I keep' }).click();
   await expect(page.getByRole('dialog').getByLabel('Copies of every item')).toHaveValue('9');
 });
+
+// Akbolto as a set worth more than its parts: the parts still count for Baro,
+// but nothing offers them singly unless the player asks for one.
+test('parts of a set that sells better whole are marked, not picked', async ({ page }) => {
+  await page.route('**/market.json', async (route) => {
+    const market = await (await route.fetch()).json();
+    Object.assign(market.items.akbolto_prime_set, { avg: 120, low_sell: 120, low5_avg: 120, vol: 40 });
+    await route.fulfill({ json: market });
+  });
+  await page.goto('/?preview-desktop&sample=session-sets');
+  await nav(page, /^Baro/);
+  await expect(page.locator('.baro-detail')).toContainText('of them are parts of sets that sell better whole');
+  await page.getByRole('button', { name: /^Open Ducats preset/ }).click();
+  await expect(page.getByText('2 belong to a set that sells better whole').first()).toBeVisible();
+  await expect(page.locator('.pick-actions')).toHaveCount(0);
+  await expect(page.getByTestId('desktop-list')).toHaveAttribute('aria-disabled', 'true');
+  await page.getByRole('button', { name: 'List Akbolto Prime Link on WFM' }).click();
+  await expect(page.getByRole('dialog').getByRole('row')).toHaveCount(2);
+});
+
+test('the button to the preset says when it changes Min owned', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample=session-sets');
+  await nav(page, /^Baro/);
+  await expect(page.getByText('Also sets Min owned back to 1.')).toHaveCount(0);
+  await nav(page, /^Sell/);
+  await page.locator('.filter-disclosure summary').click();
+  await page.getByLabel('Min owned').fill('3');
+  await nav(page, /^Baro/);
+  await expect(page.getByText('Also sets Min owned back to 1.')).toBeVisible();
+  await page.getByRole('button', { name: /^Open Ducats preset/ }).click();
+  expect(await presetCopies(page)).toBe(16);
+});

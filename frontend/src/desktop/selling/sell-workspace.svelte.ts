@@ -90,6 +90,10 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
   // Scoring sees only the sets that win, so opening the Sets view (which adds
   // the losing ones, with nothing to sell) does not rescore the inventory.
   let offeredSets = $derived(preset?.sparesOnly || preset?.ducatsOnly ? [] : completeSets);
+  // The copies Sell would offer as sets that beat their parts. Baro and the
+  // Ducats preset count them as parts, and say that scrapping one breaks a set
+  // worth more whole.
+  let setCopies = $derived(preset?.ducatsOnly || getView() === 'baro' ? withSets(completeSets, availableOwned, guidanceAvailability, false).inSets : new Map<string, number>());
   let scoredSets = $derived(withSets(offeredSets, availableOwned, guidanceAvailability, false));
   let guidedSets = $derived(withSets(offeredSets, availableOwned, guidanceAvailability, showLosingSets));
   let sellOwned = $derived(new Map([...guidanceOwned, ...guidedSets.sets]));
@@ -147,7 +151,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
   // Whether complete sets are known (or will not come): scoring and advice
   // both wait for them, since a set row needs both and a run before them
   // would be repeated a moment later.
-  let setsSettled = $derived(completeResult.phase === 'done' || completeResult.phase === 'error' || !!preset?.sparesOnly || !!preset?.ducatsOnly || guidanceUnavailable || !setInput(calcInputs));
+  let setsSettled = $derived(completeResult.phase === 'done' || completeResult.phase === 'error' || !!preset?.sparesOnly || guidanceUnavailable || !setInput(calcInputs));
   const advisorResult = new DomainResult<Map<string, Verdict>>(() => new Map());
   let historyState = $state<HistoryState>('current');
   let historyEpoch = $state(0);
@@ -247,7 +251,8 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
     results = computeFilteredResults(sellOwned, inventory.market, filterState, facts, adviceMap, guidedSets.availability, sort, inventory.deltas, quantityUnknownKeys).map(row => {
       const set = guidedSets.info.get(row.slug);
       const inSets = guidedSets.inSets.get(row.key ?? row.slug);
-      return set ? { ...row, set } : inSets ? { ...row, in_sets: inSets } : row;
+      const breaksSet = preset?.ducatsOnly ? setCopies.get(row.key ?? row.slug) : undefined;
+      return set ? { ...row, set } : inSets ? { ...row, in_sets: inSets } : breaksSet ? { ...row, breaks_set: breaksSet } : row;
     });
   });
   let noPicks = $derived.by((): NoPicks | null => {
@@ -370,15 +375,16 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
 
   // What Baro would take: the copies free to scrap, which the Ducats preset
   // shows too, and whether rules or listings hold the rest.
-  const ducatResult = new DomainResult<{ count: number; total: number; heldBack: boolean } | null>(() => null);
+  const ducatResult = new DomainResult<{ count: number; total: number; heldBack: boolean; inSets: number } | null>(() => null);
   $effect(() => {
     if (getView() !== 'baro' || !knownOwned.size) { ducatResult.clear(); return; }
     const owned = knownOwned;
     const free = availableOwned;
+    const whole = new Map([...setCopies].map(([key, count]) => [key, { ...free.get(key)!, count }]));
     const market = inventory.market;
     return ducatResult.start(async () => {
-      const [value, all] = await Promise.all([services.baroValue([], market, free), services.baroValue([], market, owned)]);
-      return { count: value.fodderItems ?? 0, total: value.fodderDucats ?? 0, heldBack: (all.fodderItems ?? 0) > (value.fodderItems ?? 0) };
+      const [value, all, inSets] = await Promise.all([services.baroValue([], market, free), services.baroValue([], market, owned), whole.size ? services.baroValue([], market, whole) : null]);
+      return { count: value.fodderItems ?? 0, total: value.fodderDucats ?? 0, heldBack: (all.fodderItems ?? 0) > (value.fodderItems ?? 0), inSets: inSets?.fodderItems ?? 0 };
     });
   });
   let ducatStats = $derived(ducatResult.value);

@@ -53,6 +53,8 @@ export const BARO = {
   'baro.next': m('Next visit at {location}.', 'Line under the heading.'),
   'baro.scheduleAge': m('⚠ schedule data {age} - may be a rotation behind', 'Warning.'),
   'baro.youHold': m('{count, plural, one {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning item.} other {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning items.}}', 'Summary; d = ducats. Copies the keep rules hold or that are listed are not counted.'),
+  'baro.inSets': m('{count, plural, one {<b>#</b> of them is part of a set that sells better whole.} other {<b>#</b> of them are parts of sets that sell better whole.}}', 'After the summary: ducat copies the player would rather sell as a complete set. Keep <b>.'),
+  'baro.resetsMinOwned': m('Also sets Min owned back to 1.', 'Beside Open Ducats preset, when the Min owned filter would hide some of the counted parts. Min owned is the filter name; translate it as the filter is.'),
   'baro.allHeld': m('Every ducat-earning copy you own is held by your keep rules or already listed, so there is nothing to scrap.', 'Summary when no copy is free.'),
   'baro.noneHeld': m('You own nothing that earns ducats.', 'Summary when the inventory has no ducat items.'),
   'baro.noScan': m('Scan the game to see how many ducats your parts are worth.', 'In place of the summary without an inventory.'),

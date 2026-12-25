@@ -684,7 +684,7 @@
       aria-describedby="list-cta-scope"
       title={listTitle}
     >{t('sell.listOnWfm')}</button>
-    <span id="list-cta-scope" class="muted list-scope">{!calculationReady ? t('sell.stillCalculating') : listableRows.length === 0 ? t('sell.nothingToList') : t('sell.rowsToReview', { count: stagedCount })}</span>
+    <span id="list-cta-scope" class="muted list-scope">{!calculationReady ? t('sell.stillCalculating') : listableRows.length === 0 ? t(results.some((r) => r.breaks_set && r.sellable > 0) ? 'sell.onlySetParts' : 'sell.nothingToList') : t('sell.rowsToReview', { count: stagedCount })}</span>
   {/if}
 {/snippet}
 
@@ -788,6 +788,7 @@
   {picksPending}
   pickReceipt={(p) => isSnoozed(p) || !!listedReceipt(p)}
   listedFor={(r) => listedCopies?.(r) || null}
+  onlistpart={calculationReady && canList ? (r) => openListingFlow(r) : undefined}
   {picksHead} {picksCut} {picksCutRow} pickActions={pickActionsCell} pickReason={pickReasonCell} {picksEmpty}
   empty={emptyState} />
 

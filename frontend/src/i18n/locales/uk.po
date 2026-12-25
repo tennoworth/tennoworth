@@ -1493,6 +1493,12 @@ msgctxt "sell.stillCalculating"
 msgid "Sale values are still calculating."
 msgstr "Вартість продажу ще розраховується."
 
+#. Beside List on WFM in the Ducats preset, when every part belongs to a complete set worth more than its parts; each row has its own List button.
+#, fuzzy
+msgctxt "sell.onlySetParts"
+msgid "These parts make sets that sell better whole. List one from its row."
+msgstr "Ці частини входять до наборів, які вигідніше продати цілими. Окрему можна виставити з її рядка."
+
 #. Beside List on WFM.
 #, fuzzy
 msgctxt "sell.nothingToList"
@@ -2415,6 +2421,13 @@ msgstr ""
 msgctxt "table.set.closeTitle"
 msgid "The set asks only {plat}p more than its parts, or sold {vol} times in 48 hours: not enough to be worth selling as a set."
 msgstr ""
+
+#. Under a part name in the Ducats preset: how many of its copies belong to a complete set worth more than its parts.
+#, fuzzy
+#| msgid "{count, plural, one {# makes a set that sells better whole} other {# make a set that sells better whole}}"
+msgctxt "table.breaksSet"
+msgid "{count, plural, one {# belongs to a set that sells better whole} other {# belong to a set that sells better whole}}"
+msgstr "{count, plural, one {# входить до набору, який вигідніше продати цілим} few {# входять до набору, який вигідніше продати цілим} many {# входять до набору, який вигідніше продати цілим} other {# входить до набору, який вигідніше продати цілим}}"
 
 #. Tag on a part a set row is selling.
 #. Max 10 characters.
@@ -13852,6 +13865,18 @@ msgstr "⚠ дані розкладу {age} - можливо, відстають
 msgctxt "baro.youHold"
 msgid "{count, plural, one {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning item.} other {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning items.}}"
 msgstr "{count, plural, one {Вільно для здачі: <b>{ducats}d</b>, <b>#</b> предмет.} few {Вільно для здачі: <b>{ducats}d</b>, <b>#</b> предмети.} many {Вільно для здачі: <b>{ducats}d</b>, <b>#</b> предметів.} other {Вільно для здачі: <b>{ducats}d</b>, <b>#</b> предмета.}}"
+
+#. After the summary: ducat copies the player would rather sell as a complete set. Keep <b>.
+#, fuzzy
+msgctxt "baro.inSets"
+msgid "{count, plural, one {<b>#</b> of them is part of a set that sells better whole.} other {<b>#</b> of them are parts of sets that sell better whole.}}"
+msgstr "{count, plural, one {<b>#</b> з них входить до набору, який вигідніше продати цілим.} few {<b>#</b> з них входять до наборів, які вигідніше продати цілими.} many {<b>#</b> з них входять до наборів, які вигідніше продати цілими.} other {<b>#</b> з них входить до наборів, які вигідніше продати цілими.}}"
+
+#. Beside Open Ducats preset, when the Min owned filter would hide some of the counted parts. Min owned is the filter name; translate it as the filter is.
+#, fuzzy
+msgctxt "baro.resetsMinOwned"
+msgid "Also sets Min owned back to 1."
+msgstr "Також повертає «Мін. у наявності» до 1."
 
 #. Summary when no copy is free.
 #, fuzzy

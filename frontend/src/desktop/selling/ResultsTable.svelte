@@ -100,6 +100,9 @@
     pickReceipt?: (r: Row) => boolean;
     /** Quantity listed this session for a slug, shown beside Own. */
     listedFor?: (r: Row) => number | null;
+    /** Lists a part that the bulk list leaves out, on its own; absent while
+     *  nothing can be listed. */
+    onlistpart?: (r: Row) => void;
     // Rendered in place of the table body when `results` is empty (the parent's
     // empty-state card), so the SCOPE/NARROW rows stay put and the presets stay
     // reachable while the cascade yields nothing.
@@ -108,7 +111,7 @@
   let {
     results, allocation = null, quantityStatus = false, estimatedGuidance = false, deltas = new Map(), visibleColumns = null, presetSort = null, sort = $bindable({ key: 'sell_score', dir: -1 }), onfiltered = undefined, columnsCustomized = false, oncolumnschange = undefined,
     scope = undefined, filters = undefined, categories = undefined, narrow = undefined, cta = undefined,
-    picks = null, picksCut = null, picksCutRow = undefined, picksHead = undefined, pickActions = undefined, pickReason = undefined, picksEmpty = undefined, pickReceipt = undefined, listedFor = undefined, picksPending = false,
+    picks = null, picksCut = null, picksCutRow = undefined, picksHead = undefined, pickActions = undefined, pickReason = undefined, picksEmpty = undefined, pickReceipt = undefined, listedFor = undefined, onlistpart = undefined, picksPending = false,
     empty = undefined,
   }: Props = $props();
   const uid = $props.id();
@@ -609,6 +612,7 @@
           >+{hiddenCount}</button>
         {/if}
         {#if r.set}<span class="set-parts">{r.set.parts}</span>{/if}
+        {#if r.breaks_set}<span class="set-parts">{t('table.breaksSet', { count: r.breaks_set })}{#if onlistpart}{' · '}<button type="button" class="used-by-toggle" aria-label={t('sell.listItem', { item: r.name || r.slug })} onclick={() => onlistpart(r)}>{t('sell.list')}</button>{/if}</span>{/if}
         {#if r.in_use && r.used_by}{@render usedByLine(r, r.used_by, rowKey)}{/if}
       </span>
     </span>
@@ -670,7 +674,7 @@
   {:else if col.key === 'ducats'}
     {#if r.ducats != null}
       {r.ducats}
-      {#if r.plat_per_100d != null && r.plat_per_100d <= DUCAT_DEAL_PLAT_PER_100D}
+      {#if r.plat_per_100d != null && r.plat_per_100d <= DUCAT_DEAL_PLAT_PER_100D && !(r.breaks_set && r.sellable <= r.breaks_set)}
         <span class="ducat-badge" title={t('table.dealTitle')}>{t('table.deal')}</span>
       {/if}
     {:else}
