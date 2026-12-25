@@ -267,10 +267,6 @@
     text-decoration: underline;
     cursor: pointer;
   }
-  .comps-link:global([aria-disabled='true']) {
-    color: var(--muted);
-    cursor: default;
-  }
   .warnish {
     color: var(--warn);
   }
