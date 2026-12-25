@@ -412,6 +412,7 @@
     font: inherit;
   }
   .scroll tbody tr:last-child > td { border-bottom: 0; }
+  .scroll + :global(.ui-notice) { margin-top: var(--s3); }
   button.linkish:hover:not(:disabled) { color: var(--accent, var(--fg)); }
   button.linkish:disabled { cursor: default; text-decoration: none; color: var(--muted); }
   .scroll {
