@@ -687,7 +687,7 @@
     {#if r.potential_plat > 0}
       {fmt(r.potential_plat, col.key)}
       {#if r.clearing_price !== r.low_sell}
-        <span class="ask-avg" title={t('table.clearingTitle')}>@{r.clearing_price.toLocaleString(formatLocale(), { maximumFractionDigits: 1 })}</span>
+        <span class="ask-avg" title={t('table.clearingTitle')}>@{r.clearing_price.toLocaleString(formatLocale(), { maximumFractionDigits: r.clearing_price < 100 ? 1 : 0 })}</span>
       {/if}
     {:else if r.sellable > 0}
       <Missing reason={t('table.noAsk')} />

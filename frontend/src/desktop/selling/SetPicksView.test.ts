@@ -33,6 +33,21 @@ it('compares building and buying only for the set whose section is opened', asyn
   expect((buildPlan.mock.calls[0] as unknown[])[0]).toBe('two_set');
 });
 
+// A thin item's clearing price can be a fraction; plat is whole everywhere, and
+// the total agrees with the row.
+it('shows clearing values as whole platinum, in the row, its text and the total', () => {
+  const spare: SetReco = { kind: 'complete-with-extras', set_slug: 'a_set', set_name: 'A', parts: [{ slug: 'a_a', name: 'A', count: 2, required: 1, low_sell: 90 }],
+    sets: 1, spares: [{ slug: 'a_a', name: 'A', count: 2, price: 67.75 }], extras_plat: 135.5, net_plat: 135.5, set_wins: false };
+  const { container } = render(SetPicksView, {
+    props: { inventory: { market: { items: {}, set_to_parts: {} }, resolved: { owned: new Map() } } as unknown as InventoryController, setSurfaceAge: null, keepSection: createRawSnippet(() => ({ render: () => '<div></div>' })), guidanceUnavailable: false,
+      setResult: { phase: 'done', error: null, value: [spare] } as unknown as DomainResult<SetReco[]>, setRecos: [spare], adviceMap: new Map(), onretry: () => {} },
+    context: new Map([[DESKTOP_CONTEXT, { buildPlan: vi.fn(() => new Promise(() => {})) }]]),
+  });
+  expect(container.textContent).not.toContain('135.5');
+  expect(container.querySelector('.ui-totals')!.textContent).toContain('136p');
+  expect(container.querySelector('td.price')!.textContent).toBe('136p');
+});
+
 // Without a set price there is no set-or-parts verdict, so the row must not
 // claim the parts beat the set.
 it('says a set without a price has nothing to compare, not that its parts win', () => {

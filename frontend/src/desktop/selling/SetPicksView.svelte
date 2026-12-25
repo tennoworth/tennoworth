@@ -48,7 +48,7 @@ import { NOTE_LABEL, setAdvice } from './advice';
           <div data-shell class="vh-end">
             <div data-shell class="ui-totals" role="group" aria-label={t('sets.summary')}>
               <div data-shell class="cell"><span data-shell class="k">{t('sets.opportunities')}</span><span data-shell class="v">{setRecos.length}</span></div>
-              {#if toList > 0}<div data-shell class="cell"><span data-shell class="k">{t('sets.toList')}</span><span data-shell class="v">{toList.toLocaleString(formatLocale())}<span data-shell class="unit">p</span></span></div>{/if}
+              {#if toList > 0}<div data-shell class="cell"><span data-shell class="k">{t('sets.toList')}</span><span data-shell class="v">{plat(toList)}<span data-shell class="unit">p</span></span></div>{/if}
             </div>
           </div>
         {/if}
