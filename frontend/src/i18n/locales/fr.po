@@ -17360,6 +17360,12 @@ msgctxt "gaming.tradeWith"
 msgid "with {player}"
 msgstr ""
 
+#. Under the Ledger list, before the tip, when there are more trades than it shows.
+#, fuzzy
+msgctxt "gaming.ledgerNewest"
+msgid "Showing the newest {count} trades; the desktop layout lists them all."
+msgstr "Affichage des {count} échanges les plus récents ; la disposition de bureau les liste tous."
+
 #. Ledger tip.
 msgctxt "gaming.ledgerTip"
 msgid "Corrections, like plat per item or leaving a trade out, are in the desktop layout."

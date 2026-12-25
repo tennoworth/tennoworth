@@ -1305,7 +1305,8 @@ persists (`layout`).
   `--bad` edge) with Retry. When no quantity is known nothing is worked out,
   so the block notice stands alone, without a wait under it. A failed market
   load is a bad-toned `.gm-notice` with Reload market, as on the desktop.
-- Ledger shows this week's totals and the newest trades, sets read as sets.
+- Ledger shows this week's totals and the newest 50 trades, sets read as sets,
+  and says so when there are more.
   Its rows have no action but still take focus, so the cursor shows where the
   player is; corrections stay in the desktop layout.
 - View (the two-squares button) opens the focused row's item in the shared

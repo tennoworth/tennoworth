@@ -112,5 +112,5 @@
       {/each}
     </ul>
   {/if}
-  <p class="gm-tip muted">{t('gaming.ledgerTip')}</p>
+  <p class="gm-tip muted">{#if !loadError && trades && trades.length > SHOWN}{t('gaming.ledgerNewest', { count: SHOWN })}{' '}{/if}{t('gaming.ledgerTip')}</p>
 </section>
