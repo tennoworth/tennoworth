@@ -1173,6 +1173,55 @@ msgctxt "sell.makeVisibleLabel"
 msgid "Make {item} visible to buyers"
 msgstr "Показать покупателям: {item}"
 
+#. Screen reader name of the line that says some listings are hidden.
+#, fuzzy
+msgctxt "sell.hiddenListings"
+msgid "Hidden listings"
+msgstr "Скрытые лоты"
+
+#. Line in Sell. The names follow after " · ".
+#, fuzzy
+msgctxt "sell.hiddenFromBuyers"
+msgid "{count, plural, one {# listing is hidden from buyers} other {# listings are hidden from buyers}}"
+msgstr "{count, plural, one {# лот скрыт от покупателей} few {# лота скрыты от покупателей} many {# лотов скрыты от покупателей} other {# лота скрыто от покупателей}}"
+
+#. One hidden listing in that line: how many copies, and the price buyers would see. " / 6 units" follows when copies sell in lots.
+#, fuzzy
+msgctxt "sell.hiddenNamed"
+msgid "{item} ×{quantity} at {price}p"
+msgstr "{item} ×{quantity} по {price}p"
+
+#. After "Could not make visible:": the listing no longer has the quantity or price shown.
+#, fuzzy
+msgctxt "sell.hiddenChanged"
+msgid "the listing changed. Check it, then press again."
+msgstr "лот изменился. Проверьте его и нажмите ещё раз."
+
+#. After "Could not make visible:": the listings are read and checked against the inventory again first, and that failed.
+#, fuzzy
+msgctxt "sell.hiddenUnchecked"
+msgid "your listings could not be checked just now."
+msgstr "сейчас не удалось проверить ваши лоты."
+
+#. After the hidden listings line when showing them failed; error is a technical message.
+#, fuzzy
+msgctxt "sell.hiddenFailed"
+msgid "Could not make visible: {error}"
+msgstr "Не удалось показать: {error}"
+
+#. Button beside Make visible: leave these listings hidden and stop mentioning them.
+#. Max 18 characters.
+#, fuzzy
+msgctxt "sell.keepHidden"
+msgid "Keep hidden"
+msgstr "Не показывать"
+
+#. Tooltip on Keep hidden.
+#, fuzzy
+msgctxt "sell.keepHiddenTitle"
+msgid "Leaves them hidden and stops mentioning them here. My orders still shows them."
+msgstr "Оставляет их скрытыми и больше не упоминает здесь. В «Мои заказы» они по-прежнему видны."
+
 #. Button: list one pick on warframe.market.
 #. Max 8 characters.
 #, fuzzy
@@ -17426,6 +17475,25 @@ msgstr ""
 msgctxt "gaming.show"
 msgid "Show"
 msgstr ""
+
+#. Button while Orders shows only the hidden listings: shows every listing again.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "gaming.showAllOrders"
+msgid "Show all"
+msgstr "Показать все"
+
+#. Orders, after the last listing waiting to be shown was shown. The Show all button follows; use its wording.
+#, fuzzy
+msgctxt "gaming.noneHidden"
+msgid "Nothing left here to show buyers. Any listing you kept hidden, or that needs a fix, is under Show all."
+msgstr "Здесь больше нечего показывать покупателям. Лоты, которые вы оставили скрытыми или которые нужно исправить, — в «Показать все»."
+
+#. Orders heading line while only the hidden listings are shown: why Fix all prices is not offered.
+#, fuzzy
+msgctxt "gaming.fixAllAfterShowAll"
+msgid "Show all to fix all prices"
+msgstr "Покажите все, чтобы исправить все цены"
 
 #. Order row facts.
 msgctxt "gaming.priceQty"

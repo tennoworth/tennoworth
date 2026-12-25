@@ -20,6 +20,7 @@ import SetPicksView from '../selling/SetPicksView.svelte';
 import { ActivityLog } from './activity.svelte';
 import { ListingReceipts, type ListingReceipt } from '../selling/receipts.svelte';
 import { createOrdersController } from '../orders/controller.svelte';
+import { HiddenListings } from '../orders/hidden-listings.svelte';
 import type { Section } from '../gaming/sections';
 import type { ItemResult, PlanResponse, TradeAllowance } from '../../contracts/data';
 
@@ -40,6 +41,7 @@ import type { ItemResult, PlanResponse, TradeAllowance } from '../../contracts/d
   import ProtectedPlan from '../selling/ProtectedPlan.svelte';
   import { captureDiagnostics, webviewMajor, type WfmSession } from '../../features/feedback/feedback';
   import { humanError, DesktopCmdError } from '../../contracts/errors';
+  import type { OwnOrder } from '../../contracts/generated/desktop';
   import { humanWindow } from '../../ui/format';
   import { decodeChange } from '../../ui/decode';
   import { busy, focusLater } from '../../ui/keyboard-actions';
@@ -195,7 +197,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     }
     if (failure === null) await protection.refresh();
   }
-  const listing = new ListingController({ getPendingPlan: () => transport.getPendingPlan(), resumePendingPlan: () => transport.resumePendingPlan(), discardPendingPlan: () => transport.discardPendingPlan(), status: desktopWfmStatus, logout: desktopWfmLogout }, (code, next) => wfmAuthDialogsRef?.open(code, next));
+  const listing = new ListingController({ getPendingPlan: () => transport.getPendingPlan(), resumePendingPlan: resumeBatch, discardPendingPlan: () => transport.discardPendingPlan(), status: desktopWfmStatus, logout: desktopWfmLogout }, (code, next) => wfmAuthDialogsRef?.open(code, next));
   const activity = new ActivityLog();
   const workspace = createSellWorkspace({ inventory, filters, protection, listing, services: notesServices, getView: () => effectiveView, getNow: () => session.displayNow });
   let allocationMatches = $derived(workspace.allocationMatches);
@@ -478,16 +480,41 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     });
   });
   // Make visible from the row that was listed, without reopening the review.
+  async function showOrders(ids: string[]): Promise<ItemResult[]> {
+    const { results } = await activity.track(t('shell.makingVisible'), () => transport.bulkVisibility(ids, true).catch((error) => {
+      // A change that failed may still have reached the market.
+      if (!needsSignIn(error)) refreshHoldings();
+      throw error;
+    }), (r) => {
+      const count = r.results.filter((x) => x.status === 'ok').length;
+      return count > 1 ? t('shell.visibleCount', { count }) : t(count ? 'shell.nowVisible' : 'shell.visibilityUnchanged');
+    }, () => t('shell.visibilityUnchanged'));
+    madeVisible(results);
+    return results;
+  }
+  /** Before hidden listings are shown: as the account and the scan have them
+   *  now, not as they were when the line was drawn. */
+  async function recheckOrders(): Promise<void> {
+    if (await orders.recheck(() => (hasInventory ? protection.refresh() : orders.refresh()))) return;
+    if (orders.phase === 'locked') throw new DesktopCmdError(orders.authCode ?? 'needs_unlock', '');
+    throw new Error(t('sell.hiddenUnchecked'));
+  }
+  const needsSignIn = (error: unknown): error is DesktopCmdError => error instanceof DesktopCmdError && (error.code === 'needs_login' || error.code === 'needs_unlock');
+  async function resumeBatch(): Promise<PlanResponse> {
+    const before = orders.orders, plan = listing.pendingPlan;
+    const response = await transport.resumePendingPlan();
+    if (plan) hidden.resumed(before, plan, response?.results ?? []);
+    return response;
+  }
+  /** Asks for the sign-in a refused change needs; else says why it failed. */
+  function visibilityFailed(error: unknown): string | null {
+    if (needsSignIn(error)) { void wfmAuthDialogsRef?.open(error.code as 'needs_login' | 'needs_unlock'); return null; }
+    return humanError(error);
+  }
   async function makeReceiptVisible(shown: ListingReceipt): Promise<void> {
     const receipt = receipts.forRow(shown.slug, shown.subtype, shown.rank);
     if (!receipt?.orderId || receipt.orderId !== shown.orderId) return;
-    const id = receipt.orderId;
-    try {
-      const { results } = await activity.track(t('shell.makingVisible'), () => transport.bulkVisibility([id], true), (r) => t(r.results.some((x) => x.status === 'ok') ? 'shell.nowVisible' : 'shell.visibilityUnchanged'), () => t('shell.visibilityUnchanged'));
-      madeVisible(results);
-    } catch (error) {
-      if (error instanceof DesktopCmdError && (error.code === 'needs_login' || error.code === 'needs_unlock')) void wfmAuthDialogsRef?.open(error.code);
-    }
+    try { await showOrders([receipt.orderId]); } catch (error) { visibilityFailed(error); }
   }
   // Read back either way: an order warframe.market would not show may be gone.
   function madeVisible(results: ItemResult[]): void {
@@ -693,11 +720,15 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     onsummary: (summary) => { listing.ordersSummary = summary; },
     get healthPrefs() { return pricing.healthPrefs; },
     onchanged: refreshHoldings,
+    onhidden: (ids) => hidden.keep(ids),
     get onkeeprules() { return keepRulesAction; },
     get active() { return gamingLayout ? gamingSection === 'orders' : effectiveView === 'orders'; },
   }, notesServices);
   onDestroy(() => orders.dispose());
   const receipts = new ListingReceipts(orders);
+  const hidden = untrack(() => new HiddenListings({ get orders() { return orders.summary ? orders.orders : null; }, judged: (o) => orders.judged(o), recheck: recheckOrders, store, show: showOrders, failed: visibilityFailed }));
+  let ordersBeforeSend: readonly OwnOrder[] = [];
+  function openHiddenOrders() { orders.nameFilter = ''; orders.show = 'hidden'; filters.setView('orders'); }
   $effect(() => { if (listing.accountEpoch) untrack(() => receipts.accountChanged()); });
   // A listing just created that no read shows yet is asked for once more when
   // its minute is up, so a row never says Listed on the send's word for longer.
@@ -731,7 +762,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} priceRule={pricing.rule} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} {results} ready={calculationsReady && !calculationError && !workspace.picksPending} pending={!guidanceUnavailable && (workspace.picksPending || (hasInventory && !inventory.market && !inventory.marketLoadError))} {hasInventory} {restoring} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} adviceError={filterState.adviceOnly ? null : advisorResult.error} adviceRetrying={advisorResult.phase === 'loading'} historyNote={workspace.historyNote} calculationError={guidanceUnavailable ? null : calculationError} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} onreloadmarket={() => void inventory.reloadMarket()} onretry={() => workspace.calculationEpoch += 1} {tradeAllowance}
   scanning={inventory.pullingInventory} scanText={inventory.lastUpdated ? t('gaming.scannedAgo', { age: inventoryFreshness }) : restoring ? t('shell.loadingScan') : t('gaming.notScanned')}
   wfmStatus={listing.wfmStatus} {ordersUnlocking} {autoScan} overlayPort={transport}
-  {orders} bind:section={gamingSection}
+  {orders} {hidden} bind:section={gamingSection}
   onlist={(rows) => void listing.openListingFlow(rows ? (Array.isArray(rows) ? rows : [rows]).map(forReview) : null)}
   onscan={() => void inventory.pullInventory()}
   onauth={(code) => wfmAuthDialogsRef?.open(code)}
@@ -900,7 +931,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('sell') && !restoring}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'sell' && !restoring)}>
-      <SellPane keep={keepSection} {receipts} listedCopies={(r) => receipts.listedFor(r, workspace.countedFor(r))} allSellable={defaultFacts.phase === 'done' && !guidanceUnavailable && !sellableUnknown ? sellableCount : null} {tradeAllowance} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} priceRule={pricing.rule} market={inventory.market} onmakevisible={makeReceiptVisible} onopenorders={() => filters.setView('orders')}
+      <SellPane keep={keepSection} {hidden} onopenhidden={openHiddenOrders} {receipts} listedCopies={(r) => receipts.listedFor(r, workspace.countedFor(r))} allSellable={defaultFacts.phase === 'done' && !guidanceUnavailable && !sellableUnknown ? sellableCount : null} {tradeAllowance} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} priceRule={pricing.rule} market={inventory.market} onmakevisible={makeReceiptVisible} onopenorders={() => filters.setView('orders')}
         bind:minPrice={filters.minPrice} bind:minOwned={filters.minOwned} bind:typeFilter={filters.typeFilter} bind:hideAtLvl={filters.hideAtLvl} bind:activeTags={filters.activeTags}
         bind:tableView={workspace.tableView} bind:sort={workspace.sort}
         resolved={inventory.resolved} allocation={allocationMatches ? protection.state : null} {results} deltas={inventory.deltas} {totalPotential}
@@ -1163,8 +1194,8 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   sessionRequest={listing.reviewSessionRequest}
   {transport}
   onauthrequired={(code) => wfmAuthDialogsRef?.open(code, 'list')}
-  sendThrough={(send) => activity.track(t('shell.sendingListings'), () => listing.trackSend(send), (response) => sendSummary(response as PlanResponse), () => t('shell.listingFailed'))}
-  onsent={(sent, results) => { receipts.record(sent, results); refreshHoldings(); }}
+  sendThrough={(send) => { ordersBeforeSend = orders.orders; return activity.track(t('shell.sendingListings'), () => listing.trackSend(send), (response) => sendSummary(response as PlanResponse), () => t('shell.listingFailed')); }}
+  onsent={(sent, results) => { receipts.record(sent, results); hidden.sent(ordersBeforeSend, sent, results); refreshHoldings(); }}
   onvisible={(results) => { madeVisible(results); const shown = results.filter((r) => r.status === 'ok').length; if (shown) activity.finish(activity.begin(''), t('shell.visibleCount', { count: shown })); }}
   onclose={() => { listing.reviewRowsOverride = null; listing.reviewSessionRequest = null; void protection.refresh(); void listing.refreshPendingPlan(); }}
 />

@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import nativeCases from '../../../../tests/fixtures/order-verdict/cases.json';
 import { ordersRead } from '../../dev/testing/own-orders';
 import { flushSync } from 'svelte';
 import { controllerTestRoot, reactiveBox } from '../../dev/testing/controller-test-root.svelte';
@@ -926,4 +927,90 @@ it('reports Fix all failures once, with their count and names', async () => {
     flushSync();
     expect(c.toasts.some((toast) => toast.kind === 'error')).toBe(id === 'one');
   }
+});
+
+it('reports what the player asked to hide, whatever the market answers, and nothing they show', async () => {
+  const onhidden = vi.fn();
+  let c!: ReturnType<typeof createOrdersController>;
+  const rows = [order, { ...order, id: 'two' }];
+  const transport = {
+    fetchOrders: vi.fn().mockResolvedValue(ordersRead(rows)),
+    updateOrder: vi.fn().mockResolvedValue({ status: 'ok' }),
+    bulkVisibility: vi.fn().mockResolvedValue({ results: [{ slug: '', status: 'ok', order_id: 'two' }, { slug: '', status: 'error', order_id: 'one' }] }),
+  } as unknown as DesktopCapabilities;
+  const stop = controllerTestRoot(() => {
+    c = createOrdersController({ transport, onhidden }, { desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts: vi.fn().mockResolvedValue(unchecked) });
+  });
+  cleanups.push(() => { c.dispose(); stop(); });
+  flushSync();
+  await settle();
+  await c.toggleVisible(c.orders[0]);
+  await c.toggleVisible(c.orders[0]);
+  expect(onhidden.mock.calls).toEqual([[['one']]]);
+  await c.bulkSetVisible(false);
+  expect(onhidden.mock.calls.slice(1)).toEqual([[['one', 'two']]]);
+  vi.mocked(transport.updateOrder).mockRejectedValue(new Error('timed out'));
+  await c.toggleVisible(c.orders[0]);
+  expect(onhidden.mock.calls.slice(2)).toEqual([[['one']]]);
+});
+
+it('judges each listing by the verdict asked for it as it stands', async () => {
+  const answers = [deferred<OrderVerdicts>(), deferred<OrderVerdicts>(), deferred<OrderVerdicts>()];
+  const desktopOrderVerdicts = vi.fn().mockImplementation(() => answers[desktopOrderVerdicts.mock.calls.length - 1].promise);
+  const quantity = (kind: OrderQuantity['kind'], certain: boolean): OrderQuantity => ({ kind, listed: 1, fits: 0, scanned: 0, given: 0, unsure: 0, certain });
+  const rows = ['sold', 'maybe', 'fine'].map((id) => ({ ...order, id }));
+  let c!: ReturnType<typeof createOrdersController>;
+  const stop = controllerTestRoot(() => {
+    c = createOrdersController({ transport: { fetchOrders: vi.fn().mockResolvedValue(ordersRead(rows)) } as unknown as DesktopCapabilities }, { desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts });
+  });
+  cleanups.push(() => { c.dispose(); stop(); });
+  flushSync();
+  await settle();
+  const judged = () => c.orders.map((o) => c.judged(o));
+  expect(judged()).toEqual(['pending', 'pending', 'pending']);
+  answers[0].resolve({ ...unchecked, evidence: { kind: 'watched' }, orders: { sold: quantity('not_owned', true), maybe: quantity('excess', false), fine: quantity(null, true) } });
+  await settle();
+  expect(judged()).toEqual(['wrong', 'unchecked', 'fine']);
+  // More copies than were judged wait for their own verdict; the rest stand.
+  expect(c.judged({ ...rows[2], quantity: 5 })).toBe('pending');
+
+  // A recheck answers once orders and verdicts asked after it are in.
+  let settled = false;
+  const again = c.recheck(async () => { await c.refresh(); }).then((ok) => { settled = true; return ok; });
+  await settle();
+  expect(settled).toBe(false);
+  answers[1].resolve({ ...unchecked, evidence: { kind: 'watched' }, orders: { sold: quantity(null, false), maybe: quantity(null, false) } });
+  expect(await again).toBe(true);
+  // One native did not judge is never taken as right.
+  expect(judged()).toEqual(['fine', 'fine', 'unchecked']);
+  expect(await c.recheck(async () => {})).toBe(false);
+  const failing = c.recheck(async () => { await c.refresh(); });
+  await settle();
+  answers[2].reject(new Error('offline'));
+  expect(await failing).toBe(false);
+  expect(judged()).toEqual(['unchecked', 'unchecked', 'unchecked']);
+});
+
+it.each([
+  ['a leveled copy is not a tradeable one', 'wrong'],
+  ['keeping 2 of 3 leaves a x3 listing room for 1', 'wrong'],
+  // A listing just sent: the scan is good and says nothing against it.
+  ['an order created after the walk began, with no book from before it, is not judged', 'fine'],
+  ["another account's inventory says nothing", 'unchecked'],
+  ['monitoring lost since the scan makes a verdict one to check', 'unchecked'],
+  ['a watched scan older than a day makes a verdict one to check', 'unchecked'],
+  ["a ranked listing above its rank's copies not in use is advice only", 'unchecked'],
+])('judges a native answer: %s', async (name, expected) => {
+  const native = nativeCases.cases.find((c) => c.name === name)!;
+  const evidence = { ...nativeCases.base, ...native.input }.evidence as OrderVerdicts['evidence'];
+  const verdicts = native.expect.orders as Record<string, OrderQuantity>;
+  const rows = native.input.orders!.map(({ id, slug, quantity }) => ({ ...order, id, slug, quantity }));
+  let c!: ReturnType<typeof createOrdersController>;
+  const stop = controllerTestRoot(() => {
+    c = createOrdersController({ transport: { fetchOrders: vi.fn().mockResolvedValue(ordersRead(rows)) } as unknown as DesktopCapabilities }, { desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts: vi.fn().mockResolvedValue({ ...unchecked, evidence, orders: verdicts }) });
+  });
+  cleanups.push(() => { c.dispose(); stop(); });
+  flushSync();
+  await settle();
+  expect(c.judged(c.orders[0])).toBe(expected);
 });

@@ -16,12 +16,13 @@
   import type { Market, OverlaySettings, OverlayStatus, TradeAllowance } from '../../contracts/data';
   import type { PriceRule } from '../../domain/price-rule';
   import type { OrdersController } from '../orders/controller.svelte';
+  import type { HiddenListings } from '../orders/hidden-listings.svelte';
   import type { AutoScanController } from '../inventory/auto-scan.svelte';
 
   /** Sections whose rows name an item, so View opens its details. */
   const WITH_DETAILS: Section[] = ['sell', 'watches', 'ledger'];
 
-  let { ordersIssues, market, priceRule, bulkSlugs, liveListed, results, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, oncheck, adviceError, adviceRetrying, historyNote, calculationError, marketLoadError, marketReloading, onreloadmarket, onretry, tradeAllowance, scanning, scanText, wfmStatus, ordersUnlocking = false, autoScan, overlayPort, orders: ordersController, section = $bindable('sell'), onlist, onscan, onauth, onsignout, ondesktop }: {
+  let { ordersIssues, market, priceRule, bulkSlugs, liveListed, results, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, oncheck, adviceError, adviceRetrying, historyNote, calculationError, marketLoadError, marketReloading, onreloadmarket, onretry, tradeAllowance, scanning, scanText, wfmStatus, ordersUnlocking = false, autoScan, overlayPort, orders: ordersController, hidden, section = $bindable('sell'), onlist, onscan, onauth, onsignout, ondesktop }: {
     results: SellRow[];
     ready: boolean;
     pending: boolean;
@@ -56,6 +57,7 @@
       overlayStatus(): Promise<OverlayStatus>;
     };
     orders: OrdersController;
+    hidden?: HiddenListings;
     /** The section on screen. */
     section?: Section;
     /** The saved sign-in is being opened quietly for Orders. */
@@ -71,6 +73,8 @@
   let sell = $state<{ secondary(): void }>();
   let rewards = $state<{ secondary(): void }>();
   let orders = $state<{ secondary(): void }>();
+  // Sell opened Orders on the hidden listings; over once the player leaves.
+  let hiddenOnly = $state(false);
   let watches = $state<{ secondary(): void }>();
   let watchCount = $state(0);
 
@@ -93,7 +97,8 @@
   // Waits for the shown section's default control; any input from the player
   // ends the wait.
   let settleFocus = () => {};
-  function show(next: Section) {
+  function show(next: Section, onlyHidden = hiddenOnly && next === section) {
+    hiddenOnly = onlyHidden;
     section = next;
     void refreshOverlay();
     settleFocus();
@@ -137,7 +142,7 @@
     return () => { stop(); settleFocus(); window.removeEventListener('focus', refresh); window.removeEventListener('keydown', acted, true); root?.removeEventListener('pointerdown', acted, true); };
   });
 
-  let secondaryLabel = $derived(({ sell: !hasInventory ? '' : canList ? t('gaming.listAll') : (actionLabel ?? t('sell.checkListings')), rewards: t('gaming.refresh'), orders: ordersIssues ? t('gaming.fixAll') : '', watches: watchCount ? t('watches.checkNow') : '', ledger: '', setup: '' })[section]);
+  let secondaryLabel = $derived(({ sell: !hasInventory ? '' : canList ? t('gaming.listAll') : (actionLabel ?? t('sell.checkListings')), rewards: t('gaming.refresh'), orders: ordersIssues && !hiddenOnly ? t('gaming.fixAll') : '', watches: watchCount ? t('watches.checkNow') : '', ledger: '', setup: '' })[section]);
   // Blank until the sign-in state is read: "not connected" before then would be a guess.
   let wfmText = $derived(!wfmStatus ? '' : !wfmStatus.logged_in ? t('gaming.wfmSignedOut') : wfmStatus.unlocked ? t('gaming.wfmSignedIn') : t('gaming.wfmLocked'));
 </script>
@@ -146,15 +151,15 @@
   <header class="gm-rail">
     <span class="gm-brand" aria-hidden="true"></span>
     <kbd class="gm-key small">LB</kbd>
-    <GamingTabs {section} onshow={show} />
+    <GamingTabs {section} onshow={(next) => show(next)} />
     <kbd class="gm-key small">RB</kbd>
     <p class="gm-status" role="status">{scanning ? t('gaming.scanning') : scanText}{#if wfmText} · {wfmText}{/if}</p>
   </header>
   <div class="gm-notices"><GamingOffer /></div>
   <main class="gm-body">
-    <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {results} {market} {priceRule} {bulkSlugs} {liveListed} {ready} {pending} {hasInventory} {restoring} {canList} {blockReason} {actionLabel} {tradeAllowance} {adviceError} {adviceRetrying} {historyNote} {calculationError} {marketLoadError} {marketReloading} {onreloadmarket} {onlist} {oncheck} {onretry} /></div>
+    <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {hidden} onopenhidden={() => show('orders', true)} {results} {market} {priceRule} {bulkSlugs} {liveListed} {ready} {pending} {hasInventory} {restoring} {canList} {blockReason} {actionLabel} {tradeAllowance} {adviceError} {adviceRetrying} {historyNote} {calculationError} {marketLoadError} {marketReloading} {onreloadmarket} {onlist} {oncheck} {onretry} /></div>
     <div class="gm-pane" hidden={section !== 'rewards'}><GamingRewards bind:this={rewards} settings={overlay} status={overlayStatus} onenable={() => void setOverlay(true)} /></div>
-    <div class="gm-pane" hidden={section !== 'orders'}><GamingOrders bind:this={orders} controller={ordersController} active={section === 'orders'} {wfmStatus} unlocking={ordersUnlocking} onconnect={connect} onsignin={() => onauth('needs_login')} /></div>
+    <div class="gm-pane" hidden={section !== 'orders'}><GamingOrders bind:this={orders} controller={ordersController} active={section === 'orders'} {hidden} {hiddenOnly} onshowall={() => show('orders', false)} {wfmStatus} unlocking={ordersUnlocking} onconnect={connect} onsignin={() => onauth('needs_login')} /></div>
     <div class="gm-pane" hidden={section !== 'watches'}><GamingWatches bind:this={watches} active={section === 'watches'} oncount={(count) => (watchCount = count)} /></div>
     <div class="gm-pane" hidden={section !== 'ledger'}><GamingLedger {market} active={section === 'ledger'} /></div>
     <div class="gm-pane" hidden={section !== 'setup'}>

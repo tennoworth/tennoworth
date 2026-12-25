@@ -46,6 +46,7 @@ export const LOCAL_SETTING_KEYS: Record<SettingKey, string> = {
   display: 'wfminv:display-v1',
   sidebar: 'wfminv:sidebar-v1',
   'relic-crack-anyway': 'wfminv:relic-crack-anyway-v1',
+  'kept-hidden-listings': 'wfminv:kept-hidden-listings-v1',
   'app-language': 'wfminv:app-language-v1',
   'settings-collapsed': 'wfminv:settings-collapsed-v1',
   layout: 'wfminv:layout-v1',

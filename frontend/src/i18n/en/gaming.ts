@@ -61,6 +61,9 @@ export const GAMING = {
   'gaming.hidden': m('Hidden', 'Listing state.', 12),
   'gaming.hide': m('Hide', 'Row action: hide the listing on warframe.market.', 12),
   'gaming.show': m('Show', 'Row action: make the listing visible on warframe.market.', 12),
+  'gaming.showAllOrders': m('Show all', 'Button while Orders shows only the hidden listings: shows every listing again.', 16),
+  'gaming.noneHidden': m('Nothing left here to show buyers. Any listing you kept hidden, or that needs a fix, is under Show all.', 'Orders, after the last listing waiting to be shown was shown. The Show all button follows; use its wording.'),
+  'gaming.fixAllAfterShowAll': m('Show all to fix all prices', 'Orders heading line while only the hidden listings are shown: why Fix all prices is not offered.'),
   'gaming.priceQty': m('{price}p · {quantity} listed', 'Order row facts.'),
 
   'gaming.watchesCount': m('{count} of {max} watches', 'Watches heading line.'),

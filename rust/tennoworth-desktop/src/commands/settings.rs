@@ -150,6 +150,7 @@ const WEBVIEW_SETTINGS: &[&str] = &[
     "display",
     "filters-open",
     "keep-copies-nudge-dismissed",
+    "kept-hidden-listings",
     "keyboard",
     "layout",
     "listing-health",
