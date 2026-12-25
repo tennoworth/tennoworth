@@ -3,6 +3,7 @@
   import Select from '../../ui/Select.svelte';
   import { HIDE_RANKED_OFF, PRESET_NAMES, type PresetName } from '../../domain/presets';
   import { MAX_PLAN_ITEMS, MAX_PROTECTED } from '../../domain/limits';
+  import type { NoPicks } from './sell-workspace.svelte';
   import { selectPicks, MIN_PICK_SCORE, LIQUID_VOL } from '../../domain/sell-priority';
 
 
@@ -60,6 +61,8 @@
     openListingFlow(rows?: ListingCandidate | ListingCandidate[]): void;
     /** Opens the Keep editor. */
     onkeep?: () => void;
+    /** Why no pick shows, when none does. */
+    noPicks?: NoPicks;
     pendingBanner: Snippet;
     // The keep-rules strip: rendered under the view title, after stale-data notices.
     keep?: Snippet;
@@ -112,7 +115,7 @@
 
     applyPreset, setReserveCopies, toggleFiltersOpen, 
     dismissSellOnboarding, dismissKeepCopiesNudge,
-    openListingFlow, onkeep, receipts, onmakevisible, onopenorders,
+    openListingFlow, onkeep, noPicks = 'none', receipts, onmakevisible, onopenorders,
     pendingBanner, keep, estimatedGuidance = false, canList = true, listBlock = null, wfmState = null, unavailableCount = 0, listingActionLabel, oncheckListings, calculationPending = false, picksPending = calculationPending, calculationError = null, onretryCalculation, calculationErrorShown = false,
   tradeAllowance = null, bulkSlugs = null, liveListed = () => 0, listedCopies, priceRule = null, market = null,
   }: Props = $props();
@@ -291,6 +294,10 @@
 
   // Preset-driven empty states reset the preset; hand-filter ones relax the
   // offending slider. A price slider can't rescue a "no vaulted parts" empty.
+  const NO_PICKS = {
+    view: ['sell.noPicksViewTitle', 'sell.noPicksViewBody'], held: ['sell.noPicksHeldTitle', 'sell.emptyReservedBody'],
+    unknown: ['sell.noPicksUnknownTitle', 'sell.noPicksUnknownBody'], none: ['sell.noPicksTitle', 'sell.noPicksBody'],
+  } as const;
   const PRESET_EMPTY_KINDS = new Set(['tag', 'vault', 'ducats', 'vol', 'median', 'spares', 'advice']);
   function relaxFilters({ kind }: { kind: string }) {
     if (kind === 'price') minPrice = 1;
@@ -412,9 +419,12 @@
 {#if calculationReady && !picksPending && results.length > 0 && allPicks.length === 0}
   <div class="card empty">
     <div>
-      <strong>{t('sell.noPicksTitle')}</strong>
-      <p class="muted">{t('sell.noPicksBody')}</p>
+      <strong>{t(NO_PICKS[noPicks][0])}</strong>
+      <p class="muted">{t(NO_PICKS[noPicks][1])}</p>
     </div>
+    {#if noPicks === 'view'}<button onclick={() => { applyPreset('default'); minOwned = 1; }}>{t('sell.backToDefault')}</button>
+    {:else if noPicks === 'held' && onkeep}<button onclick={onkeep}>{t('keep.change')}</button>
+    {:else if noPicks === 'unknown' && oncheckListings}<button onclick={oncheckListings}>{listingActionLabel ?? t('sell.checkListings')}</button>{/if}
   </div>
 {/if}
 

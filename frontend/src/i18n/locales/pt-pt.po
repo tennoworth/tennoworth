@@ -753,6 +753,36 @@ msgctxt "sell.noPicksBody"
 msgid "Nothing owned is a pick today - check the table below for the rest."
 msgstr "Nada do que tem é sugestão hoje - veja o resto na tabela abaixo."
 
+#. Card heading when the filters or preset hide the top picks.
+#, fuzzy
+msgctxt "sell.noPicksViewTitle"
+msgid "No picks in this view."
+msgstr "Nenhuma sugestão nesta vista."
+
+#. Card text. Default is the preset name; translate it as the preset is.
+#, fuzzy
+msgctxt "sell.noPicksViewBody"
+msgid "These filters hide your picks. The Default preset shows them."
+msgstr "Estes filtros escondem as suas sugestões. A predefinição Padrão mostra-as."
+
+#. Card heading when keep rules or listings hold every copy.
+#, fuzzy
+msgctxt "sell.noPicksHeldTitle"
+msgid "Nothing you own is free to sell."
+msgstr "Nada do que tem está livre para vender."
+
+#. Card heading while the copies that can be sold are unknown.
+#, fuzzy
+msgctxt "sell.noPicksUnknownTitle"
+msgid "Picks wait for your quantities."
+msgstr "As sugestões aguardam as suas quantidades."
+
+#. Card text.
+#, fuzzy
+msgctxt "sell.noPicksUnknownBody"
+msgid "How many copies you can sell is not known yet."
+msgstr "Ainda não se sabe quantas cópias pode vender."
+
 #. Heading of the best items to sell now.
 #, fuzzy
 msgctxt "sell.topPicks"
@@ -4615,6 +4645,12 @@ msgctxt "session.tradesNote"
 msgid "Estimated trades = quantity ÷ suggested units per trade, summed across the batch. Buyers may agree different quantities. Posting listings does not spend in-game trades."
 msgstr "Trocas estimadas = quantidade ÷ unidades sugeridas por troca, somadas em todo o lote. Os compradores podem acordar outras quantidades. Publicar anúncios não gasta trocas do jogo."
 
+#. In place of the batch after its data failed to load; the Retry button is higher on the page.
+#, fuzzy
+msgctxt "session.notLoaded"
+msgid "No batch yet: Trade Session could not be loaded. Retry above."
+msgstr "Ainda sem lote: não foi possível carregar a sessão de troca. Tente de novo acima."
+
 #. In place of the table.
 #, fuzzy
 msgctxt "session.noBatch"
@@ -4937,6 +4973,30 @@ msgstr "Conselho: esperar com {items}."
 msgctxt "sets.buildOrBuy"
 msgid "build it or buy it"
 msgstr "montar ou comprar"
+
+#. After the parts to buy: those the player owns, which the keep rules or a live listing hold back; parts is a list such as "Barrel, Blueprint".
+#, fuzzy
+msgctxt "sets.missingHeld"
+msgid "Already owned, but kept or listed: {parts}."
+msgstr "Já tem, mas guardado ou anunciado: {parts}."
+
+#. Empty state heading: keep rules or listings hold every part.
+#, fuzzy
+msgctxt "sets.heldTitle"
+msgid "Your parts are held back."
+msgstr "As suas peças estão retidas."
+
+#. Empty state.
+#, fuzzy
+msgctxt "sets.heldBody"
+msgid "You own parts Set picks could use, but your keep rules hold them or they are already listed."
+msgstr "Tem peças que serviriam, mas as suas regras retêm-nas ou já estão anunciadas."
+
+#. Empty state without an inventory.
+#, fuzzy
+msgctxt "sets.scanBody"
+msgid "Scan the game to check your parts against prime sets."
+msgstr "Analise o jogo para comparar as suas peças com os sets Prime."
 
 #. Empty state heading.
 #, fuzzy
@@ -7036,6 +7096,18 @@ msgstr "Falha na verificação ao vivo: {error}"
 msgctxt "orders.show"
 msgid "Show"
 msgstr "Mostrar"
+
+#. Tooltip of a dash in place of a filter count.
+#, fuzzy
+msgctxt "orders.countUnknown"
+msgid "Unknown until your listings load"
+msgstr "Desconhecido até os seus anúncios carregarem"
+
+#. Tooltip of a dash in place of the Issues count.
+#, fuzzy
+msgctxt "orders.issuesUnknown"
+msgid "Unknown until your listings are checked"
+msgstr "Desconhecido até os seus anúncios serem verificados"
 
 #. Filter button.
 #. Max 8 characters.

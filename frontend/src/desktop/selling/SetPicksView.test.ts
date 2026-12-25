@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { createRawSnippet, type ComponentProps } from 'svelte';
 import type { ListingCandidate } from '../../contracts/listing';
@@ -159,4 +159,43 @@ it('tells the player nothing to do before Sell has scored the parts', () => {
     context: new Map([[DESKTOP_CONTEXT, { buildPlan: vi.fn() }]]),
   });
   expect(screen.getByRole('status').textContent).toBe('Calculating set opportunities…');
+});
+
+describe('an empty Set picks', () => {
+  const emptyView = (more: Partial<ComponentProps<typeof SetPicksView>>) => render(SetPicksView, {
+    props: { inventory: { market: { items: {}, set_to_parts: {} }, resolved: { owned: new Map() } } as unknown as InventoryController, setSurfaceAge: null, keepSection: createRawSnippet(() => ({ render: () => '<div></div>' })), guidanceUnavailable: false,
+      setResult: { phase: 'done', error: null, value: [] } as unknown as DomainResult<SetReco[]>, setRecos: [], adviceMap: new Map(), onretry: () => {}, picks: new Map(), ...act, ...more },
+    context: new Map([[DESKTOP_CONTEXT, { buildPlan: vi.fn() }]]),
+  });
+  it('blames the keep rules when they hide the parts, and offers them', async () => {
+    const onkeep = vi.fn();
+    emptyView({ empty: 'held', onkeep });
+    expect(screen.queryByText(/own enough prime parts/)).toBeNull();
+    expect(screen.getByText(/your keep rules hold them/)).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Change what I keep' }));
+    expect(onkeep).toHaveBeenCalled();
+  });
+  it('says the player owns too few parts only when that is so', () => {
+    emptyView({ empty: 'none' });
+    expect(screen.getByText(/own enough prime parts/)).toBeTruthy();
+  });
+  it('claims nothing while prices or quantities are missing', () => {
+    const view = emptyView({ empty: 'none', marketNotice: createRawSnippet(() => ({ render: () => '<p>Prices offline</p>' })) });
+    expect(screen.getByText('Prices offline')).toBeTruthy();
+    expect(screen.queryByText(/own enough prime parts/)).toBeNull();
+    view.unmount();
+    emptyView({ empty: 'unknown' });
+    expect(screen.queryByText(/own enough prime parts/)).toBeNull();
+  });
+});
+
+it('says a part to buy is already owned when a rule or listing holds it', () => {
+  const missing = { ...reco('ivara_prime_set'), set_name: 'Ivara Prime' };
+  const inventory = { market: { items: {}, set_to_parts: {} }, resolved: { owned: new Map([['b', { slug: 'ivara_prime_set_b', name: 'B', count: 1, subtype: null }]]) } } as unknown as InventoryController;
+  render(SetPicksView, {
+    props: { inventory, setSurfaceAge: null, keepSection: createRawSnippet(() => ({ render: () => '<div></div>' })), guidanceUnavailable: false,
+      setResult: { phase: 'done', error: null, value: [missing] } as unknown as DomainResult<SetReco[]>, setRecos: [missing], adviceMap: new Map(), onretry: () => {}, picks: doing([missing]), ...act },
+    context: new Map([[DESKTOP_CONTEXT, { buildPlan: vi.fn() }]]),
+  });
+  expect(screen.getByText('Already owned, but kept or listed: B.')).toBeTruthy();
 });

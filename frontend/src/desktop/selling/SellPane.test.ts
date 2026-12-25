@@ -60,6 +60,25 @@ describe('SellPane', () => {
     expect(onreloadmarket).toHaveBeenCalledOnce();
   });
 
+  // A preset that hides the picks is not a day without any.
+  it('says why no pick shows and offers what brings them back', async () => {
+    const waiting = [row({ sellable: 0 })];
+    const applyPreset = vi.fn(), onkeep = vi.fn(), oncheckListings = vi.fn();
+    const { rerender } = renderPane({ results: waiting, noPicks: 'view', applyPreset });
+    expect(screen.getByText('No picks in this view.')).toBeTruthy();
+    expect(screen.queryByText(/Nothing owned is a pick today/)).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Back to Default' }));
+    expect(applyPreset).toHaveBeenCalledWith('default');
+    await rerender({ results: waiting, noPicks: 'held', onkeep });
+    expect(screen.getByText('Nothing you own is free to sell.')).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: 'Change what I keep' }));
+    expect(onkeep).toHaveBeenCalled();
+    await rerender({ results: waiting, noPicks: 'unknown', oncheckListings, listingActionLabel: 'Scan game' });
+    expect(screen.getByText('Picks wait for your quantities.')).toBeTruthy();
+    await rerender({ results: waiting, noPicks: 'none' });
+    expect(screen.getByText('No picks clear the bar right now.')).toBeTruthy();
+  });
+
   it('labels the bulk listing action without a batch size and states the staged count in its title', () => {
     renderPane();
     expect(screen.getByRole('heading', { name: 'Sell' })).toBeTruthy();

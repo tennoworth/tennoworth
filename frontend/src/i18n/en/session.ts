@@ -89,6 +89,7 @@ export const SESSION = {
   'session.checksFailed': m('{count, plural, one {# price check failed; that item retains its previous price.} other {# price checks failed; those items retain their previous prices.}}', 'Status.'),
   'session.competitorsChecked': m('Online competitors checked; your own orders are excluded.', 'Status.'),
   'session.tradesNote': m('Estimated trades = quantity ÷ suggested units per trade, summed across the batch. Buyers may agree different quantities. Posting listings does not spend in-game trades.', 'Note below the table.'),
+  'session.notLoaded': m('No batch yet: Trade Session could not be loaded. Retry above.', 'In place of the batch after its data failed to load; the Retry button is higher on the page.'),
   'session.noBatch': m('No eligible batch yet. Scan the game, check protected quantities, or choose another intent.', 'In place of the table.'),
   'session.noBatchBecause': m('{count, plural, one {Nothing to list: {reason}} other {Nothing to list. All # items are out: {reason}}}', 'In place of the table; reason is a sentence from the planner.'),
   'session.noBatchMixed': m('{count, plural, one {Nothing to list. The item left out says why below.} other {Nothing to list. The # items left out say why below.}}', 'In place of the table, above the list of items left out and their reasons.'),

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { NoPicks } from '../selling/sell-workspace.svelte';
   import { SECTIONS, type Section } from './sections';
   import { onMount } from 'svelte';
   import { t } from '../../i18n/i18n.svelte';
@@ -21,7 +22,10 @@
   /** Sections whose rows name an item, so View opens its details. */
   const WITH_DETAILS: Section[] = ['sell', 'watches', 'ledger'];
 
-  let { ordersIssues, market, priceRule, bulkSlugs, liveListed, results, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, oncheck, adviceError, adviceRetrying, historyNote, calculationError, marketLoadError, marketReloading, onreloadmarket, onretry, tradeAllowance, scanning, scanText, wfmStatus, ordersUnlocking = false, autoScan, overlayPort, orders: ordersController, section = $bindable('sell'), onlist, onscan, onauth, onsignout, ondesktop }: {
+  let { ordersIssues, market, priceRule, bulkSlugs, liveListed, results, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, oncheck, adviceError, adviceRetrying, historyNote, calculationError, marketLoadError, marketReloading, onreloadmarket, onretry, tradeAllowance, scanning, scanText, wfmStatus, ordersUnlocking = false, autoScan, overlayPort, orders: ordersController, section = $bindable('sell'), onlist, onscan, onauth, onsignout, ondesktop, noPicks, onkeep, ondefaultview }: {
+    noPicks?: NoPicks;
+    onkeep?: () => void;
+    ondefaultview?: () => void;
     results: SellRow[];
     ready: boolean;
     pending: boolean;
@@ -152,7 +156,7 @@
   </header>
   <div class="gm-notices"><GamingOffer /></div>
   <main class="gm-body">
-    <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {results} {market} {priceRule} {bulkSlugs} {liveListed} {ready} {pending} {hasInventory} {restoring} {canList} {blockReason} {actionLabel} {tradeAllowance} {adviceError} {adviceRetrying} {historyNote} {calculationError} {marketLoadError} {marketReloading} {onreloadmarket} {onlist} {oncheck} {onretry} /></div>
+    <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {noPicks} {onkeep} {ondefaultview} {results} {market} {priceRule} {bulkSlugs} {liveListed} {ready} {pending} {hasInventory} {restoring} {canList} {blockReason} {actionLabel} {tradeAllowance} {adviceError} {adviceRetrying} {historyNote} {calculationError} {marketLoadError} {marketReloading} {onreloadmarket} {onlist} {oncheck} {onretry} /></div>
     <div class="gm-pane" hidden={section !== 'rewards'}><GamingRewards bind:this={rewards} settings={overlay} status={overlayStatus} onenable={() => void setOverlay(true)} /></div>
     <div class="gm-pane" hidden={section !== 'orders'}><GamingOrders bind:this={orders} controller={ordersController} active={section === 'orders'} {wfmStatus} unlocking={ordersUnlocking} onconnect={connect} onsignin={() => onauth('needs_login')} /></div>
     <div class="gm-pane" hidden={section !== 'watches'}><GamingWatches bind:this={watches} active={section === 'watches'} oncount={(count) => (watchCount = count)} /></div>

@@ -913,6 +913,7 @@ table.tw tr.busy td { color: var(--muted); }
 .ui-segmented > :focus-visible { outline-offset: -4px; }
 .ui-segmented > :is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [aria-current="true"]):focus-visible { outline-color: var(--on-ink); }
 .ui-segmented .n { font-family: var(--font-mono); font-size: var(--text-caption); }
+.ui-segmented [aria-pressed="true"] .n .missing { color: inherit; }
 .ui-segmented.xs > :is(button, a) { min-height: var(--ctl-xs); padding: 0 var(--s2); }
 
 /* Transitions get 0s, not a token duration: transition-property defaults to

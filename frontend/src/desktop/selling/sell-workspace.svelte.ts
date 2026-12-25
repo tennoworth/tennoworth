@@ -14,10 +14,18 @@ import { withSets } from './set-rows';
 import { createPreviousScan, placeCopies, setMarket } from './previous-scan.svelte';
 import { DomainResult } from './domain-result.svelte';
 import { computeResults as computeFilteredResults, computeAvailableTags, computeEmptyReason, type FilterState } from '../../domain/filter-engine';
-import { PRESETS, presetStillMatches } from '../../domain/presets';
+import { PRESETS, presetFilterValues, presetStillMatches } from '../../domain/presets';
 import { baroPhase } from '../../domain/baro-board';
 import { baroLocation } from '../../ui/format';
 import { allocationId, lookup } from '../../domain/market';
+import { selectPicks } from '../../domain/sell-priority';
+
+/** Why no Top pick shows: the view's filters hide those the Default preset
+ *  has, rules and listings hold every copy, the copies are not known, or
+ *  nothing owned is worth a pick. */
+export type NoPicks = 'view' | 'held' | 'unknown' | 'none';
+
+const DEFAULT_VIEW: FilterState = { ...presetFilterValues('default'), minOwned: 1, vaultOnly: false, ducatsOnly: false, minVol: 0, minMedian: 0, typesAny: [], sparesOnly: false, adviceOnly: false };
 
 export function createSellWorkspace({ inventory, filters, protection, listing, services, getView, getNow }: { inventory: InventoryController; filters: FilterController; protection: ProtectionController; listing: ListingController; services: Pick<DesktopServices, 'scoreInventoryNative' | 'evaluateAdvisor' | 'setRecos' | 'completeSets' | 'relicPlan' | 'baroValue'>; getView: () => View; getNow: () => number }) {
   const { scoreInventoryNative, evaluateAdvisor, setRecos: loadSetRecos, completeSets: loadCompleteSets, relicPlan: loadRelicPlan } = services;
@@ -242,6 +250,24 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
       return set ? { ...row, set } : inSets ? { ...row, in_sets: inSets } : row;
     });
   });
+  let noPicks = $derived.by((): NoPicks | null => {
+    if (!inventory.market || selectPicks(results).length) return null;
+    const facts = guidedSets.sets.size ? new Map([...defaultFacts.value, ...setFacts.value]) : defaultFacts.value;
+    const rows = computeFilteredResults(sellOwned, inventory.market, DEFAULT_VIEW, facts, adviceMap, guidedSets.availability, undefined, undefined, quantityUnknownKeys);
+    if (selectPicks(rows).length) return 'view';
+    const known = rows.filter(row => !row.quantity_unknown);
+    if (rows.length && !known.length) return 'unknown';
+    return known.length && known.every(row => row.sellable === 0) ? 'held' : 'none';
+  });
+  // With no set to pick from the free copies, whether all the copies would
+  // give one: the player then has the parts and their rules hide them.
+  const heldSets = new DomainResult<boolean>(() => false);
+  $effect(() => {
+    const market = inventory.market;
+    const owned = knownOwned;
+    if (getView() !== 'sets' || setResult.phase !== 'done' || setResult.value.length || !market?.set_to_parts || !owned.size) { untrack(() => heldSets.clear()); return; }
+    return untrack(() => heldSets.start(async () => (await loadSetRecos(owned, market)).length > 0));
+  });
   $effect(() => {
     void calculationEpoch;
     const run = setInput(calcInputs);
@@ -423,6 +449,14 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
     get listableRows() { return listableRows; },
     get setRecos() { return setRecos; },
     get completeSets() { return completeSets; },
+    get noPicks() { return noPicks; },
+    /** Why Set picks is empty; null until that is known. */
+    get noSets(): 'scan' | 'unknown' | 'held' | 'none' | null {
+      if (!inventory.resolved.owned.size) return 'scan';
+      if (!knownOwned.size) return 'unknown';
+      if (heldSets.phase === 'loading') return null;
+      return heldSets.value ? 'held' : 'none';
+    },
     get availableTags() { return availableTags; },
     get availableTypes() { return availableTypes; },
     get totalPotential() { return totalPotential; },

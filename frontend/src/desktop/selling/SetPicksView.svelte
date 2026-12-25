@@ -12,7 +12,7 @@ import { formatLocale, t } from '../../i18n/i18n.svelte';
 import { NOTE_LABEL, setAdvice } from './advice';
 import type { SetPick } from './set-picks.svelte';
 import type { ListingCandidate } from '../../contracts/listing';
-  let { inventory, setSurfaceAge, keepSection, guidanceUnavailable, setResult, setRecos, adviceMap, onretry, picks, picksPending = false, picksError = null, canList, blockReason = null, checkLabel, oncheck, onlist }: {
+  let { inventory, setSurfaceAge, keepSection, guidanceUnavailable, setResult, setRecos, adviceMap, onretry, picks, picksPending = false, picksError = null, canList, blockReason = null, checkLabel, oncheck, onlist, empty = null, marketNotice, onkeep, onscan }: {
     inventory: InventoryController;
     setSurfaceAge: string | null;
     keepSection: Snippet;
@@ -33,6 +33,12 @@ import type { ListingCandidate } from '../../contracts/listing';
     checkLabel: string;
     oncheck: () => void;
     onlist: (rows: ListingCandidate[]) => void;
+    /** Why there is no row; null while that is worked out. */
+    empty?: 'scan' | 'unknown' | 'held' | 'none' | null;
+    /** Shown in place of the picks while there are no prices to judge by. */
+    marketNotice?: Snippet;
+    onkeep?: () => void;
+    onscan?: () => void;
   } = $props();
   let error = $derived(setResult.error ?? picksError);
   // Each comparison is a native calculation over the snapshot, so it runs
@@ -53,6 +59,11 @@ import type { ListingCandidate } from '../../contracts/listing';
   function keptBack(r: SetReco): number {
     const listed = new Set((r.spares ?? []).map((s) => s.slug));
     return r.parts.reduce((n, p) => n + (listed.has(p.slug) ? p.required : 0), 0);
+  }
+  /** Missing parts the player does own, in copies a rule or a listing holds. */
+  function heldMissing(r: SetReco): string {
+    const owned = (slug: string) => [...inventory.resolved.owned.values()].reduce((n, row) => n + (row.slug === slug && !row.subtype ? row.count : 0), 0);
+    return (r.missing ?? []).filter((m) => owned(m.slug) > (r.parts.find((p) => p.slug === m.slug)?.count ?? 0)).map((m) => partName(r, m.name)).join(', ');
   }
   const DO = { complete_set: 'sets.completeSet', sell_sets: 'sets.sellSets', list_parts: 'sets.listParts', list_spares: 'sets.listSpares', wait: 'table.verdict.wait' } as const;
 
@@ -77,7 +88,8 @@ import type { ListingCandidate } from '../../contracts/listing';
         {/if}
       </section>
       {@render keepSection()}
-      {#if guidanceUnavailable}<p class="muted">{t('sets.waiting')}</p>
+      {#if marketNotice}{@render marketNotice()}
+      {:else if guidanceUnavailable || (empty === 'unknown' && !setRecos.length)}<p class="muted">{t('sets.waiting')}</p>
       {:else if setResult.phase === 'loading' || (picksPending && setRecos.length > 0)}
         <div class="ui-notice" role="status">{t('sets.calculating')}</div>
       {:else if error}
@@ -147,6 +159,8 @@ import type { ListingCandidate } from '../../contracts/listing';
                   {const ownedCount = $derived(r.parts.reduce((n, p) => n + Math.min(p.count, p.required), 0))}
                   <Rich text={t('sets.buy', { parts: (r.missing ?? []).map((m) => `${m.quantity > 1 ? `${m.quantity}× ` : ''}${m.name}`).join(' + '), cost: r.missing_cost ?? '', ask: r.set_low_sell ?? '' })} />
                   <span data-shell><Rich text={t('sets.uplift', { count: ownedCount, uplift: r.net_plat, parts: r.parts_low_sell ?? '' })} /></span>
+                  {const held = $derived(heldMissing(r))}
+                  {#if held}<span data-shell>{t('sets.missingHeld', { parts: held })}</span>{/if}
                   {#if r.set_top_buy !== undefined && r.instant_uplift !== undefined}
                     <Rich text={t(r.instant_uplift >= 0 ? 'sets.instantGain' : 'sets.instantLoss', { bid: r.set_top_buy, amount: Math.abs(r.instant_uplift) })} />
                   {/if}
@@ -190,12 +204,14 @@ import type { ListingCandidate } from '../../contracts/listing';
           </table>
           </div>
         </section>
-      {:else}
+      {:else if empty}
         <div data-shell class="card ui-panel empty">
           <div data-shell>
-            <strong data-shell>{t('sets.noneTitle')}</strong>
-            <p data-shell class="muted">{t('sets.noneBody')}</p>
+            <strong data-shell>{t(empty === 'held' ? 'sets.heldTitle' : 'sets.noneTitle')}</strong>
+            <p data-shell class="muted">{t(empty === 'held' ? 'sets.heldBody' : empty === 'scan' ? 'sets.scanBody' : 'sets.noneBody')}</p>
           </div>
+          {#if empty === 'held' && onkeep}<button type="button" class="btn" onclick={onkeep}>{t('keep.change')}</button>
+          {:else if empty === 'scan' && onscan}<button type="button" class="btn" onclick={onscan}>{t('listing.action.scan')}</button>{/if}
         </div>
       {/if}
 

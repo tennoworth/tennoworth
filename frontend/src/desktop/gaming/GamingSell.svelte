@@ -2,13 +2,18 @@
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import { selectPicks } from '../../domain/sell-priority';
   import { pickReason } from '../selling/pick-reason';
+  import type { NoPicks } from '../selling/sell-workspace.svelte';
   import type { SellRow } from '../../contracts/selling';
   import type { Market, TradeAllowance } from '../../contracts/data';
   import type { PriceRule } from '../../domain/price-rule';
   import { listingPrice } from '../selling/listing-price';
   import { busy } from '../../ui/keyboard-actions';
 
-  let { results, market, priceRule, bulkSlugs, liveListed = () => 0, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, tradeAllowance, adviceError, adviceRetrying, historyNote, calculationError, marketLoadError, marketReloading, onreloadmarket, onlist, oncheck, onretry }: {
+  let { results, market, priceRule, bulkSlugs, liveListed = () => 0, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, tradeAllowance, adviceError, adviceRetrying, historyNote, calculationError, marketLoadError, marketReloading, onreloadmarket, onlist, oncheck, onretry, noPicks = 'none', onkeep, ondefaultview }: {
+    /** Why no pick shows, and the way out of the two the pad cannot reach. */
+    noPicks?: NoPicks;
+    onkeep?: () => void;
+    ondefaultview?: () => void;
     results: SellRow[];
     market: Market | null;
     priceRule: PriceRule;
@@ -115,7 +120,15 @@
   {:else if !ready}
     {#if pending}<div class="gm-empty"><p>{t('gaming.calculating')}</p></div>{/if}
   {:else if picks.length === 0}
-    <div class="gm-empty"><strong>{t('gaming.noPicksTitle')}</strong><p>{t('gaming.noPicksBody')}</p></div>
+    {#if noPicks === 'view'}
+      <div class="gm-empty"><strong>{t('sell.noPicksViewTitle')}</strong><p>{t('sell.noPicksViewBody')}</p>{#if ondefaultview}<button type="button" class="gm-action primary" data-pad-default onclick={ondefaultview}>{t('sell.backToDefault')}</button>{/if}</div>
+    {:else if noPicks === 'held'}
+      <div class="gm-empty"><strong>{t('sell.noPicksHeldTitle')}</strong><p>{t('sell.emptyReservedBody')}</p>{#if onkeep}<button type="button" class="gm-action primary" data-pad-default onclick={onkeep}>{t('keep.change')}</button>{/if}</div>
+    {:else if noPicks === 'unknown'}
+      <div class="gm-empty"><strong>{t('sell.noPicksUnknownTitle')}</strong><p>{t('sell.noPicksUnknownBody')}</p></div>
+    {:else}
+      <div class="gm-empty"><strong>{t('gaming.noPicksTitle')}</strong><p>{t('gaming.noPicksBody')}</p></div>
+    {/if}
   {:else}
     <ul class="gm-list" data-pad-scroll>
       {#each picks as p, index (p.key ?? p.slug)}

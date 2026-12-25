@@ -753,6 +753,36 @@ msgctxt "sell.noPicksBody"
 msgid "Nothing owned is a pick today - check the table below for the rest."
 msgstr "오늘은 보유한 아이템 중 추천할 것이 없습니다. 나머지는 아래 표를 확인하세요."
 
+#. Card heading when the filters or preset hide the top picks.
+#, fuzzy
+msgctxt "sell.noPicksViewTitle"
+msgid "No picks in this view."
+msgstr "이 보기에는 추천이 없습니다."
+
+#. Card text. Default is the preset name; translate it as the preset is.
+#, fuzzy
+msgctxt "sell.noPicksViewBody"
+msgid "These filters hide your picks. The Default preset shows them."
+msgstr "이 필터가 추천을 숨기고 있습니다. 기본 프리셋에서 볼 수 있습니다."
+
+#. Card heading when keep rules or listings hold every copy.
+#, fuzzy
+msgctxt "sell.noPicksHeldTitle"
+msgid "Nothing you own is free to sell."
+msgstr "판매할 수 있는 보유 품목이 없습니다."
+
+#. Card heading while the copies that can be sold are unknown.
+#, fuzzy
+msgctxt "sell.noPicksUnknownTitle"
+msgid "Picks wait for your quantities."
+msgstr "추천이 수량 확인을 기다립니다."
+
+#. Card text.
+#, fuzzy
+msgctxt "sell.noPicksUnknownBody"
+msgid "How many copies you can sell is not known yet."
+msgstr "판매할 수 있는 수량을 아직 알 수 없습니다."
+
 #. Heading of the best items to sell now.
 #, fuzzy
 msgctxt "sell.topPicks"
@@ -4615,6 +4645,12 @@ msgctxt "session.tradesNote"
 msgid "Estimated trades = quantity ÷ suggested units per trade, summed across the batch. Buyers may agree different quantities. Posting listings does not spend in-game trades."
 msgstr "예상 거래 수 = 수량 ÷ 추천 거래당 개수를 묶음 전체에 합산한 값입니다. 구매자가 다른 수량에 합의할 수도 있습니다. 등록 자체로는 게임 내 거래 횟수가 소모되지 않습니다."
 
+#. In place of the batch after its data failed to load; the Retry button is higher on the page.
+#, fuzzy
+msgctxt "session.notLoaded"
+msgid "No batch yet: Trade Session could not be loaded. Retry above."
+msgstr "아직 묶음이 없습니다. 거래 세션을 불러오지 못했습니다. 위에서 다시 시도하세요."
+
 #. In place of the table.
 #, fuzzy
 msgctxt "session.noBatch"
@@ -4937,6 +4973,30 @@ msgstr "조언: 대기: {items}."
 msgctxt "sets.buildOrBuy"
 msgid "build it or buy it"
 msgstr "제작 또는 구매"
+
+#. After the parts to buy: those the player owns, which the keep rules or a live listing hold back; parts is a list such as "Barrel, Blueprint".
+#, fuzzy
+msgctxt "sets.missingHeld"
+msgid "Already owned, but kept or listed: {parts}."
+msgstr "이미 보유 중이지만 보관 중이거나 등록됨: {parts}."
+
+#. Empty state heading: keep rules or listings hold every part.
+#, fuzzy
+msgctxt "sets.heldTitle"
+msgid "Your parts are held back."
+msgstr "부품이 묶여 있습니다."
+
+#. Empty state.
+#, fuzzy
+msgctxt "sets.heldBody"
+msgid "You own parts Set picks could use, but your keep rules hold them or they are already listed."
+msgstr "쓸 수 있는 부품이 있지만 보관 규칙에 묶여 있거나 이미 등록되어 있습니다."
+
+#. Empty state without an inventory.
+#, fuzzy
+msgctxt "sets.scanBody"
+msgid "Scan the game to check your parts against prime sets."
+msgstr "게임을 스캔해 부품을 Prime 세트와 대조하세요."
 
 #. Empty state heading.
 #, fuzzy
@@ -7036,6 +7096,18 @@ msgstr "실시간 확인 실패: {error}"
 msgctxt "orders.show"
 msgid "Show"
 msgstr "표시"
+
+#. Tooltip of a dash in place of a filter count.
+#, fuzzy
+msgctxt "orders.countUnknown"
+msgid "Unknown until your listings load"
+msgstr "등록 목록을 불러올 때까지 알 수 없음"
+
+#. Tooltip of a dash in place of the Issues count.
+#, fuzzy
+msgctxt "orders.issuesUnknown"
+msgid "Unknown until your listings are checked"
+msgstr "등록 목록을 확인할 때까지 알 수 없음"
 
 #. Filter button.
 #. Max 8 characters.
