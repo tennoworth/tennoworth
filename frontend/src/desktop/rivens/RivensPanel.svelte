@@ -585,8 +585,6 @@
      app.css; only riven-specific styles live here. Cells start at the top so a
      riven's weapon, verdict, first stat and numbers share one line however tall
      its stats and reasons make the row. */
-  /* Automatic layout reads the column widths as minimums, so a header longer
-     in another language widens its column instead of being cut. */
   table.tw.fixed { min-width: 62rem; table-layout: auto; }
   /* A border snaps to whole pixels; the shared 1px row tile blurs on half-pixel rows. */
   tbody > tr:not(:first-child) > td { border-top-color: var(--hairline); background-image: none; }
