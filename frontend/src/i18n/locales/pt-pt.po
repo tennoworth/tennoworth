@@ -1638,6 +1638,18 @@ msgctxt "sell.emptyDucatsBody"
 msgid "Ducats are Baro Ki'Teer's currency - only prime parts and blueprints carry them."
 msgstr "Ducats são a moeda do Baro Ki'Teer - só partes e diagramas Prime valem Ducats."
 
+#. Empty state heading in the Ducats preset.
+#, fuzzy
+msgctxt "sell.emptyReservedTitle"
+msgid "{count, plural, one {Nothing free to scrap: # ducat item is held back.} other {Nothing free to scrap: # ducat items are held back.}}"
+msgstr "{count, plural, one {Nada livre para trocar: # item de ducats está retido.} other {Nada livre para trocar: # itens de ducats estão retidos.}}"
+
+#. Empty state.
+#, fuzzy
+msgctxt "sell.emptyReservedBody"
+msgid "Your keep rules hold every copy, or they are already listed."
+msgstr "As suas regras retêm todas as cópias, ou já estão anunciadas."
+
 #. Empty state heading.
 #, fuzzy
 msgctxt "sell.emptySetsTitle"
@@ -13762,11 +13774,30 @@ msgctxt "baro.scheduleAge"
 msgid "⚠ schedule data {age} - may be a rotation behind"
 msgstr "⚠ dados do horário {age} - pode estar uma rotação atrasado"
 
-#. Summary; d = ducats.
+#. Summary; d = ducats. Copies the keep rules hold or that are listed are not counted.
 #, fuzzy
+#| msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
 msgctxt "baro.youHold"
-msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
-msgstr "{count, plural, one {Tem <b>{ducats}d</b> em <b>#</b> item que rende Ducats.} other {Tem <b>{ducats}d</b> em <b>#</b> itens que rendem Ducats.}}"
+msgid "{count, plural, one {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning item.} other {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning items.}}"
+msgstr "{count, plural, one {Tem <b>{ducats}d</b> livres para trocar em <b>#</b> item que rende ducats.} other {Tem <b>{ducats}d</b> livres para trocar em <b>#</b> itens que rendem ducats.}}"
+
+#. Summary when no copy is free.
+#, fuzzy
+msgctxt "baro.allHeld"
+msgid "Every ducat-earning copy you own is held by your keep rules or already listed, so there is nothing to scrap."
+msgstr "Todas as suas cópias que rendem ducats estão retidas pelas suas regras ou já anunciadas, por isso não há nada para trocar."
+
+#. Summary when the inventory has no ducat items.
+#, fuzzy
+msgctxt "baro.noneHeld"
+msgid "You own nothing that earns ducats."
+msgstr "Não tem nada que renda ducats."
+
+#. In place of the summary without an inventory.
+#, fuzzy
+msgctxt "baro.noScan"
+msgid "Scan the game to see how many ducats your parts are worth."
+msgstr "Analise o jogo para ver quantos ducats valem as suas peças."
 
 #. Advice. Ducats is the preset name; translate it as the preset is.
 #, fuzzy

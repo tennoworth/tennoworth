@@ -178,6 +178,8 @@ export const SELL = {
   'sell.emptyAdviceBody': m('Sell / Wait covers primes with release and vault dates - parts, blueprints, and sets. Relics, mods, and non-prime gear have no calendar to time against.', 'Empty state.'),
   'sell.emptyDucatsTitle': m('You own no prime parts with a ducat value.', 'Empty state heading.'),
   'sell.emptyDucatsBody': m("Ducats are Baro Ki'Teer's currency - only prime parts and blueprints carry them.", 'Empty state.'),
+  'sell.emptyReservedTitle': m('{count, plural, one {Nothing free to scrap: # ducat item is held back.} other {Nothing free to scrap: # ducat items are held back.}}', 'Empty state heading in the Ducats preset.'),
+  'sell.emptyReservedBody': m('Your keep rules hold every copy, or they are already listed.', 'Empty state.'),
   'sell.emptySetsTitle': m('You own nothing that trades as part of a prime set.', 'Empty state heading.'),
   'sell.emptySetsBody': m('The Sets preset only shows prime parts and assembled sets.', 'Empty state.'),
   'sell.emptyTagTitle': m('{count, plural, one {Nothing matches the active badge filter ({tags}).} other {Nothing matches the active badge filters ({tags}).}}', 'Empty state heading; tags is a list of tag names.'),

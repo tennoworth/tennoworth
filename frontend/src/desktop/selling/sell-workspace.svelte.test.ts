@@ -83,6 +83,31 @@ describe('sell workspace', () => {
     expect((session[4] as Map<string, number>).get('ash_prime_chassis|')).toBe(1);
   });
 
+  // Baro's ducat total counts what may be scrapped, and says so when rules or
+  // listings hold the rest: the raw count told a player who keeps nine of each
+  // to earmark parts they had decided to keep.
+  it('counts only free copies for Baro', async () => {
+    const held = { ...holding(0), estimated: 0 };
+    const { ws, services, stop } = workspace('baro', { snapshot_id: 1, items: {}, unknown: 0, unchecked: 0,
+      rows: { 'ash_prime_blueprint|': held, 'ash_prime_chassis|': holding(1) } });
+    cleanup = stop;
+    services.baroValue.mockImplementation((async (_stock: unknown, _market: unknown, owned: Map<string, OwnedRecord>) => {
+      const copies = [...owned.values()].reduce((sum, row) => sum + row.count, 0);
+      return { fodderItems: copies, fodderDucats: copies * 45 };
+    }) as never);
+    await vi.waitFor(() => { flushSync(); expect(ws().ducatStats).toEqual({ count: 1, total: 45, heldBack: true }); });
+  });
+
+  it('says nothing about ducats while no copy is placed', async () => {
+    const { ws, services, stop } = workspace('baro', { snapshot_id: null, items: {}, unknown: 0, unchecked: 0, rows: {} });
+    cleanup = stop;
+    services.baroValue.mockResolvedValue({ fodderItems: 0, fodderDucats: 0 });
+    flushSync();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(ws().ducatStats).toBeNull();
+    expect(services.baroValue).not.toHaveBeenCalled();
+  });
+
   // A goal whose recipe stopped resolving leaves every row estimated but none
   // available: Sell keeps its guidance and only the send waits for the goal.
   it('keeps guidance when the goal no longer resolves, and blocks only listing', () => {

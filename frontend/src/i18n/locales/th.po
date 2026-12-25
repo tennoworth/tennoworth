@@ -1638,6 +1638,18 @@ msgctxt "sell.emptyDucatsBody"
 msgid "Ducats are Baro Ki'Teer's currency - only prime parts and blueprints carry them."
 msgstr "Ducat คือสกุลเงินของ Baro Ki'Teer มีเฉพาะชิ้นส่วนและพิมพ์เขียว Prime เท่านั้น"
 
+#. Empty state heading in the Ducats preset.
+#, fuzzy
+msgctxt "sell.emptyReservedTitle"
+msgid "{count, plural, one {Nothing free to scrap: # ducat item is held back.} other {Nothing free to scrap: # ducat items are held back.}}"
+msgstr "{count, plural, one {ไม่มีอะไรให้แลก: ของที่แลก Ducat ได้ # ชิ้นถูกเก็บไว้} other {ไม่มีอะไรให้แลก: ของที่แลก Ducat ได้ # ชิ้นถูกเก็บไว้}}"
+
+#. Empty state.
+#, fuzzy
+msgctxt "sell.emptyReservedBody"
+msgid "Your keep rules hold every copy, or they are already listed."
+msgstr "กฎการเก็บของคุณกันไว้ทุกชิ้น หรือลงขายไปแล้ว"
+
 #. Empty state heading.
 #, fuzzy
 msgctxt "sell.emptySetsTitle"
@@ -13762,11 +13774,30 @@ msgctxt "baro.scheduleAge"
 msgid "⚠ schedule data {age} - may be a rotation behind"
 msgstr "⚠ ข้อมูลตารางเวลา {age} อาจช้าไปหนึ่งรอบ"
 
-#. Summary; d = ducats.
+#. Summary; d = ducats. Copies the keep rules hold or that are listed are not counted.
 #, fuzzy
+#| msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
 msgctxt "baro.youHold"
-msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
-msgstr "{count, plural, one {คุณมี <b>{ducats}d</b> จากไอเทมที่ให้ Ducat <b>#</b> รายการ} other {คุณมี <b>{ducats}d</b> จากไอเทมที่ให้ Ducat <b>#</b> รายการ}}"
+msgid "{count, plural, one {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning item.} other {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning items.}}"
+msgstr "{count, plural, one {คุณมี <b>#</b> ชิ้นที่แลกได้ รวม <b>{ducats}d</b>} other {คุณมี <b>#</b> ชิ้นที่แลกได้ รวม <b>{ducats}d</b>}}"
+
+#. Summary when no copy is free.
+#, fuzzy
+msgctxt "baro.allHeld"
+msgid "Every ducat-earning copy you own is held by your keep rules or already listed, so there is nothing to scrap."
+msgstr "ชิ้นที่แลก Ducat ได้ทั้งหมดถูกกฎการเก็บกันไว้หรือลงขายแล้ว จึงไม่มีอะไรให้แลก"
+
+#. Summary when the inventory has no ducat items.
+#, fuzzy
+msgctxt "baro.noneHeld"
+msgid "You own nothing that earns ducats."
+msgstr "คุณไม่มีอะไรที่แลก Ducat ได้"
+
+#. In place of the summary without an inventory.
+#, fuzzy
+msgctxt "baro.noScan"
+msgid "Scan the game to see how many ducats your parts are worth."
+msgstr "สแกนเกมเพื่อดูว่าชิ้นส่วนของคุณมีค่ากี่ Ducat"
 
 #. Advice. Ducats is the preset name; translate it as the preset is.
 #, fuzzy

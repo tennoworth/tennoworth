@@ -335,7 +335,7 @@ coveredByScrapping: number,
  */
 resale: number, };
 
-export type EmptyKind = "no-market" | "price" | "owned" | "type" | "kept" | "tag" | "vault" | "ducats" | "vol" | "median" | "spares" | "advice";
+export type EmptyKind = "no-market" | "price" | "owned" | "type" | "kept" | "tag" | "vault" | "ducats" | "reserved" | "vol" | "median" | "spares" | "advice";
 
 export type EmptyReason = { kind: EmptyKind, excluded?: number, candidates: number, };
 

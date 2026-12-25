@@ -1638,6 +1638,18 @@ msgctxt "sell.emptyDucatsBody"
 msgid "Ducats are Baro Ki'Teer's currency - only prime parts and blueprints carry them."
 msgstr "デュカットは Baro Ki'Teer の通貨です。デュカット価値があるのは Prime パーツと設計図だけです。"
 
+#. Empty state heading in the Ducats preset.
+#, fuzzy
+msgctxt "sell.emptyReservedTitle"
+msgid "{count, plural, one {Nothing free to scrap: # ducat item is held back.} other {Nothing free to scrap: # ducat items are held back.}}"
+msgstr "{count, plural, one {引き換えられるものはありません: デュカット品 # 個を保持中。} other {引き換えられるものはありません: デュカット品 # 個を保持中。}}"
+
+#. Empty state.
+#, fuzzy
+msgctxt "sell.emptyReservedBody"
+msgid "Your keep rules hold every copy, or they are already listed."
+msgstr "保持ルールがすべて残しているか、すでに出品中です。"
+
 #. Empty state heading.
 #, fuzzy
 msgctxt "sell.emptySetsTitle"
@@ -13762,11 +13774,30 @@ msgctxt "baro.scheduleAge"
 msgid "⚠ schedule data {age} - may be a rotation behind"
 msgstr "⚠ スケジュールのデータ {age}。1回分遅れている可能性があります"
 
-#. Summary; d = ducats.
+#. Summary; d = ducats. Copies the keep rules hold or that are listed are not counted.
 #, fuzzy
+#| msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
 msgctxt "baro.youHold"
-msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
-msgstr "{count, plural, one {デュカットになるアイテム <b>#</b> 点で <b>{ducats}</b> デュカット分を所持しています。} other {デュカットになるアイテム <b>#</b> 点で <b>{ducats}</b> デュカット分を所持しています。}}"
+msgid "{count, plural, one {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning item.} other {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning items.}}"
+msgstr "{count, plural, one {引き換え可能な <b>#</b> 個で <b>{ducats}d</b> になります。} other {引き換え可能な <b>#</b> 個で <b>{ducats}d</b> になります。}}"
+
+#. Summary when no copy is free.
+#, fuzzy
+msgctxt "baro.allHeld"
+msgid "Every ducat-earning copy you own is held by your keep rules or already listed, so there is nothing to scrap."
+msgstr "デュカットになる所持品はすべて保持ルールで残されているか、すでに出品中です。引き換えられるものはありません。"
+
+#. Summary when the inventory has no ducat items.
+#, fuzzy
+msgctxt "baro.noneHeld"
+msgid "You own nothing that earns ducats."
+msgstr "デュカットになるものを所持していません。"
+
+#. In place of the summary without an inventory.
+#, fuzzy
+msgctxt "baro.noScan"
+msgid "Scan the game to see how many ducats your parts are worth."
+msgstr "ゲームをスキャンすると、パーツが何デュカットになるか確認できます。"
 
 #. Advice. Ducats is the preset name; translate it as the preset is.
 #, fuzzy

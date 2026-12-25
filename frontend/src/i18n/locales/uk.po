@@ -1638,6 +1638,18 @@ msgctxt "sell.emptyDucatsBody"
 msgid "Ducats are Baro Ki'Teer's currency - only prime parts and blueprints carry them."
 msgstr "Дукати - валюта Baro Ki'Teer; їх мають лише Prime-частини та кресленики."
 
+#. Empty state heading in the Ducats preset.
+#, fuzzy
+msgctxt "sell.emptyReservedTitle"
+msgid "{count, plural, one {Nothing free to scrap: # ducat item is held back.} other {Nothing free to scrap: # ducat items are held back.}}"
+msgstr "{count, plural, one {Здавати нічого: утримано # предмет.} few {Здавати нічого: утримано # предмети.} many {Здавати нічого: утримано # предметів.} other {Здавати нічого: утримано # предмета.}}"
+
+#. Empty state.
+#, fuzzy
+msgctxt "sell.emptyReservedBody"
+msgid "Your keep rules hold every copy, or they are already listed."
+msgstr "Ваші правила утримують усі копії, або їх уже виставлено."
+
 #. Empty state heading.
 #, fuzzy
 msgctxt "sell.emptySetsTitle"
@@ -13762,11 +13774,30 @@ msgctxt "baro.scheduleAge"
 msgid "⚠ schedule data {age} - may be a rotation behind"
 msgstr "⚠ дані розкладу {age} - можливо, відстають на одну ротацію"
 
-#. Summary; d = ducats.
+#. Summary; d = ducats. Copies the keep rules hold or that are listed are not counted.
 #, fuzzy
+#| msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
 msgctxt "baro.youHold"
-msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
-msgstr "У вас <b>{ducats}d</b> у {count, plural, one {<b>#</b> предметі, що дає дукати} few {<b>#</b> предметах, що дають дукати} many {<b>#</b> предметах, що дають дукати} other {# предмета, що дають дукати}}."
+msgid "{count, plural, one {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning item.} other {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning items.}}"
+msgstr "{count, plural, one {Вільно для здачі: <b>{ducats}d</b>, <b>#</b> предмет.} few {Вільно для здачі: <b>{ducats}d</b>, <b>#</b> предмети.} many {Вільно для здачі: <b>{ducats}d</b>, <b>#</b> предметів.} other {Вільно для здачі: <b>{ducats}d</b>, <b>#</b> предмета.}}"
+
+#. Summary when no copy is free.
+#, fuzzy
+msgctxt "baro.allHeld"
+msgid "Every ducat-earning copy you own is held by your keep rules or already listed, so there is nothing to scrap."
+msgstr "Усі ваші копії, що дають дукати, утримано правилами або вже виставлено, здавати нічого."
+
+#. Summary when the inventory has no ducat items.
+#, fuzzy
+msgctxt "baro.noneHeld"
+msgid "You own nothing that earns ducats."
+msgstr "У вас немає нічого, що дає дукати."
+
+#. In place of the summary without an inventory.
+#, fuzzy
+msgctxt "baro.noScan"
+msgid "Scan the game to see how many ducats your parts are worth."
+msgstr "Проскануйте гру, щоб дізнатися, скільки дукатів варті ваші частини."
 
 #. Advice. Ducats is the preset name; translate it as the preset is.
 #, fuzzy
