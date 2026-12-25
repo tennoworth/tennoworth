@@ -91,11 +91,13 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
   // Scoring sees only the sets that win, so opening the Sets view (which adds
   // the losing ones, with nothing to sell) does not rescore the inventory.
   let offeredSets = $derived(preset?.sparesOnly || preset?.ducatsOnly ? [] : completeSets);
+  let scoredSets = $derived(withSets(offeredSets, availableOwned, guidanceAvailability, false));
+  // The sets the Default preset offers, whatever the preset in force.
+  let defaultSets = $derived(offeredSets === completeSets ? scoredSets : withSets(completeSets, availableOwned, guidanceAvailability, false));
   // The copies Sell would offer as sets that beat their parts. Baro and the
   // Ducats preset count them as parts, and say that scrapping one breaks a set
   // worth more whole.
-  let setCopies = $derived(preset?.ducatsOnly || getView() === 'baro' ? withSets(completeSets, availableOwned, guidanceAvailability, false).inSets : new Map<string, number>());
-  let scoredSets = $derived(withSets(offeredSets, availableOwned, guidanceAvailability, false));
+  let setCopies = $derived(preset?.ducatsOnly || getView() === 'baro' ? defaultSets.inSets : new Map<string, number>());
   let guidedSets = $derived(withSets(offeredSets, availableOwned, guidanceAvailability, showLosingSets));
   let sellOwned = $derived(new Map([...guidanceOwned, ...guidedSets.sets]));
 
@@ -258,8 +260,9 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
   });
   let noPicks = $derived.by((): NoPicks | null => {
     if (!inventory.market || selectPicks(results).length) return null;
-    const facts = guidedSets.sets.size ? new Map([...defaultFacts.value, ...setFacts.value]) : defaultFacts.value;
-    const rows = computeFilteredResults(sellOwned, inventory.market, DEFAULT_VIEW, facts, adviceMap, guidedSets.availability, undefined, undefined, quantityUnknownKeys);
+    if (defaultSets.sets.size && setFacts.phase === 'loading') return null;
+    const facts = defaultSets.sets.size ? new Map([...defaultFacts.value, ...setFacts.value]) : defaultFacts.value;
+    const rows = computeFilteredResults(new Map([...guidanceOwned, ...defaultSets.sets]), inventory.market, DEFAULT_VIEW, facts, adviceMap, defaultSets.availability, undefined, undefined, quantityUnknownKeys);
     if (selectPicks(rows).length) return filters.minOwned > 1 ? 'min-owned' : 'view';
     const known = rows.filter(row => !row.quantity_unknown);
     if (rows.length && !known.length) return 'unknown';
@@ -293,14 +296,14 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
     return untrack(() => completeResult.start(() => loadCompleteSets(run.owned, run.market)));
   });
   // Set rows are scored on their own with no reserve: the copies kept back
-  // were already taken from their parts.
+  // were already taken from their parts. A preset that offers no sets scores
+  // Default's, to say whether that preset has picks.
   const setFacts = new DomainResult<Map<string, ScoredInventoryFact>>(() => new Map());
   $effect(() => {
     void calculationEpoch;
-    const owned = guidedSets.sets;
+    const { sets: owned, availability: available } = offeredSets === completeSets ? guidedSets : defaultSets;
     const market = inventory.market;
     if (!owned.size || !market) { untrack(() => setFacts.clear()); return; }
-    const available = guidedSets.availability;
     const scoped = setMarket(market, owned);
     return untrack(() => setFacts.start(() => scoreInventoryNative(owned, scoped, 0, false, available)));
   });

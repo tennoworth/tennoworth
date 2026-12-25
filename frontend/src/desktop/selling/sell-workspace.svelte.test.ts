@@ -24,7 +24,7 @@ function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id
   rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false }, advise: () => Promise<AdviceAnswer> = async () => ({ verdicts: {}, history: 'current' }), activePreset: string | null = null, counts: Record<string, number> = {}) {
   const owned = new Map(winner.parts.map((part) => [`${part.slug}|`, { ...record(part.slug), count: counts[part.slug] ?? 1 }]));
   const market = { updated_at: '2026-12-01T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
-    items: { ash_prime_blueprint: { avg: 20, low_sell: 20, vol: 30, ducats: 45 }, ash_prime_chassis: { avg: 20, low_sell: 20, vol: 30, ducats: 45 }, ash_prime_set: { low_sell: 60, vol: 40 } },
+    items: { ash_prime_blueprint: { avg: 20, low_sell: 20, vol: 30, ducats: 45 }, ash_prime_chassis: { avg: 20, low_sell: 20, vol: 30, ducats: 45 }, ash_prime_set: { avg: 60, low_sell: 60, vol: 40 } },
     calendar: { primes: [] },
     set_to_parts: { ash_prime_set: { name: 'Ash Prime', parts: winner.parts.map((part) => ({ slug: part.slug, component_name: part.name, quantity: 1 })) } } } as unknown as Market;
   const services = {
@@ -147,6 +147,19 @@ describe('sell workspace', () => {
     expect(review(chassis!, 2)).toBe(7);
     // A part with no real spare is listed only by hand, as the player asked.
     expect(review(ws().results.find((row) => row.slug === 'ash_prime_blueprint')!)).toBeUndefined();
+  });
+
+  // Default sells the parts as their set, so its own set row is what it would show.
+  it.each([['hold', 'none'], ['neutral', 'view']] as const)('judges what Default would show by its sets: %s gives %s', async (advice, expected) => {
+    const verdicts = { ash_prime_set: { advice, reasons: [] } } as unknown as AdviceAnswer['verdicts'];
+    const { ws, services, stop } = workspace('sell', undefined, async () => ({ verdicts, history: 'current' }), 'ducats');
+    cleanup = stop;
+    services.scoreInventoryNative.mockImplementation((async (owned: Map<string, OwnedRecord>) => new Map([...owned.keys()].map((key) => [key, {
+      key, sellable: 1, clearing_price: 60, sell_score: 60, patience: false, ducats: 45, plat_per_100d: 44, potential_plat: 60, raw_value: 60,
+      medians_7d: [], median_90d: null, delta_90d_pct: null, timing: 'neutral', demand: { usage: null, inherited: false, liquidity: 'sells-today', band: null },
+    }]))) as never);
+    ws().calculationEpoch += 1;
+    await vi.waitFor(() => { flushSync(); expect(ws().picksPending).toBe(false); expect(ws().results).toHaveLength(2); expect(selectPicks(ws().results)).toEqual([]); expect(ws().noPicks).toBe(expected); });
   });
 
   it('says nothing about ducats while no copy is placed', async () => {
