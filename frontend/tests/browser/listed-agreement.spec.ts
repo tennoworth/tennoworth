@@ -12,23 +12,43 @@ async function rememberOrders(page: Page) {
     type Invoke = (command: string, args?: any) => Promise<any>;
     let orders: Order[] | null = null;
     let made = 0;
+    let resumed = false;
     const asked = { fetch_orders: 0, protection_state: 0, failing: false, unseen: false };
     // A listing sent here that reads do not show yet, while `unseen` is set.
     const readBack = () => structuredClone(orders!.filter(o => !asked.unseen || !o.id.startsWith('made-')));
     const listeners = new Map<string, Set<(event: unknown) => void>>();
     Object.assign(window, { asked, website: {
       edit: (slug: string, patch: object) => { for (const o of orders ?? []) if (o.slug === slug) Object.assign(o, patch); },
+      add: (slug: string, quantity: number) => { orders = [...orders ?? [], { id: `web-${slug}`, item_id: slug, slug, name: 'Primed Flow', side: 'sell', platinum: 26, quantity, per_trade: null, visible: true, rank: null, subtype: null }]; },
       remove: (slug: string) => { orders = (orders ?? []).filter(o => o.slug !== slug); },
     }, nativeEvent: (name: string, payload: unknown) => listeners.get(name)?.forEach(fn => fn({ payload })) });
     const wrap = (invoke: Invoke): Invoke => async (command, args) => {
-      orders ??= command === 'fetch_orders' || command === 'protection_state' || command === 'submit_plan' ? structuredClone((await invoke('fetch_orders')).orders) : null;
+      if (command === 'wfm_logout') { orders = null; return invoke(command, args); }
+      if (!orders && ['fetch_orders', 'protection_state', 'submit_plan'].includes(command)) {
+        // A locked or signed-out session has no orders to remember.
+        const read = await invoke('fetch_orders').catch(() => null);
+        orders = read && structuredClone(read.orders);
+      }
+      if (command === 'get_pending_plan' && resumed) return null;
       if (!orders) return invoke(command, args);
-      if (command === 'fetch_orders') { asked.fetch_orders += 1; return { orders: readBack(), unread: [] }; }
+      // Counted only for an open session: native refuses the others unasked.
+      if (command === 'fetch_orders' || command === 'protection_state') asked[command] += 1;
+      if (command === 'fetch_orders') return { orders: readBack(), unread: [] };
       if (command === 'protection_state') {
-        asked.protection_state += 1;
         const state = await invoke(command, args);
+        // Holdings count these orders, not the preview's own. The player has
+        // copies to spare, so the row stays to be read.
+        for (const row of Object.values<any>(state.rows)) {
+          if (row.own_listed == null) continue;
+          row.own_listed = readBack().filter(o => o.side === 'sell' && o.slug === row.slug && (o.rank || null) === (row.rank ?? null)).reduce((sum, o) => sum + Number(o.quantity), 0);
+        }
         if (asked.failing) return { ...state, account: { status: 'failed', error: { code: 'wfm', message: 'offline' } } };
         return { ...state, account: { status: 'read', orders: readBack(), unread: [] } };
+      }
+      if (command === 'resume_pending_plan') {
+        resumed = true;
+        orders.push({ id: 'resumed', item_id: 'primed_flow', slug: 'primed_flow', name: 'Primed Flow', side: 'sell', platinum: 26, quantity: 2, per_trade: null, visible: false, rank: null, subtype: null });
+        return { plan_id: 'preview-plan', results: [{ slug: 'primed_flow', status: 'ok', action: 'created', order_id: 'resumed' }] };
       }
       if (command === 'submit_plan') {
         return { plan_id: 'plan', results: args.items.map((item: any) => {
@@ -161,4 +181,54 @@ test('a listing edited or deleted in My orders changes its receipt in Sell', asy
   await open(page, /^Sell/);
   await expect(receipt).toHaveCount(0);
   await expect(pick).toBeVisible();
+});
+
+/** What Own says is listed of Primed Flow, wherever Sell shows the row. */
+const ownListed = (page: Page) => page.locator('.view-pane:not([hidden]) tr', { hasText: 'Primed Flow' }).locator('.quantity-note.listed');
+
+test('Sell counts what a resumed batch listed, without My orders', async ({ page }) => {
+  await rememberOrders(page);
+  await page.goto('/?preview-desktop&sample=batch-pending');
+  await expect(page.getByRole('button', { name: 'List Primed Flow on WFM' })).toBeVisible();
+  await page.evaluate(() => (window as any).website.remove('primed_flow'));
+  await native(page, 'inventory-changed');
+  await expect(ownListed(page)).toHaveCount(0);
+  const before = await readsOf(page);
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await expect(ownListed(page).first()).toHaveText(/^\D*2\D*$/);
+  const after = await readsOf(page);
+  expect([after.fetch_orders - before.fetch_orders, after.protection_state - before.protection_state]).toEqual([0, 1]);
+});
+
+test('signing out takes the account\'s listings off Sell', async ({ page }) => {
+  await rememberOrders(page);
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.getByRole('button', { name: 'List Primed Flow on WFM' })).toBeVisible();
+  await page.evaluate(() => (window as any).website.remove('primed_flow'));
+  await page.evaluate(() => (window as any).website.add('primed_flow', 1));
+  await native(page, 'inventory-changed');
+  await expect(ownListed(page).first()).toHaveText(/^\D*1\D*$/);
+  await open(page, /^Settings/);
+  const before = await readsOf(page);
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign out now', exact: true }).click();
+  // Signed out, Sell shows estimates and is called Opportunities.
+  await open(page, /^Opportunities/);
+  await expect(page.locator('.view-pane:not([hidden]) tr', { hasText: 'Primed Flow' }).last()).toBeVisible();
+  await expect(ownListed(page)).toHaveCount(0);
+  const after = await readsOf(page);
+  expect([after.fetch_orders - before.fetch_orders, after.protection_state - before.protection_state]).toEqual([0, 0]);
+});
+
+for (const view of ['Sell', 'My orders']) test(`unlocking with ${view} open reads the orders once`, async ({ page }) => {
+  await rememberOrders(page);
+  await page.goto('/?preview-desktop&sample=locked');
+  const strip = page.locator('.statusbar');
+  await expect(strip.getByRole('button', { name: 'Unlock' })).toBeVisible();
+  // My orders asks for the saved sign-in by itself.
+  if (view === 'My orders') await open(page, /^My orders/);
+  else await strip.getByRole('button', { name: 'Unlock' }).click();
+  await expect(strip).toContainText('live');
+  await page.waitForTimeout(500);
+  expect(await readsOf(page)).toMatchObject({ fetch_orders: 0, protection_state: 1 });
 });

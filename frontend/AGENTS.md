@@ -230,8 +230,12 @@ it, so a view never fetches orders of its own. Every completed holdings read
 (`protection_state`) carries the account's orders as `account`, and
 `ProtectionController` hands them to `orders.adopt`; whatever can change a
 listing (a send, a trade, an edit) therefore asks for holdings, not for orders.
-`fetch_orders` is for the player's own view (opening My orders, Refresh), a
-session change, and a holdings read that could not answer at all. `adopt` and a
+A new session (`sessionEpoch`: an unlock, a sign-out, a resumed batch) asks for
+holdings too, through `onsession`, and `adopt` ends the load of a view waiting
+for it, asking for the sign-in as a load would; never pair the epoch with a
+refresh of your own. `fetch_orders` is for the player's own view (opening My
+orders, Refresh) and a holdings read that could not answer at all. Otherwise
+`adopt` and a
 quiet load never open a sign-in, never report to `onchanged` (that would start
 another holdings read) and keep the rows on failure. An answer older than a
 change made here is never committed. Orders the app cannot decode arrive as

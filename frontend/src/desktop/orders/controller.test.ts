@@ -280,6 +280,63 @@ it('keeps the listings it can read beside one it cannot, and says how many are m
   expect(c.unread.map(row => row.id)).toEqual(['odd']);
 });
 
+/** The shell's arrangement: a new session is read through holdings. */
+function through(active: boolean, fetchOrders = vi.fn().mockResolvedValue(ordersRead([]))) {
+  const epoch = reactiveBox(0);
+  const shown = reactiveBox(active);
+  const onsession = vi.fn();
+  const onauthrequired = vi.fn();
+  const onchanged = vi.fn();
+  let c!: ReturnType<typeof createOrdersController>;
+  const stop = controllerTestRoot(() => {
+    c = createOrdersController({ transport: { fetchOrders } as unknown as DesktopCapabilities, onsession, onauthrequired, onchanged,
+      get active() { return shown.value; }, get sessionEpoch() { return epoch.value; } }, {
+      desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts: vi.fn().mockResolvedValue(unchecked),
+    });
+  });
+  cleanups.push(() => { c.dispose(); stop(); });
+  flushSync();
+  return { c, epoch, shown, onsession, onauthrequired, onchanged, fetchOrders };
+}
+const refused = (code: string): AccountOrders => ({ status: 'failed', error: { code, message: 'no' } });
+
+it.each([true, false])('reads a new session through holdings, not by itself (on screen: %s)', async active => {
+  const { c, epoch, onsession, onchanged, fetchOrders } = through(active);
+  expect([onsession.mock.calls.length, c.phase]).toEqual([1, 'loading']);
+  c.adopt(wasRead([order]), c.begin());
+  expect([c.phase, c.orders.length, c.viewLoads]).toEqual(['done', 1, active ? 1 : 0]);
+  // A read asked before the session changed says nothing of the new one.
+  const before = c.begin();
+  epoch.value += 1; flushSync();
+  expect(onsession).toHaveBeenCalledTimes(2);
+  c.adopt(wasRead([]), before);
+  expect(c.orders).toHaveLength(1);
+  c.adopt(wasRead([]), c.begin());
+  expect([c.phase, c.orders.length]).toEqual(['done', 0]);
+  expect(fetchOrders).not.toHaveBeenCalled();
+  expect(onchanged).not.toHaveBeenCalled();
+});
+
+it('answers a view waiting for that read as a load of its own would', async () => {
+  const { c, shown, onauthrequired, fetchOrders } = through(false);
+  shown.value = true; flushSync();
+  expect(fetchOrders).not.toHaveBeenCalled();
+  c.adopt(refused('needs_unlock'), c.begin());
+  expect([c.phase, onauthrequired.mock.calls]).toEqual(['locked', [['needs_unlock']]]);
+  const failing = through(true);
+  failing.c.adopt(refused('wfm'), failing.c.begin());
+  expect([failing.c.phase, failing.c.error]).toEqual(['error', 'no']);
+  // Holdings that cannot answer leave the orders to be asked for alone.
+  const alone = through(true, vi.fn().mockResolvedValue(ordersRead([order])));
+  expect(await alone.c.refresh()).toBe(true);
+  expect([alone.c.phase, alone.c.orders.length]).toEqual(['done', 1]);
+});
+
+it.each([[new Error('network down'), false], [new DesktopCmdError('needs_unlock', 'Unlock required'), true]])('says when the market could not be reached: %s', async (error, reached) => {
+  const { c } = offScreen({ fetchOrders: vi.fn().mockRejectedValue(error) });
+  expect(await c.refresh()).toBe(reached);
+});
+
 it('takes a listing the app closed for a sale down at once, for good', async () => {
   const handlers = new Map<string, ((payload: unknown) => void)[]>();
   let c!: ReturnType<typeof createOrdersController>;

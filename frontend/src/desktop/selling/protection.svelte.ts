@@ -82,8 +82,9 @@ export interface OrdersSink {
   /** Before a read is asked for; `adopt` takes it back with the answer. */
   begin(): ReadStart;
   adopt(read: AccountOrders, began: ReadStart): void;
-  /** Asks for the orders alone, when holdings could not answer at all. */
-  refresh(): unknown;
+  /** Asks for the orders alone, when holdings could not answer at all; false
+   *  when the market could not be reached. */
+  refresh(): Promise<boolean>;
 }
 
 export class ProtectionController {
@@ -160,7 +161,7 @@ export class ProtectionController {
     const began = this.orders?.begin();
     try {
       const { account, ...state } = await this.port.desktopProtectionState(input).catch((error: unknown) => {
-        if (!this.disposed) void this.orders?.refresh();
+        if (!this.disposed) void this.orders?.refresh().then(read => { if (request === this.request) this.ordersFailed = !read; });
         throw error;
       });
       if (this.disposed) return;

@@ -35,6 +35,9 @@ import type { DesktopServices } from '../../contracts/services';
     /** Bumped by the parent when the WFM session unlocks - re-fetches so a
      *  fetch gated on needs_login/needs_unlock retries automatically. */
     sessionEpoch?: number;
+    /** Asks for a new session's orders through the holdings read, which hands
+     *  them to `adopt`; absent, they are fetched here. */
+    onsession?: () => void;
     /** Bumped when the account may have changed (a sign-in or unlock, a
      *  sign-out): the listings on hand are then no longer this account's. */
     accountEpoch?: number;
@@ -113,6 +116,9 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   // Orders the player's own view asked for, which the parent is told about.
   let asking = false;
   let viewLoads = $state(0);
+  // The orders are on their way with the holdings read, so `adopt` ends the
+  // load instead of a fetch.
+  let delegated = false;
 
   // Reads and changes are marked in the order they happen, so what one read
   // says can be weighed against a change made since it began.
@@ -155,33 +161,67 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
    *  made here says nothing new: every change asks for holdings again. */
   function adopt(read: AccountOrders, began: ReadStart): void {
     if ((input.accountEpoch ?? 0) !== account || began.mark < Math.max(accountFrom, readFrom, lastChange)) return;
+    // A load the player asked for here still ends itself.
+    const ends = delegated || !asking;
+    const awaited = delegated && asking;
     if (read.status === 'failed') {
-      const { code } = read.error;
-      if (code !== 'needs_login' && code !== 'needs_unlock') return;
-      if (phase === 'loading' && asking) return;
-      phase = 'locked';
-      authCode = code;
+      if (!ends) return;
+      delegated = false;
+      const { code, message } = read.error;
+      loadFailed(new DesktopCmdError(code, message), awaited);
       return;
     }
     commit(read, began);
-    // A load the player asked for still ends itself.
-    if (!asking) { phase = 'done'; error = null; }
+    if (ends) {
+      delegated = false;
+      phase = 'done';
+      error = null;
+      if (awaited) { asking = false; viewLoads += 1; }
+    }
     loadVerdicts();
   }
 
-  function loadOrders(): Promise<void> { return load(true); }
+  function loadOrders(): Promise<unknown> { return load(true); }
   /** Re-reads the orders without disturbing a view that shows them: a list
-   *  or a locked notice stays up meanwhile, and a failure changes nothing. */
-  function refresh(): Promise<void> { return load(false); }
+   *  or a locked notice stays up meanwhile, and a failure changes nothing. False
+   *  when the market could not be reached. */
+  function refresh(): Promise<boolean> { return load(false); }
 
-  function load(foreground: boolean): Promise<void> {
+  /** Says so on screen, and to the player when a view waited for it. `ask`
+   *  lets it open the sign-in. */
+  function loadFailed(e: unknown, ask: boolean): boolean {
+    const quiet = !asking && phase !== 'loading';
+    asking = false;
+    // A locked/no-login session is an auth hand-off, not a load error: a
+    // cancelled dialog leaves an actionable "unlock required" state, and
+    // the sessionEpoch bump re-fires this fetch on success.
+    if (e instanceof DesktopCmdError && (e.code === 'needs_login' || e.code === 'needs_unlock')) {
+      phase = 'locked';
+      authCode = e.code;
+      // A hidden view never asks for sign-in: the user may have just
+      // signed out elsewhere. Returning to it loads again and asks then,
+      // once per session; after that the panel offers the dialog.
+      if (ask && (input.active ?? true) && askedFor !== (input.sessionEpoch ?? 0)) {
+        askedFor = input.sessionEpoch ?? 0;
+        input.onauthrequired?.(e.code);
+      }
+      return true;
+    }
+    if (quiet) { console.error('Background orders refresh failed', e); return false; }
+    error = humanError(e);
+    phase = 'error';
+    return false;
+  }
+
+  function load(foreground: boolean): Promise<boolean> {
     const gen = ++loadGen;
+    delegated = false;
     asking ||= foreground;
     if (asking || (phase !== 'done' && phase !== 'locked')) { phase = 'loading'; error = null; }
     const began = begin();
     return input.transport.fetchOrders()
       .then((r) => {
-        if (gen !== loadGen) return;
+        if (gen !== loadGen) return true;
         // Answered before a change made here since it was asked: that answer
         // would undo the change on screen, so it is asked again.
         if (lastChange > began.mark) return load(false);
@@ -189,30 +229,9 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
         phase = 'done';
         loadVerdicts();
         if (asking) { asking = false; viewLoads += 1; input.onchanged?.(); }
+        return true;
       })
-      .catch((e: unknown) => {
-        if (gen !== loadGen) return;
-        const quiet = !asking && phase !== 'loading';
-        asking = false;
-        // A locked/no-login session is an auth hand-off, not a load error: a
-        // cancelled dialog leaves an actionable "unlock required" state, and
-        // the sessionEpoch bump re-fires this fetch on success.
-        if (e instanceof DesktopCmdError && (e.code === 'needs_login' || e.code === 'needs_unlock')) {
-          phase = 'locked';
-          authCode = e.code;
-          // A hidden view never asks for sign-in: the user may have just
-          // signed out elsewhere. Returning to it loads again and asks then,
-          // once per session; after that the panel offers the dialog.
-          if ((input.active ?? true) && askedFor !== (input.sessionEpoch ?? 0)) {
-            askedFor = input.sessionEpoch ?? 0;
-            input.onauthrequired?.(e.code);
-          }
-          return;
-        }
-        if (quiet) { console.error('Background orders refresh failed', e); return; }
-        error = humanError(e);
-        phase = 'error';
-      });
+      .catch((e: unknown) => gen !== loadGen || loadFailed(e, true));
   }
 
   let account = untrack(() => input.accountEpoch ?? 0);
@@ -246,7 +265,14 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
         editingId = confirmId = healthConfirmId = null;
         phase = 'idle';
       }
-      void load(input.active ?? true);
+      if (!input.onsession) { void load(input.active ?? true); return; }
+      // Nothing asked before the session changed answers for the new one.
+      loadGen += 1;
+      lastChange = mark();
+      delegated = true;
+      asking ||= input.active ?? true;
+      if (asking || (phase !== 'done' && phase !== 'locked')) { phase = 'loading'; error = null; }
+      input.onsession();
     });
   });
   let wasActive = input.active ?? true;

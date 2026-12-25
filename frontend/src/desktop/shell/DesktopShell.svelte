@@ -682,6 +682,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     get market() { return inventory.market; },
     get sessionEpoch() { return listing.sessionEpoch; },
     get accountEpoch() { return listing.accountEpoch; },
+    onsession: refreshHoldings,
     onauthrequired: (code) => { if (gamingLayout) void quietUnlockForOrders(code); else void wfmAuthDialogsRef?.open(code); },
     onsummary: (summary) => { listing.ordersSummary = summary; },
     get healthPrefs() { return pricing.healthPrefs; },
@@ -1158,7 +1159,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   onclose={() => { listing.reviewRowsOverride = null; listing.reviewSessionRequest = null; void protection.refresh(); void listing.refreshPendingPlan(); }}
 />
 
-  <WfmAuthDialogs bind:this={wfmAuthDialogsRef} gaming={gamingLayout} platform={desktopPlatform} onunlocked={(next) => { listing.handleWfmUnlocked(next); void protection.refresh(); }} onautherror={(error) => (wfmAuthFailure = error)} onreport={reportBug} />
+  <WfmAuthDialogs bind:this={wfmAuthDialogsRef} gaming={gamingLayout} platform={desktopPlatform} onunlocked={(next) => { listing.handleWfmUnlocked(next); }} onautherror={(error) => (wfmAuthFailure = error)} onreport={reportBug} />
 
 <ExportImportDialogs
   bind:this={exportImportRef}

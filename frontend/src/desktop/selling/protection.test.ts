@@ -147,9 +147,23 @@ it.each([['wfm', true], ['needs_unlock', false], ['needs_login', false]])('asks 
   expect(port.desktopProtectionState).toHaveBeenCalledTimes(2);
 });
 
+it.each([[false, true], [true, false]])('asks again sooner when neither holdings nor the orders alone could be read (orders read: %s)', async (read, sooner) => {
+  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(1)), desktopSaveProtectionPlan: vi.fn() };
+  const c = new ProtectionController(port, { begin: () => ({ mark: 1, at: 0 }), adopt: vi.fn(), refresh: vi.fn().mockResolvedValue(read) });
+  await c.setInventory(inventory(1), 1);
+  const s = schedule(false);
+  c.start(s.env);
+  port.desktopProtectionState.mockClear().mockRejectedValue(new Error('no database'));
+  s.listeners.get('trade-detected')!();
+  await settle();
+  s.advance(PROTECTION_RETRY_MS);
+  await settle();
+  expect(port.desktopProtectionState).toHaveBeenCalledTimes(sooner ? 2 : 1);
+});
+
 it('hands every read’s orders on, marked from before it was asked, and keeps an unchanged state', async () => {
   let clock = 0;
-  const orders = { begin: () => ({ mark: ++clock, at: 0 }), adopt: vi.fn(), refresh: vi.fn() };
+  const orders = { begin: () => ({ mark: ++clock, at: 0 }), adopt: vi.fn(), refresh: vi.fn().mockResolvedValue(true) };
   const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(2)), desktopSaveProtectionPlan: vi.fn() };
   const c = new ProtectionController(port, orders);
   await c.setInventory(inventory(2), 1);
