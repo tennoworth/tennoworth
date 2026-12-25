@@ -753,6 +753,49 @@ msgctxt "sell.noPicksBody"
 msgid "Nothing owned is a pick today - check the table below for the rest."
 msgstr "Сьогодні жоден ваш предмет не потрапив до вибраного - решту дивіться в таблиці нижче."
 
+#. Card heading when the filters or preset hide the top picks.
+#, fuzzy
+msgctxt "sell.noPicksViewTitle"
+msgid "No picks in this view."
+msgstr "У цьому вигляді немає найкращих пропозицій."
+
+#. Card text. Default is the preset name; translate it as the preset is.
+#, fuzzy
+msgctxt "sell.noPicksViewBody"
+msgid "These filters hide your picks. The Default preset shows them."
+msgstr "Ці фільтри приховують найкращі пропозиції. Їх показує пресет «Типовий»."
+
+#. Card heading when keep rules or listings hold every item worth listing; cheaper items may still be free.
+#, fuzzy
+#| msgid "Nothing you own is free to sell."
+msgctxt "sell.noPicksHeldTitle"
+msgid "Nothing worth listing is free to sell."
+msgstr "Нічого вартого продажу зараз не вільно."
+
+#. Card text.
+#, fuzzy
+msgctxt "sell.noPicksHeldBody"
+msgid "Your keep rules hold the items worth listing, or they are already listed."
+msgstr "Варте продажу утримують ваші правила, або його вже виставлено."
+
+#. Card text beside the Back to Default button. Min owned is the filter name; translate both as they are.
+#, fuzzy
+msgctxt "sell.noPicksMinOwnedBody"
+msgid "These filters hide your picks. Back to Default shows them and puts Min owned back to 1."
+msgstr "Ці фільтри приховують найкращі пропозиції. Повернення до пресету «Типовий» покаже їх і поверне «Мін. у наявності» до 1."
+
+#. Card heading while the copies that can be sold are unknown.
+#, fuzzy
+msgctxt "sell.noPicksUnknownTitle"
+msgid "Picks wait for your quantities."
+msgstr "Пропозиції чекають на ваші кількості."
+
+#. Card text.
+#, fuzzy
+msgctxt "sell.noPicksUnknownBody"
+msgid "How many copies you can sell is not known yet."
+msgstr "Поки невідомо, скільки копій можна продати."
+
 #. Heading of the best items to sell now.
 #, fuzzy
 msgctxt "sell.topPicks"
@@ -1512,6 +1555,12 @@ msgctxt "sell.stillCalculating"
 msgid "Sale values are still calculating."
 msgstr "Вартість продажу ще розраховується."
 
+#. Beside List on WFM in the Ducats preset, when every part belongs to a complete set worth more than its parts; each row has its own List button.
+#, fuzzy
+msgctxt "sell.onlySetParts"
+msgid "These parts make sets that sell better whole. List one from its row."
+msgstr "Ці частини входять до наборів, які вигідніше продати цілими. Окрему можна виставити з її рядка."
+
 #. Beside List on WFM.
 #, fuzzy
 msgctxt "sell.nothingToList"
@@ -1686,6 +1735,18 @@ msgstr "У вас немає Prime-частин із вартістю в дук�
 msgctxt "sell.emptyDucatsBody"
 msgid "Ducats are Baro Ki'Teer's currency - only prime parts and blueprints carry them."
 msgstr "Дукати - валюта Baro Ki'Teer; їх мають лише Prime-частини та кресленики."
+
+#. Empty state heading in the Ducats preset.
+#, fuzzy
+msgctxt "sell.emptyReservedTitle"
+msgid "{count, plural, one {Nothing free to scrap: # ducat item is held back.} other {Nothing free to scrap: # ducat items are held back.}}"
+msgstr "{count, plural, one {Здавати нічого: утримано # предмет.} few {Здавати нічого: утримано # предмети.} many {Здавати нічого: утримано # предметів.} other {Здавати нічого: утримано # предмета.}}"
+
+#. Empty state.
+#, fuzzy
+msgctxt "sell.emptyReservedBody"
+msgid "Your keep rules hold every copy, or they are already listed."
+msgstr "Ваші правила утримують усі копії, або їх уже виставлено."
 
 #. Empty state heading.
 #, fuzzy
@@ -2421,6 +2482,13 @@ msgstr ""
 msgctxt "table.set.closeTitle"
 msgid "The set asks only {plat}p more than its parts, or sold {vol} times in 48 hours: not enough to be worth selling as a set."
 msgstr ""
+
+#. Under a part name in the Ducats preset: how many of its copies belong to a complete set worth more than its parts.
+#, fuzzy
+#| msgid "{count, plural, one {# makes a set that sells better whole} other {# make a set that sells better whole}}"
+msgctxt "table.breaksSet"
+msgid "{count, plural, one {# belongs to a set that sells better whole} other {# belong to a set that sells better whole}}"
+msgstr "{count, plural, one {# входить до набору, який вигідніше продати цілим} few {# входять до набору, який вигідніше продати цілим} many {# входять до набору, який вигідніше продати цілим} other {# входить до набору, який вигідніше продати цілим}}"
 
 #. Tag on a part a set row is selling.
 #. Max 10 characters.
@@ -3258,6 +3326,12 @@ msgctxt "review.col.subtotal"
 msgid "Subtotal"
 msgstr "Разом"
 
+#. The same note while the row is ticked.
+#, fuzzy
+msgctxt "review.adviceHoldTicked"
+msgid "Advice: wait. Ticked, so it will be listed."
+msgstr "Порада: чекати. Позначено, тому буде виставлено."
+
 #. Note under an item name: the Advice column says to wait on this item, so its row starts unticked. "Wait" is the Advice column's verdict.
 #, fuzzy
 #| msgid "Advice: hold. Left out unless you tick it."
@@ -3360,6 +3434,18 @@ msgstr "Усі виставлені копії продано - закрийте
 msgctxt "review.listedNote"
 msgid "{listed} already listed · the listing becomes {quantity}"
 msgstr "уже виставлено: {listed} · лот стане {quantity}"
+
+#. Under an item name, while the quantity leaves those copies out.
+#, fuzzy
+msgctxt "review.breaksSet"
+msgid "{count, plural, one {# copy belongs to a set that sells better whole. Listing it breaks the set.} other {# copies belong to a set that sells better whole. Listing them breaks the set.}}"
+msgstr "{count, plural, one {# копія входить до набору, який вигідніше продати цілим. Продаж окремо розіб’є набір.} few {# копії входять до набору, який вигідніше продати цілим. Продаж окремо розіб’є набір.} many {# копій входять до набору, який вигідніше продати цілим. Продаж окремо розіб’є набір.} other {# копії входить до набору, який вигідніше продати цілим. Продаж окремо розіб’є набір.}}"
+
+#. The same line as a caution, once the quantity includes those copies.
+#, fuzzy
+msgctxt "review.takesSet"
+msgid "{count, plural, one {This quantity takes # copy from a set that sells better whole. Listing it breaks the set.} other {This quantity takes # copies from a set that sells better whole. Listing them breaks the set.}}"
+msgstr "{count, plural, one {Ця кількість забирає # копію з набору, який вигідніше продати цілим. Продаж окремо розіб’є набір.} few {Ця кількість забирає # копії з набору, який вигідніше продати цілим. Продаж окремо розіб’є набір.} many {Ця кількість забирає # копій з набору, який вигідніше продати цілим. Продаж окремо розіб’є набір.} other {Ця кількість забирає # копії з набору, який вигідніше продати цілим. Продаж окремо розіб’є набір.}}"
 
 #. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
 #, fuzzy
@@ -4669,6 +4755,12 @@ msgctxt "session.tradesNote"
 msgid "Estimated trades = quantity ÷ suggested units per trade, summed across the batch. Buyers may agree different quantities. Posting listings does not spend in-game trades."
 msgstr "Орієнтовна кількість обмінів = кількість ÷ рекомендована кількість одиниць за обмін, підсумовано за всю партію. Покупці можуть погодитися на іншу кількість. Розміщення лотів не витрачає ігрових обмінів."
 
+#. In place of the batch after its data failed to load; the Retry button is higher on the page.
+#, fuzzy
+msgctxt "session.notLoaded"
+msgid "No batch yet: Trade Session could not be loaded. Retry above."
+msgstr "Партії поки немає: не вдалося завантажити торгову сесію. Повторіть спробу вище."
+
 #. In place of the table.
 #, fuzzy
 msgctxt "session.noBatch"
@@ -4864,6 +4956,13 @@ msgctxt "sets.listParts"
 msgid "List parts"
 msgstr "Частини окремо"
 
+#. Button under "Wait": list these items although the advice is to wait.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sets.listAnyway"
+msgid "List anyway"
+msgstr "Усе одно"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "sets.rarelyTitle"
@@ -4934,39 +5033,86 @@ msgstr "Миттєвий продаж за найвищою ціною купі�
 
 #. Explanation. Keep <b>.
 #, fuzzy
+#| msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
 msgctxt "sets.sellWhole"
-msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
-msgstr "{count, plural, one {Продайте # повний набір по <b>{ask}p</b>: він помітно вигідніший за свої частини.} few {Продайте # повні набори по <b>{ask}p</b>: набір помітно вигідніший за свої частини.} many {Продайте # повних наборів по <b>{ask}p</b>: набір помітно вигідніший за свої частини.} other {Продайте # повного набору по <b>{ask}p</b>: набір помітно вигідніший за свої частини.}}"
+msgid "{count, plural, one {The full set asks <b>{ask}p</b>, enough over its parts to be worth selling whole.} other {The # full sets ask <b>{ask}p</b> each, enough over their parts to be worth selling whole.}}"
+msgstr "{count, plural, one {# повний набір коштує <b>{ask}p</b>: помітно дорожче за частини, вигідніше продати цілим.} few {# повні набори коштують по <b>{ask}p</b>: помітно дорожче за частини, вигідніше продати цілими.} many {# повних наборів коштують по <b>{ask}p</b>: помітно дорожче за частини, вигідніше продати цілими.} other {# повного набору коштують по <b>{ask}p</b>: помітно дорожче за частини, вигідніше продати цілими.}}"
 
-#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#. Explanation when the advice is to wait on the set: its parts are not offered singly either. Keep <b>.
 #, fuzzy
+msgctxt "sets.wholeWaits"
+msgid "{count, plural, one {The full set (<b>{ask}p</b>) sells better whole, so it waits.} other {The # full sets (<b>{ask}p</b> each) sell better whole, so they wait.}}"
+msgstr "{count, plural, one {# повний набір (<b>{ask}p</b>) вигідніше продати цілим, тому він чекає.} few {# повні набори (по <b>{ask}p</b>) вигідніше продати цілими, тому вони чекають.} many {# повних наборів (по <b>{ask}p</b>) вигідніше продати цілими, тому вони чекають.} other {# повного набору (по <b>{ask}p</b>) вигідніше продати цілими, тому вони чекають.}}"
+
+#. Explanation after the full sets; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+#| msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
 msgctxt "sets.sparesBeside"
-msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
-msgstr "Поруч виставте зайві частини за <b>{plat}p</b>: {parts}."
+msgid "Spares beside them, <b>{plat}p</b>: {parts}."
+msgstr "Крім того, зайві частини, <b>{plat}p</b>: {parts}."
 
 #. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
 msgctxt "sets.partsBeatSet"
-msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
-msgstr "Набір не вигідніший за свої частини, тож виставте частини за <b>{plat}p</b>: {parts}."
+msgid "The set doesn't beat its parts. The parts, <b>{plat}p</b>: {parts}."
+msgstr "Набір не вигідніший за свої частини. Частини, <b>{plat}p</b>: {parts}."
 
 #. Explanation when the market has no price for the whole set; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
 msgctxt "sets.noSetPrice"
-msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
-msgstr "Немає ціни набору для порівняння; виставте частини за <b>{plat}p</b>: {parts}."
+msgid "No set price to compare. The parts, <b>{plat}p</b>: {parts}."
+msgstr "Немає ціни набору для порівняння. Частини, <b>{plat}p</b>: {parts}."
 
-#. Explanation. Keep <b>.
+#. Explanation: copies of parts past what the unfinished set needs; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "{count, plural, one {Duplicates of partial-set parts. List the # spare copy: <b>{plat}p</b>.} other {Duplicates of partial-set parts. List the # spare copies: <b>{plat}p</b>.}}"
 msgctxt "sets.duplicateParts"
-msgid "{count, plural, one {Duplicates of partial-set parts. List the # spare copy: <b>{plat}p</b>.} other {Duplicates of partial-set parts. List the # spare copies: <b>{plat}p</b>.}}"
-msgstr "{count, plural, one {Дублікати частин неповного набору. Виставте # зайву копію: <b>{plat}p</b>.} other {Дублікати частин неповного набору. Виставте {count, plural, one {# зайву копію} few {# зайві копії} many {# зайвих копій} other {# зайвої копії}}: <b>{plat}p</b>.}}"
+msgid "{count, plural, one {# spare copy, <b>{plat}p</b>: {parts}.} other {# spare copies, <b>{plat}p</b>: {parts}.}}"
+msgstr "{count, plural, one {# зайва копія, <b>{plat}p</b>: {parts}.} few {# зайві копії, <b>{plat}p</b>: {parts}.} many {# зайвих копій, <b>{plat}p</b>: {parts}.} other {# зайвої копії, <b>{plat}p</b>: {parts}.}}"
+
+#. After the spare parts: the copies of those parts the row does not list, because the set still needs them.
+#, fuzzy
+msgctxt "sets.keptBack"
+msgid "{count, plural, one {# copy stays back for the set.} other {# copies stay back for the set.}}"
+msgstr "{count, plural, one {# копія лишається для набору.} few {# копії лишаються для набору.} many {# копій лишається для набору.} other {# копії лишається для набору.}}"
+
+#. Explanation; the Advice column says to wait on these items. items is a list with reasons, such as "Barrel (dip near 90-day low), Blueprint (vaulted 5 d ago)".
+#, fuzzy
+msgctxt "sets.waits"
+msgid "Advice: wait on {items}."
+msgstr "Порада: зачекати з {items}."
 
 #. Disclosure that compares building with buying.
 #, fuzzy
 msgctxt "sets.buildOrBuy"
 msgid "build it or buy it"
 msgstr "створити чи купити"
+
+#. After the parts to buy: those the player owns, which the keep rules or a live listing hold back; parts is a list such as "Barrel, Blueprint".
+#, fuzzy
+msgctxt "sets.missingHeld"
+msgid "Already owned, but kept or listed: {parts}."
+msgstr "Уже є, але утримано або виставлено: {parts}."
+
+#. Empty state heading: keep rules or listings hold every part.
+#, fuzzy
+msgctxt "sets.heldTitle"
+msgid "Your parts are held back."
+msgstr "Ваші частини утримано."
+
+#. Empty state.
+#, fuzzy
+msgctxt "sets.heldBody"
+msgid "You own parts Set picks could use, but your keep rules hold them or they are already listed."
+msgstr "У вас є придатні частини, але їх утримують ваші правила або їх уже виставлено."
+
+#. Empty state without an inventory.
+#, fuzzy
+msgctxt "sets.scanBody"
+msgid "Scan the game to check your parts against prime sets."
+msgstr "Проскануйте гру, щоб звірити ваші частини з наборами Prime."
 
 #. Empty state heading.
 #, fuzzy
@@ -7066,6 +7212,18 @@ msgstr "Збій перевірки цін: {error}"
 msgctxt "orders.show"
 msgid "Show"
 msgstr "Показати"
+
+#. Tooltip of a dash in place of a filter count.
+#, fuzzy
+msgctxt "orders.countUnknown"
+msgid "Unknown until your listings load"
+msgstr "Невідомо, доки не завантажено ваші пропозиції"
+
+#. Tooltip of a dash in place of the Issues count.
+#, fuzzy
+msgctxt "orders.issuesUnknown"
+msgid "Unknown until your listings are checked"
+msgstr "Невідомо, доки ваші пропозиції не перевірено"
 
 #. Filter button.
 #. Max 8 characters.
@@ -13771,11 +13929,42 @@ msgctxt "baro.scheduleAge"
 msgid "⚠ schedule data {age} - may be a rotation behind"
 msgstr "⚠ дані розкладу {age} - можливо, відстають на одну ротацію"
 
-#. Summary; d = ducats.
+#. Summary; d = ducats. Copies the keep rules hold or that are listed are not counted.
 #, fuzzy
+#| msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
 msgctxt "baro.youHold"
-msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
-msgstr "У вас <b>{ducats}d</b> у {count, plural, one {<b>#</b> предметі, що дає дукати} few {<b>#</b> предметах, що дають дукати} many {<b>#</b> предметах, що дають дукати} other {# предмета, що дають дукати}}."
+msgid "{count, plural, one {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning item.} other {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning items.}}"
+msgstr "{count, plural, one {Вільно для здачі: <b>{ducats}d</b>, <b>#</b> предмет.} few {Вільно для здачі: <b>{ducats}d</b>, <b>#</b> предмети.} many {Вільно для здачі: <b>{ducats}d</b>, <b>#</b> предметів.} other {Вільно для здачі: <b>{ducats}d</b>, <b>#</b> предмета.}}"
+
+#. After the summary: ducat copies the player would rather sell as a complete set. Keep <b>.
+#, fuzzy
+msgctxt "baro.inSets"
+msgid "{count, plural, one {<b>#</b> of them is part of a set that sells better whole.} other {<b>#</b> of them are parts of sets that sell better whole.}}"
+msgstr "{count, plural, one {<b>#</b> з них входить до набору, який вигідніше продати цілим.} few {<b>#</b> з них входять до наборів, які вигідніше продати цілими.} many {<b>#</b> з них входять до наборів, які вигідніше продати цілими.} other {<b>#</b> з них входить до наборів, які вигідніше продати цілими.}}"
+
+#. Beside Open Ducats preset, when the Min owned filter would hide some of the counted parts. Min owned is the filter name; translate it as the filter is.
+#, fuzzy
+msgctxt "baro.resetsMinOwned"
+msgid "Also sets Min owned back to 1."
+msgstr "Також повертає «Мін. у наявності» до 1."
+
+#. Summary when no copy is free.
+#, fuzzy
+msgctxt "baro.allHeld"
+msgid "Every ducat-earning copy you own is held by your keep rules or already listed, so there is nothing to scrap."
+msgstr "Усі ваші копії, що дають дукати, утримано правилами або вже виставлено, здавати нічого."
+
+#. Summary when the inventory has no ducat items.
+#, fuzzy
+msgctxt "baro.noneHeld"
+msgid "You own nothing that earns ducats."
+msgstr "У вас немає нічого, що дає дукати."
+
+#. In place of the summary without an inventory.
+#, fuzzy
+msgctxt "baro.noScan"
+msgid "Scan the game to see how many ducats your parts are worth."
+msgstr "Проскануйте гру, щоб дізнатися, скільки дукатів варті ваші частини."
 
 #. Advice. Ducats is the preset name; translate it as the preset is.
 #, fuzzy

@@ -42,7 +42,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   import type { ScoredInventoryFact } from '../../contracts/generated/domain';
   import type { PriceOff, Verdict } from '../../contracts/generated/domain';
 
-  let { owned, market, advice, scanning, onscan, onreview, nativeFacts = new Map(), factsPhase = 'done', factsError = null, onretryFacts, availability, listingBlockReason = null, onrecheck, listingActionLabel, keep, pending, batchSaved = false, waitingSlugs = new Set(), active = true, sessionEpoch = 0 }: {
+  let { owned, market, advice, scanning, onscan, onreview, nativeFacts = new Map(), factsPhase = 'done', factsError = null, onretryFacts, availability, listingBlockReason = null, onrecheck, listingActionLabel, marketNotice, keep, pending, batchSaved = false, waitingSlugs = new Set(), active = true, sessionEpoch = 0 }: {
     keep?: Snippet;
     /** The interrupted-batch banner, shown here as on Sell. */
     pending?: Snippet;
@@ -70,6 +70,8 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     listingBlockReason?: string | null;
     onrecheck?: () => void;
     listingActionLabel?: string;
+    /** Shown in place of the batch while there are no prices to plan with. */
+    marketNotice?: Snippet;
   } = $props();
   let mode = $state<SessionMode>('fast');
   let budget = $state<number | undefined>();
@@ -173,6 +175,9 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     untrack(() => { if (buyerSelection) focusLater(() => document.querySelector<HTMLElement>('.buyer-alternatives h3'), { ifDropped: true }); });
   });
   let allowance = $derived(sessionData?.allowance);
+  // An empty batch counts as 0 listings only once something was planned from
+  // real quantities; a failed or pending read has no total to show.
+  let planKnown = $derived(display.rows.length > 0 || (!!sessionData && !planning && !planningError && !factsError && factsPhase !== 'loading'));
   // Why Review batch is off, said beside it. The listing block and a failed
   // plan have notices of their own; an empty batch says why below.
   let reviewBlock = $derived.by<string | null>(() => {
@@ -326,8 +331,11 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     {#if factsError}<p class="ui-notice" data-tone="bad" role="alert">{t('shell.salesUnavailable', { error: factsError })} {#if onretryFacts}<button class="btn" onclick={onretryFacts}>{t('shell.retryCalculations')}</button>{/if}</p>
     {:else if factsPhase === 'loading'}<p class="ui-notice" role="status">{t('shell.calculating')}</p>{/if}
     {#if listingBlockReason}<p class="ui-notice" data-tone="warn" role="status">{listingBlockReason} {#if onrecheck}<button class="btn" onclick={onrecheck}>{listingActionLabel ?? t('sell.checkListings')}</button>{/if}</p>{/if}
+    {#if marketNotice}{@render marketNotice()}
+    {:else}
+    {#if !sessionData}<p class="muted" role="status">{t(error ? 'session.notLoaded' : 'session.updating')}</p>{/if}
     <div class="ui-toolbar">
-      <h3>{t('session.summary', { listings: display.rows.length, total: display.total.toLocaleString(formatLocale()) })}</h3>
+      {#if planKnown}<h3>{t('session.summary', { listings: display.rows.length, total: display.total.toLocaleString(formatLocale()) })}</h3>{/if}
       <button class="btn ghost" onclick={refreshPrices} disabled={planning || !!planningError || !plan.rows.length || cap === 0} {@attach busy(() => liveBusy)}>
         {t(liveBusy ? 'session.checkingPrices' : 'session.checkPrices')}
       </button>
@@ -336,10 +344,11 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
         onclick={() => !listingBlockReason && !batchSaved && sessionData && planned && onreview(plan, planned, sessionData)}>{t('session.review')}</button>
       {#if reviewBlock}<span class="muted" id="review-block">{reviewBlock}</span>{/if}
     </div>
-    <p class="trade-line">{sessionTradeLine(display.trades, display.listed_trades, allowance?.remaining ?? null)}</p>
-    {#if sessionData && !sessionData.orders_read}<p class="ui-notice" data-tone="warn" role="status">{t('session.ordersUnread')}</p>
+    {#if planKnown}<p class="trade-line">{sessionTradeLine(display.trades, display.listed_trades, allowance?.remaining ?? null)}</p>{/if}
+    {/if}
+    {#if !marketNotice && sessionData && !sessionData.orders_read}<p class="ui-notice" data-tone="warn" role="status">{t('session.ordersUnread')}</p>
     {:else if display.other_listings}<p class="muted">{t('session.otherListings', { count: display.other_listings })}</p>{/if}
-    <p class="muted">{t('session.potentialNote', { age: market?.updated_at ? shortStamp(market.updated_at) : t('session.unknownAge') })}</p>
+    {#if display.rows.length}<p class="muted">{t('session.potentialNote', { age: market?.updated_at ? shortStamp(market.updated_at) : t('session.unknownAge') })}</p>{/if}
     {#if planning}<p role="status">{t('session.updating')}</p>{/if}
     {#if planningError}<p class="ui-notice" data-tone="bad" role="alert">{t('session.planError', { error: planningError })}</p>{/if}
     {#if priceNote}<p role="status">{priceNote}</p>{/if}
@@ -394,7 +403,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
         </table></div>
       </div>
       <p class="muted">{t('session.tradesNote')}</p>
-    {:else if !loading && !planning && !planningError && factsPhase !== 'loading' && !factsError}
+    {:else if sessionData && !marketNotice && !loading && !planning && !planningError && factsPhase !== 'loading' && !factsError}
       <!-- The planner words its reasons in English, so other languages do not quote one in their headline; the list below still shows it. -->
       {#if topExclusion && topExclusion[1] === plan.excluded.length && i18n.language === 'en'}
         <p>{t('session.noBatchBecause', { reason: topExclusion[0], count: topExclusion[1] })}</p>

@@ -107,6 +107,10 @@
 <!-- One table for every listing, with each fix beside the item it repairs.
      Live ask and bid are always reserved, so a live check fills cells instead
      of moving controls. -->
+{#snippet tally(count: number, known: boolean, reason: 'orders.countUnknown' | 'orders.issuesUnknown')}
+  <span class="n">{#if known}{count}{:else}<Missing reason={t(reason)} />{/if}</span>
+{/snippet}
+
 <section class="view-header">
   <h2>{t('orders.title')}</h2>
   <p class="lede">{t('orders.lede')}</p>
@@ -172,11 +176,11 @@
   {/if}
   <div class="bar order-filters">
     <span class="ui-segmented" role="group" aria-label={t('orders.show')} {@attach roving()}>
-      <button type="button" aria-pressed={controller.show === 'all'} onclick={() => (controller.show = 'all')}>{t('orders.filter.all')} <span class="n">{controller.counts.all}</span></button>
-      <button type="button" aria-pressed={controller.show === 'sell'} onclick={() => (controller.show = 'sell')}>{t('orders.filter.sell')} <span class="n">{controller.counts.sell}</span></button>
-      <button type="button" aria-pressed={controller.show === 'buy'} onclick={() => (controller.show = 'buy')}>{t('orders.filter.buy')} <span class="n">{controller.counts.buy}</span></button>
-      <button type="button" aria-pressed={controller.show === 'hidden'} onclick={() => (controller.show = 'hidden')}>{t('orders.filter.hidden')} <span class="n">{controller.counts.hidden}</span></button>
-      <button type="button" class={{ issues: controller.counts.issues > 0 }} aria-pressed={controller.show === 'issues'} onclick={() => (controller.show = 'issues')}>{t('orders.filter.issues')} <span class="n">{controller.counts.issues}</span></button>
+      <button type="button" aria-pressed={controller.show === 'all'} onclick={() => (controller.show = 'all')}>{t('orders.filter.all')} {@render tally(controller.counts.all, controller.counted, 'orders.countUnknown')}</button>
+      <button type="button" aria-pressed={controller.show === 'sell'} onclick={() => (controller.show = 'sell')}>{t('orders.filter.sell')} {@render tally(controller.counts.sell, controller.counted, 'orders.countUnknown')}</button>
+      <button type="button" aria-pressed={controller.show === 'buy'} onclick={() => (controller.show = 'buy')}>{t('orders.filter.buy')} {@render tally(controller.counts.buy, controller.counted, 'orders.countUnknown')}</button>
+      <button type="button" aria-pressed={controller.show === 'hidden'} onclick={() => (controller.show = 'hidden')}>{t('orders.filter.hidden')} {@render tally(controller.counts.hidden, controller.counted, 'orders.countUnknown')}</button>
+      <button type="button" class={{ issues: controller.counts.issues > 0 }} aria-pressed={controller.show === 'issues'} onclick={() => (controller.show = 'issues')}>{t('orders.filter.issues')} {@render tally(controller.counts.issues, controller.judged, 'orders.issuesUnknown')}</button>
     </span>
     <input class="input order-search" {@attach searchShortcut()} type="text" placeholder={t('orders.filterPlaceholder')} aria-label={t('orders.filterLabel')} bind:value={controller.nameFilter} />
     <button

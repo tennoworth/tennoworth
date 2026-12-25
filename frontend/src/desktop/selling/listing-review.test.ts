@@ -161,6 +161,8 @@ it('starts the rows the Advice column says to wait on left out of a batch, but n
   const { c } = setup([rows[0], held]);
   expect(c.plan.map(r => [r.slug, r.include, r.held])).toEqual([['primed_flow', true, false], ['ash_prime_set', false, true]]);
   expect(c.selectedCount).toBe(1);
+  // Set picks' "List anyway" chose these rows over the advice.
+  expect(setup([rows[0], held].map(r => ({ ...r, chosen: true }))).c.plan.map(r => r.include)).toEqual([true, true]);
   const alone = setup([held]).c;
   expect(alone.plan[0]).toMatchObject({ include: true, held: true });
 });

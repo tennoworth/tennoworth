@@ -161,7 +161,7 @@ pub const BEST_FIRST: SellSort = SellSort {
 };
 
 /// What a Sell row tells the player to do.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum Act {
     SellNow,
@@ -321,6 +321,8 @@ pub enum EmptyKind {
     Tag,
     Vault,
     Ducats,
+    /// Every copy that would show is kept back or already listed.
+    Reserved,
     Vol,
     Median,
     Spares,
@@ -429,6 +431,13 @@ fn passes_ducats(r: &SellFilterRow, c: &Cascade) -> bool {
     // "best ducat value" list showing "Ducats: -" rows is nonsense.
     !c.f.ducats_only || (r.subtype.as_deref().is_none_or(str::is_empty) && r.ducats.is_some())
 }
+/// The Ducats preset answers what may be scrapped at Baro, so a row whose
+/// copies are all kept back or listed has nothing to show there.
+fn passes_free(r: &SellFilterRow, c: &Cascade) -> bool {
+    !c.f.ducats_only
+        || r.quantity_unknown == Some(true)
+        || r.allocation.is_none_or(|free| free.0 > 0.0)
+}
 fn passes_vol(r: &SellFilterRow, c: &Cascade) -> bool {
     c.f.min_vol.0 <= 0.0 || js::or_zero(r.vol.0) >= c.f.min_vol.0
 }
@@ -437,7 +446,7 @@ fn passes_median(r: &SellFilterRow, c: &Cascade) -> bool {
 }
 
 /// The cascade in diagnosis order; ties in the empty reason go to the earlier.
-const CLAUSES: [(EmptyKind, Clause); 11] = [
+const CLAUSES: [(EmptyKind, Clause); 12] = [
     (EmptyKind::Price, passes_price),
     (EmptyKind::Owned, passes_owned),
     (EmptyKind::Type, passes_type),
@@ -445,6 +454,7 @@ const CLAUSES: [(EmptyKind, Clause); 11] = [
     (EmptyKind::Tag, passes_tag),
     (EmptyKind::Vault, passes_vault),
     (EmptyKind::Ducats, passes_ducats),
+    (EmptyKind::Reserved, passes_free),
     (EmptyKind::Vol, passes_vol),
     (EmptyKind::Median, passes_median),
     (EmptyKind::Spares, passes_spares),
@@ -685,6 +695,24 @@ pub fn empty_reason(set: &SellRowSet, filters: &SellFilters) -> EmptyReason {
         return EmptyReason {
             kind: EmptyKind::NoMarket,
             excluded: None,
+            candidates,
+        };
+    }
+    // Rows only the keep rules hide are the ones the player came for, whatever
+    // else the preset leaves out.
+    let reserved = set
+        .rows
+        .iter()
+        .filter(|r| {
+            CLAUSES
+                .iter()
+                .all(|(kind, passes)| (*kind == EmptyKind::Reserved) != passes(r, &c))
+        })
+        .count();
+    if reserved > 0 {
+        return EmptyReason {
+            kind: EmptyKind::Reserved,
+            excluded: Some(reserved),
             candidates,
         };
     }
@@ -1031,6 +1059,34 @@ mod tests {
         assert_eq!(
             indices(&rows, &filters(json!({"advice_only": true}))),
             [0, 3]
+        );
+    }
+
+    #[test]
+    fn the_ducats_preset_shows_only_copies_free_to_scrap() {
+        let ducats = filters(json!({"ducats_only": true}));
+        let kept = row(json!({"ducats": 45, "allocation": 0}));
+        let rows = [
+            kept.clone(),
+            row(json!({"ducats": 45, "allocation": 2})),
+            // Copies nobody could place are unknown, not none.
+            row(json!({"ducats": 45, "allocation": 0, "quantity_unknown": true})),
+        ];
+        assert_eq!(indices(&rows, &ducats), [1, 2]);
+        // Every other view still shows a row with nothing free.
+        assert_eq!(indices(&rows, &filters(json!({}))), [0, 1, 2]);
+        // Prime parts that are all held back are not "none owned", however
+        // much of the inventory earns no ducats at all.
+        let mut held = vec![row(json!({})); 5];
+        held.push(kept);
+        let reason = empty_reason(&set(&held), &ducats);
+        assert_eq!(
+            (reason.kind, reason.excluded),
+            (EmptyKind::Reserved, Some(1))
+        );
+        assert_eq!(
+            empty_reason(&set(&[row(json!({}))]), &ducats).kind,
+            EmptyKind::Ducats
         );
     }
 

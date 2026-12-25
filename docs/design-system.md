@@ -711,12 +711,13 @@ rather than substituting the install pitch.
 Settings and FAQ use a bounded 64rem reading width. Every other view, Set
 picks, Relics and Routines included, uses the workspace width, so the right
 edge does not move between views; prose inside a panel caps its own line
-length. Ranked lists are tables: Set picks (a plain Do column, a Plat column
+length. Ranked lists are tables: Set picks (a Do column, a Plat column
 and the 48h volume of what the row sells aligned; a complete set's row says
-Sell sets or List parts by the set-or-parts answer, names the spare parts, and
+Sell sets or List parts by the set-or-parts answer, every row names the parts
+it lists and the copies it keeps back for the set, and
 shows the set's advice only when it sells or completes the set; without a
 set price there is no verdict, and the row just lists the parts; "+" marks a
-completion gain only, and the To list total leaves those out) and Relics (one row per relic, the refinement ladder as
+completion gain only, and the To list total leaves those and Wait rows out) and Relics (one row per relic, the refinement ladder as
 four cells on one scale with the chosen rung inverted, picked only for a crack
 or refine verdict; the Or sell price is green when selling intact is the
 advice, and a thin "rewards moving" count is amber). Under a Sell intact or Refine decision a quiet text button
@@ -725,7 +726,20 @@ purpose, in every language: the player overrules the advice, the tag reads
 Cracking anyway, the Intact rung is picked, the row and the Expected total
 count the crack, Why keeps the original advice, and the same button turns into "Fine, sell intact"
 (or "Fine, refine") so focus never moves. The choice is kept per relic on this
-device. My orders is one listings table: listing health is a
+device.
+Do in Set picks is the row's instruction as a button: it opens Sell's listing
+review with the named parts and quantities, and is disabled, with the reason as
+its tooltip, until quantities are checked (the view header then carries that
+check). It never contradicts Sell: a row names what Sell would not hold and
+says which of its items wait and why, and one whose every item waits reads
+Wait over a quiet List anyway. Its Plat, its place, the parts it names and the
+To list total count what it says to list, so a set or a spare that waits is in
+none of them. A row that waits, a set to complete included, stands after all the
+others, however much it is worth, with its figure muted, and adds nothing to
+the total.
+The review's note on a row to wait on says whether it is ticked. Complete set stays plain text, since nothing is
+listed yet.
+My orders is one listings table: listing health is a
 column and a row state with each fix beside the item, and Live ask and bid are
 always reserved so a live check fills cells rather than moving controls. A
 listing that sells copies the keep rules hold offers Keep rules beside Set
@@ -897,7 +911,28 @@ Keep posting actions disabled until listing quantities are checked, with a
 separate “Check WFM listings” action. Missing protection data is unavailable,
 never a zero-valued estimate. With partial coverage, label totals as known
 estimates and state how many items are excluded. Set picks and Baro must also
-show unavailable quantity states. Imported backups can show protected estimates,
+show unavailable quantity states. Baro's ducat total counts only the copies free to
+scrap, and the Ducats preset it opens shows those same copies: rows whose every
+copy is kept or listed leave it, and sets give their parts back, since Baro
+takes parts. Copies that make a set which sells better whole are counted and
+said to be such, in Baro's line and under the part's name. Top picks, the bulk
+list and the review offer only the copies beyond them (one set and five more
+Links offer five), and the review takes more by hand. One line under the
+review's row says how many copies the set needs and that listing them breaks it,
+and turns into a `--warn` caution once the quantity reaches them. A part with no
+copy beyond them is no pick, no deal and not in the bulk list; List under its
+name is the way to list it anyway. None of these parts is offered while the set
+count is unknown: a recount keeps the last one, and a failed count is the
+calculation error with Retry.
+The button says when it also puts Min owned back to 1. With nothing free, both say the rules or listings hold the copies
+and offer Change what I keep. An empty view never blames the player for what something else hides. Hidden
+by the keep rules or a listing (Set picks, Ducats, the no-picks card) offers
+Change what I keep; hidden by the view's own filters offers Back to Default, and says so when that
+also puts Min owned back to 1;
+could not load says so with its retry (Set picks and Trade Session show the
+market's own); only then may it say the player has too little. A batch with no
+data has no "0 listings" line, and My orders' filter counts are a dash until
+the listings are read, as is Issues until something checked the ones to sell. Imported backups can show protected estimates,
 with a Scan game action before posting. A blocked review explains why and keeps
 price/quantity edits while the user rechecks requirements. Failed allocation
 offers Recheck protection; a review tied to an older scan offers Close review

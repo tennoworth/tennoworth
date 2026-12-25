@@ -753,6 +753,49 @@ msgctxt "sell.noPicksBody"
 msgid "Nothing owned is a pick today - check the table below for the rest."
 msgstr "오늘은 보유한 아이템 중 추천할 것이 없습니다. 나머지는 아래 표를 확인하세요."
 
+#. Card heading when the filters or preset hide the top picks.
+#, fuzzy
+msgctxt "sell.noPicksViewTitle"
+msgid "No picks in this view."
+msgstr "이 보기에는 추천이 없습니다."
+
+#. Card text. Default is the preset name; translate it as the preset is.
+#, fuzzy
+msgctxt "sell.noPicksViewBody"
+msgid "These filters hide your picks. The Default preset shows them."
+msgstr "이 필터가 추천을 숨기고 있습니다. 기본 프리셋에서 볼 수 있습니다."
+
+#. Card heading when keep rules or listings hold every item worth listing; cheaper items may still be free.
+#, fuzzy
+#| msgid "Nothing you own is free to sell."
+msgctxt "sell.noPicksHeldTitle"
+msgid "Nothing worth listing is free to sell."
+msgstr "등록할 만한 품목 중 판매할 수 있는 것이 없습니다."
+
+#. Card text.
+#, fuzzy
+msgctxt "sell.noPicksHeldBody"
+msgid "Your keep rules hold the items worth listing, or they are already listed."
+msgstr "등록할 만한 품목은 보관 규칙에 묶여 있거나 이미 등록되어 있습니다."
+
+#. Card text beside the Back to Default button. Min owned is the filter name; translate both as they are.
+#, fuzzy
+msgctxt "sell.noPicksMinOwnedBody"
+msgid "These filters hide your picks. Back to Default shows them and puts Min owned back to 1."
+msgstr "이 필터가 추천을 숨기고 있습니다. 기본으로 돌아가면 표시되고 최소 보유도 1로 되돌아갑니다."
+
+#. Card heading while the copies that can be sold are unknown.
+#, fuzzy
+msgctxt "sell.noPicksUnknownTitle"
+msgid "Picks wait for your quantities."
+msgstr "추천이 수량 확인을 기다립니다."
+
+#. Card text.
+#, fuzzy
+msgctxt "sell.noPicksUnknownBody"
+msgid "How many copies you can sell is not known yet."
+msgstr "판매할 수 있는 수량을 아직 알 수 없습니다."
+
 #. Heading of the best items to sell now.
 #, fuzzy
 msgctxt "sell.topPicks"
@@ -1512,6 +1555,12 @@ msgctxt "sell.stillCalculating"
 msgid "Sale values are still calculating."
 msgstr "판매 가치를 계산하는 중입니다."
 
+#. Beside List on WFM in the Ducats preset, when every part belongs to a complete set worth more than its parts; each row has its own List button.
+#, fuzzy
+msgctxt "sell.onlySetParts"
+msgid "These parts make sets that sell better whole. List one from its row."
+msgstr "세트로 파는 편이 나은 부품입니다. 하나씩은 해당 행에서 등록하세요."
+
 #. Beside List on WFM.
 #, fuzzy
 msgctxt "sell.nothingToList"
@@ -1686,6 +1735,18 @@ msgstr "두캇 가치가 있는 Prime 부품이 없습니다."
 msgctxt "sell.emptyDucatsBody"
 msgid "Ducats are Baro Ki'Teer's currency - only prime parts and blueprints carry them."
 msgstr "두캇은 바로 키티어의 화폐이며, Prime 부품과 설계도에만 붙습니다."
+
+#. Empty state heading in the Ducats preset.
+#, fuzzy
+msgctxt "sell.emptyReservedTitle"
+msgid "{count, plural, one {Nothing free to scrap: # ducat item is held back.} other {Nothing free to scrap: # ducat items are held back.}}"
+msgstr "{count, plural, one {바꿀 것이 없습니다: 두캇 물품 #개가 묶여 있습니다.} other {바꿀 것이 없습니다: 두캇 물품 #개가 묶여 있습니다.}}"
+
+#. Empty state.
+#, fuzzy
+msgctxt "sell.emptyReservedBody"
+msgid "Your keep rules hold every copy, or they are already listed."
+msgstr "보관 규칙이 모든 보유분을 묶고 있거나 이미 등록되어 있습니다."
 
 #. Empty state heading.
 #, fuzzy
@@ -2421,6 +2482,13 @@ msgstr ""
 msgctxt "table.set.closeTitle"
 msgid "The set asks only {plat}p more than its parts, or sold {vol} times in 48 hours: not enough to be worth selling as a set."
 msgstr ""
+
+#. Under a part name in the Ducats preset: how many of its copies belong to a complete set worth more than its parts.
+#, fuzzy
+#| msgid "{count, plural, one {# makes a set that sells better whole} other {# make a set that sells better whole}}"
+msgctxt "table.breaksSet"
+msgid "{count, plural, one {# belongs to a set that sells better whole} other {# belong to a set that sells better whole}}"
+msgstr "{count, plural, one {#개는 세트로 파는 편이 낫습니다} other {#개는 세트로 파는 편이 낫습니다}}"
 
 #. Tag on a part a set row is selling.
 #. Max 10 characters.
@@ -3258,6 +3326,12 @@ msgctxt "review.col.subtotal"
 msgid "Subtotal"
 msgstr "소계"
 
+#. The same note while the row is ticked.
+#, fuzzy
+msgctxt "review.adviceHoldTicked"
+msgid "Advice: wait. Ticked, so it will be listed."
+msgstr "조언: 대기. 체크되어 있어 등록됩니다."
+
 #. Note under an item name: the Advice column says to wait on this item, so its row starts unticked. "Wait" is the Advice column's verdict.
 #, fuzzy
 #| msgid "Advice: hold. Left out unless you tick it."
@@ -3360,6 +3434,18 @@ msgstr "등록한 수량이 모두 팔림 - 내 주문에서 주문을 닫으세
 msgctxt "review.listedNote"
 msgid "{listed} already listed · the listing becomes {quantity}"
 msgstr "이미 {listed}개 등록됨 · 등록이 {quantity}개가 됩니다"
+
+#. Under an item name, while the quantity leaves those copies out.
+#, fuzzy
+msgctxt "review.breaksSet"
+msgid "{count, plural, one {# copy belongs to a set that sells better whole. Listing it breaks the set.} other {# copies belong to a set that sells better whole. Listing them breaks the set.}}"
+msgstr "{count, plural, one {#개는 세트로 파는 편이 낫습니다. 등록하면 세트가 깨집니다.} other {#개는 세트로 파는 편이 낫습니다. 등록하면 세트가 깨집니다.}}"
+
+#. The same line as a caution, once the quantity includes those copies.
+#, fuzzy
+msgctxt "review.takesSet"
+msgid "{count, plural, one {This quantity takes # copy from a set that sells better whole. Listing it breaks the set.} other {This quantity takes # copies from a set that sells better whole. Listing them breaks the set.}}"
+msgstr "{count, plural, one {이 수량에는 세트로 파는 편이 나은 #개가 포함됩니다. 등록하면 세트가 깨집니다.} other {이 수량에는 세트로 파는 편이 나은 #개가 포함됩니다. 등록하면 세트가 깨집니다.}}"
 
 #. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
 #, fuzzy
@@ -4669,6 +4755,12 @@ msgctxt "session.tradesNote"
 msgid "Estimated trades = quantity ÷ suggested units per trade, summed across the batch. Buyers may agree different quantities. Posting listings does not spend in-game trades."
 msgstr "예상 거래 수 = 수량 ÷ 추천 거래당 개수를 묶음 전체에 합산한 값입니다. 구매자가 다른 수량에 합의할 수도 있습니다. 등록 자체로는 게임 내 거래 횟수가 소모되지 않습니다."
 
+#. In place of the batch after its data failed to load; the Retry button is higher on the page.
+#, fuzzy
+msgctxt "session.notLoaded"
+msgid "No batch yet: Trade Session could not be loaded. Retry above."
+msgstr "아직 묶음이 없습니다. 거래 세션을 불러오지 못했습니다. 위에서 다시 시도하세요."
+
 #. In place of the table.
 #, fuzzy
 msgctxt "session.noBatch"
@@ -4864,6 +4956,13 @@ msgctxt "sets.listParts"
 msgid "List parts"
 msgstr "부품 등록"
 
+#. Button under "Wait": list these items although the advice is to wait.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sets.listAnyway"
+msgid "List anyway"
+msgstr "그래도 등록"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "sets.rarelyTitle"
@@ -4934,39 +5033,86 @@ msgstr "최고 구매가 {bid}p에 바로 팔면 그 부품들보다 <bad>−{am
 
 #. Explanation. Keep <b>.
 #, fuzzy
+#| msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
 msgctxt "sets.sellWhole"
-msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
-msgstr "{count, plural, one {완성 세트를 <b>{ask}p</b>에 판매: 부품보다 충분히 비쌉니다.} other {완성 세트 #개를 각 <b>{ask}p</b>에 판매: 세트가 부품보다 충분히 비쌉니다.}}"
+msgid "{count, plural, one {The full set asks <b>{ask}p</b>, enough over its parts to be worth selling whole.} other {The # full sets ask <b>{ask}p</b> each, enough over their parts to be worth selling whole.}}"
+msgstr "{count, plural, one {완성 세트의 판매 호가는 <b>{ask}p</b>이며, 부품보다 충분히 비싸 통째로 팔 만합니다.} other {완성 세트 #개의 판매 호가는 각 <b>{ask}p</b>이며, 부품보다 충분히 비싸 통째로 팔 만합니다.}}"
 
-#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#. Explanation when the advice is to wait on the set: its parts are not offered singly either. Keep <b>.
 #, fuzzy
+msgctxt "sets.wholeWaits"
+msgid "{count, plural, one {The full set (<b>{ask}p</b>) sells better whole, so it waits.} other {The # full sets (<b>{ask}p</b> each) sell better whole, so they wait.}}"
+msgstr "{count, plural, one {완성 세트(<b>{ask}p</b>)는 통째로 파는 편이 나으므로 대기합니다.} other {완성 세트 #개(각 <b>{ask}p</b>)는 통째로 파는 편이 나으므로 대기합니다.}}"
+
+#. Explanation after the full sets; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+#| msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
 msgctxt "sets.sparesBeside"
-msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
-msgstr "남는 부품도 <b>{plat}p</b>에 함께 등록: {parts}."
+msgid "Spares beside them, <b>{plat}p</b>: {parts}."
+msgstr "남는 부품, <b>{plat}p</b>: {parts}."
 
 #. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
 msgctxt "sets.partsBeatSet"
-msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
-msgstr "세트가 부품보다 낫지 않으니 부품을 <b>{plat}p</b>에 등록: {parts}."
+msgid "The set doesn't beat its parts. The parts, <b>{plat}p</b>: {parts}."
+msgstr "세트가 부품보다 낫지 않습니다. 부품, <b>{plat}p</b>: {parts}."
 
 #. Explanation when the market has no price for the whole set; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
 msgctxt "sets.noSetPrice"
-msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
-msgstr "비교할 세트 가격이 없습니다. 부품을 <b>{plat}p</b>에 등록: {parts}."
+msgid "No set price to compare. The parts, <b>{plat}p</b>: {parts}."
+msgstr "비교할 세트 가격이 없습니다. 부품, <b>{plat}p</b>: {parts}."
 
-#. Explanation. Keep <b>.
+#. Explanation: copies of parts past what the unfinished set needs; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "{count, plural, one {Duplicates of partial-set parts. List the # spare copy: <b>{plat}p</b>.} other {Duplicates of partial-set parts. List the # spare copies: <b>{plat}p</b>.}}"
 msgctxt "sets.duplicateParts"
-msgid "{count, plural, one {Duplicates of partial-set parts. List the # spare copy: <b>{plat}p</b>.} other {Duplicates of partial-set parts. List the # spare copies: <b>{plat}p</b>.}}"
-msgstr "{count, plural, one {미완성 세트 부품의 중복입니다. 여분 #개를 등록하세요: <b>{plat}p</b>.} other {미완성 세트 부품의 중복입니다. 여분 #개를 등록하세요: <b>{plat}p</b>.}}"
+msgid "{count, plural, one {# spare copy, <b>{plat}p</b>: {parts}.} other {# spare copies, <b>{plat}p</b>: {parts}.}}"
+msgstr "{count, plural, one {여분 #개, <b>{plat}p</b>: {parts}.} other {여분 #개, <b>{plat}p</b>: {parts}.}}"
+
+#. After the spare parts: the copies of those parts the row does not list, because the set still needs them.
+#, fuzzy
+msgctxt "sets.keptBack"
+msgid "{count, plural, one {# copy stays back for the set.} other {# copies stay back for the set.}}"
+msgstr "{count, plural, one {#개는 세트용으로 남겨 둡니다.} other {#개는 세트용으로 남겨 둡니다.}}"
+
+#. Explanation; the Advice column says to wait on these items. items is a list with reasons, such as "Barrel (dip near 90-day low), Blueprint (vaulted 5 d ago)".
+#, fuzzy
+msgctxt "sets.waits"
+msgid "Advice: wait on {items}."
+msgstr "조언: 대기: {items}."
 
 #. Disclosure that compares building with buying.
 #, fuzzy
 msgctxt "sets.buildOrBuy"
 msgid "build it or buy it"
 msgstr "제작 또는 구매"
+
+#. After the parts to buy: those the player owns, which the keep rules or a live listing hold back; parts is a list such as "Barrel, Blueprint".
+#, fuzzy
+msgctxt "sets.missingHeld"
+msgid "Already owned, but kept or listed: {parts}."
+msgstr "이미 보유 중이지만 보관 중이거나 등록됨: {parts}."
+
+#. Empty state heading: keep rules or listings hold every part.
+#, fuzzy
+msgctxt "sets.heldTitle"
+msgid "Your parts are held back."
+msgstr "부품이 묶여 있습니다."
+
+#. Empty state.
+#, fuzzy
+msgctxt "sets.heldBody"
+msgid "You own parts Set picks could use, but your keep rules hold them or they are already listed."
+msgstr "쓸 수 있는 부품이 있지만 보관 규칙에 묶여 있거나 이미 등록되어 있습니다."
+
+#. Empty state without an inventory.
+#, fuzzy
+msgctxt "sets.scanBody"
+msgid "Scan the game to check your parts against prime sets."
+msgstr "게임을 스캔해 부품을 Prime 세트와 대조하세요."
 
 #. Empty state heading.
 #, fuzzy
@@ -7066,6 +7212,18 @@ msgstr "실시간 확인 실패: {error}"
 msgctxt "orders.show"
 msgid "Show"
 msgstr "표시"
+
+#. Tooltip of a dash in place of a filter count.
+#, fuzzy
+msgctxt "orders.countUnknown"
+msgid "Unknown until your listings load"
+msgstr "등록 목록을 불러올 때까지 알 수 없음"
+
+#. Tooltip of a dash in place of the Issues count.
+#, fuzzy
+msgctxt "orders.issuesUnknown"
+msgid "Unknown until your listings are checked"
+msgstr "등록 목록을 확인할 때까지 알 수 없음"
 
 #. Filter button.
 #. Max 8 characters.
@@ -13771,11 +13929,42 @@ msgctxt "baro.scheduleAge"
 msgid "⚠ schedule data {age} - may be a rotation behind"
 msgstr "⚠ 일정 데이터 {age} - 한 주기 늦었을 수 있음"
 
-#. Summary; d = ducats.
+#. Summary; d = ducats. Copies the keep rules hold or that are listed are not counted.
 #, fuzzy
+#| msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
 msgctxt "baro.youHold"
-msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
-msgstr "{count, plural, one {두캇을 주는 아이템 <b>#</b>개 보유, 총 <b>{ducats}d</b>.} other {두캇을 주는 아이템 <b>#</b>개 보유, 총 <b>{ducats}d</b>.}}"
+msgid "{count, plural, one {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning item.} other {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning items.}}"
+msgstr "{count, plural, one {바꿀 수 있는 <b>#</b>개로 <b>{ducats}d</b>입니다.} other {바꿀 수 있는 <b>#</b>개로 <b>{ducats}d</b>입니다.}}"
+
+#. After the summary: ducat copies the player would rather sell as a complete set. Keep <b>.
+#, fuzzy
+msgctxt "baro.inSets"
+msgid "{count, plural, one {<b>#</b> of them is part of a set that sells better whole.} other {<b>#</b> of them are parts of sets that sell better whole.}}"
+msgstr "{count, plural, one {그중 <b>#</b>개는 세트로 파는 편이 낫습니다.} other {그중 <b>#</b>개는 세트로 파는 편이 낫습니다.}}"
+
+#. Beside Open Ducats preset, when the Min owned filter would hide some of the counted parts. Min owned is the filter name; translate it as the filter is.
+#, fuzzy
+msgctxt "baro.resetsMinOwned"
+msgid "Also sets Min owned back to 1."
+msgstr "최소 보유도 1로 되돌립니다."
+
+#. Summary when no copy is free.
+#, fuzzy
+msgctxt "baro.allHeld"
+msgid "Every ducat-earning copy you own is held by your keep rules or already listed, so there is nothing to scrap."
+msgstr "두캇이 되는 모든 보유분이 보관 규칙에 묶여 있거나 이미 등록되어 있어 바꿀 것이 없습니다."
+
+#. Summary when the inventory has no ducat items.
+#, fuzzy
+msgctxt "baro.noneHeld"
+msgid "You own nothing that earns ducats."
+msgstr "두캇이 되는 물건이 없습니다."
+
+#. In place of the summary without an inventory.
+#, fuzzy
+msgctxt "baro.noScan"
+msgid "Scan the game to see how many ducats your parts are worth."
+msgstr "게임을 스캔하면 부품이 몇 두캇인지 볼 수 있습니다."
 
 #. Advice. Ducats is the preset name; translate it as the preset is.
 #, fuzzy

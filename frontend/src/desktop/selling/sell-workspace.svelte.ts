@@ -14,10 +14,19 @@ import { withSets } from './set-rows';
 import { createPreviousScan, placeCopies, setMarket } from './previous-scan.svelte';
 import { DomainResult } from './domain-result.svelte';
 import { computeResults as computeFilteredResults, computeAvailableTags, computeEmptyReason, type FilterState } from '../../domain/filter-engine';
-import { PRESETS, presetStillMatches } from '../../domain/presets';
+import { PRESETS, presetFilterValues, presetStillMatches } from '../../domain/presets';
 import { baroPhase } from '../../domain/baro-board';
 import { baroLocation } from '../../ui/format';
 import { allocationId, lookup } from '../../domain/market';
+import { selectPicks } from '../../domain/sell-priority';
+
+/** Why no Top pick shows: the view's filters hide those the Default preset
+ *  has (`min-owned` when Min owned is among them, which that preset leaves
+ *  alone), rules and listings hold every item worth listing, the copies are not known, or
+ *  nothing owned is worth a pick. */
+export type NoPicks = 'view' | 'min-owned' | 'held' | 'unknown' | 'none';
+
+const DEFAULT_VIEW: FilterState = { ...presetFilterValues('default'), minOwned: 1, vaultOnly: false, ducatsOnly: false, minVol: 0, minMedian: 0, typesAny: [], sparesOnly: false, adviceOnly: false };
 
 export function createSellWorkspace({ inventory, filters, protection, listing, services, getView, getNow }: { inventory: InventoryController; filters: FilterController; protection: ProtectionController; listing: ListingController; services: Pick<DesktopServices, 'scoreInventoryNative' | 'evaluateAdvisor' | 'setRecos' | 'completeSets' | 'relicPlan' | 'baroValue'>; getView: () => View; getNow: () => number }) {
   const { scoreInventoryNative, evaluateAdvisor, setRecos: loadSetRecos, completeSets: loadCompleteSets, relicPlan: loadRelicPlan } = services;
@@ -33,6 +42,9 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
   // Rows whose copies nothing places (no holdings for the row, or a listable
   // row native could not estimate): their priority and values are unknown.
   let quantityUnknownKeys = $derived(new Set([...inventory.resolved.owned.keys()].filter(key => !holdings?.[key] || unknownKeys.has(key))));
+  // The scan's rows whose copies are placed, held or not: what a rule can be
+  // said to hide. A row nobody placed is unknown, never kept.
+  let knownOwned = $derived(new Map([...inventory.resolved.owned].filter(([key]) => !quantityUnknownKeys.has(key))));
   // Allocation ids (see allocationId) whose quantity could not be placed.
   let unknownSlugs = $derived(new Set([...unknownKeys].map(key => allocationId(inventory.resolved.owned.get(key)!))));
   let guidanceUnavailable = $derived(listableKeys.length > 0 && unknownKeys.size === listableKeys.length);
@@ -67,7 +79,8 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
   // Complete sets are judged on the copies that may be sold. A set that sells
   // better than its parts becomes a row of its own and takes its copies from
   // its parts; one that does not shows only in the Sets view. Spares mode is
-  // about spare copies of items, so sets stay out of it.
+  // about spare copies of items and Baro takes parts, not sets, so sets stay
+  // out of both and leave their parts' copies free.
   const completeResult = new DomainResult<CompleteSet[]>(() => []);
   let completeSets = $derived(completeResult.value.filter(set => !set.parts.some(part => unknownSlugs.has(part.slug))));
   // Compared by value, so a recount of the same sets does not ask the advisor again.
@@ -77,8 +90,15 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
   let preset = $derived(filters.activePreset ? PRESETS[filters.activePreset] : null);
   // Scoring sees only the sets that win, so opening the Sets view (which adds
   // the losing ones, with nothing to sell) does not rescore the inventory.
-  let scoredSets = $derived(withSets(preset?.sparesOnly ? [] : completeSets, availableOwned, guidanceAvailability, false));
-  let guidedSets = $derived(withSets(preset?.sparesOnly ? [] : completeSets, availableOwned, guidanceAvailability, showLosingSets));
+  let offeredSets = $derived(preset?.sparesOnly || preset?.ducatsOnly ? [] : completeSets);
+  let scoredSets = $derived(withSets(offeredSets, availableOwned, guidanceAvailability, false));
+  // The sets the Default preset offers, whatever the preset in force.
+  let defaultSets = $derived(offeredSets === completeSets ? scoredSets : withSets(completeSets, availableOwned, guidanceAvailability, false));
+  // The copies Sell would offer as sets that beat their parts. Baro and the
+  // Ducats preset count them as parts, and say that scrapping one breaks a set
+  // worth more whole.
+  let setCopies = $derived(preset?.ducatsOnly || getView() === 'baro' ? defaultSets.inSets : new Map<string, number>());
+  let guidedSets = $derived(withSets(offeredSets, availableOwned, guidanceAvailability, showLosingSets));
   let sellOwned = $derived(new Map([...guidanceOwned, ...guidedSets.sets]));
 
   let results = $state<SellRow[]>([]);
@@ -220,11 +240,20 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
   });
 
 
+  // Only the set count holds a set's parts back in the Ducats preset, so
+  // nothing is offered there while it is unknown. The last count stands while
+  // the sets are counted again.
+  let setsCounted = $state(false);
+  $effect(() => {
+    if (completeResult.phase === 'done') setsCounted = true;
+    else if (completeResult.phase === 'idle') setsCounted = false;
+  });
+  let setsError = $derived(preset?.ducatsOnly ? completeResult.error : null);
+  let setsPending = $derived(!!preset?.ducatsOnly && completeResult.phase === 'loading' && !setsCounted && !setsError);
 
-
-  let calculationError = $derived((guidanceUnavailable ? t('listing.calculationBlocked') : null) ?? currentFacts.error ?? (filterState.adviceOnly ? advisorResult.error : null));
+  let calculationError = $derived((guidanceUnavailable ? t('listing.calculationBlocked') : null) ?? currentFacts.error ?? setsError ?? (filterState.adviceOnly ? advisorResult.error : null));
   let calculationPending = $derived(inventory.resolved.owned.size > 0 && !!inventory.market &&
-    ((!protection.state && protection.loading) || currentFacts.phase === 'idle' || currentFacts.phase === 'loading' || (filterState.adviceOnly && advisorResult.phase === 'loading')));
+    ((!protection.state && protection.loading) || setsPending || currentFacts.phase === 'idle' || currentFacts.phase === 'loading' || (filterState.adviceOnly && advisorResult.phase === 'loading')));
   let picksPending = $derived(calculationPending || (!calculationError && !advised && advisorInput(calcInputs) !== null));
   let calculationsReady = $derived(!calculationPending && !calculationError && currentFacts.phase === 'done');
   // The rows the bulk "List on WFM" action stages (desktop/selling/staging.ts).
@@ -234,8 +263,28 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
     results = computeFilteredResults(sellOwned, inventory.market, filterState, facts, adviceMap, guidedSets.availability, sort, inventory.deltas, quantityUnknownKeys).map(row => {
       const set = guidedSets.info.get(row.slug);
       const inSets = guidedSets.inSets.get(row.key ?? row.slug);
-      return set ? { ...row, set } : inSets ? { ...row, in_sets: inSets } : row;
+      const breaksSet = preset?.ducatsOnly ? setCopies.get(row.key ?? row.slug) : undefined;
+      return set ? { ...row, set } : inSets ? { ...row, in_sets: inSets } : breaksSet ? { ...row, breaks_set: breaksSet } : row;
     });
+  });
+  let noPicks = $derived.by((): NoPicks | null => {
+    if (!inventory.market || selectPicks(results).length) return null;
+    if (defaultSets.sets.size && setFacts.phase === 'loading') return null;
+    const facts = defaultSets.sets.size ? new Map([...defaultFacts.value, ...setFacts.value]) : defaultFacts.value;
+    const rows = computeFilteredResults(new Map([...guidanceOwned, ...defaultSets.sets]), inventory.market, DEFAULT_VIEW, facts, adviceMap, defaultSets.availability, undefined, undefined, quantityUnknownKeys);
+    if (selectPicks(rows).length) return filters.minOwned > 1 ? 'min-owned' : 'view';
+    const known = rows.filter(row => !row.quantity_unknown);
+    if (rows.length && !known.length) return 'unknown';
+    return known.length && known.every(row => row.sellable === 0) ? 'held' : 'none';
+  });
+  // With no set to pick from the free copies, whether all the copies would
+  // give one: the player then has the parts and their rules hide them.
+  const heldSets = new DomainResult<boolean>(() => false);
+  $effect(() => {
+    const market = inventory.market;
+    const owned = knownOwned;
+    if (getView() !== 'sets' || setResult.phase !== 'done' || setResult.value.length || !market?.set_to_parts || !owned.size) { untrack(() => heldSets.clear()); return; }
+    return untrack(() => heldSets.start(async () => (await loadSetRecos(owned, market)).length > 0));
   });
   $effect(() => {
     void calculationEpoch;
@@ -253,17 +302,17 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
     void calculationEpoch;
     const run = setInput(calcInputs);
     if (!run || guidanceUnavailable) { untrack(() => completeResult.clear()); return; }
-    return untrack(() => completeResult.start(() => loadCompleteSets(run.owned, run.market)));
+    return untrack(() => completeResult.start(() => loadCompleteSets(run.owned, run.market), { keep: true }));
   });
   // Set rows are scored on their own with no reserve: the copies kept back
-  // were already taken from their parts.
+  // were already taken from their parts. A preset that offers no sets scores
+  // Default's, to say whether that preset has picks.
   const setFacts = new DomainResult<Map<string, ScoredInventoryFact>>(() => new Map());
   $effect(() => {
     void calculationEpoch;
-    const owned = guidedSets.sets;
+    const { sets: owned, availability: available } = offeredSets === completeSets ? guidedSets : defaultSets;
     const market = inventory.market;
     if (!owned.size || !market) { untrack(() => setFacts.clear()); return; }
-    const available = guidedSets.availability;
     const scoped = setMarket(market, owned);
     return untrack(() => setFacts.start(() => scoreInventoryNative(owned, scoped, 0, false, available)));
   });
@@ -275,7 +324,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
   // the user can see what categories exist in their inventory.
   let availableTags = $derived.by(() => {
     if (!inventory.resolved.owned.size || !inventory.market) return [];
-    return computeAvailableTags(new Map([...inventory.resolved.owned, ...guidedSets.sets]), inventory.market, filterState, adviceMap);
+    return computeAvailableTags(new Map([...inventory.resolved.owned, ...guidedSets.sets]), inventory.market, filterState, adviceMap, guidedSets.availability, quantityUnknownKeys);
   });
 
   // Auto-derived options for the type dropdown: every category that has at
@@ -327,7 +376,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
   });
 
   let emptyReason = $derived.by(() =>
-    currentFacts.phase !== 'done' || (filterState.adviceOnly && advisorResult.phase !== 'done') ? null : computeEmptyReason(inventory.resolved.owned, inventory.market, filterState, results.length, filters.activePreset, adviceMap)
+    currentFacts.phase !== 'done' || (filterState.adviceOnly && advisorResult.phase !== 'done') ? null : computeEmptyReason(inventory.resolved.owned, inventory.market, filterState, results.length, filters.activePreset, adviceMap, guidedSets.availability, quantityUnknownKeys)
   );
 
 
@@ -337,14 +386,21 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
     return { ...b, location: baroLocation(b.location) };
   });
 
-  const ducatResult = new DomainResult<import('../../contracts/generated/domain').BaroValue | null>(() => null);
+  // What Baro would take: the copies free to scrap, which the Ducats preset
+  // shows too, and whether rules or listings hold the rest.
+  const ducatResult = new DomainResult<{ count: number; total: number; heldBack: boolean; inSets: number } | null>(() => null);
   $effect(() => {
-    if (getView() !== 'baro') { ducatResult.clear(); return; }
-    const owned = inventory.resolved.owned;
+    if (getView() !== 'baro' || !knownOwned.size) { ducatResult.clear(); return; }
+    const owned = knownOwned;
+    const free = availableOwned;
+    const whole = new Map([...setCopies].map(([key, count]) => [key, { ...free.get(key)!, count }]));
     const market = inventory.market;
-    return ducatResult.start(() => services.baroValue([], market, owned));
+    return ducatResult.start(async () => {
+      const [value, all, inSets] = await Promise.all([services.baroValue([], market, free), services.baroValue([], market, owned), whole.size ? services.baroValue([], market, whole) : null]);
+      return { count: value.fodderItems ?? 0, total: value.fodderDucats ?? 0, heldBack: (all.fodderItems ?? 0) > (value.fodderItems ?? 0), inSets: inSets?.fodderItems ?? 0 };
+    });
   });
-  let ducatStats = $derived(ducatResult.value ? { count: ducatResult.value.fodderItems ?? 0, total: ducatResult.value.fodderDucats ?? 0 } : null);
+  let ducatStats = $derived(ducatResult.value);
 
   let showBaroCard = $derived(voidTrader != null);
 
@@ -411,6 +467,19 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
     get picksPending() { return picksPending; },
     get listableRows() { return listableRows; },
     get setRecos() { return setRecos; },
+    get completeSets() { return completeSets; },
+    get completeResult() { return completeResult; },
+    get noPicks() { return noPicks; },
+    get heldSetsError() { return heldSets.error; },
+    /** Why Set picks is empty; null until that is known. */
+    get noSets(): 'scan' | 'unknown' | 'held' | 'none' | null {
+      if (!inventory.resolved.owned.size) return 'scan';
+      // A part whose copies are not known took its set off the list, or the
+      // check for held parts failed: neither says the player owns too little.
+      if (!knownOwned.size || setResult.value.length || heldSets.phase === 'error') return 'unknown';
+      if (heldSets.phase === 'loading') return null;
+      return heldSets.value ? 'held' : 'none';
+    },
     get availableTags() { return availableTags; },
     get availableTypes() { return availableTypes; },
     get totalPotential() { return totalPotential; },

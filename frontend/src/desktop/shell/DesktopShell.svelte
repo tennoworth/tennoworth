@@ -17,6 +17,7 @@ import CalendarView from '../../features/calendar/CalendarView.svelte';
 import RelicPlannerView from '../relics/RelicPlannerView.svelte';
 import { CrackAnyway } from '../relics/crack-anyway.svelte';
 import SetPicksView from '../selling/SetPicksView.svelte';
+import { createSetPicks } from '../selling/set-picks.svelte';
 import { ActivityLog } from './activity.svelte';
 import { ListingReceipts, type ListingReceipt } from '../selling/receipts.svelte';
 import { createOrdersController } from '../orders/controller.svelte';
@@ -235,6 +236,12 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let advisorResult = $derived(workspace.advisorResult);
   let defaultFacts = $derived(workspace.defaultFacts);
   let setResult = $derived(workspace.setResult);
+  const setPicks = createSetPicks({
+    get active() { return visited.has('sets'); }, get epoch() { return workspace.calculationEpoch; }, get market() { return inventory.market; },
+    get recos() { return workspace.setRecos; }, get completeSets() { return workspace.completeSets; }, get setsPhase() { return workspace.completeResult.phase; }, get setsError() { return workspace.completeResult.error; }, get sellable() { return workspace.availableOwned; },
+    get copies() { return workspace.guidanceAvailability; }, get facts() { return workspace.defaultFacts.value; }, get advice() { return workspace.adviceMap; },
+    listedFor: (row) => workspace.listedFor(row),
+  }, notesServices);
   let relicResult = $derived(workspace.relicResult);
   let voidTrader = $derived(workspace.voidTrader);
   let ducatStats = $derived(workspace.ducatStats);
@@ -750,6 +757,9 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
      its way they hold their place, and a failed load offers the reload. -->
 {#snippet marketGate(title: string)}
   <section data-shell class="view-header"><h2 data-shell>{title}</h2></section>
+  {@render marketNotice()}
+{/snippet}
+{#snippet marketNotice()}
   {#if marketFailed}{@render marketRetry()}
   {:else}<LoadingRows framed rows={6} label={restoring ? t('shell.loadingScan') : t('shell.loadingMarket')} />{/if}
 {/snippet}
@@ -758,7 +768,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 {/snippet}
 
 {#if gamingLayout}
-<GamingShell
+<GamingShell noPicks={workspace.noPicks ?? 'none'} onkeep={openKeepEditor} ondefaultview={() => { if (workspace.noPicks === 'min-owned') filters.minOwned = 1; filters.applyPreset('default'); }}
   ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} priceRule={pricing.rule} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} {results} ready={calculationsReady && !calculationError && !workspace.picksPending} pending={!guidanceUnavailable && (workspace.picksPending || (hasInventory && !inventory.market && !inventory.marketLoadError))} {hasInventory} {restoring} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} adviceError={filterState.adviceOnly ? null : advisorResult.error} adviceRetrying={advisorResult.phase === 'loading'} historyNote={workspace.historyNote} calculationError={guidanceUnavailable ? null : calculationError} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} onreloadmarket={() => void inventory.reloadMarket()} onretry={() => workspace.calculationEpoch += 1} {tradeAllowance}
   scanning={inventory.pullingInventory} scanText={inventory.lastUpdated ? t('gaming.scannedAgo', { age: inventoryFreshness }) : restoring ? t('shell.loadingScan') : t('gaming.notScanned')}
   wfmStatus={listing.wfmStatus} {ordersUnlocking} {autoScan} overlayPort={transport}
@@ -931,7 +941,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('sell') && !restoring}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'sell' && !restoring)}>
-      <SellPane keep={keepSection} {hidden} onopenhidden={openHiddenOrders} {receipts} listedCopies={(r) => receipts.listedFor(r, workspace.countedFor(r))} allSellable={defaultFacts.phase === 'done' && !guidanceUnavailable && !sellableUnknown ? sellableCount : null} {tradeAllowance} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} priceRule={pricing.rule} market={inventory.market} onmakevisible={makeReceiptVisible} onopenorders={() => filters.setView('orders')}
+      <SellPane noPicks={workspace.noPicks ?? 'none'} keep={keepSection} {hidden} onopenhidden={openHiddenOrders} {receipts} listedCopies={(r) => receipts.listedFor(r, workspace.countedFor(r))} allSellable={defaultFacts.phase === 'done' && !guidanceUnavailable && !sellableUnknown ? sellableCount : null} {tradeAllowance} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} priceRule={pricing.rule} market={inventory.market} onmakevisible={makeReceiptVisible} onopenorders={() => filters.setView('orders')}
         bind:minPrice={filters.minPrice} bind:minOwned={filters.minOwned} bind:typeFilter={filters.typeFilter} bind:hideAtLvl={filters.hideAtLvl} bind:activeTags={filters.activeTags}
         bind:tableView={workspace.tableView} bind:sort={workspace.sort}
         resolved={inventory.resolved} allocation={allocationMatches ? protection.state : null} {results} deltas={inventory.deltas} {totalPotential}
@@ -945,7 +955,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         applyPreset={(name) => filters.applyPreset(name)} setReserveCopies={(value) => void changeKeep(typeof value === 'number' ? value : value.currentTarget as HTMLInputElement)} toggleFiltersOpen={(event) => filters.toggleFiltersOpen(event)}
         dismissSellOnboarding={() => filters.dismissSellOnboarding()} dismissKeepCopiesNudge={() => filters.dismissKeepCopiesNudge()}
         openListingFlow={(rows) => { if (calculationsReady && !estimatedGuidance) listing.openListingFlow((Array.isArray(rows) ? rows : rows ? [rows] : listableRows).map(forReview)); }}
-        {estimatedGuidance} oncheckListings={checkListingRequirements} canList={listingQuantitiesKnown} listBlock={listingBlockReason ? { reason: listingBlockReason, account: listingAction === 'listings' && !listing.wfmStatus?.unlocked ? (listing.wfmStatus?.logged_in ? 'locked' : 'signed-out') : null } : null} wfmState={!listing.wfmStatus ? null : listing.wfmStatus.unlocked ? 'unlocked' : listing.wfmStatus.logged_in ? 'locked' : 'signed-out'} {listingActionLabel} unavailableCount={unknownSlugs.size}
+        onkeep={openKeepEditor} {estimatedGuidance} oncheckListings={checkListingRequirements} canList={listingQuantitiesKnown} listBlock={listingBlockReason ? { reason: listingBlockReason, account: listingAction === 'listings' && !listing.wfmStatus?.unlocked ? (listing.wfmStatus?.logged_in ? 'locked' : 'signed-out') : null } : null} wfmState={!listing.wfmStatus ? null : listing.wfmStatus.unlocked ? 'unlocked' : listing.wfmStatus.logged_in ? 'locked' : 'signed-out'} {listingActionLabel} unavailableCount={unknownSlugs.size}
         {pendingBanner}
         calculationPending={calculationPending || (hasInventory && !inventory.market && !inventory.marketLoadError)} {calculationError} calculationErrorShown={guidanceUnavailable} onretryCalculation={() => workspace.calculationEpoch += 1}
       />
@@ -953,7 +963,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('session')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'session')}>
-      <TradeSessionPane pending={pendingBanner} batchSaved={!!listing.pendingPlan} {waitingSlugs} active={effectiveView === 'session'} sessionEpoch={listing.sessionEpoch} keep={keepSection} {listingBlockReason} onrecheck={checkListingRequirements} {listingActionLabel} owned={inventory.resolved.owned} market={inventory.market} advice={adviceMap} nativeFacts={workspace.sessionFacts.value} factsPhase={workspace.sessionFacts.phase} factsError={workspace.sessionFacts.error} onretryFacts={() => workspace.calculationEpoch += 1} {availability}
+      <TradeSessionPane marketNotice={marketBlocked ? marketNotice : undefined} pending={pendingBanner} batchSaved={!!listing.pendingPlan} {waitingSlugs} active={effectiveView === 'session'} sessionEpoch={listing.sessionEpoch} keep={keepSection} {listingBlockReason} onrecheck={checkListingRequirements} {listingActionLabel} owned={inventory.resolved.owned} market={inventory.market} advice={adviceMap} nativeFacts={workspace.sessionFacts.value} factsPhase={workspace.sessionFacts.phase} factsError={workspace.sessionFacts.error} onretryFacts={() => workspace.calculationEpoch += 1} {availability}
         scanning={inventory.pullingInventory} onscan={async () => { await inventory.pullInventory(); await protection.refresh(); }} onreview={(plan, request, state) => { if (!listingQuantitiesKnown) return; listing.openListingFlow(sessionReviewRows(plan.rows, {
           snapshotId: inventory.nativeSnapshotId, session: { snapshot_id: state.allowance.snapshot_id!, utc_day: state.allowance.utc_day, budget: request.budget },
         }), request); }} />
@@ -961,7 +971,9 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('sets')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'sets')}>
-      <SetPicksView {inventory} {setSurfaceAge} {keepSection} {guidanceUnavailable} {setResult} {setRecos} {adviceMap} onretry={() => workspace.calculationEpoch += 1} />
+      <SetPicksView marketNotice={marketBlocked ? marketNotice : undefined} empty={workspace.noSets} onkeep={openKeepEditor} onscan={() => void inventory.pullInventory()} {inventory} {setSurfaceAge} {keepSection} {guidanceUnavailable} {setResult} setRecos={[...setPicks.recos]} toList={setPicks.toList} {adviceMap} onretry={() => workspace.calculationEpoch += 1}
+        picks={setPicks.picks} picksPending={workspace.picksPending || defaultFacts.phase === 'loading' || !setPicks.settled} picksError={defaultFacts.error ?? setPicks.error ?? workspace.heldSetsError}
+        canList={listingQuantitiesKnown} blockReason={listingBlockReason} checkLabel={listingActionLabel} oncheck={checkListingRequirements} onlist={(rows) => { if (listingQuantitiesKnown) void listing.openListingFlow(rows.map(forReview)); }} />
     </div>
     {/if}
     {#if visited.has('relics')}
@@ -978,7 +990,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('baro')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'baro')}>
-      <BaroView {inventory} {baroSurfaceAge} {keepSection} {guidanceUnavailable} {voidTrader} {ducatStats} {baroState} {guidanceOwned} {guidanceAvailability} {unknownSlugs} onducats={() => { filters.setView('sell'); filters.applyPreset('ducats'); }} />
+      <BaroView {inventory} {baroSurfaceAge} {keepSection} {guidanceUnavailable} {voidTrader} {ducatStats} {baroState} {guidanceOwned} {guidanceAvailability} {unknownSlugs} onkeep={openKeepEditor} minOwned={filters.minOwned} onducats={() => { filters.setView('sell'); filters.applyPreset('ducats'); filters.minOwned = 1; }} />
     </div>
     {/if}
     {#if visited.has('routines')}

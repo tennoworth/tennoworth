@@ -157,6 +157,23 @@ it.each([
   expect(services.desktopLiveTopPrices).toHaveBeenCalledWith([{ slug: 'Initial', rank: 0, subtype: null }], expect.any(Number));
 });
 
+// A failed read is neither an empty batch nor a reason to scan again.
+it('says Trade Session could not be loaded, without a total of 0', async () => {
+  services.desktopTradeSessionState.mockRejectedValue(new Error('Storage is busy'));
+  render(TradeSessionPane, { props: { owned: new Map(), market: null, advice: new Map(), scanning: false, onscan: async () => {}, onreview: vi.fn() } });
+  expect((await screen.findByRole('alert')).textContent).toContain('Storage is busy');
+  expect(screen.getByText(/could not be loaded/)).toBeTruthy();
+  expect(screen.queryByText(/No eligible batch/)).toBeNull();
+  expect(screen.queryByText(/0 listings/)).toBeNull();
+  expect(screen.queryByText(/0 new trades/)).toBeNull();
+  services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, copies: {}, orders_read: true, listings: 0, bulk_slugs: [] });
+  services.evaluateTradeSession.mockResolvedValue({ ...plan('x'), rows: [], total: 0, trades: 0 });
+  await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  // Loaded and planned, 0 is an answer.
+  expect(await screen.findByText(/^0 listings/)).toBeTruthy();
+  expect(screen.getByText(/No eligible batch/)).toBeTruthy();
+});
+
 it('drops live prices from the previous session when the account changes', async () => {
   services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, copies: { Initial: copy(2) }, orders_read: true, listings: 0, bulk_slugs: [] });
   services.evaluateTradeSession.mockImplementation(async () => plan('Initial'));

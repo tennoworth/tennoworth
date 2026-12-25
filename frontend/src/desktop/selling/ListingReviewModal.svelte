@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { setCopiesTaken } from '../../domain/sell-priority';
   import { fitTable } from '../../ui/table-fit';
   import { onMount, onDestroy } from 'svelte';
   import { fromAction } from 'svelte/attachments';
@@ -145,8 +146,8 @@
           <table>
             <thead>
               <tr>
-                <th><span class="visually-hidden">{t('review.include')}</span></th>
-                <th data-group>{t('review.col.item')}</th>
+                <th class="tick"><span class="visually-hidden">{t('review.include')}</span></th>
+                <th data-group class="item">{t('review.col.item')}</th>
                 <th data-group>{t('review.col.qty')}</th>
                 {#if controller.hasSession}<th>{t('review.col.unitsPerTrade')}</th><th>{t('review.col.change')}</th>{/if}
                 <th>{t('review.col.owned')}</th>
@@ -170,7 +171,11 @@
                 <tr class={{ dim: !row.include }}>
                   <td><input type="checkbox" aria-label={t('review.includeItem', { item: label })} bind:checked={controller.plan[i].include} /></td>
                   <td>{row.name}{#if rank}<span class={why.rank ? 'refused' : 'muted'} title={why.rank}>{' · '}{rank}{#if why.rank}<span class="visually-hidden">{' '}{why.rank}</span>{/if}</span>{/if}{#if row.variant}<span class="muted">{' · '}{row.variant}</span>{/if}
-                    {#if row.held}<br /><span class="muted">{t('review.adviceHold')}</span>{/if}
+                    {#if row.breaks_set}
+                      {const taken = $derived(setCopiesTaken(row))}
+                      <br /><span id="review-{i}-set" class={taken ? 'caution' : 'muted'}>{t(taken ? 'review.takesSet' : 'review.breaksSet', { count: taken || row.breaks_set })}</span>
+                    {/if}
+                    {#if row.held}<br /><span class="muted">{t(row.include ? 'review.adviceHoldTicked' : 'review.adviceHold')}</span>{/if}
                     {#if !controller.hasSession}
                       {const lot = $derived(controller.review.lots[i] ?? 1)}
                       {#if lot > 1 || (row.bulk && row.listed > 0)}<br /><span class="muted">{t('review.lotNote', { units: lot, lot: row.platinum * lot })}</span>{/if}
@@ -185,7 +190,7 @@
                       min="1"
                       max={row.sellable}
                       aria-invalid={why.quantity ? 'true' : undefined}
-                      aria-describedby={why.quantity ? `review-${i}-quantity` : undefined}
+                      aria-describedby={[why.quantity && `review-${i}-quantity`, row.breaks_set && `review-${i}-set`].filter(Boolean).join(' ') || undefined}
                       title={why.quantity}
                       bind:value={controller.plan[i].quantity}
                       disabled={!row.include}
@@ -443,6 +448,8 @@
     position: sticky;
     top: 0;
   }
+  th.tick { min-width: 0 !important; }
+  th.item { min-width: 11rem; }
   td.right { text-align: right; }
   td.muted { color: var(--muted); }
   tr.dim td { color: var(--muted); }
@@ -495,6 +502,7 @@
   .totals :global(b) { color: var(--fg); font-weight: 600; }
   .totals .refusal { color: var(--bad); }
   .refused { color: var(--bad); }
+  .caution { color: var(--warn); }
   .actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
   td.ok { color: var(--good); font-weight: 600; }
   td.bad { color: var(--bad); font-weight: 600; }

@@ -45,6 +45,8 @@ export const ORDERS = {
   'orders.chip.kept': m('{count} selling kept copies', 'Issue chip: listings that sell copies the player chose to keep.'),
   'orders.liveFailed': m('Live check failed: {error}', 'Error.'),
   'orders.show': m('Show', 'Screen reader name of the filter buttons.'),
+  'orders.countUnknown': m('Unknown until your listings load', 'Tooltip of a dash in place of a filter count.'),
+  'orders.issuesUnknown': m('Unknown until your listings are checked', 'Tooltip of a dash in place of the Issues count.'),
   'orders.filter.all': m('All', 'Filter button.', 8),
   'orders.filter.sell': m('Sell', 'Filter button.', 8),
   'orders.filter.buy': m('Buy', 'Filter button.', 8),

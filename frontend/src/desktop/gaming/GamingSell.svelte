@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
-  import { selectPicks } from '../../domain/sell-priority';
+  import { offeredCopies, selectPicks } from '../../domain/sell-priority';
   import { pickReason } from '../selling/pick-reason';
+  import type { NoPicks } from '../selling/sell-workspace.svelte';
   import type { SellRow } from '../../contracts/selling';
   import type { Market, TradeAllowance } from '../../contracts/data';
   import type { PriceRule } from '../../domain/price-rule';
@@ -10,7 +12,11 @@
   import { hiddenNames } from '../selling/hidden-names';
   import { busy } from '../../ui/keyboard-actions';
 
-  let { hidden, onopenhidden, results, market, priceRule, bulkSlugs, liveListed = () => 0, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, tradeAllowance, adviceError, adviceRetrying, historyNote, calculationError, marketLoadError, marketReloading, onreloadmarket, onlist, oncheck, onretry }: {
+  let { hidden, onopenhidden, results, market, priceRule, bulkSlugs, liveListed = () => 0, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, tradeAllowance, adviceError, adviceRetrying, historyNote, calculationError, marketLoadError, marketReloading, onreloadmarket, onlist, oncheck, onretry, noPicks = 'none', onkeep, ondefaultview }: {
+    /** Why no pick shows, and the way out of the two the pad cannot reach. */
+    noPicks?: NoPicks;
+    onkeep?: () => void;
+    ondefaultview?: () => void;
     /** Listings buyers cannot see yet, which the player has not kept hidden. */
     hidden?: HiddenListings;
     /** Opens Orders on the hidden listings. */
@@ -61,8 +67,8 @@
   let picks = $derived(selectPicks(results));
   // Each pick at the price its listing review starts from, not the market's
   // rounded clearing price.
-  const price = (p: SellRow) => listingPrice(p, { quantity: p.sellable + liveListed(p), bulk: bulkSlugs?.has(p.slug) ?? false }, priceRule, market);
-  let value = $derived(picks.reduce((sum, p) => sum + price(p) * p.sellable, 0));
+  const price = (p: SellRow) => listingPrice(p, { quantity: offeredCopies(p) + liveListed(p), bulk: bulkSlugs?.has(p.slug) ?? false }, priceRule, market);
+  let value = $derived(picks.reduce((sum, p) => sum + price(p) * offeredCopies(p), 0));
   let tradesLeft = $derived(tradeAllowance?.remaining ?? null);
 
   // A pick that cannot be listed yet hands the cursor to the notice, whose
@@ -74,13 +80,22 @@
     else noticeAction?.focus();
   }
 
+  // The picks take the place of the button that brought them back, so the
+  // cursor goes to the best of them, not to whichever lies nearest.
+  let section = $state<HTMLElement>();
+  async function backToDefault() {
+    ondefaultview?.();
+    await tick();
+    section?.querySelector<HTMLElement>('[data-pad-default]:not([disabled])')?.focus({ preventScroll: true });
+  }
+
   export function secondary() {
     if (!canList) oncheck();
     else if (ready && picks.length) onlist(picks);
   }
 </script>
 
-<section class="gm-section" aria-labelledby="gm-sell-title">
+<section class="gm-section" aria-labelledby="gm-sell-title" bind:this={section}>
   <header class="gm-head">
     <h2 id="gm-sell-title">{t('gaming.sell')}</h2>
     {#if ready && picks.length}
@@ -129,7 +144,15 @@
   {:else if !ready}
     {#if pending}<div class="gm-empty"><p>{t('gaming.calculating')}</p></div>{/if}
   {:else if picks.length === 0}
-    <div class="gm-empty"><strong>{t('gaming.noPicksTitle')}</strong><p>{t('gaming.noPicksBody')}</p></div>
+    {#if noPicks === 'view' || noPicks === 'min-owned'}
+      <div class="gm-empty"><strong>{t('sell.noPicksViewTitle')}</strong><p>{t(noPicks === 'view' ? 'sell.noPicksViewBody' : 'sell.noPicksMinOwnedBody')}</p>{#if ondefaultview}<button type="button" class="gm-action primary" data-pad-default onclick={backToDefault}>{t('sell.backToDefault')}</button>{/if}</div>
+    {:else if noPicks === 'held'}
+      <div class="gm-empty"><strong>{t('sell.noPicksHeldTitle')}</strong><p>{t('sell.noPicksHeldBody')}</p>{#if onkeep}<button type="button" class="gm-action primary" data-pad-default onclick={onkeep}>{t('keep.change')}</button>{/if}</div>
+    {:else if noPicks === 'unknown'}
+      <div class="gm-empty"><strong>{t('sell.noPicksUnknownTitle')}</strong><p>{t('sell.noPicksUnknownBody')}</p></div>
+    {:else}
+      <div class="gm-empty"><strong>{t('gaming.noPicksTitle')}</strong><p>{t('gaming.noPicksBody')}</p></div>
+    {/if}
   {:else}
     <ul class="gm-list" data-pad-scroll>
       {#each picks as p, index (p.key ?? p.slug)}
@@ -140,8 +163,8 @@
               <span class="gm-sub">{pickReason(p)}</span>
             </span>
             <span class="gm-figs">
-              <span class="gm-big mono">{(price(p) * p.sellable).toLocaleString(formatLocale())}<span class="unit">p</span></span>
-              <span class="gm-sub mono">{p.sellable} × {t('gaming.each', { price: price(p) })}</span>
+              <span class="gm-big mono">{(price(p) * offeredCopies(p)).toLocaleString(formatLocale())}<span class="unit">p</span></span>
+              <span class="gm-sub mono">{offeredCopies(p)} × {t('gaming.each', { price: price(p) })}</span>
             </span>
             <span class="gm-verb">{t('gaming.list')}</span>
           </button>

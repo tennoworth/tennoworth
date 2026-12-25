@@ -3,7 +3,8 @@
   import Select from '../../ui/Select.svelte';
   import { HIDE_RANKED_OFF, PRESET_NAMES, type PresetName } from '../../domain/presets';
   import { MAX_PLAN_ITEMS, MAX_PROTECTED } from '../../domain/limits';
-  import { selectPicks, MIN_PICK_SCORE, LIQUID_VOL } from '../../domain/sell-priority';
+  import type { NoPicks } from './sell-workspace.svelte';
+  import { offeredCopies, selectPicks, MIN_PICK_SCORE, LIQUID_VOL } from '../../domain/sell-priority';
 
 
   import type { Snippet } from 'svelte';
@@ -64,6 +65,10 @@
     toggleFiltersOpen(event: Event): void;
     dismissSellOnboarding(): void; dismissKeepCopiesNudge(): void;
     openListingFlow(rows?: ListingCandidate | ListingCandidate[]): void;
+    /** Opens the Keep editor. */
+    onkeep?: () => void;
+    /** Why no pick shows, when none does. */
+    noPicks?: NoPicks;
     pendingBanner: Snippet;
     // The keep-rules strip: rendered under the view title, after stale-data notices.
     keep?: Snippet;
@@ -116,7 +121,7 @@
 
     applyPreset, setReserveCopies, toggleFiltersOpen, 
     dismissSellOnboarding, dismissKeepCopiesNudge,
-    openListingFlow, receipts, onmakevisible, onopenorders, hidden, onopenhidden = () => {},
+    openListingFlow, onkeep, noPicks = 'none', receipts, onmakevisible, onopenorders, hidden, onopenhidden = () => {},
     pendingBanner, keep, estimatedGuidance = false, canList = true, listBlock = null, wfmState = null, unavailableCount = 0, listingActionLabel, oncheckListings, calculationPending = false, picksPending = calculationPending, calculationError = null, onretryCalculation, calculationErrorShown = false,
   tradeAllowance = null, bulkSlugs = null, liveListed = () => 0, listedCopies, priceRule = null, market = null,
   }: Props = $props();
@@ -261,7 +266,7 @@
   // trades the copies could fit: 9 arcanes list 3 a trade, so 3 trades.
   // A pick's listing replaces its live order, so it is priced and counted for
   // the free and listed copies together, as its review sends them.
-  const pickCopies = (p: SellRow) => p.sellable + liveListed(p);
+  const pickCopies = (p: SellRow) => offeredCopies(p) + liveListed(p);
   const pickPrice = (p: SellRow, bulk = bulkSlugs?.has(p.slug) ?? false) => listingPrice(p, { quantity: pickCopies(p), bulk }, priceRule, market);
   const pickTrades = (p: SellRow) => listingTrades(pickCopies(p), bulkSlugs?.has(p.slug) ?? false, pickPrice(p));
   const pickTradeRange = (p: SellRow): [number, number] => bulkSlugs ? [pickTrades(p), pickTrades(p)] : [listingTrades(pickCopies(p), true, pickPrice(p, true)), pickCopies(p)];
@@ -309,6 +314,10 @@
 
   // Preset-driven empty states reset the preset; hand-filter ones relax the
   // offending slider. A price slider can't rescue a "no vaulted parts" empty.
+  const NO_PICKS = {
+    view: ['sell.noPicksViewTitle', 'sell.noPicksViewBody'], 'min-owned': ['sell.noPicksViewTitle', 'sell.noPicksMinOwnedBody'], held: ['sell.noPicksHeldTitle', 'sell.noPicksHeldBody'],
+    unknown: ['sell.noPicksUnknownTitle', 'sell.noPicksUnknownBody'], none: ['sell.noPicksTitle', 'sell.noPicksBody'],
+  } as const;
   const PRESET_EMPTY_KINDS = new Set(['tag', 'vault', 'ducats', 'vol', 'median', 'spares', 'advice']);
   function relaxFilters({ kind }: { kind: string }) {
     if (kind === 'price') minPrice = 1;
@@ -432,9 +441,12 @@
 {#if calculationReady && !picksPending && results.length > 0 && allPicks.length === 0}
   <div class="card empty">
     <div>
-      <strong>{t('sell.noPicksTitle')}</strong>
-      <p class="muted">{t('sell.noPicksBody')}</p>
+      <strong>{t(NO_PICKS[noPicks][0])}</strong>
+      <p class="muted">{t(NO_PICKS[noPicks][1])}</p>
     </div>
+    {#if noPicks === 'view' || noPicks === 'min-owned'}<button onclick={() => { if (noPicks === 'min-owned') minOwned = 1; applyPreset('default'); }}>{t('sell.backToDefault')}</button>
+    {:else if noPicks === 'held' && onkeep}<button onclick={onkeep}>{t('keep.change')}</button>
+    {:else if noPicks === 'unknown' && oncheckListings}<button onclick={oncheckListings}>{listingActionLabel ?? t('sell.checkListings')}</button>{/if}
   </div>
 {/if}
 
@@ -693,7 +705,7 @@
       aria-describedby="list-cta-scope"
       title={listTitle}
     >{t('sell.listOnWfm')}</button>
-    <span id="list-cta-scope" class="muted list-scope">{!calculationReady ? t('sell.stillCalculating') : listableRows.length === 0 ? t('sell.nothingToList') : t('sell.rowsToReview', { count: stagedCount })}</span>
+    <span id="list-cta-scope" class="muted list-scope">{!calculationReady ? t('sell.stillCalculating') : listableRows.length === 0 ? t(results.some((r) => r.sellable > 0 && offeredCopies(r) === 0) ? 'sell.onlySetParts' : 'sell.nothingToList') : t('sell.rowsToReview', { count: stagedCount })}</span>
   {/if}
 {/snippet}
 
@@ -763,6 +775,12 @@
         <p class="muted">{t('sell.emptyDucatsBody')}</p>
       </div>
       <button onclick={() => relaxFilters({ kind: 'ducats' })}>{t('sell.backToDefault')}</button>
+    {:else if emptyReason.kind === 'reserved'}
+      <div>
+        <strong>{t('sell.emptyReservedTitle', { count: emptyReason.excluded ?? 0 })}</strong>
+        <p class="muted">{t('sell.emptyReservedBody')}</p>
+      </div>
+      {#if onkeep}<button onclick={onkeep}>{t('keep.change')}</button>{/if}
     {:else if emptyReason.kind === 'tag' && activePreset === 'sets'}
       <div>
         <strong>{t('sell.emptySetsTitle')}</strong>
@@ -791,6 +809,7 @@
   {picksPending}
   pickReceipt={(p) => isSnoozed(p) || !!listedReceipt(p)}
   listedFor={(r) => listedCopies?.(r) || null}
+  onlistpart={calculationReady && canList ? (r) => openListingFlow(r) : undefined}
   {picksHead} {picksCut} {picksCutRow} pickActions={pickActionsCell} pickReason={pickReasonCell} {picksEmpty}
   empty={emptyState} />
 

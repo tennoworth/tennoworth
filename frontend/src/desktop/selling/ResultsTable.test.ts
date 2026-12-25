@@ -536,3 +536,22 @@ describe('unknown values', () => {
     expect(container.querySelector('tbody [title]')?.getAttribute('title') ?? '').not.toContain('Unknown');
   });
 });
+
+describe('a part of a set that sells better whole', () => {
+  const part = { ...ROW, name: 'Akjagara Prime Link', owned: 2, sellable: 2, ducats: 45, plat_per_100d: 11, breaks_set: 2 };
+  const table = (row: SellRow, onlistpart?: (row: SellRow) => void) => render(ResultsTable, { props: { results: [row], visibleColumns: ['name', 'ducats'], onlistpart } });
+  it('says so under the name, is no ducat deal, and lists on its own', async () => {
+    const onlistpart = vi.fn();
+    const view = table(part, onlistpart);
+    expect(view.getByText(/2 belong to a set that sells better whole/)).toBeTruthy();
+    expect(view.queryByText('deal')).toBeNull();
+    await fireEvent.click(view.getByRole('button', { name: 'List Akjagara Prime Link on WFM' }));
+    expect(onlistpart).toHaveBeenCalledWith(expect.objectContaining({ name: 'Akjagara Prime Link' }));
+  });
+  it('keeps the deal while a copy is spare, which the picks and the batch list', () => {
+    const view = table({ ...part, owned: 3, sellable: 3 }, vi.fn());
+    expect(view.getByText('deal')).toBeTruthy();
+    expect(view.getByText(/2 belong to a set that sells better whole/)).toBeTruthy();
+    expect(view.queryByRole('button', { name: 'List Akjagara Prime Link on WFM' })).toBeNull();
+  });
+});

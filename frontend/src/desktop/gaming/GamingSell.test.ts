@@ -46,6 +46,13 @@ it('quotes a pick with listed copies at the price its review starts at', () => {
   expect(screen.getByText('1 × 33p each')).toBeTruthy();
 });
 
+// One Akjagara Prime set and five more Links: the set keeps its own.
+it('quotes only the copies beyond a set that sells better whole', () => {
+  render(GamingSell, { props: { ...props, results: [{ ...row, sellable: 6, owned: 6, breaks_set: 1 }] } });
+  expect(screen.getByText('5 × 5p each')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Cheap Mod/ }).textContent).toContain('25p');
+});
+
 // Without the advisor, picks include rows it would hold; the pad layout says
 // so with Retry, as the desktop layout does.
 it('says when the prime calendar advice failed and retries it', async () => {
@@ -144,4 +151,29 @@ it('reloads the market from its notice, and ignores a press while the reload run
 it.each([['loading', /still loading/], ['missing', /unavailable/]] as const)('says the price history is %s', (historyNote, text) => {
   render(GamingSell, { props: { ...props, historyNote } });
   expect(screen.getByText(/^Price history is/).textContent).toMatch(text);
+});
+
+// No picks has four causes, and only one of them is about what is owned.
+it('says why there are no picks and offers what the pad can do about it', async () => {
+  const ondefaultview = vi.fn(), onkeep = vi.fn();
+  const empty = { ...props, results: [], ondefaultview, onkeep };
+  const { rerender } = render(GamingSell, { props: { ...empty, noPicks: 'view' as const } });
+  expect(screen.getByText('No picks in this view.')).toBeTruthy();
+  const back = screen.getByRole('button', { name: 'Back to Default' });
+  expect(back.hasAttribute('data-pad-default')).toBe(true);
+  await fireEvent.click(back);
+  expect(ondefaultview).toHaveBeenCalledOnce();
+  await rerender({ ...empty, noPicks: 'min-owned' });
+  expect(screen.getByText(/puts Min owned back to 1/)).toBeTruthy();
+  await rerender({ ...empty, noPicks: 'held' });
+  expect(screen.getByText('Nothing worth listing is free to sell.')).toBeTruthy();
+  await fireEvent.click(screen.getByRole('button', { name: 'Change what I keep' }));
+  expect(onkeep).toHaveBeenCalledOnce();
+  // The notice above carries the check, so this one only explains.
+  await rerender({ ...empty, noPicks: 'unknown' });
+  expect(screen.getByText('Picks wait for your quantities.')).toBeTruthy();
+  expect(screen.queryByRole('button')).toBeNull();
+  await rerender({ ...empty, noPicks: 'none' });
+  expect(screen.queryByText('Picks wait for your quantities.')).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
 });

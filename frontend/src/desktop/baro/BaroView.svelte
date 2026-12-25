@@ -8,18 +8,22 @@ import { formatLocale, t } from '../../i18n/i18n.svelte';
 import Rich from '../../ui/Rich.svelte';
 import BaroBoard from './BaroBoard.svelte';
 import TraderCalendar from '../../features/calendar/TraderCalendar.svelte';
-  let { inventory, baroSurfaceAge, keepSection, guidanceUnavailable, voidTrader, ducatStats, baroState, guidanceOwned, guidanceAvailability, unknownSlugs, onducats }: {
+  let { inventory, baroSurfaceAge, keepSection, guidanceUnavailable, voidTrader, ducatStats, baroState, guidanceOwned, guidanceAvailability, unknownSlugs, onducats, minOwned = 1, onkeep }: {
     inventory: InventoryController;
     baroSurfaceAge: string | null;
     keepSection: Snippet;
     guidanceUnavailable: boolean;
     voidTrader: (NonNullable<Market['baro']>) | null;
-    ducatStats: {count: number; total: number} | null;
+    ducatStats: { count: number; total: number; heldBack: boolean; inSets: number } | null;
     baroState: ReturnType<typeof baroPhase> | null;
     guidanceOwned: Map<string, OwnedRecord>;
     guidanceAvailability: Map<string, number>;
     unknownSlugs: Set<string>;
     onducats: () => void;
+    /** Sell's Min owned filter, which opening the preset puts back to 1. */
+    minOwned?: number;
+    /** Opens the Keep editor. */
+    onkeep: () => void;
   } = $props();
 
 </script>
@@ -46,8 +50,13 @@ import TraderCalendar from '../../features/calendar/TraderCalendar.svelte';
             <span data-shell class="baro-icon" aria-hidden="true">⌬</span>
             <div data-shell class="baro-body">
               <p data-shell class="baro-detail">
-                {#if ducatStats}
+                {#if !inventory.resolved.owned.size}
+                  {t('baro.noScan')}
+                {:else if ducatStats && ducatStats.count === 0}
+                  {t(ducatStats.heldBack ? 'baro.allHeld' : 'baro.noneHeld')}
+                {:else if ducatStats}
                 <span><Rich text={t('baro.youHold', { count: ducatStats.count, ducats: ducatStats.total.toLocaleString(formatLocale()) })} /></span>
+                {#if ducatStats.inSets}<Rich text={t('baro.inSets', { count: ducatStats.inSets })} />{/if}
                 <Rich text={t(baroState?.phase === 'here' ? 'baro.spend' : 'baro.earmark')} />
                 {:else}
                   {t('baro.yieldUnavailable')}
@@ -56,7 +65,8 @@ import TraderCalendar from '../../features/calendar/TraderCalendar.svelte';
             </div>
           </div>
           <div data-shell class="row gap-sm">
-            <button data-shell onclick={onducats}>{t('baro.openPreset')}</button>
+            {#if ducatStats?.count === 0 && ducatStats.heldBack}<button data-shell onclick={onkeep}>{t('keep.change')}</button>
+            {:else if ducatStats?.count !== 0 && inventory.resolved.owned.size}<button data-shell onclick={onducats}>{t('baro.openPreset')}</button>{#if minOwned > 1}<span data-shell class="muted">{t('baro.resetsMinOwned')}</span>{/if}{/if}
           </div>
         </div>
       </section>

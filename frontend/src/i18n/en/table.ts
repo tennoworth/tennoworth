@@ -79,6 +79,7 @@ export const TABLE = {
   'table.set.parts': m('parts', 'Verdict tag: sell the parts, not the set.', 12),
   'table.set.winsTitle': m('The set asks {plat}p more than its parts and sold {vol} times in 48 hours, so its parts are offered as the set.', 'Tooltip of the set verdict.'),
   'table.set.closeTitle': m('The set asks only {plat}p more than its parts, or sold {vol} times in 48 hours: not enough to be worth selling as a set.', 'Tooltip of the parts verdict.'),
+  'table.breaksSet': m('{count, plural, one {# belongs to a set that sells better whole} other {# belong to a set that sells better whole}}', 'Under a part name in the Ducats preset: how many of its copies belong to a complete set worth more than its parts.'),
   'table.set.inSet': m('in set', 'Tag on a part a set row is selling.', 10),
   'table.set.inSetTitle': m('{count, plural, one {# copy goes into a set row} other {# copies go into a set row}}', 'Tooltip of the in-set tag.'),
   'table.pill.vaulted.what': m('Prime part no longer obtainable in-game - supply only shrinks', 'Tooltip of the vaulted filter chip.'),

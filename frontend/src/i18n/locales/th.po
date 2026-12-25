@@ -753,6 +753,49 @@ msgctxt "sell.noPicksBody"
 msgid "Nothing owned is a pick today - check the table below for the rest."
 msgstr "วันนี้ไม่มีของที่คุณมีขึ้นแนะนำ ดูไอเทมอื่นในตารางด้านล่าง"
 
+#. Card heading when the filters or preset hide the top picks.
+#, fuzzy
+msgctxt "sell.noPicksViewTitle"
+msgid "No picks in this view."
+msgstr "ไม่มีรายการแนะนำในมุมมองนี้"
+
+#. Card text. Default is the preset name; translate it as the preset is.
+#, fuzzy
+msgctxt "sell.noPicksViewBody"
+msgid "These filters hide your picks. The Default preset shows them."
+msgstr "ตัวกรองเหล่านี้ซ่อนรายการแนะนำ ดูได้ในพรีเซ็ตค่าเริ่มต้น"
+
+#. Card heading when keep rules or listings hold every item worth listing; cheaper items may still be free.
+#, fuzzy
+#| msgid "Nothing you own is free to sell."
+msgctxt "sell.noPicksHeldTitle"
+msgid "Nothing worth listing is free to sell."
+msgstr "ไม่มีของที่คุ้มจะลงขายชิ้นไหนว่างให้ขาย"
+
+#. Card text.
+#, fuzzy
+msgctxt "sell.noPicksHeldBody"
+msgid "Your keep rules hold the items worth listing, or they are already listed."
+msgstr "กฎการเก็บกันของที่คุ้มจะลงขายไว้ หรือลงขายไปแล้ว"
+
+#. Card text beside the Back to Default button. Min owned is the filter name; translate both as they are.
+#, fuzzy
+msgctxt "sell.noPicksMinOwnedBody"
+msgid "These filters hide your picks. Back to Default shows them and puts Min owned back to 1."
+msgstr "ตัวกรองเหล่านี้ซ่อนรายการแนะนำ กลับไปค่าเริ่มต้นจะแสดงรายการและตั้ง มีขั้นต่ำ กลับเป็น 1"
+
+#. Card heading while the copies that can be sold are unknown.
+#, fuzzy
+msgctxt "sell.noPicksUnknownTitle"
+msgid "Picks wait for your quantities."
+msgstr "รายการแนะนำรอจำนวนของคุณ"
+
+#. Card text.
+#, fuzzy
+msgctxt "sell.noPicksUnknownBody"
+msgid "How many copies you can sell is not known yet."
+msgstr "ยังไม่ทราบว่าคุณขายได้กี่ชิ้น"
+
 #. Heading of the best items to sell now.
 #, fuzzy
 msgctxt "sell.topPicks"
@@ -1512,6 +1555,12 @@ msgctxt "sell.stillCalculating"
 msgid "Sale values are still calculating."
 msgstr "ยังคำนวณมูลค่าการขายอยู่"
 
+#. Beside List on WFM in the Ducats preset, when every part belongs to a complete set worth more than its parts; each row has its own List button.
+#, fuzzy
+msgctxt "sell.onlySetParts"
+msgid "These parts make sets that sell better whole. List one from its row."
+msgstr "ชิ้นส่วนเหล่านี้อยู่ในเซ็ตที่ขายทั้งชุดดีกว่า ลงขายทีละชิ้นได้จากแถวของมัน"
+
 #. Beside List on WFM.
 #, fuzzy
 msgctxt "sell.nothingToList"
@@ -1686,6 +1735,18 @@ msgstr "คุณไม่มีชิ้นส่วน Prime ที่มี�
 msgctxt "sell.emptyDucatsBody"
 msgid "Ducats are Baro Ki'Teer's currency - only prime parts and blueprints carry them."
 msgstr "Ducat คือสกุลเงินของ Baro Ki'Teer มีเฉพาะชิ้นส่วนและพิมพ์เขียว Prime เท่านั้น"
+
+#. Empty state heading in the Ducats preset.
+#, fuzzy
+msgctxt "sell.emptyReservedTitle"
+msgid "{count, plural, one {Nothing free to scrap: # ducat item is held back.} other {Nothing free to scrap: # ducat items are held back.}}"
+msgstr "{count, plural, one {ไม่มีอะไรให้แลก: ของที่แลก Ducat ได้ # ชิ้นถูกเก็บไว้} other {ไม่มีอะไรให้แลก: ของที่แลก Ducat ได้ # ชิ้นถูกเก็บไว้}}"
+
+#. Empty state.
+#, fuzzy
+msgctxt "sell.emptyReservedBody"
+msgid "Your keep rules hold every copy, or they are already listed."
+msgstr "กฎการเก็บของคุณกันไว้ทุกชิ้น หรือลงขายไปแล้ว"
 
 #. Empty state heading.
 #, fuzzy
@@ -2421,6 +2482,13 @@ msgstr ""
 msgctxt "table.set.closeTitle"
 msgid "The set asks only {plat}p more than its parts, or sold {vol} times in 48 hours: not enough to be worth selling as a set."
 msgstr ""
+
+#. Under a part name in the Ducats preset: how many of its copies belong to a complete set worth more than its parts.
+#, fuzzy
+#| msgid "{count, plural, one {# makes a set that sells better whole} other {# make a set that sells better whole}}"
+msgctxt "table.breaksSet"
+msgid "{count, plural, one {# belongs to a set that sells better whole} other {# belong to a set that sells better whole}}"
+msgstr "{count, plural, one {# ชิ้นอยู่ในเซ็ตที่ขายทั้งชุดดีกว่า} other {# ชิ้นอยู่ในเซ็ตที่ขายทั้งชุดดีกว่า}}"
 
 #. Tag on a part a set row is selling.
 #. Max 10 characters.
@@ -3258,6 +3326,12 @@ msgctxt "review.col.subtotal"
 msgid "Subtotal"
 msgstr "รวมย่อย"
 
+#. The same note while the row is ticked.
+#, fuzzy
+msgctxt "review.adviceHoldTicked"
+msgid "Advice: wait. Ticked, so it will be listed."
+msgstr "คำแนะนำ: รอก่อน ติ๊กไว้แล้วจึงจะลงขาย"
+
 #. Note under an item name: the Advice column says to wait on this item, so its row starts unticked. "Wait" is the Advice column's verdict.
 #, fuzzy
 #| msgid "Advice: hold. Left out unless you tick it."
@@ -3360,6 +3434,18 @@ msgstr "ขายครบทุกชิ้นที่ลงไว้แล้
 msgctxt "review.listedNote"
 msgid "{listed} already listed · the listing becomes {quantity}"
 msgstr "ลงขายแล้ว {listed} · รายการจะเป็น {quantity}"
+
+#. Under an item name, while the quantity leaves those copies out.
+#, fuzzy
+msgctxt "review.breaksSet"
+msgid "{count, plural, one {# copy belongs to a set that sells better whole. Listing it breaks the set.} other {# copies belong to a set that sells better whole. Listing them breaks the set.}}"
+msgstr "{count, plural, one {# ชิ้นอยู่ในเซ็ตที่ขายทั้งชุดดีกว่า หากลงขายเซ็ตจะไม่ครบ} other {# ชิ้นอยู่ในเซ็ตที่ขายทั้งชุดดีกว่า หากลงขายเซ็ตจะไม่ครบ}}"
+
+#. The same line as a caution, once the quantity includes those copies.
+#, fuzzy
+msgctxt "review.takesSet"
+msgid "{count, plural, one {This quantity takes # copy from a set that sells better whole. Listing it breaks the set.} other {This quantity takes # copies from a set that sells better whole. Listing them breaks the set.}}"
+msgstr "{count, plural, one {จำนวนนี้ดึง # ชิ้นจากเซ็ตที่ขายทั้งชุดดีกว่า หากลงขายเซ็ตจะไม่ครบ} other {จำนวนนี้ดึง # ชิ้นจากเซ็ตที่ขายทั้งชุดดีกว่า หากลงขายเซ็ตจะไม่ครบ}}"
 
 #. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
 #, fuzzy
@@ -4669,6 +4755,12 @@ msgctxt "session.tradesNote"
 msgid "Estimated trades = quantity ÷ suggested units per trade, summed across the batch. Buyers may agree different quantities. Posting listings does not spend in-game trades."
 msgstr "เทรดโดยประมาณ = จำนวน ÷ ชิ้นต่อเทรดที่แนะนำ รวมทั้งชุด ผู้ซื้ออาจตกลงจำนวนต่างออกไป การลงรายการขายไม่ใช้โควตาเทรดในเกม"
 
+#. In place of the batch after its data failed to load; the Retry button is higher on the page.
+#, fuzzy
+msgctxt "session.notLoaded"
+msgid "No batch yet: Trade Session could not be loaded. Retry above."
+msgstr "ยังไม่มีชุด: โหลดเซสชันเทรดไม่ได้ ลองใหม่ด้านบน"
+
 #. In place of the table.
 #, fuzzy
 msgctxt "session.noBatch"
@@ -4864,6 +4956,13 @@ msgctxt "sets.listParts"
 msgid "List parts"
 msgstr "ลงขายชิ้นส่วน"
 
+#. Button under "Wait": list these items although the advice is to wait.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sets.listAnyway"
+msgid "List anyway"
+msgstr "ลงขายอยู่ดี"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "sets.rarelyTitle"
@@ -4934,39 +5033,86 @@ msgstr "การขายทันทีให้ราคารับซื้
 
 #. Explanation. Keep <b>.
 #, fuzzy
+#| msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
 msgctxt "sets.sellWhole"
-msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
-msgstr "{count, plural, one {ขายเซ็ตเต็มในราคา <b>{ask}p</b>: คุ้มกว่าขายแยกชิ้นมากพอ} other {ขายเซ็ตเต็ม # เซ็ต ราคาเซ็ตละ <b>{ask}p</b>: เซ็ตคุ้มกว่าขายแยกชิ้นมากพอ}}"
+msgid "{count, plural, one {The full set asks <b>{ask}p</b>, enough over its parts to be worth selling whole.} other {The # full sets ask <b>{ask}p</b> each, enough over their parts to be worth selling whole.}}"
+msgstr "{count, plural, one {เซ็ตเต็มตั้งขายที่ <b>{ask}p</b> สูงกว่าชิ้นส่วนมากพอที่จะขายทั้งเซ็ต} other {เซ็ตเต็ม # เซ็ต ตั้งขายเซ็ตละ <b>{ask}p</b> สูงกว่าชิ้นส่วนมากพอที่จะขายทั้งเซ็ต}}"
 
-#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#. Explanation when the advice is to wait on the set: its parts are not offered singly either. Keep <b>.
 #, fuzzy
+msgctxt "sets.wholeWaits"
+msgid "{count, plural, one {The full set (<b>{ask}p</b>) sells better whole, so it waits.} other {The # full sets (<b>{ask}p</b> each) sell better whole, so they wait.}}"
+msgstr "{count, plural, one {เซ็ตเต็ม (<b>{ask}p</b>) ขายทั้งเซ็ตดีกว่า จึงรอก่อน} other {เซ็ตเต็ม # เซ็ต (เซ็ตละ <b>{ask}p</b>) ขายทั้งเซ็ตดีกว่า จึงรอก่อน}}"
+
+#. Explanation after the full sets; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+#| msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
 msgctxt "sets.sparesBeside"
-msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
-msgstr "ลงขายชิ้นส่วนที่เหลือคู่กันในราคา <b>{plat}p</b>: {parts}"
+msgid "Spares beside them, <b>{plat}p</b>: {parts}."
+msgstr "ชิ้นส่วนที่เหลือ <b>{plat}p</b>: {parts}"
 
 #. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
 msgctxt "sets.partsBeatSet"
-msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
-msgstr "เซ็ตไม่คุ้มกว่าขายแยกชิ้น จึงควรลงขายชิ้นส่วนในราคา <b>{plat}p</b>: {parts}"
+msgid "The set doesn't beat its parts. The parts, <b>{plat}p</b>: {parts}."
+msgstr "เซ็ตไม่คุ้มกว่าขายแยกชิ้น ชิ้นส่วน <b>{plat}p</b>: {parts}"
 
 #. Explanation when the market has no price for the whole set; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
 msgctxt "sets.noSetPrice"
-msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
-msgstr "ไม่มีราคาเซ็ตให้เทียบ ลงขายชิ้นส่วนที่ <b>{plat}p</b>: {parts}."
+msgid "No set price to compare. The parts, <b>{plat}p</b>: {parts}."
+msgstr "ไม่มีราคาเซ็ตให้เทียบ ชิ้นส่วน <b>{plat}p</b>: {parts}"
 
-#. Explanation. Keep <b>.
+#. Explanation: copies of parts past what the unfinished set needs; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "{count, plural, one {Duplicates of partial-set parts. List the # spare copy: <b>{plat}p</b>.} other {Duplicates of partial-set parts. List the # spare copies: <b>{plat}p</b>.}}"
 msgctxt "sets.duplicateParts"
-msgid "{count, plural, one {Duplicates of partial-set parts. List the # spare copy: <b>{plat}p</b>.} other {Duplicates of partial-set parts. List the # spare copies: <b>{plat}p</b>.}}"
-msgstr "{count, plural, one {ชิ้นส่วนซ้ำของเซ็ตที่ยังไม่ครบ ลงขายชิ้นที่เกิน # ชิ้น: <b>{plat}p</b>} other {ชิ้นส่วนซ้ำของเซ็ตที่ยังไม่ครบ ลงขายชิ้นที่เกิน # ชิ้น: <b>{plat}p</b>}}"
+msgid "{count, plural, one {# spare copy, <b>{plat}p</b>: {parts}.} other {# spare copies, <b>{plat}p</b>: {parts}.}}"
+msgstr "{count, plural, one {เกินมา # ชิ้น <b>{plat}p</b>: {parts}} other {เกินมา # ชิ้น <b>{plat}p</b>: {parts}}}"
+
+#. After the spare parts: the copies of those parts the row does not list, because the set still needs them.
+#, fuzzy
+msgctxt "sets.keptBack"
+msgid "{count, plural, one {# copy stays back for the set.} other {# copies stay back for the set.}}"
+msgstr "{count, plural, one {เก็บไว้ # ชิ้นสำหรับเซ็ต} other {เก็บไว้ # ชิ้นสำหรับเซ็ต}}"
+
+#. Explanation; the Advice column says to wait on these items. items is a list with reasons, such as "Barrel (dip near 90-day low), Blueprint (vaulted 5 d ago)".
+#, fuzzy
+msgctxt "sets.waits"
+msgid "Advice: wait on {items}."
+msgstr "คำแนะนำ: รอก่อน: {items}"
 
 #. Disclosure that compares building with buying.
 #, fuzzy
 msgctxt "sets.buildOrBuy"
 msgid "build it or buy it"
 msgstr "สร้างเองหรือซื้อ"
+
+#. After the parts to buy: those the player owns, which the keep rules or a live listing hold back; parts is a list such as "Barrel, Blueprint".
+#, fuzzy
+msgctxt "sets.missingHeld"
+msgid "Already owned, but kept or listed: {parts}."
+msgstr "มีอยู่แล้ว แต่เก็บไว้หรือลงขายแล้ว: {parts}"
+
+#. Empty state heading: keep rules or listings hold every part.
+#, fuzzy
+msgctxt "sets.heldTitle"
+msgid "Your parts are held back."
+msgstr "ชิ้นส่วนของคุณถูกกันไว้"
+
+#. Empty state.
+#, fuzzy
+msgctxt "sets.heldBody"
+msgid "You own parts Set picks could use, but your keep rules hold them or they are already listed."
+msgstr "คุณมีชิ้นส่วนที่ใช้ได้ แต่กฎการเก็บกันไว้หรือลงขายแล้ว"
+
+#. Empty state without an inventory.
+#, fuzzy
+msgctxt "sets.scanBody"
+msgid "Scan the game to check your parts against prime sets."
+msgstr "สแกนเกมเพื่อเทียบชิ้นส่วนของคุณกับเซ็ต Prime"
 
 #. Empty state heading.
 #, fuzzy
@@ -7066,6 +7212,18 @@ msgstr "ตรวจสดไม่สำเร็จ: {error}"
 msgctxt "orders.show"
 msgid "Show"
 msgstr "แสดง"
+
+#. Tooltip of a dash in place of a filter count.
+#, fuzzy
+msgctxt "orders.countUnknown"
+msgid "Unknown until your listings load"
+msgstr "ยังไม่ทราบจนกว่าจะโหลดรายการของคุณ"
+
+#. Tooltip of a dash in place of the Issues count.
+#, fuzzy
+msgctxt "orders.issuesUnknown"
+msgid "Unknown until your listings are checked"
+msgstr "ยังไม่ทราบจนกว่าจะตรวจรายการของคุณ"
 
 #. Filter button.
 #. Max 8 characters.
@@ -13771,11 +13929,42 @@ msgctxt "baro.scheduleAge"
 msgid "⚠ schedule data {age} - may be a rotation behind"
 msgstr "⚠ ข้อมูลตารางเวลา {age} อาจช้าไปหนึ่งรอบ"
 
-#. Summary; d = ducats.
+#. Summary; d = ducats. Copies the keep rules hold or that are listed are not counted.
 #, fuzzy
+#| msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
 msgctxt "baro.youHold"
-msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
-msgstr "{count, plural, one {คุณมี <b>{ducats}d</b> จากไอเทมที่ให้ Ducat <b>#</b> รายการ} other {คุณมี <b>{ducats}d</b> จากไอเทมที่ให้ Ducat <b>#</b> รายการ}}"
+msgid "{count, plural, one {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning item.} other {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning items.}}"
+msgstr "{count, plural, one {คุณมี <b>#</b> ชิ้นที่แลกได้ รวม <b>{ducats}d</b>} other {คุณมี <b>#</b> ชิ้นที่แลกได้ รวม <b>{ducats}d</b>}}"
+
+#. After the summary: ducat copies the player would rather sell as a complete set. Keep <b>.
+#, fuzzy
+msgctxt "baro.inSets"
+msgid "{count, plural, one {<b>#</b> of them is part of a set that sells better whole.} other {<b>#</b> of them are parts of sets that sell better whole.}}"
+msgstr "{count, plural, one {ในนั้น <b>#</b> ชิ้นอยู่ในเซ็ตที่ขายทั้งชุดดีกว่า} other {ในนั้น <b>#</b> ชิ้นอยู่ในเซ็ตที่ขายทั้งชุดดีกว่า}}"
+
+#. Beside Open Ducats preset, when the Min owned filter would hide some of the counted parts. Min owned is the filter name; translate it as the filter is.
+#, fuzzy
+msgctxt "baro.resetsMinOwned"
+msgid "Also sets Min owned back to 1."
+msgstr "และตั้ง มีขั้นต่ำ กลับเป็น 1"
+
+#. Summary when no copy is free.
+#, fuzzy
+msgctxt "baro.allHeld"
+msgid "Every ducat-earning copy you own is held by your keep rules or already listed, so there is nothing to scrap."
+msgstr "ชิ้นที่แลก Ducat ได้ทั้งหมดถูกกฎการเก็บกันไว้หรือลงขายแล้ว จึงไม่มีอะไรให้แลก"
+
+#. Summary when the inventory has no ducat items.
+#, fuzzy
+msgctxt "baro.noneHeld"
+msgid "You own nothing that earns ducats."
+msgstr "คุณไม่มีอะไรที่แลก Ducat ได้"
+
+#. In place of the summary without an inventory.
+#, fuzzy
+msgctxt "baro.noScan"
+msgid "Scan the game to see how many ducats your parts are worth."
+msgstr "สแกนเกมเพื่อดูว่าชิ้นส่วนของคุณมีค่ากี่ Ducat"
 
 #. Advice. Ducats is the preset name; translate it as the preset is.
 #, fuzzy
