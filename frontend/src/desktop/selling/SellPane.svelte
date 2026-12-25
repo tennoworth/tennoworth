@@ -295,7 +295,7 @@
   // Preset-driven empty states reset the preset; hand-filter ones relax the
   // offending slider. A price slider can't rescue a "no vaulted parts" empty.
   const NO_PICKS = {
-    view: ['sell.noPicksViewTitle', 'sell.noPicksViewBody'], held: ['sell.noPicksHeldTitle', 'sell.emptyReservedBody'],
+    view: ['sell.noPicksViewTitle', 'sell.noPicksViewBody'], 'min-owned': ['sell.noPicksViewTitle', 'sell.noPicksMinOwnedBody'], held: ['sell.noPicksHeldTitle', 'sell.noPicksHeldBody'],
     unknown: ['sell.noPicksUnknownTitle', 'sell.noPicksUnknownBody'], none: ['sell.noPicksTitle', 'sell.noPicksBody'],
   } as const;
   const PRESET_EMPTY_KINDS = new Set(['tag', 'vault', 'ducats', 'vol', 'median', 'spares', 'advice']);
@@ -422,7 +422,7 @@
       <strong>{t(NO_PICKS[noPicks][0])}</strong>
       <p class="muted">{t(NO_PICKS[noPicks][1])}</p>
     </div>
-    {#if noPicks === 'view'}<button onclick={() => { applyPreset('default'); minOwned = 1; }}>{t('sell.backToDefault')}</button>
+    {#if noPicks === 'view' || noPicks === 'min-owned'}<button onclick={() => { if (noPicks === 'min-owned') minOwned = 1; applyPreset('default'); }}>{t('sell.backToDefault')}</button>
     {:else if noPicks === 'held' && onkeep}<button onclick={onkeep}>{t('keep.change')}</button>
     {:else if noPicks === 'unknown' && oncheckListings}<button onclick={oncheckListings}>{listingActionLabel ?? t('sell.checkListings')}</button>{/if}
   </div>
