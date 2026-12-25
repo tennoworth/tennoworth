@@ -430,7 +430,7 @@ mod tests {
         );
         // The page sends the snapshot's entry as is; fields the price position
         // does not read are ignored. A dip near the 90-day low says wait.
-        let dip = json!({ "vol": 20, "low_sell": 110, "median_now": 110, "donch_top_90d": 200,
+        let dip = json!({ "vol": 20, "low_sell": 110, "median_now": 110, "median_90d": 150, "donch_top_90d": 200,
             "donch_bot_90d": 100, "name": "Akbolto Prime Set", "trend": "up" });
         assert_eq!(
             answer("neutral", json!({ "kind": "settled" }), dip),

@@ -390,9 +390,10 @@ pub(crate) mod tests {
     }
 
     // A snapshot without a 48h median: Sell reads the 90-day median in its
-    // place, which sits at the channel's floor, and says Wait.
+    // place. That is the usual price itself, so it is no dip even where it
+    // sits at the channel's floor.
     #[test]
-    fn a_dip_without_a_current_median_is_no_pick_as_on_sells_table() {
+    fn the_usual_price_at_the_channels_floor_is_a_pick_as_on_sells_table() {
         let market: MarketData = serde_json::from_value(json!({
             "items": {"dip_mod": {
                 "low_sell": 110, "top_buy": 100, "vol": 20, "avg": 110,
@@ -401,7 +402,7 @@ pub(crate) mod tests {
         }))
         .unwrap();
         let timing = market.items["dip_mod"].timing();
-        assert_eq!(timing, Timing::Hold);
+        assert_eq!(timing, Timing::Neutral);
         let row = SellableRow {
             name: "dip_mod".to_owned(),
             slug: "dip_mod".to_owned(),
@@ -412,7 +413,10 @@ pub(crate) mod tests {
             timing,
             avg: 110.0,
         };
-        assert!(top_picks(&[row], &json!({}), 0, sell_priority::MAX_PICKS).is_empty());
+        assert_eq!(
+            top_picks(&[row], &json!({}), 0, sell_priority::MAX_PICKS).len(),
+            1
+        );
     }
 
     fn set_market(set_low_sell: f64) -> MarketData {

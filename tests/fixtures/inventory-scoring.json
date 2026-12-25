@@ -273,7 +273,7 @@
           ],
           "median_90d": 10,
           "delta_90d_pct": 0,
-          "timing": "hold",
+          "timing": "neutral",
           "demand": {
             "usage": null,
             "inherited": false,
