@@ -108,7 +108,7 @@
   <div class="vh-end">
     {#if controller.phase === 'done' && controller.orders.length > 0}
       <div class="ui-totals" role="group" aria-label={t('orders.summary')}>
-        <div class="cell"><span class="k">{t('orders.listed')}</span><span class="v">{controller.orders.length}{#if controller.listedValue > 0}{' · '}{controller.listedValue.toLocaleString(formatLocale())}<span class="unit">p</span>{/if}</span></div>
+        <div class="cell"><span class="k">{t('orders.listed')}</span><span class="v">{controller.counts.sell}{#if controller.listedValue > 0}{' · '}{controller.listedValue.toLocaleString(formatLocale())}<span class="unit">p</span>{/if}</span></div>
         {#if controller.counts.issues > 0}<div class="cell attn"><span class="k">{t('orders.needsFixing')}</span><span class="v">{controller.counts.issues}</span></div>{/if}
       </div>
     {/if}

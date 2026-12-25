@@ -207,13 +207,16 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
 
   async function saveEdit(o: OwnOrder): Promise<void> {
     const newPrice = Number(editValue);
-    if (!newPrice || newPrice < 1) return;
+    // The edited value is the lot total, so the per-unit floor scales with the lot.
+    const floor = orderLotPrice(MIN_PLATINUM, o.per_trade) ?? MIN_PLATINUM;
+    if (!Number.isInteger(newPrice) || newPrice < 1) {
+      pushToast(t('orders.priceWhole', { floor }), 'error', { about: `${o.id}:price`, fade: true });
+      return;
+    }
     if (newPrice > MAX_PLATINUM) {
       pushToast(t('orders.priceCap', { price: newPrice, cap: MAX_PLATINUM }), 'error', { about: `${o.id}:price`, fade: true });
       return;
     }
-    // The edited value is the lot total, so the per-unit floor scales with the lot.
-    const floor = orderLotPrice(MIN_PLATINUM, o.per_trade) ?? MIN_PLATINUM;
     if (newPrice < floor) {
       pushToast(t('orders.priceFloor', { price: newPrice, floor }), 'error', { about: `${o.id}:price`, fade: true });
       return;
