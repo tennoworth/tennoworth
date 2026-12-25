@@ -9,6 +9,7 @@ export const RELICS = {
   'relic.why.refine': m('Refine to {rung}: {gain}p more for {traces} traces ({perTrace}p per trace).', 'Decision reason; rung is a refinement level.'),
   'relic.why.crack': m('Refining doesn’t clear {threshold}p per trace here.', 'Decision reason.'),
   'relic.why.sell-intact': m('The relic clears more intact than its contents.', 'Decision reason.'),
+  'relic.why.sell-after-traces': m('Selling intact brings more than refining to {rung} once its {traces} traces are counted at {threshold}p each.', 'Decision reason; rung is a refinement level.'),
   'relic.why.thin': m('None of its rewards are trading - treat the EV as a guess.', 'Decision reason. EV = expected value.'),
   'relic.why.none': m('Not enough price data to judge.', 'Decision reason.'),
   'relic.rung.intact': m('Intact', 'Refinement level, as in game; column header.', 11),

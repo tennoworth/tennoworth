@@ -167,7 +167,7 @@ pub fn decide_relic(rewards: &[Value], slug: &str, market: &Value) -> RelicDecis
     let verdict = match &best {
         None => RelicVerdict::Unknown,
         Some(_) if moving_count == 0 => RelicVerdict::Thin,
-        Some(b) if sell_now > 0.0 && sell_now >= b.ev => RelicVerdict::SellIntact,
+        Some(b) if sell_now > 0.0 && sell_now >= after_traces(b) => RelicVerdict::SellIntact,
         Some(b) if b.refinement != Refinement::Intact => RelicVerdict::Refine,
         Some(_) => RelicVerdict::Crack,
     };
@@ -180,14 +180,18 @@ pub fn decide_relic(rewards: &[Value], slug: &str, market: &Value) -> RelicDecis
         verdict,
     }
 }
-/// What one copy brings under its decision. A refinement is charged for its
-/// traces at the price it had to beat to be recommended, so a recommended one
-/// never counts for less than the plain crack.
+/// What a rung brings once its traces are charged at the price it had to beat
+/// to be recommended, so a recommended one never brings less than the plain
+/// crack.
+fn after_traces(rung: &RelicEv) -> f64 {
+    rung.ev - rung.traces * REFINE_WORTH_IT
+}
+/// What one copy brings under its decision.
 fn advised_value(epp: f64, decision: Option<&RelicDecision>) -> f64 {
     let Some(d) = decision else { return epp };
     match (&d.verdict, &d.best) {
         (RelicVerdict::SellIntact, _) => d.sell_now,
-        (RelicVerdict::Refine, Some(rung)) => rung.ev - rung.traces * REFINE_WORTH_IT,
+        (RelicVerdict::Refine, Some(rung)) => after_traces(rung),
         _ => epp,
     }
 }
@@ -351,5 +355,37 @@ mod tests {
         // The order the plan comes in stays one solo, unrefined crack.
         let sent: Vec<_> = plan.iter().map(|p| p.relic_slug.as_str()).collect();
         assert_eq!(sent, ["cracks", "refines", "sells"]);
+    }
+
+    #[test]
+    fn a_sale_is_compared_with_the_refine_after_its_traces() {
+        // One reward at 100p: its chance is the expected value.
+        let decide = |intact: f64, radiant: f64, sale: f64| {
+            let rewards = [
+                json!({ "reward_slug": "part", "chance": intact, "chances": { "radiant": radiant } }),
+            ];
+            let market = json!({ "items": { "part": { "low_sell": 100, "vol": 40 }, "relic": { "low_sell": sale, "vol": 40 } } });
+            let decision = decide_relic(&rewards, "relic", &market);
+            let worth = advised_value(intact, Some(&decision));
+            (format!("{:?}", decision.verdict), worth)
+        };
+        // Radiant shows 30p and brings 15p after 100 traces at 0.15p.
+        assert_eq!(decide(10.0, 30.0, 14.0).0, "Refine");
+        assert_eq!(decide(10.0, 30.0, 20.0).0, "SellIntact");
+        assert_eq!(decide(20.0, 30.0, 21.0).0, "SellIntact");
+        assert_eq!(decide(20.0, 30.0, 19.0).0, "Crack");
+        // The verdict is never worth less than the sale or the plain crack.
+        for intact in 1..40 {
+            for radiant in intact..60 {
+                for sale in 1..60 {
+                    let (intact, sale) = (f64::from(intact), f64::from(sale));
+                    let (_, worth) = decide(intact, f64::from(radiant), sale);
+                    assert!(
+                        worth >= intact.max(sale) - 1e-9,
+                        "{intact}/{radiant}/{sale}"
+                    );
+                }
+            }
+        }
     }
 }
