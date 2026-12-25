@@ -88,7 +88,14 @@ function verdictWord(decision: RelicDecision | null | undefined): string {
 function verdictText(decision: RelicDecision): string {
   if (decision.verdict === 'refine' && decision.best) return t('relic.why.refine', { rung: rungName(decision.best.refinement), gain: plat(decision.best.gainOverIntact), traces: decision.best.traces, perTrace: decimal(decision.best.platPerTrace, 2) });
   if (decision.verdict === 'crack') return t('relic.why.crack', { threshold: REFINE_WORTH_IT });
-  if (decision.verdict === 'sell-intact') return t('relic.why.sell-intact');
+  if (decision.verdict === 'sell-intact') {
+    const best = decision.best;
+    // The ladder shows refined values before their traces, so a sale below one
+    // needs its reason.
+    return best && best.traces > 0 && decision.sellNow < best.ev
+      ? t('relic.why.sell-after-traces', { rung: rungName(best.refinement), traces: best.traces, threshold: REFINE_WORTH_IT })
+      : t('relic.why.sell-intact');
+  }
   if (decision.verdict === 'thin') return t('relic.why.thin');
   return t('relic.why.none');
 }

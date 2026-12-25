@@ -12559,6 +12559,12 @@ msgctxt "relic.why.sell-intact"
 msgid "The relic clears more intact than its contents."
 msgstr "เรลิกนี้ขายแบบ Intact ได้มากกว่าของข้างใน"
 
+#. Decision reason; rung is a refinement level.
+#, fuzzy
+msgctxt "relic.why.sell-after-traces"
+msgid "Selling intact brings more than refining to {rung} once its {traces} traces are counted at {threshold}p each."
+msgstr "เมื่อคิดร่องรอย {traces} ที่ {threshold}p ต่อร่องรอยแล้ว ขายแบบ Intact ได้มากกว่าอัปเกรดเป็น {rung}"
+
 #. Decision reason. EV = expected value.
 #, fuzzy
 msgctxt "relic.why.thin"

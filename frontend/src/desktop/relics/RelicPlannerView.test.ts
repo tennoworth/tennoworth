@@ -45,6 +45,23 @@ describe('RelicPlannerView', () => {
     expect(screen.getByTitle(/cracking every one you own/).textContent).toMatch(/≈100\s*p/);
   });
 
+  it('says the traces decide it when the refined value alone beats the sale', () => {
+    const radiant = { refinement: 'radiant' as const, ev: 30, traces: 100, gainOverIntact: 20, platPerTrace: 0.2 };
+    const why = (sellNow: number) => {
+      const sale = entry('Lith R1 Relic', 10, 10, sellNow, 'sell-intact');
+      const plan = [{ ...sale, decision: { ...sale.decision!, best: radiant } }];
+      const relicResult = new DomainResult<RelicPlanEntry[]>(() => []);
+      relicResult.value = plan;
+      relicResult.phase = 'done';
+      render(RelicPlannerView, { props: { relicResult, relicPlan: plan, relicSurfaceAge: null, onretry: () => {} } });
+      const text = screen.getAllByRole('row')[1].textContent;
+      cleanup();
+      return text;
+    };
+    expect(why(20)).toContain('Selling intact brings more than refining to Radiant once its 100 traces are counted at 0.15p each.');
+    expect(why(31)).toContain('The relic clears more intact than its contents.');
+  });
+
   it('shows the winning Or sell price as the advice, never as an error', () => {
     const plan = [entry('Meso O2 Relic', 9, 6.3, 15, 'sell-intact'), entry('Meso T7 Relic', 17, 5.3, 4, 'crack')];
     const relicResult = new DomainResult<RelicPlanEntry[]>(() => []);
