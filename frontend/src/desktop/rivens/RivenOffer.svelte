@@ -267,7 +267,7 @@
     text-decoration: underline;
     cursor: pointer;
   }
-  .comps-link[aria-disabled='true'] {
+  .comps-link:global([aria-disabled='true']) {
     color: var(--muted);
     cursor: default;
   }
