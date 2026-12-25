@@ -572,13 +572,18 @@ review in the living styleguide's Data state control for a row in each state.
 
 ## Motion
 
-The desktop shell moves the ink it already has. [motion.ts](../frontend/src/ui/motion.ts)
-owns all of it and `data-motion` on the root marks it as on. The hosted site,
-Gaming Mode, the reward overlay and the in-game notice stay still.
+The desktop shell and the hosted site move the ink they already have. [motion.ts](../frontend/src/ui/motion.ts)
+owns all of it and `data-motion` on the root marks it as on. Gaming Mode, the
+reward overlay and the in-game notice stay still.
+
+The site uses the shared moments only: the waiting line, prices uncovered when
+they land, the ink block on tabs, row glide on the ducat table, dialogs and
+button ink. Prerendered words are readable at first paint, so nothing covers
+them, and no section waits for the reader to scroll to it.
 
 | Moment | What moves | Length |
 |---|---|---|
-| A choice changes (sidebar, `.ui-segmented`) | The ink block stretches to the new place, front edge first | 240 ms |
+| A choice changes (sidebar, `.ui-segmented`, tab lists) | The ink block stretches to the new place, front edge first; between wrapped rows it slides without stretching | 240 ms |
 | A view opens for the first time this session | The title decodes, rails draw, panels unroll; trend lines and bars draw with them | about 0.5 s |
 | A view opens again | A short fade | 130 ms |
 | Data replaces a placeholder | Rows are uncovered from the top behind one line | up to 340 ms |
@@ -596,7 +601,7 @@ Gaming Mode, the reward overlay and the in-game notice stay still.
   it (the item picture viewer) opens without it.
 - A panel on its way is covered by its outline and placeholder rows, never a
   blank: a blank reads as "no data".
-- Resizing the window settles everything at once.
+- Changing the window's width settles everything at once.
 - A view hidden behind another never plays: its data is simply there on return.
 - Nothing new runs at rest. The app sits beside a game.
 - The block follows the saved mark (`aria-pressed`, `aria-checked`,
@@ -612,8 +617,9 @@ Gaming Mode, the reward overlay and the in-game notice stay still.
 - A report picture settles running motion first (`settleMotion`).
 - Reduced motion and forced colours play none of it.
 
-The living styleguide stays still because only the shell turns motion on; see it
-in the desktop preview. `tests/browser/motion.spec.ts` checks these rules. A new moment needs a state it
+The living styleguide stays still because only the two shells turn motion on;
+see it in the desktop preview. `tests/browser/motion.spec.ts` and
+`site-motion.spec.ts` check these rules. A new moment needs a state it
 makes clearer; add it to the table, or leave it out.
 
 ## Keeping and quantity status

@@ -474,7 +474,7 @@
     text-overflow: ellipsis;
     transition: color 120ms ease;
   }
-  .tabs > button:last-child { border-bottom: none; }
+  .tabs > button:last-of-type { border-bottom: none; }
   .tabs > button:hover { color: var(--fg); background: var(--hover); }
   /* Active = inversion, not a hue - the theme's one filled surface. */
   .tabs > button.on,
@@ -543,7 +543,7 @@
       border-bottom: none;
       border-right: 1px var(--rule) var(--hairline);
     }
-    .tabs > button:last-child { border-right: none; }
+    .tabs > button:last-of-type { border-right: none; }
   }
 
   @media (prefers-reduced-motion: reduce) {

@@ -16,8 +16,10 @@ const settlers = new Set<() => void>();
 export function startMotion(): () => void {
   on = true;
   document.documentElement.dataset.motion = 'flow';
-  addEventListener('resize', settleMotion);
-  return () => { removeEventListener('resize', settleMotion); settleMotion(); on = false; delete document.documentElement.dataset.motion; };
+  let width = innerWidth;
+  const resized = () => { if (innerWidth !== width) { width = innerWidth; settleMotion(); } };
+  addEventListener('resize', resized);
+  return () => { removeEventListener('resize', resized); settleMotion(); on = false; delete document.documentElement.dataset.motion; };
 }
 
 function moves(): boolean {
@@ -82,7 +84,7 @@ export function followSelection(): Attachment<HTMLElement> {
       const lost = new Map<Element, Element>();
       const won = new Map<Element, Element>();
       for (const { target } of changes as (MutationRecord & { target: Element })[]) {
-        const group = target.closest('.ui-segmented, nav');
+        const group = target.closest('.ui-segmented, nav, [role="tablist"]');
         if (group) (selected(target) ? won : lost).set(group, target);
       }
       for (const [group, to] of won) {
@@ -109,12 +111,13 @@ function travel(group: HTMLElement, from: Element, to: Element): void {
   const x = Math.min(a.x, b.x);
   const y = Math.min(a.y, b.y);
   const mid: Box = { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+  const inLine = Math.abs(a.x - b.x) < 2 || Math.abs(a.y - b.y) < 2;
   const css = (box: Box): Keyframe => ({ transform: `translate(${box.x}px, ${box.y}px)`, width: `${box.w}px`, height: `${box.h}px` });
   const ink = overlay('ink-travel');
   group.append(ink);
   group.dataset.inkMoving = '';
   to.setAttribute('data-ink-to', '');
-  const animation = play(ink, [{ ...css(a), easing: 'cubic-bezier(0.3, 0, 0.2, 1)' }, { ...css(mid), offset: 0.42, easing: OUT }, css(b)], 240, { fill: 'both', easing: 'linear' }, () => {
+  const animation = play(ink, [{ ...css(a), easing: 'cubic-bezier(0.3, 0, 0.2, 1)' }, ...(inLine ? [{ ...css(mid), offset: 0.42, easing: OUT }] : []), css(b)], 240, { fill: 'both', easing: 'linear' }, () => {
     ink.remove();
     to.removeAttribute('data-ink-to');
     if (travelling.get(group)?.ink !== ink) return;
@@ -210,7 +213,7 @@ const landed = new WeakSet<Element>();
 export function awaitData(once?: string): Attachment<HTMLElement> {
   return fromAction((node: HTMLElement) => {
     const panel = node.closest<HTMLElement>(PANEL);
-    const pane = node.closest<HTMLElement>('.view-pane');
+    const pane = node.closest<HTMLElement>('.view-pane, main.landing');
     const main = node.closest<HTMLElement>('main');
     const named = node.matches('.rail') ? node : node.querySelector<HTMLElement>('[role="status"]');
     let line: HTMLElement | null = null;
@@ -234,6 +237,7 @@ function land(panel: HTMLElement | null, held: HTMLElement | null, main: HTMLEle
   const own = panel?.isConnected ? panel : null;
   const pane = held?.isConnected ? held : held?.dataset.view ? main?.querySelector<HTMLElement>(`.view-pane[data-view="${held.dataset.view}"]`) : null;
   if (!pane?.isConnected || !shown(pane)) return;
+  if (!own && pane.matches('main') && pane.querySelector(':scope > [role="alert"]')) return;
   if (once) { if (landed.has(pane)) return; landed.add(pane); }
   const arrived = (own ? [own] : panelsIn(pane)).filter((el) => (!once || el.matches(once)) && el.querySelector('tbody tr') && !el.querySelector('[role="alert"], .pending, .loading-rows'));
   if (!arrived.length) return;
