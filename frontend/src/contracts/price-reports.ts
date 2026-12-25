@@ -28,7 +28,8 @@ export interface RollVote {
 }
 
 /** Players' reported sale prices for one weapon's rivens under one verdict,
- *  from the newest week that published them. Display only: never advice. */
+ *  from the newest week that published them. Shown, and compared with an offer
+ *  the player types; never a ranking or a suggested price. */
 export interface CommunityRivenPrice {
   weapon: string;
   verdict: RollVerdictName;

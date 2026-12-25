@@ -1,7 +1,9 @@
 //! Contributor ids for price reports cost nothing, so one person can pose as
 //! the five a published median needs (docs/price-reports.md). Until that is
 //! solved the medians may be shown, never scored: no client code reads them.
-//! A display-only consumer must be added to `DISPLAY_ONLY` deliberately.
+//! A display-only consumer must be added to `DISPLAY_ONLY` deliberately. The
+//! one listed also serves the Rivens offer check, whose limits are in that
+//! document.
 
 #![cfg(test)]
 

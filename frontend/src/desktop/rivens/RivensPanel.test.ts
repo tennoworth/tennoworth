@@ -385,3 +385,67 @@ describe('RivensPanel ratings and player prices', () => {
     expect(within(other).getByText('Verdict right?')).toBeTruthy();
   });
 });
+
+describe('RivensPanel offer check', () => {
+  const NOW = '2026-11-25T12:00:00Z';
+  const sellable: OwnedRiven = {
+    ...RAW_RIVENS[0]!, raw: undefined,
+    buffs: [{ tag: 'WeaponCritDamageMod', value: 1 }, { tag: 'WeaponViralDamageMod', value: 1 }],
+    curses: [],
+  };
+  const PLAYERS = { weapon: 'acceltra', verdict: 'sellable', week: '2026-W47', complete: true, contributors: 7, sales: 9, p25: 220, median: 260, p75: 340 };
+  const DE = { ...market, riven_stats: { acceltra: { name: 'Acceltra', rolled: { avg: 210, median: 150, min: 5, max: 980, stddev: 120, pop: 37 } } } } as unknown as Market;
+
+  async function check(riven: OwnedRiven, prices: unknown[] | null) {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) });
+    installTauri(vi.fn(async (cmd: string) => {
+      if (cmd === 'community_riven_prices' && prices) return prices;
+      throw new Error(`unexpected ${cmd}`);
+    }), undefined);
+    render(RivensPanel, { props: { market: DE, rivens: resolveRivens([riven], DE) } });
+    if (prices?.length) await screen.findByTestId('players-price');
+    await fireEvent.click(await screen.findByRole('button', { name: /^Check offer / }));
+    const box = screen.getByTestId('offer-check');
+    const input = within(box).getByRole('spinbutton');
+    return { text: () => box.textContent!.replace(/\s+/g, ' '), type: (value: string) => fireEvent.input(input, { target: { value } }) };
+  }
+  afterEach(() => vi.useRealTimers());
+
+  it('judges a sellable roll by what players report for it, not by the weapon range', async () => {
+    const offer = await check(sellable, [PLAYERS]);
+    await offer.type('160');
+    expect(offer.text()).not.toContain('about right for this weapon');
+    expect(offer.text()).toContain('Below what most players report for Sellable rolls');
+    expect(offer.text()).toContain('7 sellers');
+    expect(offer.text()).toContain('week 2026-W47');
+    await offer.type('260');
+    expect(offer.text()).toContain('Close to what players report for Sellable rolls');
+    await offer.type('900');
+    expect(offer.text()).toContain('Above what most players report for Sellable rolls');
+  });
+
+  it('falls back to the weapon range and says so when players reported nothing', async () => {
+    const offer = await check(sellable, null);
+    await offer.type('160');
+    expect(offer.text()).not.toContain('about right for this weapon');
+    expect(offer.text()).toContain('it may sell for more');
+    expect(offer.text()).toContain('No recent player prices for Sellable rolls');
+  });
+
+  it('names a players’ price too old to judge by', async () => {
+    const offer = await check(sellable, [{ ...PLAYERS, week: '2026-W40' }]);
+    await offer.type('160');
+    expect(offer.text()).toContain('from week 2026-W40, too old to judge by');
+    expect(offer.text()).not.toContain('Below what most players report');
+  });
+
+  it('asks for a price above zero, and says nothing while the box is empty', async () => {
+    const offer = await check(sellable, [PLAYERS]);
+    expect(offer.text()).not.toContain('Enter an offer above 0p');
+    await offer.type('0');
+    expect(offer.text()).toContain('Enter an offer above 0p');
+    expect(offer.text()).not.toContain('players report');
+    await offer.type('');
+    expect(offer.text()).not.toContain('Enter an offer above 0p');
+  });
+});

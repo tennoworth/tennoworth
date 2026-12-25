@@ -12207,7 +12207,7 @@ msgstr ""
 
 #. Tooltip; verdict is a verdict name such as Sellable, week an ISO week such as 2026-W47.
 msgctxt "riven.players.help"
-msgid "Median price players reported selling {verdict} rivens of this weapon for, week {week}. Shown as reported; it never feeds advice."
+msgid "Median price players reported selling {verdict} rivens of this weapon for, week {week}. Shown as reported; only the offer check reads it."
 msgstr ""
 
 #. Offer placement.
@@ -12264,6 +12264,117 @@ msgctxt "offer.verdict.outlier"
 msgid "above anything DE recorded this week"
 msgstr "高於 DE 本週紀錄的任何成交"
 
+#. The answer of the offer check, without a full stop; verdict is a roll verdict such as Sellable.
+#, fuzzy
+msgctxt "offer.roll.below"
+msgid "Below what most players report for {verdict} rolls"
+msgstr "低於多數玩家回報的「{verdict}」屬性價格"
+
+#. The answer of the offer check, without a full stop.
+#, fuzzy
+msgctxt "offer.roll.fair"
+msgid "Close to what players report for {verdict} rolls"
+msgstr "接近玩家回報的「{verdict}」屬性價格"
+
+#. The answer of the offer check, without a full stop.
+#, fuzzy
+msgctxt "offer.roll.above"
+msgid "Above what most players report for {verdict} rolls"
+msgstr "高於多數玩家回報的「{verdict}」屬性價格"
+
+#. The answer of the offer check, without a full stop.
+#, fuzzy
+msgctxt "offer.roll.disputed"
+msgid "Players’ reports and DE’s range disagree about this offer"
+msgstr "玩家回報與 DE 區間對此報價的看法不一致"
+
+#. The answer of the offer check, without a full stop.
+#, fuzzy
+msgctxt "offer.roll.higher"
+msgid "Typical for this weapon, but buyers look for this roll, so it may sell for more"
+msgstr "對此武器而言屬正常價格，但買家在找這種屬性，可能賣得更高"
+
+#. The answer of the offer check, without a full stop.
+#, fuzzy
+msgctxt "offer.roll.lower"
+msgid "Below this weapon’s typical price, but a weak roll can sell for less"
+msgstr "低於此武器的常見價格，但較差的屬性可能賣得更低"
+
+#. After the answer; comps is the button that lists comparable listings.
+#, fuzzy
+msgctxt "offer.compare"
+msgid "Open {comps} to see what similar rivens are listed for before you accept."
+msgstr "接受前請開啟「{comps}」，看看類似裂罅 MOD 的掛牌價。"
+
+#. What the answer rests on; week is an ISO week such as 2026-W47.
+#, fuzzy
+msgctxt "offer.basis.players"
+msgid "Judged on what {count, plural, one {# seller} other {# sellers}} reported for {verdict} rolls in week {week}."
+msgstr "依據 {week} 週 {count, plural, other {# 位賣家}}回報的「{verdict}」屬性價格判斷。"
+
+#. After the number of sellers.
+#, fuzzy
+msgctxt "offer.basis.few"
+msgid "That is a small sample."
+msgstr "樣本較少。"
+
+#. place is one of the offer placements, such as “Below the median”.
+#, fuzzy
+msgctxt "offer.basis.weaponToo"
+msgid "Against DE’s range for the whole weapon: {place}."
+msgstr "對照 DE 的整個武器區間：{place}。"
+
+#. What the answer rests on.
+#, fuzzy
+msgctxt "offer.basis.weapon"
+msgid "Judged on DE’s range for every roll of this weapon, which says little about this one."
+msgstr "依據 DE 對此武器所有屬性的區間判斷，對這一張的參考意義不大。"
+
+#. Why the answer rests on DE’s range.
+#, fuzzy
+msgctxt "offer.basis.none"
+msgid "No recent player prices for {verdict} rolls."
+msgstr "沒有「{verdict}」屬性的近期玩家價格。"
+
+#. Why the answer rests on DE’s range.
+#, fuzzy
+msgctxt "offer.basis.stale"
+msgid "Player prices for {verdict} rolls are from week {week}, too old to judge by."
+msgstr "「{verdict}」屬性的玩家價格來自 {week} 週，過舊，無法用於判斷。"
+
+#. Shown when the offer is zero or less.
+#, fuzzy
+msgctxt "offer.aboveZero"
+msgid "Enter an offer above 0p."
+msgstr "請輸入高於 0p 的報價。"
+
+#. Label of a price range: DE’s weekly range for the weapon.
+#. Max 22 characters.
+#, fuzzy
+msgctxt "offer.row.weapon"
+msgid "DE, every roll"
+msgstr "DE，所有屬性"
+
+#. Label of a price range: what players reported for this roll verdict.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "offer.row.players"
+msgid "Players, {verdict}"
+msgstr "玩家，{verdict}"
+
+#. Label of the offer’s mark on the price scale.
+#. Max 22 characters.
+#, fuzzy
+msgctxt "offer.row.yours"
+msgid "Your offer"
+msgstr "你收到的報價"
+
+#. The range the middle half of the reported prices fall in.
+#, fuzzy
+msgctxt "offer.halfSold"
+msgid "half sold for {low}–{high}p"
+msgstr "半數售價 {low}–{high}p"
+
 #. Field label.
 #, fuzzy
 msgctxt "offer.offer"
@@ -12283,7 +12394,7 @@ msgctxt "offer.locked"
 msgid "A trait is locked (rerolls cost double)"
 msgstr "已鎖定一項屬性（循環費用加倍）"
 
-#. Axis label.
+#. After a price range.
 #, fuzzy
 msgctxt "offer.median"
 msgid "median {price}p"
@@ -12336,6 +12447,12 @@ msgstr "這是 DE 針對此武器行情的每週區間，並非依此裂罅 MOD 
 msgctxt "offer.caveat.desirability"
 msgid "Stat desirability is not modelled; a god roll and a junk roll sit in the same band."
 msgstr "未考慮屬性好壞；神級屬性和垃圾屬性落在同一個區間。"
+
+#. Caveat.
+#, fuzzy
+msgctxt "offer.caveat.players"
+msgid "Players’ prices are anonymous reports grouped by roll verdict; how strong each stat rolled is not counted."
+msgstr "玩家價格是依屬性評級分組的匿名回報；未計入各屬性數值的高低。"
 
 #. Caveat.
 #, fuzzy

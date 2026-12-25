@@ -1228,6 +1228,44 @@ for (const lang of ['en', 'es', 'ru', 'uk', 'pseudo']) {
   });
 }
 
+test('the offer check draws each mark beside its own label, in price order, at any width', async ({ page }) => {
+  for (const width of [1920, 1200, 600, 320]) {
+    await page.setViewportSize({ width, height: 880 });
+    await page.goto('/?preview-desktop&sample');
+    await page.locator('.sidebar').getByRole('button', { name: /^Rivens/ }).click();
+    // The sample's sellable Acceltra, which players sell for a median of 260p.
+    await page.getByRole('button', { name: /^Check offer / }).first().click();
+    const check = page.getByTestId('offer-check');
+    const scale = check.getByTestId('offer-scale');
+    const mark = async (selector: string, row = 0) => {
+      const box = (await scale.locator(selector).nth(row).boundingBox())!;
+      return box.x + box.width / 2;
+    };
+    await check.getByRole('spinbutton').fill('200');
+    await expect(scale.locator('.you')).toBeVisible();
+    const median = Number((await scale.locator('.value').first().textContent())!.match(/median ([\d,]+)p/)![1]!.replace(',', ''));
+    expect(median).toBeLessThan(200);
+    expect(await mark('.mid'), `DE's median is left of the offer at ${width}px`).toBeLessThan(await mark('.you'));
+    expect(await mark('.you'), `the offer is left of the players' median at ${width}px`).toBeLessThan(await mark('.mid', 1));
+    await expect(check.getByTestId('offer-answer')).toContainText('Close to what players report for Sellable rolls');
+    // No label runs into another or out of the window.
+    const boxes = await scale.locator('.name, .value').evaluateAll(all => all.map(el => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    }));
+    boxes.forEach((a, i) => {
+      expect(a.right, `label ${i} at ${width}px`).toBeLessThanOrEqual(width);
+      for (const b of boxes.slice(i + 1)) {
+        expect(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5, `labels overlap at ${width}px`).toBe(true);
+      }
+    });
+    // An offer off the scale stays on it.
+    await check.getByRole('spinbutton').fill('250000');
+    const bar = (await scale.locator('.bar').last().boundingBox())!;
+    expect(Math.abs(await mark('.you') - (bar.x + bar.width))).toBeLessThan(2);
+  }
+});
+
 test('column groups draw one straight line from header to last row, and the pointer lights its column', async ({ page }) => {
   await page.goto('/?preview-desktop&sample');
   await page.locator('.sidebar').getByRole('button', { name: /^Rivens/ }).click();

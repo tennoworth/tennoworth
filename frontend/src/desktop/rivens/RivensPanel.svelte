@@ -4,6 +4,7 @@
   const { desktopRivenComps, desktopPriceSharing, desktopRollVotes, desktopSendRollVote, desktopCommunityRivenPrices } = useDesktopServices();
   import RivenOffer from './RivenOffer.svelte';
   import RollRating from './RollRating.svelte';
+  import { pricePosition } from './price-scale';
   import { onMount } from 'svelte';
   import type { CommunityRivenPrice, RollVote } from '../../contracts/price-reports';
   import CopyButton from '../../ui/CopyButton.svelte';
@@ -133,11 +134,6 @@
 
   // The DE weekly band for a riven, plus a note about which tier it is.
   // Falls back to the other tier when DE only published one.
-  // Every row shares one log scale, so the bars compare down the column.
-  // A band spans two or three orders of magnitude; linear would flatten
-  // the median against the left edge.
-  const BAND_SCALE_MAX = 10_000;
-  const bandPos = (p: number) => (Math.log10(Math.min(Math.max(p, 1), BAND_SCALE_MAX)) / Math.log10(BAND_SCALE_MAX)) * 100;
   function bandText(r: OwnedRiven): { price: string; range: string; note: string; bar: { from: number; to: number; at: number } | null } | null {
     const band = bandForRiven(r, market?.riven_stats);
     if (!band || !(band.median > 0)) return null;
@@ -146,7 +142,7 @@
       price: plat(band.median) + 'p',
       range: band.min > 0 || band.max > 0 ? plat(band.min) + '–' + plat(band.max) + 'p' : '',
       note: [bandIsClosest(r, market?.riven_stats) ? t('riven.closestBand') : '', t(rerolled ? 'riven.rolled' : 'riven.unrolled'), t('riven.popularity', { pop: band.pop })].filter(Boolean).join(' · '),
-      bar: band.min > 0 && band.max >= band.min ? { from: bandPos(band.min), to: bandPos(band.max), at: bandPos(band.median) } : null,
+      bar: band.min > 0 && band.max >= band.min ? { from: pricePosition(band.min), to: pricePosition(band.max), at: pricePosition(band.median) } : null,
     };
   }
 
@@ -487,11 +483,11 @@
             </tr>
             {#if openOffer === row.key && band}
               <!-- Still no "this riven is worth N": the offer comes from the
-                   user, and we supply the arithmetic against DE's
-                   distribution - placement and reroll cost. -->
+                   user, and we supply the arithmetic against what players
+                   reported for this verdict and DE's range. -->
               <tr class="drawer-row">
                 <td colspan="8">
-                  <div class="offer-check" data-testid="offer-check"><RivenOffer riven={r} market={market} /></div>
+                  <div class="offer-check" data-testid="offer-check"><RivenOffer riven={r} market={market} verdict={row.verdict === 'unrated' ? null : row.verdict} players={playersFor(row) ?? null} /></div>
                 </td>
               </tr>
             {/if}
@@ -628,13 +624,15 @@
   .guide-credit { margin: 0; padding: var(--s2) var(--inset); border-top: 1px var(--rule) var(--hairline); color: var(--muted); font: var(--text-caption)/var(--leading-body) var(--font-body); }
   .guide-credit a { color: var(--fg); }
   .comps-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s2); padding-top: var(--s1); }
-  .offer-check { padding: var(--s1) 0; text-align: left; max-width: 48rem; }
+  .scroll { container-type: inline-size; }
+  /* The answer stays in view when an enlarged or phone-width table scrolls. */
+  .offer-check { position: sticky; left: var(--inset); box-sizing: border-box; width: min(48rem, 100cqw - 2 * var(--inset)); padding: var(--s1) 0; text-align: left; }
   .small { font-size: var(--text-caption); }
   .muted { color: var(--muted); }
   .bad { color: var(--bad); }
   .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .similarity { color: var(--accent); border: 1px solid var(--accent); border-radius: var(--radius-ctl); padding: 1px var(--s1); font: 600 var(--text-caption) var(--font-mono); white-space: nowrap; }
-  .drawer-row td { background-color: var(--panel-2); height: auto; text-align: left; font-family: var(--font-body); white-space: normal; }
+  .drawer-row td { overflow: visible; background-color: var(--panel-2); height: auto; text-align: left; font-family: var(--font-body); white-space: normal; }
   .comps { display: flex; flex-direction: column; gap: var(--s1); max-height: 320px; overflow: auto; padding: var(--s1) 0; }
   .comps-sample { display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap; }
   .comp { border: 1px solid var(--border); border-radius: var(--radius-ctl); padding: var(--s2); display: flex; flex-direction: column; gap: var(--s1); background: var(--panel); }
