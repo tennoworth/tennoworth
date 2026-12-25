@@ -125,7 +125,7 @@ test('gaming layout: a Sell pick opens a review that can send every copy', async
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?preview-desktop&gaming&sample');
   const pick = page.locator('.gm-row').first();
-  const each = /^(\d+) × (\d+)p each$/;
+  const each = /^×(\d+) · lists at (\d+)p each$/;
   await expect(pick.locator('.gm-figs .gm-sub')).toHaveText(each);
   const quote = (await pick.locator('.gm-figs .gm-sub').textContent())!.match(each)!;
   await pick.click();
