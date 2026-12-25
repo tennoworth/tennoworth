@@ -2,18 +2,19 @@ import { DesktopCmdError } from '../../contracts/errors';
 
   import { LiveTopController } from '../selling/live-top.svelte';
 
-import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop';
+import { type LiveTop, type DesktopCapabilities, type TradeDetected } from '../../contracts/desktop';
   
   import { MAX_PLATINUM, MIN_PLATINUM } from '../../domain/limits';
   import { humanError } from '../../contracts/errors';
   import { selectDrifted, type DriftRow } from '../../domain/order-drift';
   import { assessListings, type HealthIssue, type HealthPrefs } from '../../domain/listing-health';
-  import type { Market } from '../../contracts/data';
+  import type { ItemResult, Market } from '../../contracts/data';
   import { orderUnitPrice, orderLotPrice } from '../../domain/order-prices';
 
-  import { ALLOWANCE_CHANGED_EVENT, INVENTORY_CHANGED_EVENT, INVENTORY_SCANNED_EVENT, LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT, type Gap, type OrderVerdicts, type OwnOrder, type QuantityKind } from '../../contracts/generated/desktop';
+  import { ALLOWANCE_CHANGED_EVENT, INVENTORY_CHANGED_EVENT, INVENTORY_SCANNED_EVENT, LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT, type AccountOrders, type Gap, type OrderVerdicts, type OwnOrder, type OwnOrders, type QuantityKind, type UnreadOrder } from '../../contracts/generated/desktop';
 
 import { untrack } from 'svelte';
+import { SvelteMap } from 'svelte/reactivity';
 import { tierText } from '../../ui/format';
 import { formatLocale, t } from '../../i18n/i18n.svelte';
 import { isDefaultRule } from '../settings/pricing.svelte';
@@ -34,26 +35,24 @@ import type { DesktopServices } from '../../contracts/services';
     /** Bumped by the parent when the WFM session unlocks - re-fetches so a
      *  fetch gated on needs_login/needs_unlock retries automatically. */
     sessionEpoch?: number;
+    /** Asks for a new session's orders through the holdings read, which hands
+     *  them to `adopt`; absent, they are fetched here. */
+    onsession?: () => void;
+    /** Bumped when the account may have changed (a sign-in or unlock, a
+     *  sign-out): the listings on hand are then no longer this account's. */
+    accountEpoch?: number;
     /** Desktop lock-state rejection → parent opens the saved sign-in, or the
      *  sign-in dialog when there is none. */
     onauthrequired?: (code: 'needs_login' | 'needs_unlock') => void;
-    /** The session onauthrequired last fired for, shared by every orders
-     *  view so a remounted one does not ask again; own state when absent. */
-    asked?: { epoch?: number };
-    /** Age of `market`, e.g. "3 d ago"; null when unknown. The snapshot can lag
-     *  far behind its usual three-hour cadence, so its age is shown, not assumed. */
-    marketStaleness?: string | null;
-    /** Live-orders summary for the shell strip / Sell summary cells: fired
-     *  once orders are loaded (and whenever the count or the health issues
-     *  change); null while nothing is loaded so those cells stay hidden. */
-    onsummary?: (s: { live: number; issues: number } | null) => void;
-    /** Whether the orders view is on screen. The view stays mounted while
-     *  hidden, so each return refreshes, with the last rows kept in view. */
+    /** Fired with `summary` whenever it changes. */
+    onsummary?: (s: OrdersSummary | null) => void;
+    /** Whether an orders view is on screen. Each return refreshes, with the
+     *  last rows kept in view. */
     active?: boolean;
     /** The player's price rule and health filters; absent = built-in verdicts. */
     healthPrefs?: HealthPrefs;
-    /** Fired after every fetch of the orders and every change made here, so
-     *  the parent re-reads native holdings for the Keep status. */
+    /** Fired after every fetch the player's view asked for and every change
+     *  made here, so the parent re-reads native holdings for the Keep status. */
     onchanged?: () => void;
     /** Opens the Keep editor, for a listing that sells kept copies: keeping
      *  fewer is the other way to fix it. Absent while the keep rules cannot
@@ -62,6 +61,16 @@ import type { DesktopServices } from '../../contracts/services';
     /** The wall clock, epoch ms; tests inject one. */
     now?: () => number;
   }
+
+/** When a read of the orders was asked: its place among reads and changes, and
+ *  the wall clock. */
+export interface ReadStart { mark: number; at: number }
+
+/** The sell listings the account has open, and how many of them need a fix:
+ *  the one count Sell, the navigation, My orders and Gaming Mode show. */
+export interface OrdersSummary { live: number; issues: number }
+
+export type OrdersController = ReturnType<typeof createOrdersController>;
 
 export function createOrdersController(input: OrdersInput, services: Pick<DesktopServices, 'desktopLiveTopPrices' | 'listenForTauriEvent' | 'desktopOrderVerdicts'>) {
   const liveTop = new LiveTopController(services);
@@ -72,9 +81,11 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   // The session the dialog last opened by itself for. A saved sign-in the
   // keyring will not open fails the same way on every load, so asking again
   // on each visit and Refresh only put the same dialog back in the way.
-  const asked = input.asked ?? {};
+  let askedFor: number | null = null;
   let error = $state<string | null>(null);
   let orders = $state<OwnOrder[]>([]);
+  // Listings warframe.market holds that this version cannot read.
+  let unread = $state.raw<UnreadOrder[]>([]);
   let busyIds = $state<Set<string>>(new Set());
   let editingId = $state<string | null>(null);
   let editValue = $state(0);
@@ -102,75 +113,200 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   // Only the newest load may commit: an older GET /orders landing second
   // would overwrite the newer one.
   let loadGen = 0;
+  // Orders the player's own view asked for, which the parent is told about.
+  let asking = false;
+  let viewLoads = $state(0);
+  // The orders are on their way with the holdings read, so `adopt` ends the
+  // load instead of a fetch.
+  let delegated = false;
 
-  function loadOrders(): Promise<void> {
-    const gen = ++loadGen;
-    phase = 'loading';
-    error = null;
-    return input.transport.fetchOrders()
-      .then((r) => {
-        if (gen !== loadGen) return;
-        orders = r;
-        phase = 'done';
-        loadVerdicts();
-        input.onchanged?.();
-      })
-      .catch((e: unknown) => {
-        if (gen !== loadGen) return;
-        // A locked/no-login session is an auth hand-off, not a load error: a
-        // cancelled dialog leaves an actionable "unlock required" state, and
-        // the sessionEpoch bump re-fires this fetch on success.
-        if (e instanceof DesktopCmdError && (e.code === 'needs_login' || e.code === 'needs_unlock')) {
-          phase = 'locked';
-          authCode = e.code;
-          // A hidden view never asks for sign-in: the user may have just
-          // signed out elsewhere. Returning to it loads again and asks then,
-          // once per session; after that the panel offers the dialog.
-          if ((input.active ?? true) && asked.epoch !== (input.sessionEpoch ?? 0)) {
-            asked.epoch = input.sessionEpoch ?? 0;
-            input.onauthrequired?.(e.code);
-          }
-          return;
-        }
-        error = humanError(e);
-        phase = 'error';
-      });
+  // Reads and changes are marked in the order they happen, so what one read
+  // says can be weighed against a change made since it began.
+  let clock = 0;
+  const mark = () => ++clock;
+  const begin = (): ReadStart => ({ mark: mark(), at: (input.now ?? Date.now)() });
+  let readFrom = $state(0);
+  const changedAt = new SvelteMap<string, number>();
+  let lastChange = 0;
+  // When the read `orders` came from was asked, on the wall clock.
+  let readAt = $state(0);
+  // Orders a read has shown or the app itself took down: once one of these is
+  // missing from a read, it is gone.
+  const seen = new Set<string>();
+  function asOf(orderId: string | null): number {
+    return Math.max(readFrom, orderId === null ? 0 : changedAt.get(orderId) ?? 0);
+  }
+  /** Puts a change WFM confirmed on the order as it stands now, or takes the
+   *  order away. */
+  function confirmChange(id: string, change: Partial<OwnOrder> | null): void {
+    if (!orders.some((o) => o.id === id) && change) return;
+    orders = change ? orders.map((o) => (o.id === id ? { ...o, ...change } : o)) : orders.filter((o) => o.id !== id);
+    if (!change) seen.add(id);
+    changedAt.set(id, mark());
   }
 
+  /** Takes a read that `began` then, unless the orders on hand are newer. */
+  function commit(read: OwnOrders, began: ReadStart): void {
+    if (began.mark < readFrom) return;
+    if (JSON.stringify(orders) !== JSON.stringify(read.orders)) orders = read.orders;
+    unread = read.unread;
+    for (const o of read.orders) seen.add(o.id);
+    readFrom = began.mark;
+    readAt = began.at;
+    changedAt.clear();
+  }
+
+  /** Takes the orders the holdings read saw; `began` is from before it
+   *  was asked. An answer older than the orders on hand or than a change
+   *  made here says nothing new: every change asks for holdings again. */
+  function adopt(read: AccountOrders, began: ReadStart): void {
+    if ((input.accountEpoch ?? 0) !== account || began.mark < Math.max(accountFrom, readFrom, lastChange)) return;
+    // A load the player asked for here still ends itself.
+    const ends = delegated || !asking;
+    const awaited = delegated && asking;
+    if (read.status === 'failed') {
+      if (!ends) return;
+      delegated = false;
+      const { code, message } = read.error;
+      loadFailed(new DesktopCmdError(code, message), awaited);
+      return;
+    }
+    commit(read, began);
+    if (ends) {
+      delegated = false;
+      phase = 'done';
+      error = null;
+      if (awaited) { asking = false; viewLoads += 1; }
+    }
+    loadVerdicts();
+  }
+
+  function loadOrders(): Promise<unknown> { return load(true); }
+  /** Re-reads the orders without disturbing a view that shows them: a list
+   *  or a locked notice stays up meanwhile, and a failure changes nothing. False
+   *  when the market could not be reached. */
+  function refresh(): Promise<boolean> { return load(false); }
+
+  /** Says so on screen, and to the player when a view waited for it. `ask`
+   *  lets it open the sign-in. */
+  function loadFailed(e: unknown, ask: boolean): boolean {
+    const quiet = !asking && phase !== 'loading';
+    asking = false;
+    // A locked/no-login session is an auth hand-off, not a load error: a
+    // cancelled dialog leaves an actionable "unlock required" state, and
+    // the sessionEpoch bump re-fires this fetch on success.
+    if (e instanceof DesktopCmdError && (e.code === 'needs_login' || e.code === 'needs_unlock')) {
+      phase = 'locked';
+      authCode = e.code;
+      // A hidden view never asks for sign-in: the user may have just
+      // signed out elsewhere. Returning to it loads again and asks then,
+      // once per session; after that the panel offers the dialog.
+      if (ask && (input.active ?? true) && askedFor !== (input.sessionEpoch ?? 0)) {
+        askedFor = input.sessionEpoch ?? 0;
+        input.onauthrequired?.(e.code);
+      }
+      return true;
+    }
+    if (quiet) { console.error('Background orders refresh failed', e); return false; }
+    error = humanError(e);
+    phase = 'error';
+    return false;
+  }
+
+  function load(foreground: boolean): Promise<boolean> {
+    const gen = ++loadGen;
+    delegated = false;
+    asking ||= foreground;
+    if (asking || (phase !== 'done' && phase !== 'locked')) { phase = 'loading'; error = null; }
+    const began = begin();
+    return input.transport.fetchOrders()
+      .then((r) => {
+        if (gen !== loadGen) return true;
+        // Answered before a change made here since it was asked: that answer
+        // would undo the change on screen, so it is asked again.
+        if (lastChange > began.mark) return load(false);
+        commit(r, began);
+        phase = 'done';
+        loadVerdicts();
+        if (asking) { asking = false; viewLoads += 1; input.onchanged?.(); }
+        return true;
+      })
+      .catch((e: unknown) => gen !== loadGen || loadFailed(e, true));
+  }
+
+  let account = untrack(() => input.accountEpoch ?? 0);
+  let accountFrom = 0;
+  // Every view has to know, so it is heard off screen too.
+  $effect(() => services.listenForTauriEvent<TradeDetected>(TRADE_DETECTED_EVENT, (trade) => {
+    if (!trade?.closed?.length) return;
+    for (const id of trade.closed) confirmChange(id, null);
+    lastChange = mark();
+  }));
   // Only sessionEpoch triggers a load: the transport is read untracked, so a
-  // parent re-passing its props cannot refetch.
+  // parent re-passing its props cannot refetch. A locked session is refused
+  // natively before any market request, so off screen it costs nothing.
   $effect(() => {
     void input.sessionEpoch;
-    // A session change while the view is hidden (a logout from Settings) drops
-    // the old rows instead of fetching, and the next return loads for the new session.
     untrack(() => {
       // Live quotes are per account (platform, own-order exclusion): a new
       // session must not inherit the old one's, finished or still in flight.
       liveTop.reset();
-      if (input.active ?? true) { loadOrders(); return; }
-      ++loadGen;
-      orders = [];
-      error = null;
-      phase = 'idle';
+      if ((input.accountEpoch ?? 0) !== account) {
+        account = input.accountEpoch ?? 0;
+        accountFrom = mark();
+        orders = [];
+        unread = [];
+        seen.clear();
+        readFrom = readAt = 0;
+        changedAt.clear();
+        verdictGen += 1;
+        verdicts = null;
+        verdictsFailed = false;
+        editingId = confirmId = healthConfirmId = null;
+        phase = 'idle';
+      }
+      if (!input.onsession) { void load(input.active ?? true); return; }
+      // Nothing asked before the session changed answers for the new one.
+      loadGen += 1;
+      lastChange = mark();
+      delegated = true;
+      asking ||= input.active ?? true;
+      if (asking || (phase !== 'done' && phase !== 'locked')) { phase = 'loading'; error = null; }
+      input.onsession();
     });
   });
   let wasActive = input.active ?? true;
   $effect(() => {
     const active = input.active ?? true;
     untrack(() => {
-      if (active && !wasActive && phase !== 'loading') loadOrders();
+      // A first read already on its way serves the view that came for it.
+      if (active && !wasActive) { if (phase === 'loading') asking = true; else void loadOrders(); }
       wasActive = active;
     });
   });
 
+  /** Every change here ends by saying so, whatever WFM answered: a failed or
+   *  uncertain one may still have changed the order, and a listing's verdict
+   *  can rest on the others (a set and its parts). */
+  function changeEnded(): void {
+    lastChange = mark();
+    input.onchanged?.();
+    if (phase === 'done') loadVerdicts();
+  }
   function markBusy(id: string, on: boolean): void {
     const next = new Set(busyIds);
     if (on) next.add(id); else next.delete(id);
     busyIds = next;
-    // Every edit here ends by clearing its busy mark, whatever WFM answered:
-    // a failed or uncertain edit may still have changed the order, and a
-    // listing's verdict can rest on the others (a set and its parts).
-    if (!on) { input.onchanged?.(); if (phase === 'done') loadVerdicts(); }
+    if (!on) changeEnded();
+  }
+
+  /** Visibility changes confirmed outside this controller (the review, or a
+   *  receipt's Make visible). */
+  function confirmVisibility(results: readonly ItemResult[], visible: boolean): Set<string> {
+    const confirmed = new Set(results.filter((r) => r.status === 'ok' && r.order_id).map((r) => r.order_id as string));
+    for (const id of confirmed) confirmChange(id, { visible });
+    lastChange = mark();
+    return confirmed;
   }
 
   // WFM rejections arrive as a per-order {status:"error", message} body, not a
@@ -190,8 +326,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     markBusy(o.id, true);
     try {
       assertOrderOk(await input.transport.updateOrder(o.id, { visible: !o.visible }));
-      o.visible = !o.visible;
-      orders = [...orders];
+      confirmChange(o.id, { visible: !o.visible });
       toastQueue.resolve(`${o.id}:visibility`);
     } catch (e) {
       pushToast(t('orders.toggleFailed', { error: humanError(e) }), 'error', { about: `${o.id}:visibility` });
@@ -224,8 +359,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     markBusy(o.id, true);
     try {
       assertOrderOk(await input.transport.updateOrder(o.id, { platinum: newPrice }));
-      o.platinum = newPrice;
-      orders = [...orders];
+      confirmChange(o.id, { platinum: newPrice });
       editingId = null;
       toastQueue.resolve(`${o.id}:price`);
     } catch (e) {
@@ -244,7 +378,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     markBusy(o.id, true);
     try {
       await input.transport.deleteOrder(o.id);
-      orders = orders.filter((x) => x.id !== o.id);
+      confirmChange(o.id, null);
       // The order is gone, so no error about any of its actions still applies.
       pushToast(t('orders.deleted', { item: itemName(o) }), 'success', { about: o.id });
     } catch (e) {
@@ -265,14 +399,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
       // count comes from the per-order results rather than ids.length - and only a
       // confirmed row may have its local state changed, or a failed row renders as
       // done while the live listing is untouched.
-      const confirmed = new Set(
-        (resp?.results ?? [])
-          .filter((r) => r.status === 'ok' && r.order_id)
-          .map((r) => r.order_id as string),
-      );
-      for (const o of orders) if (confirmed.has(o.id)) o.visible = visible;
-      orders = [...orders];
-      const ok = confirmed.size;
+      const ok = confirmVisibility(resp?.results ?? [], visible).size;
       pushToast(
         t(visible ? 'orders.madeVisible' : 'orders.madeHidden', { count: ok }),
         'success',
@@ -282,7 +409,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
       pushToast(t('orders.visibilityFailed', { error: humanError(e) }), 'error', { about: 'bulk-visibility' });
     } finally {
       bulkBusy = false;
-      input.onchanged?.();
+      changeEnded();
     }
   }
 
@@ -409,9 +536,10 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   });
   let health: HealthIssue[] = $derived(healthReport.issues);
   let healthSummary = $derived(healthReport.summary);
-  $effect(() => {
-    input.onsummary?.(phase === 'done' ? { live: orders.length, issues: health.length } : null);
-  });
+  // Known while the account's orders are; a refresh under way keeps the last.
+  let summary = $derived.by((): OrdersSummary | null =>
+    readFrom > 0 && (phase === 'done' || phase === 'loading') ? { live: counts.sell, issues: counts.issues } : null);
+  $effect(() => { input.onsummary?.(summary); });
   // Why no listing was measured against the scan: the scan's own gap, or
   // listings the app could not place (an unread or partly read book, or a
   // verdict the page could not read). Never shown as "nothing wrong".
@@ -455,6 +583,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
           }
           throw e;
         }
+        confirmChange(issue.id, issue.kind === 'not-owned' ? null : { quantity: issue.suggested });
         pushToast(issue.kind === 'not-owned' ? t('orders.deleted', { item: issue.name }) : t('orders.qtySet', { item: issue.name, count: issue.suggested }), 'success', { about: issue.kind === 'not-owned' ? issue.id : about });
         await loadOrders();
         return true;
@@ -463,13 +592,12 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
         const p = issue.suggestedLot ?? orderLotPrice(Math.max(MIN_PLATINUM, issue.suggested), o.per_trade);
         if (p == null || p > MAX_PLATINUM) throw new Error(t('orders.lotTooHigh'));
         assertOrderOk(await input.transport.updateOrder(issue.id, { platinum: p }));
-        o.platinum = p;
+        confirmChange(issue.id, { platinum: p });
         pushToast(t('orders.repriced', { item: issue.name, total: p }), 'success', { about });
         // The Fix all summary names the rows it left; once each has been
         // fixed on its own, it no longer applies.
         if (fixAllLeft.delete(issue.id) && fixAllLeft.size === 0) toastQueue.resolve('fix-all');
       }
-      orders = [...orders];
       return true;
     } catch (e) {
       if (report) pushToast(t('orders.fixFailed', { item: issue.name, error: humanError(e) }), 'error', { about });
@@ -659,6 +787,24 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     dismissToast,
     dispose,
     loadOrders,
+    refresh,
+    begin,
+    adopt,
+    confirmVisibility,
+    mark,
+    asOf,
+    /** Whether a read has shown this order, or the app took it down itself. */
+    known: (id: string) => seen.has(id),
+    get readAt() { return readAt; },
+    /** Listings the last read could not make out. */
+    get unread() { return unread; },
+    /** Says so, naming the items it can; null when every listing was read. */
+    get unreadText() {
+      if (!unread.length) return null;
+      const names = [...new Set(unread.flatMap((o) => o.name ?? []))];
+      const text = t('orders.unread', { count: unread.length });
+      return names.length ? `${text} · ${new Intl.ListFormat(formatLocale(), { type: 'unit' }).format(names)}` : text;
+    },
     toggleVisible,
     startEdit,
     saveEdit,
@@ -684,6 +830,9 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     get phase() { return phase; },
     get error() { return error; },
     get orders() { return orders; },
+    /** Loads the player's own view asked for and got. */
+    get viewLoads() { return viewLoads; },
+    get summary() { return summary; },
     get busyIds() { return busyIds; },
     get editingId() { return editingId; },
     set editingId(value: typeof editingId) { editingId = value; },

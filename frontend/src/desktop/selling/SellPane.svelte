@@ -82,6 +82,8 @@
     /** Copies on each row's own open order, which its listing replaces, so
      *  a pick is priced for the copies the review sends. */
     liveListed?: (row: SellRow) => number;
+    /** Copies listed for a row, for its Own cell. */
+    listedCopies?: (row: { key?: string; slug: string; subtype?: string | null; rank?: number | null; set?: unknown }) => number;
     /** For quoting a pick at the price its listing starts at. */
     priceRule?: PriceRule | null;
     market?: Market | null;
@@ -108,7 +110,7 @@
     dismissSellOnboarding, dismissKeepCopiesNudge,
     openListingFlow, receipts, onmakevisible, onopenorders,
     pendingBanner, keep, estimatedGuidance = false, canList = true, listBlock = null, wfmState = null, unavailableCount = 0, listingActionLabel, oncheckListings, calculationPending = false, calculationError = null, onretryCalculation, calculationErrorShown = false,
-  tradeAllowance = null, bulkSlugs = null, liveListed = () => 0, priceRule = null, market = null,
+  tradeAllowance = null, bulkSlugs = null, liveListed = () => 0, listedCopies, priceRule = null, market = null,
   }: Props = $props();
 
   // Was inline in the template, so it re-filtered the whole results array on
@@ -267,7 +269,7 @@
     const h = Math.floor(left / 3_600_000), m = Math.floor(left / 60_000) % 60;
     return h ? t('sell.resetHoursMinutes', { h, m }) : t('sell.resetMinutes', { m });
   }
-  const listedReceipt = (p: SellRow) => receipts?.forRow(p.slug, p.subtype);
+  const listedReceipt = (p: SellRow) => receipts?.forRow(p.slug, p.subtype, p.rank);
   const clock = (at: number) => new Date(at).toLocaleTimeString(formatLocale(), { hour: '2-digit', minute: '2-digit' });
 
   // Row B "active filter" chips - the Filters popover's state surfaced as
@@ -765,7 +767,7 @@
   picks={calculationReady && results.length > 0 && allPicks.length > 0 ? picks : null}
   picksPending={calculationPending}
   pickReceipt={(p) => isSnoozed(p) || !!listedReceipt(p)}
-  listedFor={(r) => receipts?.listedFor(r.slug, r.subtype) || null}
+  listedFor={(r) => listedCopies?.(r) || null}
   {picksHead} {picksCut} {picksCutRow} pickActions={pickActionsCell} pickReason={pickReasonCell} {picksEmpty}
   empty={emptyState} />
 

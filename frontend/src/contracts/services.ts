@@ -20,7 +20,7 @@ export interface DesktopServices extends UpdateNotesServices {
   baroValue(stock: BaroStock[], market: Market | null, owned: Map<string, OwnedRecord> | null): Promise<import('./generated/domain').BaroValue>;
   ducatPlan(owned: Map<string, OwnedRecord> | null, market: Market | null, target: number, availability?: ReadonlyMap<string, number>): Promise<{ candidates: ScrapCandidate[]; plan: DucatPlan }>;
   buildPlan(setSlug: string, setName: string, parts: SetPart[], market: Market | null, owned: Map<string, OwnedRecord> | null, recipes: Record<string, RecipeEntry> | null | undefined): Promise<{ plan: BuildPlan; cheapest: BuildPath | null }>;
-  desktopProtectionState(inventory: import('./protection').ProtectionInventory): Promise<import('./protection').ProtectionState>;
+  desktopProtectionState(inventory: import('./protection').ProtectionInventory): Promise<import('./protection').HoldingsRead>;
   desktopSaveProtectionPlan(plan: import('./protection').ProtectionPlan): Promise<void>;
   desktopKeepCopies(): Promise<number>;
   desktopSetKeepCopies(count: number): Promise<number>;
