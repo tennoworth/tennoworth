@@ -159,7 +159,7 @@
   <main class="gm-body">
     <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {hidden} onopenhidden={() => show('orders', true)} {results} {market} {priceRule} {bulkSlugs} {liveListed} {ready} {pending} {hasInventory} {restoring} {canList} {blockReason} {actionLabel} {tradeAllowance} {adviceError} {adviceRetrying} {historyNote} {calculationError} {marketLoadError} {marketReloading} {onreloadmarket} {onlist} {oncheck} {onretry} /></div>
     <div class="gm-pane" hidden={section !== 'rewards'}><GamingRewards bind:this={rewards} settings={overlay} status={overlayStatus} onenable={() => void setOverlay(true)} /></div>
-    <div class="gm-pane" hidden={section !== 'orders'}><GamingOrders bind:this={orders} controller={ordersController} active={section === 'orders'} {hiddenOnly} onshowall={() => show('orders', false)} {wfmStatus} unlocking={ordersUnlocking} onconnect={connect} onsignin={() => onauth('needs_login')} /></div>
+    <div class="gm-pane" hidden={section !== 'orders'}><GamingOrders bind:this={orders} controller={ordersController} active={section === 'orders'} {hidden} {hiddenOnly} onshowall={() => show('orders', false)} {wfmStatus} unlocking={ordersUnlocking} onconnect={connect} onsignin={() => onauth('needs_login')} /></div>
     <div class="gm-pane" hidden={section !== 'watches'}><GamingWatches bind:this={watches} active={section === 'watches'} oncount={(count) => (watchCount = count)} /></div>
     <div class="gm-pane" hidden={section !== 'ledger'}><GamingLedger {market} active={section === 'ledger'} /></div>
     <div class="gm-pane" hidden={section !== 'setup'}>

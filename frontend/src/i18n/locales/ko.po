@@ -17466,11 +17466,11 @@ msgctxt "gaming.showAllOrders"
 msgid "Show all"
 msgstr "모두 보기"
 
-#. Orders, after the last hidden listing was shown while only those are listed. Show all follows.
+#. Orders, after the last listing waiting to be shown was shown. The Show all button follows; use its wording.
 #, fuzzy
 msgctxt "gaming.noneHidden"
-msgid "None of your listings are hidden from buyers now."
-msgstr "이제 구매자에게 숨겨진 등록이 없습니다."
+msgid "Nothing left here to show buyers. Any listing you kept hidden, or that needs a fix, is under Show all."
+msgstr "여기에서 구매자에게 공개할 등록이 더 없습니다. 숨겨 두었거나 수정이 필요한 등록은 '모두 보기'에 있습니다."
 
 #. Orders heading line while only the hidden listings are shown: why Fix all prices is not offered.
 #, fuzzy

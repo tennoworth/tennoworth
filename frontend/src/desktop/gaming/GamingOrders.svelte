@@ -1,15 +1,18 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { t } from '../../i18n/i18n.svelte';
   import type { OrdersController } from '../orders/controller.svelte';
+  import type { HiddenListings } from '../orders/hidden-listings.svelte';
   import type { OwnOrder } from '../../contracts/generated/desktop';
   import { busy } from '../../ui/keyboard-actions';
 
-  let { controller, active, hiddenOnly = false, onshowall, wfmStatus, unlocking = false, onconnect, onsignin }: {
+  let { controller, active, hidden, hiddenOnly = false, onshowall, wfmStatus, unlocking = false, onconnect, onsignin }: {
     controller: OrdersController;
     active: boolean;
-    /** Only the listings buyers cannot see, each with Show: Sell opens the
-     *  section so when it cannot name them all. */
+    hidden?: HiddenListings;
+    /** Only the listings Sell's line counts, each with Show: Sell opens the
+     *  section so when it cannot name them all. Those kept hidden, or the scan
+     *  proves wrong, are not for a run of Show presses. */
     hiddenOnly?: boolean;
     onshowall?: () => void;
     /** The quiet attempt is running: Unlock joins it, Sign in again waits. */
@@ -41,17 +44,42 @@
   // The pad starts on the first fix it can apply, so A does something.
   let padDefault = $derived(Math.max(0, controller.health.findIndex((issue) => controller.canFix(issue) || !!controller.keepRulesFor(issue))));
   let others = $derived(controller.orders.filter((o) => o.side !== 'buy' && !issueIds.has(o.id)));
-  let unseen = $derived(controller.orders.filter((o) => o.side !== 'buy' && o.visible === false));
+  let listedBefore = new Set<string>();
+  let unseen = $derived.by(() => {
+    if (!hiddenOnly) { listedBefore = new Set(); return []; }
+    const waiting = new Set(hidden?.waiting.map((o) => o.id));
+    // One listed here stays while it is checked again, or a refresh failed.
+    const stays = (o: OwnOrder) => listedBefore.has(o.id) && o.visible === false && (controller.phase === 'error' || controller.judged(o) === 'pending');
+    const rows = controller.orders.filter((o) => waiting.has(o.id) || stays(o));
+    listedBefore = new Set(rows.map((o) => o.id));
+    return rows;
+  });
+  // A read that takes the row under the cursor away must not leave the cursor
+  // on the next listing's Show; a row the player showed moves on to it.
+  const showing = new Set<string>();
+  async function toggle(order: OwnOrder) {
+    showing.add(order.id);
+    await controller.toggleVisible(order);
+    await tick();
+    showing.delete(order.id);
+  }
+  let section = $state<HTMLElement>();
+  $effect.pre(() => {
+    const ids = new Set(unseen.map((o) => o.id));
+    const row = hiddenOnly && untrack(() => section)?.querySelector<HTMLElement>('[data-order]:focus');
+    const id = row && row.dataset.order;
+    if (id && !ids.has(id) && !showing.has(id)) void tick().then(() => section?.querySelector<HTMLElement>('[data-show-all]')?.focus());
+  });
   let priceFixes = $derived(controller.healthSummary.overpriced + controller.healthSummary.underbid > 0);
   let connected = $derived(!!wfmStatus?.unlocked);
   export function secondary() { if (!hiddenOnly && priceFixes && !controller.fixAllBusy) void controller.fixAllPrices(); }
 </script>
 
-<section class="gm-section" aria-labelledby="gm-orders-title">
+<section class="gm-section" aria-labelledby="gm-orders-title" bind:this={section}>
   <header class="gm-head">
     <h2 id="gm-orders-title">{t('gaming.orders')}</h2>
     {#if controller.phase === 'done'}
-      <p class="muted" role="status">{hiddenOnly ? t('sell.hiddenFromBuyers', { count: unseen.length }) : t('gaming.ordersCount', { count: controller.orders.length })} · {fixable ? t('gaming.ordersIssues', { count: fixable }) : controller.counts.issues ? t('gaming.ordersToCheck', { count: controller.counts.issues }) : t('gaming.ordersFine')}{#if controller.uncheckedText}{' · '}{controller.uncheckedText}{/if}{#if hiddenOnly && priceFixes}{' · '}{t('gaming.fixAllAfterShowAll')}{/if}</p>
+      <p class="muted" role="status">{unseen.length ? t('sell.hiddenFromBuyers', { count: unseen.length }) : t('gaming.ordersCount', { count: controller.orders.length })} · {fixable ? t('gaming.ordersIssues', { count: fixable }) : controller.counts.issues ? t('gaming.ordersToCheck', { count: controller.counts.issues }) : t('gaming.ordersFine')}{#if controller.uncheckedText}{' · '}{controller.uncheckedText}{/if}{#if hiddenOnly && priceFixes}{' · '}{t('gaming.fixAllAfterShowAll')}{/if}</p>
       {#if hiddenOnly}{#if unseen.length}{@render showAll()}{/if}
       {:else if priceFixes}<button type="button" class="gm-action" disabled={controller.fixAllBusy} onclick={secondary}><kbd class="gm-key">X</kbd>{t('gaming.fixAll')}</button>{/if}
     {/if}
@@ -122,11 +150,11 @@
   </div>
 {/snippet}
 
-{#snippet showAll()}<button type="button" class="gm-action" data-pad-default={unseen.length ? undefined : ''} onclick={onshowall}>{t('gaming.showAllOrders')}</button>{/snippet}
+{#snippet showAll()}<button type="button" class="gm-action" data-show-all data-pad-default={unseen.length ? undefined : ''} onclick={onshowall}>{t('gaming.showAllOrders')}</button>{/snippet}
 
 {#snippet listing(order: OwnOrder, first: boolean)}
   <li>
-    <button type="button" class="gm-row" data-pad-default={first ? '' : undefined} disabled={controller.busyIds.has(order.id)} onclick={() => void controller.toggleVisible(order)}>
+    <button type="button" class="gm-row" data-order={order.id} data-pad-default={first ? '' : undefined} disabled={controller.busyIds.has(order.id)} onclick={() => void toggle(order)}>
       <span class="gm-main">
         <span class="gm-name">{controller.itemName(order)}{#if controller.itemTier(order)}<span class="gm-sub">{' · '}{controller.itemTier(order)}</span>{/if}</span>
         <span class="gm-sub mono">{t('gaming.priceQty', { price: order.platinum, quantity: order.quantity })}{#if order.visible === false}{' · '}{t('gaming.hidden')}{/if}</span>
