@@ -596,6 +596,21 @@ mod tests {
     }
 
     #[test]
+    fn settings_stored_together_are_all_or_nothing() {
+        let db = Db::open_in_memory().unwrap();
+        db.set_settings(&[("plan", "old"), ("count", "1")]).unwrap();
+        guard(&db.conn)
+            .execute_batch(
+                "CREATE TRIGGER refuse BEFORE UPDATE ON setting WHEN NEW.key = 'count'
+                 BEGIN SELECT RAISE(ABORT, 'disk full'); END;",
+            )
+            .unwrap();
+        assert!(db.set_settings(&[("plan", "new"), ("count", "2")]).is_err());
+        assert_eq!(db.get_setting("plan").unwrap().as_deref(), Some("old"));
+        assert_eq!(db.get_setting("count").unwrap().as_deref(), Some("1"));
+    }
+
+    #[test]
     fn settings_upsert_and_read() {
         let db = Db::open_in_memory().unwrap();
         assert_eq!(db.get_setting("view").unwrap(), None);

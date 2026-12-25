@@ -369,7 +369,13 @@ const PROBE_JS: &str = r#"(function(){
         return invkE('save_protection_plan', { plan: { reserves: { accelerated_blast: -1 }, goal: null } });
       }).then(function(invalid){
         if (invalid.ok) throw new Error('Native protection accepted a negative reserve');
-        return invkE('save_protection_plan', { plan: { reserves: {}, goal: null } });
+        return invkE('save_protection_plan', { plan: null, keepCopies: 3 });
+      }).then(function(copies){
+        if (!copies.ok) throw new Error('Copies of every item did not save with the keep rules');
+        return invk('get_keep_copies');
+      }).then(function(count){
+        if (count !== 3) throw new Error('The keep rules save did not store the copies of every item');
+        return invkE('save_protection_plan', { plan: { reserves: {}, goal: null }, keepCopies: 0 });
       }).then(function(cleared){ if (!cleared.ok) throw new Error('Probe protection cleanup failed'); });
     }); })
     // Rank the imported snapshot x bundled market; clean data dir = deterministic 3-item ranking.

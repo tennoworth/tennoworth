@@ -68,7 +68,8 @@ pub async fn protection_state(
 pub fn save_protection_plan(
     app: AppHandle,
     session: State<'_, Arc<WfmSession>>,
-    plan: ProtectionPlan,
+    plan: Option<ProtectionPlan>,
+    keep_copies: Option<u32>,
 ) -> Result<(), CmdError> {
     let _guard = session.begin_plan().ok_or_else(|| {
         CmdError::of(
@@ -79,8 +80,13 @@ pub fn save_protection_plan(
     let market = crate::services::market::sellables::MarketData::load(
         &app.state::<crate::services::market::cache::MarketCache>(),
     );
-    plan.save(&app.state::<Db>(), &market)
-        .map_err(CmdError::internal)?;
+    crate::services::trading::protection::save_keep_rules(
+        &app.state::<Db>(),
+        &market,
+        plan.as_ref(),
+        keep_copies,
+    )
+    .map_err(CmdError::internal)?;
     crate::shell::tray::rebuild_tray(&app);
     Ok(())
 }

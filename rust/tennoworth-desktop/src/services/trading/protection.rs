@@ -31,8 +31,9 @@ pub fn app_orders(app: &tauri::AppHandle) -> Option<Vec<Listing>> {
     signed_in_orders(&session)
 }
 
-/// The global "keep N copies" row. Only [`reserve_copies`] reads it and only
-/// [`set_reserve_copies`] writes it; the generic settings commands refuse it.
+/// The global "keep N copies" row. Only [`reserve_copies`] reads it, and only
+/// [`set_reserve_copies`] and [`save_keep_rules`] write it; the generic
+/// settings commands refuse it.
 pub(crate) const RESERVE_COPIES: &str = "reserve-copies";
 
 /// The global keep-copies reserve: 0 when unset. This setting is what stops a
@@ -62,11 +63,34 @@ pub(crate) fn reserve_copies(db: &Db) -> Result<u32, String> {
 }
 
 pub(crate) fn set_reserve_copies(db: &Db, count: u32) -> Result<(), String> {
+    db.set_setting(RESERVE_COPIES, &reserve_row(count)?)
+        .map_err(|e| e.to_string())
+}
+
+fn reserve_row(count: u32) -> Result<String, String> {
     if count > MAX_PROTECTED {
         return Err(format!("Keep from 0 to {MAX_PROTECTED} copies."));
     }
-    db.set_setting(RESERVE_COPIES, &count.to_string())
-        .map_err(|e| e.to_string())
+    Ok(count.to_string())
+}
+
+/// What the Keep editor saves in one press: the item rules and crafting goal,
+/// and the copies kept of every item. Both are stored or neither is, so a
+/// refused save never leaves half of what the player asked to keep. A part the
+/// editor leaves out keeps its stored value.
+pub(crate) fn save_keep_rules(
+    db: &Db,
+    market: &MarketData,
+    plan: Option<&ProtectionPlan>,
+    keep_copies: Option<u32>,
+) -> Result<(), String> {
+    let plan = plan.map(|plan| plan.checked_row(db, market)).transpose()?;
+    let copies = keep_copies.map(reserve_row).transpose()?;
+    let rows: Vec<(&str, &str)> = [(KEY, &plan), (RESERVE_COPIES, &copies)]
+        .into_iter()
+        .filter_map(|(key, value)| value.as_deref().map(|value| (key, value)))
+        .collect();
+    db.set_settings(&rows).map_err(|e| e.to_string())
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -144,7 +168,13 @@ impl ProtectionPlan {
         }
     }
 
+    #[cfg(test)]
     pub fn save(&self, db: &Db, market: &MarketData) -> Result<(), String> {
+        save_keep_rules(db, market, Some(self), None)
+    }
+
+    /// The row to store for this plan, or why it is refused.
+    fn checked_row(&self, db: &Db, market: &MarketData) -> Result<String, String> {
         // A stored reserve for an item that has since left the market protects
         // nothing. Dropping it when it comes back unchanged keeps such an entry
         // (including one folded from the old per-item keeps) from blocking every
@@ -154,12 +184,8 @@ impl ProtectionPlan {
         plan.reserves.retain(|slug, count| {
             market.has_item(slug) || stored.reserves.get(slug) != Some(count)
         });
-        plan.validate_and_store(db, market)
-    }
-
-    fn validate_and_store(&self, db: &Db, market: &MarketData) -> Result<(), String> {
-        if self.reserves.len() > 1000
-            || self.reserves.iter().any(|(slug, count)| {
+        if plan.reserves.len() > 1000
+            || plan.reserves.iter().any(|(slug, count)| {
                 !valid_slug(slug) || *count > MAX_PROTECTED || !market.has_item(slug)
             })
         {
@@ -167,9 +193,8 @@ impl ProtectionPlan {
                 "Choose valid market items and protection quantities from 0 to 1000000.".into(),
             );
         }
-        self.requirements(market)?;
-        let raw = serde_json::to_string(self).map_err(|e| e.to_string())?;
-        db.set_setting(KEY, &raw).map_err(|e| e.to_string())
+        plan.requirements(market)?;
+        serde_json::to_string(&plan).map_err(|e| e.to_string())
     }
 
     pub fn requirements(&self, market: &MarketData) -> Result<BTreeMap<String, u32>, String> {
@@ -1015,6 +1040,37 @@ mod tests {
         );
         db.set_setting(KEY, "{bad").unwrap();
         assert!(ProtectionPlan::load(&db).is_err());
+    }
+
+    #[test]
+    fn keep_rules_save_together_or_not_at_all() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let market: MarketData =
+            serde_json::from_value(serde_json::json!({ "items": { "barrel": {} } })).unwrap();
+        let plan = |slug: &str, count| ProtectionPlan {
+            reserves: BTreeMap::from([(slug.into(), count)]),
+            goal: None,
+        };
+        save_keep_rules(&db, &market, Some(&plan("barrel", 3)), Some(2)).unwrap();
+        let stored = || (ProtectionPlan::load(&db).unwrap(), reserve_copies(&db));
+        assert_eq!(stored(), (plan("barrel", 3), Ok(2)));
+
+        // Either half being refused leaves both as they were.
+        assert!(save_keep_rules(&db, &market, Some(&plan("unknown", 1)), Some(5)).is_err());
+        assert!(save_keep_rules(
+            &db,
+            &market,
+            Some(&plan("barrel", 1)),
+            Some(MAX_PROTECTED + 1)
+        )
+        .is_err());
+        assert_eq!(stored(), (plan("barrel", 3), Ok(2)));
+
+        // A half the editor leaves out keeps its stored value.
+        save_keep_rules(&db, &market, None, Some(4)).unwrap();
+        assert_eq!(stored(), (plan("barrel", 3), Ok(4)));
+        save_keep_rules(&db, &market, Some(&plan("barrel", 1)), None).unwrap();
+        assert_eq!(stored(), (plan("barrel", 1), Ok(4)));
     }
 
     #[test]
