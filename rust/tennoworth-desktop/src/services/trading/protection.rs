@@ -366,18 +366,9 @@ fn previous_shares(
 
 /// `read` keeps a whole read of `orders` for the sign-in they were read
 /// with, when they were read for one; `judge` says how far the conflicts of
-/// listings with the scan are sure.
+/// listings with the scan are sure. `previous` is
+/// [`GuidanceInventory::previous`].
 pub fn state(
-    db: &Db,
-    market: &MarketData,
-    orders: Result<serde_json::Value, String>,
-    read: Option<OrdersRead<'_>>,
-    judge: &super::verdicts::Judge,
-) -> Result<ProtectionState, String> {
-    latest_state(db, market, orders, read, judge, Vec::new())
-}
-
-fn latest_state(
     db: &Db,
     market: &MarketData,
     orders: Result<serde_json::Value, String>,
@@ -454,7 +445,7 @@ pub fn guidance_state(
     if snapshot_id.is_some() && validate_snapshot(db, inventory.snapshot_id).is_ok() {
         let held = market.held_rows(db)?;
         if compared(&inventory.rows, market) == compared(&held.rows, market) {
-            return latest_state(db, market, orders, read, judge, inventory.previous);
+            return state(db, market, orders, read, judge, inventory.previous);
         }
     }
     let input = holdings_input(
@@ -991,6 +982,7 @@ mod tests {
             Err("Disconnected".into()),
             None,
             &Default::default(),
+            vec![],
         )
         .unwrap();
         assert_eq!(missing.items["test_part"].estimated, None);
@@ -1012,6 +1004,7 @@ mod tests {
             Err("Disconnected".into()),
             None,
             &Default::default(),
+            vec![],
         )
         .unwrap();
         assert_eq!(offline.items["test_part"].estimated, Some(3));
@@ -1025,6 +1018,7 @@ mod tests {
             Ok(serde_json::json!({ "sell_orders": [] })),
             None,
             &Default::default(),
+            vec![],
         )
         .unwrap();
         assert!(invalid.goal_unresolved);
@@ -1036,7 +1030,8 @@ mod tests {
             &market,
             Err("Disconnected".into()),
             None,
-            &Default::default()
+            &Default::default(),
+            vec![],
         )
         .is_err());
     }
@@ -1078,7 +1073,7 @@ mod tests {
         )
         .unwrap();
         let orders = || Ok(serde_json::json!({"data":{"sell":[],"buy":[]}}));
-        let checked = state(&db, &market, orders(), None, &Default::default()).unwrap();
+        let checked = state(&db, &market, orders(), None, &Default::default(), vec![]).unwrap();
         assert!(checked.goal_unresolved);
         assert!(checked
             .issues
@@ -1120,7 +1115,7 @@ mod tests {
 
         db.set_setting(KEY, r#"{"reserves":{},"goal":null}"#)
             .unwrap();
-        let resolved = state(&db, &market, orders(), None, &Default::default()).unwrap();
+        let resolved = state(&db, &market, orders(), None, &Default::default(), vec![]).unwrap();
         assert!(!resolved.goal_unresolved);
         assert_eq!(resolved.items["barrel"].available, Some(3));
     }
@@ -1221,6 +1216,7 @@ mod tests {
             body(),
             Some(a.reads.start_read()),
             &Default::default(),
+            vec![],
         )
         .unwrap();
         assert_eq!(signed_in_orders(&session), Some(one_sell()));
@@ -1234,6 +1230,7 @@ mod tests {
             body(),
             Some(a.reads.start_read()),
             &Default::default(),
+            vec![],
         )
         .unwrap();
         assert_eq!(signed_in_orders(&session), None);
@@ -1245,6 +1242,7 @@ mod tests {
             body(),
             Some(b.reads.start_read()),
             &Default::default(),
+            vec![],
         )
         .unwrap();
         assert_eq!(signed_in_orders(&session), Some(one_sell()));

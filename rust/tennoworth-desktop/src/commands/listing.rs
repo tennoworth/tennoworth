@@ -977,9 +977,15 @@ mod tests {
         assert!(validate_send_contents(&db, &market, &listed, &[sell(3, 1)]).is_err());
         // Another listing of rank 5 already holds one of the two.
         let both = serde_json::json!({"data":{"sell":[{"id":"r5","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":1,"rank":5}],"buy":[]}});
-        let state =
-            crate::services::trading::protection::state(&db, &market, Ok(both), None, &watched())
-                .unwrap();
+        let state = crate::services::trading::protection::state(
+            &db,
+            &market,
+            Ok(both),
+            None,
+            &watched(),
+            vec![],
+        )
+        .unwrap();
         let row = &state.ranked["arcane_energize"][&5];
         assert_eq!(
             (row.owned, row.protected, row.listed, row.available),
@@ -1007,6 +1013,7 @@ mod tests {
             Ok(over),
             None,
             &held_then("r5"),
+            vec![],
         )
         .unwrap();
         assert!(
@@ -1023,6 +1030,7 @@ mod tests {
             Ok(unranked),
             None,
             &held_then("r0"),
+            vec![],
         )
         .unwrap();
         assert!(!state.conflicts && !state.may_conflict);
@@ -1114,9 +1122,15 @@ mod tests {
             {"id":"m","itemId":"murkray","platinum":20,"item":{"slug":"murkray"},"quantity":2,"subtype":"medium"},
             {"id":"r","itemId":"relic","platinum":20,"item":{"slug":"lith_a1_relic"},"quantity":1,"subtype":"radiant"}
         ],"buy":[]}});
-        let state =
-            crate::services::trading::protection::state(&db, &market, Ok(orders), None, &watched())
-                .unwrap();
+        let state = crate::services::trading::protection::state(
+            &db,
+            &market,
+            Ok(orders),
+            None,
+            &watched(),
+            vec![],
+        )
+        .unwrap();
         assert_eq!(
             (
                 state.rows["murkray|small"].own_listed,
@@ -1846,6 +1860,7 @@ mod tests {
                         .ok_or_else(|| "not read".to_string()),
                     None,
                     &judge,
+                    vec![],
                 )
                 .unwrap()
             };
