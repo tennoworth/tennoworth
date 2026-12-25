@@ -5,6 +5,7 @@ import { selectPicks } from '../../domain/sell-priority';
 import { reviewRow } from './listing-review.svelte';
 import type { CompleteSet, ScoredInventoryFact } from '../../contracts/generated/domain';
 import type { Market, OwnedRecord } from '../../contracts/data';
+import type { SellRow } from '../../contracts/selling';
 import { HIDE_RANKED_OFF } from '../../domain/presets';
 import { allocationId } from '../../domain/market';
 import type { AdviceAnswer, HistoryState } from '../../contracts/generated/domain';
@@ -20,8 +21,8 @@ const winner: CompleteSet = {
 };
 
 function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id: 1, items: Object.fromEntries(winner.parts.map((part) => [part.slug, allocation])),
-  rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false }, advise: () => Promise<AdviceAnswer> = async () => ({ verdicts: {}, history: 'current' }), activePreset: string | null = null) {
-  const owned = new Map(winner.parts.map((part) => [`${part.slug}|`, record(part.slug)]));
+  rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false }, advise: () => Promise<AdviceAnswer> = async () => ({ verdicts: {}, history: 'current' }), activePreset: string | null = null, counts: Record<string, number> = {}) {
+  const owned = new Map(winner.parts.map((part) => [`${part.slug}|`, { ...record(part.slug), count: counts[part.slug] ?? 1 }]));
   const market = { updated_at: '2026-12-01T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
     items: { ash_prime_blueprint: { avg: 20, low_sell: 20, vol: 30, ducats: 45 }, ash_prime_chassis: { avg: 20, low_sell: 20, vol: 30, ducats: 45 }, ash_prime_set: { low_sell: 60, vol: 40 } },
     calendar: { primes: [] },
@@ -124,6 +125,28 @@ describe('sell workspace', () => {
     await vi.waitFor(() => { flushSync(); expect(ws().calculationsReady).toBe(true); expect(ws().results.map((row) => [row.slug, row.sellable, row.breaks_set])).toEqual([['ash_prime_blueprint', 1, 1], ['ash_prime_chassis', 1, 1]]); });
     expect(selectPicks(ws().results)).toEqual([]);
     expect(ws().listableRows).toEqual([]);
+  });
+
+  // One set and five more chassis: only the set's own copy waits for the set.
+  it('offers the copies beyond the set from the picks, the batch and the review', async () => {
+    const { ws, services, stop } = workspace('sell', { snapshot_id: 1, items: {}, unknown: 0, unchecked: 0,
+      rows: { 'ash_prime_blueprint|': holding(1), 'ash_prime_chassis|': { ...holding(6), estimated: 6 } } }, undefined, 'ducats', { ash_prime_chassis: 6 });
+    cleanup = stop;
+    services.scoreInventoryNative.mockImplementation((async (owned: Map<string, OwnedRecord>) => new Map([...owned].map(([key, row]) => [key, {
+      key, sellable: row.count, clearing_price: 20, sell_score: 60, patience: false, ducats: 45, plat_per_100d: 44, potential_plat: 20, raw_value: 20,
+      medians_7d: [], median_90d: null, delta_90d_pct: null, timing: 'neutral', demand: { usage: null, inherited: false, liquidity: 'sells-today', band: null },
+    }]))) as never);
+    ws().calculationEpoch += 1;
+    await vi.waitFor(() => { flushSync(); expect(ws().calculationsReady).toBe(true); expect(ws().results.map((row) => [row.slug, row.sellable, row.breaks_set])).toEqual(expect.arrayContaining([['ash_prime_blueprint', 1, 1], ['ash_prime_chassis', 6, 1]])); });
+    expect(selectPicks(ws().results).map((row) => row.slug)).toEqual(['ash_prime_chassis']);
+    expect(ws().listableRows.map((row) => row.slug)).toEqual(['ash_prime_chassis']);
+    const review = (row: SellRow, listed = 0) => reviewRow(row, { snapshotId: 1, bulkSlugs: null, listedFor: () => listed }).proposed_quantity;
+    const [chassis] = ws().listableRows;
+    expect(review(chassis!)).toBe(5);
+    // A send replaces the open order, so its copies are asked for again.
+    expect(review(chassis!, 2)).toBe(7);
+    // A part with no real spare is listed only by hand, as the player asked.
+    expect(review(ws().results.find((row) => row.slug === 'ash_prime_blueprint')!)).toBeUndefined();
   });
 
   it('says nothing about ducats while no copy is placed', async () => {

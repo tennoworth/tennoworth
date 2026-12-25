@@ -46,6 +46,13 @@ it('quotes a pick with listed copies at the price its review starts at', () => {
   expect(screen.getByText('1 × 33p each')).toBeTruthy();
 });
 
+// One Akjagara Prime set and five more Links: the set keeps its own.
+it('quotes only the copies beyond a set that sells better whole', () => {
+  render(GamingSell, { props: { ...props, results: [{ ...row, sellable: 6, owned: 6, breaks_set: 1 }] } });
+  expect(screen.getByText('5 × 5p each')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Cheap Mod/ }).textContent).toContain('25p');
+});
+
 // Without the advisor, picks include rows it would hold; the pad layout says
 // so with Retry, as the desktop layout does.
 it('says when the prime calendar advice failed and retries it', async () => {

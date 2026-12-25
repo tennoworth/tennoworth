@@ -51,8 +51,9 @@ test('rules that hold every copy are named, with the way to change them', async 
 });
 
 // Akbolto as a set worth more than its parts: the parts still count for Baro,
-// but nothing offers them singly unless the player asks for one.
-test('parts of a set that sells better whole are marked, not picked', async ({ page }) => {
+// but only the fifth Barrel, beyond the two sets, is offered. The rest wait for
+// the player to list one by hand.
+test('only the copies beyond a set that sells better whole are offered', async ({ page }) => {
   await page.route('**/market.json', async (route) => {
     const market = await (await route.fetch()).json();
     Object.assign(market.items.akbolto_prime_set, { avg: 120, low_sell: 120, low5_avg: 120, vol: 40 });
@@ -63,9 +64,14 @@ test('parts of a set that sells better whole are marked, not picked', async ({ p
   await expect(page.locator('.baro-detail')).toContainText('of them are parts of sets that sell better whole');
   await page.getByRole('button', { name: /^Open Ducats preset/ }).click();
   await expect(page.getByText('2 belong to a set that sells better whole').first()).toBeVisible();
-  await expect(page.locator('.pick-actions')).toHaveCount(0);
-  await expect(page.getByTestId('desktop-list')).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('.pick-actions')).toHaveCount(1);
+  await page.locator('.pick-actions').getByRole('button', { name: 'List Akbolto Prime Barrel on WFM' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('spinbutton', { name: /quantity/i })).toHaveValue('1');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'List Akbolto Prime Link on WFM' }).click();
+  await expect(dialog.getByRole('spinbutton', { name: /quantity/i })).toHaveValue('2');
   await expect(page.getByRole('dialog').getByRole('row')).toHaveCount(2);
 });
 

@@ -27,6 +27,8 @@ export interface ListingCandidate {
   clearing_price: number;
   kept_lvl?: number | null;
   proposed_quantity?: number;
+  /** Of `sellable`, the copies that make a set which sells better whole. */
+  breaks_set?: number;
   /** Copies on the open order a send for this row replaces. `sellable`
    *  leaves them out, so the review starts at both together. */
   listed?: number;

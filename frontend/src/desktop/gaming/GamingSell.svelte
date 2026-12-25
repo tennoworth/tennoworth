@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
-  import { selectPicks } from '../../domain/sell-priority';
+  import { offeredCopies, selectPicks } from '../../domain/sell-priority';
   import { pickReason } from '../selling/pick-reason';
   import type { NoPicks } from '../selling/sell-workspace.svelte';
   import type { SellRow } from '../../contracts/selling';
@@ -61,8 +61,8 @@
   let picks = $derived(selectPicks(results));
   // Each pick at the price its listing review starts from, not the market's
   // rounded clearing price.
-  const price = (p: SellRow) => listingPrice(p, { quantity: p.sellable + liveListed(p), bulk: bulkSlugs?.has(p.slug) ?? false }, priceRule, market);
-  let value = $derived(picks.reduce((sum, p) => sum + price(p) * p.sellable, 0));
+  const price = (p: SellRow) => listingPrice(p, { quantity: offeredCopies(p) + liveListed(p), bulk: bulkSlugs?.has(p.slug) ?? false }, priceRule, market);
+  let value = $derived(picks.reduce((sum, p) => sum + price(p) * offeredCopies(p), 0));
   let tradesLeft = $derived(tradeAllowance?.remaining ?? null);
 
   // A pick that cannot be listed yet hands the cursor to the notice, whose
@@ -149,8 +149,8 @@
               <span class="gm-sub">{pickReason(p)}</span>
             </span>
             <span class="gm-figs">
-              <span class="gm-big mono">{(price(p) * p.sellable).toLocaleString(formatLocale())}<span class="unit">p</span></span>
-              <span class="gm-sub mono">{p.sellable} × {t('gaming.each', { price: price(p) })}</span>
+              <span class="gm-big mono">{(price(p) * offeredCopies(p)).toLocaleString(formatLocale())}<span class="unit">p</span></span>
+              <span class="gm-sub mono">{offeredCopies(p)} × {t('gaming.each', { price: price(p) })}</span>
             </span>
             <span class="gm-verb">{t('gaming.list')}</span>
           </button>
