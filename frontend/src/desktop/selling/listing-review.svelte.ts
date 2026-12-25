@@ -204,7 +204,9 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         max_rank: (r.market ?? input.market?.items?.[r.slug])?.max_rank ?? null,
         in_use: r.in_use ?? null,
         used_by: r.used_by ?? null,
-        reference_low_sell: r.low_sell || 0,
+        // The clearing price, not the raw ask: one fantasy ask would refuse the
+        // suggested price, and one 1p troll would let any typing mistake through.
+        reference_low_sell: Math.ceil(r.clearing_price) || 0,
         avg: r.avg_price,
         vol: r.volume_48h ?? null,
       };

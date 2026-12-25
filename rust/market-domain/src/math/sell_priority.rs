@@ -12,14 +12,14 @@
 //! mean "no figure" and fall through to the next fallback; [`truthy`] keeps
 //! that reading for callers that pass raw numbers.
 
-/// Below this many closed trades / 48 h the book is too thin to trust its ask
-/// as a forecast - the ask clamp, the trend badges and the thin liquidity
+/// Below this many closed trades / 48 h the book is too thin to trust its
+/// latest prices - the ask clamp, the trend badges and the thin liquidity
 /// class share it. The views read it from the generated web bindings;
 /// `tests/fixtures/sell-priority/liquidity-boundary.json` pins the clamp's
 /// side of the line.
 pub const LIQUID_VOL: f64 = 5.0;
 /// An ask this many times under the median is a troll or stale undercut, not
-/// a price: the clearing price falls back to the median, and the live-ask read
+/// a price: the clearing price falls back to [`reference_median`], and the live-ask read
 /// of the listing rules (`crate::listing`) skips to the next ask.
 pub const TROLL_UNDERCUT_RATIO: f64 = 3.0;
 /// The priority a row needs to be a Top pick; the evening digest uses the same
@@ -175,53 +175,74 @@ pub fn spare_qty(count: f64, kept_lvl: Option<f64>, leveled: f64) -> f64 {
     }
 }
 
+/// How far over what buyers have paid an ask may sit before the clearing price
+/// stops following it.
+const ASPIRATIONAL_RATIO: f64 = 1.5;
+
+/// What the item has recently sold for: the median an ask is judged against,
+/// here and by the live-ask read of the listing rules
+/// (`crate::tiers::snapshot_evidence`). `None` without a baseline.
+///
+/// `median_now` is the item's last traded day, however long ago, and may be a
+/// single sale. An item with no trade in 48 h is therefore read by its 90-day
+/// median (Counterweight: one 1,000p sale over a 22.5p quarter), a thin one by
+/// the lower of the two, and only a book of [`LIQUID_VOL`] sales by its day.
+pub fn reference_median(m: &PricedEntry) -> Option<f64> {
+    let known = |x: f64| Some(truthy(x)).filter(|x| *x > 0.0);
+    let (now, quarter) = (known(m.median_now), known(m.median_90d));
+    let vol = truthy(m.vol);
+    if vol >= LIQUID_VOL {
+        now.or(quarter)
+    } else if vol > 0.0 {
+        now.zip(quarter).map(|(a, b)| a.min(b)).or(now).or(quarter)
+    } else {
+        quarter.or(now)
+    }
+}
+
 /// What a listing would realistically clear at - the sanity-clamped ask. The
 /// lowest live ask is usually the honest answer, but any account can set it
-/// for free, so it is checked against the closed-trade median:
-///  - no live ask → median, else avg, floor 1;
-///  - a troll undercut (ask < median/3) → the median. One 1p ask under a
+/// for free, so it is checked against [`reference_median`]:
+///  - no live ask → the reference, else avg, floor 1;
+///  - a troll undercut (ask < reference/3) → the reference. One 1p ask under a
 ///    stable 38p median once cratered akbolto receiver's score, killed its
 ///    peak pill and fired a Baro deal badge; a lone listing absorbs one sale;
-///  - a thin book (vol < LIQUID_VOL) with an aspirational ask (> 1.5× median)
-///    → 1.5× median. A vol-2 scene with one 100p ask over a 10p median once
-///    ranked #7; on a thin book the closed trades are the evidence;
-///  - with no baseline, the thin-book cap alone, against `thin_median`: a
-///    day-old item that traded at 15p with one 200p ask clears at 22.5, not
-///    200. That median is one or two days, so it may lower an ask but never
-///    raise one: a launch-day 20,000p trade must not turn real 10p asks into
-///    troll undercuts;
-///  - otherwise the live ask (on a liquid book the ask is real information).
+///  - an aspirational ask (> 1.5× what buyers paid) → 1.5× that. One 50p ask
+///    over 30 sales near 3p made Lith A6 a Top pick. On a thin book what
+///    buyers paid is the reference; on a liquid one the 48 h average counts
+///    too when it is higher, so a real rise is followed before the medians
+///    show it;
+///  - with no baseline, the cap applies to a thin book alone, against
+///    `thin_median`: a day-old item that traded at 15p with one 200p ask
+///    clears at 22.5, not 200. That median is one or two days, so it may lower
+///    an ask but never raise one: a launch-day 20,000p trade must not turn
+///    real 10p asks into troll undercuts;
+///  - otherwise the live ask.
+///
+/// The measured cases are `tests/fixtures/sell-priority/clearing.json`.
 pub fn clearing_price(m: &PricedEntry) -> f64 {
     let low_sell = truthy(m.low_sell);
-    // A literal 0 median (thin item, no recent trade) falls through to the
-    // 90d baseline.
-    let median = {
-        let now = truthy(m.median_now);
-        if now != 0.0 {
-            now
-        } else {
-            truthy(m.median_90d)
-        }
-    };
     let avg = truthy(m.avg);
     let vol = truthy(m.vol);
-    if low_sell <= 0.0 {
-        return if median > 0.0 { median } else { avg.max(1.0) };
+    let Some(reference) = reference_median(m) else {
+        let thin = truthy(m.thin_median);
+        return if low_sell <= 0.0 {
+            avg.max(1.0)
+        } else if thin > 0.0 && vol < LIQUID_VOL {
+            low_sell.min(thin * ASPIRATIONAL_RATIO)
+        } else {
+            low_sell
+        };
+    };
+    if low_sell <= 0.0 || low_sell * TROLL_UNDERCUT_RATIO < reference {
+        return reference;
     }
-    if median > 0.0 {
-        if low_sell * TROLL_UNDERCUT_RATIO < median {
-            return median;
-        }
-        if vol < LIQUID_VOL && low_sell > median * 1.5 {
-            return median * 1.5;
-        }
-        return low_sell;
-    }
-    let thin = truthy(m.thin_median);
-    if thin > 0.0 && vol < LIQUID_VOL && low_sell > thin * 1.5 {
-        return thin * 1.5;
-    }
-    low_sell
+    let paid = if vol < LIQUID_VOL {
+        reference
+    } else {
+        reference.max(avg)
+    };
+    low_sell.min(paid * ASPIRATIONAL_RATIO)
 }
 
 /// What one copy of an item is worth to the player: the price it would clear
@@ -431,9 +452,28 @@ mod tests {
     }
 
     #[test]
-    fn clearing_keeps_liquid_high_ask() {
-        assert_eq!(clearing_price(&m(30.0, 700.0, 250.0, 200.0, 0.0)), 700.0);
-        assert_eq!(clearing_price(&m(5.0, 100.0, 10.0, 10.0, 0.0)), 100.0); // vol 5 = liquid
+    fn clearing_matches_the_measured_cases() {
+        let cases: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../tests/fixtures/sell-priority/clearing.json"
+        ))
+        .unwrap();
+        for c in cases["cases"].as_array().unwrap() {
+            let f = |k: &str| c[k].as_f64().unwrap();
+            let entry = m(
+                f("vol"),
+                f("low_sell"),
+                f("avg"),
+                f("median_now"),
+                f("median_90d"),
+            );
+            assert_eq!(clearing_price(&entry), f("clearing"), "{}", c["name"]);
+        }
+    }
+
+    #[test]
+    fn clearing_caps_a_lone_high_ask_on_a_liquid_book() {
+        assert_eq!(clearing_price(&m(30.0, 700.0, 250.0, 200.0, 0.0)), 375.0);
+        assert_eq!(clearing_price(&m(5.0, 100.0, 10.0, 10.0, 0.0)), 15.0);
     }
 
     #[test]

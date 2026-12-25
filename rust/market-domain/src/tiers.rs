@@ -4,6 +4,7 @@
 //! every operation that consumes an owned row or an order's tier calls these
 //! functions with the raw snapshot entry the page holds.
 
+use crate::math::sell_priority::{reference_median, PricedEntry};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use ts_rs::TS;
@@ -152,7 +153,8 @@ pub fn tier_for_row(
 }
 
 /// The snapshot bases a rule starts from, plus the median the live-ask read
-/// judges outliers against (today's, else the 90-day baseline).
+/// judges outliers against: the clearing price's own reference, so the two
+/// cannot disagree about which ask is a troll.
 pub fn snapshot_evidence(item: Option<&Value>) -> Value {
     let mut out = Map::new();
     let Some(object) = item.and_then(Value::as_object) else {
@@ -169,8 +171,13 @@ pub fn snapshot_evidence(item: Option<&Value>) -> Value {
             out.insert(target.into(), value.clone());
         }
     }
-    let median = known(object.get("median_now").and_then(Value::as_f64))
-        .or_else(|| known(object.get("median_90d").and_then(Value::as_f64)));
+    let figure = |key: &str| known(object.get(key).and_then(Value::as_f64)).unwrap_or(0.0);
+    let median = reference_median(&PricedEntry {
+        vol: figure("vol"),
+        median_now: figure("median_now"),
+        median_90d: figure("median_90d"),
+        ..PricedEntry::default()
+    });
     out.insert("median".into(), median.map_or(Value::Null, Value::from));
     Value::Object(out)
 }
@@ -381,10 +388,29 @@ mod tests {
         assert_eq!(cached_unit(unit, true)["low_sell"], 48.0);
     }
 
+    /// The live check skips troll asks against the clearing price's own
+    /// reference: by a 999p last sale, a real 149p ask would read as a troll.
+    #[test]
+    fn the_live_check_judges_trolls_by_the_clearing_reference() {
+        let helmet = |vol: u32| json!({ "vol": vol, "avg": 179, "low_sell": 200, "median_now": 999, "median_90d": 179 });
+        for (vol, median) in [(0, 179.0), (1, 179.0), (5, 999.0)] {
+            assert_eq!(
+                snapshot_evidence(Some(&helmet(vol)))["median"],
+                median,
+                "{vol}"
+            );
+        }
+        let ranked = json!({ "median_now": 5, "ranked": { "rank": 5, "vol": 0, "median_now": 900, "median_90d": 60 } });
+        assert_eq!(
+            rank_evidence(Some(&ranked), Some(5.0), false)["median"],
+            60.0
+        );
+    }
+
     #[test]
     fn rank_evidence_falls_back_to_the_base_median() {
-        let entry = json!({ "avg": 46, "low5_avg": 47, "low20_avg": 49, "median_now": 44, "median_90d": 45,
-            "ranked": { "rank": 5, "avg": 46, "low5_avg": 47, "low20_avg": 49, "median_now": 44, "median_90d": 45 } });
+        let entry = json!({ "vol": 40, "avg": 46, "low5_avg": 47, "low20_avg": 49, "median_now": 44, "median_90d": 45,
+            "ranked": { "rank": 5, "vol": 40, "avg": 46, "low5_avg": 47, "low20_avg": 49, "median_now": 44, "median_90d": 45 } });
         assert_eq!(
             rank_evidence(Some(&entry), Some(5.0), false),
             json!({"low5Avg": 47, "low20Avg": 49, "avg48h": 46, "median90d": 45, "median": 44.0})

@@ -52,6 +52,10 @@ These bind every crate here, including callers:
   cached reward price, the tray and the digest read it. The set-or-parts verdict
   and what missing parts cost stay on live asks, and a listing's price is the
   player's rule.
+- **A price is judged against one median: `math::sell_priority::reference_median`.**
+  `clearing_price`, the live check's troll skip (`tiers::snapshot_evidence`) and,
+  through the clearing price, the send's wrong-item refusal all follow it. Never
+  read `median_now` as today's price: it is the last traded day, however old.
 - **Every ranking gets its advice from `sellables::AdviceSource`**: the tray and
   the evening digest directly, Sell, Set picks, Trade Session and Gaming Mode
   through the `sell_advice` command. It pairs the snapshot with the year of
