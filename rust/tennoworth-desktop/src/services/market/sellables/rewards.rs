@@ -117,9 +117,11 @@ impl MarketData {
     }
 
     /// What a reward would sell for with `asks` as its cheapest listings now,
-    /// lowest first. The snapshot supplies what it has sold for; without it the
-    /// lowest ask stands. A full reply of asks far under those sales is a price
-    /// that has fallen since the snapshot, where one or two are trolls.
+    /// lowest first and one a seller. The snapshot supplies what it has sold
+    /// for; without it the lowest ask stands. Five sellers all far under those
+    /// sales are a price that has fallen since the snapshot, read by the middle
+    /// one because any one may be a troll. Fewer say nothing, so there is no
+    /// live price.
     pub fn overlay_live_value(&self, slug: &str, asks: &[f64]) -> Option<u32> {
         let sold = self
             .items
@@ -129,8 +131,9 @@ impl MarketData {
         let reference = sell_priority::reference_median(&sold);
         let ask = reasonable_lowest_ask(asks, reference).ask?;
         let far_under = reference.is_some_and(|sales| ask * TROLL_UNDERCUT_RATIO < sales);
-        if far_under && asks.len() >= FULL_REPLY_ASKS {
-            return Some(whole(ask));
+        if far_under {
+            let middle = asks.get(asks.len() / 2).copied()?;
+            return (asks.len() >= FULL_REPLY_ASKS).then(|| whole(middle));
         }
         whole_value(&PricedEntry {
             low_sell: ask,

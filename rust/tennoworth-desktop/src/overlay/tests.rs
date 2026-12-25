@@ -591,7 +591,7 @@ fn a_lone_live_troll_ask_neither_prices_a_reward_nor_takes_its_best_mark() {
             .zip(asks)
             .map(|(slug, sells)| {
                 serde_json::from_value(serde_json::json!({
-                    "slug": slug, "sells": sells, "buys": [], "low_sell": sells.first(), "top_buy": null,
+                    "slug": slug, "sells": sells, "seller_asks": sells, "buys": [], "low_sell": sells.first(), "top_buy": null,
                 }))
                 .unwrap()
             })
@@ -607,7 +607,12 @@ fn a_lone_live_troll_ask_neither_prices_a_reward_nor_takes_its_best_mark() {
     };
     assert_eq!(
         refreshed([&[1.0], &[10.0], &[]]),
-        [(Some(38), true), (Some(10), false), (None, false)]
+        [(None, true), (Some(10), false), (None, false)],
+        "38p is the saved price, so it is not called live"
+    );
+    assert_eq!(
+        refreshed([&[3.0, 4.0, 5.0, 6.0], &[10.0], &[]]),
+        [(None, true), (Some(10), false), (None, false)]
     );
     assert_eq!(
         refreshed([&[30.0], &[500.0], &[]]),
@@ -626,9 +631,62 @@ fn a_lone_live_troll_ask_neither_prices_a_reward_nor_takes_its_best_mark() {
     );
     assert_eq!(
         refreshed([&[10.0, 10.0, 11.0, 11.0, 12.0], &[12.0], &[]]),
-        [(Some(10), false), (Some(12), true), (None, false)],
+        [(Some(11), false), (Some(12), true), (None, false)],
         "a book that has fallen as a whole is followed down"
     );
+    assert_eq!(
+        refreshed([&[1.0, 10.0, 10.0, 11.0, 12.0], &[5.0], &[]]),
+        [(Some(10), true), (Some(5), false), (None, false)],
+        "a troll among them does not set the price"
+    );
+}
+
+/// One seller with five cheap listings is one opinion, not a fallen price.
+#[test]
+fn five_low_asks_by_one_seller_leave_the_saved_price() {
+    let market: crate::services::market::sellables::MarketData =
+        serde_json::from_value(serde_json::json!({"items": {
+            "good": {"low_sell": 38, "avg": 38, "median_now": 38, "median_90d": 38, "vol": 20},
+        }}))
+        .unwrap();
+    let live = |sellers: [&str; 5]| {
+        let sell: Vec<_> = (1..=5)
+            .zip(sellers)
+            .map(|(p, name)| serde_json::json!({"platinum": p, "user": {"ingameName": name}}))
+            .collect();
+        let query = wfm_trading::market::live_top::LiveTopQuery {
+            slug: "good".into(),
+            rank: None,
+            subtype: None,
+        };
+        let body = serde_json::json!({"data": {"sell": sell, "buy": []}});
+        let top = wfm_trading::market::live_top::parse_top(&query, &body, None).unwrap();
+        let mut slots = vec![RelicOverlaySlot {
+            index: 0,
+            box_: OverlayBox {
+                x: 0.0,
+                y: 0.0,
+                width: 1.0,
+                height: 1.0,
+            },
+            raw_text: "good".into(),
+            name: Some("good".into()),
+            slug: Some("good".into()),
+            confidence: 1.0,
+            cached_platinum: Some(38),
+            live_platinum: None,
+            ducats: None,
+            owned: None,
+            best_platinum: false,
+            best_ducats: false,
+        }];
+        apply_live_asks(&mut slots, &[top], |slug, asks| {
+            market.overlay_live_value(slug, asks)
+        });
+        slots[0].live_platinum
+    };
+    assert_eq!(live(["Tenno"; 5]), None);
+    assert_eq!(live(["A", "B", "C", "D", "E"]), Some(3));
 }
 
 #[test]

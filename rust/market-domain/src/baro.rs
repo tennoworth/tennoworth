@@ -235,7 +235,13 @@ pub fn baro_value(request: &BaroRequest) -> Result<BaroValue, String> {
             if let Some(value) = positive(item, "ducats") {
                 ducats += value * rec.count;
                 count += rec.count;
-                if entry_value(item).is_some_and(|p| p < 4.0) {
+                // Baro takes parts, not sets, and one low ask over dearer
+                // sales is no reason to scrap.
+                let under = |price: Option<f64>| price.is_some_and(|p| p < 4.0);
+                if !rec.slug.ends_with("_set")
+                    && under(entry_value(item))
+                    && under(positive(item, "avg"))
+                {
                     cheap += rec.count;
                 }
             }
@@ -508,8 +514,28 @@ mod tests {
                 "{slug}"
             );
         }
-        // One 9p ask over 2p sales is a 3p part, so it is ducat fodder.
+        // One 9p ask over 2p sales is a 3p part, so it is cheap to scrap.
         assert_eq!(result.cheap_fodder, Some(3.0));
+    }
+    /// "Likely to sell for under 4p" is advice to scrap, so a stray 3p ask over
+    /// dearer sales does not earn it, and Baro takes no whole set: Bronco Prime
+    /// had one 3p ask over 9p sales.
+    #[test]
+    fn the_cheap_count_needs_cheap_sales_and_leaves_sets_out() {
+        let part = |avg: f64| json!({"ducats":45,"low_sell":3,"avg":avg,"median_now":3,"median_90d":3,"vol":30});
+        let result = value(
+            json!([]),
+            json!({"cheap":part(3.9),"dearer":part(4.0),"bronco_prime_set":part(3.0),
+                   "unsold":{"ducats":45,"low_sell":3}}),
+            json!([
+                {"slug":"cheap","name":"Cheap","count":2},
+                {"slug":"dearer","name":"Dearer","count":10},
+                {"slug":"bronco_prime_set","name":"Bronco Prime Set","count":100},
+                {"slug":"unsold","name":"Unsold","count":1000}
+            ]),
+        );
+        assert_eq!(result.cheap_fodder, Some(2.0));
+        assert_eq!(result.fodder_items, Some(1112.0));
     }
     #[test]
     fn the_browser_lists_stock_in_the_board_order() {

@@ -502,7 +502,8 @@ relic values, the relic overlay, Gaming Mode's picks, Baro's board and notice, t
 site's list of his stock, the tray and the digest all state that value. The
 overlay's live refresh replaces the snapshot's lowest ask with the cheapest live
 one within reason and runs the same rule again, so a 1p listing neither prices a 38p part nor takes
-its BEST. Set or parts is decided on it too: the muted figure under a set row's
+its BEST. Five sellers all far under past sales are a fall, read by the middle
+ask; fewer leave the saved price, marked as saved. Set or parts is decided on it too: the muted figure under a set row's
 Low ask is what its parts would sell for, not what they ask.
 A different figure says what it is: a listing review totals "at these prices", a
 Gaming Mode pick "lists at" the player's price rule beside its value, and the

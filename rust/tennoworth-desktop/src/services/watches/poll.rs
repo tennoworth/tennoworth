@@ -380,6 +380,7 @@ mod tests {
             rank: Some(0),
             subtype: None,
             sells: low_sell.into_iter().collect(),
+            seller_asks: low_sell.into_iter().collect(),
             buys: top_buy.into_iter().collect(),
             low_sell,
             top_buy,

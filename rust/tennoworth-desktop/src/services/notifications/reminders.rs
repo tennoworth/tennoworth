@@ -658,7 +658,7 @@ mod tests {
         let now = stamp(START).unwrap();
         let mut m = market();
         m["updated_at"] = json!(START);
-        m["items"] = json!({"primed_flow":{"low_sell":100,"median_90d":200,"vol":30},"part":{"ducats":45,"low_sell":3}});
+        m["items"] = json!({"primed_flow":{"low_sell":100,"median_90d":200,"vol":30},"part":{"ducats":45,"low_sell":3,"avg":3}});
         m["baro"]["inventory"][0]["ducats"] = json!(350);
         let owned = vec![PlannerOwned {
             slug: "part".into(),
