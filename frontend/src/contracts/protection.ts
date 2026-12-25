@@ -43,6 +43,9 @@ export interface ProtectionState {
   unchecked: number;
   /** Copies on each own set order, by set slug: a send for the set keeps them. */
   own_sets: Record<string, number>;
+  /** Shares of the previous scan's rows the view sent, by the same listings
+   *  and keep rules, so the two scans compare. */
+  previous?: Record<string, RowHolding>;
 }
 
 /** The rows the Sell view shows: native confirms they are its latest scan's,
@@ -50,4 +53,6 @@ export interface ProtectionState {
 export interface ProtectionInventory {
   snapshot_id: number | null;
   rows: HeldRow[];
+  /** The previous scan's rows of the items that changed since. */
+  previous?: HeldRow[];
 }
