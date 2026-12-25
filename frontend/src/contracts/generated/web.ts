@@ -1453,6 +1453,10 @@ export type SetPickAction = "complete_set" | "sell_sets" | "list_parts" | "list_
 
 export type SetPickAnswer = { set_slug: string, action: SetPickAction,
 /**
+ * Sell says to wait on all the row lists, or on the set it completes.
+ */
+waits: boolean,
+/**
  * What the row says to list is worth; everything it holds when it says
  * to wait; the gain of completing a set.
  */
@@ -1466,7 +1470,7 @@ export type SetPickPart = { slug: string, count: number, act: Act | null, };
 
 export type SetPickRequest = { reco: SetReco,
 /**
- * Sell's answer on the set, for a row that sells sets.
+ * Sell's answer on the set, for a row that sells or completes sets.
  */
 set_act: Act | null, parts: Array<SetPickPart>, };
 

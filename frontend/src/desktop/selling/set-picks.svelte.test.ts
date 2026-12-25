@@ -114,3 +114,24 @@ it('ranks the rows by that value and totals what there is to list', async () => 
   expect(picks.toList).toBe(40);
   stop();
 });
+
+// Buying the last part for a set to hold is not something to do now.
+it('places a set to complete that waits after the rows to list, and says it waits', async () => {
+  const hold: Verdict = { advice: 'hold', cause: { kind: 'post_vault', days: 5 }, reasons: ['vaulted'] };
+  const unfinished = { kind: 'near-complete', set_slug: 'x_set', set_name: 'X Prime', parts, net_plat: 80 } as unknown as SetReco;
+  const other = { kind: 'extras', set_slug: 'y_set', set_name: 'Y Prime', parts: [], net_plat: 30, spares: [spare('b', 3)] } as unknown as SetReco;
+  const read = async (advice: Map<string, Verdict>) => {
+    let picks!: ReturnType<typeof createSetPicks>;
+    const stop = $effect.root(() => {
+      picks = createSetPicks({ active: true, epoch: 0, market, recos: [unfinished, other], completeSets: [], setsPhase: 'done', setsError: null, sellable: new Map([['b|', rec('b', 5)]]), copies: new Map([['b|', 5]]),
+        facts: new Map([['b|', fact('b|', 5)]]), advice, listedFor: () => 0 }, { scoreInventoryNative: async () => new Map() });
+    });
+    flushSync();
+    await vi.waitFor(() => expect(picks.settled).toBe(true));
+    const out = [picks.recos.map((r) => r.set_slug), picks.picks.get('x_set')!.action, picks.picks.get('x_set')!.waiting];
+    stop();
+    return out;
+  };
+  expect(await read(new Map())).toEqual([['x_set', 'y_set'], 'complete_set', false]);
+  expect(await read(new Map([['x_set', hold]]))).toEqual([['y_set', 'x_set'], 'complete_set', true]);
+});

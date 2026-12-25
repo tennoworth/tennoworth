@@ -8,7 +8,7 @@ import type { SetPickAction } from '../../contracts/generated/web';
 import { call } from '../../domain/native';
 import { HIDE_RANKED_OFF } from '../../domain/presets';
 import { computeResults, type FilterState } from '../../domain/filter-engine';
-import { rowAdvice } from './advice';
+import { rowAdvice, setAnswer } from './advice';
 import { DomainResult } from './domain-result.svelte';
 import { setMarket } from './previous-scan.svelte';
 import { withSets } from './set-rows';
@@ -16,6 +16,8 @@ import { withSets } from './set-rows';
 /** One Set picks row as the player can act on it. */
 export interface SetPick {
   action: SetPickAction;
+  /** Sell says to wait on all the row lists, or on the set it completes. */
+  waiting: boolean;
   /** What the row lists, as the listing review takes it: the set where it
    *  sells whole, then its spare parts. */
   rows: ListingCandidate[];
@@ -88,13 +90,13 @@ export function createSetPicks(input: SetPicksInput, services: Pick<DesktopServi
   let answer = $derived.by(() => {
     const joined = new Map((input.active ? input.recos : []).map((reco) => [reco.set_slug, join(reco)]));
     const { rows, to_list } = call({ op: 'set_picks', input: [...joined.values()].map(({ reco, set, parts }) => ({
-      reco, set_act: set?.row_advice?.act ?? null,
+      reco, set_act: (reco.kind === 'near-complete' ? setAnswer(input.advice.get(reco.set_slug), input.market?.items?.[reco.set_slug]) : set?.row_advice)?.act ?? null,
       parts: parts.map((row) => ({ slug: row.slug, count: Math.min(reco.spares!.find((spare) => spare.slug === row.slug)!.count, row.sellable), act: row.row_advice?.act ?? null })),
     })) });
-    const picks = new Map(rows.map(({ set_slug, action, plat, parts_plat }): [string, SetPick] => {
+    const picks = new Map(rows.map(({ set_slug, action, waits: waiting, plat, parts_plat }): [string, SetPick] => {
       const { rows: listed, waits } = joined.get(set_slug)!;
       // Listing against Wait is the player's own choice of these rows.
-      return [set_slug, { action, plat, partsPlat: parts_plat, waits, rows: action === 'wait' ? listed.map((row) => ({ ...row, chosen: true })) : listed }];
+      return [set_slug, { action, waiting, plat, partsPlat: parts_plat, waits, rows: action === 'wait' ? listed.map((row) => ({ ...row, chosen: true })) : listed }];
     }));
     return { picks, toList: to_list, recos: rows.map(({ set_slug }) => joined.get(set_slug)!.reco) };
   });
@@ -103,7 +105,7 @@ export function createSetPicks(input: SetPicksInput, services: Pick<DesktopServi
   let unmatched = $derived(input.recos.some((reco) => reco.set_wins === true && !shares.sets.has(`${reco.set_slug}|`)));
   return {
     get picks(): ReadonlyMap<string, SetPick> { return answer.picks; },
-    /** The rows, most valuable first. */
+    /** The rows, most valuable first, those that wait after the rest. */
     get recos(): readonly SetReco[] { return input.active ? answer.recos : input.recos; },
     /** What the rows say to list now, together. */
     get toList() { return answer.toList; },
