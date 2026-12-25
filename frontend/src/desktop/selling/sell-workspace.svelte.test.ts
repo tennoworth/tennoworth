@@ -222,3 +222,75 @@ describe('sell workspace over native holdings', () => {
     expect([...ws.unknownSlugs].sort()).toEqual([...new Set(listable.map(row => allocationId(row)))].sort());
   });
 });
+
+// "Since scan" compares what can be sold now with what the last scan could
+// have sold, so both leave out kept and listed copies.
+describe('sell workspace since the last scan', () => {
+  const COPIES = { kept: 1, listed: 2 };
+  /** `now` and `before` are copies by item; each keeps one and lists two. */
+  function rescanned(now: Record<string, number>, before: Record<string, number>, { previous = {}, preset = null, sets = [] }: { previous?: Record<string, unknown>; preset?: string | null; sets?: CompleteSet[] } = {}) {
+    const rows = (counts: Record<string, number>) => new Map(Object.entries(counts).map(([slug, count]) => [`${slug}|`, { ...record(slug), count }]));
+    const free = (count: number) => ({ ...holding(Math.max(0, count - COPIES.kept - COPIES.listed)), estimated: count - COPIES.kept });
+    const shares = (counts: Record<string, number>) => Object.fromEntries(Object.entries(counts).map(([slug, count]) => [`${slug}|`, free(count)]));
+    const slugs = [...new Set([...Object.keys(now), ...Object.keys(before), 'ash_prime_set'])];
+    const market = { updated_at: '2026-12-01T00:00:00Z', platform: 'pc', item_count: 1, catalog_count: 0, catalog: {}, calendar: { primes: [] },
+      items: Object.fromEntries(slugs.map(slug => [slug, { low_sell: 10, avg: 10, vol: 30, median_90d: 10 }])), set_to_parts: { ash_prime_set: { name: 'Ash Prime', parts: [] } } } as unknown as Market;
+    const services = {
+      // Native scoring caps each row at the availability it is handed, and
+      // offers every copy past the reserve when it is handed none.
+      scoreInventoryNative: vi.fn(async (owned: Map<string, OwnedRecord>, _m: unknown, reserve: number, _s: unknown, available?: Map<string, number>) =>
+        new Map([...owned].map(([key, row]): [string, ScoredInventoryFact] => {
+          const sellable = available ? available.get(key) ?? 0 : Math.max(0, row.count - reserve);
+          return [key, { key, sellable, clearing_price: 10, sell_score: 20 + sellable, patience: false, ducats: null, plat_per_100d: null, potential_plat: 10 * sellable, raw_value: 10 * sellable,
+            medians_7d: [], median_90d: null, delta_90d_pct: null, timing: 'neutral', demand: { usage: null, inherited: false, liquidity: 'sells-today', band: null } }];
+        }))),
+      evaluateAdvisor: vi.fn(async () => ({})), setRecos: vi.fn(async () => []), completeSets: vi.fn(async () => sets),
+      relicPlan: vi.fn(async () => []), baroValue: vi.fn(async () => ({})),
+    };
+    const owned = rows(now);
+    let ws!: ReturnType<typeof createSellWorkspace>;
+    cleanup = $effect.root(() => {
+      ws = createSellWorkspace({
+        inventory: { resolved: { owned }, market, nativeSnapshotId: 2, pullingInventory: false, previousOwned: rows(before), deltas: new Map() } as never,
+        filters: { activePreset: preset, reserveCopies: COPIES.kept, minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: Infinity, activeTags: new Set(), columnChoice: {}, columnKey: '' } as never,
+        protection: { state: { snapshot_id: 2, items: {}, rows: shares(now), previous: { ...shares(before), ...previous }, unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false }, error: null, matchesInventory: () => true } as never,
+        listing: { wfmStatus: { unlocked: true } } as never, transport: { loadHistory: async () => null } as never, services: services as never,
+        getView: () => 'sell' as never, getNow: () => Date.parse('2026-12-01T00:00:00Z'),
+      });
+    });
+    return { ws, services };
+  }
+  async function settled(ws: ReturnType<typeof createSellWorkspace>) {
+    await vi.waitFor(() => { flushSync(); expect(ws.calculationsReady).toBe(true); expect(ws.prevSummary).not.toBeNull(); });
+    return { plat: ws.totalPotential - ws.prevSummary!.potential, sellable: ws.results.filter(row => row.sellable > 0).length - ws.prevSummary!.sellable };
+  }
+
+  it('shows no change when the scans hold the same copies', async () => {
+    const { ws } = rescanned({ flow: 5, vigor: 3 }, { flow: 5, vigor: 3 });
+    expect(await settled(ws)).toEqual({ plat: 0, sellable: 0 });
+    expect(ws.totalPotential).toBe(20);
+  });
+
+  it('shows the copies gained or gone, without the listed ones', async () => {
+    // Flow: 4 free, 2 before. Vigor: none free, before or now. Reach is gone, with 1 free.
+    const { ws } = rescanned({ flow: 7, vigor: 3 }, { flow: 5, vigor: 2, reach: 4 });
+    expect(await settled(ws)).toEqual({ plat: 10, sellable: -1 });
+  });
+
+  // A part's copies go to the set that sells better, in both scans alike.
+  it('counts a complete set the same way in both scans', async () => {
+    const sets = [{ ...winner, parts: winner.parts.map(part => ({ ...part, count: 1 })) }];
+    const { ws } = rescanned({ ash_prime_blueprint: 4, ash_prime_chassis: 4, flow: 5 }, { ash_prime_blueprint: 4, ash_prime_chassis: 4, flow: 4 }, { sets });
+    expect(await settled(ws)).toEqual({ plat: 10, sellable: 0 });
+  });
+
+  // Advice is read for the items held now, so a scan that changed cannot be
+  // put through a view that shows only advised rows.
+  it('leaves the change out where advice picks the rows and the scan changed', async () => {
+    const { ws } = rescanned({ flow: 7 }, { flow: 5 }, { preset: 'holdsell' });
+    await vi.waitFor(() => { flushSync(); expect(ws.calculationsReady).toBe(true); });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    flushSync();
+    expect(ws.prevSummary).toBeNull();
+  });
+});
