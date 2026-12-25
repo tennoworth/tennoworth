@@ -2,7 +2,7 @@ import { DesktopCmdError } from '../contracts/errors';
 import type { PingResponse, PlanItemInput, OrderPatch, PendingPlan, PlanResponse, ItemResult, Market, OverlaySettings, OverlayStatus } from '../contracts/data';
 import { historyProblem, type History } from '../domain/history';
 import { isMarket } from '../domain/market';
-import type { MarketRefreshResult, DesktopCapabilities, DesktopWfmStatus, LiveTopQuery, LiveTop, RivenAuction, RivenStatFilter, Watch, NewWatch, WatchOutcome, TradeRow, EeLogStatus, ListingOutcomes, NotificationEntry, NotificationPreferences, AutoScanSettings, AutoScanStatus, AppIconColour, ItemText, AppIconOutcome, PresenceChoice, PresenceSettings, PresenceStatus, WatchOffer, GameNotice, SavedReport, OpenReports } from '../contracts/desktop';
+import type { MarketRefreshResult, DesktopCapabilities, DesktopWfmStatus, LiveTopQuery, LiveTop, RivenAuction, RivenStatFilter, Watch, NewWatch, WatchOutcome, TradeRow, EeLogStatus, LedgerSummary, ListingOutcomes, NotificationEntry, NotificationPreferences, AutoScanSettings, AutoScanStatus, AppIconColour, ItemText, AppIconOutcome, PresenceChoice, PresenceSettings, PresenceStatus, WatchOffer, GameNotice, SavedReport, OpenReports } from '../contracts/desktop';
 import { resolveInvoke, rethrowInvoke } from './runtime';
 
 export async function desktopAnnouncements(): Promise<import('../contracts/generated/desktop').AnnouncementFeed | null> {
@@ -431,8 +431,12 @@ export async function desktopCheckWatchesNow(): Promise<WatchOutcome[]> {
   try { return await resolveInvoke()<WatchOutcome[]>('check_watches_now'); } catch (e) { rethrowInvoke(e); }
 }
 
-export async function desktopListTrades(limit = 200): Promise<TradeRow[]> {
-  try { return await resolveInvoke()<TradeRow[]>('list_trades', { limit }); } catch (e) { rethrowInvoke(e); }
+export async function desktopListTrades(limit?: number): Promise<TradeRow[]> {
+  try { return await resolveInvoke()<TradeRow[]>('list_trades', { limit: limit ?? null }); } catch (e) { rethrowInvoke(e); }
+}
+
+export async function desktopLedgerSummary(bounds: number[], sets: import('../contracts/generated/web').LedgerSet[]): Promise<LedgerSummary> {
+  try { return await resolveInvoke()<LedgerSummary>('ledger_summary', { bounds, sets }); } catch (e) { rethrowInvoke(e); }
 }
 
 /** Every own order's verdict for the latest scan, and how far the app

@@ -104,3 +104,24 @@ test('the weekly chart and its table agree, and the running week is marked', asy
   const values = plats.map((p) => Number(p.replace(/[^\d]/g, '')));
   expect(heights.indexOf(Math.max(...heights))).toBe(values.indexOf(Math.max(...values)));
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme} ledger keeps its history and says so when the totals fail`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto('/?preview-desktop&sample=ledger-totals-error');
+    await page.locator('.sidebar').getByRole('button', { name: /^Ledger/ }).click();
+    const notice = page.locator('.ledger .retry-notice');
+    await expect(notice).toContainText("Couldn't add up your totals");
+    await expect(page.locator('.ledger .trade-history tbody tr')).toHaveCount(1);
+    const totals = page.getByRole('group', { name: 'Ledger summary' });
+    await expect(totals.locator('.missing')).toHaveCount(3);
+    await expect(totals).not.toContainText(/\d+p/);
+    for (const [width, height] of [[1200, 700], [320, 700], [1200, 480], [320, 480]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(notice.getByRole('button', { name: 'Try again' })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+      await notice.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: testInfo.outputPath(`ledger-totals-${theme}-${width}x${height}.png`) });
+    }
+  });
+}

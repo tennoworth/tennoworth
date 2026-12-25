@@ -1,6 +1,6 @@
 import { NOTIFICATION_CATEGORIES } from '../../contracts/desktop';
 import type { AnnouncementFeed } from '../../contracts/generated/desktop';
-import type { UsedBy } from '../../contracts/generated/domain';
+import type { DomainRequest, UsedBy } from '../../contracts/generated/domain';
 import baroNotice from '../../../../tests/fixtures/notifications/baro.json';
 import digestNotice from '../../../../tests/fixtures/notifications/digest.json';
 import type { NotificationEntry } from '../../contracts/desktop';
@@ -383,6 +383,14 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
         id: watch.id, slug: watch.slug, name: watch.name, side: watch.side, threshold: watch.threshold, price: watch.last_price,
         satisfied: watch.last_price != null && (watch.side === 'sell' ? watch.last_price <= watch.threshold : watch.last_price >= watch.threshold), fire: false,
       }));
+    }
+    // The native figures over the sample's trades.
+    if (command === 'ledger_summary') {
+      if (!native) throw new Error('The preview has no native ledger.');
+      if (scenario === 'ledger-totals-error') throw { code: 'internal', message: 'Sample totals failure. Retry when storage is available.' };
+      const evaluate = await native.evaluate;
+      const input = { trades: responses.list_trades, sets: args?.sets, bounds: args?.bounds, now_secs: Math.floor(Date.now() / 1000) };
+      return evaluate({ operation: 'ledger_summary', input } as unknown as DomainRequest);
     }
     if (command === 'set_trade_reading') {
       responses.list_trades = (responses.list_trades as Array<{ id: number }>).map(row => row.id === args?.id ? { ...row, reading: args?.reading ?? null } : row);
