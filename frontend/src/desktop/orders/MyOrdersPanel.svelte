@@ -108,7 +108,7 @@
   <div class="vh-end">
     {#if controller.phase === 'done' && controller.orders.length > 0}
       <div class="ui-totals" role="group" aria-label={t('orders.summary')}>
-        <div class="cell"><span class="k">{t('orders.listed')}</span><span class="v">{controller.orders.length}{#if controller.listedValue > 0}{' · '}{controller.listedValue.toLocaleString(formatLocale())}<span class="unit">p</span>{/if}</span></div>
+        <div class="cell"><span class="k">{t('orders.listed')}</span><span class="v">{controller.counts.sell}{#if controller.listedValue > 0}{' · '}{controller.listedValue.toLocaleString(formatLocale())}<span class="unit">p</span>{/if}</span></div>
         {#if controller.counts.issues > 0}<div class="cell attn"><span class="k">{t('orders.needsFixing')}</span><span class="v">{controller.counts.issues}</span></div>{/if}
       </div>
     {/if}
@@ -306,8 +306,8 @@
                     </span>
                   {:else}
                     <span class="issue may" title={controller.driftWhy(q.d)}>
-                      <span class="to">{Number(q.d.listed.toFixed(2))}p → <b>{q.d.suggested}p</b></span>
-                      {t(q.d.kind === 'overpriced' ? 'orders.drift.over' : 'orders.drift.under', { pct: Math.round(q.d.delta_pct * 100) })}
+                      <span class="to">{Number(q.d.listed.toFixed(2))}p → <b>{Number(q.d.suggested.toFixed(2))}p</b></span>
+                      {controller.driftText(q.d)}
                       {#if q.d.thin}<span class="tag thin" title={t('orders.thinTitle', { volume: LIQUID_VOL })}>{t('orders.thin')}</span>{/if}
                     </span>
                   {/if}
