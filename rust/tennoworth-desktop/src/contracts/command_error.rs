@@ -23,7 +23,7 @@ pub enum ErrorCategory {
 /// `keyring_unavailable`, `key_file_unreadable`, `no_pending`/`busy`, `pending_plan`,
 /// `verdict_changed`, and `wfm`/`internal` shown verbatim).
 /// Never carries the JWT, its key, or the WFM password.
-#[derive(Debug, PartialEq, serde::Serialize, ts_rs::TS)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, ts_rs::TS)]
 pub struct CmdError {
     pub code: &'static str,
     pub message: String,

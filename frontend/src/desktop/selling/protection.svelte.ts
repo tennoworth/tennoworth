@@ -1,6 +1,8 @@
 import type { Market, OwnedRecord } from '../../contracts/data';
 import { call } from '../../domain/native';
+import type { ReadStart } from '../orders/controller.svelte';
 import type { DesktopServices } from '../../contracts/services';
+import type { AccountOrders } from '../../contracts/generated/desktop';
 import { t } from '../../i18n/i18n.svelte';
 import type { Allocation, ProtectionPlan, ProtectionState, ProtectionInventory } from '../../contracts/protection';
 import { humanError } from '../../contracts/errors';
@@ -66,8 +68,17 @@ export function pendingListableKeys(owned: ReadonlyMap<string, OwnedRecord>, mar
   return rows.filter((_, index) => identities[index] === 'listable').map(([key]) => key);
 }
 
+/** Where the account's orders go that each holdings read comes with. */
+export interface OrdersSink {
+  /** Before a read is asked for; `adopt` takes it back with the answer. */
+  begin(): ReadStart;
+  adopt(read: AccountOrders, began: ReadStart): void;
+  /** Asks for the orders alone, when holdings could not answer at all. */
+  refresh(): unknown;
+}
+
 export class ProtectionController {
-  constructor(private port: Pick<DesktopServices, 'desktopProtectionState' | 'desktopSaveProtectionPlan'>) {}
+  constructor(private port: Pick<DesktopServices, 'desktopProtectionState' | 'desktopSaveProtectionPlan'>, private orders?: OrdersSink) {}
   state = $state<ProtectionState | null>(null);
   savedPlan = $state<ProtectionPlan | null>(null);
   loading = $state(false);
@@ -135,8 +146,14 @@ export class ProtectionController {
   private async read(input: ProtectionInventory) {
     const request = ++this.request;
     this.loading = true;
+    const began = this.orders?.begin();
     try {
-      const state = await this.port.desktopProtectionState(input);
+      const { account, ...state } = await this.port.desktopProtectionState(input).catch((error: unknown) => {
+        if (!this.disposed) void this.orders?.refresh();
+        throw error;
+      });
+      if (this.disposed) return;
+      if (account && began) this.orders?.adopt(account, began);
       if (request !== this.request || this.disposed) return;
       if (!state?.plan || !state.items || !Array.isArray(state.issues)) throw new Error(t('listing.protectedUnavailable'));
       const quantity = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 0xffff_ffff;

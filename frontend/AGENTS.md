@@ -226,11 +226,16 @@ that show a display string keep the typed detail beside it (`errorDetail`).
 
 The shell owns the one orders controller (`desktop/orders/controller.svelte.ts`);
 My orders, Gaming Mode's Orders, Sell's receipts and the fix counts all read
-it, so a view never fetches orders of its own. Off screen it loads quietly: on
-a session change, after a send, and when the holdings read changes. A quiet
-load never opens a sign-in, never reports to `onchanged` (that would start
-another holdings read) and keeps the rows on failure. An answer older than a
-change made here is asked for again, never committed.
+it, so a view never fetches orders of its own. Every completed holdings read
+(`protection_state`) carries the account's orders as `account`, and
+`ProtectionController` hands them to `orders.adopt`; whatever can change a
+listing (a send, a trade, an edit) therefore asks for holdings, not for orders.
+`fetch_orders` is for the player's own view (opening My orders, Refresh), a
+session change, and a holdings read that could not answer at all. `adopt` and a
+quiet load never open a sign-in, never report to `onchanged` (that would start
+another holdings read) and keep the rows on failure. An answer older than a
+change made here is never committed. Orders the app cannot decode arrive as
+`unread`: nothing may treat one as "not listed".
 
 An auth-gated surface that fetches on mount (My orders) must route a
 `needs_login` / `needs_unlock` rejection to the auth dialogs via an

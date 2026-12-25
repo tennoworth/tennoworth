@@ -197,6 +197,9 @@
   {#if controller.phase === 'error'}
     <RetryNotice message={t(controller.orders.length > 0 ? 'orders.refreshFailed' : 'orders.loadFailed', { error: controller.error ?? '' })} onretry={controller.loadOrders} />
   {/if}
+  {#if controller.unreadText && controller.phase !== 'locked'}
+    <div class="line" role="status"><span class="exp">{controller.unreadText}</span></div>
+  {/if}
   {#if controller.phase === 'locked'}
     <div class="line locked">
       {#if controller.authCode === 'needs_login'}
@@ -208,7 +211,7 @@
         <button type="button" class="btn" onclick={() => controller.requestAuth('needs_login')}>{t('orders.signInAgain')}</button>
       {/if}
     </div>
-  {:else if controller.phase === 'done' && controller.orders.length === 0}
+  {:else if controller.phase === 'done' && controller.orders.length === 0 && controller.unread.length === 0}
     <div class="line"><span class="exp">{t('orders.none')}</span></div>
   {:else if controller.orders.length > 0}
     <div class="scroll" {@attach fitTable}>

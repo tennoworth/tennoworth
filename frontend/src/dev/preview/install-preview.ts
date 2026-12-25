@@ -69,7 +69,7 @@ export async function installPreview() {
     check_update: updateOffered ? { ...noUpdate, outcome: 'ok', available: true, support: 'supported', version: 'next-preview' } : noUpdate,
     refresh_history: { updated: false, body: null },
     refresh_market: { updated: false, status: 'offline' },
-    fetch_orders: [], list_watches: [], list_trades: [], list_notifications: [],
+    fetch_orders: { orders: [], unread: [] }, list_watches: [], list_trades: [], list_notifications: [],
     order_verdicts: { evidence: { kind: 'none', gap: 'no_scan' }, orders: {} },
     get_notification_preferences: { popups: true, copy_whisper: false, categories: Object.fromEntries(NOTIFICATION_CATEGORIES.map(k => [k, { enabled: true, native: true, in_game: false }])) },
     latest_watch_offer: null, current_game_notice: null,
@@ -200,7 +200,9 @@ export async function installPreview() {
     if (scenario === 'keyring-unavailable') {
       if (cmd === 'wfm_logout') keyringSignedOut = true;
       if (cmd === 'wfm_auth_status') return Promise.resolve({ logged_in: !keyringSignedOut, unlocked: false });
-      if (cmd === 'fetch_orders') return Promise.reject(keyringSignedOut ? { code: 'needs_login', message: 'Sign in to warframe.market.' } : { code: 'needs_unlock', message: 'Opening your saved warframe.market sign-in.' });
+      const refusal = keyringSignedOut ? { code: 'needs_login', message: 'Sign in to warframe.market.' } : { code: 'needs_unlock', message: 'Opening your saved warframe.market sign-in.' };
+      if (cmd === 'fetch_orders') return Promise.reject(refusal);
+      if (cmd === 'protection_state' && preview) return preview(cmd, args).then((state) => ({ ...state as object, account: { status: 'failed', error: { ...refusal, category: null, http_status: null } } }));
       if (cmd === 'unlock_jwt') return Promise.reject({ code: 'keyring_unavailable', message: 'Your system keyring didn’t answer (org.freedesktop.secrets was not provided by any .service files).' });
     }
     // `sell-sizes` serves a snapshot whose fish sizes carry their own prices.
@@ -212,7 +214,7 @@ export async function installPreview() {
       return Promise.all([domain, previewMarket()]).then(([evaluate, market]) => previewProtection(evaluate, market, {
         plan: protectionPlan, reserveCopies: Number(localStorage.getItem('reserve-copies') ?? 0), snapshotId: snapshot.owned.length ? 1 : null,
         orders: protectionPlan.goal ? null : [], ordersError: 'Open the protected-plan sample to preview a pinned goal.',
-      }, args?.inventory as ProtectionInventory, (args?.inventory as ProtectionInventory).rows));
+      }, args?.inventory as ProtectionInventory, (args?.inventory as ProtectionInventory).rows)).then((state) => ({ ...state, account: { status: 'read', orders: [], unread: [] } }));
     }
     if (cmd === 'get_price_report_preferences') return Promise.resolve({ ...priceReports });
     if (cmd === 'include_riven_sales') {

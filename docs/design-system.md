@@ -521,9 +521,12 @@ changes paused until a refresh succeeds.
 What a click did shows where it was made. A listed pick becomes a receipt in
 its own row (listed, hidden or visible, Make visible, My orders), and Own
 shows the copies listed at that rank and variant. Both say what the account's
-orders say: the send vouches for a receipt only until the next read of the
-orders, and a listing that is sold, edited or deleted anywhere changes or
-drops its receipt. Hiding a pick leaves an Undo receipt in its
+orders say, from the read the free copies come from: the send vouches for a
+receipt only until the next read of the orders, and a listing that is sold,
+edited or deleted anywhere changes or drops its receipt at the next read,
+whichever view is open. A created listing no read has shown yet stays listed
+for a minute, and one the app cannot read stays listed; My orders and Gaming
+Mode's Orders say how many it cannot read, never "No active listings". Hiding a pick leaves an Undo receipt in its
 slot until the pick set changes. A scan that lands while the table is on
 screen updates values in place and keeps the row order; the count bar offers
 Re-sort, and sorting or filtering applies the new order. Nothing animates in. Empty inventory is not

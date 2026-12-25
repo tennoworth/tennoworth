@@ -1,21 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import type { OwnOrder } from '../../contracts/generated/desktop';
-import { ListingReceipts, type FetchedOrders } from './receipts.svelte';
+import type { OwnOrder, UnreadOrder } from '../../contracts/generated/desktop';
+import { ListingReceipts, UNSEEN_LISTING_MS, type FetchedOrders } from './receipts.svelte';
 
 /** The orders as last fetched; `fetch` answers a read that began now. */
 function book() {
   let clock = 0;
-  const state = { orders: [] as OwnOrder[], asOf: 0, settled: new Map<string, number>() };
+  let wall = 0;
+  const state = { orders: [] as OwnOrder[], unread: [] as UnreadOrder[], asOf: 0, readAt: 0, settled: new Map<string, number>(), known: new Set<string>() };
   const source: FetchedOrders = {
     get orders() { return state.orders; },
     mark: () => ++clock,
+    get unread() { return state.unread; },
+    get readAt() { return state.readAt; },
+    known: (id) => state.known.has(id),
     asOf: (id) => Math.max(state.asOf, state.settled.get(id ?? '') ?? 0),
   };
   return {
     source, begin: () => ++clock,
-    land(began: number, orders: OwnOrder[]) { state.orders = orders; state.asOf = began; },
-    fetch(orders: OwnOrder[]) { this.land(this.begin(), orders); },
-    remove(id: string) { state.orders = state.orders.filter(order => order.id !== id); state.settled.set(id, ++clock); },
+    now: () => wall, wait(ms: number) { wall += ms; },
+    land(began: number, orders: OwnOrder[], unread: UnreadOrder[] = []) { Object.assign(state, { orders, unread, asOf: began, readAt: wall }); for (const o of orders) state.known.add(o.id); },
+    fetch(orders: OwnOrder[], unread: UnreadOrder[] = []) { this.land(this.begin(), orders, unread); },
+    remove(id: string) { state.known.add(id); state.orders = state.orders.filter(order => order.id !== id); state.settled.set(id, ++clock); },
   };
 }
 const order = (id: string, slug: string, over: Partial<OwnOrder> = {}): OwnOrder => ({ id, item_id: slug, slug, name: slug, platinum: 6, quantity: 1, visible: true, rank: null, subtype: null, side: 'sell', per_trade: null, ...over });
@@ -57,7 +62,7 @@ describe('ListingReceipts', () => {
     );
     expect(receipts.forRow('lith_a1_relic', 'intact')).toMatchObject({ quantity: 3, platinum: 2, orderId: 'intact' });
     expect(receipts.forRow('lith_a1_relic', 'radiant')).toBeUndefined();
-    expect(receipts.listedFor('lith_a1_relic', 'intact')).toBe(3);
+    expect(receipts.listedFor({ slug: 'lith_a1_relic', subtype: 'intact' }, null)).toBe(3);
   });
 
   it('does not guess when results cannot be matched to what was sent', () => {
@@ -80,7 +85,7 @@ describe('ListingReceipts against the fetched orders', () => {
     expect(receipts.forRow('primed_flow', null, 0)).toMatchObject({ quantity: 2 });
     expect(receipts.forRow('primed_flow', null, null)).toMatchObject({ quantity: 2 });
     expect(receipts.forRow('primed_flow', null, 10)).toBeUndefined();
-    expect(receipts.listedFor('primed_flow', null, 10)).toBe(0);
+    expect(receipts.listedFor({ slug: 'primed_flow', subtype: null, rank: 10 }, null)).toBe(0);
   });
 
   it('keeps a fresh receipt until a read that began after the send lands', () => {
@@ -92,7 +97,7 @@ describe('ListingReceipts against the fetched orders', () => {
     // That read may have been answered before the send.
     orders.land(slow, []);
     expect(receipts.forRow('primed_flow', null, 0)).toMatchObject({ quantity: 2, platinum: 30, visible: false });
-    expect(receipts.listedFor('primed_flow', null, 0)).toBe(2);
+    expect(receipts.listedFor({ slug: 'primed_flow', subtype: null, rank: 0 }, null)).toBe(2);
   });
 
   it('then says what the order says', () => {
@@ -101,7 +106,7 @@ describe('ListingReceipts against the fetched orders', () => {
     receipts.record([sentFlow], [okFlow]);
     orders.fetch([order('flow', 'primed_flow', { rank: 0, platinum: 50, quantity: 1, visible: true })]);
     expect(receipts.forRow('primed_flow', null, 0)).toMatchObject({ quantity: 1, platinum: 50, visible: true });
-    expect(receipts.listedFor('primed_flow', null, 0)).toBe(1);
+    expect(receipts.listedFor({ slug: 'primed_flow', subtype: null, rank: 0 }, null)).toBe(1);
   });
 
   it('gives the price of one copy for an order sold in lots', () => {
@@ -115,12 +120,71 @@ describe('ListingReceipts against the fetched orders', () => {
   // Sold, closed by the app after a trade, or deleted on the website.
   it('drops a receipt whose order is gone, and offers nothing to act on', () => {
     const orders = book();
-    const receipts = new ListingReceipts(orders.source);
+    const receipts = new ListingReceipts(orders.source, orders.now);
     receipts.record([sentFlow], [okFlow]);
+    orders.fetch([order('flow', 'primed_flow', { rank: 0 })]);
     orders.fetch([order('other', 'primed_flow', { rank: 10 })]);
     expect(receipts.forRow('primed_flow', null, 0)).toBeUndefined();
-    expect(receipts.listedFor('primed_flow', null, 0)).toBe(0);
-    expect(receipts.listedFor('primed_flow', null, 10)).toBe(1);
+    expect(receipts.listedFor({ slug: 'primed_flow', subtype: null, rank: 0 }, null)).toBe(0);
+    expect(receipts.listedFor({ slug: 'primed_flow', subtype: null, rank: 10 }, null)).toBe(1);
+  });
+
+  // warframe.market does not say how soon a new listing can be read back.
+  it('waits a minute for a created order no read has shown yet, then believes the reads', () => {
+    const orders = book();
+    const receipts = new ListingReceipts(orders.source, orders.now);
+    orders.wait(5);
+    receipts.record([sentFlow], [okFlow]);
+    expect(receipts.askAgainAt).toBeNull();
+    orders.wait(1_000);
+    orders.fetch([]);
+    expect(receipts.forRow('primed_flow', null, 0)).toMatchObject({ quantity: 2 });
+    expect(receipts.listedFor({ slug: 'primed_flow', rank: 0 }, 0)).toBe(2);
+    expect(receipts.askAgainAt).toBe(5 + UNSEEN_LISTING_MS);
+    orders.wait(UNSEEN_LISTING_MS - 1_000);
+    orders.fetch([]);
+    expect(receipts.forRow('primed_flow', null, 0)).toBeUndefined();
+    expect(receipts.askAgainAt).toBeNull();
+  });
+
+  it.each([
+    ['deleted or sold by the app', (orders: ReturnType<typeof book>) => { orders.remove('flow'); orders.fetch([]); }, okFlow],
+    ['read back once', (orders: ReturnType<typeof book>) => { orders.fetch([order('flow', 'primed_flow', { rank: 0 })]); orders.fetch([]); }, okFlow],
+    ['an order that was already open', (orders: ReturnType<typeof book>) => { orders.fetch([]); }, { ...okFlow, action: 'updated' as const }],
+  ])('does not wait for one %s', (_, then, result) => {
+    const orders = book();
+    const receipts = new ListingReceipts(orders.source, orders.now);
+    receipts.record([sentFlow], [result]);
+    then(orders);
+    expect(receipts.forRow('primed_flow', null, 0)).toBeUndefined();
+    expect(receipts.askAgainAt).toBeNull();
+  });
+
+  // An order this version cannot read is still a listing.
+  it.each([
+    [{ id: 'flow', slug: 'primed_flow', name: null }, true],
+    [{ id: 'flow', slug: null, name: null }, true],
+    [{ id: null, slug: 'primed_flow', name: null }, true],
+    [{ id: null, slug: null, name: null }, true],
+    [{ id: 'other', slug: 'primed_flow', name: null }, false],
+    [{ id: null, slug: 'barrel', name: null }, false],
+  ])('never calls a listing gone while it may be the unreadable %o', (unread, kept) => {
+    const orders = book();
+    const receipts = new ListingReceipts(orders.source, orders.now);
+    receipts.record([sentFlow], [okFlow]);
+    orders.fetch([order('flow', 'primed_flow', { rank: 0 })]);
+    orders.fetch([order('b', 'barrel')], [unread]);
+    expect(!!receipts.forRow('primed_flow', null, 0)).toBe(kept);
+  });
+
+  // Prices and the review count listed copies as holdings do; so does Own.
+  it('says what holdings counted, and reads the orders only where holdings could not', () => {
+    const orders = book();
+    orders.fetch([order('a', 'part', { quantity: 3 })]);
+    const receipts = new ListingReceipts(orders.source, orders.now);
+    expect(receipts.listedFor({ slug: 'part' }, 2)).toBe(2);
+    expect(receipts.listedFor({ slug: 'part' }, 0)).toBe(0);
+    expect(receipts.listedFor({ slug: 'part' }, null)).toBe(3);
   });
 
   it('drops it at once when the order is deleted before any later read', () => {
@@ -135,7 +199,7 @@ describe('ListingReceipts against the fetched orders', () => {
     const orders = book();
     orders.fetch([order('a', 'part', { quantity: 3 }), order('b', 'part', { quantity: 1 }), order('bid', 'part', { side: 'buy', quantity: 9 }), order('r', 'part', { subtype: 'radiant' })]);
     const receipts = new ListingReceipts(orders.source);
-    expect(receipts.listedFor('part', null)).toBe(4);
+    expect(receipts.listedFor({ slug: 'part', subtype: null }, null)).toBe(4);
     // A pick still has free copies to list, so it keeps its List button.
     expect(receipts.forRow('part', null)).toBeUndefined();
   });

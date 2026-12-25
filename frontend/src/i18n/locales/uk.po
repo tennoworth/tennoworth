@@ -4960,6 +4960,12 @@ msgctxt "listing.planRead"
 msgid "Orders read - plan updated with your live listings."
 msgstr "Замовлення прочитано - план оновлено з урахуванням активних лотів."
 
+#. Review dialog error: warframe.market returned orders in a form the app does not understand, so nothing can be sent.
+#, fuzzy
+msgctxt "listing.ordersUnread"
+msgid "This version can't read {count} of your listings, so it can't tell what a send would replace. Check your orders on warframe.market."
+msgstr "Ця версія не може прочитати частину ваших оголошень ({count}) і не знає, що замінить надсилання. Перевірте свої ордери на warframe.market."
+
 #. Review dialog warning.
 #, fuzzy
 msgctxt "listing.ordersChanged"
@@ -7025,6 +7031,12 @@ msgstr "Увійти"
 msgctxt "orders.signInAgain"
 msgid "Sign in again"
 msgstr "Увійти знову"
+
+#. Line above the listings: warframe.market returned some of the player's orders in a form the app does not understand. The item names may follow after a dot.
+#, fuzzy
+msgctxt "orders.unread"
+msgid "This version can't read {count, plural, one {# listing} other {# listings}}. Check your orders on warframe.market."
+msgstr "Ця версія не може прочитати {count, plural, one {# оголошення} few {# оголошення} many {# оголошень} other {# оголошення}}. Перевірте свої ордери на warframe.market."
 
 #. In place of the table.
 #, fuzzy

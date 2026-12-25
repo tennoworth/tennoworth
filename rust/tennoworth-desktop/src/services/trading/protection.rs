@@ -4,7 +4,6 @@ use market_domain::limits::MAX_PROTECTED;
 use market_domain::orders::OwnSellBook;
 use serde::{Deserialize, Serialize};
 
-use super::OrdersRead;
 use crate::persistence::Db;
 use crate::services::market::sellables::MarketData;
 use crate::services::wfm::session::WfmSession;
@@ -340,7 +339,6 @@ pub fn state(
     db: &Db,
     market: &MarketData,
     orders: Result<serde_json::Value, String>,
-    read: Option<OrdersRead<'_>>,
     judge: &super::verdicts::Judge,
 ) -> Result<ProtectionState, String> {
     let plan = ProtectionPlan::load(db)?;
@@ -351,14 +349,9 @@ pub fn state(
     } else {
         Scan::Missing
     };
-    let book = orders.and_then(|body| sell_book(&body));
-    let orders = book
-        .as_ref()
-        .map_err(Clone::clone)
-        .and_then(OwnSellBook::holdings);
-    if let (Ok(_), Ok(book), Some(read)) = (&orders, book, read) {
-        read.keep(book);
-    }
+    let orders = orders
+        .and_then(|body| sell_book(&body))
+        .and_then(|book| book.holdings());
     let mut input = holdings_input(db, market, &plan, held, orders, scan, &[])?;
     judge.apply(&mut input);
     let holdings = market_domain::holdings::holdings(&input);
@@ -383,7 +376,6 @@ pub fn guidance_state(
     db: &Db,
     market: &MarketData,
     orders: Result<serde_json::Value, String>,
-    read: Option<OrdersRead<'_>>,
     inventory: GuidanceInventory,
     judge: &super::verdicts::Judge,
 ) -> Result<ProtectionState, String> {
@@ -408,7 +400,7 @@ pub fn guidance_state(
     if snapshot_id.is_some() && validate_snapshot(db, inventory.snapshot_id).is_ok() {
         let held = market.held_rows(db)?;
         if compared(&inventory.rows, market) == compared(&held.rows, market) {
-            return state(db, market, orders, read, judge);
+            return state(db, market, orders, judge);
         }
     }
     let input = holdings_input(
@@ -630,8 +622,7 @@ mod tests {
             } else {
                 Err("Disconnected".into())
             };
-            let result =
-                guidance_state(&db, &market, orders, None, input, &Default::default()).unwrap();
+            let result = guidance_state(&db, &market, orders, input, &Default::default()).unwrap();
             assert_eq!(
                 result.snapshot_id, case.expected_snapshot_id,
                 "{}",
@@ -680,7 +671,6 @@ mod tests {
             &db,
             &market,
             Err("Disconnected".into()),
-            None,
             input,
             &Default::default(),
         )
@@ -731,7 +721,6 @@ mod tests {
             &db,
             &market,
             Err("Disconnected".into()),
-            None,
             invalid,
             &Default::default()
         )
@@ -783,7 +772,6 @@ mod tests {
             &db,
             &market,
             Ok(serde_json::json!({"data":{"sell":[],"buy":[]}})),
-            None,
             input.clone(),
             &Default::default(),
         )
@@ -795,7 +783,6 @@ mod tests {
             &db,
             &market,
             Ok(serde_json::json!({"data":{"sell":[],"buy":[]}})),
-            None,
             input,
             &Default::default(),
         )
@@ -871,7 +858,6 @@ mod tests {
             &db,
             &market,
             Err("Disconnected".into()),
-            None,
             &Default::default(),
         )
         .unwrap();
@@ -892,7 +878,6 @@ mod tests {
             &db,
             &market,
             Err("Disconnected".into()),
-            None,
             &Default::default(),
         )
         .unwrap();
@@ -905,7 +890,6 @@ mod tests {
             &db,
             &market,
             Ok(serde_json::json!({ "sell_orders": [] })),
-            None,
             &Default::default(),
         )
         .unwrap();
@@ -917,7 +901,6 @@ mod tests {
             &db,
             &market,
             Err("Disconnected".into()),
-            None,
             &Default::default()
         )
         .is_err());
@@ -960,7 +943,7 @@ mod tests {
         )
         .unwrap();
         let orders = || Ok(serde_json::json!({"data":{"sell":[],"buy":[]}}));
-        let checked = state(&db, &market, orders(), None, &Default::default()).unwrap();
+        let checked = state(&db, &market, orders(), &Default::default()).unwrap();
         assert!(checked.goal_unresolved);
         assert!(checked
             .issues
@@ -980,7 +963,6 @@ mod tests {
             &db,
             &market,
             orders(),
-            None,
             GuidanceInventory {
                 snapshot_id: None,
                 rows: vec![HeldRow {
@@ -1001,7 +983,7 @@ mod tests {
 
         db.set_setting(KEY, r#"{"reserves":{},"goal":null}"#)
             .unwrap();
-        let resolved = state(&db, &market, orders(), None, &Default::default()).unwrap();
+        let resolved = state(&db, &market, orders(), &Default::default()).unwrap();
         assert!(!resolved.goal_unresolved);
         assert_eq!(resolved.items["barrel"].available, Some(3));
     }
@@ -1084,50 +1066,27 @@ mod tests {
 
     #[test]
     fn the_tray_reads_only_the_orders_read_for_the_current_sign_in() {
-        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
-        let market: MarketData =
-            serde_json::from_value(serde_json::json!({"items":{"arcane_energize":{}}})).unwrap();
-        let body = || {
-            Ok(
-                serde_json::json!({"data":[{"id":"o","itemId":"arcane","type":"sell","platinum":40,
+        let book = || {
+            sell_book(
+                &serde_json::json!({"data":[{"id":"o","itemId":"arcane","type":"sell","platinum":40,
                 "quantity":1,"rank":5,"item":{"slug":"arcane_energize"}}]}),
             )
+            .unwrap()
         };
         let session = session_as("tray-reads-a");
         assert_eq!(signed_in_orders(&session), None);
         let a = session.require_signed_in().unwrap();
-        state(
-            &db,
-            &market,
-            body(),
-            Some(a.reads.start_read()),
-            &Default::default(),
-        )
-        .unwrap();
+        a.reads.start_read().keep(book());
         assert_eq!(signed_in_orders(&session), Some(one_sell()));
 
         session.debug_set_unlocked(unlocked_as("tray-reads-b"));
         assert_eq!(signed_in_orders(&session), None);
         // A's read finishing after the sign-in as B.
-        state(
-            &db,
-            &market,
-            body(),
-            Some(a.reads.start_read()),
-            &Default::default(),
-        )
-        .unwrap();
+        a.reads.start_read().keep(book());
         assert_eq!(signed_in_orders(&session), None);
 
         let b = session.require_signed_in().unwrap();
-        state(
-            &db,
-            &market,
-            body(),
-            Some(b.reads.start_read()),
-            &Default::default(),
-        )
-        .unwrap();
+        b.reads.start_read().keep(book());
         assert_eq!(signed_in_orders(&session), Some(one_sell()));
     }
 

@@ -1,6 +1,7 @@
 // Listing-health wiring for the My orders panel: the desktop's order
 // verdicts, the "Check live" round-trip, and that a quantity fix goes through
 // the desktop, which judges it again before it changes anything.
+import { ordersRead } from '../../dev/testing/own-orders';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { screen, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
@@ -17,7 +18,7 @@ afterEach(() => { cleanup(); removeTauri(); });
 
 const ORDERS = [
       { id: 'o1', platinum: 20, visible: true, quantity: 1, rank: 0, name: 'Primed Flow', slug: 'primed_flow', item_id: 'primed_flow', side: 'sell' as const, per_trade: null, subtype: null },
-      { id: 'o2', platinum: 30, visible: true, quantity: 3, name: 'Ash Prime Blueprint', slug: 'ash_prime_blueprint', item_id: 'ash_prime_blueprint', side: 'sell' as const, per_trade: null, subtype: null },
+      { id: 'o2', platinum: 30, visible: true, quantity: 3, rank: null, name: 'Ash Prime Blueprint', slug: 'ash_prime_blueprint', item_id: 'ash_prime_blueprint', side: 'sell' as const, per_trade: null, subtype: null },
   ];
 
 type Verdicts = Record<string, Partial<OrderQuantity>> | 'unreadable' | { gap: Gap };
@@ -52,7 +53,7 @@ function renderPanel({ marketStaleness, activity, ...input }: Omit<OrdersInput, 
 
 function makeTransport(overrides: Partial<DesktopCapabilities> = {}) {
   return {
-    fetchOrders: vi.fn().mockResolvedValue(ORDERS),
+    fetchOrders: vi.fn().mockResolvedValue(ordersRead(ORDERS)),
     updateOrder: vi.fn().mockResolvedValue({ status: 'ok' }),
     deleteOrder: vi.fn().mockResolvedValue(undefined),
     applyQuantityFix: vi.fn().mockResolvedValue({ order_id: 'o2', status: 'ok', message: null }),
@@ -63,9 +64,9 @@ function makeTransport(overrides: Partial<DesktopCapabilities> = {}) {
 
 describe('MyOrdersPanel listing health', () => {
   it('keeps an unreported visibility state unknown and blocks its toggle', async () => {
-    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue([
+    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue(ordersRead([
       { ...ORDERS[0], visible: null },
-    ]) });
+    ])) });
     renderPanel({ transport });
     await screen.findByText('Primed Flow');
     const toggle = screen.getByTitle('Visibility unavailable; refresh orders') as HTMLButtonElement;
@@ -109,12 +110,12 @@ describe('MyOrdersPanel listing health', () => {
 
   it('tells listings of one item apart by rank and variant, in text and in control names', async () => {
     const arcane = { ...ORDERS[0], name: 'Arcane Energize', slug: 'arcane_energize' };
-    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue([
+    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue(ordersRead([
       { ...arcane, id: 'a0', rank: 0 },
       { ...arcane, id: 'a5', rank: 5 },
       { ...ORDERS[0], id: 'fish', name: 'Mawfish', slug: 'mawfish', rank: null, subtype: 'large' },
       { ...ORDERS[1], rank: null },
-    ]) });
+    ])) });
     renderPanel({ transport });
     await screen.findByText('Mawfish');
     expect([...document.querySelectorAll('.orders-table .item-id')].map((el) => el.textContent?.trim())).toEqual([
@@ -222,10 +223,10 @@ describe('MyOrdersPanel listing health', () => {
   it('states a snapshot drift as a change to your ask, with the snapshot\'s real age', async () => {
     const book = { vol: 20, low_sell: 50, avg: 50, median_now: 50, median_90d: 50 };
     const market = { updated_at: '2026-10-02T12:00:00Z', items: { primed_flow: book, ash_prime_blueprint: { ...book, low_sell: 30, avg: 30, median_now: 30, median_90d: 30 } } } as unknown as Market;
-    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue([
+    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue(ordersRead([
       { ...ORDERS[0], platinum: 90 },
       { ...ORDERS[1], platinum: 50, quantity: 6, per_trade: 6 },
-    ]) });
+    ])) });
     renderPanel({ transport, market, marketStaleness: '3 d ago' });
     const cut = await screen.findByText(/may be above market \(44% cut by the snapshot\)/);
     expect(cut.getAttribute('title')).toBe("Matching the last snapshot's clearing price (50p) cuts your ask by 44% - a starting point, not a quote.");
@@ -245,10 +246,10 @@ describe('MyOrdersPanel listing health', () => {
       slug: 'arcane_energize', rank: 0, subtype: null, sells: [7.2], buys: [],
       low_sell: 7.2, top_buy: null, own_ask: 8, own_bid: null, error: null,
     }]), undefined);
-    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue([{
+    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue(ordersRead([{
       id: 'bulk', platinum: 48, quantity: 12, visible: false, rank: 0,
       name: 'Arcane Energize', slug: 'arcane_energize', item_id: 'arcane_energize', side: 'sell' as const, per_trade: 6, subtype: null,
-    }]) });
+    }])) });
     renderPanel({ transport });
     await screen.findByText('Arcane Energize');
     await fireEvent.click(screen.getByRole('button', { name: 'Check live' }));
@@ -308,7 +309,7 @@ describe('MyOrdersPanel order verdicts', () => {
   });
 
   it('advises on a ranked listing past its rank\'s free copies', async () => {
-    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue([{ ...ORDERS[0], id: 'a5', name: 'Arcane Energize', slug: 'arcane_energize', rank: 5, quantity: 4 }]) });
+    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue(ordersRead([{ ...ORDERS[0], id: 'a5', name: 'Arcane Energize', slug: 'arcane_energize', rank: 5, quantity: 4 }])) });
     ledger({ a5: { kind: 'rank_short', listed: 4, fits: 1, certain: false } });
     renderPanel({ transport });
     await screen.findByText('1 above the rank\'s free copies');
@@ -389,7 +390,7 @@ describe('MyOrdersPanel order verdicts', () => {
 // The platinum beside the count is what the sell listings ask, so a buy order
 // belongs in neither.
 it('counts the same listings in Listed as in its platinum', async () => {
-  const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue([...ORDERS, { ...ORDERS[0], id: 'bid', side: 'buy' as const, platinum: 7 }]) });
+  const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue(ordersRead([...ORDERS, { ...ORDERS[0], id: 'bid', side: 'buy' as const, platinum: 7 }])) });
   renderPanel({ transport });
   await waitFor(() => expect(screen.getByRole('group', { name: 'Orders summary' }).textContent?.trim()).toBe('Listed2 · 110p'));
   expect(screen.getByRole('button', { name: 'All 3' })).toBeTruthy();
@@ -397,7 +398,7 @@ it('counts the same listings in Listed as in its platinum', async () => {
 
 describe('MyOrdersPanel after a failed refresh', () => {
   it('keeps the last confirmed rows readable and pauses changes', async () => {
-    const fetchOrders = vi.fn().mockResolvedValueOnce(ORDERS).mockRejectedValueOnce(new Error('network down'));
+    const fetchOrders = vi.fn().mockResolvedValueOnce(ordersRead(ORDERS)).mockRejectedValueOnce(new Error('network down'));
     renderPanel({ transport: makeTransport({ fetchOrders }) });
     await waitFor(() => expect(screen.getByText('Primed Flow')).toBeTruthy());
     await fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
@@ -428,6 +429,16 @@ describe('MyOrdersPanel under a price rule of the player\'s own', () => {
   });
 });
 
+describe('MyOrdersPanel listings it cannot read', () => {
+  const odd = { id: 'odd', slug: 'barrel', name: 'Barrel' };
+  it.each([[ORDERS, 'Primed Flow'], [[], null]])('says so beside those it can, never that there are none', async (orders, beside) => {
+    renderPanel({ transport: makeTransport({ fetchOrders: vi.fn().mockResolvedValue(ordersRead(orders, [odd])) }) });
+    expect(await screen.findByText("This version can't read 1 listing. Check your orders on warframe.market. · Barrel")).toBeTruthy();
+    if (beside) expect(screen.getByText(beside)).toBeTruthy();
+    expect(screen.queryByText('No active listings.')).toBeNull();
+  });
+});
+
 // A listing that sells kept copies is fixed by lowering it or by keeping
 // fewer, so the row offers the Keep editor beside Set qty, and alone when
 // the keep rules leave nothing to lower to.
@@ -436,7 +447,7 @@ describe('MyOrdersPanel kept-copies listings', () => {
   const stock = { ...ORDERS[1], id: 's', name: 'Stock', slug: 'stock', item_id: 'stock', quantity: 3 };
   const mount = (onkeeprules?: () => void) => {
     ledger({ b: { kind: 'kept', listed: 3, fits: 0, scanned: 3 }, s: { kind: 'kept', listed: 3, fits: 2, scanned: 3 } });
-    renderPanel({ transport: makeTransport({ fetchOrders: vi.fn().mockResolvedValue([barrel, stock]) }), onkeeprules });
+    renderPanel({ transport: makeTransport({ fetchOrders: vi.fn().mockResolvedValue(ordersRead([barrel, stock])) }), onkeeprules });
   };
 
   it('offers the keep rules on every kept-copies listing, with nothing to lower to as well', async () => {

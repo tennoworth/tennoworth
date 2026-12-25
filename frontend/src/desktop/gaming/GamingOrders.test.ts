@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { ordersRead } from '../../dev/testing/own-orders';
 import { cleanup, screen, waitFor } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import GamingOrders from './GamingOrders.svelte';
@@ -22,7 +23,7 @@ const listing = (id: string, name: string): OwnOrder => ({ id, item_id: id, slug
 // starts on a fix it can apply.
 it('shows an unfixable kept-copies listing as a row with nothing to press', async () => {
   desktop({ barrel: verdict('kept', 0), stock: verdict('kept', 2) });
-  const transport = { fetchOrders: vi.fn().mockResolvedValue([listing('barrel', 'Barrel'), listing('stock', 'Stock')]), updateOrder: vi.fn() } as unknown as DesktopCapabilities;
+  const transport = { fetchOrders: vi.fn().mockResolvedValue(ordersRead([listing('barrel', 'Barrel'), listing('stock', 'Stock')])), updateOrder: vi.fn() } as unknown as DesktopCapabilities;
   render(OrdersViewHarness, { props: { view: GamingOrders,
     input: { transport, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market },
     active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(), onsignin: vi.fn(),
@@ -41,7 +42,7 @@ it('shows an unfixable kept-copies listing as a row with nothing to press', asyn
 // copies another listing takes): each is its own row, never a duplicate key.
 it('lists every issue of one listing as its own row', async () => {
   desktop({ barrel: verdict('over_listed', 1) }, [{ slug: 'barrel', rank: 0, subtype: null, low_sell: 10, top_buy: null, sells: [10, 11, 12], buys: [] }]);
-  const transport = { fetchOrders: vi.fn().mockResolvedValue([listing('barrel', 'Barrel')]), updateOrder: vi.fn() } as unknown as DesktopCapabilities;
+  const transport = { fetchOrders: vi.fn().mockResolvedValue(ordersRead([listing('barrel', 'Barrel')])), updateOrder: vi.fn() } as unknown as DesktopCapabilities;
   render(OrdersViewHarness, { props: { view: GamingOrders,
     input: { transport, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market },
     active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(), onsignin: vi.fn(),
@@ -56,7 +57,7 @@ it('lists every issue of one listing as its own row', async () => {
 // With nothing to lower to, keeping fewer is the fix the pad can reach.
 it('offers the keep rules on a kept-copies listing with nothing to lower to', async () => {
   desktop({ barrel: verdict('kept', 0) });
-  const transport = { fetchOrders: vi.fn().mockResolvedValue([listing('barrel', 'Barrel')]), updateOrder: vi.fn() } as unknown as DesktopCapabilities;
+  const transport = { fetchOrders: vi.fn().mockResolvedValue(ordersRead([listing('barrel', 'Barrel')])), updateOrder: vi.fn() } as unknown as DesktopCapabilities;
   const onkeeprules = vi.fn();
   render(OrdersViewHarness, { props: { view: GamingOrders,
     input: { transport, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market, onkeeprules },
@@ -74,7 +75,7 @@ it('offers the keep rules on a kept-copies listing with nothing to lower to', as
 // On the pad, a verdict the app cannot vouch for is a row to read.
 it('shows a verdict the app cannot vouch for as a row with nothing to press', async () => {
   desktop({ barrel: { ...verdict('excess', 1), certain: false } });
-  const transport = { fetchOrders: vi.fn().mockResolvedValue([listing('barrel', 'Barrel')]), updateOrder: vi.fn(), applyQuantityFix: vi.fn() } as unknown as DesktopCapabilities;
+  const transport = { fetchOrders: vi.fn().mockResolvedValue(ordersRead([listing('barrel', 'Barrel')])), updateOrder: vi.fn(), applyQuantityFix: vi.fn() } as unknown as DesktopCapabilities;
   render(OrdersViewHarness, { props: { view: GamingOrders,
     input: { transport, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market },
     active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(), onsignin: vi.fn(),
@@ -89,7 +90,7 @@ it('shows a verdict the app cannot vouch for as a row with nothing to press', as
 // above them, with Retry; only a first load that fails has nothing to keep.
 it('keeps the loaded orders when a refresh fails', async () => {
   desktop({});
-  const fetchOrders = vi.fn().mockResolvedValueOnce([listing('barrel', 'Barrel')]).mockRejectedValue(new Error('network down'));
+  const fetchOrders = vi.fn().mockResolvedValueOnce(ordersRead([listing('barrel', 'Barrel')])).mockRejectedValue(new Error('network down'));
   const transport = { fetchOrders, updateOrder: vi.fn() } as unknown as DesktopCapabilities;
   const market = { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market;
   const view = render(OrdersViewHarness, { props: { view: GamingOrders,
@@ -110,7 +111,7 @@ it.each([true, false])('tries the saved sign-in once without a dialog, and offer
   const onconnect = vi.fn(); const onsignin = vi.fn();
   const onauthrequired = vi.fn(async () => {
     if (!opens) return;
-    fetchOrders.mockResolvedValue([listing('barrel', 'Barrel')]);
+    fetchOrders.mockResolvedValue(ordersRead([listing('barrel', 'Barrel')]));
     await view.rerender({ input: { transport, market, onauthrequired, sessionEpoch: 1 }, wfmStatus: { logged_in: true, unlocked: true } });
   });
   const transport = { fetchOrders, updateOrder: vi.fn() } as unknown as DesktopCapabilities;

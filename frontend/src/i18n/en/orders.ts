@@ -64,6 +64,7 @@ export const ORDERS = {
   'orders.unlock': m('Unlock', 'Button: opens the saved warframe.market sign-in.'),
   'orders.signIn': m('Sign in', 'Button: opens the warframe.market sign-in.'),
   'orders.signInAgain': m('Sign in again', 'Button: replaces a saved sign-in that cannot be opened.'),
+  'orders.unread': m('This version can\'t read {count, plural, one {# listing} other {# listings}}. Check your orders on warframe.market.', 'Line above the listings: warframe.market returned some of the player\'s orders in a form the app does not understand. The item names may follow after a dot.'),
   'orders.none': m('No active listings.', 'In place of the table.'),
   'orders.col.item': m('Item', 'Column header.', 12),
   'orders.col.fix': m('Fix', 'Screen reader name of the fix column.'),

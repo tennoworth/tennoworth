@@ -56,10 +56,11 @@
   {:else if controller.phase === 'error' && !controller.orders.length}
     {@render failed(t('orders.loadFailed', { error: controller.error ?? '' }))}
   {:else if controller.phase === 'done' && !controller.orders.length}
-    <div class="gm-empty"><p>{t('gaming.noOrders')}</p></div>
+    <div class="gm-empty"><p>{controller.unreadText ?? t('gaming.noOrders')}</p></div>
   {:else}
     <!-- A failed refresh keeps the orders already loaded and says so above them. -->
     {#if controller.phase === 'error'}{@render failed(t('orders.refreshFailed', { error: controller.error ?? '' }))}{/if}
+    {#if controller.unreadText}<p class="muted" role="status">{controller.unreadText}</p>{/if}
     <ul class="gm-list" data-pad-scroll>
       {#each controller.health as issue, index (`${issue.id}:${issue.kind}`)}
         {const listed = $derived(controller.orderById(issue.id))}

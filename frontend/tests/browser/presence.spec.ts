@@ -153,6 +153,7 @@ for (const theme of ['light', 'dark'] as const) {
               value.core.invoke = (command: string, args: unknown) => command === 'wfm_auth_status'
                 ? Promise.resolve({ logged_in: true, unlocked: false })
                 : command === 'fetch_orders' ? Promise.reject({ code: 'needs_unlock', message: 'Unlock required' })
+                : command === 'protection_state' ? invoke(command, args).then((state: object) => ({ ...state, account: { status: 'failed', error: { code: 'needs_unlock', message: 'Unlock required' } } }))
                 : invoke(command, args);
             },
           });

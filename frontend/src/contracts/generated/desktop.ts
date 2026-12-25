@@ -8,6 +8,8 @@ export type AccessStatus = { revision: number, reason: string, cooldown_until_ms
  */
 mutations_paused: boolean, requests: number, throttles: number, cache_hits: number, cache_misses: number, queue_rejections: number, };
 
+export type AccountOrders = { "status": "read" } & OwnOrders | { "status": "failed", error: CmdError, };
+
 export type Allocation = { owned: number, protected: number,
 /**
  * Local protection only; never authorizes posting without current orders.
@@ -409,6 +411,8 @@ export type OwnOrder = { id: string, item_id: string, slug: string | null, name:
  */
 created_at?: number, };
 
+export type OwnOrders = { orders: Array<OwnOrder>, unread: Array<UnreadOrder>, };
+
 export type PresenceChoice = "online" | "ingame" | "invisible";
 
 export type PresenceProblem = "not_verified" | "refused" | "paused" | "unreachable";
@@ -601,6 +605,8 @@ copies: number,
  * Copies by the rank recorded with them, rank 0 included.
  */
 ranks: { [key in number]: number }, };
+
+export type UnreadOrder = { id: string | null, slug: string | null, name: string | null, };
 
 export type WatchOffer = { watch_id: number, slug: string, name: string,
 /**

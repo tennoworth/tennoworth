@@ -289,7 +289,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
   // a price issue whenever the snapshot is refreshed.
   let listedSincePriced = scenario !== 'orders-listed-since';
   return async (command: string, args?: Record<string, unknown>): Promise<unknown> => {
-    if (command === 'fetch_orders' && !listedSincePriced && native) {
+    if ((command === 'fetch_orders' || command === 'protection_state') && !listedSincePriced && native) {
       listedSincePriced = true;
       const market = await native.market();
       const rows = responses.fetch_orders as Array<{ id: string; slug: string; name: string; platinum: number }>;
@@ -334,7 +334,11 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
         if (unknown) throw { code: 'needs_login', message: 'Sign in to warframe.market to check your listings.' };
         return previewOrderVerdicts(evaluate, market, account, rows);
       }
-      return previewProtection(evaluate, market, account, args?.inventory as ProtectionInventory, rows);
+      const status = responses.wfm_auth_status as { logged_in: boolean; unlocked: boolean };
+      const accountOrders = !status.unlocked ? { status: 'failed', error: { code: status.logged_in ? 'needs_unlock' : 'needs_login', message: account.ordersError, category: null, http_status: null } }
+        : scenario === 'error' || scenario === 'protection-error' ? { status: 'failed', error: { code: 'wfm', message: account.ordersError, category: null, http_status: null } }
+        : { status: 'read', orders: structuredClone(responses.fetch_orders), unread: [] };
+      return { ...previewProtection(evaluate, market, account, args?.inventory as ProtectionInventory, rows), account: accountOrders };
     }
     // The sample's quantity fixes go through: the verdict is the one on screen.
     if (command === 'apply_quantity_fix') {
@@ -386,6 +390,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       if (scenario === 'error' && ['fetch_orders', 'list_watches', 'list_trades', 'riven_comps', 'trade_session_state'].includes(command)) {
         throw { code: 'internal', message: 'Sample connection failure. Retry when the service is available.' };
       }
+      if (command === 'fetch_orders') return { orders: structuredClone(responses.fetch_orders), unread: [] };
       return structuredClone(responses[command]);
     }
     if (command === 'cached_market' && sizesSample) return JSON.stringify(marketFor(await (await fetch('/market.json')).json()));

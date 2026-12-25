@@ -551,32 +551,89 @@ fn display_order(
     }
 }
 
+/// An order warframe.market holds that this version cannot read. It is still
+/// the player's listing, so a surface says it exists instead of leaving it out.
+#[derive(Debug, PartialEq, Eq, serde::Serialize, ts_rs::TS)]
+pub struct UnreadOrder {
+    pub id: Option<String>,
+    pub slug: Option<String>,
+    pub name: Option<String>,
+}
+
+/// The account's orders as one read of them has it.
+#[derive(serde::Serialize, ts_rs::TS)]
+pub struct OwnOrders {
+    pub orders: Vec<OwnOrder>,
+    pub unread: Vec<UnreadOrder>,
+}
+
+/// The account's orders as the holdings read saw them, for every surface that
+/// shows a listing.
+#[derive(serde::Serialize, ts_rs::TS)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum AccountOrders {
+    Read(OwnOrders),
+    /// Not read: the code says a locked or signed-out session from a request
+    /// that failed.
+    Failed {
+        error: CmdError,
+    },
+}
+
+/// Holdings, and the orders they were counted with.
+#[derive(serde::Serialize)]
+pub struct HoldingsRead {
+    #[serde(flatten)]
+    pub state: crate::services::trading::protection::ProtectionState,
+    pub account: AccountOrders,
+}
+
+pub(crate) fn own_orders(
+    body: &serde_json::Value,
+    unlocked: &wfm_trading::orders::listing::Unlocked,
+) -> Result<OwnOrders, CmdError> {
+    let rows = wfm_trading::orders::listing::decode_user_order_rows(unlocked, body)
+        .map_err(CmdError::wfm)?;
+    let mut read = OwnOrders {
+        orders: Vec::new(),
+        unread: Vec::new(),
+    };
+    for row in rows {
+        match row {
+            OrderRow::Supported(order) => read.orders.push(display_order(order, unlocked)),
+            OrderRow::Unsupported(row) | OrderRow::Ambiguous(row) => {
+                let text = |key: &str| {
+                    let value = row.evidence.get(key)?.as_str()?;
+                    (!value.is_empty()).then(|| value.to_owned())
+                };
+                let meta = text("itemId").and_then(|id| unlocked.id_to_item.get(&id));
+                read.unread.push(UnreadOrder {
+                    id: text("id"),
+                    slug: meta.map(|item| item.slug.clone()),
+                    name: meta.map(|item| item.name.clone()),
+                });
+            }
+        }
+    }
+    Ok(read)
+}
+
 /// The user's current WFM listings, decoded before crossing IPC (GET /orders).
 #[tauri::command]
-pub async fn fetch_orders(session: State<'_, Arc<WfmSession>>) -> Result<Vec<OwnOrder>, CmdError> {
+pub async fn fetch_orders(session: State<'_, Arc<WfmSession>>) -> Result<OwnOrders, CmdError> {
     let s = Arc::clone(&session);
     tauri::async_runtime::spawn_blocking(move || {
         let signed_in = s.require_signed_in()?;
         let unlocked = &signed_in.unlocked;
         let read = signed_in.reads.start_read();
-        let body = wfm_trading::orders::listing::cached_user_orders(unlocked).map_err(CmdError::wfm)?;
+        let body = wfm_trading::orders::listing::cached_user_order_rows(unlocked)
+            .map_err(CmdError::wfm)?;
         // A Trade Session review reads the orders here and then the session's
         // copies, which go on this same read.
         if let Ok(book) = crate::services::trading::trades::own_sell_book(&body, unlocked) {
             read.keep(book);
         }
-        let decoded = wfm_trading::orders::listing::decode_user_orders(unlocked, &body).map_err(CmdError::wfm)?;
-        decoded
-            .orders
-            .into_iter()
-            .map(|row| match row {
-                OrderRow::Supported(order) => Ok(display_order(order, unlocked)),
-                OrderRow::Unsupported(_) | OrderRow::Ambiguous(_) => Err(CmdError::of(
-                    "wfm",
-                    "Current orders contain a row this version cannot display; refresh or resolve it on WFM.",
-                )),
-            })
-            .collect()
+        own_orders(&body, unlocked)
     })
     .await
     .map_err(|e| CmdError::internal(format!("orders task failed to run: {e}")))?
@@ -804,6 +861,47 @@ mod tests {
     use wfm_trading::orders::pending::write_pending_atomic;
     use wfm_trading::orders::plan::SessionConstraint;
 
+    /// Holdings and a send refuse an account they cannot read whole; showing
+    /// it does not, so one odd order never hides the others.
+    #[test]
+    fn an_order_this_version_cannot_read_is_named_beside_the_ones_it_can() {
+        let unlocked = wfm_trading::orders::listing::Unlocked {
+            jwt: String::new(),
+            username: "fixture".into(),
+            ingame_name: None,
+            platform: "pc".into(),
+            catalog: Arc::default(),
+            id_to_item: Arc::new(BTreeMap::from([(
+                "item".to_string(),
+                wfm_trading::market::catalog::ItemMeta {
+                    name: "Part".into(),
+                    slug: "part".into(),
+                },
+            )])),
+        };
+        let body = serde_json::json!({"data":{"sell":[
+            {"id":"good","itemId":"item","platinum":10,"quantity":2},
+            {"id":"odd","itemId":"item","quantity":2},
+            {"itemId":"item","platinum":10,"quantity":2}
+        ],"buy":[]}});
+        let read = own_orders(&body, &unlocked).unwrap();
+        assert_eq!(
+            read.orders
+                .iter()
+                .map(|o| o.id.as_str())
+                .collect::<Vec<_>>(),
+            ["good"]
+        );
+        let odd = |id: Option<&str>| UnreadOrder {
+            id: id.map(str::to_owned),
+            slug: Some("part".into()),
+            name: Some("Part".into()),
+        };
+        assert_eq!(read.unread, [odd(Some("odd")), odd(None)]);
+        assert!(wfm_trading::orders::listing::whole_account(&unlocked, &body).is_err());
+        assert!(own_orders(&serde_json::json!({"error":"x"}), &unlocked).is_err());
+    }
+
     #[test]
     fn an_unknown_send_is_recorded_once_per_batch() {
         use crate::services::diagnostics::take_recorded;
@@ -977,9 +1075,8 @@ mod tests {
         assert!(validate_send_contents(&db, &market, &listed, &[sell(3, 1)]).is_err());
         // Another listing of rank 5 already holds one of the two.
         let both = serde_json::json!({"data":{"sell":[{"id":"r5","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":1,"rank":5}],"buy":[]}});
-        let state =
-            crate::services::trading::protection::state(&db, &market, Ok(both), None, &watched())
-                .unwrap();
+        let state = crate::services::trading::protection::state(&db, &market, Ok(both), &watched())
+            .unwrap();
         let row = &state.ranked["arcane_energize"][&5];
         assert_eq!(
             (row.owned, row.protected, row.listed, row.available),
@@ -1001,14 +1098,9 @@ mod tests {
             book_at_scan: Some([(id.to_owned(), 3)].into()),
             ..watched()
         };
-        let state = crate::services::trading::protection::state(
-            &db,
-            &market,
-            Ok(over),
-            None,
-            &held_then("r5"),
-        )
-        .unwrap();
+        let state =
+            crate::services::trading::protection::state(&db, &market, Ok(over), &held_then("r5"))
+                .unwrap();
         assert!(
             !state.conflicts && state.may_conflict,
             "a ranked listing past the copies owned may conflict: the scan may miss ranked copies"
@@ -1021,7 +1113,6 @@ mod tests {
             &db,
             &market,
             Ok(unranked),
-            None,
             &held_then("r0"),
         )
         .unwrap();
@@ -1115,7 +1206,7 @@ mod tests {
             {"id":"r","itemId":"relic","platinum":20,"item":{"slug":"lith_a1_relic"},"quantity":1,"subtype":"radiant"}
         ],"buy":[]}});
         let state =
-            crate::services::trading::protection::state(&db, &market, Ok(orders), None, &watched())
+            crate::services::trading::protection::state(&db, &market, Ok(orders), &watched())
                 .unwrap();
         assert_eq!(
             (
@@ -1826,7 +1917,6 @@ mod tests {
                     &db,
                     &market,
                     Err("not read".into()),
-                    None,
                     crate::services::trading::protection::GuidanceInventory {
                         snapshot_id: None,
                         rows: input.rows.clone(),
@@ -1843,7 +1933,6 @@ mod tests {
                         .as_deref()
                         .map(orders)
                         .ok_or_else(|| "not read".to_string()),
-                    None,
                     &judge,
                 )
                 .unwrap()

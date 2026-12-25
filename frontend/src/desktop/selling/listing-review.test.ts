@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { ordersRead } from '../../dev/testing/own-orders';
 import { flushSync } from 'svelte';
 import { controllerTestRoot } from '../../dev/testing/controller-test-root.svelte';
 import { createListingReview, reviewRow, sessionReviewRows, sessionTradeLine } from './listing-review.svelte';
@@ -7,7 +8,7 @@ import { ListingController } from './controller.svelte';
 import type { DesktopCapabilities } from '../../contracts/desktop';
 import type { DesktopServices } from '../../contracts/services';
 import type { ListingCandidate } from '../../contracts/listing';
-import type { OwnOrder } from '../../contracts/generated/desktop';
+import type { OwnOrder, OwnOrders } from '../../contracts/generated/desktop';
 import type { TradeSessionState, PlanResponse } from '../../contracts/data';
 
 function deferred<T>() {
@@ -26,7 +27,7 @@ function setup(candidates: ListingCandidate[], port: Partial<DesktopCapabilities
   listing.listingOpen = true;
   listing.reviewRowsOverride = candidates;
   listing.reviewSessionRequest = sessionRequest;
-  const transport = { fetchOrders: vi.fn().mockResolvedValue([]), submitPlan: vi.fn().mockResolvedValue({ results: [] }), ...port } as DesktopCapabilities;
+  const transport = { fetchOrders: vi.fn().mockResolvedValue(ordersRead([])), submitPlan: vi.fn().mockResolvedValue({ results: [] }), ...port } as DesktopCapabilities;
   let controller!: ReturnType<typeof createListingReview>;
   const stop = controllerTestRoot(() => {
     controller = createListingReview({
@@ -59,8 +60,8 @@ it('ignores session evidence from a review that was closed and reopened', async 
 });
 
 it('ignores an old orders response and keeps the reopened review busy until its own response', async () => {
-  const old = deferred<OwnOrder[]>();
-  const latest = deferred<OwnOrder[]>();
+  const old = deferred<OwnOrders>();
+  const latest = deferred<OwnOrders>();
   const fetchOrders = vi.fn().mockReturnValueOnce(old.promise).mockReturnValueOnce(latest.promise);
   const { c, listing } = setup(sessionRows, { fetchOrders });
   await settle();
@@ -72,11 +73,11 @@ it('ignores an old orders response and keeps the reopened review busy until its 
   await settle();
   expect(fetchOrders).toHaveBeenCalledTimes(2);
   expect(c.ordersBusy).toBe(true);
-  old.resolve([]);
+  old.resolve(ordersRead([]));
   await settle();
   expect(c.ordersReady).toBe(false);
   expect(c.ordersBusy).toBe(true);
-  latest.resolve([]);
+  latest.resolve(ordersRead([]));
   await settle();
   expect(c.ordersReady).toBe(true);
   expect(c.ordersBusy).toBe(false);
@@ -192,7 +193,7 @@ const sessionState = (items: Record<string, ReturnType<typeof copies>>, extra: P
 
 it('sends a Trade Session row with the copies already on its order', async () => {
   // Owns 3, 2 listed: the plan relists the 2 and adds the 1 left.
-  const { c, transport } = setup([offer('primed_flow', 3, { primed_flow: 1 }, { sellable: 1, listed: 2, listed_per_trade: 1 })], { fetchOrders: vi.fn().mockResolvedValue([order('primed_flow', 2)]) });
+  const { c, transport } = setup([offer('primed_flow', 3, { primed_flow: 1 }, { sellable: 1, listed: 2, listed_per_trade: 1 })], { fetchOrders: vi.fn().mockResolvedValue(ordersRead([order('primed_flow', 2)])) });
   await settle();
   expect(c.ordersReady).toBe(true);
   expect(c.plan[0]).toMatchObject({ quantity: 3, sellable: 3, listed: 2 });
@@ -221,7 +222,7 @@ it('pools the copies of a live set order and a live part order with the free par
     offer('x_set', 2, { a: 4, b: 1 }, { components: { a: 2, b: 1 }, sellable: 1, listed: 1, listed_per_trade: 1 }),
     offer('a', 4, { a: 4 }, { sellable: 2, listed: 2, listed_per_trade: 1 }),
   ];
-  const { c, transport } = setup(rows, { fetchOrders: vi.fn().mockResolvedValue([order('x_set', 1), order('a', 2)]) });
+  const { c, transport } = setup(rows, { fetchOrders: vi.fn().mockResolvedValue(ordersRead([order('x_set', 1), order('a', 2)])) });
   await settle();
   expect(c.plan.map(row => [row.quantity, row.listed])).toEqual([[2, 1], [4, 2]]);
   expect(c.allocationProblem).toBeNull();
@@ -250,7 +251,7 @@ it('words the batch\'s trades as the pane words its plan', async () => {
   const request: SessionRequest = { candidates: [candidate('a', 4, 2, 2), candidate('b', 3, 3, 0)], mode: 'per-trade', budget: 8, target: null, remaining: 24, listings: 1 };
   const plan = selectSession(request);
   expect(plan.listed_trades).toBeGreaterThan(0);
-  const { c } = setup(planned(request), { fetchOrders: vi.fn().mockResolvedValue([order('a', 2)]) },
+  const { c } = setup(planned(request), { fetchOrders: vi.fn().mockResolvedValue(ordersRead([order('a', 2)])) },
     { desktopTradeSessionState: vi.fn().mockResolvedValue(sessionState({ a: copies(2, 2, 4), b: copies(3, 0, 3) })) }, request);
   await settle();
   expect(c.planNote).toBeNull();
@@ -261,7 +262,7 @@ it('words the batch\'s trades as the pane words its plan', async () => {
 it('plans again when a listing changed under the batch, keeps what was typed on the rest, and sends only on the next click', async () => {
   const request: SessionRequest = { candidates: [candidate('a', 4, 2, 2), candidate('b', 3, 3, 0)], mode: 'per-trade', budget: 8, target: null, remaining: 24, listings: 1 };
   // The listing goes from 2 to 3 on the website before Send.
-  const fetchOrders = vi.fn().mockResolvedValueOnce([order('a', 2)]).mockResolvedValue([order('a', 3)]);
+  const fetchOrders = vi.fn().mockResolvedValueOnce(ordersRead([order('a', 2)])).mockResolvedValue(ordersRead([order('a', 3)]));
   const desktopTradeSessionState = vi.fn().mockResolvedValueOnce(sessionState({ a: copies(2, 2, 4), b: copies(3, 0, 3) }))
     .mockResolvedValue(sessionState({ a: copies(1, 3, 4), b: copies(3, 0, 3) }));
   const { c, transport } = setup(planned(request), { fetchOrders }, { desktopTradeSessionState }, request);
@@ -289,7 +290,7 @@ it('plans a batch made while the orders were unread again once they are read', a
   // Unread, the pane planned all 3 estimated copies with nothing listed; 2
   // turn out to be on a live listing, which the row then starts from.
   const request: SessionRequest = { candidates: [candidate('a', 3, 3, 0)], mode: 'per-trade', budget: 8, target: null, remaining: 24, listings: null };
-  const { c } = setup(planned(request), { fetchOrders: vi.fn().mockResolvedValue([order('a', 2)]) },
+  const { c } = setup(planned(request), { fetchOrders: vi.fn().mockResolvedValue(ordersRead([order('a', 2)])) },
     { desktopTradeSessionState: vi.fn().mockResolvedValue(sessionState({ a: copies(1, 2, 3) })) }, request);
   await settle();
   expect(c.plan[0]).toMatchObject({ listed: 2, quantity: 3, sellable: 3 });
@@ -305,7 +306,7 @@ it('plans again from the orders the review read when the copies were still count
   // listing of 2: the row starts from it, never below it, and adds the one
   // new trade the budget allows.
   const request: SessionRequest = { candidates: [candidate('a', 3, 3, 0)], mode: 'per-trade', budget: 1, target: null, remaining: 24, listings: null };
-  const { c } = setup(planned(request), { fetchOrders: vi.fn().mockResolvedValue([order('a', 2)]) },
+  const { c } = setup(planned(request), { fetchOrders: vi.fn().mockResolvedValue(ordersRead([order('a', 2)])) },
     { desktopTradeSessionState: vi.fn().mockResolvedValue(sessionState({ a: copies(null, null, 3) }, { orders_read: false, listings: null })) }, request);
   await settle();
   expect(c.plan[0]).toMatchObject({ listed: 2, quantity: 3, sellable: 3 });
@@ -314,7 +315,7 @@ it('plans again from the orders the review read when the copies were still count
 
 it('keeps a row the player left out unchecked when its listing changes and the batch is planned again', async () => {
   const request: SessionRequest = { candidates: [candidate('a', 4, 2, 2), candidate('b', 3, 3, 0)], mode: 'per-trade', budget: 8, target: null, remaining: 24, listings: 1 };
-  const fetchOrders = vi.fn().mockResolvedValueOnce([order('a', 2)]).mockResolvedValue([order('a', 1)]);
+  const fetchOrders = vi.fn().mockResolvedValueOnce(ordersRead([order('a', 2)])).mockResolvedValue(ordersRead([order('a', 1)]));
   const desktopTradeSessionState = vi.fn().mockResolvedValueOnce(sessionState({ a: copies(2, 2, 4), b: copies(3, 0, 3) }))
     .mockResolvedValue(sessionState({ a: copies(2, 1, 4), b: copies(3, 0, 3) }));
   const { c, transport } = setup(planned(request), { fetchOrders }, { desktopTradeSessionState }, request);
@@ -333,7 +334,7 @@ it('marks only the row whose copies were traded mid-review as over its copies', 
   const request: SessionRequest = { candidates: [candidate('a', 4, 2, 2), candidate('b', 3, 3, 0)], mode: 'per-trade', budget: 8, target: null, remaining: 24, listings: 1 };
   const desktopTradeSessionState = vi.fn().mockResolvedValueOnce(sessionState({ a: copies(2, 2, 4), b: copies(3, 0, 3) }))
     .mockResolvedValue(sessionState({ a: copies(2, 2, 4), b: copies(1, 0, 1) }));
-  const { c } = setup(planned(request), { fetchOrders: vi.fn().mockResolvedValue([order('a', 2)]) }, { desktopTradeSessionState }, request);
+  const { c } = setup(planned(request), { fetchOrders: vi.fn().mockResolvedValue(ordersRead([order('a', 2)])) }, { desktopTradeSessionState }, request);
   await settle();
   expect(c.canSubmit).toBe(true);
   const b = c.plan.findIndex((row) => row.key === 'b');
@@ -354,7 +355,7 @@ it('leaves out a row whose own listing sold under it, with one fix, and keeps th
   const request: SessionRequest = { candidates: [candidate('a', 4, 2, 2), candidate('b', 3, 3, 0)], mode: 'per-trade', budget: 8, target: null, remaining: 24, listings: 1 };
   const desktopTradeSessionState = vi.fn().mockResolvedValueOnce(sessionState({ a: copies(2, 2, 4), b: copies(3, 0, 3) }))
     .mockResolvedValue(sessionState({ a: { ...copies(0, 2, 2), holds: 1, cap: 1 }, b: copies(3, 0, 3) }));
-  const { c } = setup(planned(request), { fetchOrders: vi.fn().mockResolvedValue([order('a', 2)]) }, { desktopTradeSessionState }, request);
+  const { c } = setup(planned(request), { fetchOrders: vi.fn().mockResolvedValue(ordersRead([order('a', 2)])) }, { desktopTradeSessionState }, request);
   await settle();
   expect(await c.refreshSession()).toBe(true);
   flushSync();
@@ -362,4 +363,14 @@ it('leaves out a row whose own listing sold under it, with one fix, and keeps th
   expect(a).toMatchObject({ include: false, over_listed: 1 });
   expect(c.review.problems).toEqual([]);
   expect(c.canSubmit).toBe(true);
+});
+
+// A send replaces the listing it finds, so it must know them all.
+it('sends nothing while one of the account\'s listings cannot be read', async () => {
+  const { c, transport } = setup([offer('primed_flow', 3, { primed_flow: 1 }, { sellable: 1, listed: 2, listed_per_trade: 1 })],
+    { fetchOrders: vi.fn().mockResolvedValue(ordersRead([order('primed_flow', 2)], [{ id: 'odd', slug: null, name: null }])) });
+  await settle();
+  expect(c.networkError).toContain("can't read 1 of your listings");
+  expect(c.ordersReady).toBe(false);
+  expect(transport.submitPlan).not.toHaveBeenCalled();
 });

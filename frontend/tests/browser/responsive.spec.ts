@@ -450,7 +450,7 @@ test.describe('desktop responsive layout', () => {
         set(value) {
           runtime = value;
           const invoke = value.core.invoke;
-          value.core.invoke = async (command: string, args: unknown) => { if (command === 'fetch_orders') await answered; return invoke(command, args); };
+          value.core.invoke = async (command: string, args: unknown) => { if (command === 'fetch_orders' || command === 'protection_state') await answered; return invoke(command, args); };
         },
       });
     });

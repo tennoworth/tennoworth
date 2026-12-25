@@ -2,7 +2,7 @@ import { DesktopCmdError } from '../../contracts/errors';
 
   import { LiveTopController } from '../selling/live-top.svelte';
 
-import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop';
+import { type LiveTop, type DesktopCapabilities, type TradeDetected } from '../../contracts/desktop';
   
   import { MAX_PLATINUM, MIN_PLATINUM } from '../../domain/limits';
   import { humanError } from '../../contracts/errors';
@@ -11,7 +11,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import type { ItemResult, Market } from '../../contracts/data';
   import { orderUnitPrice, orderLotPrice } from '../../domain/order-prices';
 
-  import { ALLOWANCE_CHANGED_EVENT, INVENTORY_CHANGED_EVENT, INVENTORY_SCANNED_EVENT, LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT, type Gap, type OrderVerdicts, type OwnOrder, type QuantityKind } from '../../contracts/generated/desktop';
+  import { ALLOWANCE_CHANGED_EVENT, INVENTORY_CHANGED_EVENT, INVENTORY_SCANNED_EVENT, LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT, type AccountOrders, type Gap, type OrderVerdicts, type OwnOrder, type OwnOrders, type QuantityKind, type UnreadOrder } from '../../contracts/generated/desktop';
 
 import { untrack } from 'svelte';
 import { SvelteMap } from 'svelte/reactivity';
@@ -59,6 +59,10 @@ import type { DesktopServices } from '../../contracts/services';
     now?: () => number;
   }
 
+/** When a read of the orders was asked: its place among reads and changes, and
+ *  the wall clock. */
+export interface ReadStart { mark: number; at: number }
+
 /** The sell listings the account has open, and how many of them need a fix:
  *  the one count Sell, the navigation, My orders and Gaming Mode show. */
 export interface OrdersSummary { live: number; issues: number }
@@ -77,6 +81,8 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   let askedFor: number | null = null;
   let error = $state<string | null>(null);
   let orders = $state<OwnOrder[]>([]);
+  // Listings warframe.market holds that this version cannot read.
+  let unread = $state.raw<UnreadOrder[]>([]);
   let busyIds = $state<Set<string>>(new Set());
   let editingId = $state<string | null>(null);
   let editValue = $state(0);
@@ -112,9 +118,15 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   // says can be weighed against a change made since it began.
   let clock = 0;
   const mark = () => ++clock;
+  const begin = (): ReadStart => ({ mark: mark(), at: (input.now ?? Date.now)() });
   let readFrom = $state(0);
   const changedAt = new SvelteMap<string, number>();
   let lastChange = 0;
+  // When the read `orders` came from was asked, on the wall clock.
+  let readAt = $state(0);
+  // Orders a read has shown or the app itself took down: once one of these is
+  // missing from a read, it is gone.
+  const seen = new Set<string>();
   function asOf(orderId: string | null): number {
     return Math.max(readFrom, orderId === null ? 0 : changedAt.get(orderId) ?? 0);
   }
@@ -123,7 +135,38 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   function confirmChange(id: string, change: Partial<OwnOrder> | null): void {
     if (!orders.some((o) => o.id === id) && change) return;
     orders = change ? orders.map((o) => (o.id === id ? { ...o, ...change } : o)) : orders.filter((o) => o.id !== id);
+    if (!change) seen.add(id);
     changedAt.set(id, mark());
+  }
+
+  /** Takes a read that `began` then, unless the orders on hand are newer. */
+  function commit(read: OwnOrders, began: ReadStart): void {
+    if (began.mark < readFrom) return;
+    if (JSON.stringify(orders) !== JSON.stringify(read.orders)) orders = read.orders;
+    unread = read.unread;
+    for (const o of read.orders) seen.add(o.id);
+    readFrom = began.mark;
+    readAt = began.at;
+    changedAt.clear();
+  }
+
+  /** Takes the orders the holdings read saw; `began` is from before it
+   *  was asked. An answer older than the orders on hand or than a change
+   *  made here says nothing new: every change asks for holdings again. */
+  function adopt(read: AccountOrders, began: ReadStart): void {
+    if ((input.accountEpoch ?? 0) !== account || began.mark < Math.max(accountFrom, readFrom, lastChange)) return;
+    if (read.status === 'failed') {
+      const { code } = read.error;
+      if (code !== 'needs_login' && code !== 'needs_unlock') return;
+      if (phase === 'loading' && asking) return;
+      phase = 'locked';
+      authCode = code;
+      return;
+    }
+    commit(read, began);
+    // A load the player asked for still ends itself.
+    if (!asking) { phase = 'done'; error = null; }
+    loadVerdicts();
   }
 
   function loadOrders(): Promise<void> { return load(true); }
@@ -135,16 +178,14 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     const gen = ++loadGen;
     asking ||= foreground;
     if (asking || (phase !== 'done' && phase !== 'locked')) { phase = 'loading'; error = null; }
-    const began = mark();
+    const began = begin();
     return input.transport.fetchOrders()
       .then((r) => {
         if (gen !== loadGen) return;
         // Answered before a change made here since it was asked: that answer
         // would undo the change on screen, so it is asked again.
-        if (lastChange > began) return load(false);
-        orders = r;
-        readFrom = began;
-        changedAt.clear();
+        if (lastChange > began.mark) return load(false);
+        commit(r, began);
         phase = 'done';
         loadVerdicts();
         if (asking) { asking = false; viewLoads += 1; input.onchanged?.(); }
@@ -175,6 +216,13 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   }
 
   let account = untrack(() => input.accountEpoch ?? 0);
+  let accountFrom = 0;
+  // Every view has to know, so it is heard off screen too.
+  $effect(() => services.listenForTauriEvent<TradeDetected>(TRADE_DETECTED_EVENT, (trade) => {
+    if (!trade?.closed?.length) return;
+    for (const id of trade.closed) confirmChange(id, null);
+    lastChange = mark();
+  }));
   // Only sessionEpoch triggers a load: the transport is read untracked, so a
   // parent re-passing its props cannot refetch. A locked session is refused
   // natively before any market request, so off screen it costs nothing.
@@ -186,8 +234,11 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
       liveTop.reset();
       if ((input.accountEpoch ?? 0) !== account) {
         account = input.accountEpoch ?? 0;
+        accountFrom = mark();
         orders = [];
-        readFrom = 0;
+        unread = [];
+        seen.clear();
+        readFrom = readAt = 0;
         changedAt.clear();
         verdictGen += 1;
         verdicts = null;
@@ -711,9 +762,23 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     dispose,
     loadOrders,
     refresh,
+    begin,
+    adopt,
     confirmVisibility,
     mark,
     asOf,
+    /** Whether a read has shown this order, or the app took it down itself. */
+    known: (id: string) => seen.has(id),
+    get readAt() { return readAt; },
+    /** Listings the last read could not make out. */
+    get unread() { return unread; },
+    /** Says so, naming the items it can; null when every listing was read. */
+    get unreadText() {
+      if (!unread.length) return null;
+      const names = [...new Set(unread.flatMap((o) => o.name ?? []))];
+      const text = t('orders.unread', { count: unread.length });
+      return names.length ? `${text} · ${new Intl.ListFormat(formatLocale(), { type: 'unit' }).format(names)}` : text;
+    },
     toggleVisible,
     startEdit,
     saveEdit,
