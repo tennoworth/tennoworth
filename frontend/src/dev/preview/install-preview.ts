@@ -324,15 +324,16 @@ export async function installPreview() {
   // preview whose listen() is a no-op. Registering handlers and exposing one
   // emit entry point lets a browser check drive those surfaces, the same way
   // the native app pushes them.
-  const handlers = new Map<string, (event: { payload: unknown }) => void>();
+  const handlers = new Map<string, Set<(event: { payload: unknown }) => void>>();
   w.__TENNOWORTH_PREVIEW_EMIT__ = (name: string, payload: unknown) =>
-    handlers.get(name)?.({ payload });
+    handlers.get(name)?.forEach((handler) => handler({ payload }));
   w.__TAURI__ = {
     core: { invoke },
     event: {
       listen: (name: string, handler: (event: { payload: unknown }) => void) => {
-        handlers.set(name, handler);
-        return Promise.resolve(() => handlers.delete(name));
+        const heard = handlers.get(name) ?? new Set();
+        handlers.set(name, heard.add(handler));
+        return Promise.resolve(() => heard.delete(handler));
       },
     },
   };

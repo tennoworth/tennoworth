@@ -336,7 +336,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       }
       const status = responses.wfm_auth_status as { logged_in: boolean; unlocked: boolean };
       const accountOrders = !status.unlocked ? { status: 'failed', error: { code: status.logged_in ? 'needs_unlock' : 'needs_login', message: account.ordersError, category: null, http_status: null } }
-        : scenario === 'error' || scenario === 'protection-error' ? { status: 'failed', error: { code: 'wfm', message: account.ordersError, category: null, http_status: null } }
+        : ['error', 'protection-error', 'loading'].includes(scenario) ? { status: 'failed', error: { code: 'wfm', message: account.ordersError, category: null, http_status: null } }
         : { status: 'read', orders: structuredClone(responses.fetch_orders), unread: [] };
       return { ...previewProtection(evaluate, market, account, args?.inventory as ProtectionInventory, rows), account: accountOrders };
     }
