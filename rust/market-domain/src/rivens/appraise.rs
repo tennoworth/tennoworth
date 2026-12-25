@@ -308,10 +308,7 @@ pub fn appraise(
         };
     };
     let skewed = skew_of(&dist).is_some_and(|skew| skew >= SKEWED);
-    let mut caveats = vec![
-        AppraisalCaveat::Band,
-        AppraisalCaveat::Spliced,
-    ];
+    let mut caveats = vec![AppraisalCaveat::Band, AppraisalCaveat::Spliced];
     if dist.pop <= LOW_POPULARITY {
         caveats.push(AppraisalCaveat::Rare);
     }
