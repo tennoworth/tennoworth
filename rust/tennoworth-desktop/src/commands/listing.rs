@@ -1828,6 +1828,7 @@ mod tests {
                     Err("not read".into()),
                     None,
                     crate::services::trading::protection::GuidanceInventory {
+                        previous: vec![],
                         snapshot_id: None,
                         rows: input.rows.clone(),
                     },
