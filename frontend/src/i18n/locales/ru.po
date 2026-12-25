@@ -7350,6 +7350,18 @@ msgctxt "orders.drift.under"
 msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "ниже рынка (поднять на {pct}%, снимок)"
 
+#. Health cell: as "may be above market", for a player with a price rule of their own.
+#, fuzzy
+msgctxt "orders.drift.overRule"
+msgid "may be above your price rule ({pct}% cut by the snapshot)"
+msgstr "возможно, выше вашего ценового правила (снизить на {pct}% по снимку)"
+
+#. Health cell: as "may be under market", for a player with a price rule of their own.
+#, fuzzy
+msgctxt "orders.drift.underRule"
+msgid "may be under your price rule ({pct}% raise by the snapshot)"
+msgstr "возможно, ниже вашего ценового правила (поднять на {pct}% по снимку)"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.thinTitle"
@@ -7600,6 +7612,12 @@ msgctxt "orders.drift.whyFloor"
 msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
 msgstr "Цена сделки по последнему снимку ниже минимума warframe.market в {floor}p, поэтому {floor}p - самое низкое для вашей цены {price}p. Это ориентир, а не котировка."
 
+#. Tooltip; rule reads like "90-day median sale +1p".
+#, fuzzy
+msgctxt "orders.drift.whyRule"
+msgid "On the last snapshot your price rule ({rule}) gives {target}p (you: {price}p) - a starting point, not a quote."
+msgstr "По последнему снимку ваше ценовое правило ({rule}) даёт {target}p (у вас {price}p). Это ориентир, а не котировка."
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.drift.whyUnder"
@@ -7641,6 +7659,12 @@ msgstr "Не удалось переключить: {error}"
 msgctxt "orders.priceCap"
 msgid "Price {price}p is above the {cap}p cap."
 msgstr "Цена {price}p выше предела {cap}p."
+
+#. Toast: the price typed is empty, zero or a fraction.
+#, fuzzy
+msgctxt "orders.priceWhole"
+msgid "Enter a whole number of platinum, {floor}p or more."
+msgstr "Введите целое число платины, не меньше {floor}p."
 
 #. Toast.
 #, fuzzy

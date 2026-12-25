@@ -7350,6 +7350,18 @@ msgctxt "orders.drift.under"
 msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "低于市场（建议涨 {pct}%，快照）"
 
+#. Health cell: as "may be above market", for a player with a price rule of their own.
+#, fuzzy
+msgctxt "orders.drift.overRule"
+msgid "may be above your price rule ({pct}% cut by the snapshot)"
+msgstr "可能高于你的定价规则（按快照降 {pct}%）"
+
+#. Health cell: as "may be under market", for a player with a price rule of their own.
+#, fuzzy
+msgctxt "orders.drift.underRule"
+msgid "may be under your price rule ({pct}% raise by the snapshot)"
+msgstr "可能低于你的定价规则（按快照涨 {pct}%）"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.thinTitle"
@@ -7600,6 +7612,12 @@ msgctxt "orders.drift.whyFloor"
 msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
 msgstr "上次快照的成交价低于 warframe.market 的最低价 {floor}p，因此你的 {price}p 卖价最低只能到 {floor}p——仅供参考，并非报价。"
 
+#. Tooltip; rule reads like "90-day median sale +1p".
+#, fuzzy
+msgctxt "orders.drift.whyRule"
+msgid "On the last snapshot your price rule ({rule}) gives {target}p (you: {price}p) - a starting point, not a quote."
+msgstr "按上次快照，你的定价规则（{rule}）得出 {target}p（你：{price}p）——仅供参考，并非报价。"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.drift.whyUnder"
@@ -7641,6 +7659,12 @@ msgstr "无法切换：{error}"
 msgctxt "orders.priceCap"
 msgid "Price {price}p is above the {cap}p cap."
 msgstr "价格 {price}p 超过了 {cap}p 的上限。"
+
+#. Toast: the price typed is empty, zero or a fraction.
+#, fuzzy
+msgctxt "orders.priceWhole"
+msgid "Enter a whole number of platinum, {floor}p or more."
+msgstr "请输入整数白金，至少 {floor}p。"
 
 #. Toast.
 #, fuzzy
