@@ -411,6 +411,14 @@ are allocated across the whole retained record before the 30-day summary is
 taken, so an older order keeps its own sales. Writes prune rows older than 180 days, and
 turning the record off deletes it.
 
+The Ledger's totals, weekly chart and top sellers come from `ledger_summary`,
+which runs `market_domain::ledger::summary` over every stored trade, never over
+the rows the page happens to hold. The page sends its local week boundaries,
+since only it knows the time zone, and the prime sets of the snapshot it shows,
+so top sellers and the history name a sale the same way; it asks again when
+that snapshot changes. The preview answers it from
+`market-domain-wasm`.
+
 Each trade row keeps, beside the items the game logged, what became of the sell
 listing for every line it gave (`line_outcomes`): adjusted at a rank, waiting
 for the scan after the sale, needing review, or not adjusted, with the rank the

@@ -75,6 +75,7 @@ const COMMANDS: &[&str] = &[
     "delete_watch",
     "check_watches_now",
     "list_trades",
+    "ledger_summary",
     "set_trade_reading",
     "eelog_status",
     "listing_outcomes",

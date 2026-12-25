@@ -38,6 +38,21 @@ pub fn evaluate_json(request: &str) -> String {
             };
             return envelope.to_string();
         }
+        // `ledger_summary` stands in for the desktop command of that name, which
+        // reads the trades from the store.
+        if value.get("operation").and_then(serde_json::Value::as_str) == Some("ledger_summary") {
+            let input = value
+                .get_mut("input")
+                .map(serde_json::Value::take)
+                .unwrap_or_default();
+            return match serde_json::from_value(input) {
+                Ok(input) => serde_json::json!({ "ok": market_domain::ledger::summary(input) }),
+                Err(error) => {
+                    serde_json::json!({ "error": format!("Invalid ledger request: {error}") })
+                }
+            }
+            .to_string();
+        }
     }
     let outcome = serde_json::from_str::<DomainRequest>(request)
         .map_err(|e| format!("Invalid calculation request: {e}"))
@@ -238,6 +253,23 @@ mod tests {
         }
         assert!(answered > 0);
         assert!(worded > 0, "no case raised an issue to word");
+    }
+
+    #[test]
+    fn the_preview_answers_the_ledger_summary_natively() {
+        let input = json!({
+            "trades": [{ "id": 1, "at": 100, "partner": "P", "kind": "sale", "plat": 90,
+                "items": [{ "name": "Primed Flow", "qty": 1, "direction": "given" }],
+                "log_stamp": null, "wfm_closed": false, "reading": null }],
+            "sets": [], "bounds": [0, 604_800_000], "now_secs": 200,
+        });
+        let answer: Value = serde_json::from_str(&evaluate_json(
+            &json!({ "operation": "ledger_summary", "input": input }).to_string(),
+        ))
+        .unwrap();
+        let native = market_domain::ledger::summary(serde_json::from_value(input).unwrap());
+        assert_eq!(native.all_time.net, 90.0);
+        assert_eq!(answer, json!({ "ok": native }));
     }
 
     #[test]

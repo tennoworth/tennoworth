@@ -13,7 +13,7 @@
 
   /** The newest trades fit a few screens; the full history pages in the desktop layout. */
   const SHOWN = 50;
-  /** Enough history that the week's totals are whole, as the desktop Ledger reads. */
+  /** More trades than the game's daily limit allows in a week, so its totals are whole. */
   const READ = 500;
 
   let { market, active }: {
@@ -112,5 +112,5 @@
       {/each}
     </ul>
   {/if}
-  <p class="gm-tip muted">{t('gaming.ledgerTip')}</p>
+  <p class="gm-tip muted">{#if !loadError && trades && trades.length > SHOWN}{t('gaming.ledgerNewest', { count: SHOWN })}{' '}{/if}{t('gaming.ledgerTip')}</p>
 </section>

@@ -1305,7 +1305,8 @@ persists (`layout`).
   `--bad` edge) with Retry. When no quantity is known nothing is worked out,
   so the block notice stands alone, without a wait under it. A failed market
   load is a bad-toned `.gm-notice` with Reload market, as on the desktop.
-- Ledger shows this week's totals and the newest trades, sets read as sets.
+- Ledger shows this week's totals and the newest 50 trades, sets read as sets,
+  and says so when there are more.
   Its rows have no action but still take focus, so the cursor shows where the
   player is; corrections stay in the desktop layout.
 - View (the two-squares button) opens the focused row's item in the shared
@@ -1573,7 +1574,11 @@ the largest seller's scale, with everything past the eighth folded into an
 Other row. The game trades a prime set as its parts, so a side of a trade
 holding every part of a set reads as the set: the history names it, with the
 parts it covers after it in `--muted` text, and top sellers counts it as one
-item. Without the market snapshot, trades show the parts the log named.
+item. Without the market snapshot, the history shows the parts the log named,
+and top sellers counts them as parts too.
+Every figure covers the whole record, and the history pages back to the first
+trade. When the totals fail while the trades load, the history stays, each
+total is a `Missing` dash, and a RetryNotice takes the charts' place.
 Each history row ends in a quiet ✎ that opens an edit row under it, on
 `--panel-2` in body type. It changes how the trade counts, never what the game
 logged: plat per item for a sale of several items (whole plat, with a live
