@@ -47,6 +47,10 @@ export const SETS = {
   'sets.keptBack': m('{count, plural, one {# copy stays back for the set.} other {# copies stay back for the set.}}', 'After the spare parts: the copies of those parts the row does not list, because the set still needs them.'),
   'sets.waits': m('Advice: wait on {items}.', 'Explanation; the Advice column says to wait on these items. items is a list with reasons, such as "Barrel (dip near 90-day low), Blueprint (vaulted 5 d ago)".'),
   'sets.buildOrBuy': m('build it or buy it', 'Disclosure that compares building with buying.'),
+  'sets.missingHeld': m('Already owned, but kept or listed: {parts}.', 'After the parts to buy: those the player owns, which the keep rules or a live listing hold back; parts is a list such as "Barrel, Blueprint".'),
+  'sets.heldTitle': m('Your parts are held back.', 'Empty state heading: keep rules or listings hold every part.'),
+  'sets.heldBody': m('You own parts Set picks could use, but your keep rules hold them or they are already listed.', 'Empty state.'),
+  'sets.scanBody': m('Scan the game to check your parts against prime sets.', 'Empty state without an inventory.'),
   'sets.noneTitle': m('No set recommendations.', 'Empty state heading.'),
   'sets.noneBody': m("You don't currently own enough prime parts to surface near-complete sets or spare-blueprint plays.", 'Empty state.'),
 } satisfies Record<string, Source>;

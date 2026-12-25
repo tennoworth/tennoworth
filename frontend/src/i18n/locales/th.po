@@ -753,6 +753,36 @@ msgctxt "sell.noPicksBody"
 msgid "Nothing owned is a pick today - check the table below for the rest."
 msgstr "วันนี้ไม่มีของที่คุณมีขึ้นแนะนำ ดูไอเทมอื่นในตารางด้านล่าง"
 
+#. Card heading when the filters or preset hide the top picks.
+#, fuzzy
+msgctxt "sell.noPicksViewTitle"
+msgid "No picks in this view."
+msgstr "ไม่มีรายการแนะนำในมุมมองนี้"
+
+#. Card text. Default is the preset name; translate it as the preset is.
+#, fuzzy
+msgctxt "sell.noPicksViewBody"
+msgid "These filters hide your picks. The Default preset shows them."
+msgstr "ตัวกรองเหล่านี้ซ่อนรายการแนะนำ ดูได้ในพรีเซ็ตค่าเริ่มต้น"
+
+#. Card heading when keep rules or listings hold every copy.
+#, fuzzy
+msgctxt "sell.noPicksHeldTitle"
+msgid "Nothing you own is free to sell."
+msgstr "ไม่มีของที่คุณมีชิ้นไหนพร้อมขาย"
+
+#. Card heading while the copies that can be sold are unknown.
+#, fuzzy
+msgctxt "sell.noPicksUnknownTitle"
+msgid "Picks wait for your quantities."
+msgstr "รายการแนะนำรอจำนวนของคุณ"
+
+#. Card text.
+#, fuzzy
+msgctxt "sell.noPicksUnknownBody"
+msgid "How many copies you can sell is not known yet."
+msgstr "ยังไม่ทราบว่าคุณขายได้กี่ชิ้น"
+
 #. Heading of the best items to sell now.
 #, fuzzy
 msgctxt "sell.topPicks"
@@ -4615,6 +4645,12 @@ msgctxt "session.tradesNote"
 msgid "Estimated trades = quantity ÷ suggested units per trade, summed across the batch. Buyers may agree different quantities. Posting listings does not spend in-game trades."
 msgstr "เทรดโดยประมาณ = จำนวน ÷ ชิ้นต่อเทรดที่แนะนำ รวมทั้งชุด ผู้ซื้ออาจตกลงจำนวนต่างออกไป การลงรายการขายไม่ใช้โควตาเทรดในเกม"
 
+#. In place of the batch after its data failed to load; the Retry button is higher on the page.
+#, fuzzy
+msgctxt "session.notLoaded"
+msgid "No batch yet: Trade Session could not be loaded. Retry above."
+msgstr "ยังไม่มีชุด: โหลดเซสชันเทรดไม่ได้ ลองใหม่ด้านบน"
+
 #. In place of the table.
 #, fuzzy
 msgctxt "session.noBatch"
@@ -4937,6 +4973,30 @@ msgstr "คำแนะนำ: รอก่อน: {items}"
 msgctxt "sets.buildOrBuy"
 msgid "build it or buy it"
 msgstr "สร้างเองหรือซื้อ"
+
+#. After the parts to buy: those the player owns, which the keep rules or a live listing hold back; parts is a list such as "Barrel, Blueprint".
+#, fuzzy
+msgctxt "sets.missingHeld"
+msgid "Already owned, but kept or listed: {parts}."
+msgstr "มีอยู่แล้ว แต่เก็บไว้หรือลงขายแล้ว: {parts}"
+
+#. Empty state heading: keep rules or listings hold every part.
+#, fuzzy
+msgctxt "sets.heldTitle"
+msgid "Your parts are held back."
+msgstr "ชิ้นส่วนของคุณถูกกันไว้"
+
+#. Empty state.
+#, fuzzy
+msgctxt "sets.heldBody"
+msgid "You own parts Set picks could use, but your keep rules hold them or they are already listed."
+msgstr "คุณมีชิ้นส่วนที่ใช้ได้ แต่กฎการเก็บกันไว้หรือลงขายแล้ว"
+
+#. Empty state without an inventory.
+#, fuzzy
+msgctxt "sets.scanBody"
+msgid "Scan the game to check your parts against prime sets."
+msgstr "สแกนเกมเพื่อเทียบชิ้นส่วนของคุณกับเซ็ต Prime"
 
 #. Empty state heading.
 #, fuzzy
@@ -7036,6 +7096,18 @@ msgstr "ตรวจสดไม่สำเร็จ: {error}"
 msgctxt "orders.show"
 msgid "Show"
 msgstr "แสดง"
+
+#. Tooltip of a dash in place of a filter count.
+#, fuzzy
+msgctxt "orders.countUnknown"
+msgid "Unknown until your listings load"
+msgstr "ยังไม่ทราบจนกว่าจะโหลดรายการของคุณ"
+
+#. Tooltip of a dash in place of the Issues count.
+#, fuzzy
+msgctxt "orders.issuesUnknown"
+msgid "Unknown until your listings are checked"
+msgstr "ยังไม่ทราบจนกว่าจะตรวจรายการของคุณ"
 
 #. Filter button.
 #. Max 8 characters.

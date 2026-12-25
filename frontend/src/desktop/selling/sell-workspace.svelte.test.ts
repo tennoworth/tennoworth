@@ -108,6 +108,17 @@ describe('sell workspace', () => {
     expect(services.baroValue).not.toHaveBeenCalled();
   });
 
+  it('tells parts the rules hold from too few parts', async () => {
+    const held = { ...holding(0), estimated: 0 };
+    const { ws, services, stop } = workspace('sets', { snapshot_id: 1, items: {}, unknown: 0, unchecked: 0, rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, held])) });
+    cleanup = stop;
+    services.setRecos.mockImplementation((async (owned: Map<string, OwnedRecord>) => ([...owned.values()].some((row) => row.count > 0) ? [{ set_slug: 'ash_prime_set' }] : [])) as never);
+    await vi.waitFor(() => { flushSync(); expect(ws().setResult.phase).toBe('done'); expect(ws().noSets).toBe('held'); });
+    services.setRecos.mockResolvedValue([]);
+    ws().calculationEpoch += 1;
+    await vi.waitFor(() => { flushSync(); expect(ws().noSets).toBe('none'); });
+  });
+
   // A goal whose recipe stopped resolving leaves every row estimated but none
   // available: Sell keeps its guidance and only the send waits for the goal.
   it('keeps guidance when the goal no longer resolves, and blocks only listing', () => {

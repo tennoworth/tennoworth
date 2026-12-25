@@ -3,7 +3,7 @@
 // the desktop, which judges it again before it changes anything.
 import { ordersRead } from '../../dev/testing/own-orders';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { screen, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
+import { screen, fireEvent, waitFor, within, cleanup } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import MyOrdersPanel from './MyOrdersPanel.svelte';
 import type { OrdersInput } from './controller.svelte';
@@ -482,4 +482,18 @@ it('gives each missing live price its own reason', async () => {
   await waitFor(() => expect(screen.getAllByTitle('The live check failed for this item')).toHaveLength(2));
   expect(screen.getByTitle('No other online sell orders right now')).toBeTruthy();
   expect(screen.getByTitle('No online buy orders right now')).toBeTruthy();
+});
+
+// A count of 0 says the player has none; a read that failed cannot say that.
+it('shows no filter count until the listings are read', async () => {
+  ledger();
+  const fetchOrders = vi.fn().mockRejectedValue(new Error('offline'));
+  renderPanel({ transport: { fetchOrders } as unknown as DesktopCapabilities, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market });
+  await screen.findByRole('button', { name: 'Try again' });
+  const filters = () => within(screen.getByRole('group', { name: 'Show' })).getAllByRole('button').map((b) => b.textContent!.replace(/\s+/g, ' ').trim());
+  expect(filters().join()).not.toMatch(/\d/);
+  expect(filters()[0]).toContain('Unknown until your listings load');
+  fetchOrders.mockResolvedValue(ordersRead([]));
+  await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(filters()).toEqual(['All 0', 'Sell 0', 'Buy 0', 'Hidden 0', 'Issues 0']));
 });
