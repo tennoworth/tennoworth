@@ -56,6 +56,18 @@ test('Enter in the search reaches the first result with its story open', async (
   await expect(page.locator('.side .story h3')).toContainText('Ash Prime Set');
 });
 
+test('a short search ends with its last result, and a miss says so at the top', async ({ page }) => {
+  await open(page);
+  const search = page.getByRole('textbox', { name: 'Search items' });
+  await search.fill('ash prime set');
+  await expect(page.locator('.desk tbody tr.item').first()).toContainText('Ash Prime Set');
+  expect(await page.locator('.list > .line').evaluateAll((lines) => lines.filter((line) => !line.textContent!.trim()).length)).toBe(0);
+  await search.fill('zzzz');
+  const miss = page.locator('.list > .line');
+  await expect(miss).toContainText('No tradeable item matches');
+  expect((await miss.boundingBox())!.y - (await page.locator('.list').boundingBox())!.y).toBeLessThan(40);
+});
+
 test('the ban answer opens with every question', async ({ page }) => {
   await open(page);
   await expect(page.locator('.faq details:visible')).toHaveCount(3);

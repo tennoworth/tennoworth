@@ -208,10 +208,10 @@
           {/key}
           {#if rows.some(row => row.quiet)}<div class="line"><span class="exp">* 90-day median: no trade in the last 48 hours</span></div>{/if}
           {#if searching && all}<Pager window={pageWindow(total, page, PAGE)} {total} label="Search result pages" target={table} onpage={(next) => (page = next)} />{/if}
-          <div class="line">
+          {#if !searching || total > TOP}<div class="line">
             {#if !searching && tab}<span class="exp">{baro && pastStock ? 'Stock from his last visit. ' : ''}{LISTS[tab].about}</span>{/if}
             {#if total > TOP}<button type="button" class="btn xs" aria-expanded={all} onclick={() => { all = !all; page = 0; }}>{all ? `Show top ${TOP}` : `Show all ${total}`}</button>{/if}
-          </div>
+          </div>{/if}
         {:else}
           <div class="line"><span class="exp">{searching ? `No tradeable item matches “${query.trim()}”. Check the spelling, or try part of the name.` : 'This snapshot has no price lists.'}</span></div>
         {/if}
@@ -247,13 +247,12 @@
   .item.on td:first-child { box-shadow: inset 4px 0 0 var(--fg); }
   .pick { all: unset; cursor: pointer; font: inherit; color: inherit; white-space: normal; }
   .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  /* The gap belongs to the name, so a tag that wraps lines up with it. */
   .pick:has(+ .tag) { margin-inline-end: var(--s1); }
   .item .tag { margin-inline-start: 0; }
   .item .tag + .tag { margin-inline-start: var(--s1); }
   .line { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: var(--rail); padding: var(--s2) var(--inset); border-top: 1px var(--rule) var(--hairline); font-size: var(--text-caption); }
   .line .btn { flex: none; }
-  .list > .line:last-child { margin-top: auto; }
+  .list > * + .line:last-child { margin-top: auto; }
   @media (max-width: 48rem) {
     .split { grid-template-columns: minmax(0, 1fr); }
     .list { border-right: 0; }

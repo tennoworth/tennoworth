@@ -662,8 +662,9 @@ writes the snapshot time as the desktop app does ("2026-12-15 09:29 UTC").
 
 Market search ranks a name holding the query as a whole word first, then one
 starting a word, then a match inside a word, each by volume, so "prime" lists
-Prime sets and parts before Primed mods. It shows the best twelve under a
-header that counts every match ("12 of N matches"); Browse all pages through
+Prime sets and parts before Primed mods. It shows the best twelve
+(14 on the hosted desk) under a header that counts every match ("12 of N
+matches"); Browse all pages through
 them 50 at a time, the header then counting every match. Enter in the field moves to the first result, and opens a
 lone match only when it has a page on this site; on the hosted desk, Enter
 opens the first result's price story instead. Its columns follow the
