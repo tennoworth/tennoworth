@@ -26,6 +26,15 @@ export const PROTECTION_REFRESH_EVENTS = [ALLOWANCE_CHANGED_EVENT, TRADE_DETECTE
 export const PROTECTION_BACKSTOP_MS = 5 * 60_000;
 
 /**
+ * How long after a read of the orders failed they are asked for again: the
+ * change that asked for them (a sale, a send) will not ask twice, and a listing
+ * it closed would stay on screen until the backstop. The transport has already
+ * retried by then, so this is the two minutes native lets a failed read stand
+ * (`FAILED_READ`), and a market that is down costs one request in that time.
+ */
+export const PROTECTION_RETRY_MS = 2 * 60_000;
+
+/**
  * While a listing review or Trade Session is open, the quantities refresh this
  * often instead: that is how an open review learns the native snapshot moved
  * under it and blocks sending. A review is short and watched, so the cost is
@@ -89,6 +98,8 @@ export class ProtectionController {
   editRequests = $state(0);
   private input = $state.raw<{ owned: Map<string, OwnedRecord>; snapshotId: number | null; request: ProtectionInventory } | null>(null);
   private request = 0;
+  /** The last read could not reach the orders of an unlocked session. */
+  private ordersFailed = false;
 
   matchesInventory(owned: Map<string, OwnedRecord>, snapshotId: number | null) {
     return this.input?.owned === owned && this.input.snapshotId === snapshotId;
@@ -153,6 +164,7 @@ export class ProtectionController {
         throw error;
       });
       if (this.disposed) return;
+      this.ordersFailed = account?.status === 'failed' && account.error.code !== 'needs_login' && account.error.code !== 'needs_unlock';
       if (account && began) this.orders?.adopt(account, began);
       if (request !== this.request || this.disposed) return;
       if (!state?.plan || !state.items || !Array.isArray(state.issues)) throw new Error(t('listing.protectedUnavailable'));
@@ -214,7 +226,7 @@ export class ProtectionController {
     schedule.document.addEventListener('visibilitychange', onVisibility);
     const timer = schedule.setInterval(() => {
       if (schedule.document.hidden || !idle()) return;
-      if (schedule.reviewing() || schedule.now() - last >= PROTECTION_BACKSTOP_MS) refresh();
+      if (schedule.reviewing() || schedule.now() - last >= (this.ordersFailed ? PROTECTION_RETRY_MS : PROTECTION_BACKSTOP_MS)) refresh();
     }, PROTECTION_REVIEW_MS);
     return () => {
       schedule.clearInterval(timer);

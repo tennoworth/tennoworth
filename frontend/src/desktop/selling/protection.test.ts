@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import defaults from '../../../../tests/fixtures/pacing.json';
 import { type AccessStatus, WFM_ACCESS_EVENT } from '../../contracts/generated/desktop';
 
-import { keepable, ProtectionController, PROTECTION_BACKSTOP_MS, PROTECTION_REVIEW_MS, type ProtectionSchedule } from './protection.svelte';
+import { keepable, ProtectionController, PROTECTION_BACKSTOP_MS, PROTECTION_RETRY_MS, PROTECTION_REVIEW_MS, type ProtectionSchedule } from './protection.svelte';
 import type { OwnedRecord } from '../../contracts/data';
 import type { HoldingsRead } from '../../contracts/protection';
 
@@ -121,6 +121,30 @@ it('outside a review, a shown window refreshes on the five-minute backstop only'
   expect(port.desktopProtectionState).toHaveBeenCalledTimes(1);
   s.advance(PROTECTION_REVIEW_MS);
   expect(port.desktopProtectionState).toHaveBeenCalledTimes(1);
+});
+
+const failed = (code: string): HoldingsRead => ({ ...allocation(1), account: { status: 'failed', error: { code, message: 'no' } } });
+
+// A sale is read back once, right after it; when that read fails the listing it
+// closed must not stay on screen until the backstop.
+it.each([['wfm', true], ['needs_unlock', false], ['needs_login', false]])('asks again sooner after a read of the orders failed (%s: %s)', async (code, sooner) => {
+  const { port, s } = await started(false);
+  port.desktopProtectionState.mockResolvedValue(failed(code));
+  s.listeners.get('trade-detected')!();
+  await settle();
+  expect(port.desktopProtectionState).toHaveBeenCalledTimes(1);
+  s.advance(PROTECTION_RETRY_MS - PROTECTION_REVIEW_MS);
+  await settle();
+  expect(port.desktopProtectionState).toHaveBeenCalledTimes(1);
+  port.desktopProtectionState.mockResolvedValue(allocation(1));
+  s.advance(PROTECTION_REVIEW_MS);
+  await settle();
+  expect(port.desktopProtectionState).toHaveBeenCalledTimes(sooner ? 2 : 1);
+  if (!sooner) return;
+  // Read again: back to the backstop.
+  s.advance(PROTECTION_RETRY_MS);
+  await settle();
+  expect(port.desktopProtectionState).toHaveBeenCalledTimes(2);
 });
 
 it('hands every read’s orders on, marked from before it was asked, and keeps an unchanged state', async () => {

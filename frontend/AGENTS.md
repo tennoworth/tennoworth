@@ -235,7 +235,9 @@ session change, and a holdings read that could not answer at all. `adopt` and a
 quiet load never open a sign-in, never report to `onchanged` (that would start
 another holdings read) and keep the rows on failure. An answer older than a
 change made here is never committed. Orders the app cannot decode arrive as
-`unread`: nothing may treat one as "not listed".
+`unread`: nothing may treat one as "not listed". A failed orders read is asked
+for again after `PROTECTION_RETRY_MS`, the time native lets a failed read
+stand; do not add a faster retry above the transport's own.
 
 An auth-gated surface that fetches on mount (My orders) must route a
 `needs_login` / `needs_unlock` rejection to the auth dialogs via an

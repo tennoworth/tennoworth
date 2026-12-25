@@ -115,6 +115,20 @@ test('Sell follows a listing changed or taken down outside the app, without My o
   expect((await readsOf(page)).fetch_orders).toBe(before);
 });
 
+test('Sell reads the orders back after a sale even when the first read fails', async ({ page }) => {
+  await page.clock.install();
+  await rememberOrders(page);
+  const { pick, receipt } = await listPick(page);
+  await page.evaluate(() => { (window as any).website.remove('primed_flow'); (window as any).asked.failing = true; });
+  await native(page, 'trade-detected', soldElsewhere);
+  await page.clock.runFor(1_000);
+  await expect(receipt).toBeVisible();
+  await page.evaluate(() => { (window as any).asked.failing = false; });
+  await page.clock.runFor(3 * 60_000);
+  await expect(receipt).toHaveCount(0);
+  await expect(pick).toBeVisible();
+});
+
 test('a listing the market does not show yet stays listed for a minute, not longer', async ({ page }) => {
   await page.clock.install();
   await rememberOrders(page);
