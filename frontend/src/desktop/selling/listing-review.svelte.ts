@@ -540,7 +540,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   /** The lowest ask beside what the item has sold for, when the price sits
    *  well under that ask: shown in the row, so the choice is seen unasked. */
   function lowestAskNote(i: number): string | null {
-    const under = verdicts[i]?.under_ask;
+    const under = plan[i]?.include ? verdicts[i]?.under_ask : null;
     if (!under) return null;
     if (under.sold == null) return t('review.lowestAsk', { ask: under.ask });
     return t('review.lowestAskSold', { ask: under.ask, sold: Number(under.sold.toFixed(under.sold < 1 ? 1 : 0)) });

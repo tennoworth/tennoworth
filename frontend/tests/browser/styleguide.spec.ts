@@ -152,3 +152,25 @@ test('states, local filtering, modal editing, and keyboard focus are usable', as
   await expect(dialog).not.toBeVisible();
   await expect(open).toBeFocused();
 });
+
+// A price that may be too low is a choice the player has to see: the row says
+// so without a hover, and editing the price does not hide its mark.
+test('the listing review names a higher lowest ask in the row and keeps the mark under focus', async ({ page }) => {
+  await page.goto('/?styleguide');
+  await pickOption(page.getByRole('combobox', { name: 'Data state' }), 'review');
+  await page.getByRole('button', { name: 'Preview listing review' }).click();
+  const dialog = page.getByRole('dialog');
+  const row = dialog.locator('tbody tr').filter({ hasText: 'well under its cheapest seller' });
+  await expect(row.getByText('Lowest ask 50p, sold for about 20p')).toBeVisible();
+  const price = row.getByLabel(/^Price for/);
+  await price.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(price).toBeFocused();
+  const ring = await price.evaluate((field) => {
+    const style = getComputedStyle(field);
+    return { border: style.borderTopStyle, outline: style.outlineStyle, clear: parseFloat(style.outlineOffset) };
+  });
+  expect(ring).toMatchObject({ border: 'dashed', outline: 'solid' });
+  expect(ring.clear, 'the ring starts outside the dashed border').toBeGreaterThanOrEqual(1);
+});
