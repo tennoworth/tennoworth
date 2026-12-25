@@ -176,7 +176,13 @@ export type RelicDecision = { ladder: Array<RelicEv>, best: RelicEv | null, sell
 
 export type RelicEv = { refinement: Refinement, ev: number, traces: number, gainOverIntact: number, platPerTrace: number | null, };
 
-export type RelicPlanEntry = { relic_slug: string, relic_name: string, owned: number, epp: number, epp_owned: number, sell_now: number, moving_count: number, total_rewards: number, rewards: Array<RelicPlanReward>, decision?: RelicDecision, };
+export type RelicPlanEntry = { relic_slug: string, relic_name: string, owned: number, epp: number, epp_owned: number,
+/**
+ * What following the decision brings for every owned copy: the sale where
+ * it says to sell, the refined crack less its traces where it says to
+ * refine, otherwise the plain crack.
+ */
+stack_value: number, sell_now: number, moving_count: number, total_rewards: number, rewards: Array<RelicPlanReward>, decision?: RelicDecision, };
 
 export type RelicPlanReward = { slug: string, name: string, rarity: string, chance: number, low_sell: number, vol_48h: number, };
 

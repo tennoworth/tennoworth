@@ -42,6 +42,7 @@ export type SettingKey =
   /** Listings the player hid on purpose (JSON list of order ids), which Sell
    *  does not bring up as hidden. */
   | 'kept-hidden-listings'
+  | 'relic-order'
   /** Desktop app language: a code from i18n/languages.ts. Missing means English. */
   | 'app-language'
   /** Desktop Settings sections the user collapsed (JSON list of section ids). */

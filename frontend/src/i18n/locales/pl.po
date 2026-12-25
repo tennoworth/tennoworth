@@ -12625,6 +12625,12 @@ msgctxt "relic.why.sell-intact"
 msgid "The relic clears more intact than its contents."
 msgstr "Relikt nienaruszony schodzi drożej niż jego zawartość."
 
+#. Decision reason; rung is a refinement level.
+#, fuzzy
+msgctxt "relic.why.sell-after-traces"
+msgid "Selling intact brings more than refining to {rung} once its {traces} traces are counted at {threshold}p each."
+msgstr "Sprzedaż nienaruszonego daje więcej niż rafinacja do {rung}, gdy policzyć Łzy Pustki ({traces}) po {threshold}p za każdą."
+
 #. Decision reason. EV = expected value.
 #, fuzzy
 msgctxt "relic.why.thin"
@@ -12689,6 +12695,13 @@ msgctxt "relic.lede"
 msgid "Ranked by expected plat per solo crack; the ladder shows what refining would add."
 msgstr "Według oczekiwanej platyny za otwarcie w pojedynkę; drabinka pokazuje, co dałaby rafinacja."
 
+#. Line under the heading, when the player ranks by whole stack.
+#, fuzzy
+#| msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
+msgctxt "relic.ledeStack"
+msgid "Ranked by what your whole stack of each relic is worth when you follow its decision, less {threshold}p for each trace a refine takes."
+msgstr "Według wartości całego twojego zapasu każdego reliktu, gdy pójdziesz za jego decyzją, minus {threshold}p za każdą Łzę Pustki zużytą na rafinację."
+
 #. Warning; age reads like "3d 4h".
 #, fuzzy
 msgctxt "relic.dropAge"
@@ -12710,9 +12723,10 @@ msgstr "Oczekiwane"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
 msgctxt "relic.expectedHelp"
-msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
-msgstr "Według decyzji dla każdego reliktu albo twojej własnej, gdy zdecydowałeś się otworzyć mimo wszystko: sprzedaż nienaruszonych tam, gdzie to daje więcej, otwarcie reszty. Zyski z rafinacji nie są wliczone; każde pojedyncze otwarcie może się różnić."
+msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, refining at the refined value less {threshold}p per trace, cracking the rest. Any single crack varies."
+msgstr "Według decyzji dla każdego reliktu albo twojej własnej, gdy zdecydowałeś się otworzyć mimo wszystko: sprzedaż nienaruszonych tam, gdzie to daje więcej, rafinacja po wartości po rafinacji minus {threshold}p za Łzę Pustki, otwarcie reszty. Każde pojedyncze otwarcie może się różnić."
 
 #. Status.
 #, fuzzy
@@ -12755,6 +12769,32 @@ msgstr "{count, plural, one {# relikt} few {# relikty} many {# reliktów} other 
 msgctxt "relic.perCrack"
 msgid "expected platinum per solo crack"
 msgstr "oczekiwana platyna za otwarcie w pojedynkę"
+
+#. After the count, when the player ranks by whole stack.
+#, fuzzy
+msgctxt "relic.perStack"
+msgid "platinum for the whole stack"
+msgstr "platyny za cały zapas"
+
+#. Screen reader name of the choice between Per crack and Whole stack.
+#, fuzzy
+msgctxt "relic.order"
+msgid "Rank by"
+msgstr "Sortuj według"
+
+#. Choice: rank relics by what one solo crack is worth.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "relic.order.crack"
+msgid "Per crack"
+msgstr "Za otwarcie"
+
+#. Choice: rank relics by what all owned copies are worth together.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "relic.order.stack"
+msgid "Whole stack"
+msgstr "Cały zapas"
 
 #. Column header.
 #. Max 10 characters.
@@ -12840,6 +12880,12 @@ msgctxt "relic.sellAll"
 msgid "Selling all {count} intact at {price}p each."
 msgstr "Sprzedaż wszystkich {count} nienaruszonych po {price}p za sztukę."
 
+#. Tooltip; rung is a refinement level.
+#, fuzzy
+msgctxt "relic.refineAll"
+msgid "Expected value of refining every one you own to {rung} and cracking it, less {threshold}p for each of the {traces} traces; any single crack varies."
+msgstr "Oczekiwana wartość rafinacji do {rung} i otwarcia wszystkich posiadanych, minus {threshold}p za każdą z {traces} Łez Pustki; każde pojedyncze otwarcie może się różnić."
+
 #. Tooltip.
 #, fuzzy
 msgctxt "relic.crackAll"
@@ -12918,9 +12964,10 @@ msgstr "Brak reliktów w Ekwipunku."
 
 #. Empty state.
 #, fuzzy
+#| msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
 msgctxt "relic.emptyHelp"
-msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
-msgstr "Gdy zdobędziesz relikty, ten planer ułoży je według oczekiwanej platyny za otwarcie."
+msgid "Once you pick up relics, this planner says whether to crack, refine or sell each."
+msgstr "Gdy zdobędziesz relikty, ten planer powie, czy każdy otworzyć, rafinować czy sprzedać."
 
 #. Window title.
 #, fuzzy

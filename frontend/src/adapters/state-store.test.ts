@@ -54,6 +54,7 @@ describe('LocalStorageStateStore - key/shape parity with the pre-store code', ()
     ['sidebar', 'wfminv:sidebar-v1', '{"width":240,"collapsed":true}'],
     ['relic-crack-anyway', 'wfminv:relic-crack-anyway-v1', '["meso_o2_relic"]'],
     ['kept-hidden-listings', 'wfminv:kept-hidden-listings-v1', '["meso_o2_relic"]'],
+    ['relic-order', 'wfminv:relic-order-v1', 'stack'],
     ['app-language', 'wfminv:app-language-v1', 'fr'],
     ['settings-collapsed', 'wfminv:settings-collapsed-v1', '["overlay"]'],
     ['layout', 'wfminv:layout-v1', 'gaming'],

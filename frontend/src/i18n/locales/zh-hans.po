@@ -12625,6 +12625,12 @@ msgctxt "relic.why.sell-intact"
 msgid "The relic clears more intact than its contents."
 msgstr "此遗物完整出售比其内容物卖得更多。"
 
+#. Decision reason; rung is a refinement level.
+#, fuzzy
+msgctxt "relic.why.sell-after-traces"
+msgid "Selling intact brings more than refining to {rung} once its {traces} traces are counted at {threshold}p each."
+msgstr "将 {traces} 个光体按每个 {threshold}p 计入后，完整出售比精炼至{rung}赚得更多。"
+
 #. Decision reason. EV = expected value.
 #, fuzzy
 msgctxt "relic.why.thin"
@@ -12689,6 +12695,13 @@ msgctxt "relic.lede"
 msgid "Ranked by expected plat per solo crack; the ladder shows what refining would add."
 msgstr "按每次单人开启的预期白金收益排序；阶梯显示精炼能带来的额外收益。"
 
+#. Line under the heading, when the player ranks by whole stack.
+#, fuzzy
+#| msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
+msgctxt "relic.ledeStack"
+msgid "Ranked by what your whole stack of each relic is worth when you follow its decision, less {threshold}p for each trace a refine takes."
+msgstr "按照每种遗物的建议处理时，你全部存货的总价值排序；精炼每消耗一个光体扣除 {threshold}p。"
+
 #. Warning; age reads like "3d 4h".
 #, fuzzy
 msgctxt "relic.dropAge"
@@ -12710,9 +12723,10 @@ msgstr "期望值"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
 msgctxt "relic.expectedHelp"
-msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
-msgstr "按照每个遗物的决策，或在你选择仍要开启时按你的决定：能卖得更多的就完整出售，其余的开启。不包括精炼收益；每次开启的结果都会有波动。"
+msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, refining at the refined value less {threshold}p per trace, cracking the rest. Any single crack varies."
+msgstr "按照每个遗物的决策，或在你选择仍要开启时按你的决定：能卖得更多的就完整出售，精炼的按精炼后价值减去每光体 {threshold}p 计算，其余的开启。每次开启的结果都会有波动。"
 
 #. Status.
 #, fuzzy
@@ -12755,6 +12769,32 @@ msgstr "{count, plural, other {# 个遗物}}"
 msgctxt "relic.perCrack"
 msgid "expected platinum per solo crack"
 msgstr "每次单人开启的预期白金"
+
+#. After the count, when the player ranks by whole stack.
+#, fuzzy
+msgctxt "relic.perStack"
+msgid "platinum for the whole stack"
+msgstr "全部存货的白金"
+
+#. Screen reader name of the choice between Per crack and Whole stack.
+#, fuzzy
+msgctxt "relic.order"
+msgid "Rank by"
+msgstr "排序方式"
+
+#. Choice: rank relics by what one solo crack is worth.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "relic.order.crack"
+msgid "Per crack"
+msgstr "每次开启"
+
+#. Choice: rank relics by what all owned copies are worth together.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "relic.order.stack"
+msgid "Whole stack"
+msgstr "全部存货"
 
 #. Column header.
 #. Max 10 characters.
@@ -12840,6 +12880,12 @@ msgctxt "relic.sellAll"
 msgid "Selling all {count} intact at {price}p each."
 msgstr "以每个 {price}p 完整出售全部 {count} 个。"
 
+#. Tooltip; rung is a refinement level.
+#, fuzzy
+msgctxt "relic.refineAll"
+msgid "Expected value of refining every one you own to {rung} and cracking it, less {threshold}p for each of the {traces} traces; any single crack varies."
+msgstr "将你拥有的全部精炼至{rung}并开启的期望值，减去 {traces} 个光体每个 {threshold}p；每次开启的结果都会有波动。"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "relic.crackAll"
@@ -12918,9 +12964,10 @@ msgstr "你的仓库中没有遗物。"
 
 #. Empty state.
 #, fuzzy
+#| msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
 msgctxt "relic.emptyHelp"
-msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
-msgstr "获得遗物后，此规划器会按每次开启的预期白金收益为它们排名。"
+msgid "Once you pick up relics, this planner says whether to crack, refine or sell each."
+msgstr "获得遗物后，此规划器会告诉你每个该开启、精炼还是出售。"
 
 #. Window title.
 #, fuzzy

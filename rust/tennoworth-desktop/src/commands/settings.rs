@@ -157,6 +157,7 @@ const WEBVIEW_SETTINGS: &[&str] = &[
     "price-rule",
     "prompts",
     "relic-crack-anyway",
+    "relic-order",
     "routine-checklist",
     "sell-columns",
     "sell-onboarding-dismissed",

@@ -12625,6 +12625,12 @@ msgctxt "relic.why.sell-intact"
 msgid "The relic clears more intact than its contents."
 msgstr "Целая реликвия продаётся дороже своего содержимого."
 
+#. Decision reason; rung is a refinement level.
+#, fuzzy
+msgctxt "relic.why.sell-after-traces"
+msgid "Selling intact brings more than refining to {rung} once its {traces} traces are counted at {threshold}p each."
+msgstr "Продать целой выгоднее, чем улучшать до «{rung}», если учесть отголоски ({traces}) по {threshold}p за каждый."
+
 #. Decision reason. EV = expected value.
 #, fuzzy
 msgctxt "relic.why.thin"
@@ -12689,6 +12695,13 @@ msgctxt "relic.lede"
 msgid "Ranked by expected plat per solo crack; the ladder shows what refining would add."
 msgstr "Упорядочено по ожидаемой платине за одиночное вскрытие; лесенка показывает, что даст улучшение."
 
+#. Line under the heading, when the player ranks by whole stack.
+#, fuzzy
+#| msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
+msgctxt "relic.ledeStack"
+msgid "Ranked by what your whole stack of each relic is worth when you follow its decision, less {threshold}p for each trace a refine takes."
+msgstr "По стоимости всего вашего запаса каждой реликвии, если следовать её решению, за вычетом {threshold}p за каждый отголосок на улучшение."
+
 #. Warning; age reads like "3d 4h".
 #, fuzzy
 msgctxt "relic.dropAge"
@@ -12710,9 +12723,10 @@ msgstr "Ожидаемо"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
 msgctxt "relic.expectedHelp"
-msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
-msgstr "По решению для каждой реликвии или по вашему выбору, если вы решили вскрыть всё равно: продажа целой, где это выгоднее, и вскрытие остальных. Выгода от улучшения не учитывается; результат отдельного вскрытия может отличаться."
+msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, refining at the refined value less {threshold}p per trace, cracking the rest. Any single crack varies."
+msgstr "По решению для каждой реликвии или по вашему выбору, если вы решили вскрыть всё равно: продажа целой, где это выгоднее, улучшение по улучшенной ценности за вычетом {threshold}p за отголосок и вскрытие остальных. Результат отдельного вскрытия может отличаться."
 
 #. Status.
 #, fuzzy
@@ -12755,6 +12769,32 @@ msgstr "{count, plural, one {# реликвия} few {# реликвии} many {
 msgctxt "relic.perCrack"
 msgid "expected platinum per solo crack"
 msgstr "ожидаемая платина за одиночное вскрытие"
+
+#. After the count, when the player ranks by whole stack.
+#, fuzzy
+msgctxt "relic.perStack"
+msgid "platinum for the whole stack"
+msgstr "платины за весь запас"
+
+#. Screen reader name of the choice between Per crack and Whole stack.
+#, fuzzy
+msgctxt "relic.order"
+msgid "Rank by"
+msgstr "Сортировать"
+
+#. Choice: rank relics by what one solo crack is worth.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "relic.order.crack"
+msgid "Per crack"
+msgstr "За вскрытие"
+
+#. Choice: rank relics by what all owned copies are worth together.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "relic.order.stack"
+msgid "Whole stack"
+msgstr "Весь запас"
 
 #. Column header.
 #. Max 10 characters.
@@ -12840,6 +12880,12 @@ msgctxt "relic.sellAll"
 msgid "Selling all {count} intact at {price}p each."
 msgstr "Продажа всех целых ({count}) по {price}p за шт."
 
+#. Tooltip; rung is a refinement level.
+#, fuzzy
+msgctxt "relic.refineAll"
+msgid "Expected value of refining every one you own to {rung} and cracking it, less {threshold}p for each of the {traces} traces; any single crack varies."
+msgstr "Ожидаемая ценность улучшения до «{rung}» и вскрытия всех имеющихся за вычетом {threshold}p за каждый отголосок (всего {traces}); результат отдельного вскрытия может отличаться."
+
 #. Tooltip.
 #, fuzzy
 msgctxt "relic.crackAll"
@@ -12918,9 +12964,10 @@ msgstr "В инвентаре нет реликвий."
 
 #. Empty state.
 #, fuzzy
+#| msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
 msgctxt "relic.emptyHelp"
-msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
-msgstr "Когда у вас появятся реликвии, планировщик упорядочит их по ожидаемой платине за вскрытие."
+msgid "Once you pick up relics, this planner says whether to crack, refine or sell each."
+msgstr "Когда у вас появятся реликвии, планировщик подскажет, вскрыть, улучшить или продать каждую."
 
 #. Window title.
 #, fuzzy
