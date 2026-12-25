@@ -30,8 +30,9 @@ pub fn app_orders(app: &tauri::AppHandle) -> Option<Vec<Listing>> {
     signed_in_orders(&session)
 }
 
-/// The global "keep N copies" row. Only [`reserve_copies`] reads it and only
-/// [`set_reserve_copies`] writes it; the generic settings commands refuse it.
+/// The global "keep N copies" row. Only [`reserve_copies`] reads it, and only
+/// [`set_reserve_copies`] and [`save_keep_rules`] write it; the generic
+/// settings commands refuse it.
 pub(crate) const RESERVE_COPIES: &str = "reserve-copies";
 
 /// The global keep-copies reserve: 0 when unset. This setting is what stops a
@@ -40,7 +41,11 @@ pub(crate) const RESERVE_COPIES: &str = "reserve-copies";
 /// above [`MAX_PROTECTED`] reads as the cap: older builds stored any size, and
 /// a player who typed a huge count meant "keep them all".
 pub(crate) fn reserve_copies(db: &Db) -> Result<u32, String> {
-    let Some(raw) = db.get_setting(RESERVE_COPIES).map_err(|e| e.to_string())? else {
+    parse_reserve(db.get_setting(RESERVE_COPIES).map_err(|e| e.to_string())?)
+}
+
+fn parse_reserve(stored: Option<String>) -> Result<u32, String> {
+    let Some(raw) = stored else {
         return Ok(0);
     };
     let digits = raw.trim();
@@ -61,14 +66,59 @@ pub(crate) fn reserve_copies(db: &Db) -> Result<u32, String> {
 }
 
 pub(crate) fn set_reserve_copies(db: &Db, count: u32) -> Result<(), String> {
-    if count > MAX_PROTECTED {
-        return Err(format!("Keep from 0 to {MAX_PROTECTED} copies."));
-    }
-    db.set_setting(RESERVE_COPIES, &count.to_string())
+    db.set_setting(RESERVE_COPIES, &reserve_row(count)?)
         .map_err(|e| e.to_string())
 }
 
-#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
+fn reserve_row(count: u32) -> Result<String, String> {
+    if count > MAX_PROTECTED {
+        return Err(format!("Keep from 0 to {MAX_PROTECTED} copies."));
+    }
+    Ok(count.to_string())
+}
+
+/// What the Keep editor saves in one press: the item rules and crafting goal,
+/// and the copies kept of every item. Both are stored or neither is, so a
+/// refused save never leaves half of what the player asked to keep. A part the
+/// editor leaves out keeps its stored value.
+pub(crate) fn save_keep_rules(
+    db: &Db,
+    market: &MarketData,
+    plan: Option<&ProtectionPlan>,
+    keep_copies: Option<u32>,
+) -> Result<(), String> {
+    db.change_settings(KEY, |stored| {
+        let mut rows = Vec::new();
+        if let Some(plan) = plan {
+            let stored = ProtectionPlan::parse(stored).unwrap_or_default();
+            rows.push((KEY, plan.checked_row(&stored, market)?));
+        }
+        if let Some(count) = keep_copies {
+            rows.push((RESERVE_COPIES, reserve_row(count)?));
+        }
+        Ok(rows)
+    })
+}
+
+/// What the Keep editor starts from. A stored setting that cannot be read is
+/// null, and never hides the other one.
+#[derive(Debug, Serialize, ts_rs::TS, PartialEq, Eq)]
+pub struct KeepSettings {
+    pub plan: Option<ProtectionPlan>,
+    pub keep_copies: Option<u32>,
+}
+
+/// The saved keep settings alone: no inventory, prices or warframe.market
+/// orders. A store that does not answer is an error, not an unreadable setting.
+pub(crate) fn keep_settings(db: &Db) -> Result<KeepSettings, String> {
+    let read = |key| db.get_setting(key).map_err(|e| e.to_string());
+    Ok(KeepSettings {
+        plan: ProtectionPlan::parse(read(KEY)?).ok(),
+        keep_copies: parse_reserve(read(RESERVE_COPIES)?).ok(),
+    })
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize, ts_rs::TS, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct ProtectionPlan {
     pub reserves: BTreeMap<String, u32>,
@@ -142,7 +192,11 @@ impl ProtectionPlan {
         Ok(self != &Self::default() || reserve_copies(db)? > 0)
     }
     pub fn load(db: &Db) -> Result<Self, String> {
-        match db.get_setting(KEY).map_err(|e| e.to_string())? {
+        Self::parse(db.get_setting(KEY).map_err(|e| e.to_string())?)
+    }
+
+    fn parse(stored: Option<String>) -> Result<Self, String> {
+        match stored {
             Some(raw) => serde_json::from_str(&raw).map_err(|_| {
                 "Protected plan could not be read. Review protection before selling.".into()
             }),
@@ -150,32 +204,42 @@ impl ProtectionPlan {
         }
     }
 
+    #[cfg(test)]
     pub fn save(&self, db: &Db, market: &MarketData) -> Result<(), String> {
-        // A stored reserve for an item that has since left the market protects
-        // nothing. Dropping it when it comes back unchanged keeps such an entry
-        // (including one folded from the old per-item keeps) from blocking every
-        // later save, while a newly chosen unknown item is still refused.
-        let stored = Self::load(db).unwrap_or_default();
-        let mut plan = self.clone();
-        plan.reserves.retain(|slug, count| {
-            market.has_item(slug) || stored.reserves.get(slug) != Some(count)
-        });
-        plan.validate_and_store(db, market)
+        save_keep_rules(db, market, Some(self), None)
     }
 
-    fn validate_and_store(&self, db: &Db, market: &MarketData) -> Result<(), String> {
+    /// The row that replaces `stored` with this plan, or why it is refused.
+    fn checked_row(&self, stored: &Self, market: &MarketData) -> Result<String, String> {
+        // The market data can drop an item for a while. Its rule stays saved,
+        // so its copies are still kept when it returns; only a new or changed
+        // rule has to name an item the market knows.
+        let kept_missing = |slug: &str, count: u32| {
+            !market.has_item(slug) && stored.reserves.get(slug) == Some(&count)
+        };
         if self.reserves.len() > 1000
             || self.reserves.iter().any(|(slug, count)| {
-                !valid_slug(slug) || *count > MAX_PROTECTED || !market.has_item(slug)
+                !kept_missing(slug, *count)
+                    && (!valid_slug(slug) || *count > MAX_PROTECTED || !market.has_item(slug))
             })
         {
             return Err(
                 "Choose valid market items and protection quantities from 0 to 1000000.".into(),
             );
         }
-        self.requirements(market)?;
-        let raw = serde_json::to_string(self).map_err(|e| e.to_string())?;
-        db.set_setting(KEY, &raw).map_err(|e| e.to_string())
+        // The saved goal may stop resolving when the market data drops a part.
+        // The player still wants its parts, and listing waits while it is
+        // unresolved, so it stays saved rather than blocking every other rule.
+        // Only a newly chosen goal has to resolve.
+        let kept_unresolved = self.goal == stored.goal
+            && self
+                .goal
+                .as_deref()
+                .is_some_and(|goal| market.set_recipe(goal).is_err());
+        if !kept_unresolved {
+            self.requirements(market)?;
+        }
+        serde_json::to_string(self).map_err(|e| e.to_string())
     }
 
     pub fn requirements(&self, market: &MarketData) -> Result<BTreeMap<String, u32>, String> {
@@ -736,8 +800,41 @@ mod tests {
         carried.save(&db, &market).unwrap();
         assert_eq!(
             ProtectionPlan::load(&db).unwrap().reserves,
-            BTreeMap::from([(slugs[0].to_string(), 1)])
+            BTreeMap::from([
+                ("unknown/codex_item".into(), 2),
+                ("retired_part".into(), 1),
+                (slugs[0].to_string(), 1)
+            ])
         );
+        // The item is back in the market data: its rule still holds its copies.
+        let returned: MarketData =
+            serde_json::from_value(serde_json::json!({ "items": { "retired_part": {} } })).unwrap();
+        let held = guidance_state(
+            &db,
+            &returned,
+            Err("Disconnected".into()),
+            GuidanceInventory {
+                previous: vec![],
+                snapshot_id: None,
+                rows: vec![HeldRow {
+                    key: market_domain::inventory::owned_key("retired_part", None, None),
+                    slug: "retired_part".into(),
+                    subtype: None,
+                    rank: None,
+                    count: 4,
+                    leveled: 0,
+                    in_use: 0,
+                }],
+            },
+            &Default::default(),
+        )
+        .unwrap();
+        assert_eq!(held.items["retired_part"].protected, 1);
+        assert_eq!(held.items["retired_part"].estimated, Some(3));
+        // The player can still let such a rule go.
+        carried.reserves.remove("retired_part");
+        carried.save(&db, &market).unwrap();
+        assert_eq!(ProtectionPlan::load(&db).unwrap(), carried);
         db.set_setting(KEY, r#"{"reserves":{"unknown/codex_item":2},"goal":null}"#)
             .unwrap();
         let changed = ProtectionPlan {
@@ -1110,6 +1207,114 @@ mod tests {
         );
         db.set_setting(KEY, "{bad").unwrap();
         assert!(ProtectionPlan::load(&db).is_err());
+    }
+
+    #[test]
+    fn keep_rules_save_together_or_not_at_all() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let market: MarketData =
+            serde_json::from_value(serde_json::json!({ "items": { "barrel": {} } })).unwrap();
+        let plan = |slug: &str, count| ProtectionPlan {
+            reserves: BTreeMap::from([(slug.into(), count)]),
+            goal: None,
+        };
+        save_keep_rules(&db, &market, Some(&plan("barrel", 3)), Some(2)).unwrap();
+        let stored = || (ProtectionPlan::load(&db).unwrap(), reserve_copies(&db));
+        assert_eq!(stored(), (plan("barrel", 3), Ok(2)));
+
+        // Either half being refused leaves both as they were.
+        assert!(save_keep_rules(&db, &market, Some(&plan("unknown", 1)), Some(5)).is_err());
+        assert!(save_keep_rules(
+            &db,
+            &market,
+            Some(&plan("barrel", 1)),
+            Some(MAX_PROTECTED + 1)
+        )
+        .is_err());
+        assert_eq!(stored(), (plan("barrel", 3), Ok(2)));
+
+        // A half the editor leaves out keeps its stored value.
+        save_keep_rules(&db, &market, None, Some(4)).unwrap();
+        assert_eq!(stored(), (plan("barrel", 3), Ok(4)));
+        save_keep_rules(&db, &market, Some(&plan("barrel", 1)), None).unwrap();
+        assert_eq!(stored(), (plan("barrel", 1), Ok(4)));
+    }
+
+    /// A set the player is building loses a part in the market data. The saved
+    /// goal goes on being kept, so it must not stop the player from keeping
+    /// more of everything else.
+    #[test]
+    fn a_saved_goal_that_stopped_resolving_does_not_block_other_rules() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let market: MarketData = serde_json::from_value(serde_json::json!({
+            "items": { "barrel": {}, "spare": {} },
+            "path_to_info": { "/Lotus/Spare": { "name": "Spare", "slug": "spare" } },
+            "set_to_parts": {
+                "test_set": { "parts": [{ "slug": "dropped_part", "quantity": 1 }] },
+                "other_set": { "parts": [{ "slug": "dropped_part", "quantity": 1 }] }
+            }
+        }))
+        .unwrap();
+        db.set_setting(KEY, r#"{"reserves":{},"goal":"test_set"}"#)
+            .unwrap();
+        db.insert_snapshot(
+            "memory",
+            None,
+            None,
+            &[crate::persistence::SnapshotItem {
+                slug: "/Lotus/Spare".into(),
+                count: 9,
+                leveled: 0,
+            }],
+        )
+        .unwrap();
+        let plan = |goal: &str| ProtectionPlan {
+            reserves: BTreeMap::from([("spare".into(), 3)]),
+            goal: Some(goal.into()),
+        };
+        save_keep_rules(&db, &market, Some(&plan("test_set")), Some(2)).unwrap();
+        assert_eq!(ProtectionPlan::load(&db).unwrap(), plan("test_set"));
+        assert_eq!(reserve_copies(&db), Ok(2));
+
+        // Listing stays paused, for items the goal does not name too.
+        let orders = Ok(serde_json::json!({"data":{"sell":[],"buy":[]}}));
+        let held = state(&db, &market, orders, &Default::default(), vec![]).unwrap();
+        assert!(held.goal_unresolved);
+        assert_eq!(held.items["spare"].available, None);
+
+        // Choosing a goal that cannot be worked out is still refused.
+        assert!(save_keep_rules(&db, &market, Some(&plan("other_set")), Some(5)).is_err());
+        assert_eq!(ProtectionPlan::load(&db).unwrap(), plan("test_set"));
+        assert_eq!(reserve_copies(&db), Ok(2));
+        db.set_setting(KEY, r#"{"reserves":{},"goal":null}"#)
+            .unwrap();
+        assert!(save_keep_rules(&db, &market, Some(&plan("test_set")), None).is_err());
+    }
+
+    #[test]
+    fn an_unreadable_keep_setting_does_not_hide_the_other() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let plan = ProtectionPlan {
+            reserves: BTreeMap::from([("barrel".into(), 3)]),
+            goal: Some("test_set".into()),
+        };
+        let read = |plan: &Option<ProtectionPlan>, keep_copies| {
+            Ok(KeepSettings {
+                plan: plan.clone(),
+                keep_copies,
+            })
+        };
+        assert_eq!(
+            keep_settings(&db),
+            read(&Some(ProtectionPlan::default()), Some(0))
+        );
+        db.set_setting(KEY, &serde_json::to_string(&plan).unwrap())
+            .unwrap();
+        db.set_setting(RESERVE_COPIES, "bad").unwrap();
+        assert_eq!(keep_settings(&db), read(&Some(plan), None));
+        db.set_setting(KEY, "{bad").unwrap();
+        db.set_setting(RESERVE_COPIES, "2").unwrap();
+        assert_eq!(keep_settings(&db), read(&None, Some(2)));
     }
 
     #[test]

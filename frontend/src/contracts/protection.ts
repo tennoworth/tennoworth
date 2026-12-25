@@ -1,9 +1,6 @@
-import type { AccountOrders, Gap, HeldRow, ListingsChecked, RowHolding } from './generated/desktop';
+import type { AccountOrders, Gap, HeldRow, ListingsChecked, ProtectionPlan, RowHolding } from './generated/desktop';
 
-export interface ProtectionPlan {
-  reserves: Record<string, number>;
-  goal: string | null;
-}
+export type { KeepSettings, ProtectionPlan } from './generated/desktop';
 
 export interface Allocation {
   owned: number; protected: number; estimated: number | null; listed: number | null; available: number | null;

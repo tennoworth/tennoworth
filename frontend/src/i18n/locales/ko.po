@@ -3609,11 +3609,17 @@ msgctxt "review.backToReview"
 msgid "Back to review"
 msgstr "확인 창으로 돌아가기"
 
-#. Option and summary: no set chosen to keep parts for.
+#. Summary: no set chosen to keep parts for.
 #, fuzzy
 msgctxt "keep.noGoal"
 msgid "No saved crafting goal"
 msgstr "저장된 제작 목표 없음"
+
+#. Option: choose no set to keep parts for.
+#, fuzzy
+msgctxt "keep.goalNone"
+msgid "No crafting goal"
+msgstr "제작 목표 없음"
 
 #. Option: a saved set whose parts are unknown.
 #, fuzzy
@@ -3657,11 +3663,11 @@ msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "보관 규칙을 저장하지 못했습니다. 다시 시도하세요."
 
-#. Error.
+#. Error, when a quantity was typed but no item chosen.
 #, fuzzy
-msgctxt "keep.quantityRange"
-msgid "Choose an item and a whole quantity from 0 to 1000000."
-msgstr "아이템을 고르고 0부터 1000000 사이의 정수 수량을 입력하세요."
+msgctxt "keep.chooseItemFor"
+msgid "Choose the item to keep extra copies of, or clear the quantity."
+msgstr "추가로 보관할 아이템을 고르거나 수량을 지우세요."
 
 #. Error.
 #, fuzzy
@@ -3910,9 +3916,10 @@ msgstr "한 번만 정하면 소지품 전체에 적용됩니다."
 
 #. Field label.
 #, fuzzy
+#| msgid "Copies of every item · applies immediately"
 msgctxt "keep.copiesOfEvery"
-msgid "Copies of every item · applies immediately"
-msgstr "모든 아이템의 보관 수량 · 즉시 적용"
+msgid "Copies of every item"
+msgstr "모든 아이템의 보관 수량"
 
 #. Field note.
 #, fuzzy
@@ -3920,11 +3927,25 @@ msgctxt "keep.leveledNote"
 msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
 msgstr "강화한 사본은 자동으로 제외됩니다. 추가 아이템 규칙과 제작 필요 수량에 따라 이 최소치보다 더 보관할 수 있습니다."
 
-#. Warning.
+#. Error in the keep editor, beside Try again.
 #, fuzzy
+msgctxt "keep.readFailed"
+msgid "Your saved keep settings could not be read."
+msgstr "저장된 보관 설정을 읽지 못했습니다."
+
+#. Warning in the keep editor, above a checkbox that replaces them.
+#, fuzzy
+#| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
-msgstr "저장된 아이템 규칙을 불러오지 못했습니다. 저장하면 기존 규칙을 대체하므로, 보관할 아이템과 제작 목표를 모두 다시 입력하세요."
+msgid "Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them."
+msgstr "저장된 아이템 규칙과 제작 목표를 읽을 수 없어, 교체할 때까지 판매 등록이 대기합니다. 교체하지 않는 한 저장해도 그대로 유지됩니다."
+
+#. Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.
+#, fuzzy
+#| msgid "Replace my saved rules with the ones entered here"
+msgctxt "keep.replaceSaved"
+msgid "Replace my saved item rules and crafting goal"
+msgstr "저장된 아이템 규칙과 제작 목표 교체"
 
 #. Field label.
 #, fuzzy
