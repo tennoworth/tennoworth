@@ -22,11 +22,12 @@ test('a rule in Rust, a planner or a view that reads the prices is refused', () 
   tree({
     'rust/market-domain/src/sets.rs': 'struct S { p25: f64 }',
     'frontend/src/domain/pick.ts': "fetch(base + '/api/reports' + '/prices')",
+    'rust/market-domain/src/picks.rs': 'let medians = reports::community::medians();',
     'frontend/src/desktop/Sell.svelte': 'let x: CommunityRivenPrice;',
     'frontend/src/desktop/View.svelte': 'let x: CommunityRivenPrice;',
   }, (root) => {
     expect(problems(root, ['frontend/src/desktop/View.svelte']).map(line => line.split(' ')[0]).sort()).toEqual([
-      'frontend/src/desktop/Sell.svelte', 'frontend/src/domain/pick.ts', 'rust/market-domain/src/sets.rs',
+      'frontend/src/desktop/Sell.svelte', 'frontend/src/domain/pick.ts', 'rust/market-domain/src/picks.rs', 'rust/market-domain/src/sets.rs',
     ]);
   });
 });

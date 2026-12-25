@@ -432,30 +432,32 @@ describe('RivensPanel offer check', () => {
     } as unknown as Market;
     const owned = [sellable, { ...sellable, compat: '/Lotus/Weapons/Tenno/Rifle/Soma' }, RAW_RIVENS[0]!];
     const report = (weapon: string, verdict: string, median: number) => ({ ...PLAYERS, weapon, verdict, p25: median * 0.9, median, p75: median * 1.1 });
-    const reports: Record<string, unknown[]> = {
-      absent: [],
-      low: [report('acceltra', 'sellable', 20), report('soma', 'sellable', 4000), report('acceltra', 'weak', 6000)],
-      high: [report('acceltra', 'sellable', 5000), report('soma', 'sellable', 10), report('acceltra', 'weak', 5)],
-    };
+    const low = [report('acceltra', 'sellable', 20), report('soma', 'sellable', 4000), report('acceltra', 'weak', 6000)];
+    const high = [report('acceltra', 'sellable', 5000), report('soma', 'sellable', 10), report('acceltra', 'weak', 5)];
+    // Under ten sellers is a small sample, so both sides of that are covered.
+    const many = (prices: typeof low) => prices.map((p) => ({ ...p, contributors: 12 }));
+    const reports: Record<string, unknown[]> = { absent: [], low, high, 'low, 12 sellers': many(low), 'high, 12 sellers': many(high) };
     const seen: Record<string, string[]> = {};
     for (const [name, prices] of Object.entries(reports)) {
       const offer = await check(owned, prices, DE2);
       const views: string[] = [];
+      const lines = new Set<string | null | undefined>();
       for (const price of ['20', '120', '160', '300', '2000']) {
         await offer.type(price);
+        lines.add(screen.queryByTestId('offer-players')?.textContent);
         const view = screen.getByTestId('rivens-view').cloneNode(true) as HTMLElement;
         const own = view.querySelectorAll('[data-testid="players-price"], [data-testid="offer-players"], [data-source="players"]');
         expect(own.length, `${name}: players’ own elements`).toBe(prices.length ? 3 + 1 + 3 : 0);
         own.forEach((el) => el.remove());
         views.push(view.innerHTML.replace(/<!--.*?-->/g, '').replace(/\s+/g, ' '));
       }
+      expect([...lines], `${name}: the players’ line at every offer`).toHaveLength(1);
       seen[name] = views;
       cleanup();
     }
     expect(seen.absent![0]).toContain('offer-answer');
     expect(seen.absent![0]).toContain('Soma');
-    expect(seen.low).toEqual(seen.absent);
-    expect(seen.high).toEqual(seen.absent);
+    for (const [name, views] of Object.entries(seen)) expect(views, name).toEqual(seen.absent);
   });
 
   it('opens this riven’s Comps from the answer, and keeps them open', async () => {

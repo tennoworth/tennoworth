@@ -6,9 +6,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fail, ROOT } from './lib/repo.ts';
 
-/** Where the prices are published, what the app calls them, and the quartiles
- *  nothing else in the client has. */
-const MARKERS = ['reports/prices', 'riven-prices', 'community_riven_prices', 'CommunityRivenPrice', 'PlayersPrice', 'p25', 'p75'];
+/** Where the prices are published, the module that fetches them, what the app
+ *  calls them, and the quartiles nothing else in the client has. */
+const MARKERS = ['reports::community', 'reports/prices', 'riven-prices', 'community_riven_prices', 'CommunityRivenPrice', 'PlayersPrice', 'p25', 'p75'];
 
 export const READERS = [
   // Fetch, register and type the prices; none computes with them.
