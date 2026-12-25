@@ -580,7 +580,13 @@ failure notices and ordinary “no picks” messaging while calculations are blo
 Keep settings appear as a one-line “What I’m keeping” strip under each view’s
 title and stale-data notices (Sell, Trade Session, Set picks, Baro); failures
 surface as notices above it rather than by expanding it. The editor is a
-keyboard-contained dialog, and the complete quantity table is opt-in. Show actual
+keyboard-contained dialog, and the complete quantity table is opt-in. The
+editor has one save model: nothing applies until Save keep rules, which stores
+the copies of every item, the crafting goal and the item rules together or not
+at all, and Cancel or Escape discards all of them. An item and quantity filled
+in but not yet added with Set quantity are saved too; an unfinished or invalid
+one keeps the dialog open with the reason under its field and focus on it.
+Choosing an item that already has a rule fills in its quantity. Show actual
 saved minimum-copy settings, automatic leveled exclusions, and crafting/item
 rules. Never advertise a last-copy default that is not enabled. Missing data stays
 unavailable; scan-only quantities are estimates before existing listings.

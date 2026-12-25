@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render } from '@testing-library/svelte';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import ProtectedPlan from './ProtectedPlan.svelte';
-import type { ProtectionController } from './protection.svelte';
+import { ProtectionController } from './protection.svelte';
 import type { Allocation, ProtectionState } from '../../contracts/protection';
 
 afterEach(cleanup);
@@ -10,10 +10,10 @@ const allocation = (owned: number, inUse: number, listed: number): Allocation =>
   ({ owned, protected: inUse, estimated: owned - inUse, listed, available: Math.max(0, owned - inUse - listed) });
 
 function mount(state: ProtectionState) {
-  const controller = { state, savedPlan: state.plan, loading: false, saving: false, error: null, refresh: async () => {}, save: async () => true } as unknown as ProtectionController;
+  const controller = { state, savedPlan: state.plan, loading: false, saving: false, error: null, refresh: async () => {}, save: async () => null } as unknown as ProtectionController;
   return render(ProtectedPlan, { props: {
     controller, owned: new Map(), market: null, onconnect() {}, reserveCopies: 0, keepError: null,
-    onsetKeep: async () => {}, unavailableCount: 0, unavailable: false, onscan() {},
+    unavailableCount: 0, unavailable: false, onscan() {},
   } });
 }
 
@@ -82,8 +82,8 @@ describe('ProtectedPlan choices and details', () => {
   const state: ProtectionState = { plan: { reserves: {}, goal: null }, snapshot_id: 1, issues: [], conflicts: false, rows: {}, unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false, listings_checked: { count: 0, of: 0 }, unchecked_why: null, own_sets: {},
     items: { barrel: allocation(2, 0, 0), murkray: allocation(4, 0, 0) }, ranked: { arcane_energize: { 5: allocation(2, 1, 1) } }, protectable: ['barrel', 'murkray'] };
   const open = (props: Record<string, unknown> = {}) => {
-    const controller = { state, savedPlan: state.plan, loading: false, saving: false, error: null, editRequests: 0, refresh: async () => {}, save: async () => true } as unknown as ProtectionController;
-    return render(ProtectedPlan, { props: { controller, owned, market: null, onconnect() {}, reserveCopies: 0, keepError: null, onsetKeep: async () => {}, unavailableCount: 0, unavailable: false, onscan() {}, ...props } });
+    const controller = { state, savedPlan: state.plan, loading: false, saving: false, error: null, editRequests: 0, refresh: async () => {}, save: async () => null } as unknown as ProtectionController;
+    return render(ProtectedPlan, { props: { controller, owned, market: null, onconnect() {}, reserveCopies: 0, keepError: null, unavailableCount: 0, unavailable: false, onscan() {}, ...props } });
   };
 
   it('offers the items native can keep, a fish by its name', async () => {
@@ -94,6 +94,26 @@ describe('ProtectedPlan choices and details', () => {
     picker.click();
     const options = (await view.findAllByRole('option')).map(option => option.textContent?.trim());
     expect(options).toEqual(['Choose an owned item', 'Barrel', 'Murkray']);
+  });
+
+  // The strip can open the editor before the first answer lands. Rules that
+  // arrive later join the draft: saving must not replace what was never shown.
+  it('takes in rules that load while the editor is open', async () => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+    const save = vi.fn(async () => 'refused');
+    const controller = new ProtectionController({ desktopProtectionState: vi.fn(), desktopSaveProtectionPlan: vi.fn() });
+    controller.save = save;
+    const view = open({ controller });
+    const press = (name: string) => fireEvent.click(view.getByRole('button', { name }));
+    await press('Change what I keep');
+    await fireEvent.input(view.getByLabelText('Copies of every item'), { target: { value: '2' } });
+    await press('Save keep rules');
+    expect(save).toHaveBeenLastCalledWith(null, 2);
+    controller.savedPlan = { reserves: { barrel: 3 }, goal: null };
+    await view.findByText('Barrel ×3');
+    await press('Save keep rules');
+    expect(save).toHaveBeenLastCalledWith({ reserves: { barrel: 3 }, goal: null }, 2);
   });
 
   it('lists ranked copies in the quantity details', () => {
@@ -111,8 +131,8 @@ describe('ProtectedPlan with an unresolved goal', () => {
     items: {}, ranked: {}, protectable: [], goal_unresolved: true };
   const open = (over: Partial<ProtectionState> = {}) => {
     const next = { ...state, ...over };
-    const controller = { state: next, savedPlan: next.plan, loading: false, saving: false, error: null, editRequests: 0, refresh: async () => {}, save: async () => true } as unknown as ProtectionController;
-    return render(ProtectedPlan, { props: { controller, owned: new Map(), market, onconnect() {}, reserveCopies: 0, keepError: null, onsetKeep: async () => {}, unavailableCount: 0, unavailable: false, onscan() {} } });
+    const controller = { state: next, savedPlan: next.plan, loading: false, saving: false, error: null, editRequests: 0, refresh: async () => {}, save: async () => null } as unknown as ProtectionController;
+    return render(ProtectedPlan, { props: { controller, owned: new Map(), market, onconnect() {}, reserveCopies: 0, keepError: null, unavailableCount: 0, unavailable: false, onscan() {} } });
   };
 
   it('labels the saved goal unresolved even while the market still lists its set', async () => {

@@ -3657,11 +3657,11 @@ msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "บันทึกกฎการเก็บไม่ได้ ลองอีกครั้ง"
 
-#. Error.
+#. Error, when a quantity was typed but no item chosen.
 #, fuzzy
-msgctxt "keep.quantityRange"
-msgid "Choose an item and a whole quantity from 0 to 1000000."
-msgstr "เลือกไอเทมและจำนวนเต็มตั้งแต่ 0 ถึง 1000000"
+msgctxt "keep.chooseItemFor"
+msgid "Choose the item to keep extra copies of, or clear the quantity."
+msgstr "เลือกไอเทมที่จะเก็บเพิ่ม หรือล้างจำนวน"
 
 #. Error.
 #, fuzzy
@@ -3910,9 +3910,10 @@ msgstr "เลือกครั้งเดียว ใช้กับทั�
 
 #. Field label.
 #, fuzzy
+#| msgid "Copies of every item · applies immediately"
 msgctxt "keep.copiesOfEvery"
-msgid "Copies of every item · applies immediately"
-msgstr "จำนวนที่เก็บของทุกไอเทม · มีผลทันที"
+msgid "Copies of every item"
+msgstr "จำนวนที่เก็บของทุกไอเทม"
 
 #. Field note.
 #, fuzzy

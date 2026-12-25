@@ -157,18 +157,20 @@ export class ProtectionController {
     } finally { if (request === this.request && !this.disposed) this.loading = false; }
   }
 
-  async save(plan: ProtectionPlan): Promise<boolean> {
+  /** Saves the Keep editor's rules and its copies of every item together (null
+   *  leaves that part as stored). Returns why nothing was saved, or null once
+   *  it was, even if the quantities cannot be read again afterwards. */
+  async save(plan: ProtectionPlan | null, keepCopies: number | null): Promise<string | null> {
     this.saving = true;
-    this.error = null;
     try {
-      await this.port.desktopSaveProtectionPlan(plan);
-      this.savedPlan = plan;
+      await this.port.desktopSaveProtectionPlan(plan, keepCopies);
+      if (plan) this.savedPlan = plan;
       // Invalidate old availability before the refresh; the saved protection
       // already governs native submission even if reading orders now fails.
       this.state = null;
       await this.refresh();
-      return this.error == null;
-    } catch (error) { this.error = humanError(error); return false; }
+      return null;
+    } catch (error) { return humanError(error) || t('keep.saveFailed'); }
     finally { this.saving = false; }
   }
 

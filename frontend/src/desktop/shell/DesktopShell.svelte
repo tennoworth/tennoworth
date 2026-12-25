@@ -163,12 +163,18 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   }
   const hideTip = () => { tip = null; };
   const inventory = untrack(() => new InventoryController(store, transport, { loadMarket, loadCatalogs, normalizeInventory: normalizeInventoryNative }));
-  const protection = new ProtectionController({ desktopProtectionState, desktopSaveProtectionPlan });
-  // Both keep-copies inputs (Sell filters, keep panel) and the filter chip save
-  // here, so each rechecks the allocation and explains a refusal the same way:
-  // on the input that was typed in, cleared by the next keystroke, or in the
-  // keep panel for the chip, cleared by the next save.
   let keepError = $state<string | null>(null);
+  // The Keep editor saves the copies of every item with its rules; the Sell
+  // filters and every view then read the same count.
+  const protection = new ProtectionController({ desktopProtectionState, desktopSaveProtectionPlan: async (plan, copies) => {
+    await desktopSaveProtectionPlan(plan, copies);
+    if (copies !== null) filters.reserveCopies = copies;
+    keepError = null;
+  } });
+  // The Sell filters' keep-copies input and the filter chip save here, so each
+  // rechecks the allocation and explains a refusal the same way: on the input
+  // that was typed in, cleared by the next keystroke, or in the keep panel for
+  // the chip, cleared by the next save.
   async function changeKeep(source: number | HTMLInputElement): Promise<void> {
     const failure = await filters.setReserveCopies(typeof source === 'number' ? source : source.value);
     const reason = failure === null ? '' : failure.kind === 'range' ? t('keep.wholeQuantity') : failure.message || t('keep.saveFailed');
@@ -1012,7 +1018,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
 {#snippet keepSection()}
   <ProtectedPlan controller={protection} owned={inventory.resolved.owned} market={inventory.market} onconnect={connectForListings} account={!listing.wfmStatus || listing.wfmStatus.unlocked ? null : listing.wfmStatus.logged_in ? 'locked' : 'signed-out'}
-    reserveCopies={filters.reserveCopies} {keepError} onsetKeep={changeKeep}
+    reserveCopies={filters.reserveCopies} {keepError}
     unavailableCount={unknownSlugs.size} unavailable={guidanceUnavailable} scanning={inventory.pullingInventory} onscan={() => inventory.pullInventory()} />
   <!-- Only while the listings are what is unchecked: with an unresolved goal
        the goal notice above says what to do, and this would contradict it. -->

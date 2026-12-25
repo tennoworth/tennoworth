@@ -3657,11 +3657,11 @@ msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "보관 규칙을 저장하지 못했습니다. 다시 시도하세요."
 
-#. Error.
+#. Error, when a quantity was typed but no item chosen.
 #, fuzzy
-msgctxt "keep.quantityRange"
-msgid "Choose an item and a whole quantity from 0 to 1000000."
-msgstr "아이템을 고르고 0부터 1000000 사이의 정수 수량을 입력하세요."
+msgctxt "keep.chooseItemFor"
+msgid "Choose the item to keep extra copies of, or clear the quantity."
+msgstr "추가로 보관할 아이템을 고르거나 수량을 지우세요."
 
 #. Error.
 #, fuzzy
@@ -3910,9 +3910,10 @@ msgstr "한 번만 정하면 소지품 전체에 적용됩니다."
 
 #. Field label.
 #, fuzzy
+#| msgid "Copies of every item · applies immediately"
 msgctxt "keep.copiesOfEvery"
-msgid "Copies of every item · applies immediately"
-msgstr "모든 아이템의 보관 수량 · 즉시 적용"
+msgid "Copies of every item"
+msgstr "모든 아이템의 보관 수량"
 
 #. Field note.
 #, fuzzy

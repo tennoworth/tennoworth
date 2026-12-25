@@ -94,6 +94,23 @@ function schedule(hidden: boolean) {
   return { env, doc, state, listeners, docListeners, advance };
 }
 
+it('a save reports a refusal, and a stored one succeeds even when the reread fails', async () => {
+  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(1)), desktopSaveProtectionPlan: vi.fn().mockRejectedValueOnce(new Error('Wait for the current listing operation.')).mockResolvedValue(undefined) };
+  const c = new ProtectionController(port);
+  await c.setInventory(inventory(1), 1);
+  const before = c.savedPlan;
+  const plan = { reserves: { part: 1 }, goal: null };
+  expect(await c.save(plan, 2)).toBe('Wait for the current listing operation.');
+  expect(c.savedPlan).toEqual(before);
+  expect(c.error).toBeNull();
+  expect(c.state).not.toBeNull();
+  port.desktopProtectionState.mockRejectedValue(new Error('offline'));
+  expect(await c.save(plan, 2)).toBeNull();
+  expect(port.desktopSaveProtectionPlan).toHaveBeenLastCalledWith(plan, 2);
+  expect(c.savedPlan).toEqual(plan);
+  expect(c.error).toBe('offline');
+});
+
 async function started(hidden: boolean) {
   const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(1)), desktopSaveProtectionPlan: vi.fn() };
   const c = new ProtectionController(port);

@@ -3657,11 +3657,11 @@ msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "保持ルールを保存できませんでした。もう一度お試しください。"
 
-#. Error.
+#. Error, when a quantity was typed but no item chosen.
 #, fuzzy
-msgctxt "keep.quantityRange"
-msgid "Choose an item and a whole quantity from 0 to 1000000."
-msgstr "アイテムを選び、0〜1000000の整数で数量を指定してください。"
+msgctxt "keep.chooseItemFor"
+msgid "Choose the item to keep extra copies of, or clear the quantity."
+msgstr "追加で保持するアイテムを選ぶか、数量を消してください。"
 
 #. Error.
 #, fuzzy
@@ -3910,9 +3910,10 @@ msgstr "一度選べば、インベントリ全体に適用されます。"
 
 #. Field label.
 #, fuzzy
+#| msgid "Copies of every item · applies immediately"
 msgctxt "keep.copiesOfEvery"
-msgid "Copies of every item · applies immediately"
-msgstr "全アイテムの保持数 · すぐに適用"
+msgid "Copies of every item"
+msgstr "全アイテムの保持数"
 
 #. Field note.
 #, fuzzy

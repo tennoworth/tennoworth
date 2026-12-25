@@ -3657,11 +3657,11 @@ msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "La règle d’exemplaires n’a pas pu être enregistrée. Réessayez."
 
-#. Error.
+#. Error, when a quantity was typed but no item chosen.
 #, fuzzy
-msgctxt "keep.quantityRange"
-msgid "Choose an item and a whole quantity from 0 to 1000000."
-msgstr "Choisissez un objet et une quantité entière de 0 à 1000000."
+msgctxt "keep.chooseItemFor"
+msgid "Choose the item to keep extra copies of, or clear the quantity."
+msgstr "Choisissez l’objet dont garder des exemplaires en plus, ou effacez la quantité."
 
 #. Error.
 #, fuzzy
@@ -3910,9 +3910,10 @@ msgstr "Choisissez une fois. Appliquez à tout votre Inventaire."
 
 #. Field label.
 #, fuzzy
+#| msgid "Copies of every item · applies immediately"
 msgctxt "keep.copiesOfEvery"
-msgid "Copies of every item · applies immediately"
-msgstr "Exemplaires de chaque objet · s’applique immédiatement"
+msgid "Copies of every item"
+msgstr "Exemplaires de chaque objet"
 
 #. Field note.
 #, fuzzy

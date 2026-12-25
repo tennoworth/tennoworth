@@ -299,7 +299,8 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     }
     if (command === 'save_protection_plan') {
       if (scenario === 'protection-save-error') throw new Error('Sample protection save failed. Your edits are retained.');
-      protectionPlan = JSON.parse(JSON.stringify(args?.plan)) as ProtectionPlan;
+      if (args?.plan) protectionPlan = JSON.parse(JSON.stringify(args.plan)) as ProtectionPlan;
+      if (args?.keepCopies != null) settings.set('reserve-copies', String(args.keepCopies));
       return null;
     }
     if (command === 'wfm_logout') { responses.wfm_auth_status = { logged_in: false, unlocked: false }; return null; }

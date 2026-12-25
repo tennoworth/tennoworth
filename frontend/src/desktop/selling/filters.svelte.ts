@@ -58,7 +58,7 @@ export class FilterController {
     this.columnChoice = next;
     void this.store.setSetting('sell-columns', JSON.stringify(next));
   }
-  /** The one writer of the keep-copies count (raw input text or a number). A
+  /** Saves the keep-copies count on its own (raw input text or a number). A
    *  refused change leaves the stored and shown count alone. */
   async setReserveCopies(raw: string | number): Promise<KeepFailure | null> {
     const n = keepCopies(raw);

@@ -3657,11 +3657,11 @@ msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "无法保存份数规则。请重试。"
 
-#. Error.
+#. Error, when a quantity was typed but no item chosen.
 #, fuzzy
-msgctxt "keep.quantityRange"
-msgid "Choose an item and a whole quantity from 0 to 1000000."
-msgstr "请选择一件物品，并输入 0 到 1000000 之间的整数数量。"
+msgctxt "keep.chooseItemFor"
+msgid "Choose the item to keep extra copies of, or clear the quantity."
+msgstr "请选择要额外保留的物品，或清空数量。"
 
 #. Error.
 #, fuzzy
@@ -3910,9 +3910,10 @@ msgstr "选择一次，应用于整个仓库。"
 
 #. Field label.
 #, fuzzy
+#| msgid "Copies of every item · applies immediately"
 msgctxt "keep.copiesOfEvery"
-msgid "Copies of every item · applies immediately"
-msgstr "每件物品的份数 · 立即生效"
+msgid "Copies of every item"
+msgstr "每件物品的份数"
 
 #. Field note.
 #, fuzzy

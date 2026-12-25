@@ -3657,11 +3657,11 @@ msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "Не удалось сохранить правило копий. Попробуйте ещё раз."
 
-#. Error.
+#. Error, when a quantity was typed but no item chosen.
 #, fuzzy
-msgctxt "keep.quantityRange"
-msgid "Choose an item and a whole quantity from 0 to 1000000."
-msgstr "Выберите предмет и целое количество от 0 до 1000000."
+msgctxt "keep.chooseItemFor"
+msgid "Choose the item to keep extra copies of, or clear the quantity."
+msgstr "Выберите предмет, дополнительные копии которого нужно оставить, или очистите количество."
 
 #. Error.
 #, fuzzy
@@ -3910,9 +3910,10 @@ msgstr "Выберите один раз - применится ко всему 
 
 #. Field label.
 #, fuzzy
+#| msgid "Copies of every item · applies immediately"
 msgctxt "keep.copiesOfEvery"
-msgid "Copies of every item · applies immediately"
-msgstr "Копий каждого предмета · применяется сразу"
+msgid "Copies of every item"
+msgstr "Копий каждого предмета"
 
 #. Field note.
 #, fuzzy
