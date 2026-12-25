@@ -18,8 +18,10 @@ import RelicPlannerView from '../relics/RelicPlannerView.svelte';
 import { CrackAnyway } from '../relics/crack-anyway.svelte';
 import SetPicksView from '../selling/SetPicksView.svelte';
 import { ActivityLog } from './activity.svelte';
-import { ListingReceipts } from '../selling/receipts.svelte';
-import type { PlanResponse, TradeAllowance } from '../../contracts/data';
+import { ListingReceipts, type ListingReceipt } from '../selling/receipts.svelte';
+import { createOrdersController } from '../orders/controller.svelte';
+import type { Section } from '../gaming/sections';
+import type { ItemResult, PlanResponse, TradeAllowance } from '../../contracts/data';
 
   import { loadMarket } from '../../adapters/market';
   import { loadCatalogs } from '../../adapters/catalogs';
@@ -42,7 +44,7 @@ import type { PlanResponse, TradeAllowance } from '../../contracts/data';
   import { decodeChange } from '../../ui/decode';
   import { busy, focusLater } from '../../ui/keyboard-actions';
   
-  import { onMount, tick, untrack } from 'svelte';
+  import { onDestroy, onMount, tick, untrack } from 'svelte';
   import Faq from '../../features/faq/Faq.svelte';
   import { FilterController, type View } from '../selling/filters.svelte';
   import { ListingController, WfmAccessController } from '../selling/controller.svelte';
@@ -185,7 +187,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   }
   const listing = new ListingController({ getPendingPlan: () => transport.getPendingPlan(), resumePendingPlan: () => transport.resumePendingPlan(), discardPendingPlan: () => transport.discardPendingPlan(), status: desktopWfmStatus, logout: desktopWfmLogout }, (code, next) => wfmAuthDialogsRef?.open(code, next));
   const activity = new ActivityLog();
-  const receipts = new ListingReceipts();
   const workspace = createSellWorkspace({ inventory, filters, protection, listing, transport, services: notesServices, getView: () => effectiveView, getNow: () => session.displayNow });
   let allocationMatches = $derived(workspace.allocationMatches);
   let unknownSlugs = $derived(workspace.unknownSlugs);
@@ -424,7 +425,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let pendingRemaining = $derived(batch?.pending ?? 0);
   let uncertainRemaining = $derived(batch?.uncertain ?? 0);
   let outstanding = $derived(pendingRemaining + uncertainRemaining);
-  let ordersToFix = $derived((listing.ordersSummary?.issues ?? 0) + (listing.pendingPlan ? outstanding : 0));
+  let ordersToFix = $derived(listing.ordersSummary?.issues ?? 0);
   // The items a saved batch still holds: a new batch must not list them again.
   let waitingSlugs = $derived(new Set((listing.pendingPlan?.items ?? []).filter(item => item.status !== 'ok').map(item => item.slug)));
   let ownedNames = $derived(new Map([...inventory.resolved.owned.values()].map(record => [record.slug, record.name])));
@@ -467,14 +468,22 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     });
   });
   // Make visible from the row that was listed, without reopening the review.
-  async function makeReceiptVisible(receipt: { orderId: string | null; slug: string }): Promise<void> {
-    if (!receipt.orderId) return;
+  async function makeReceiptVisible(shown: ListingReceipt): Promise<void> {
+    const receipt = receipts.forRow(shown.slug, shown.subtype, shown.rank);
+    if (!receipt?.orderId || receipt.orderId !== shown.orderId) return;
+    const id = receipt.orderId;
     try {
-      const { results } = await activity.track(t('shell.makingVisible'), () => transport.bulkVisibility([receipt.orderId!], true), (r) => t(r.results.some((x) => x.status === 'ok') ? 'shell.nowVisible' : 'shell.visibilityUnchanged'), () => t('shell.visibilityUnchanged'));
-      receipts.markVisible(results);
+      const { results } = await activity.track(t('shell.makingVisible'), () => transport.bulkVisibility([id], true), (r) => t(r.results.some((x) => x.status === 'ok') ? 'shell.nowVisible' : 'shell.visibilityUnchanged'), () => t('shell.visibilityUnchanged'));
+      madeVisible(results);
     } catch (error) {
       if (error instanceof DesktopCmdError && (error.code === 'needs_login' || error.code === 'needs_unlock')) void wfmAuthDialogsRef?.open(error.code);
     }
+  }
+  // Read back either way: an order warframe.market would not show may be gone.
+  function madeVisible(results: ItemResult[]): void {
+    receipts.markVisible(results);
+    orders.confirmVisibility(results, true);
+    void orders.refresh();
   }
   function sendSummary(response: PlanResponse): string {
     const ok = response.results.filter((r) => r.status === 'ok');
@@ -499,9 +508,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
       ordersUnlocking = false;
     }
   }
-  // Shared by every orders view, so remounting one (switching layout) does
-  // not ask again within the same session.
-  const ordersAsked: { epoch?: number } = {};
   // The last sign-in or unlock failure, kept for a bug report after the dialog closes.
   let wfmAuthFailure = $state<unknown>(null);
   async function checkListingRequirements() {
@@ -663,6 +669,28 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     layoutChoice = layout;
     void store.setSetting('layout', layout);
   }
+  // One set of orders for the whole app, read as soon as the session can and
+  // kept whichever view is open: Sell, the navigation, My orders and Gaming
+  // Mode all say what these say.
+  let gamingSection = $state<Section>('sell');
+  const orders = createOrdersController({
+    get transport() { return transport; },
+    get market() { return inventory.market; },
+    get sessionEpoch() { return listing.sessionEpoch; },
+    get accountEpoch() { return listing.accountEpoch; },
+    onauthrequired: (code) => { if (gamingLayout) void quietUnlockForOrders(code); else void wfmAuthDialogsRef?.open(code); },
+    onsummary: (summary) => (listing.ordersSummary = summary),
+    get healthPrefs() { return pricing.healthPrefs; },
+    onchanged: refreshHoldings,
+    get onkeeprules() { return keepRulesAction; },
+    get active() { return gamingLayout ? gamingSection === 'orders' : effectiveView === 'orders'; },
+  }, notesServices);
+  onDestroy(() => orders.dispose());
+  const receipts = new ListingReceipts(orders);
+  $effect(() => { if (listing.accountEpoch) untrack(() => receipts.accountChanged()); });
+  // Listed copies that moved anywhere (a trade the app closed a listing for,
+  // an edit on the website) show in the holdings read; the orders follow.
+  $effect(() => { if (protection.state) untrack(() => void orders.refresh()); });
   $effect(() => { document.documentElement.dataset.layout = gamingLayout ? 'gaming' : 'desktop'; });
 </script>
 
@@ -687,7 +715,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} priceRule={pricing.rule} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} {results} ready={calculationsReady && !calculationError} pending={!guidanceUnavailable && (calculationPending || (hasInventory && !inventory.market && !inventory.marketLoadError))} {hasInventory} {restoring} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} adviceError={filterState.adviceOnly ? null : advisorResult.error} adviceRetrying={advisorResult.phase === 'loading'} calculationError={guidanceUnavailable ? null : calculationError} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} onreloadmarket={() => void inventory.reloadMarket()} onretry={() => workspace.calculationEpoch += 1} {tradeAllowance}
   scanning={inventory.pullingInventory} scanText={inventory.lastUpdated ? t('gaming.scannedAgo', { age: inventoryFreshness }) : restoring ? t('shell.loadingScan') : t('gaming.notScanned')}
   wfmStatus={listing.wfmStatus} {ordersUnlocking} {autoScan} overlayPort={transport}
-  ordersInput={{ get transport() { return transport; }, get market() { return inventory.market; }, get sessionEpoch() { return listing.sessionEpoch; }, onauthrequired: (code) => void quietUnlockForOrders(code), asked: ordersAsked, onsummary: (s) => (listing.ordersSummary = s), get healthPrefs() { return pricing.healthPrefs; }, onchanged: refreshHoldings, get onkeeprules() { return keepRulesAction; } }}
+  {orders} bind:section={gamingSection}
   onlist={(rows) => void listing.openListingFlow(rows ? (Array.isArray(rows) ? rows : [rows]).map(forReview) : null)}
   onscan={() => void inventory.pullInventory()}
   onauth={(code) => wfmAuthDialogsRef?.open(code)}
@@ -768,7 +796,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         <button data-shell type="button" class={['nav-item', { active: effectiveView === 'orders' }]} aria-current={effectiveView === 'orders' ? 'page' : undefined} onclick={() => filters.setView('orders')}>
           <NavIcon name="orders" />
           <span data-shell class="label">{t('shell.nav.orders')}</span>
-          {#if ordersToFix > 0}<span data-shell class="badge fix" title={t('shell.nav.ordersToFix', { count: ordersToFix })}>{ordersToFix}</span>{/if}
+          {#if ordersToFix > 0}<span data-shell class="badge fix" title={t('shell.nav.ordersToFix', { count: ordersToFix })}>{ordersToFix}</span>{/if}{#if outstanding > 0}<span data-shell class="badge fix" title={t('shell.batchInterrupted', { count: outstanding })}>!</span>{/if}
         </button>
         <button data-shell type="button" class={['nav-item', { active: effectiveView === 'watches' }]} aria-current={effectiveView === 'watches' ? 'page' : undefined} onclick={() => filters.setView('watches')}>
           <NavIcon name="watches" />
@@ -925,18 +953,9 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     <div data-shell class="view-pane" hidden={!(effectiveView === 'orders')}>
       <MyOrdersPanel
         banner={pendingBanner}
-        active={effectiveView === 'orders'}
+        controller={orders}
         {activity}
-        {transport}
-        market={inventory.market}
-        sessionEpoch={listing.sessionEpoch}
         {marketStaleness}
-        onauthrequired={(code) => wfmAuthDialogsRef?.open(code)}
-        asked={ordersAsked}
-        onsummary={(s) => (listing.ordersSummary = s)}
-        healthPrefs={pricing.healthPrefs}
-        onchanged={refreshHoldings}
-        onkeeprules={keepRulesAction}
       />
     </div>
     {/if}
@@ -1125,8 +1144,8 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   {transport}
   onauthrequired={(code) => wfmAuthDialogsRef?.open(code, 'list')}
   sendThrough={(send) => activity.track(t('shell.sendingListings'), () => listing.trackSend(send), (response) => sendSummary(response as PlanResponse), () => t('shell.listingFailed'))}
-  onsent={(sent, results) => receipts.record(sent, results)}
-  onvisible={(results) => { receipts.markVisible(results); const shown = results.filter((r) => r.status === 'ok').length; if (shown) activity.finish(activity.begin(''), t('shell.visibleCount', { count: shown })); }}
+  onsent={(sent, results) => { receipts.record(sent, results); void orders.refresh(); }}
+  onvisible={(results) => { madeVisible(results); const shown = results.filter((r) => r.status === 'ok').length; if (shown) activity.finish(activity.begin(''), t('shell.visibleCount', { count: shown })); }}
   onclose={() => { listing.reviewRowsOverride = null; listing.reviewSessionRequest = null; void protection.refresh(); void listing.refreshPendingPlan(); }}
 />
 

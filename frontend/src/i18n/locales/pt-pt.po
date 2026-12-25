@@ -2578,7 +2578,7 @@ msgctxt "table.unplaced"
 msgid "{count, plural, one {# copy the scan couldn't place} other {# copies the scan couldn't place}}"
 msgstr ""
 
-#. Own column: copies listed this session. Keep the leading " · ".
+#. Own column: copies of this row listed on warframe.market. Keep the leading " · ".
 #, fuzzy
 msgctxt "table.listedCount"
 msgid " · listed {count}"

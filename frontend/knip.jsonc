@@ -49,5 +49,5 @@
   // theme-boot.js and src/admin/main.ts need no entry: knip follows the
   // <script src> tags in index.html and admin.html to them.
   "entry": ["src/site/pages/render.ts!", "scripts/i18n.ts!"],
-  "project": ["src/**/*.{ts,svelte}!", "public/**/*.js!", "*.ts", "!src/dev/testing/test-utils.ts!", "!src/dev/testing/native-setup.ts!", "!src/dev/preview/render-desktop.ts!", "!src/dev/testing/controller-test-root.svelte.ts!"]
+  "project": ["src/**/*.{ts,svelte}!", "public/**/*.js!", "*.ts", "!src/dev/testing/test-utils.ts!", "!src/dev/testing/native-setup.ts!", "!src/dev/preview/render-desktop.ts!", "!src/dev/testing/controller-test-root.svelte.ts!", "!src/dev/testing/OrdersViewHarness.svelte!"]
 }

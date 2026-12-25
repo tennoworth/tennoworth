@@ -106,7 +106,7 @@ it('does not ask for sign-in from the hidden orders view after a logout elsewher
   const fetchOrders = vi.fn().mockResolvedValueOnce([order]).mockRejectedValue(new DesktopCmdError('needs_login', 'Login required'));
   let controller!: ReturnType<typeof createOrdersController>;
   const stop = controllerTestRoot(() => {
-    controller = createOrdersController({ transport: { fetchOrders } as unknown as DesktopCapabilities, onauthrequired: auth, get active() { return active.value; }, get sessionEpoch() { return epoch.value; } }, {
+    controller = createOrdersController({ transport: { fetchOrders } as unknown as DesktopCapabilities, onauthrequired: auth, get active() { return active.value; }, get sessionEpoch() { return epoch.value; }, get accountEpoch() { return epoch.value; } }, {
       desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts: vi.fn().mockResolvedValue(unchecked),
     });
   });
@@ -120,13 +120,116 @@ it('does not ask for sign-in from the hidden orders view after a logout elsewher
   flushSync();
   await settle();
   expect(auth).not.toHaveBeenCalled();
-  expect(fetchOrders).toHaveBeenCalledTimes(1);
+  // Native answers a locked session without asking the market.
+  expect(fetchOrders).toHaveBeenCalledTimes(2);
   // The old session's rows are gone, and returning asks then.
   expect(controller.orders).toEqual([]);
   active.value = true;
   flushSync();
   await settle();
   expect(auth).toHaveBeenCalledWith('needs_login');
+});
+
+/** The orders controller off screen, as the shell keeps it from the start. */
+function offScreen(port: Record<string, unknown>, orders: Record<string, OrderQuantity> = {}) {
+  const active = reactiveBox(false);
+  const epoch = reactiveBox(0);
+  const account = reactiveBox(0);
+  const summaries: unknown[] = [];
+  const onauthrequired = vi.fn();
+  const onchanged = vi.fn();
+  let controller!: ReturnType<typeof createOrdersController>;
+  const stop = controllerTestRoot(() => {
+    controller = createOrdersController({ transport: port as unknown as DesktopCapabilities, onauthrequired, onchanged, onsummary: (summary) => summaries.push(summary),
+      get active() { return active.value; }, get sessionEpoch() { return epoch.value; }, get accountEpoch() { return account.value; } }, {
+      desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}),
+      desktopOrderVerdicts: vi.fn().mockResolvedValue({ evidence: { kind: 'watched' }, orders, checked: { count: 1, of: 1 }, watched_until: null }),
+    });
+  });
+  cleanups.push(() => { controller.dispose(); stop(); });
+  flushSync();
+  return { c: controller, active, epoch, account, summaries, onauthrequired, onchanged };
+}
+
+// Sell and the nav badge say how many listings need a fix before My orders is
+// ever opened, as soon as the session can read them.
+it('reads the orders off screen once the session unlocks, and never asks for the sign-in itself', async () => {
+  const fetchOrders = vi.fn().mockRejectedValueOnce(new DesktopCmdError('needs_unlock', 'Unlock required')).mockResolvedValue([order, { ...order, id: 'bid', side: 'buy' }]);
+  const { epoch, summaries, onauthrequired, onchanged } = offScreen({ fetchOrders }, { one: { kind: 'excess', listed: 3, fits: 1, scanned: 1, given: 0, unsure: 0, certain: true } });
+  await settle();
+  expect(onauthrequired).not.toHaveBeenCalled();
+  expect(summaries.at(-1)).toBeNull();
+  epoch.value += 1;
+  flushSync();
+  await settle(); flushSync();
+  expect(fetchOrders).toHaveBeenCalledTimes(2);
+  expect(summaries.at(-1)).toEqual({ live: 1, issues: 1 });
+  // The shell's own reads must not start another round of them.
+  expect(onchanged).not.toHaveBeenCalled();
+});
+
+// One listing can carry two problems at once; it is one listing to fix.
+it('counts the listings that need a fix, not their problems', async () => {
+  const found = [{ slug: 'primed_flow', rank: 0, low_sell: 10, top_buy: null, sells: [10, 11, 12], buys: [] }];
+  const { controller } = priced([{ ...order, quantity: 3 }], found, null, { basis: 'lowest-ask', offset: 0 }, {}, { one: { kind: 'over_listed', listed: 3, fits: 1, scanned: 3, given: 0, unsure: 0, certain: true } });
+  await settle();
+  await controller.checkLive(); flushSync();
+  expect(controller.health).toHaveLength(2);
+  expect(controller.summary).toEqual({ live: 1, issues: 1 });
+});
+
+it('does not bring back a listing deleted while an older read was on its way', async () => {
+  const slow = deferred<OwnOrder[]>();
+  const fetchOrders = vi.fn().mockResolvedValueOnce([order, { ...order, id: 'two' }]).mockReturnValueOnce(slow.promise).mockResolvedValue([{ ...order, id: 'two' }]);
+  const { c } = offScreen({ fetchOrders, deleteOrder: vi.fn().mockResolvedValue(null) });
+  await settle();
+  const refresh = c.refresh();
+  c.confirmId = 'one';
+  await c.removeOne(c.orders[0]);
+  expect(c.orders.map(row => row.id)).toEqual(['two']);
+  slow.resolve([order, { ...order, id: 'two' }]);
+  await refresh; await settle();
+  expect(c.orders.map(row => row.id)).toEqual(['two']);
+  expect(fetchOrders).toHaveBeenCalledTimes(3);
+});
+
+it('keeps a price changed while an older read was on its way', async () => {
+  const slow = deferred<OwnOrder[]>();
+  const fetchOrders = vi.fn().mockResolvedValueOnce([order]).mockReturnValueOnce(slow.promise).mockResolvedValue([{ ...order, platinum: 45 }]);
+  const { c } = offScreen({ fetchOrders, updateOrder: vi.fn().mockResolvedValue({ status: 'ok' }) });
+  await settle();
+  const refresh = c.refresh();
+  c.startEdit(c.orders[0]);
+  c.editValue = 45;
+  await c.saveEdit(c.orders[0]);
+  slow.resolve([order]);
+  await refresh; await settle();
+  expect(c.orders[0].platinum).toBe(45);
+});
+
+it('a background refresh that fails keeps the rows and says nothing', async () => {
+  const fetchOrders = vi.fn().mockResolvedValueOnce([order]).mockRejectedValue(new Error('network down'));
+  const { c, summaries } = offScreen({ fetchOrders });
+  await settle();
+  const before = c.asOf('one');
+  await c.refresh(); flushSync();
+  expect(c.orders.map(row => row.id)).toEqual(['one']);
+  expect(c.phase).toBe('done');
+  expect(c.asOf('one')).toBe(before);
+  expect(summaries.at(-1)).toEqual({ live: 1, issues: 0 });
+});
+
+it('drops the last account’s listings and totals the moment the account changes', async () => {
+  const next = deferred<OwnOrder[]>();
+  const fetchOrders = vi.fn().mockResolvedValueOnce([order]).mockReturnValueOnce(next.promise);
+  const { c, epoch, account, summaries } = offScreen({ fetchOrders });
+  await settle(); flushSync();
+  expect(summaries.at(-1)).toEqual({ live: 1, issues: 0 });
+  account.value += 1; epoch.value += 1;
+  flushSync();
+  expect(c.orders).toEqual([]);
+  expect(c.asOf('one')).toBe(0);
+  expect(summaries.at(-1)).toBeNull();
 });
 
 it('asks for the saved sign-in once per session, then leaves it to the panel', async () => {
@@ -164,26 +267,6 @@ it('asks for the saved sign-in once per session, then leaves it to the panel', a
   flushSync();
   await settle();
   expect(auth).toHaveBeenCalledTimes(4);
-});
-
-it('a remounted orders view does not ask again in the same session', async () => {
-  const asked: { epoch?: number } = {};
-  const auth = vi.fn();
-  const fetchOrders = vi.fn().mockRejectedValue(new DesktopCmdError('needs_unlock', 'Unlock required'));
-  for (let i = 0; i < 2; i++) {
-    let controller!: ReturnType<typeof createOrdersController>;
-    const stop = controllerTestRoot(() => {
-      controller = createOrdersController({ transport: { fetchOrders } as unknown as DesktopCapabilities, onauthrequired: auth, asked, active: true, sessionEpoch: 0 }, {
-        desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts: vi.fn().mockResolvedValue(unchecked),
-      });
-    });
-    flushSync();
-    await settle();
-    expect(controller.phase).toBe('locked');
-    controller.dispose(); stop();
-  }
-  expect(fetchOrders).toHaveBeenCalledTimes(2);
-  expect(auth).toHaveBeenCalledOnce();
 });
 
 it.each([false, true])('never shows the previous account a live quote after a session change (in flight: %s)', async inFlight => {
@@ -245,7 +328,7 @@ it.each([12.5, 0, -3, null, Number.NaN, ''])('refuses a price of %s with a reaso
   expect(c.toasts).toEqual([expect.objectContaining({ kind: 'error', about: 'one:price', text: 'Enter a whole number of platinum, 5p or more.' })]);
 });
 
-function priced(orders: OwnOrder[], quotes: unknown[], market: unknown, rule: PriceRule = { basis: 'low5-avg', offset: 0 }, prefs: Partial<HealthPrefs> = {}) {
+function priced(orders: OwnOrder[], quotes: unknown[], market: unknown, rule: PriceRule = { basis: 'low5-avg', offset: 0 }, prefs: Partial<HealthPrefs> = {}, verdicts: Record<string, OrderQuantity> = {}) {
   const updateOrder = vi.fn().mockResolvedValue({ status: 'ok' });
   let controller!: ReturnType<typeof createOrdersController>;
   const stop = controllerTestRoot(() => {
@@ -253,7 +336,7 @@ function priced(orders: OwnOrder[], quotes: unknown[], market: unknown, rule: Pr
       transport: { fetchOrders: vi.fn().mockResolvedValue(orders), updateOrder } as unknown as DesktopCapabilities,
       market: market as never,
       healthPrefs: { rule, tolerance: 0, muted: [], ...prefs },
-    }, { desktopLiveTopPrices: vi.fn().mockResolvedValue(quotes), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts: vi.fn().mockResolvedValue(unchecked) } as never);
+    }, { desktopLiveTopPrices: vi.fn().mockResolvedValue(quotes), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts: vi.fn().mockResolvedValue({ ...unchecked, ...(Object.keys(verdicts).length ? { evidence: { kind: 'watched' }, orders: verdicts } : {}) }) } as never);
   });
   cleanups.push(() => { controller.dispose(); stop(); });
   flushSync();
