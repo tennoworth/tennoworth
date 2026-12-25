@@ -533,8 +533,14 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   function cautionText(i: number): string | null {
     const row = plan[i];
     if (!row?.include) return null;
-    const ask = verdicts[i]?.under_ask;
-    return [priceOffText(i), ask != null ? t('review.underAsk', { price: row.platinum, ask }) : null].filter(Boolean).join(' ') || null;
+    return [priceOffText(i), underAskText(i, row.platinum)].filter(Boolean).join(' ') || null;
+  }
+  function underAskText(i: number, price: number): string | null {
+    const under = verdicts[i]?.under_ask;
+    if (!under) return null;
+    if (under.sold == null) return t('review.underAsk', { price, ask: under.ask });
+    return t(under.anchor === 'median-90d' ? 'review.underAskSoldMedian' : 'review.underAskSold',
+      { price, ask: under.ask, sold: Number(under.sold.toFixed(1)) });
   }
   function priceOffText(i: number): string | null {
     const off = verdicts[i]?.price_off;
