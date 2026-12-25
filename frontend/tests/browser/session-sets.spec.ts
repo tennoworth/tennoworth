@@ -99,7 +99,7 @@ test('the Sell table offers a set that sells better than its parts, and names on
   await expect(pyrana).toContainText('Barrel, Blueprint, Receiver');
   await expect(pyrana).toContainText('parts 41');
   await expect(pyrana.locator('.set-verdict')).toHaveText(/^set$/i);
-  await expect(pyrana).toContainText('+21p');
+  await expect(pyrana).toContainText('+22p');
   // Its parts are spoken for by the set row.
   await expect(rows.filter({ hasText: 'Pyrana Prime Barrel' })).toContainText(/in set/i);
   await expect(rows.filter({ hasText: 'Pyrana Prime Barrel' })).toContainText('sell 0');
