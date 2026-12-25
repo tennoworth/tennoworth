@@ -13,7 +13,7 @@ async function rememberOrders(page: Page) {
     let orders: Order[] | null = null;
     let made = 0;
     let resumed = false;
-    const asked = { fetch_orders: 0, protection_state: 0, failing: false, unseen: false };
+    const asked = { fetch_orders: 0, protection_state: 0, failing: false, unseen: false, answered: { fetch_orders: 0, protection_state: 0 } };
     // A listing sent here that reads do not show yet, while `unseen` is set.
     const readBack = () => structuredClone(orders!.filter(o => !asked.unseen || !o.id.startsWith('made-')));
     const listeners = new Map<string, Set<(event: unknown) => void>>();
@@ -23,24 +23,30 @@ async function rememberOrders(page: Page) {
       remove: (slug: string) => { orders = (orders ?? []).filter(o => o.slug !== slug); },
     }, nativeEvent: (name: string, payload: unknown) => listeners.get(name)?.forEach(fn => fn({ payload })) });
     const wrap = (invoke: Invoke): Invoke => async (command, args) => {
+      const read = command === 'fetch_orders' || command === 'protection_state' ? command : null;
+      if (read) asked[read] += 1;
       if (command === 'wfm_logout') { orders = null; return invoke(command, args); }
       if (!orders && ['fetch_orders', 'protection_state', 'submit_plan'].includes(command)) {
         // A locked or signed-out session has no orders to remember.
-        const read = await invoke('fetch_orders').catch(() => null);
-        orders = read && structuredClone(read.orders);
+        const held = await invoke('fetch_orders').catch(() => null);
+        orders = held && structuredClone(held.orders);
       }
       if (command === 'get_pending_plan' && resumed) return null;
       if (!orders) return invoke(command, args);
-      // Counted only for an open session: native refuses the others unasked.
-      if (command === 'fetch_orders' || command === 'protection_state') asked[command] += 1;
+      // Only these reach the market: native refuses a session that is not open.
+      if (read) asked.answered[read] += 1;
       if (command === 'fetch_orders') return { orders: readBack(), unread: [] };
       if (command === 'protection_state') {
         const state = await invoke(command, args);
-        // Holdings count these orders, not the preview's own. The player has
-        // copies to spare, so the row stays to be read.
+        // Holdings count these orders, not the preview's own, and a listed copy
+        // is no longer free.
         for (const row of Object.values<any>(state.rows)) {
           if (row.own_listed == null) continue;
+          const copies = row.free + row.own_listed;
           row.own_listed = readBack().filter(o => o.side === 'sell' && o.slug === row.slug && (o.rank || null) === (row.rank ?? null)).reduce((sum, o) => sum + Number(o.quantity), 0);
+          row.free = Math.max(0, copies - row.own_listed);
+          const item = row.rank == null ? state.items[row.slug] : null;
+          if (item) Object.assign(item, { listed: row.own_listed, available: row.free });
         }
         if (asked.failing) return { ...state, account: { status: 'failed', error: { code: 'wfm', message: 'offline' } } };
         return { ...state, account: { status: 'read', orders: readBack(), unread: [] } };
@@ -98,6 +104,8 @@ async function listPick(page: Page, before?: () => Promise<unknown>) {
   await before?.();
   await pick.click();
   const review = page.getByRole('dialog');
+  // Copies stay free: a pick with none left leaves Top picks, receipt and all.
+  await review.getByRole('spinbutton', { name: /^Quantity/ }).fill('2');
   const send = review.getByRole('button', { name: /^Send \d+ listings?$/ });
   await expect(send).toBeEnabled();
   const { protection_state } = await readsOf(page);
@@ -217,7 +225,7 @@ test('signing out takes the account\'s listings off Sell', async ({ page }) => {
   await expect(page.locator('.view-pane:not([hidden]) tr', { hasText: 'Primed Flow' }).last()).toBeVisible();
   await expect(ownListed(page)).toHaveCount(0);
   const after = await readsOf(page);
-  expect([after.fetch_orders - before.fetch_orders, after.protection_state - before.protection_state]).toEqual([0, 0]);
+  expect([after.fetch_orders - before.fetch_orders, after.protection_state - before.protection_state]).toEqual([0, 1]);
 });
 
 for (const view of ['Sell', 'My orders']) test(`unlocking with ${view} open reads the orders once`, async ({ page }) => {
@@ -230,5 +238,5 @@ for (const view of ['Sell', 'My orders']) test(`unlocking with ${view} open read
   else await strip.getByRole('button', { name: 'Unlock' }).click();
   await expect(strip).toContainText('live');
   await page.waitForTimeout(500);
-  expect(await readsOf(page)).toMatchObject({ fetch_orders: 0, protection_state: 1 });
+  expect(await readsOf(page)).toMatchObject({ answered: { fetch_orders: 0, protection_state: 1 } });
 });

@@ -332,6 +332,20 @@ it('answers a view waiting for that read as a load of its own would', async () =
   expect([alone.c.phase, alone.c.orders.length]).toEqual(['done', 1]);
 });
 
+// Gaming Mode checks live prices once for each load of its view, so orders that
+// come back by themselves after a failure must count as one.
+it.each([true, false])('counts a load that recovers by itself for the view on screen (%s), once', active => {
+  const { c } = through(active);
+  c.adopt(refused('wfm'), c.begin());
+  expect([c.phase, c.viewLoads]).toEqual(['error', 0]);
+  c.adopt(wasRead([order]), c.begin());
+  expect([c.phase, c.viewLoads]).toEqual(['done', active ? 1 : 0]);
+  c.adopt(wasRead([{ ...order, platinum: 45 }]), c.begin());
+  c.adopt(refused('wfm'), c.begin());
+  c.adopt(wasRead([order]), c.begin());
+  expect(c.viewLoads).toBe(active ? 1 : 0);
+});
+
 it.each([[new Error('network down'), false], [new DesktopCmdError('needs_unlock', 'Unlock required'), true]])('says when the market could not be reached: %s', async (error, reached) => {
   const { c } = offScreen({ fetchOrders: vi.fn().mockRejectedValue(error) });
   expect(await c.refresh()).toBe(reached);
