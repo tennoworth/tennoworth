@@ -6,21 +6,20 @@
 
 import type { RivenAuction } from '../contracts/desktop';
 import type { RivenStatTier } from '../contracts/data';
-import type { Appraisal, AppraisalCaveat, CompsSampleRead, RollContext } from '../contracts/generated/web';
+import type { Appraisal, AppraisalCaveat, CompsSampleRead, PlayersSample, RollVerdict } from '../contracts/generated/web';
 import { call } from './native';
 
 export type { Appraisal, AppraisalCaveat, CompsSampleRead };
 
 const num = (v: unknown) => Number(v) || 0;
 
-/** Appraise an offer against a weapon's DE band and, for a roll the guide
- *  rates, against what players reported for rolls like it. */
+/** Place an offer in a weapon's DE band. `roll` is the guide's verdict. */
 export function appraise(
   price: number | null,
   tier: RivenStatTier | null | undefined,
   rerolls: number,
   locked = false,
-  roll?: RollContext,
+  roll?: RollVerdict,
 ): Appraisal {
   return call({ op: 'appraise_riven', input: {
     price,
@@ -31,6 +30,11 @@ export function appraise(
     locked,
     roll,
   } });
+}
+
+/** How recent and how large a week of players' reports is. */
+export function playersSample(week: string, sellers: number, nowMs: number): PlayersSample {
+  return call({ op: 'riven_players_sample', input: { week, sellers, now_ms: Number.isFinite(nowMs) ? nowMs : null } });
 }
 
 /** What the comps sample on screen is, stated as facts. WFM's instants are

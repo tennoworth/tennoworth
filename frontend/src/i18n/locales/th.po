@@ -12207,7 +12207,7 @@ msgstr ""
 
 #. Tooltip; verdict is a verdict name such as Sellable, week an ISO week such as 2026-W47.
 msgctxt "riven.players.help"
-msgid "Median price players reported selling {verdict} rivens of this weapon for, week {week}. Shown as reported; only the offer check reads it."
+msgid "Median price players reported selling {verdict} rivens of this weapon for, week {week}. Shown as reported; it never feeds advice."
 msgstr ""
 
 #. Offer placement.
@@ -12240,113 +12240,47 @@ msgctxt "offer.place.above-observed"
 msgid "Over the dearest sale DE recorded"
 msgstr "สูงกว่าการขายที่แพงที่สุดที่ DE บันทึกไว้"
 
-#. Offer verdict, after the placement.
-#, fuzzy
-msgctxt "offer.verdict.below"
-msgid "below this weapon’s market"
-msgstr "ต่ำกว่าราคาตลาดของอาวุธนี้"
-
-#. Offer verdict.
-#, fuzzy
-msgctxt "offer.verdict.fair"
-msgid "about right for this weapon"
-msgstr "เหมาะสมสำหรับอาวุธนี้"
-
-#. Offer verdict.
-#, fuzzy
-msgctxt "offer.verdict.above"
-msgid "above this weapon’s market"
-msgstr "สูงกว่าราคาตลาดของอาวุธนี้"
-
-#. Offer verdict.
-#, fuzzy
-msgctxt "offer.verdict.outlier"
-msgid "above anything DE recorded this week"
-msgstr "สูงกว่าทุกราคาที่ DE บันทึกไว้สัปดาห์นี้"
-
 #. The weak roll verdict inside a sentence, as in “Weak rolls”, beside Sellable and Almost.
 #, fuzzy
-msgctxt "offer.roll.weakName"
+msgctxt "offer.weakName"
 msgid "Weak"
 msgstr "อ่อน"
 
-#. The answer of the offer check, without a full stop; verdict is a roll verdict such as Sellable.
+#. After the offer placement, such as “Below the median”.
 #, fuzzy
-msgctxt "offer.roll.below"
-msgid "Below what most players report for {verdict} rolls"
-msgstr "ต่ำกว่าที่ผู้เล่นส่วนใหญ่รายงานสำหรับค่าแบบ “{verdict}”"
+msgctxt "offer.basis"
+msgid "That is its place in DE’s range for every roll of this weapon, which says little about this one."
+msgstr "นี่คือตำแหน่งในช่วงราคาของ DE สำหรับทุกค่าของอาวุธนี้ ซึ่งบอกเกี่ยวกับ Riven นี้ได้น้อย"
 
-#. The answer of the offer check, without a full stop.
+#. After the placement of an offer for a sellable roll.
 #, fuzzy
-msgctxt "offer.roll.fair"
-msgid "Close to what players report for {verdict} rolls"
-msgstr "ใกล้เคียงกับที่ผู้เล่นรายงานสำหรับค่าแบบ “{verdict}”"
+msgctxt "offer.maySellHigher"
+msgid "Buyers look for this roll, so it may sell for more."
+msgstr "ผู้ซื้อกำลังหาค่าแบบนี้ จึงอาจขายได้แพงกว่า"
 
-#. The answer of the offer check, without a full stop.
+#. A fact beside the answer; verdict is a roll verdict such as Sellable, week an ISO week such as 2026-W47.
 #, fuzzy
-msgctxt "offer.roll.above"
-msgid "Above what most players report for {verdict} rolls"
-msgstr "สูงกว่าที่ผู้เล่นส่วนใหญ่รายงานสำหรับค่าแบบ “{verdict}”"
+msgctxt "offer.players"
+msgid "{count, plural, one {# seller} other {# sellers}} reported a median of {price}p for {verdict} rolls in week {week}."
+msgstr "ผู้ขาย {count, plural, other {# คน}} รายงานมัธยฐาน {price}p สำหรับค่าแบบ “{verdict}” ในสัปดาห์ {week}"
 
-#. The answer of the offer check, without a full stop.
+#. After the number of sellers.
 #, fuzzy
-msgctxt "offer.roll.disputed"
-msgid "Players’ reports and DE’s range disagree about this offer"
-msgstr "รายงานของผู้เล่นกับช่วงราคาของ DE ไม่ตรงกันสำหรับข้อเสนอนี้"
+msgctxt "offer.players.few"
+msgid "That is a small sample."
+msgstr "ตัวอย่างมีน้อย"
 
-#. The answer of the offer check, without a full stop.
+#. After the week of players’ prices.
 #, fuzzy
-msgctxt "offer.roll.higher"
-msgid "Typical for this weapon, but buyers look for this roll, so it may sell for more"
-msgstr "เป็นราคาปกติของอาวุธนี้ แต่ผู้ซื้อกำลังหาค่าแบบนี้ จึงอาจขายได้แพงกว่า"
-
-#. The answer of the offer check, without a full stop.
-#, fuzzy
-msgctxt "offer.roll.lower"
-msgid "Below this weapon’s typical price, but a weak roll can sell for less"
-msgstr "ต่ำกว่าราคาปกติของอาวุธนี้ แต่ค่าที่อ่อนอาจขายได้ถูกกว่า"
+msgctxt "offer.players.old"
+msgid "That is not a recent price."
+msgstr "ไม่ใช่ราคาล่าสุด"
 
 #. After the answer; comps is the button that lists comparable listings.
 #, fuzzy
 msgctxt "offer.compare"
 msgid "Open {comps} to see what similar rivens are listed for before you accept."
 msgstr "เปิด {comps} เพื่อดูว่า Riven ที่คล้ายกันตั้งขายเท่าไรก่อนตอบรับ"
-
-#. What the answer rests on; week is an ISO week such as 2026-W47.
-#, fuzzy
-msgctxt "offer.basis.players"
-msgid "Judged on what {count, plural, one {# seller} other {# sellers}} reported for {verdict} rolls in week {week}."
-msgstr "ประเมินจากที่ผู้ขาย {count, plural, other {# คน}} รายงานสำหรับค่าแบบ “{verdict}” ในสัปดาห์ {week}"
-
-#. After the number of sellers.
-#, fuzzy
-msgctxt "offer.basis.few"
-msgid "That is a small sample."
-msgstr "ตัวอย่างมีน้อย"
-
-#. place is one of the offer placements, such as “Below the median”.
-#, fuzzy
-msgctxt "offer.basis.weaponToo"
-msgid "Against DE’s range for the whole weapon: {place}."
-msgstr "เทียบกับช่วงราคาของ DE สำหรับอาวุธทั้งหมด: {place}"
-
-#. What the answer rests on.
-#, fuzzy
-msgctxt "offer.basis.weapon"
-msgid "Judged on DE’s range for every roll of this weapon, which says little about this one."
-msgstr "ประเมินจากช่วงราคาของ DE สำหรับทุกค่าของอาวุธนี้ ซึ่งบอกเกี่ยวกับ Riven นี้ได้น้อย"
-
-#. Why the answer rests on DE’s range.
-#, fuzzy
-msgctxt "offer.basis.none"
-msgid "No recent player prices for {verdict} rolls."
-msgstr "ไม่มีราคาล่าสุดจากผู้เล่นสำหรับค่าแบบ “{verdict}”"
-
-#. Why the answer rests on DE’s range.
-#, fuzzy
-msgctxt "offer.basis.stale"
-msgid "Player prices for {verdict} rolls are from week {week}, too old to judge by."
-msgstr "ราคาจากผู้เล่นสำหรับค่าแบบ “{verdict}” มาจากสัปดาห์ {week} เก่าเกินกว่าจะใช้ประเมิน"
 
 #. Shown when the offer is zero or less.
 #, fuzzy
@@ -12400,7 +12334,7 @@ msgctxt "offer.locked"
 msgid "A trait is locked (rerolls cost double)"
 msgstr "มีค่าที่ถูกล็อกไว้ (รีโรลแพงขึ้นสองเท่า)"
 
-#. After a price range.
+#. Axis label.
 #, fuzzy
 msgctxt "offer.median"
 msgid "median {price}p"
@@ -12457,8 +12391,8 @@ msgstr "ไม่ได้ประเมินความน่าต้อง
 #. Caveat.
 #, fuzzy
 msgctxt "offer.caveat.players"
-msgid "Players’ prices are anonymous reports grouped by roll verdict; how strong each stat rolled is not counted."
-msgstr "ราคาจากผู้เล่นเป็นรายงานนิรนามที่จัดกลุ่มตามผลประเมินค่า โดยไม่นับว่าแต่ละค่าสถานะสูงแค่ไหน"
+msgid "Players’ prices are anonymous reports, grouped by roll verdict. They do not change the answer above."
+msgstr "ราคาจากผู้เล่นเป็นรายงานนิรนามที่จัดกลุ่มตามผลประเมินค่า และไม่เปลี่ยนคำตอบด้านบน"
 
 #. Caveat.
 #, fuzzy

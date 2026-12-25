@@ -1029,18 +1029,15 @@ that riven's stats, then Send. The week's rating replaces the question, with
 Change. Players' reported price for the riven's weapon and verdict sits under
 DE's range in ink, labelled "Players", so it never reads as DE's figure.
 
-Check offer answers in one bold line, then says what the answer rests on. For a
-roll the guide rates it judges by players' reported sales of rolls with that
-verdict, naming the sellers and the week and calling fewer than ten a small
-sample; without a report from the last four weeks it judges by DE's range for
-the weapon and says how little that tells about the roll. A sellable roll at
-the weapon's typical price is then "may sell for more", a weak one under it
-"can sell for less", and sources that point opposite ways are said to
-disagree. An answer that is low or unsure points to Comps and never tells the
-player to refuse. The rule is `market_domain::rivens::appraise::read_roll_offer`.
+Check offer says where the offer sits in DE's range, that the range covers every
+roll of the weapon, and to open Comps before accepting. It never calls an offer
+fair, low or good; for a sellable roll at or above the median it adds that the
+roll may sell for more. Players' prices follow as a separate line (sellers,
+median, week, and whether the sample is small or not recent) and change no word
+of the answer, because reports can be planted ([price-reports.md](price-reports.md)).
 Check it in `?preview-desktop&sample`, `sample=riven-prices-none` and
-`sample=riven-prices-old`. A Rivens header too long for its column takes a
-second line.
+`sample=riven-prices-old`. The Rivens columns widen to their header, so a longer
+language is neither cut nor split inside a word.
 
 ### Row cursor and button hover
 

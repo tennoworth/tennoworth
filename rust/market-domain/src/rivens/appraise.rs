@@ -20,10 +20,9 @@
 //! how skewed the market is, and what rerolling costs. The price still comes
 //! from the USER - an offer they received, or their own estimate.
 //!
-//! DE's five numbers cover every roll of a weapon, so for a roll the guide
-//! rates, the offer is read against what players reported selling rolls of
-//! that verdict for ([`read_roll_offer`]), and against the weapon's band only
-//! when no recent report exists.
+//! DE's five numbers cover every roll of a weapon, so nothing here calls an
+//! offer fair, low or good. Players' reported prices are not an input: anyone
+//! can plant them (docs/price-reports.md), so the view only shows them.
 //!
 //! Parity with the TypeScript rules this replaced: tests/fixtures/rivens/appraise.json.
 
@@ -56,21 +55,13 @@ pub const LOCKED_REROLL_FACTOR: u32 = 2;
 
 /// Ratio of mean to median at or above which the average is not a typical
 /// price and the median is the number to quote. Riven markets are routinely
-/// 3x or worse. A product judgement - see [`LOWBALL_FRACTION`].
+/// 3x or worse. A product judgement, not something DE's
+/// statistics imply.
 pub const SKEWED: f64 = 1.5;
 
-/// How far under the median an offer has to sit before it is a lowball rather
-/// than ordinary haggling.
-///
-/// A PRODUCT judgement, not something DE's statistics imply - stated plainly
-/// because the rest of this module is careful about that distinction. Same goes
-/// for [`SKEWED`]. Both are tuneable opinions about presentation; neither is
-/// dressed up as a derived quantity.
-pub const LOWBALL_FRACTION: f64 = 0.75;
-
-/// Weeks after which players' prices no longer judge an offer. Riven prices
-/// move with dispositions and with what is played, so a month-old median
-/// describes another market. A product judgement.
+/// ISO weeks after which players' reported prices are shown as not recent.
+/// Riven prices move with dispositions and with what is played, so a
+/// month-old median describes another market. A product judgement.
 pub const MAX_PLAYERS_WEEKS: i64 = 4;
 
 /// Under this many sellers the view calls the players' price a small sample.
@@ -119,15 +110,6 @@ pub enum Placement {
     AboveObserved,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "kebab-case")]
-pub enum PriceVerdict {
-    Below,
-    Fair,
-    Above,
-    Outlier,
-}
-
 /// What can be said about rerolling, which is less than you would like.
 ///
 /// There is no probability here and no direction either. An earlier version
@@ -173,6 +155,7 @@ pub enum AppraisalCaveat {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
 pub struct Appraisal {
     pub dist: Option<Distribution>,
     /// Set when DE published no usable price for this tier.
@@ -180,89 +163,16 @@ pub struct Appraisal {
     #[ts(optional)]
     pub unavailable: Option<Unavailable>,
     pub placement: Option<Placement>,
-    pub verdict: Option<PriceVerdict>,
     pub reroll: Option<RerollRead>,
     /// True when the average is dragged well above the median - the average is
     /// then not a typical price and the UI must lead with the median.
     pub skewed: bool,
     /// Notes the UI must show alongside any number - the limits of the model.
     pub caveats: Vec<AppraisalCaveat>,
-    /// The offer read for this roll; absent when the guide does not rate it,
-    /// and then `verdict` on the weapon's band is all there is.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub roll: Option<RollOfferRead>,
-}
-
-/// What players reported selling rivens of one weapon and roll verdict for, in
-/// one ISO week: completed trades, not asking prices. Each seller has one vote,
-/// and the middle half of the votes lies between `p25` and `p75`.
-#[derive(Debug, Clone, Deserialize, TS)]
-pub struct PlayersPrice {
-    /// ISO week, such as `2026-W47`.
-    pub week: String,
-    pub contributors: u32,
-    pub p25: f64,
-    pub median: f64,
-    pub p75: f64,
-}
-
-/// The roll an offer is for.
-#[derive(Debug, Clone, Deserialize, TS)]
-pub struct RollContext {
-    pub verdict: RollVerdict,
-    #[serde(default)]
-    pub players: Option<PlayersPrice>,
-    /// Without it the age of the players' price is unknown and it is not used.
-    #[serde(default)]
-    pub now_ms: Option<f64>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "kebab-case")]
-pub enum OfferBasis {
-    /// Players' reported sales of rolls with this verdict.
-    Players,
-    /// DE's band for every roll of the weapon.
-    Weapon,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
-#[serde(rename_all = "kebab-case")]
-pub enum RollOffer {
-    Below,
-    Fair,
-    Above,
-    Outlier,
-    /// Players' reports and DE's band point opposite ways.
-    Disputed,
-    /// Typical for the weapon, on a roll buyers look for.
-    MaySellHigher,
-    /// Under the weapon's typical price, on a roll few buyers look for.
-    MaySellLower,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
-pub struct PlayersRead {
-    pub p25: f64,
-    pub median: f64,
-    pub p75: f64,
-    pub sellers: u32,
-    pub week: String,
-    /// Under [`FEW_SELLERS`].
-    pub few: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-pub struct RollOfferRead {
-    pub basis: OfferBasis,
-    /// Null without an offer.
-    pub verdict: Option<RollOffer>,
-    /// The players' price the offer is judged by.
-    pub players: Option<PlayersRead>,
-    /// The week of a players' price too old to judge by.
-    pub stale_week: Option<String>,
+    /// The offer is at or above the weapon's median and buyers look for this
+    /// roll. DE's median counts weak rolls too, so a sellable one may go for
+    /// more than the range suggests.
+    pub may_sell_higher: bool,
 }
 
 /// Kuva for the next spin. A fractional count reads as the spins completed,
@@ -330,17 +240,6 @@ pub fn placement_of(price: f64, dist: &Distribution) -> Placement {
     Placement::Upper
 }
 
-/// How an offer reads against the weapon's own market.
-pub fn judge_offer(price: f64, dist: &Distribution) -> PriceVerdict {
-    match placement_of(price, dist) {
-        Placement::BelowObserved => PriceVerdict::Below,
-        Placement::Bottom if price < dist.median * LOWBALL_FRACTION => PriceVerdict::Below,
-        Placement::Bottom | Placement::Middle => PriceVerdict::Fair,
-        Placement::Upper => PriceVerdict::Above,
-        Placement::AboveObserved => PriceVerdict::Outlier,
-    }
-}
-
 pub fn reroll_read(price: f64, dist: &Distribution, rerolls: f64, locked: bool) -> RerollRead {
     RerollRead {
         kuva: reroll_cost(rerolls, locked),
@@ -361,86 +260,30 @@ fn weeks_since(week: &str, now_ms: Option<f64>) -> Option<i64> {
     Some(i64::from(days / 7).max(0))
 }
 
-/// An offer against players' reported sales of rolls like this one. Low takes
-/// both less than three in four sellers got and a real gap under the median,
-/// so tightly grouped reports do not turn ordinary haggling into a lowball.
-fn judge_by_players(price: f64, players: &PlayersPrice) -> RollOffer {
-    if price < players.p25 && price < players.median * LOWBALL_FRACTION {
-        RollOffer::Below
-    } else if price > players.p75 {
-        RollOffer::Above
-    } else {
-        RollOffer::Fair
-    }
+/// What a week of players' reports is worth showing with: its age and size, and
+/// never its prices.
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct PlayersSampleRequest {
+    /// ISO week, such as `2026-W47`.
+    pub week: String,
+    pub sellers: u32,
+    #[serde(default)]
+    pub now_ms: Option<f64>,
 }
 
-/// Reading an offer for a roll the guide rates.
-///
-/// Reports are anonymous and a handful of ids can move one, so DE's band
-/// checks them. DE's median counts every roll: a sellable roll belongs at or
-/// above it and a weak one at or below. An answer that needs the opposite, or
-/// that calls low what is over the dearest trade DE saw, is disputed rather
-/// than given.
-pub fn read_roll_offer(
-    price: Option<f64>,
-    dist: &Distribution,
-    roll: &RollContext,
-) -> RollOfferRead {
-    let usable = roll
-        .players
-        .as_ref()
-        .filter(|p| p.contributors > 0 && p.p25 > 0.0 && p.p25 <= p.median && p.median <= p.p75);
-    let age = usable.and_then(|p| weeks_since(&p.week, roll.now_ms));
-    let current = usable.filter(|_| age.is_some_and(|weeks| weeks <= MAX_PLAYERS_WEEKS));
-    let stale_week = usable
-        .filter(|_| age.is_some_and(|weeks| weeks > MAX_PLAYERS_WEEKS))
-        .map(|p| p.week.clone());
-    let by_weapon = |price: f64| judge_offer(price, dist);
-    let verdict = price.map(|price| match current {
-        Some(players) => {
-            let read = judge_by_players(price, players);
-            let low = read == RollOffer::Below;
-            let weapon = by_weapon(price);
-            let disputed = match roll.verdict {
-                RollVerdict::Sellable => !low && weapon == PriceVerdict::Below,
-                RollVerdict::Weak => low && price >= dist.median,
-                RollVerdict::Almost => false,
-            } || (low && weapon == PriceVerdict::Outlier);
-            if disputed {
-                RollOffer::Disputed
-            } else {
-                read
-            }
-        }
-        None => match (by_weapon(price), roll.verdict) {
-            (PriceVerdict::Fair, RollVerdict::Sellable) => RollOffer::MaySellHigher,
-            (PriceVerdict::Below, RollVerdict::Weak)
-                if placement_of(price, dist) != Placement::BelowObserved =>
-            {
-                RollOffer::MaySellLower
-            }
-            (PriceVerdict::Below, _) => RollOffer::Below,
-            (PriceVerdict::Fair, _) => RollOffer::Fair,
-            (PriceVerdict::Above, _) => RollOffer::Above,
-            (PriceVerdict::Outlier, _) => RollOffer::Outlier,
-        },
-    });
-    RollOfferRead {
-        basis: if current.is_some() {
-            OfferBasis::Players
-        } else {
-            OfferBasis::Weapon
-        },
-        verdict,
-        players: current.map(|p| PlayersRead {
-            p25: p.p25,
-            median: p.median,
-            p75: p.p75,
-            sellers: p.contributors,
-            week: p.week.clone(),
-            few: p.contributors < FEW_SELLERS,
-        }),
-        stale_week,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+pub struct PlayersSample {
+    /// Within [`MAX_PLAYERS_WEEKS`]; false when the age cannot be told.
+    pub recent: bool,
+    /// Under [`FEW_SELLERS`].
+    pub few: bool,
+}
+
+pub fn players_sample(request: &PlayersSampleRequest) -> PlayersSample {
+    PlayersSample {
+        recent: weeks_since(&request.week, request.now_ms)
+            .is_some_and(|weeks| weeks <= MAX_PLAYERS_WEEKS),
+        few: request.sellers < FEW_SELLERS,
     }
 }
 
@@ -452,17 +295,17 @@ pub fn appraise(
     tier: Option<&RivenTier>,
     rerolls: f64,
     locked: bool,
+    roll: Option<RollVerdict>,
 ) -> Appraisal {
     let Some(dist) = distribution_of(tier) else {
         return Appraisal {
             dist: None,
             unavailable: Some(Unavailable::NoData),
             placement: None,
-            verdict: None,
             reroll: None,
             skewed: false,
             caveats: vec![AppraisalCaveat::NoData],
-            roll: None,
+            may_sell_higher: false,
         };
     };
     let skewed = skew_of(&dist).is_some_and(|skew| skew >= SKEWED);
@@ -482,11 +325,11 @@ pub fn appraise(
         dist: Some(dist),
         unavailable: None,
         placement: offer.map(|p| placement_of(p, &dist)),
-        verdict: offer.map(|p| judge_offer(p, &dist)),
         reroll: offer.map(|p| reroll_read(p, &dist, rerolls, locked)),
         skewed,
         caveats,
-        roll: None,
+        may_sell_higher: roll == Some(RollVerdict::Sellable)
+            && offer.is_some_and(|p| p >= dist.median),
     }
 }
 
@@ -504,23 +347,18 @@ pub struct AppraiseRequest {
     /// Null for a riven the roll guide does not rate.
     #[serde(default)]
     #[ts(optional)]
-    pub roll: Option<RollContext>,
+    pub roll: Option<RollVerdict>,
 }
 
 impl AppraiseRequest {
     pub fn run(&self) -> Appraisal {
-        let mut read = appraise(
+        appraise(
             self.price,
             self.tier.as_ref(),
             self.rerolls.unwrap_or(0.0),
             self.locked,
-        );
-        read.roll = read
-            .dist
-            .as_ref()
-            .zip(self.roll.as_ref())
-            .map(|(dist, roll)| read_roll_offer(self.price.filter(|p| *p > 0.0), dist, roll));
-        read
+            self.roll,
+        )
     }
 }
 
@@ -660,6 +498,7 @@ mod tests {
                 tier.as_ref(),
                 c["rerolls"].as_f64().unwrap(),
                 c["locked"].as_bool().unwrap(),
+                serde_json::from_value(c["roll"].clone()).unwrap(),
             );
             same(
                 &serde_json::to_value(&got).unwrap(),
@@ -670,13 +509,12 @@ mod tests {
     }
 
     #[test]
-    fn roll_offers_match_the_shared_fixture() {
-        let cases = fixture()["roll_offers"].as_array().unwrap().clone();
-        assert!(cases.len() > 25);
-        for c in cases {
-            let request: AppraiseRequest = serde_json::from_value(c["request"].clone()).unwrap();
+    fn players_samples_match_the_shared_fixture() {
+        for c in fixture()["players_samples"].as_array().unwrap() {
+            let request: PlayersSampleRequest =
+                serde_json::from_value(c["request"].clone()).unwrap();
             same(
-                &serde_json::to_value(request.run().roll).unwrap(),
+                &serde_json::to_value(players_sample(&request)).unwrap(),
                 &c["expected"],
                 c["name"].as_str().unwrap(),
             );
@@ -722,6 +560,7 @@ mod tests {
             Some(&base(json!({ "pop": LOW_POPULARITY }))),
             0.0,
             false,
+            None,
         );
         assert!(rare.placement.is_some() && rare.caveats.contains(&AppraisalCaveat::Rare));
         let thin = appraise(
@@ -729,6 +568,7 @@ mod tests {
             Some(&base(json!({ "pop": LOW_POPULARITY + 1.0 }))),
             0.0,
             false,
+            None,
         );
         assert!(!thin.caveats.contains(&AppraisalCaveat::Rare));
     }
@@ -743,7 +583,7 @@ mod tests {
         assert!((skew_of(&d).unwrap() - 10.9).abs() < 0.05);
         assert_eq!(placement_of(10.0, &d), Placement::Middle);
         assert_eq!(placement_of(9.0, &d), Placement::BelowObserved);
-        let a = appraise(Some(10.0), Some(&skewed), 0.0, false);
+        let a = appraise(Some(10.0), Some(&skewed), 0.0, false, None);
         assert!(a.skewed && a.caveats.contains(&AppraisalCaveat::Skewed));
         let reroll = a.reroll.unwrap();
         for n in [
@@ -764,23 +604,12 @@ mod tests {
         )))
         .unwrap();
         assert_eq!(placement_of(100.0, &flat), Placement::Middle);
-        assert_eq!(judge_offer(100.0, &flat), PriceVerdict::Fair);
         assert_eq!(placement_of(105.0, &flat), Placement::Upper);
         let left = distribution_of(Some(&base(
             json!({ "avg": 80, "median": 100, "min": 40, "max": 120 }),
         )))
         .unwrap();
         assert_eq!(placement_of(100.0, &left), Placement::Middle);
-    }
-
-    #[test]
-    fn a_lowball_sits_a_quarter_under_the_median() {
-        let d = distribution_of(Some(&base(json!({})))).unwrap();
-        assert_eq!(judge_offer(146.25, &d), PriceVerdict::Fair);
-        assert_eq!(judge_offer(146.0, &d), PriceVerdict::Below);
-        assert_eq!(judge_offer(180.0, &d), PriceVerdict::Fair);
-        assert_eq!(judge_offer(400.0, &d), PriceVerdict::Above);
-        assert_eq!(judge_offer(1500.0, &d), PriceVerdict::Outlier);
     }
 
     #[test]
@@ -794,12 +623,18 @@ mod tests {
     }
 
     #[test]
-    fn no_price_leaves_the_band_without_a_verdict() {
-        let a = appraise(None, Some(&base(json!({}))), 0.0, false);
-        assert!(a.dist.is_some() && a.verdict.is_none() && a.reroll.is_none());
-        let nonsense = appraise(Some(0.0), Some(&base(json!({}))), 0.0, false);
+    fn no_price_leaves_the_band_without_a_placement() {
+        let a = appraise(None, Some(&base(json!({}))), 0.0, false, None);
+        assert!(a.dist.is_some() && a.placement.is_none() && a.reroll.is_none());
+        let nonsense = appraise(Some(0.0), Some(&base(json!({}))), 0.0, false, None);
         assert!(nonsense.placement.is_none());
-        let none = appraise(Some(200.0), Some(&base(json!({ "median": 0 }))), 0.0, false);
+        let none = appraise(
+            Some(200.0),
+            Some(&base(json!({ "median": 0 }))),
+            0.0,
+            false,
+            None,
+        );
         assert_eq!(none.unavailable, Some(Unavailable::NoData));
     }
 }

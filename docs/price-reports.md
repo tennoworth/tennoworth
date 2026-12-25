@@ -178,17 +178,9 @@ an accident, but it is not proof. Until there is evidence of how much that
 happens, reported prices are shown beside warframe.market data and are not
 used in sell scores; a desktop test fails if client code starts reading
 them. The Rivens view shows players' riven prices beside DE's band, labelled
-as players', and `report_prices_unused.rs` lists that one reader.
-
-One answer reads them: Check offer, where the player types an offer for one
-riven. It compares the offer with the prices reported for that weapon and roll
-verdict, because DE's band mixes good and bad rolls and would call a low offer
-on a good roll fair. The exposure to planted reports is bounded: the answer
-names how many sellers it rests on and the week, DE's band is shown and stated
-beside it, a price more than four weeks old is not used, and when the reports
-would call a low offer on a sellable roll fair, or a good offer on a weak roll
-low, the answer is that the sources disagree. Reported prices still never feed
-rankings, roll verdicts, suggested prices or listings.
+as players', and `report_prices_unused.rs` lists that one reader as display
+only. Its Check offer shows them the same way, with the sellers and the week;
+its answer rests on DE's band alone and is the same whatever players reported.
 
 HTTPS terminates at Cloudflare and the request passes through Caddy, as it
 does for the usage counter; see [SECURITY.md](../SECURITY.md) for what the

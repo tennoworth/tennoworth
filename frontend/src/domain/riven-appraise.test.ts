@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import { appraise, describeComps } from './riven-appraise';
+import { appraise, describeComps, playersSample } from './riven-appraise';
 import type { RivenAuction } from '../contracts/desktop';
 import type { RivenStatTier } from '../contracts/data';
-import type { RollContext } from '../contracts/generated/web';
+import type { RollVerdict } from '../contracts/generated/web';
 import fixture from '../../../tests/fixtures/rivens/appraise.json';
 
 function tier(over: Partial<RivenStatTier>): RivenStatTier {
@@ -30,7 +30,6 @@ const LOW_POPULARITY = 1;
 const SKEWED_MARKET = tier({ avg: 109, median: 10, min: 10, max: 1000, stddev: 297, pop: 100 });
 
 const placement = (price: number, t: RivenStatTier) => appraise(price, t, 0).placement;
-const verdict = (price: number, t: RivenStatTier) => appraise(price, t, 0).verdict;
 const kuva = (rerolls: number, locked = false) => appraise(400, tier({}), rerolls, locked).reroll?.kuva;
 
 describe('the band', () => {
@@ -81,7 +80,6 @@ describe('placement', () => {
     // opposite of useful.
     const flat = tier({ avg: 100, median: 100, min: 90, max: 110 });
     expect(placement(100, flat)).toBe('middle');
-    expect(verdict(100, flat)).toBe('fair');
     expect(placement(95, flat)).toBe('bottom');
     expect(placement(105, flat)).toBe('upper');
   });
@@ -97,28 +95,6 @@ describe('skew', () => {
     expect(appraise(null, tier({}), 0).skewed).toBe(false);
     expect(appraise(null, tier({ avg: 150, median: 100 }), 0).skewed).toBe(true);
     expect(appraise(null, tier({ avg: 149, median: 100 }), 0).skewed).toBe(false);
-  });
-});
-
-describe('verdict', () => {
-  it('calls a median-ish offer fair', () => {
-    expect(verdict(195, tier({}))).toBe('fair');
-    expect(verdict(200, tier({}))).toBe('fair');
-  });
-
-  it('calls a real lowball low', () => {
-    expect(verdict(60, tier({}))).toBe('below');
-  });
-
-  it('does not call a slightly-under-median offer a lowball', () => {
-    expect(verdict(180, tier({}))).toBe('fair');
-    expect(verdict(146.25, tier({}))).toBe('fair');
-    expect(verdict(146, tier({}))).toBe('below');
-  });
-
-  it('calls an above-average offer high, and one past the range an outlier', () => {
-    expect(verdict(400, tier({}))).toBe('above');
-    expect(verdict(1500, tier({}))).toBe('outlier');
   });
 });
 
@@ -183,10 +159,10 @@ describe('appraise', () => {
     expect(appraise(400, tier({}), 3).reroll?.kuva).toBe(1400);
   });
 
-  it('returns the distribution with no verdict when no price is supplied', () => {
+  it('returns the distribution with no placement when no price is supplied', () => {
     const a = appraise(null, tier({}), 0);
     expect(a.dist).not.toBeNull();
-    expect(a.verdict).toBeNull();
+    expect(a.placement).toBeNull();
     expect(a.reroll).toBeNull();
   });
 
@@ -210,7 +186,6 @@ describe('appraise', () => {
   it('appraises a supplied offer end to end', () => {
     const a = appraise(340, tier({}), 8);
     expect(a.placement).toBe('upper');
-    expect(a.verdict).toBe('above');
     expect(a.reroll?.kuva).toBe(3150);
     expect(a.reroll?.aboveMedian).toBe(true);
   });
@@ -285,14 +260,13 @@ describe('describeComps', () => {
 describe('shared fixture', () => {
   it('appraises the shared cases', () => {
     for (const c of fixture.appraise) {
-      expect(appraise(c.price, c.tier as RivenStatTier | null | undefined, c.rerolls, c.locked), c.name).toEqual(c.expected);
+      expect(appraise(c.price, c.tier as RivenStatTier | null | undefined, c.rerolls, c.locked, ('roll' in c ? c.roll ?? undefined : undefined) as RollVerdict | undefined), c.name).toEqual(c.expected);
     }
   });
 
-  it('reads offers for a rated roll on the shared cases', () => {
-    for (const { name, request, expected } of fixture.roll_offers) {
-      const roll = appraise(request.price, request.tier as RivenStatTier, request.rerolls, request.locked, request.roll as RollContext).roll;
-      expect(roll ?? null, name).toEqual(expected);
+  it('reads players samples on the shared cases', () => {
+    for (const { name, request, expected } of fixture.players_samples) {
+      expect(playersSample(request.week, request.sellers, request.now_ms ?? Number.NaN), name).toEqual(expected);
     }
   });
 

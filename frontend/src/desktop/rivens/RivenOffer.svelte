@@ -2,10 +2,11 @@
   // "Someone offered me 200p - is that good, and should I reroll instead?"
   //
   // Never "this riven is worth N": the price comes from the USER. What we add
-  // is where the offer sits against what players reported selling rolls with
-  // this verdict for and against DE's weekly range for the weapon, which of
-  // the two the answer rests on, and what a reroll would cost.
-  import { appraise } from '../../domain/riven-appraise';
+  // is where the offer sits in DE's weekly range for the weapon and what a
+  // reroll would cost. That range covers every roll, so nothing here calls an
+  // offer fair or good: it points to the live listings instead. Players'
+  // reported prices are printed beside it and change no word of the answer.
+  import { appraise, playersSample } from '../../domain/riven-appraise';
   import { bandForRiven } from '../../domain/rivens';
   import type { OwnedRiven } from '../../domain/rivens';
   import type { Market } from '../../contracts/data';
@@ -21,9 +22,7 @@
     'no-data': 'offer.caveat.no-data', desirability: 'offer.caveat.desirability',
     spliced: 'offer.caveat.spliced', rare: 'offer.caveat.rare',
   } as const satisfies Record<Exclude<AppraisalCaveat, 'band' | 'skewed'>, MessageKey>;
-  const VERDICT = { sellable: 'riven.roll.sellable', almost: 'riven.roll.almost', weak: 'offer.roll.weakName' } as const;
-
-  const PLAYERS_READ = { below: 'offer.roll.below', fair: 'offer.roll.fair', above: 'offer.roll.above' } as const;
+  const VERDICT = { sellable: 'riven.roll.sellable', almost: 'riven.roll.almost', weak: 'offer.weakName' } as const;
 
   let {
     riven,
@@ -50,25 +49,9 @@
   let locked = $state(false);
 
   let band = $derived(bandForRiven(riven, market?.riven_stats));
-  let result = $derived(appraise(offer, band, riven.rerolls, locked, verdict ? { verdict, players, now_ms: Date.now() } : undefined));
-  let roll = $derived(result.roll);
+  let result = $derived(appraise(offer, band, riven.rerolls, locked, verdict ?? undefined));
+  let sample = $derived(players ? playersSample(players.week, players.contributors, Date.now()) : null);
   let rollName = $derived(verdict ? t(VERDICT[verdict]) : '');
-
-  /** The answer in one line. A read on DE's range alone keeps the placement in
-   *  front, since the range is what it rests on. */
-  let answer = $derived.by<{ lead: string; rest: string } | null>(() => {
-    if (!result.placement || !result.verdict) return null;
-    const read = roll?.verdict;
-    if (read === 'disputed') return { lead: t('offer.roll.disputed'), rest: '' };
-    if (read === 'may-sell-higher') return { lead: t('offer.roll.higher'), rest: '' };
-    if (read === 'may-sell-lower') return { lead: t('offer.roll.lower'), rest: '' };
-    if (roll?.basis === 'players' && (read === 'below' || read === 'fair' || read === 'above')) {
-      return { lead: t(PLAYERS_READ[read], { verdict: rollName }), rest: '' };
-    }
-    return { lead: t(`offer.place.${result.placement}`), rest: t(`offer.verdict.${result.verdict}`) };
-  });
-  /** Another look is worth more than the app's answer here. */
-  let compare = $derived(roll != null && ['below', 'disputed', 'may-sell-higher', 'may-sell-lower'].includes(roll.verdict ?? ''));
 
   interface Band { label: string; text: string; from: number | null; to: number | null; at: number }
   let bands = $derived.by<Band[]>(() => {
@@ -81,15 +64,13 @@
       text: (ranged ? `${plat(d.min)}–${plat(d.max)}p · ` : '') + median(d.median),
       from: ranged ? d.min : null, to: ranged ? d.max : null, at: d.median,
     }];
-    const p = roll?.players;
-    if (p) rows.push({
+    if (players) rows.push({
       label: t('offer.row.players', { verdict: rollName }),
-      text: `${t('offer.halfSold', { low: plat(p.p25), high: plat(p.p75) })} · ${median(p.median)}`,
-      from: p.p25, to: p.p75, at: p.median,
+      text: `${t('offer.halfSold', { low: plat(players.p25), high: plat(players.p75) })} · ${median(players.median)}`,
+      from: players.p25, to: players.p75, at: players.median,
     });
     return rows;
   });
-  let caveats = $derived(result.caveats.filter((c) => !(c === 'desirability' && roll?.players)));
 
   function caveatText(code: AppraisalCaveat): string {
     const d = result.dist;
@@ -149,23 +130,20 @@
     {#if offerValue != null && offer == null}
       <p class="read">{t('offer.aboveZero')}</p>
     {/if}
-    {#if answer}
+    {#if result.placement}
       <p class="read" data-testid="offer-answer">
-        <strong>{answer.lead}</strong>{#if answer.rest}{' - '}{answer.rest}{/if}.
-        {#if compare}{t('offer.compare', { comps: t('riven.comps') })}{/if}
+        <strong>{t(`offer.place.${result.placement}`)}</strong>.
+        {t('offer.basis')}
+        {#if result.maySellHigher}{t('offer.maySellHigher')}{/if}
+        {t('offer.compare', { comps: t('riven.comps') })}
       </p>
-      {#if roll}
-        <p class="read" data-testid="offer-basis">
-          {#if roll.players}
-            {t('offer.basis.players', { count: roll.players.sellers, verdict: rollName, week: roll.players.week })}
-            {#if roll.players.few}{t('offer.basis.few')}{/if}
-            {t('offer.basis.weaponToo', { place: t(`offer.place.${result.placement!}`) })}
-          {:else}
-            {t('offer.basis.weapon')}
-            {roll.staleWeek ? t('offer.basis.stale', { verdict: rollName, week: roll.staleWeek }) : t('offer.basis.none', { verdict: rollName })}
-          {/if}
-        </p>
-      {/if}
+    {/if}
+    {#if players && sample}
+      <p class="read" data-testid="offer-players">
+        {t('offer.players', { count: players.contributors, price: plat(players.median), verdict: rollName, week: players.week })}
+        {#if sample.few}{t('offer.players.few')}{/if}
+        {#if !sample.recent}{t('offer.players.old')}{/if}
+      </p>
     {/if}
 
     {#if result.reroll && offer != null}
@@ -185,8 +163,8 @@
     {/if}
 
     <ul class="caveats">
-      {#if roll?.players}<li>{t('offer.caveat.players')}</li>{/if}
-      {#each caveats as c (c)}
+      {#if players}<li>{t('offer.caveat.players')}</li>{/if}
+      {#each result.caveats as c (c)}
         <li>{caveatText(c)}</li>
       {/each}
     </ul>

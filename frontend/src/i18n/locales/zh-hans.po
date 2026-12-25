@@ -12207,7 +12207,7 @@ msgstr ""
 
 #. Tooltip; verdict is a verdict name such as Sellable, week an ISO week such as 2026-W47.
 msgctxt "riven.players.help"
-msgid "Median price players reported selling {verdict} rivens of this weapon for, week {week}. Shown as reported; only the offer check reads it."
+msgid "Median price players reported selling {verdict} rivens of this weapon for, week {week}. Shown as reported; it never feeds advice."
 msgstr ""
 
 #. Offer placement.
@@ -12240,113 +12240,47 @@ msgctxt "offer.place.above-observed"
 msgid "Over the dearest sale DE recorded"
 msgstr "高于 DE 记录的最高成交价"
 
-#. Offer verdict, after the placement.
-#, fuzzy
-msgctxt "offer.verdict.below"
-msgid "below this weapon’s market"
-msgstr "低于此武器的市场水平"
-
-#. Offer verdict.
-#, fuzzy
-msgctxt "offer.verdict.fair"
-msgid "about right for this weapon"
-msgstr "对此武器而言大致合理"
-
-#. Offer verdict.
-#, fuzzy
-msgctxt "offer.verdict.above"
-msgid "above this weapon’s market"
-msgstr "高于此武器的市场水平"
-
-#. Offer verdict.
-#, fuzzy
-msgctxt "offer.verdict.outlier"
-msgid "above anything DE recorded this week"
-msgstr "高于 DE 本周记录的所有成交"
-
 #. The weak roll verdict inside a sentence, as in “Weak rolls”, beside Sellable and Almost.
 #, fuzzy
-msgctxt "offer.roll.weakName"
+msgctxt "offer.weakName"
 msgid "Weak"
 msgstr "较差"
 
-#. The answer of the offer check, without a full stop; verdict is a roll verdict such as Sellable.
+#. After the offer placement, such as “Below the median”.
 #, fuzzy
-msgctxt "offer.roll.below"
-msgid "Below what most players report for {verdict} rolls"
-msgstr "低于多数玩家上报的“{verdict}”属性价格"
+msgctxt "offer.basis"
+msgid "That is its place in DE’s range for every roll of this weapon, which says little about this one."
+msgstr "这是报价在 DE 对此武器所有属性的区间中的位置，对这一张的参考意义不大。"
 
-#. The answer of the offer check, without a full stop.
+#. After the placement of an offer for a sellable roll.
 #, fuzzy
-msgctxt "offer.roll.fair"
-msgid "Close to what players report for {verdict} rolls"
-msgstr "接近玩家上报的“{verdict}”属性价格"
+msgctxt "offer.maySellHigher"
+msgid "Buyers look for this roll, so it may sell for more."
+msgstr "买家在找这种属性，可能卖得更高。"
 
-#. The answer of the offer check, without a full stop.
+#. A fact beside the answer; verdict is a roll verdict such as Sellable, week an ISO week such as 2026-W47.
 #, fuzzy
-msgctxt "offer.roll.above"
-msgid "Above what most players report for {verdict} rolls"
-msgstr "高于多数玩家上报的“{verdict}”属性价格"
+msgctxt "offer.players"
+msgid "{count, plural, one {# seller} other {# sellers}} reported a median of {price}p for {verdict} rolls in week {week}."
+msgstr "{week} 周有 {count, plural, other {# 位卖家}}上报“{verdict}”属性的中位数为 {price}p。"
 
-#. The answer of the offer check, without a full stop.
+#. After the number of sellers.
 #, fuzzy
-msgctxt "offer.roll.disputed"
-msgid "Players’ reports and DE’s range disagree about this offer"
-msgstr "玩家上报与 DE 区间对此报价的看法不一致"
+msgctxt "offer.players.few"
+msgid "That is a small sample."
+msgstr "样本较少。"
 
-#. The answer of the offer check, without a full stop.
+#. After the week of players’ prices.
 #, fuzzy
-msgctxt "offer.roll.higher"
-msgid "Typical for this weapon, but buyers look for this roll, so it may sell for more"
-msgstr "对此武器而言属正常价格，但买家在找这种属性，可能卖得更高"
-
-#. The answer of the offer check, without a full stop.
-#, fuzzy
-msgctxt "offer.roll.lower"
-msgid "Below this weapon’s typical price, but a weak roll can sell for less"
-msgstr "低于此武器的常见价格，但较差的属性可能卖得更低"
+msgctxt "offer.players.old"
+msgid "That is not a recent price."
+msgstr "这不是近期价格。"
 
 #. After the answer; comps is the button that lists comparable listings.
 #, fuzzy
 msgctxt "offer.compare"
 msgid "Open {comps} to see what similar rivens are listed for before you accept."
 msgstr "接受前请打开“{comps}”，看看类似裂罅 Mod 的挂牌价。"
-
-#. What the answer rests on; week is an ISO week such as 2026-W47.
-#, fuzzy
-msgctxt "offer.basis.players"
-msgid "Judged on what {count, plural, one {# seller} other {# sellers}} reported for {verdict} rolls in week {week}."
-msgstr "依据 {week} 周 {count, plural, other {# 位卖家}}上报的“{verdict}”属性价格判断。"
-
-#. After the number of sellers.
-#, fuzzy
-msgctxt "offer.basis.few"
-msgid "That is a small sample."
-msgstr "样本较少。"
-
-#. place is one of the offer placements, such as “Below the median”.
-#, fuzzy
-msgctxt "offer.basis.weaponToo"
-msgid "Against DE’s range for the whole weapon: {place}."
-msgstr "对照 DE 的整个武器区间：{place}。"
-
-#. What the answer rests on.
-#, fuzzy
-msgctxt "offer.basis.weapon"
-msgid "Judged on DE’s range for every roll of this weapon, which says little about this one."
-msgstr "依据 DE 对此武器所有属性的区间判断，对这一张的参考意义不大。"
-
-#. Why the answer rests on DE’s range.
-#, fuzzy
-msgctxt "offer.basis.none"
-msgid "No recent player prices for {verdict} rolls."
-msgstr "没有“{verdict}”属性的近期玩家价格。"
-
-#. Why the answer rests on DE’s range.
-#, fuzzy
-msgctxt "offer.basis.stale"
-msgid "Player prices for {verdict} rolls are from week {week}, too old to judge by."
-msgstr "“{verdict}”属性的玩家价格来自 {week} 周，过旧，无法用于判断。"
 
 #. Shown when the offer is zero or less.
 #, fuzzy
@@ -12400,7 +12334,7 @@ msgctxt "offer.locked"
 msgid "A trait is locked (rerolls cost double)"
 msgstr "已锁定一个词条（洗练费用翻倍）"
 
-#. After a price range.
+#. Axis label.
 #, fuzzy
 msgctxt "offer.median"
 msgid "median {price}p"
@@ -12457,8 +12391,8 @@ msgstr "未考虑属性的好坏；极品和垃圾属性处于同一区间。"
 #. Caveat.
 #, fuzzy
 msgctxt "offer.caveat.players"
-msgid "Players’ prices are anonymous reports grouped by roll verdict; how strong each stat rolled is not counted."
-msgstr "玩家价格是按属性评级分组的匿名上报；未计入各属性数值的高低。"
+msgid "Players’ prices are anonymous reports, grouped by roll verdict. They do not change the answer above."
+msgstr "玩家价格是按属性评级分组的匿名上报，不影响上面的结论。"
 
 #. Caveat.
 #, fuzzy

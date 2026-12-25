@@ -1253,7 +1253,8 @@ test('the offer check draws each mark beside its own label, in price order, at a
     expect(median).toBeLessThan(200);
     expect(await mark('.mid'), `DE's median is left of the offer at ${width}px`).toBeLessThan(await mark('.you'));
     expect(await mark('.you'), `the offer is left of the players' median at ${width}px`).toBeLessThan(await mark('.mid', 1));
-    await expect(check.getByTestId('offer-answer')).toContainText('Close to what players report for Sellable rolls');
+    await expect(check.getByTestId('offer-answer')).toContainText('it may sell for more');
+    await expect(check.getByTestId('offer-players')).toContainText('reported a median of 260p for Sellable rolls');
     // No label runs into another or out of the window.
     const boxes = await scale.locator('.name, .value').evaluateAll(all => all.map(el => {
       const r = el.getBoundingClientRect();

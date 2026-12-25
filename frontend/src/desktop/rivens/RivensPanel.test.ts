@@ -411,41 +411,55 @@ describe('RivensPanel offer check', () => {
   }
   afterEach(() => vi.useRealTimers());
 
-  it('judges a sellable roll by what players report for it, not by the weapon range', async () => {
-    const offer = await check(sellable, [PLAYERS]);
-    await offer.type('160');
-    expect(offer.text()).not.toContain('about right for this weapon');
-    expect(offer.text()).toContain('Below what most players report for Sellable rolls');
-    expect(offer.text()).toContain('7 sellers');
-    expect(offer.text()).toContain('week 2026-W47');
-    await offer.type('260');
-    expect(offer.text()).toContain('Close to what players report for Sellable rolls');
-    await offer.type('900');
-    expect(offer.text()).toContain('Above what most players report for Sellable rolls');
-  });
+  const answer = () => screen.getByTestId('offer-answer').textContent!.replace(/\s+/g, ' ').trim();
 
-  it('falls back to the weapon range and says so when players reported nothing', async () => {
+  it('places a sellable roll in DE’s range, says it may sell for more, and points to Comps', async () => {
     const offer = await check(sellable, null);
     await offer.type('160');
-    expect(offer.text()).not.toContain('about right for this weapon');
-    expect(offer.text()).toContain('it may sell for more');
-    expect(offer.text()).toContain('No recent player prices for Sellable rolls');
+    expect(answer()).toBe('Between median and average. That is its place in DE’s range for every roll of this weapon, which says little about this one. Buyers look for this roll, so it may sell for more. Open Comps to see what similar rivens are listed for before you accept.');
+    await offer.type('300');
+    expect(answer()).toContain('may sell for more');
+    await offer.type('100');
+    expect(answer()).not.toContain('may sell for more');
+    expect(answer()).toContain('Open Comps');
   });
 
-  it('does not hold a weak roll to the price of a good one', async () => {
-    const weak = { ...PLAYERS, verdict: 'weak', contributors: 12, p25: 20, median: 30, p75: 45 };
-    const offer = await check(RAW_RIVENS[0]!, [weak]);
-    await offer.type('30');
-    expect(offer.text()).toContain('Close to what players report for Weak rolls');
-    expect(offer.text()).not.toContain('small sample');
-    expect(offer.text()).toContain('Against DE’s range for the whole weapon: Below the median');
+  it('gives the same answer whatever players reported', async () => {
+    const seen: string[][] = [];
+    for (const prices of [null, [PLAYERS], [{ ...PLAYERS, contributors: 10, p25: 105, median: 110, p75: 115 }], [{ ...PLAYERS, p25: 4000, median: 5000, p75: 6000 }]]) {
+      const offer = await check(sellable, prices);
+      const answers: string[] = [];
+      for (const price of ['20', '120', '160', '300', '2000']) {
+        await offer.type(price);
+        answers.push(answer());
+      }
+      seen.push(answers);
+      cleanup();
+    }
+    for (const answers of seen) expect(answers).toEqual(seen[0]);
   });
 
-  it('names a players’ price too old to judge by', async () => {
-    const offer = await check(sellable, [{ ...PLAYERS, week: '2026-W40' }]);
+  it('prints players’ prices as a labelled figure with the sellers and the week', async () => {
+    const offer = await check(sellable, [PLAYERS]);
     await offer.type('160');
-    expect(offer.text()).toContain('from week 2026-W40, too old to judge by');
-    expect(offer.text()).not.toContain('Below what most players report');
+    expect(screen.getByTestId('offer-players').textContent!.replace(/\s+/g, ' ').trim())
+      .toBe('7 sellers reported a median of 260p for Sellable rolls in week 2026-W47. That is a small sample.');
+    cleanup();
+    await check(sellable, [{ ...PLAYERS, week: '2026-W40', contributors: 12 }]);
+    expect(screen.getByTestId('offer-players').textContent!.replace(/\s+/g, ' ').trim())
+      .toBe('12 sellers reported a median of 260p for Sellable rolls in week 2026-W40. That is not a recent price.');
+  });
+
+  it('never calls an offer fair or good on a weak or unrated roll', async () => {
+    const unrated: OwnedRiven = { ...RAW_RIVENS[0]!, raw: undefined, buffs: [{ tag: 'NotARealTag', value: 1 }], curses: [] };
+    for (const riven of [RAW_RIVENS[0]!, unrated]) {
+      const offer = await check(riven, null);
+      await offer.type('160');
+      expect(answer()).toBe('Between median and average. That is its place in DE’s range for every roll of this weapon, which says little about this one. Open Comps to see what similar rivens are listed for before you accept.');
+      await offer.type('2000');
+      expect(answer()).toMatch(/^Over the dearest sale DE recorded\./);
+      cleanup();
+    }
   });
 
   it('asks for a price above zero, and says nothing while the box is empty', async () => {
@@ -453,7 +467,7 @@ describe('RivensPanel offer check', () => {
     expect(offer.text()).not.toContain('Enter an offer above 0p');
     await offer.type('0');
     expect(offer.text()).toContain('Enter an offer above 0p');
-    expect(offer.text()).not.toContain('players report');
+    expect(screen.queryByTestId('offer-answer')).toBeNull();
     await offer.type('');
     expect(offer.text()).not.toContain('Enter an offer above 0p');
   });

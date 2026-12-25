@@ -235,13 +235,13 @@
   // cannot load, the view shows neither.
   let sharing = $state<'on' | 'off' | 'unavailable'>('unavailable');
   let myVotes = $state<RollVote[]>([]);
-  let community = $state<CommunityRivenPrice[]>([]);
+  let playersPrices = $state<CommunityRivenPrice[]>([]);
   onMount(() => {
     desktopPriceSharing()
       .then((p) => { sharing = !p.available ? 'unavailable' : p.enabled ? 'on' : 'off'; })
       .catch(() => {});
     desktopRollVotes().then((v) => { myVotes = v; }).catch(() => {});
-    desktopCommunityRivenPrices().then((c) => { community = c; }).catch(() => {});
+    desktopCommunityRivenPrices().then((c) => { playersPrices = c; }).catch(() => {});
   });
   async function vote(v: RollVote): Promise<void> {
     myVotes = await desktopSendRollVote(v);
@@ -249,7 +249,7 @@
   /** Players' reported price for this riven's weapon under its verdict. */
   function playersFor(row: Row): CommunityRivenPrice | undefined {
     if (!row.riven.slug || row.verdict === 'unrated') return undefined;
-    return community.find((c) => c.weapon === row.riven.slug && c.verdict === row.verdict);
+    return playersPrices.find((c) => c.weapon === row.riven.slug && c.verdict === row.verdict);
   }
 
   const ROLL_GUIDE_ISSUE = 'https://github.com/tennoworth/tennoworth/issues/new?template=riven-roll.yml';
@@ -483,8 +483,8 @@
             </tr>
             {#if openOffer === row.key && band}
               <!-- Still no "this riven is worth N": the offer comes from the
-                   user, and we supply the arithmetic against what players
-                   reported for this verdict and DE's range. -->
+                   user, and we supply the arithmetic against DE's
+                   distribution - placement and reroll cost. -->
               <tr class="drawer-row">
                 <td colspan="8">
                   <div class="offer-check" data-testid="offer-check"><RivenOffer riven={r} market={market} verdict={row.verdict === 'unrated' ? null : row.verdict} players={playersFor(row) ?? null} /></div>

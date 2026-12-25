@@ -12207,7 +12207,7 @@ msgstr ""
 
 #. Tooltip; verdict is a verdict name such as Sellable, week an ISO week such as 2026-W47.
 msgctxt "riven.players.help"
-msgid "Median price players reported selling {verdict} rivens of this weapon for, week {week}. Shown as reported; only the offer check reads it."
+msgid "Median price players reported selling {verdict} rivens of this weapon for, week {week}. Shown as reported; it never feeds advice."
 msgstr ""
 
 #. Offer placement.
@@ -12240,113 +12240,47 @@ msgctxt "offer.place.above-observed"
 msgid "Over the dearest sale DE recorded"
 msgstr "Au-dessus de la vente la plus chère relevée par DE"
 
-#. Offer verdict, after the placement.
-#, fuzzy
-msgctxt "offer.verdict.below"
-msgid "below this weapon’s market"
-msgstr "sous le marché de cette arme"
-
-#. Offer verdict.
-#, fuzzy
-msgctxt "offer.verdict.fair"
-msgid "about right for this weapon"
-msgstr "à peu près juste pour cette arme"
-
-#. Offer verdict.
-#, fuzzy
-msgctxt "offer.verdict.above"
-msgid "above this weapon’s market"
-msgstr "au-dessus du marché de cette arme"
-
-#. Offer verdict.
-#, fuzzy
-msgctxt "offer.verdict.outlier"
-msgid "above anything DE recorded this week"
-msgstr "au-dessus de tout ce que DE a relevé cette semaine"
-
 #. The weak roll verdict inside a sentence, as in “Weak rolls”, beside Sellable and Almost.
 #, fuzzy
-msgctxt "offer.roll.weakName"
+msgctxt "offer.weakName"
 msgid "Weak"
 msgstr "Faible"
 
-#. The answer of the offer check, without a full stop; verdict is a roll verdict such as Sellable.
+#. After the offer placement, such as “Below the median”.
 #, fuzzy
-msgctxt "offer.roll.below"
-msgid "Below what most players report for {verdict} rolls"
-msgstr "En dessous de ce que la plupart des joueurs déclarent pour les tirages « {verdict} »"
+msgctxt "offer.basis"
+msgid "That is its place in DE’s range for every roll of this weapon, which says little about this one."
+msgstr "C’est sa place dans la fourchette de DE pour tous les tirages de cette arme, qui en dit peu sur celui-ci."
 
-#. The answer of the offer check, without a full stop.
+#. After the placement of an offer for a sellable roll.
 #, fuzzy
-msgctxt "offer.roll.fair"
-msgid "Close to what players report for {verdict} rolls"
-msgstr "Proche de ce que les joueurs déclarent pour les tirages « {verdict} »"
+msgctxt "offer.maySellHigher"
+msgid "Buyers look for this roll, so it may sell for more."
+msgstr "Ce tirage est recherché : il pourrait se vendre plus cher."
 
-#. The answer of the offer check, without a full stop.
+#. A fact beside the answer; verdict is a roll verdict such as Sellable, week an ISO week such as 2026-W47.
 #, fuzzy
-msgctxt "offer.roll.above"
-msgid "Above what most players report for {verdict} rolls"
-msgstr "Au-dessus de ce que la plupart des joueurs déclarent pour les tirages « {verdict} »"
+msgctxt "offer.players"
+msgid "{count, plural, one {# seller} other {# sellers}} reported a median of {price}p for {verdict} rolls in week {week}."
+msgstr "{count, plural, one {# vendeur a déclaré} other {# vendeurs ont déclaré}} une médiane de {price}p pour les tirages « {verdict} » en semaine {week}."
 
-#. The answer of the offer check, without a full stop.
+#. After the number of sellers.
 #, fuzzy
-msgctxt "offer.roll.disputed"
-msgid "Players’ reports and DE’s range disagree about this offer"
-msgstr "Les déclarations des joueurs et la fourchette de DE se contredisent sur cette offre"
+msgctxt "offer.players.few"
+msgid "That is a small sample."
+msgstr "C’est un petit échantillon."
 
-#. The answer of the offer check, without a full stop.
+#. After the week of players’ prices.
 #, fuzzy
-msgctxt "offer.roll.higher"
-msgid "Typical for this weapon, but buyers look for this roll, so it may sell for more"
-msgstr "Habituel pour cette arme, mais ce tirage est recherché : il pourrait se vendre plus cher"
-
-#. The answer of the offer check, without a full stop.
-#, fuzzy
-msgctxt "offer.roll.lower"
-msgid "Below this weapon’s typical price, but a weak roll can sell for less"
-msgstr "Sous le prix habituel de cette arme, mais un tirage faible peut se vendre moins cher"
+msgctxt "offer.players.old"
+msgid "That is not a recent price."
+msgstr "Elle n’est pas récente."
 
 #. After the answer; comps is the button that lists comparable listings.
 #, fuzzy
 msgctxt "offer.compare"
 msgid "Open {comps} to see what similar rivens are listed for before you accept."
 msgstr "Ouvrez {comps} pour voir à combien des Rivens similaires sont proposés avant d’accepter."
-
-#. What the answer rests on; week is an ISO week such as 2026-W47.
-#, fuzzy
-msgctxt "offer.basis.players"
-msgid "Judged on what {count, plural, one {# seller} other {# sellers}} reported for {verdict} rolls in week {week}."
-msgstr "Selon ce que {count, plural, one {# vendeur a déclaré} other {# vendeurs ont déclaré}} pour les tirages « {verdict} » en semaine {week}."
-
-#. After the number of sellers.
-#, fuzzy
-msgctxt "offer.basis.few"
-msgid "That is a small sample."
-msgstr "C’est un petit échantillon."
-
-#. place is one of the offer placements, such as “Below the median”.
-#, fuzzy
-msgctxt "offer.basis.weaponToo"
-msgid "Against DE’s range for the whole weapon: {place}."
-msgstr "Par rapport à la fourchette de DE pour toute l’arme : {place}."
-
-#. What the answer rests on.
-#, fuzzy
-msgctxt "offer.basis.weapon"
-msgid "Judged on DE’s range for every roll of this weapon, which says little about this one."
-msgstr "Selon la fourchette de DE pour tous les tirages de cette arme, qui en dit peu sur celui-ci."
-
-#. Why the answer rests on DE’s range.
-#, fuzzy
-msgctxt "offer.basis.none"
-msgid "No recent player prices for {verdict} rolls."
-msgstr "Aucun prix récent de joueurs pour les tirages « {verdict} »."
-
-#. Why the answer rests on DE’s range.
-#, fuzzy
-msgctxt "offer.basis.stale"
-msgid "Player prices for {verdict} rolls are from week {week}, too old to judge by."
-msgstr "Les prix de joueurs pour les tirages « {verdict} » datent de la semaine {week}, trop anciens pour juger."
 
 #. Shown when the offer is zero or less.
 #, fuzzy
@@ -12400,7 +12334,7 @@ msgctxt "offer.locked"
 msgid "A trait is locked (rerolls cost double)"
 msgstr "Un trait est verrouillé (les relances coûtent le double)"
 
-#. After a price range.
+#. Axis label.
 #, fuzzy
 msgctxt "offer.median"
 msgid "median {price}p"
@@ -12457,8 +12391,8 @@ msgstr "L’intérêt des stats n’est pas modélisé ; un tirage parfait et un
 #. Caveat.
 #, fuzzy
 msgctxt "offer.caveat.players"
-msgid "Players’ prices are anonymous reports grouped by roll verdict; how strong each stat rolled is not counted."
-msgstr "Les prix des joueurs sont des déclarations anonymes groupées par verdict ; la force de chaque stat n’est pas prise en compte."
+msgid "Players’ prices are anonymous reports, grouped by roll verdict. They do not change the answer above."
+msgstr "Les prix des joueurs sont des déclarations anonymes groupées par verdict. Ils ne changent pas la réponse ci-dessus."
 
 #. Caveat.
 #, fuzzy

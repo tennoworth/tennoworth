@@ -12207,7 +12207,7 @@ msgstr ""
 
 #. Tooltip; verdict is a verdict name such as Sellable, week an ISO week such as 2026-W47.
 msgctxt "riven.players.help"
-msgid "Median price players reported selling {verdict} rivens of this weapon for, week {week}. Shown as reported; only the offer check reads it."
+msgid "Median price players reported selling {verdict} rivens of this weapon for, week {week}. Shown as reported; it never feeds advice."
 msgstr ""
 
 #. Offer placement.
@@ -12240,113 +12240,47 @@ msgctxt "offer.place.above-observed"
 msgid "Over the dearest sale DE recorded"
 msgstr "DE가 기록한 최고 거래가 초과"
 
-#. Offer verdict, after the placement.
-#, fuzzy
-msgctxt "offer.verdict.below"
-msgid "below this weapon’s market"
-msgstr "이 무기 시세보다 낮음"
-
-#. Offer verdict.
-#, fuzzy
-msgctxt "offer.verdict.fair"
-msgid "about right for this weapon"
-msgstr "이 무기에 적당한 가격"
-
-#. Offer verdict.
-#, fuzzy
-msgctxt "offer.verdict.above"
-msgid "above this weapon’s market"
-msgstr "이 무기 시세보다 높음"
-
-#. Offer verdict.
-#, fuzzy
-msgctxt "offer.verdict.outlier"
-msgid "above anything DE recorded this week"
-msgstr "이번 주 DE 기록보다 모두 높음"
-
 #. The weak roll verdict inside a sentence, as in “Weak rolls”, beside Sellable and Almost.
 #, fuzzy
-msgctxt "offer.roll.weakName"
+msgctxt "offer.weakName"
 msgid "Weak"
 msgstr "약함"
 
-#. The answer of the offer check, without a full stop; verdict is a roll verdict such as Sellable.
+#. After the offer placement, such as “Below the median”.
 #, fuzzy
-msgctxt "offer.roll.below"
-msgid "Below what most players report for {verdict} rolls"
-msgstr "대부분의 플레이어가 “{verdict}” 옵션에 보고한 가격보다 낮음"
+msgctxt "offer.basis"
+msgid "That is its place in DE’s range for every roll of this weapon, which says little about this one."
+msgstr "이 무기의 모든 옵션에 대한 DE 구간에서의 위치이며, 이 옵션에 대해서는 알려 주는 것이 적습니다."
 
-#. The answer of the offer check, without a full stop.
+#. After the placement of an offer for a sellable roll.
 #, fuzzy
-msgctxt "offer.roll.fair"
-msgid "Close to what players report for {verdict} rolls"
-msgstr "플레이어가 “{verdict}” 옵션에 보고한 가격과 비슷함"
+msgctxt "offer.maySellHigher"
+msgid "Buyers look for this roll, so it may sell for more."
+msgstr "구매자가 찾는 옵션이라 더 비싸게 팔릴 수 있습니다."
 
-#. The answer of the offer check, without a full stop.
+#. A fact beside the answer; verdict is a roll verdict such as Sellable, week an ISO week such as 2026-W47.
 #, fuzzy
-msgctxt "offer.roll.above"
-msgid "Above what most players report for {verdict} rolls"
-msgstr "대부분의 플레이어가 “{verdict}” 옵션에 보고한 가격보다 높음"
+msgctxt "offer.players"
+msgid "{count, plural, one {# seller} other {# sellers}} reported a median of {price}p for {verdict} rolls in week {week}."
+msgstr "{week} 주에 판매자 {count, plural, other {#명}}이 “{verdict}” 옵션의 중앙값을 {price}p로 보고했습니다."
 
-#. The answer of the offer check, without a full stop.
+#. After the number of sellers.
 #, fuzzy
-msgctxt "offer.roll.disputed"
-msgid "Players’ reports and DE’s range disagree about this offer"
-msgstr "이 제안가에 대해 플레이어 보고와 DE 구간이 서로 다릅니다"
+msgctxt "offer.players.few"
+msgid "That is a small sample."
+msgstr "표본이 적습니다."
 
-#. The answer of the offer check, without a full stop.
+#. After the week of players’ prices.
 #, fuzzy
-msgctxt "offer.roll.higher"
-msgid "Typical for this weapon, but buyers look for this roll, so it may sell for more"
-msgstr "이 무기로는 보통이지만 구매자가 찾는 옵션이라 더 비싸게 팔릴 수 있음"
-
-#. The answer of the offer check, without a full stop.
-#, fuzzy
-msgctxt "offer.roll.lower"
-msgid "Below this weapon’s typical price, but a weak roll can sell for less"
-msgstr "이 무기의 보통 가격보다 낮지만 약한 옵션은 더 싸게 팔릴 수 있음"
+msgctxt "offer.players.old"
+msgid "That is not a recent price."
+msgstr "최근 가격이 아닙니다."
 
 #. After the answer; comps is the button that lists comparable listings.
 #, fuzzy
 msgctxt "offer.compare"
 msgid "Open {comps} to see what similar rivens are listed for before you accept."
 msgstr "수락하기 전에 {comps}을(를) 열어 비슷한 리벤의 등록 가격을 확인하세요."
-
-#. What the answer rests on; week is an ISO week such as 2026-W47.
-#, fuzzy
-msgctxt "offer.basis.players"
-msgid "Judged on what {count, plural, one {# seller} other {# sellers}} reported for {verdict} rolls in week {week}."
-msgstr "{week} 주에 판매자 {count, plural, other {#명}}이 “{verdict}” 옵션에 보고한 가격으로 판단했습니다."
-
-#. After the number of sellers.
-#, fuzzy
-msgctxt "offer.basis.few"
-msgid "That is a small sample."
-msgstr "표본이 적습니다."
-
-#. place is one of the offer placements, such as “Below the median”.
-#, fuzzy
-msgctxt "offer.basis.weaponToo"
-msgid "Against DE’s range for the whole weapon: {place}."
-msgstr "무기 전체에 대한 DE 구간 기준: {place}."
-
-#. What the answer rests on.
-#, fuzzy
-msgctxt "offer.basis.weapon"
-msgid "Judged on DE’s range for every roll of this weapon, which says little about this one."
-msgstr "이 무기의 모든 옵션에 대한 DE 구간으로 판단했으며, 이 옵션에 대해서는 알려 주는 것이 적습니다."
-
-#. Why the answer rests on DE’s range.
-#, fuzzy
-msgctxt "offer.basis.none"
-msgid "No recent player prices for {verdict} rolls."
-msgstr "“{verdict}” 옵션의 최근 플레이어 가격이 없습니다."
-
-#. Why the answer rests on DE’s range.
-#, fuzzy
-msgctxt "offer.basis.stale"
-msgid "Player prices for {verdict} rolls are from week {week}, too old to judge by."
-msgstr "“{verdict}” 옵션의 플레이어 가격은 {week} 주 것이라 판단하기에 너무 오래되었습니다."
 
 #. Shown when the offer is zero or less.
 #, fuzzy
@@ -12400,7 +12334,7 @@ msgctxt "offer.locked"
 msgid "A trait is locked (rerolls cost double)"
 msgstr "옵션 하나가 잠겨 있음 (리롤 비용 2배)"
 
-#. After a price range.
+#. Axis label.
 #, fuzzy
 msgctxt "offer.median"
 msgid "median {price}p"
@@ -12457,8 +12391,8 @@ msgstr "옵션의 선호도는 반영하지 않습니다. 최고 옵션과 쓰�
 #. Caveat.
 #, fuzzy
 msgctxt "offer.caveat.players"
-msgid "Players’ prices are anonymous reports grouped by roll verdict; how strong each stat rolled is not counted."
-msgstr "플레이어 가격은 옵션 평가별로 묶은 익명 보고이며, 각 옵션의 수치는 반영하지 않습니다."
+msgid "Players’ prices are anonymous reports, grouped by roll verdict. They do not change the answer above."
+msgstr "플레이어 가격은 옵션 평가별로 묶은 익명 보고입니다. 위의 답에는 영향을 주지 않습니다."
 
 #. Caveat.
 #, fuzzy
