@@ -1023,9 +1023,10 @@ msgstr "90 günlük zirvesine yakın - ilana koymak için iyi bir an"
 
 #. Why a pick is suggested although its price is low.
 #, fuzzy
+#| msgid "Near its 90-day low on heavy selling - about half of drops like this recover within a month, so waiting is a gamble"
 msgctxt "sell.reasonDrop"
-msgid "Near its 90-day low on heavy selling - about half of drops like this recover within a month, so waiting is a gamble"
-msgstr "Yoğun satış yüzünden 90 günlük en düşük seviyesine yakın - bunun gibi düşüşlerin yaklaşık yarısı bir ay içinde toparlanır, yani beklemek bir kumar"
+msgid "Near its 90-day low on heavy selling - fewer than half of drops like this recover within a month, so waiting is a gamble"
+msgstr "Yoğun satış yüzünden 90 günlük en düşük seviyesine yakın - bunun gibi düşüşlerin yarısından azı bir ay içinde toparlanır, yani beklemek bir kumar"
 
 #. Why a pick is suggested.
 #, fuzzy
@@ -2182,8 +2183,8 @@ msgstr "▲ = fiyat zirveye doğru çıkıyor (şimdi sat); ▼ = düşüyor"
 #, fuzzy
 #| msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
 msgctxt "table.help.advice"
-msgid "One answer per row, with its reason under it. For primes with dated events (release decay, Resurgence reprints, post-vault ramps) the prime calendar decides first, because it knows what supply is coming. Otherwise the price's place in its 90-day range decides: near the high says sell now, a dip near the low says wait. A price falling on heavy selling gets no verdict, because only about half of those recover, and neither does a Resurgence reprint while its price holds below its high: the row names the reprint instead. Hover the advice for the numbers behind it. Advice only - nothing is automated."
-msgstr "Her satıra tek yanıt, nedeni altında. Tarihli olayları olan primelarda (çıkış sonrası düşüş, Resurgence yeniden basımları, kasa sonrası yükseliş) önce prime takvimi karar verir, çünkü hangi arzın geleceğini bilir. Aksi halde fiyatın 90 günlük aralıktaki yeri karar verir: zirveye yakınsa şimdi sat, dibe yakın bir düşüşse bekle. Yoğun satışla düşen bir fiyat karar almaz, çünkü bunların yalnızca yarısı kadarı toparlanır; fiyatı zirvesinin altında tutunan bir Resurgence yeniden basımı da almaz: satır bunun yerine yeniden basımı belirtir. Rakamlar için tavsiyenin üzerine gelin. Yalnızca tavsiyedir; hiçbir şey otomatik yapılmaz."
+msgid "One answer per row, with its reason under it. For primes with dated events (release decay, Resurgence reprints, post-vault ramps) the prime calendar decides first, because it knows what supply is coming. Otherwise the price's place in its 90-day range decides: near the high says sell now, a dip near the low says wait. A price falling on heavy selling gets no verdict, because fewer than half of those recover, and neither does a Resurgence reprint while its price holds below its high: the row names the reprint instead. Hover the advice for the numbers behind it. Advice only - nothing is automated."
+msgstr "Her satıra tek yanıt, nedeni altında. Tarihli olayları olan primelarda (çıkış sonrası düşüş, Resurgence yeniden basımları, kasa sonrası yükseliş) önce prime takvimi karar verir, çünkü hangi arzın geleceğini bilir. Aksi halde fiyatın 90 günlük aralıktaki yeri karar verir: zirveye yakınsa şimdi sat, dibe yakın bir düşüşse bekle. Yoğun satışla düşen bir fiyat karar almaz, çünkü bunların yarısından azı toparlanır; fiyatı zirvesinin altında tutunan bir Resurgence yeniden basımı da almaz: satır bunun yerine yeniden basımı belirtir. Rakamlar için tavsiyenin üzerine gelin. Yalnızca tavsiyedir; hiçbir şey otomatik yapılmaz."
 
 #. Column guide: how to read Advice.
 #, fuzzy
@@ -2266,8 +2267,8 @@ msgstr "dipte"
 #, fuzzy
 #| msgid "Price near its 90-day low (e.g. Baro just flooded it) - usually recovers, consider waiting"
 msgctxt "table.pill.hold.what"
-msgid "Price near its 90-day low on ordinary volume - about 9 in 10 dips like this recover within a month, consider waiting"
-msgstr "Fiyat 90 günlük dibine yakın (ör. Baro piyasayı yeni doldurdu) - genelde toparlanır, beklemeyi düşün"
+msgid "Price near its 90-day low on ordinary volume - about half of dips like this are followed by a higher price within a month, consider waiting"
+msgstr "Fiyat normal hacimle 90 günlük dibine yakın - bu tür düşüşlerin yaklaşık yarısını bir ay içinde daha yüksek bir fiyat izler, beklemeyi düşün"
 
 #. Filter chip, and a muted word in a narrow Advice column: price near its 90-day low on heavy selling, waiting may not pay.
 #. Max 10 characters.
@@ -2279,9 +2280,10 @@ msgstr "düşüyor"
 
 #. Tooltip of the falling filter chip.
 #, fuzzy
+#| msgid "Price near its 90-day low while it sells at 3x its normal pace - only about half of these recover within a month"
 msgctxt "table.pill.drop.what"
-msgid "Price near its 90-day low while it sells at 3x its normal pace - only about half of these recover within a month"
-msgstr "Fiyat 90 günlük en düşük seviyesine yakın ve normal hızının 3 katı hızla satılıyor - bunların yalnızca yaklaşık yarısı bir ay içinde toparlanır"
+msgid "Price near its 90-day low while it sells at 3x its normal pace - fewer than half of these recover within a month"
+msgstr "Fiyat 90 günlük en düşük seviyesine yakın ve normal hızının 3 katı hızla satılıyor - bunların yarısından azı bir ay içinde toparlanır"
 
 #. Badge and filter chip: many sellers at almost the same price.
 #. Max 10 characters.
@@ -2468,8 +2470,14 @@ msgstr "Hacim 2 takas/48sa altında - ilan satılmadan önce bir süre bekler."
 #, fuzzy
 #| msgid "Price is near its 90-day low - you'd be selling into a trough. Common right after a Baro visit floods the mod; it typically recovers over weeks. Consider holding."
 msgctxt "table.badge.hold"
-msgid "Price is near its 90-day low, at least a tenth under its 90-day median, on ordinary volume. Over the past year about 6 in 10 dips like this were followed by a higher price over the next month, and about 1 in 8 by a lower one. Consider waiting."
-msgstr "Fiyat normal hacimle 90 günlük dibine yakın ve 90 günlük medyanının en az onda bir altında. Geçen yıl bu tür düşüşlerin yaklaşık 10'da 6'sını sonraki ay daha yüksek, yaklaşık 8'de 1'ini daha düşük bir fiyat izledi. Beklemek daha iyi olabilir."
+msgid "Price is near its 90-day low, at least a tenth under its 90-day median, on ordinary volume. Over the past year about half of dips like this were followed by a higher price over the next month, and about 1 in 6 by a lower one. Consider waiting."
+msgstr "Fiyat normal hacimle 90 günlük dibine yakın ve 90 günlük medyanının en az onda bir altında. Geçen yıl bu tür düşüşlerin yaklaşık yarısını sonraki ay daha yüksek, yaklaşık 6'da 1'ini daha düşük bir fiyat izledi. Beklemek daha iyi olabilir."
+
+#. Tooltip of the "Wait" advice when the price decides it, for an item whose usual price is 100 platinum or more.
+#, fuzzy
+msgctxt "table.badge.holdDear"
+msgid "Price is near its 90-day low, at least a tenth under its 90-day median, on ordinary volume. At around 100p and over, dips like this went on to a lower price almost as often as to a higher one over the past year, so waiting is close to a coin flip."
+msgstr "Fiyat normal hacimle 90 günlük dibine yakın ve 90 günlük medyanının en az onda bir altında. Yaklaşık 100p ve üzerinde, geçen yıl bu tür düşüşleri neredeyse daha yüksek kadar sık daha düşük bir fiyat izledi; yani beklemek neredeyse yazı tura atmak gibi."
 
 #. Tooltip of the Advice cell when the price is falling on heavy selling.
 #, fuzzy

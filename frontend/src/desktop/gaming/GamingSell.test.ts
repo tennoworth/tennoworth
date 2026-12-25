@@ -20,7 +20,7 @@ const row: SellRow = {
 
 const props = {
   results: [row], market: { items: {} } as unknown as Market, priceRule: { basis: 'lowest-ask' as const, offset: 0 }, bulkSlugs: null,
-  ready: true, pending: false, hasInventory: true, canList: true, blockReason: null as string | null, actionLabel: null, tradeAllowance: null, adviceError: null as string | null, adviceRetrying: false, calculationError: null as string | null, marketLoadError: null as string | null, marketReloading: false, onreloadmarket: vi.fn(),
+  ready: true, pending: false, hasInventory: true, canList: true, blockReason: null as string | null, actionLabel: null, tradeAllowance: null, adviceError: null as string | null, adviceRetrying: false, historyNote: null as 'loading' | 'missing' | null, calculationError: null as string | null, marketLoadError: null as string | null, marketReloading: false, onreloadmarket: vi.fn(),
   onlist: vi.fn(), oncheck: vi.fn(), onretry: vi.fn(),
 };
 
@@ -29,7 +29,7 @@ const props = {
 it('quotes each pick at the price its listing starts at', () => {
   render(GamingSell, { props: {
     results: [row], market: { items: {} } as unknown as Market, priceRule: { basis: 'lowest-ask', offset: 0 }, bulkSlugs: null,
-    ready: true, pending: false, hasInventory: true, canList: true, blockReason: null, actionLabel: null, tradeAllowance: null, adviceError: null, adviceRetrying: false, calculationError: null, marketLoadError: null, marketReloading: false, onreloadmarket: vi.fn(),
+    ready: true, pending: false, hasInventory: true, canList: true, blockReason: null, actionLabel: null, tradeAllowance: null, adviceError: null, adviceRetrying: false, historyNote: null as 'loading' | 'missing' | null, calculationError: null, marketLoadError: null, marketReloading: false, onreloadmarket: vi.fn(),
     onlist: vi.fn(), oncheck: vi.fn(), onretry: vi.fn(),
   } });
   expect(screen.getByText('2 × 5p each')).toBeTruthy();
@@ -137,4 +137,11 @@ it('reloads the market from its notice, and ignores a press while the reload run
   expect(busy.getAttribute('aria-disabled')).toBe('true');
   await fireEvent.click(busy);
   expect(onreloadmarket).toHaveBeenCalledOnce();
+});
+
+// The picks reorder when the history lands, so the layout says what they rest
+// on, as the desktop layout does.
+it.each([['loading', /still loading/], ['missing', /unavailable/]] as const)('says the price history is %s', (historyNote, text) => {
+  render(GamingSell, { props: { ...props, historyNote } });
+  expect(screen.getByText(/^Price history is/).textContent).toMatch(text);
 });

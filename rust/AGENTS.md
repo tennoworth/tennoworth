@@ -46,11 +46,15 @@ These bind every crate here, including callers:
   evening digest and the send check all read it. The desktop gathers its
   inputs through `MarketData::held_rows` and `protection::holdings_input`;
   never add a second "free copies" count beside it.
-- **Every ranking asks the advisor with the price history.** Without it about
-  one prime verdict in eight differs. The tray and the evening digest load it
-  with the snapshot through `sellables::AdviceSource`, Sell through
-  `price-history.svelte.ts`; never call the advisor for a list with only the
-  calendar. Read `history.json` through `market_domain::history`, which names
+- **Every ranking gets its advice from `sellables::AdviceSource`**: the tray and
+  the evening digest directly, Sell, Set picks, Trade Session and Gaming Mode
+  through the `sell_advice` command. It pairs the snapshot with the year of
+  price history; without the history about one prime verdict in eight differs.
+  The page names its snapshot by `updated_at` and sends no prices, so a
+  snapshot must be recorded with `MarketCache::hand_over` when it is given to
+  the page, and advice for one native does not hold is refused, not answered
+  from another. How old the history may be is decided once, in
+  `advisor::advise_slugs` (`tests/fixtures/advisor/history-age.json`). Read `history.json` through `market_domain::history`, which names
   the part it wants: the whole file as a JSON value takes 240 MB.
 - **Whether a listing exceeds what is owned has one owner: the order verdict**
   (`market_domain::holdings::verdict`, gathered by

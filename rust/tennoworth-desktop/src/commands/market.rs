@@ -7,6 +7,7 @@
 
 use std::sync::Arc;
 
+use market_domain::advisor::AdviceAnswer;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::poison::guard;
@@ -15,8 +16,9 @@ use wfm_trading::market::rivens::{fetch_riven_comps, RivenAuction, RivenStatFilt
 
 use crate::contracts::command_error::{CmdError, ErrorCategory};
 use crate::persistence::Db;
-use crate::services::market::cache::{self as market, MarketCache, RefreshResult};
+use crate::services::market::cache::{MarketCache, RefreshResult};
 use crate::services::market::sellables::{self, SellableRow};
+use crate::services::notifications::reminders::HISTORY_EVENT;
 use crate::services::wfm::session::WfmSession;
 use crate::shell::tray::{rebuild_tray, TrayState};
 
@@ -33,7 +35,24 @@ pub struct TrayStateReport {
 /// cache. No network: the SPA prefers the cache over the compile-time floor.
 #[tauri::command]
 pub fn cached_market(cache: State<'_, MarketCache>) -> Option<String> {
-    cache.cached()
+    sellables::MarketData::hand_to_page(&cache)
+}
+
+/// The prime calendar's advice on `slugs`, worked out from the snapshot the
+/// page shows (named by its `updated_at`) and the price history on disk.
+#[tauri::command]
+pub async fn sell_advice(
+    app: AppHandle,
+    slugs: Vec<String>,
+    snapshot: String,
+) -> Result<AdviceAnswer, CmdError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let now = jiff::Timestamp::now().as_millisecond() as f64;
+        sellables::page_advice(&app.state::<MarketCache>(), &slugs, &snapshot, now)
+    })
+    .await
+    .map_err(|e| CmdError::internal(format!("advice task failed to run: {e}")))?
+    .ok_or_else(|| CmdError::of("snapshot_changed", "The market prices changed. Try again."))
 }
 
 #[tauri::command]
@@ -53,20 +72,25 @@ pub async fn refresh_market(
     app: AppHandle,
     cache: State<'_, MarketCache>,
 ) -> Result<RefreshResult, CmdError> {
-    let dir = cache.dir();
-    let result = tauri::async_runtime::spawn_blocking(move || market::refresh(&dir))
-        .await
-        .map_err(|e| {
-            CmdError::diagnostic(
-                "market_refresh_failed",
-                format!("market refresh task failed to run: {e}"),
-                ErrorCategory::UnclassifiedError,
-                None,
-            )
-        })?;
+    let handle = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        handle.state::<MarketCache>().refresh_market()
+    })
+    .await
+    .map_err(|e| {
+        CmdError::diagnostic(
+            "market_refresh_failed",
+            format!("market refresh task failed to run: {e}"),
+            ErrorCategory::UnclassifiedError,
+            None,
+        )
+    })?;
     // A fresh snapshot can re-price the tray's sellables - rebuild it (no
     // notification; that's a scan-only surface). Only when the body changed.
     if result.updated {
+        if let Some(body) = result.body.as_deref() {
+            cache.hand_over(body);
+        }
         rebuild_tray(&app);
     }
     Ok(result)
@@ -119,8 +143,7 @@ pub fn top_sellables(
 /// The cached history.json body (year-long daily medians derived from relics.run),
 /// or null when never fetched.
 ///
-/// Off the main thread: the file is ~10 MB, and the SPA asks at startup, before
-/// it ranks anything.
+/// Off the main thread: the file is ~10 MB.
 #[tauri::command]
 pub async fn cached_history(app: AppHandle) -> Option<String> {
     tauri::async_runtime::spawn_blocking(move || app.try_state::<MarketCache>()?.cached_history())
@@ -130,25 +153,26 @@ pub async fn cached_history(app: AppHandle) -> Option<String> {
 }
 
 /// Conditionally refresh history.json from tennoworth.app (~1 MB gzipped, new
-/// once a day). The tray ranks with it, so a new one rebuilds the menu.
+/// once a day). Every ranking uses it, so a new one rebuilds the tray and has
+/// the page ask for advice again.
 #[tauri::command]
-pub async fn refresh_history(
-    app: AppHandle,
-    cache: State<'_, MarketCache>,
-) -> Result<RefreshResult, CmdError> {
-    let dir = cache.dir();
-    let result = tauri::async_runtime::spawn_blocking(move || market::refresh_history(&dir))
-        .await
-        .map_err(|e| {
-            CmdError::diagnostic(
-                "history_refresh_failed",
-                format!("history refresh task failed to run: {e}"),
-                ErrorCategory::UnclassifiedError,
-                None,
-            )
-        })?;
+pub async fn refresh_history(app: AppHandle) -> Result<RefreshResult, CmdError> {
+    let handle = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        handle.state::<MarketCache>().refresh_history()
+    })
+    .await
+    .map_err(|e| {
+        CmdError::diagnostic(
+            "history_refresh_failed",
+            format!("history refresh task failed to run: {e}"),
+            ErrorCategory::UnclassifiedError,
+            None,
+        )
+    })?;
     if result.updated {
         rebuild_tray(&app);
+        let _ = app.emit(HISTORY_EVENT, ());
     }
     Ok(result)
 }

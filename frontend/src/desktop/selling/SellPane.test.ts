@@ -200,7 +200,7 @@ describe('SellPane', () => {
 
   it('explains a drop pick instead of hiding it like a hold', () => {
     renderPane({ results: [row({ timing: 'drop', delta_90d_pct: -40 })] });
-    expect(screen.getByText(/on heavy selling - about half of drops like this recover/)).toBeTruthy();
+    expect(screen.getByText(/on heavy selling - fewer than half of drops like this recover/)).toBeTruthy();
   });
 
   it('hides a pick behind an Undo receipt that keeps its slot', async () => {

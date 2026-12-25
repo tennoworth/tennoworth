@@ -1,7 +1,9 @@
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
-use market_domain::advisor::{advise_slugs, AdvisorInput};
+use market_domain::advisor::{
+    advice, advice_market, advise_slugs, AdviceAnswer, AdvisorInput, HistoryState,
+};
 use market_domain::math::sell_priority;
 use market_domain::planners::{
     allocate_sets, complete_sets, AllocateSetsRequest, PartStock, PlannerOwned, PlannerRequest,
@@ -10,6 +12,7 @@ use market_domain::planners::{
 use market_domain::sell_filter;
 use serde_json::{json, Value};
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::persistence::Db;
 use crate::services::market::cache::MarketCache;
@@ -200,6 +203,70 @@ impl AdviceSource {
         let history = cache.price_history(&market);
         Some(Self { market, history })
     }
+
+    /// The inputs for the snapshot the page shows, `stamp`: the one it was
+    /// given, else the native readers' own (the page starts on the same bundle
+    /// when nothing is cached). `None` when neither is that snapshot, since
+    /// advice from other prices than those on screen would contradict them.
+    fn for_page(cache: &MarketCache, stamp: &str) -> Option<Arc<Self>> {
+        cache.page_advice(stamp, || {
+            let market = cache.handed(stamp).or_else(|| {
+                MarketData::raw(cache)
+                    .filter(|raw| raw.get("updated_at").and_then(Value::as_str) == Some(stamp))
+            })?;
+            let history = cache.price_history(&market);
+            Some(Self {
+                market: advice_market(&market),
+                history,
+            })
+        })
+    }
+}
+
+/// How long the first advice waits for the first history download before it is
+/// given without one.
+const HISTORY_WAIT: Duration = Duration::from_secs(2);
+
+/// The advice Sell, Set picks, Trade Session and Gaming Mode show for `slugs`,
+/// from the inputs the tray and the digest rank on. `None` when the page shows
+/// a snapshot this side does not hold.
+pub fn page_advice(
+    cache: &MarketCache,
+    slugs: &[String],
+    stamp: &str,
+    now_ms: f64,
+) -> Option<AdviceAnswer> {
+    page_advice_within(cache, slugs, stamp, now_ms, HISTORY_WAIT)
+}
+
+fn page_advice_within(
+    cache: &MarketCache,
+    slugs: &[String],
+    stamp: &str,
+    now_ms: f64,
+    wait: Duration,
+) -> Option<AdviceAnswer> {
+    let ask = || {
+        let source = AdviceSource::for_page(cache, stamp)?;
+        Some(advice(
+            slugs,
+            AdvisorInput {
+                market: &source.market,
+                history: source.history.as_deref(),
+                now_ms,
+            },
+        ))
+    };
+    let first = ask()?;
+    if first.history == HistoryState::Current {
+        return Some(first);
+    }
+    let checked = cache.history_checked(wait);
+    let mut answer = ask()?;
+    if !checked && answer.history == HistoryState::Missing {
+        answer.history = HistoryState::Loading;
+    }
+    Some(answer)
 }
 
 /// What Top picks name from `rows`, at most `cap`: the calendar advisor's
@@ -425,6 +492,131 @@ pub(crate) mod tests {
         );
     }
 
+    const NOW: &str = "2026-09-10T13:00:00Z";
+
+    fn at(date: &str) -> f64 {
+        market_domain::stamp::parse_rfc3339(date)
+            .unwrap()
+            .as_millisecond() as f64
+    }
+
+    /// A vaulted part this rotation's relics drop again, its price falling over
+    /// the 30 days to `through`.
+    fn relic_reprint(dir: &std::path::Path, through: &str, stamp: &str) -> String {
+        let median: Vec<u32> = [100; 15].into_iter().chain([70; 15]).collect();
+        let history = json!({"generated_at": "2026-09-10T03:00:00Z", "start": "2026-08-11",
+            "days": 60, "through": through, "items": {"companion_prime_part": {"median": median}}});
+        std::fs::write(dir.join("history.json"), history.to_string()).unwrap();
+        json!({"updated_at": stamp,
+            "items": {"companion_prime_part": {"median_now": 70}},
+            "set_to_parts": {"companion_prime_set": {"parts": [{"slug": "companion_prime_part"}]}},
+            "relic_rewards": {"axi_c1_relic": [{"reward_slug": "companion_prime_part"}]},
+            "calendar": {
+                "primes": {"companion_prime_set": {"vaulted": true, "vault_date": "2024-01-01"}},
+                "resurgence_current": {"from": "2026-09-01", "to": "2026-09-20", "relics": ["axi_c1_relic"]},
+            }})
+        .to_string()
+    }
+
+    fn temp_dir(tag: &str) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("tnw-page-advice-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    // The page used to send its own copy of the snapshot, without the relic
+    // rewards, so Sell had no advice for a part the tray said to sell now.
+    #[test]
+    fn the_page_gets_the_answer_the_tray_ranks_on() {
+        let dir = temp_dir("same");
+        let stamp = "2999-01-01T00:00:00Z";
+        std::fs::write(
+            dir.join("market.json"),
+            relic_reprint(&dir, "2026-09-09", stamp),
+        )
+        .unwrap();
+        let cache = MarketCache::new(dir.clone());
+        let slugs = ["companion_prime_part".to_string()];
+        let page = page_advice(&cache, &slugs, stamp, at(NOW)).unwrap();
+        assert_eq!(page.history, HistoryState::Current);
+        assert_eq!(
+            page.verdicts["companion_prime_part"].advice,
+            market_domain::advisor::Advice::SellNow
+        );
+        let native = AdviceSource::load(&cache).unwrap();
+        let tray = advise_slugs(
+            &slugs,
+            AdvisorInput {
+                market: &native.market,
+                history: native.history.as_deref(),
+                now_ms: at(NOW),
+            },
+        );
+        assert_eq!(page.verdicts, tray);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn advice_is_worked_out_from_the_snapshot_on_screen() {
+        let dir = temp_dir("handed");
+        let cache = MarketCache::new(dir.clone());
+        let shown = relic_reprint(&dir, "2026-09-09", "2999-01-01T00:00:00Z");
+        let slugs = ["companion_prime_part".to_string()];
+        let ask = |stamp: &str| page_advice_within(&cache, &slugs, stamp, at(NOW), Duration::ZERO);
+        // The page holds one the file does not: it was given it, and the write failed.
+        cache.hand_over(&shown);
+        assert_eq!(ask("2999-01-01T00:00:00Z").unwrap().verdicts.len(), 1);
+        // The file moves on before the page does.
+        let newer = json!({"updated_at": "2999-01-02T00:00:00Z", "items": {"a": {}}}).to_string();
+        std::fs::write(dir.join("market.json"), &newer).unwrap();
+        assert_eq!(ask("2999-01-01T00:00:00Z").unwrap().verdicts.len(), 1);
+        assert_eq!(ask("2999-01-02T00:00:00Z").unwrap().verdicts.len(), 0);
+        assert!(ask("2999-01-03T00:00:00Z").is_none(), "prices from nowhere");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_page_on_the_bundled_prices_gets_advice() {
+        let dir = temp_dir("bundle");
+        let bundled = MarketData::bundled().updated_at.unwrap();
+        // An older cache than the bundle: neither the page nor the tray uses it.
+        std::fs::write(
+            dir.join("market.json"),
+            r#"{"updated_at":"2020-01-01T00:00:00Z","items":{"a":{}}}"#,
+        )
+        .unwrap();
+        let cache = MarketCache::new(dir.clone());
+        assert_eq!(MarketData::hand_to_page(&cache), None);
+        let slugs = ["ash_prime_set".to_string()];
+        let answer = page_advice_within(&cache, &slugs, &bundled, at(NOW), Duration::ZERO).unwrap();
+        assert_eq!(answer.verdicts.len(), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn an_old_or_absent_history_is_said_to_be_loading_and_then_missing() {
+        let dir = temp_dir("old");
+        let cache = MarketCache::new(dir.clone());
+        let stamp = "2999-01-01T00:00:00Z";
+        cache.hand_over(&relic_reprint(&dir, "2026-09-01", stamp));
+        let slugs = ["companion_prime_part".to_string()];
+        let ask = || page_advice_within(&cache, &slugs, stamp, at(NOW), Duration::ZERO).unwrap();
+        assert_eq!(ask().history, HistoryState::Loading);
+        cache.finish_history_check();
+        let answer = ask();
+        assert_eq!(answer.history, HistoryState::Missing);
+        assert_eq!(
+            answer.verdicts["companion_prime_part"].advice,
+            market_domain::advisor::Advice::Neutral
+        );
+        // A newer file is read without another question about the snapshot.
+        relic_reprint(&dir, "2026-09-09", stamp);
+        assert_eq!(ask().history, HistoryState::Current);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     // A Resurgence reprint sells now only once its price falls, which only the
     // history shows. Sell reads it, so the tray and the digest must rank with it.
     #[test]
@@ -468,34 +660,35 @@ pub(crate) mod tests {
         assert_eq!(picked(&source), ["reprint_prime_set", "primed_flow"]);
     }
 
-    // A snapshot without a 48h median: Sell reads the 90-day median in its
-    // place. That is the usual price itself, so it is no dip even where it
-    // sits at the channel's floor.
+    // At the channel's floor Sell says Wait to a price under its usual one, and
+    // nothing to one that is always there (the 90-day median stands in for a
+    // missing 48-hour one), so only the second is a pick.
     #[test]
-    fn the_usual_price_at_the_channels_floor_is_a_pick_as_on_sells_table() {
-        let market: MarketData = serde_json::from_value(json!({
-            "items": {"dip_mod": {
+    fn a_dip_is_no_pick_and_the_usual_price_is_one_as_on_sells_table() {
+        let picks = |prices: Value| {
+            let mut item = json!({
                 "low_sell": 110, "top_buy": 100, "vol": 20, "avg": 110,
-                "median_90d": 110, "donch_top_90d": 200, "donch_bot_90d": 100,
-            }},
-        }))
-        .unwrap();
-        let timing = market.items["dip_mod"].timing();
-        assert_eq!(timing, Timing::Neutral);
-        let row = SellableRow {
-            name: "dip_mod".to_owned(),
-            slug: "dip_mod".to_owned(),
-            sellable_qty: 1,
-            price: 110.0,
-            score: 50.0,
-            patience: false,
-            timing,
-            avg: 110.0,
+                "donch_top_90d": 200, "donch_bot_90d": 100,
+            });
+            item.as_object_mut()
+                .unwrap()
+                .extend(prices.as_object().unwrap().clone());
+            let market: MarketData =
+                serde_json::from_value(json!({"items": {"dip_mod": item}})).unwrap();
+            let row = SellableRow {
+                name: "dip_mod".to_owned(),
+                slug: "dip_mod".to_owned(),
+                sellable_qty: 1,
+                price: 110.0,
+                score: 50.0,
+                patience: false,
+                timing: market.items["dip_mod"].timing(),
+                avg: 110.0,
+            };
+            top_picks(&[row], &dates_only(json!({})), 0, sell_priority::MAX_PICKS).len()
         };
-        assert_eq!(
-            top_picks(&[row], &dates_only(json!({})), 0, sell_priority::MAX_PICKS).len(),
-            1
-        );
+        assert_eq!(picks(json!({"median_now": 110, "median_90d": 150})), 0);
+        assert_eq!(picks(json!({"median_90d": 110})), 1);
     }
 
     fn set_market(set_low_sell: f64) -> MarketData {

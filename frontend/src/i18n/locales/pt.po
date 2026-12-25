@@ -1023,9 +1023,10 @@ msgstr "Perto da máxima de 90 dias - um bom momento para anunciar"
 
 #. Why a pick is suggested although its price is low.
 #, fuzzy
+#| msgid "Near its 90-day low on heavy selling - about half of drops like this recover within a month, so waiting is a gamble"
 msgctxt "sell.reasonDrop"
-msgid "Near its 90-day low on heavy selling - about half of drops like this recover within a month, so waiting is a gamble"
-msgstr "Perto da mínima de 90 dias com muita venda - cerca de metade das quedas assim se recupera em um mês, então esperar é uma aposta"
+msgid "Near its 90-day low on heavy selling - fewer than half of drops like this recover within a month, so waiting is a gamble"
+msgstr "Perto da mínima de 90 dias com muita venda - menos da metade das quedas assim se recupera em um mês, então esperar é uma aposta"
 
 #. Why a pick is suggested.
 #, fuzzy
@@ -2182,8 +2183,8 @@ msgstr "▲ = preço subindo rumo a um pico (venda agora); ▼ = caindo"
 #, fuzzy
 #| msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
 msgctxt "table.help.advice"
-msgid "One answer per row, with its reason under it. For primes with dated events (release decay, Resurgence reprints, post-vault ramps) the prime calendar decides first, because it knows what supply is coming. Otherwise the price's place in its 90-day range decides: near the high says sell now, a dip near the low says wait. A price falling on heavy selling gets no verdict, because only about half of those recover, and neither does a Resurgence reprint while its price holds below its high: the row names the reprint instead. Hover the advice for the numbers behind it. Advice only - nothing is automated."
-msgstr "Uma resposta por linha, com o motivo embaixo. Para primes com datas (queda após o lançamento, reedições de Resurgence, alta após o cofre) o calendário prime decide primeiro, porque sabe que oferta vem aí. Senão, decide a posição do preço na faixa de 90 dias: perto da máxima diz vender já, uma baixa perto da mínima diz esperar. Um preço caindo com muita venda não recebe veredito, porque só cerca de metade se recupera, nem uma reedição de Resurgence enquanto o preço segura abaixo da máxima: a linha nomeia a reedição. Passe o mouse no conselho para ver os números. É só um conselho; nada é automatizado."
+msgid "One answer per row, with its reason under it. For primes with dated events (release decay, Resurgence reprints, post-vault ramps) the prime calendar decides first, because it knows what supply is coming. Otherwise the price's place in its 90-day range decides: near the high says sell now, a dip near the low says wait. A price falling on heavy selling gets no verdict, because fewer than half of those recover, and neither does a Resurgence reprint while its price holds below its high: the row names the reprint instead. Hover the advice for the numbers behind it. Advice only - nothing is automated."
+msgstr "Uma resposta por linha, com o motivo embaixo. Para primes com datas (queda após o lançamento, reedições de Resurgence, alta após o cofre) o calendário prime decide primeiro, porque sabe que oferta vem aí. Senão, decide a posição do preço na faixa de 90 dias: perto da máxima diz vender já, uma baixa perto da mínima diz esperar. Um preço caindo com muita venda não recebe veredito, porque menos da metade se recupera, nem uma reedição de Resurgence enquanto o preço segura abaixo da máxima: a linha nomeia a reedição. Passe o mouse no conselho para ver os números. É só um conselho; nada é automatizado."
 
 #. Column guide: how to read Advice.
 #, fuzzy
@@ -2266,8 +2267,8 @@ msgstr "baixa"
 #, fuzzy
 #| msgid "Price near its 90-day low (e.g. Baro just flooded it) - usually recovers, consider waiting"
 msgctxt "table.pill.hold.what"
-msgid "Price near its 90-day low on ordinary volume - about 9 in 10 dips like this recover within a month, consider waiting"
-msgstr "Preço perto da mínima de 90 dias (ex.: o Baro acabou de inundar o mercado) - costuma se recuperar, considere esperar"
+msgid "Price near its 90-day low on ordinary volume - about half of dips like this are followed by a higher price within a month, consider waiting"
+msgstr "Preço perto da mínima de 90 dias com volume normal - cerca de metade das baixas assim é seguida por um preço maior em um mês, considere esperar"
 
 #. Filter chip, and a muted word in a narrow Advice column: price near its 90-day low on heavy selling, waiting may not pay.
 #. Max 10 characters.
@@ -2279,9 +2280,10 @@ msgstr "caindo"
 
 #. Tooltip of the falling filter chip.
 #, fuzzy
+#| msgid "Price near its 90-day low while it sells at 3x its normal pace - only about half of these recover within a month"
 msgctxt "table.pill.drop.what"
-msgid "Price near its 90-day low while it sells at 3x its normal pace - only about half of these recover within a month"
-msgstr "Preço perto da mínima de 90 dias enquanto vende a 3x o ritmo normal - só cerca de metade dessas quedas se recupera em um mês"
+msgid "Price near its 90-day low while it sells at 3x its normal pace - fewer than half of these recover within a month"
+msgstr "Preço perto da mínima de 90 dias enquanto vende a 3x o ritmo normal - menos da metade dessas quedas se recupera em um mês"
 
 #. Badge and filter chip: many sellers at almost the same price.
 #. Max 10 characters.
@@ -2468,8 +2470,14 @@ msgstr "Volume abaixo de 2 trocas/48h - o anúncio vai ficar parado um tempo ant
 #, fuzzy
 #| msgid "Price is near its 90-day low - you'd be selling into a trough. Common right after a Baro visit floods the mod; it typically recovers over weeks. Consider holding."
 msgctxt "table.badge.hold"
-msgid "Price is near its 90-day low, at least a tenth under its 90-day median, on ordinary volume. Over the past year about 6 in 10 dips like this were followed by a higher price over the next month, and about 1 in 8 by a lower one. Consider waiting."
-msgstr "O preço está perto da mínima de 90 dias e pelo menos um décimo abaixo da mediana de 90 dias, com volume normal. No último ano, cerca de 6 em 10 baixas assim foram seguidas por um preço maior ao longo do mês seguinte, e cerca de 1 em 8 por um menor. Melhor esperar."
+msgid "Price is near its 90-day low, at least a tenth under its 90-day median, on ordinary volume. Over the past year about half of dips like this were followed by a higher price over the next month, and about 1 in 6 by a lower one. Consider waiting."
+msgstr "O preço está perto da mínima de 90 dias e pelo menos um décimo abaixo da mediana de 90 dias, com volume normal. No último ano, cerca de metade das baixas assim foram seguidas por um preço maior ao longo do mês seguinte, e cerca de 1 em 6 por um menor. Melhor esperar."
+
+#. Tooltip of the "Wait" advice when the price decides it, for an item whose usual price is 100 platinum or more.
+#, fuzzy
+msgctxt "table.badge.holdDear"
+msgid "Price is near its 90-day low, at least a tenth under its 90-day median, on ordinary volume. At around 100p and over, dips like this went on to a lower price almost as often as to a higher one over the past year, so waiting is close to a coin flip."
+msgstr "O preço está perto da mínima de 90 dias e pelo menos um décimo abaixo da mediana de 90 dias, com volume normal. A partir de cerca de 100p, no último ano baixas assim foram seguidas por um preço menor quase tantas vezes quanto por um maior, então esperar é quase um cara ou coroa."
 
 #. Tooltip of the Advice cell when the price is falling on heavy selling.
 #, fuzzy

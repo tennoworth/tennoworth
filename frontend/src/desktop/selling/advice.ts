@@ -29,6 +29,10 @@ const PRICE_WHY = { sell_now: 'peak', wait: 'hold', none: 'drop' } as const;
 const TIMING_WHY = { peak: 'table.why.peak', hold: 'table.why.hold', drop: 'table.why.drop' } as const;
 const TIMING_TITLE = { peak: 'table.badge.peak', hold: 'table.badge.hold', drop: 'table.badge.drop' } as const;
 
+/** The usual price from which a dip was followed by a lower price almost as
+ *  often as a higher one, so its tooltip quotes no odds (timing.json). */
+const DEAR_PLAT = 100;
+
 /** A short calendar date in the reader's locale; the snapshot's ISO date is
  *  shown as is when it does not parse. */
 export function causeDay(iso: string): string {
@@ -58,7 +62,7 @@ function englishCause(reasons: string[]): string {
   return (reasons[0] ?? '').split(' - ')[0] ?? '';
 }
 
-export function rowAdvice(r: Pick<SellRow, 'row_advice' | 'advice_cause' | 'advice_reasons'>): RowAdvice | null {
+export function rowAdvice(r: Pick<SellRow, 'row_advice' | 'advice_cause' | 'advice_reasons'> & Partial<Pick<SellRow, 'median_90d'>>): RowAdvice | null {
   const a: NativeAdvice | null | undefined = r.row_advice;
   if (!a) return null;
   const verdict: Verdict | null = a.act === 'sell_now' ? 'sell' : a.act === 'wait' ? 'wait' : null;
@@ -74,7 +78,7 @@ export function rowAdvice(r: Pick<SellRow, 'row_advice' | 'advice_cause' | 'advi
   } else {
     const timing = PRICE_WHY[a.act ?? 'none'];
     why = t(TIMING_WHY[timing]);
-    detail = t(TIMING_TITLE[timing]);
+    detail = t(timing === 'hold' && (r.median_90d ?? 0) >= DEAR_PLAT ? 'table.badge.holdDear' : TIMING_TITLE[timing]);
     if (!verdict) note = 'falling';
   }
   return { verdict, note, why, title: overruled ? `${detail} · ${overruled}` : detail, overruled };
@@ -82,7 +86,7 @@ export function rowAdvice(r: Pick<SellRow, 'row_advice' | 'advice_cause' | 'advi
 
 /** A set's answer as Set picks words it. */
 export function setAdvice(verdict: CalendarVerdict | undefined, entry: MarketItemEntry | null | undefined): RowAdvice | null {
-  return rowAdvice({ row_advice: setAnswer(verdict, entry), advice_cause: verdict?.cause, advice_reasons: verdict?.reasons });
+  return rowAdvice({ row_advice: setAnswer(verdict, entry), advice_cause: verdict?.cause, advice_reasons: verdict?.reasons, median_90d: entry?.median_90d ?? null });
 }
 
 /** A set's one answer, the one its Sell row gives (sell_filter::set_advice):

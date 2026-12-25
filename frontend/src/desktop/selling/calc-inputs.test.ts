@@ -19,7 +19,6 @@ function inputs(over: Partial<CalcInputs> = {}): CalcInputs {
     reserve: 2,
     available: new Map([['primed_flow|', 3]]),
     sparesOnly: false,
-    advisorHistory: null,
     setSlugs: [],
     ...over,
   };
@@ -67,12 +66,6 @@ describe('advisorInput', () => {
     expect(advisorInput(inputs({ owned: new Map() }))).toBeNull();
     // A market without a calendar cannot support advice, even with inventory.
     expect(advisorInput(inputs({ market: { items: {} } as never }))).toBeNull();
-  });
-
-  it('passes the history it was given, including none', () => {
-    expect(advisorInput(inputs())!.history).toBeNull();
-    const history = { years: [] } as never;
-    expect(advisorInput(inputs({ advisorHistory: history }))!.history).toBe(history);
   });
 
   it('hands over one slug per owned record', () => {
@@ -142,7 +135,7 @@ describe('what each calculation depends on', () => {
     expect(reads(i => scoreInput(i, 'spare'))).toEqual(['market', 'owned', 'sparesOnly']);
     expect(reads(i => scoreInput(i, 'previous'), { previousOwned: owned }))
       .toEqual(['market', 'previousOwned', 'reserve', 'sparesOnly']);
-    expect(reads(advisorInput)).toEqual(['advisorHistory', 'market', 'owned', 'setSlugs']);
+    expect(reads(advisorInput)).toEqual(['market', 'owned', 'setSlugs']);
     expect(reads(setInput)).toEqual(['availableOwned', 'market']);
     expect(reads(relicInput)).toEqual(['market', 'owned']);
   });

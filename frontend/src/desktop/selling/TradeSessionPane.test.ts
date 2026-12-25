@@ -231,7 +231,7 @@ it('offers a set only when Sell would sell it, and holds it when Sell says wait'
   expect(await mount(20)).toBeUndefined();
   // 30p near the bottom of a 28-100p channel is a dip: Sell's set row says wait.
   expect(await mount(30, { median_now: 30, median_90d: 60, donch_top_90d: 100, donch_bot_90d: 28 })).toMatchObject({ hold: true });
-  expect(await mount(30, { median_now: 30, donch_top_90d: 40, donch_bot_90d: 10 })).toMatchObject({ hold: false });
+  expect(await mount(30, { median_now: 30, median_90d: 60, donch_top_90d: 40, donch_bot_90d: 10 })).toMatchObject({ hold: false });
 });
 
 it('keeps a typed budget within the batch cap and holds review while it does not fit', async () => {

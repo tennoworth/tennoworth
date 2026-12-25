@@ -6,13 +6,11 @@ import type { InventoryController } from '../inventory/controller.svelte';
 import { pendingListableKeys, type ProtectionController } from './protection.svelte';
 import type { ListingController } from './controller.svelte';
 import type { FilterController, View } from './filters.svelte';
-import type { DesktopCapabilities } from '../../contracts/desktop';
 import type { DesktopServices } from '../../contracts/services';
 import type { SellRow, TableSort } from '../../contracts/selling';
 import { stagedRows, type TableView } from './staging';
-import type { CompleteSet, RelicPlanEntry, SetReco, Verdict, ScoredInventoryFact } from '../../contracts/generated/domain';
+import type { CompleteSet, RelicPlanEntry, SetReco, HistoryState, Verdict, ScoredInventoryFact } from '../../contracts/generated/domain';
 import { withSets } from './set-rows';
-import { createPriceHistory } from './price-history.svelte';
 import { DomainResult } from './domain-result.svelte';
 import { computeResults as computeFilteredResults, computeAvailableTags, computeEmptyReason, type FilterState } from '../../domain/filter-engine';
 import { PRESETS, presetStillMatches } from '../../domain/presets';
@@ -20,7 +18,7 @@ import { baroPhase } from '../../domain/baro-board';
 import { baroLocation } from '../../ui/format';
 import { allocationId, lookup } from '../../domain/market';
 
-export function createSellWorkspace({ inventory, filters, protection, listing, transport, services, getView, getNow }: { inventory: InventoryController; filters: FilterController; protection: ProtectionController; listing: ListingController; transport: DesktopCapabilities; services: Pick<DesktopServices, 'scoreInventoryNative' | 'evaluateAdvisor' | 'setRecos' | 'completeSets' | 'relicPlan' | 'baroValue'>; getView: () => View; getNow: () => number }) {
+export function createSellWorkspace({ inventory, filters, protection, listing, services, getView, getNow }: { inventory: InventoryController; filters: FilterController; protection: ProtectionController; listing: ListingController; services: Pick<DesktopServices, 'scoreInventoryNative' | 'evaluateAdvisor' | 'setRecos' | 'completeSets' | 'relicPlan' | 'baroValue'>; getView: () => View; getNow: () => number }) {
   const { scoreInventoryNative, evaluateAdvisor, setRecos: loadSetRecos, completeSets: loadCompleteSets, relicPlan: loadRelicPlan } = services;
   let allocationMatches = $derived(protection.matchesInventory(inventory.resolved.owned, inventory.nativeSnapshotId));
   // Native holdings, row by row: which rows can be listed and the copies
@@ -119,9 +117,6 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     adviceOnly: !!preset?.adviceOnly,
   });
 
-  // Top picks lead with the calendar's sell-now rows, and which rows those are
-  // depends on the year's prices, so the first ranking waits for them (briefly).
-  const priceHistory = createPriceHistory({ load: (onCached) => transport.loadHistory(onCached), needed: () => advisorInput(calcInputs) !== null, getNow: () => Date.now() });
   // The per-calculation gates live in features/selling/calc-inputs so they can be
   // tested without mounting this component. The effects below supply the inputs
   // and the recompute epoch; the policies decide whether there is anything to run.
@@ -135,7 +130,6 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get reserve() { return filters.reserveCopies; },
     get available() { return scoredSets.availability; },
     get sparesOnly() { return sparesOnly; },
-    get advisorHistory() { return priceHistory.value; },
     get setSlugs() { return completeSetSlugs; },
   };
 
@@ -145,17 +139,25 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // would be repeated a moment later.
   let setsSettled = $derived(completeResult.phase === 'done' || completeResult.phase === 'error' || !!preset?.sparesOnly || guidanceUnavailable || !setInput(calcInputs));
   const advisorResult = new DomainResult<Map<string, Verdict>>(() => new Map());
+  let historyState = $state<HistoryState>('current');
+  let historyEpoch = $state(0);
   $effect(() => {
     void calculationEpoch;
+    // A new price history can change which rows the calendar says to sell now.
+    void historyEpoch;
     const run = advisorInput(calcInputs);
     if (!run) {
-      untrack(() => { advisorResult.clear(); advised = false; });
+      untrack(() => { advisorResult.clear(); advised = false; historyState = 'current'; });
       return;
     }
-    if (!setsSettled || !priceHistory.settled) return;
+    if (!setsSettled) return;
     // The last advice stays up while new advice loads, so a rescan does not
     // briefly offer as picks the rows the advisor says to hold.
-    return untrack(() => advisorResult.start(async () => new Map(Object.entries(await evaluateAdvisor({ slugs: run.slugs, market: run.market, history: run.history, now_ms: Date.now() }))), { keep: true }));
+    return untrack(() => advisorResult.start(async () => {
+      const { verdicts, history } = await evaluateAdvisor({ slugs: run.slugs, snapshot: run.market.updated_at });
+      historyState = history;
+      return new Map(Object.entries(verdicts));
+    }, { keep: true }));
   });
   let adviceMap = $derived(advisorResult.value);
   // Whether the advisor has answered for this inventory at all. Picks shown
@@ -397,8 +399,8 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     get sparesOnly() { return sparesOnly; },
     get filterState() { return filterState; },
     /** Why advice has no price history behind it, for the notice above the views it ranks. */
-    get historyNote() { return priceHistory.note; },
-    reloadHistory: priceHistory.reload,
+    get historyNote() { return historyState === 'current' ? null : historyState; },
+    reloadHistory: () => { historyEpoch += 1; },
     get calculationEpoch() { return calculationEpoch; },
     set calculationEpoch(value: typeof calculationEpoch) { calculationEpoch = value; },
     get adviceMap() { return adviceMap; },

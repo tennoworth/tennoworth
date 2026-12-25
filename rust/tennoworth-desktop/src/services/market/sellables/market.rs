@@ -7,6 +7,27 @@ use crate::services::market::cache::MarketCache;
 
 use super::{MarketData, BUNDLED_MARKET};
 
+/// Whether a snapshot stamped `candidate` is strictly older than the
+/// compiled-in bundle.
+///
+/// The cache has already passed the market contract, so its stamp is readable;
+/// an unreadable bundle stamp answers false, because a snapshot we cannot place
+/// in time is not evidence that the cache is older.
+fn stamp_older_than_bundle(candidate: Option<&str>) -> bool {
+    static BUNDLED_AT: std::sync::OnceLock<Option<jiff::Timestamp>> = std::sync::OnceLock::new();
+    let bundled = *BUNDLED_AT.get_or_init(|| {
+        let bundle = serde_json::from_str::<MarketData>(BUNDLED_MARKET).ok()?;
+        market_domain::stamp::parse_rfc3339(bundle.updated_at.as_deref()?)
+    });
+    match (
+        candidate.and_then(market_domain::stamp::parse_rfc3339),
+        bundled,
+    ) {
+        (Some(candidate), Some(bundle)) => candidate < bundle,
+        _ => false,
+    }
+}
+
 impl MarketData {
     /// Load the freshest market we hold: the app-data cache (last known-good from
     /// tennoworth.app) when it is at least as fresh as the compile-time bundle,
@@ -23,10 +44,27 @@ impl MarketData {
         cache.parsed_market(|body| {
             let cached = body.and_then(|body| serde_json::from_str::<MarketData>(&body).ok());
             match cached {
-                Some(m) if !Self::is_older_than_bundle(&m) => m,
+                Some(m) if !stamp_older_than_bundle(m.updated_at.as_deref()) => m,
                 _ => Self::bundled(),
             }
         })
+    }
+
+    /// The snapshot the page starts from, and remembered as handed to it. `None`
+    /// leaves the page on the bundled copy it can always load, including when
+    /// the cache is older than that bundle: the tray ranks on the bundle then.
+    pub fn hand_to_page(cache: &MarketCache) -> Option<String> {
+        #[derive(serde::Deserialize)]
+        struct Stamped {
+            updated_at: Option<String>,
+        }
+        let body = cache.cached()?;
+        let stamp = serde_json::from_str::<Stamped>(&body).ok()?.updated_at;
+        if stamp_older_than_bundle(stamp.as_deref()) {
+            return None;
+        }
+        cache.hand_over(&body);
+        Some(body)
     }
 
     /// The raw snapshot the calendar advisor reads: the app-data cache, else
@@ -35,6 +73,7 @@ impl MarketData {
     pub fn raw(cache: &MarketCache) -> Option<serde_json::Value> {
         cache
             .cached_market_value()
+            .filter(|raw| !stamp_older_than_bundle(raw.get("updated_at").and_then(|v| v.as_str())))
             .or_else(|| serde_json::from_str(BUNDLED_MARKET).ok())
             .filter(|raw| raw.get("items").is_some_and(serde_json::Value::is_object))
     }
@@ -108,26 +147,9 @@ impl MarketData {
             .unwrap_or_default()
     }
 
-    /// Whether `candidate` is strictly older than the compiled-in bundle.
-    ///
-    /// The cache has already passed the market contract, so its stamp is
-    /// readable; an unreadable bundle stamp answers false, because a snapshot
-    /// we cannot place in time is not evidence that the cache is older.
-    fn is_older_than_bundle(candidate: &MarketData) -> bool {
-        let bundle = match serde_json::from_str::<MarketData>(BUNDLED_MARKET) {
-            Ok(bundle) => bundle,
-            Err(_) => return false,
-        };
-        let parse = |stamp: Option<&String>| {
-            stamp.and_then(|stamp| market_domain::stamp::parse_rfc3339(stamp))
-        };
-        match (
-            parse(candidate.updated_at.as_ref()),
-            parse(bundle.updated_at.as_ref()),
-        ) {
-            (Some(candidate), Some(bundle)) => candidate < bundle,
-            _ => false,
-        }
+    #[cfg(test)]
+    pub(crate) fn items_named(&self, slug: &str) -> bool {
+        self.items.contains_key(slug)
     }
 
     pub(super) fn bundled() -> MarketData {

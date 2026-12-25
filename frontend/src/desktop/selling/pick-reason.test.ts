@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
 import { pickReason } from './pick-reason';
+import { rowAdvice } from './advice';
+import { t } from '../../i18n/i18n.svelte';
 import type { SellRow } from '../../contracts/selling';
 import type { Cause } from '../../contracts/generated/domain';
 
@@ -31,4 +33,17 @@ it('names a reprint that did not rank the pick after its price', () => {
 it('words the price alone when the price is the reason', () => {
   expect(pickReason(pick({ timing: 'peak', delta_90d_pct: 14, row_advice: { act: 'sell_now', basis: 'price', overruled: false } }))).toBe('Near its 90-day high, up 14% - a good moment to list');
   expect(pickReason(pick({ delta_90d_pct: -14 }))).toBe('Down 14% vs its 90-day baseline');
+});
+
+// The odds are measured by price: under 100p about half of such dips rose and
+// one in six fell, from there on it was close to even (timing.json).
+it('quotes no odds of a recovery for a dear item near its low', () => {
+  const dip = (median_90d: number) => rowAdvice({ row_advice: { act: 'wait', basis: 'price', overruled: false }, median_90d })?.title;
+  expect(dip(99)).toMatch(/about half .* 1 in 6/);
+  expect(dip(100)).toMatch(/coin flip/);
+  expect(dip(100)).not.toMatch(/about half/);
+});
+
+it('gives one figure for a price falling on heavy selling, wherever it is named', () => {
+  for (const key of ['sell.reasonDrop', 'table.badge.drop', 'table.pill.drop.what', 'table.help.advice'] as const) expect(t(key)).toMatch(/fewer than half/);
 });

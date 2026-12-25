@@ -6,11 +6,10 @@ import type { BaroStock, Inventory, Market, MarketItemEntry, OwnedRecord } from 
 import type { Catalogs } from '../contracts/catalogs';
 import { resolveMarketTiers, scoringEntry, unrankedOwned } from '../domain/market';
 import type {
-  AdvisorRequest, BuildPath, BuildPlan, DomainRequest, DomainResponse, DucatPlan, OwnedItem, RecipeEntry,
+  AdviceAnswer, BuildPath, BuildPlan, DomainRequest, DomainResponse, DucatPlan, OwnedItem, RecipeEntry,
   RelicPlanEntry, ScoringMarketEntry, ScrapCandidate, SessionRequest, SetPart, SetReco, CompleteSet,
 } from '../contracts/generated/domain';
 import type { SessionCandidate, SessionPlan } from '../domain/trade-session';
-import { call } from '../domain/native';
 import { declaredMarket, type DeclaredOperation } from '../domain/declared-market';
 
 type Operation = DomainRequest['operation'];
@@ -40,26 +39,12 @@ function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-export function evaluateAdvisor(request: AdvisorRequest) {
-  const slugs = [...new Set(request.slugs)];
-  const select = (items: unknown, keep: string[], project: (value: unknown) => unknown = value => value) => object(items)
-    ? Object.fromEntries(keep.filter(slug => Object.hasOwn(items, slug)).map(slug => [slug, project(items[slug])]))
-    : items;
-  // Advice only consumes these price/calendar fields and daily medians. Sending
-  // the whole public archive copies thousands of unrelated item histories.
-  const market = object(request.market) ? {
-    items: select(request.market.items, slugs),
-    calendar: request.market.calendar,
-    set_to_parts: request.market.set_to_parts,
-  } : request.market;
-  // Only items the prime calendar dates are judged on their history, and a
-  // year of prices for the rest would be most of the request.
-  const dated = object(request.history) && object(market) ? call({ op: 'dated_slugs', input: { slugs, market: { ...market, items: select(market.items, slugs, () => null) } } }) : [];
-  const history = object(request.history) ? {
-    start: request.history.start,
-    items: select(request.history.items, dated, series => object(series) ? { median: series.median } : series),
-  } : request.history;
-  return callDomain('advisor', { ...request, slugs, market, history });
+/** The prime calendar's advice. Native reads the snapshot and the price history
+ *  itself, as it does for the tray, so only the snapshot's stamp is sent. */
+export async function evaluateAdvisor(request: { slugs: string[]; snapshot: string }): Promise<AdviceAnswer> {
+  try {
+    return await resolveInvoke()<AdviceAnswer>('sell_advice', { slugs: [...new Set(request.slugs)], snapshot: request.snapshot });
+  } catch (error) { rethrowInvoke(error); }
 }
 
 export async function normalizeInventoryNative(data: Inventory, catalogs: Catalogs, market: Market) {

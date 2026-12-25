@@ -466,6 +466,7 @@
       },
       "history": {
         "start": "2026-01-01",
+        "through": "2026-08-20",
         "days": 30,
         "items": {
           "example_prime_part": {
@@ -539,21 +540,24 @@
       "now_ms": 1787184000000
     },
     "expected": {
-      "example_prime_part": {
-        "advice": "sell_now",
-        "cause": {"kind": "released", "days": 19},
-        "reasons": [
-          "released 19 d ago - new-prime prices decay toward a floor over the first weeks",
-          "30 d move -20%"
-        ]
+      "verdicts": {
+        "example_prime_part": {
+          "advice": "sell_now",
+          "cause": {"kind": "released", "days": 19},
+          "reasons": [
+            "released 19 d ago - new-prime prices decay toward a floor over the first weeks",
+            "30 d move -20%"
+          ]
+        },
+        "example_prime_set": {
+          "advice": "sell_now",
+          "cause": {"kind": "released", "days": 19},
+          "reasons": [
+            "released 19 d ago - new-prime prices decay toward a floor over the first weeks"
+          ]
+        }
       },
-      "example_prime_set": {
-        "advice": "sell_now",
-        "cause": {"kind": "released", "days": 19},
-        "reasons": [
-          "released 19 d ago - new-prime prices decay toward a floor over the first weeks"
-        ]
-      }
+      "history": "current"
     }
   },
   {

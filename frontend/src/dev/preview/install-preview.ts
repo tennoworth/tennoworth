@@ -6,6 +6,7 @@ import { loadDomainEvaluator } from './domain-wasm';
 import type { DomainRequest } from '../../contracts/generated/domain';
 import type { UpdateStatus } from '../../contracts/update';
 import type { ComponentStates, ProblemEntry, ProblemHistory } from '../../contracts/diagnostics';
+import { previewAdvice } from './advice';
 import { previewProtection } from './protection-preview';
 import type { ProtectionInventory, ProtectionPlan } from '../../contracts/protection';
 import type { Market } from '../../contracts/data';
@@ -67,9 +68,6 @@ export async function installPreview() {
     wfm_auth_status: { logged_in: false, unlocked: false },
     update_status: updateOffered ? { ...noUpdate, outcome: 'ok', available: true, support: 'supported', version: 'next-preview' } : noUpdate,
     check_update: updateOffered ? { ...noUpdate, outcome: 'ok', available: true, support: 'supported', version: 'next-preview' } : noUpdate,
-    // A current history with no series for the sample, so advice reads as it
-    // does for items the calendar alone decides; `no-history` has none to load.
-    cached_history: scenario === 'no-history' ? null : JSON.stringify({ generated_at: new Date().toISOString(), start: new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10), days: 365, items: {} }),
     refresh_history: { updated: false, body: null },
     refresh_market: { updated: false, status: 'offline' },
     fetch_orders: [], list_watches: [], list_trades: [], list_notifications: [],
@@ -190,6 +188,7 @@ export async function installPreview() {
     if (cmd === 'update_notes') return Promise.resolve(structuredClone(notes));
     if (cmd === 'update_notes_can_present') return Promise.resolve(true);
     if (cmd === 'acknowledge_update_notes') { notes.auto_show = false; return Promise.resolve(null); }
+    if (cmd === 'sell_advice') return Promise.all([domain, previewMarket()]).then(([evaluate, market]) => previewAdvice(evaluate, market, args?.slugs as string[], scenario !== 'no-history'));
     if (cmd === 'evaluate_domain') return domain.then(evaluate => evaluate(args?.request as DomainRequest));
     if (args?.key === 'routine-checklist') {
       if (cmd === 'get_setting') return Promise.resolve(localStorage.getItem('routine-checklist'));

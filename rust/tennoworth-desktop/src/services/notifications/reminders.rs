@@ -471,6 +471,16 @@ pub fn start(app: AppHandle, on_market_refresh: impl Fn(&AppHandle) + Send + 'st
             let mut refreshed: Option<Instant> = None;
             loop {
                 if refreshed.is_none_or(|t| t.elapsed() >= Duration::from_secs(15 * 60)) {
+                    // First, because the first advice of a run waits for it.
+                    // The first answer is news to the page even when nothing
+                    // was downloaded: it stops saying the history is loading.
+                    let history = app.state::<MarketCache>().refresh_history();
+                    if history.updated {
+                        on_market_refresh(&app);
+                    }
+                    if history.updated || refreshed.is_none() {
+                        let _ = app.emit(HISTORY_EVENT, ());
+                    }
                     let announcements =
                         market::refresh_announcements(&app.state::<MarketCache>().dir());
                     if announcements.updated {
@@ -479,15 +489,10 @@ pub fn start(app: AppHandle, on_market_refresh: impl Fn(&AppHandle) + Send + 'st
                         }
                         let _ = app.emit(crate::services::announcements::EVENT, ());
                     }
-                    let result = market::refresh(&app.state::<MarketCache>().dir());
+                    let result = app.state::<MarketCache>().refresh_market();
                     if result.updated {
                         on_market_refresh(&app);
                         let _ = app.emit(MARKET_EVENT, ());
-                    }
-                    let history = market::refresh_history(&app.state::<MarketCache>().dir());
-                    if history.updated {
-                        on_market_refresh(&app);
-                        let _ = app.emit(HISTORY_EVENT, ());
                     }
                     refreshed = Some(Instant::now());
                 }

@@ -46,8 +46,7 @@ export type AppIconColour = (typeof APP_ICON_COLOURS)[number];
 export interface MarketCapability {
   loadCachedMarket(): Promise<Market | null>;
   refreshMarket(): Promise<MarketRefreshResult>;
-  /** `onCached` gets the stored copy at once, before the refresh is asked. */
-  loadHistory(onCached?: (history: History) => void): Promise<History | null>;
+  loadHistory(): Promise<History | null>;
 }
 
 export interface InventoryCapability {

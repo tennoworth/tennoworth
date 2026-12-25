@@ -119,7 +119,14 @@ pub fn dated_medians(body: &str, market: &Value) -> Option<Value> {
         .into_iter()
         .map(|(slug, series)| (slug, json!({ "median": series.median })))
         .collect();
-    Some(json!({ "start": doc.start, "items": medians }))
+    // The window ends on the last day held, so a file that does not name that
+    // day still says how old it is.
+    let through = doc.through.filter(|day| !day.is_null()).or_else(|| {
+        let start = Date::strptime("%Y-%m-%d", doc.start.as_ref()?.as_str()?).ok()?;
+        let end = start + stamp::days(doc.days.as_ref()?.as_f64()? as i64 - 1);
+        Some(end.to_string().into())
+    });
+    Some(json!({ "start": doc.start, "through": through, "items": medians }))
 }
 
 /// The fields of a snapshot item that say how WFM tiers it.

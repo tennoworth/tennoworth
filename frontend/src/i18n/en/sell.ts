@@ -80,7 +80,7 @@ export const SELL = {
   'sell.thinTitle': m('Below the {floor}-trade/48h liquidity floor - expect to wait for a buyer.', 'Tooltip on the "thin" tag.'),
   'sell.reasonPeakUp': m('Near its 90-day high, up {pct}% - a good moment to list', 'Why a pick is suggested.'),
   'sell.reasonPeak': m('Near its 90-day high - a good moment to list', 'Why a pick is suggested.'),
-  'sell.reasonDrop': m('Near its 90-day low on heavy selling - about half of drops like this recover within a month, so waiting is a gamble', 'Why a pick is suggested although its price is low.'),
+  'sell.reasonDrop': m('Near its 90-day low on heavy selling - fewer than half of drops like this recover within a month, so waiting is a gamble', 'Why a pick is suggested although its price is low.'),
   'sell.reasonUp': m('Up {pct}% vs its 90-day baseline', 'Why a pick is suggested.'),
   'sell.reasonDown': m('Down {pct}% vs its 90-day baseline', 'Why a pick is suggested.'),
   'sell.why.released': m('Released {days} d ago: new primes lose value', 'Why a pick is suggested: a new prime. d = days. Keep it short; a price move such as "down 14%" may follow it.', 48),

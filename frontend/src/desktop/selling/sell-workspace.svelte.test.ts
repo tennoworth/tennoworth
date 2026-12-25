@@ -5,8 +5,7 @@ import { reviewRow } from './listing-review.svelte';
 import type { CompleteSet, ScoredInventoryFact } from '../../contracts/generated/domain';
 import type { Market, OwnedRecord } from '../../contracts/data';
 import { allocationId } from '../../domain/market';
-import type { DesktopCapabilities } from '../../contracts/desktop';
-import type { History } from '../../domain/history';
+import type { AdviceAnswer, HistoryState } from '../../contracts/generated/domain';
 
 const record = (slug: string): OwnedRecord => ({ slug, name: slug, count: 1, type: 'Warframe', subtype: null, kept_lvl: null, leveled: 0 });
 const allocation = { owned: 1, protected: 0, estimated: 1, listed: 0, available: 1 };
@@ -18,10 +17,8 @@ const winner: CompleteSet = {
   parts: [{ slug: 'ash_prime_blueprint', name: 'Blueprint', count: 1, required: 1, low_sell: 20 }, { slug: 'ash_prime_chassis', name: 'Chassis', count: 1, required: 1, low_sell: 20 }],
 };
 
-const history = { generated_at: '2026-12-01T00:00:00Z', start: '2025-12-01', days: 365, items: {} };
-
 function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id: 1, items: Object.fromEntries(winner.parts.map((part) => [part.slug, allocation])),
-  rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false }, loadHistory: DesktopCapabilities['loadHistory'] = async () => null) {
+  rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false }, advise: () => Promise<AdviceAnswer> = async () => ({ verdicts: {}, history: 'current' })) {
   const owned = new Map(winner.parts.map((part) => [`${part.slug}|`, record(part.slug)]));
   const market = { updated_at: '2026-12-01T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
     items: { ash_prime_blueprint: { low_sell: 20, vol: 30 }, ash_prime_chassis: { low_sell: 20, vol: 30 }, ash_prime_set: { low_sell: 60, vol: 40 } },
@@ -29,7 +26,7 @@ function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id
     set_to_parts: { ash_prime_set: { name: 'Ash Prime', parts: winner.parts.map((part) => ({ slug: part.slug, component_name: part.name, quantity: 1 })) } } } as unknown as Market;
   const services = {
     scoreInventoryNative: vi.fn(async () => new Map()),
-    evaluateAdvisor: vi.fn(async () => ({})),
+    evaluateAdvisor: vi.fn(advise),
     setRecos: vi.fn(async () => []),
     completeSets: vi.fn(async () => [winner]),
     relicPlan: vi.fn(async () => []),
@@ -42,7 +39,6 @@ function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id
       filters: { activePreset: null, reserveCopies: 0, minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: Infinity, activeTags: new Set(), columnChoice: {}, columnKey: '' } as never,
       protection: { state, error: null, matchesInventory: () => true } as never,
       listing: { wfmStatus: { unlocked: true } } as never,
-      transport: { loadHistory } as never,
       services: services as never,
       getView: () => view as never,
       getNow: () => Date.parse('2026-12-01T00:00:00Z'),
@@ -118,75 +114,34 @@ describe('sell workspace', () => {
     });
   });
 
-  const askedWith = (services: ReturnType<typeof workspace>['services']) => services.evaluateAdvisor.mock.calls.map((call) => ((call as unknown[])[0] as { history: History | null }).history);
-
-  // Top picks lead with the calendar's sell-now rows, and some of those need
-  // the year's prices. Loaded only when Set picks opened, they reordered the
-  // picks the player had already read.
-  it('ranks Top picks with the price history from the first time, on Sell itself', async () => {
-    const loadHistory = vi.fn(async (onCached?: (h: History) => void) => { await new Promise((done) => setTimeout(done, 20)); onCached?.(history); return history; });
-    const { ws, services, stop } = workspace('sell', undefined, loadHistory);
+  // Native advice reads the snapshot and the year of prices itself, so the page
+  // names the snapshot it shows and Top picks wait for the answer.
+  it('ranks Top picks on advice for the snapshot on screen, asked for once', async () => {
+    let answer!: (a: AdviceAnswer) => void;
+    const { ws, services, stop } = workspace('sell', undefined, () => new Promise((resolve) => { answer = resolve; }));
     cleanup = stop;
-    flushSync();
+    await vi.waitFor(() => { flushSync(); expect(services.evaluateAdvisor).toHaveBeenCalled(); });
+    expect(services.evaluateAdvisor.mock.calls.at(-1)).toEqual([{ slugs: expect.arrayContaining(['ash_prime_blueprint', 'ash_prime_set']), snapshot: '2026-12-01T00:00:00Z' }]);
     expect(ws().picksPending).toBe(true);
+    answer({ verdicts: {}, history: 'current' });
     await vi.waitFor(() => { flushSync(); expect(ws().picksPending).toBe(false); });
-    expect(askedWith(services)).toEqual([history]);
     expect(ws().historyNote).toBeNull();
-    expect(loadHistory).toHaveBeenCalledTimes(1);
+    expect(services.evaluateAdvisor).toHaveBeenCalledTimes(1);
   });
 
-  it('gives picks without the history when it is slow, says so, and ranks again when it lands', async () => {
-    vi.useFakeTimers();
-    try {
-      let land!: (h: History) => void;
-      const { ws, services, stop } = workspace('sell', undefined, () => new Promise((resolve) => { land = resolve; }));
-      cleanup = stop;
-      flushSync();
-      await vi.advanceTimersByTimeAsync(1_900); flushSync();
-      expect(services.evaluateAdvisor).not.toHaveBeenCalled();
-      expect(ws().picksPending).toBe(true);
-      await vi.advanceTimersByTimeAsync(200); flushSync();
-      await vi.advanceTimersByTimeAsync(0); flushSync();
-      expect(askedWith(services)).toEqual([null]);
-      expect(ws().picksPending).toBe(false);
-      expect(ws().historyNote).toBe('loading');
-      land(history);
-      await vi.advanceTimersByTimeAsync(0); flushSync();
-      await vi.advanceTimersByTimeAsync(0); flushSync();
-      expect(askedWith(services)).toEqual([null, history]);
-      expect(ws().picksPending).toBe(false);
-      expect(ws().historyNote).toBeNull();
-    } finally { vi.useRealTimers(); }
-  });
-
-  it.each([['none is cached and none can be downloaded', async () => null], ['loading fails', async () => { throw new Error('ipc'); }]])('does not wait for a history when %s', async (_, loadHistory) => {
-    const { ws, services, stop } = workspace('sell', undefined, loadHistory);
+  it.each(['loading', 'missing'] as const)('says the price history is %s, and ranks again when it arrives with the picks kept up', async (state) => {
+    let history: HistoryState = state;
+    const { ws, services, stop } = workspace('sell', undefined, async () => ({ verdicts: {}, history }));
     cleanup = stop;
-    await vi.waitFor(() => { flushSync(); expect(ws().picksPending).toBe(false); }, { timeout: 500 });
-    expect(askedWith(services)).toEqual([null]);
-    expect(ws().historyNote).toBe('missing');
-  });
-
-  // Months-old prices would call an old fall a current one.
-  it('waits for the download rather than rank on an old cached history first', async () => {
-    const old = { ...history, generated_at: '2026-10-01T00:00:00Z' };
-    const { ws, services, stop } = workspace('sell', undefined, async (onCached) => { onCached?.(old); await new Promise((done) => setTimeout(done, 20)); return history; });
-    cleanup = stop;
-    await vi.waitFor(() => { flushSync(); expect(ws().picksPending).toBe(false); });
-    expect(askedWith(services)).toEqual([history]);
-  });
-
-  it('ranks again with a history the app downloaded later, keeping the picks up meanwhile', async () => {
-    const newer = { ...history, generated_at: '2026-12-02T00:00:00Z' };
-    let next = history;
-    const { ws, services, stop } = workspace('sell', undefined, async () => next);
-    cleanup = stop;
-    await vi.waitFor(() => { flushSync(); expect(ws().picksPending).toBe(false); });
-    next = newer;
+    await vi.waitFor(() => { flushSync(); expect(ws().historyNote).toBe(state); });
+    expect(ws().picksPending).toBe(false);
+    history = 'current';
     ws().reloadHistory();
     flushSync();
     expect(ws().picksPending).toBe(false);
-    await vi.waitFor(() => { flushSync(); expect(askedWith(services)).toEqual([history, newer]); });
+    expect(ws().historyNote).toBe(state);
+    await vi.waitFor(() => { flushSync(); expect(ws().historyNote).toBeNull(); });
+    expect(services.evaluateAdvisor).toHaveBeenCalledTimes(2);
   });
 
   // Sell's set split changes only Sell's copies, so it must not restart the
@@ -252,7 +207,7 @@ describe('sell workspace over native holdings', () => {
       // Native scoring caps each row at the availability it is handed.
       scoreInventoryNative: vi.fn(async (rows: Map<string, OwnedRecord>, _m: unknown, _r: unknown, _s: unknown, available?: Map<string, number>) =>
         new Map([...rows.keys()].map(key => [key, fact(key, available?.get(key) ?? 0)]))),
-      evaluateAdvisor: vi.fn(async () => ({})), setRecos: vi.fn(async () => []), completeSets: vi.fn(async () => []),
+      evaluateAdvisor: vi.fn(async () => ({ verdicts: {}, history: 'current' })), setRecos: vi.fn(async () => []), completeSets: vi.fn(async () => []),
       relicPlan: vi.fn(async () => []), baroValue: vi.fn(async () => ({})),
     };
     let ws!: ReturnType<typeof createSellWorkspace>;
@@ -262,7 +217,6 @@ describe('sell workspace over native holdings', () => {
         filters: { activePreset: null, reserveCopies: c.input.keep.reserve_copies, minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: Infinity, activeTags: new Set(), columnChoice: {}, columnKey: '' } as never,
         protection: { state, error: null, matchesInventory: () => true } as never,
         listing: { wfmStatus: { unlocked: true } } as never,
-        transport: { loadHistory: async () => null } as never,
         services: services as never,
         getView: () => 'sell' as never,
         getNow: () => Date.parse('2026-12-01T00:00:00Z'),

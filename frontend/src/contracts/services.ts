@@ -4,15 +4,15 @@ import type { EncryptedBlob } from './encrypted-snapshot';
 import type { BaroStock, Inventory, Market, OwnedRecord } from './data';
 import type { Catalogs } from './catalogs';
 import type { SessionCandidate, SessionPlan } from '../domain/trade-session';
-import type { BuildPath, BuildPlan, DucatPlan, RecipeEntry, RelicPlanEntry, ScrapCandidate, SetPart, SetReco, CompleteSet, Verdict } from './generated/domain';
-import type { AdvisorRequest, SessionRequest, ScoredInventoryFact } from './generated/domain';
+import type { BuildPath, BuildPlan, DucatPlan, RecipeEntry, RelicPlanEntry, ScrapCandidate, SetPart, SetReco, CompleteSet } from './generated/domain';
+import type { AdviceAnswer, SessionRequest, ScoredInventoryFact } from './generated/domain';
 import type { TradeReading } from './generated/web';
 export const DESKTOP_CONTEXT = 'tennoworth.desktop';
 export interface DesktopServices extends UpdateNotesServices {
   desktopAccessStatus(): Promise<import('./generated/desktop').AccessStatus>;
   normalizeInventoryNative(data: Inventory, catalogs: Catalogs, market: Market): Promise<{ owned: Map<string, OwnedRecord>; unresolved: Record<string, number>; flatCount: number }>;
   scoreInventoryNative(owned: Map<string, OwnedRecord>, market: Market, reserveCopies: number, sparesOnly: boolean, availability?: ReadonlyMap<string, number>): Promise<Map<string, ScoredInventoryFact>>;
-  evaluateAdvisor(request: AdvisorRequest): Promise<Record<string, Verdict>>;
+  evaluateAdvisor(request: { slugs: string[]; snapshot: string }): Promise<AdviceAnswer>;
   evaluateTradeSession(request: Omit<SessionRequest, 'candidates'> & { candidates: SessionCandidate[] }): Promise<SessionPlan>;
   relicPlan(owned: Map<string, OwnedRecord> | null, market: Market | null, limit?: number): Promise<RelicPlanEntry[]>;
   setRecos(owned: Map<string, OwnedRecord> | null, market: Market | null, limit?: number): Promise<SetReco[]>;

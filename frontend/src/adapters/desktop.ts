@@ -207,7 +207,7 @@ export class TauriTransport implements DesktopCapabilities {
 
   // Cached copy first (instant), then the conditional refresh; a refreshed
   // body wins. Both are Rust-side; the webview never fetches third-party.
-  async loadHistory(onCached?: (history: History) => void): Promise<History | null> {
+  async loadHistory(): Promise<History | null> {
     const usable = (raw: string, from: string): History | null => {
       const h: unknown = JSON.parse(raw);
       const problem = historyProblem(h);
@@ -226,7 +226,6 @@ export class TauriTransport implements DesktopCapabilities {
       }
     };
     let best = await cached();
-    if (best) onCached?.(best);
     try {
       const r = await resolveInvoke()<{ updated: boolean; updated_at?: string | null; body: string | null }>('refresh_history');
       if (r.updated && r.body) best = usable(r.body, 'refresh') ?? best;
