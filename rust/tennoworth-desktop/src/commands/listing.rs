@@ -1075,8 +1075,9 @@ mod tests {
         assert!(validate_send_contents(&db, &market, &listed, &[sell(3, 1)]).is_err());
         // Another listing of rank 5 already holds one of the two.
         let both = serde_json::json!({"data":{"sell":[{"id":"r5","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":1,"rank":5}],"buy":[]}});
-        let state = crate::services::trading::protection::state(&db, &market, Ok(both), &watched())
-            .unwrap();
+        let state =
+            crate::services::trading::protection::state(&db, &market, Ok(both), &watched(), vec![])
+                .unwrap();
         let row = &state.ranked["arcane_energize"][&5];
         assert_eq!(
             (row.owned, row.protected, row.listed, row.available),
@@ -1098,9 +1099,14 @@ mod tests {
             book_at_scan: Some([(id.to_owned(), 3)].into()),
             ..watched()
         };
-        let state =
-            crate::services::trading::protection::state(&db, &market, Ok(over), &held_then("r5"))
-                .unwrap();
+        let state = crate::services::trading::protection::state(
+            &db,
+            &market,
+            Ok(over),
+            &held_then("r5"),
+            vec![],
+        )
+        .unwrap();
         assert!(
             !state.conflicts && state.may_conflict,
             "a ranked listing past the copies owned may conflict: the scan may miss ranked copies"
@@ -1114,6 +1120,7 @@ mod tests {
             &market,
             Ok(unranked),
             &held_then("r0"),
+            vec![],
         )
         .unwrap();
         assert!(!state.conflicts && !state.may_conflict);
@@ -1205,9 +1212,14 @@ mod tests {
             {"id":"m","itemId":"murkray","platinum":20,"item":{"slug":"murkray"},"quantity":2,"subtype":"medium"},
             {"id":"r","itemId":"relic","platinum":20,"item":{"slug":"lith_a1_relic"},"quantity":1,"subtype":"radiant"}
         ],"buy":[]}});
-        let state =
-            crate::services::trading::protection::state(&db, &market, Ok(orders), &watched())
-                .unwrap();
+        let state = crate::services::trading::protection::state(
+            &db,
+            &market,
+            Ok(orders),
+            &watched(),
+            vec![],
+        )
+        .unwrap();
         assert_eq!(
             (
                 state.rows["murkray|small"].own_listed,
@@ -1918,6 +1930,7 @@ mod tests {
                     &market,
                     Err("not read".into()),
                     crate::services::trading::protection::GuidanceInventory {
+                        previous: vec![],
                         snapshot_id: None,
                         rows: input.rows.clone(),
                     },
@@ -1934,6 +1947,7 @@ mod tests {
                         .map(orders)
                         .ok_or_else(|| "not read".to_string()),
                     &judge,
+                    vec![],
                 )
                 .unwrap()
             };

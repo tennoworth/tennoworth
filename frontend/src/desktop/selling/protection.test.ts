@@ -321,3 +321,17 @@ const holdingsCases = import.meta.glob('../../../../tests/fixtures/holdings/*.js
 it.each(Object.values(holdingsCases).filter(c => c.input.scan !== 'missing').map(c => [c.name, c] as const))('offers what native can keep: %s', (_, c) => {
   expect(keepable(c.input.rows, c.input)).toEqual(c.expect.protectable);
 });
+
+// The scan before is valued by the same listings and keep rules, so native is
+// asked about the copies that differ; an item's rows share its copies.
+it('sends the previous rows of the items that changed, and none when nothing did', async () => {
+  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(1)), desktopSaveProtectionPlan: vi.fn() };
+  const c = new ProtectionController(port);
+  const row = (slug: string, count: number, rank?: number): OwnedRecord => ({ slug, name: slug, count, type: 'Mod', subtype: null, kept_lvl: null, leveled: 0, ...(rank ? { rank, in_use: 0 } : {}) });
+  const now = new Map([['flow|', row('flow', 2)], ['flow||10', row('flow', 1, 10)], ['reach|', row('reach', 3)]]);
+  const before = new Map([['flow|', row('flow', 4)], ['flow||10', row('flow', 1, 10)], ['reach|', row('reach', 3)], ['gone|', row('gone', 1)]]);
+  await c.setInventory(now, 2, before);
+  expect(port.desktopProtectionState.mock.lastCall![0].previous.map((sent: { key: string; count: number }) => [sent.key, sent.count])).toEqual([['flow|', 4], ['flow||10', 1], ['gone|', 1]]);
+  await c.setInventory(now, 3, new Map(now));
+  expect(port.desktopProtectionState.mock.lastCall![0]).not.toHaveProperty('previous');
+});

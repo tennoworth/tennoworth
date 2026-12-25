@@ -297,7 +297,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   $effect(() => {
     const owned = inventory.resolved.owned;
     const snapshotId = inventory.nativeSnapshotId;
-    untrack(() => void protection.setInventory(owned, snapshotId));
+    untrack(() => void protection.setInventory(owned, snapshotId, inventory.previousOwned));
   });
   // Today's trades left and which items trade in bulk, for the Top picks trade
   // split. A failed read leaves both unknown, which shows no split at all.

@@ -5,6 +5,7 @@ import type { DesktopServices } from '../../contracts/services';
 import type { AccountOrders } from '../../contracts/generated/desktop';
 import { t } from '../../i18n/i18n.svelte';
 import type { Allocation, ProtectionPlan, ProtectionState, ProtectionInventory } from '../../contracts/protection';
+import { changedItems } from './previous-scan.svelte';
 import { humanError } from '../../contracts/errors';
 import { type AccessStatus, ALLOWANCE_CHANGED_EVENT, INVENTORY_CHANGED_EVENT, TRADE_DETECTED_EVENT, WFM_ACCESS_EVENT } from '../../contracts/generated/desktop';
 
@@ -110,15 +111,19 @@ export class ProtectionController {
     this.editRequests++;
   }
 
-  async setInventory(owned: Map<string, OwnedRecord>, snapshotId: number | null) {
+  /** `previous` is the scan before, whose changed items native values beside
+   *  the current rows. */
+  async setInventory(owned: Map<string, OwnedRecord>, snapshotId: number | null, previous: Map<string, OwnedRecord> | null = null) {
     this.request++;
     // Row by row, keyed as the Sell view keys them: native shares each
     // item's copies among its rows (a fish's sizes) and confirms the rows are
     // its scan's.
-    const rows: ProtectionInventory['rows'] = [...owned].filter(([, row]) => !row.slug.endsWith('_set') && !row.slug.endsWith('_relic'))
+    const held = (rows: Map<string, OwnedRecord>): ProtectionInventory['rows'] => [...rows].filter(([, row]) => !row.slug.endsWith('_set') && !row.slug.endsWith('_relic'))
       .map(([key, row]) => ({ key, slug: row.slug, subtype: row.subtype ?? null, rank: row.rank ?? null, count: row.count,
         leveled: row.rank != null ? 0 : row.leveled ?? 0, in_use: row.rank != null ? row.in_use ?? row.count : 0 }));
-    this.input = { owned, snapshotId, request: { snapshot_id: snapshotId, rows } };
+    const changed = previous ? changedItems(owned, previous) : null;
+    const before = previous && changed?.size ? held(new Map([...previous].filter(([, row]) => changed.has(row.slug)))) : [];
+    this.input = { owned, snapshotId, request: { snapshot_id: snapshotId, rows: held(owned), ...(before.length ? { previous: before } : {}) } };
     this.state = null;
     await this.refresh();
   }
