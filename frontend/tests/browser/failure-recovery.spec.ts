@@ -107,7 +107,7 @@ test('the sidebar sell count stays unknown under every preset when no copies are
   }
   // A filter that leaves no rows at all still says nothing about the count.
   await page.locator('details.filter-disclosure > summary').click();
-  await page.getByRole('spinbutton', { name: /Min avg price/ }).fill('100000');
+  await page.getByRole('spinbutton', { name: /Min price/ }).fill('100000');
   await expect(page.locator('main.workspace tbody tr')).toHaveCount(0);
   await expect(badge).toHaveText('-');
 });

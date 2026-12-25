@@ -281,7 +281,7 @@ test('Sell headers sort by keyboard and the Column guide explains every visible 
   const terms = await guide.locator('dt').allInnerTexts();
   expect(terms.map(term => term.toLowerCase()), 'one entry per visible column with help').toEqual(headers.filter(h => h !== 'Played').map(h => h.toLowerCase()));
   await expect(guide).toContainText('Priority ranking, not expected plat/day');
-  await expect(guide).toContainText('Sellable copies × the Avg price (the 48 h average, or the 90-day median for an item with no trade in 48 h)');
+  await expect(guide).toContainText('Sellable copies × the clearing price, what each copy would likely sell for');
   await page.keyboard.press('Escape');
   await expect(guide).toBeHidden();
   await expect(opener).toBeFocused();
