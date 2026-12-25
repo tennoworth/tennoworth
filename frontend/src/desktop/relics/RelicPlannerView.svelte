@@ -55,9 +55,10 @@ let byStack = $derived(order?.by === 'stack');
 // Overruling a decision changes what its row is worth at once, but its place
 // only when the player next opens the view or presses an order, so the row
 // stays under the button they pressed.
+let presses = $state(0);
 let placedAs = $state.raw<ReadonlySet<string>>(new Set());
 $effect.pre(() => {
-  void shown; void order?.by;
+  void shown; void presses;
   placedAs = untrack(() => new Set(crackAnyway?.slugs));
 });
 // The plan arrives ranked per crack.
@@ -140,8 +141,8 @@ function rarityInitial(rarity: string): string {
           <div data-shell class="rail"><h3 data-shell>{t('relic.decisions')}</h3><span data-shell class="exp">{relicPlan.length > relicVisible.length ? t('relic.topOf', { shown: relicVisible.length, total: relicPlan.length }) : t('relic.count', { count: relicPlan.length })} · {t(byStack ? 'relic.perStack' : 'relic.perCrack')}</span>
             {#if order}
               <span class="ui-segmented xs relic-order" role="group" aria-label={t('relic.order')} {@attach roving()}>
-                <button type="button" aria-pressed={!byStack} onclick={() => order.set('crack')}>{t('relic.order.crack')}</button>
-                <button type="button" aria-pressed={byStack} onclick={() => order.set('stack')}>{t('relic.order.stack')}</button>
+                <button type="button" aria-pressed={!byStack} onclick={() => { order.set('crack'); presses += 1; }}>{t('relic.order.crack')}</button>
+                <button type="button" aria-pressed={byStack} onclick={() => { order.set('stack'); presses += 1; }}>{t('relic.order.stack')}</button>
               </span>
             {/if}</div>
           <!-- One row per relic, so thirty relics compare down columns instead

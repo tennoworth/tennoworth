@@ -107,8 +107,7 @@ describe('RelicPlannerView', () => {
     // Taking the advice again works the same way.
     await fireEvent.click(screen.getByRole('button', { name: /^Follow the advice for Axi A1 Relic/ }));
     expect(names()).toEqual(['Meso T7 Relic', 'Meso O2 Relic', 'Axi A1 Relic']);
-    // Asking for the order again is asking to rank.
-    await fireEvent.click(screen.getByRole('button', { name: 'Per crack' }));
+    // Pressing the order already in force is asking to rank.
     await fireEvent.click(screen.getByRole('button', { name: 'Whole stack' }));
     expect(names()).toEqual(['Meso T7 Relic', 'Axi A1 Relic', 'Meso O2 Relic']);
     view.unmount();
