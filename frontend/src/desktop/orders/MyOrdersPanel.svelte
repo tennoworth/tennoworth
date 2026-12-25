@@ -180,7 +180,7 @@
       <button type="button" aria-pressed={controller.show === 'sell'} onclick={() => (controller.show = 'sell')}>{t('orders.filter.sell')} {@render tally(controller.counts.sell, controller.counted, 'orders.countUnknown')}</button>
       <button type="button" aria-pressed={controller.show === 'buy'} onclick={() => (controller.show = 'buy')}>{t('orders.filter.buy')} {@render tally(controller.counts.buy, controller.counted, 'orders.countUnknown')}</button>
       <button type="button" aria-pressed={controller.show === 'hidden'} onclick={() => (controller.show = 'hidden')}>{t('orders.filter.hidden')} {@render tally(controller.counts.hidden, controller.counted, 'orders.countUnknown')}</button>
-      <button type="button" class={{ issues: controller.counts.issues > 0 }} aria-pressed={controller.show === 'issues'} onclick={() => (controller.show = 'issues')}>{t('orders.filter.issues')} {@render tally(controller.counts.issues, controller.judged, 'orders.issuesUnknown')}</button>
+      <button type="button" class={{ issues: controller.counts.issues > 0 }} aria-pressed={controller.show === 'issues'} onclick={() => (controller.show = 'issues')}>{t('orders.filter.issues')} {@render tally(controller.counts.issues, controller.issuesCounted, 'orders.issuesUnknown')}</button>
     </span>
     <input class="input order-search" {@attach searchShortcut()} type="text" placeholder={t('orders.filterPlaceholder')} aria-label={t('orders.filterLabel')} bind:value={controller.nameFilter} />
     <button

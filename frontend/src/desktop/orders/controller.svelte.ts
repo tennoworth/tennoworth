@@ -907,7 +907,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     get counted() { return readFrom > 0; },
     /** Something judged the listings to sell, the only ones checked, or there
      *  are none: no issue then means none found. */
-    get judged() { return readFrom > 0 && (counts.sell === 0 || (verdicts?.checked.count ?? 0) > 0 || liveTop.quotes.size > 0); },
+    get issuesCounted() { return readFrom > 0 && (counts.sell === 0 || (verdicts?.checked.count ?? 0) > 0 || liveTop.quotes.size > 0); },
     get shown() { return shown; },
     get listedValue() { return listedValue; },
     get queue() { return queue; },
