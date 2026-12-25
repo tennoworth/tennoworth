@@ -12588,9 +12588,10 @@ msgstr "Упорядковано за очікуваною платиною за
 
 #. Line under the heading, when the player ranks by whole stack.
 #, fuzzy
+#| msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
 msgctxt "relic.ledeStack"
-msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
-msgstr "За вартістю всього вашого запасу кожної реліквії, якщо дотримуватися її рішення; шкала показує, що додасть покращення."
+msgid "Ranked by what your whole stack of each relic is worth when you follow its decision, less {threshold}p for each trace a refine takes."
+msgstr "За вартістю всього вашого запасу кожної реліквії, якщо дотримуватися її рішення, мінус {threshold}p за кожну одиницю Відлуння на покращення."
 
 #. Warning; age reads like "3d 4h".
 #, fuzzy
@@ -12613,9 +12614,10 @@ msgstr "Очікувано"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
 msgctxt "relic.expectedHelp"
-msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
-msgstr "За рішенням для кожної реліквії або за вашим власним вибором, якщо ви вирішили все одно відкрити: продаж цілою там, де це вигідніше, і відкриття решти. Вигода від покращення не врахована; кожне окреме відкриття може дати інше."
+msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, refining at the refined value less {threshold}p per trace, cracking the rest. Any single crack varies."
+msgstr "За рішенням для кожної реліквії або за вашим власним вибором, якщо ви вирішили все одно відкрити: продаж цілою там, де це вигідніше, покращення за покращеною вартістю мінус {threshold}p за одиницю Відлуння і відкриття решти. Кожне окреме відкриття може дати інше."
 
 #. Status.
 #, fuzzy
@@ -12768,6 +12770,12 @@ msgstr "{rung}: очікувано {ev}p, соло · {traces} Відлуння 
 msgctxt "relic.sellAll"
 msgid "Selling all {count} intact at {price}p each."
 msgstr "Продаж усіх {count} цілими по {price}p."
+
+#. Tooltip; rung is a refinement level.
+#, fuzzy
+msgctxt "relic.refineAll"
+msgid "Expected value of refining every one you own to {rung} and cracking it, less {threshold}p for each of the {traces} traces; any single crack varies."
+msgstr "Очікувана вартість покращення до «{rung}» і відкриття всіх ваших копій мінус {threshold}p за кожну одиницю Відлуння (усього {traces}); кожне окреме відкриття може дати інше."
 
 #. Tooltip.
 #, fuzzy

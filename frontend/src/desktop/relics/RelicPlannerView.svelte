@@ -14,7 +14,6 @@ import type { RelicDecision } from '../../contracts/generated/domain';
 import type { CrackAnyway } from './crack-anyway.svelte';
 import type { RelicOrder } from './relic-order.svelte';
 import { roving } from '../../ui/keyboard-actions';
-import { untrack } from 'svelte';
   let { relicShowAll = $bindable(false), relicResult, relicSurfaceAge, relicPlan, onretry, crackAnyway, order }: {
     relicShowAll?: boolean;
     relicResult: DomainResult<RelicPlanEntry[]>;
@@ -37,21 +36,21 @@ const VERDICT_KEY: Partial<Record<RelicDecision['verdict'], MessageKey>> = {
   'sell-intact': 'relic.verdict.sell-intact', refine: 'relic.verdict.refine', crack: 'relic.verdict.crack',
 };
 let ownedTotal = $derived(relicPlan.reduce((n, p) => n + p.owned, 0));
-// What following a row's decision is worth: selling intact where that clears
-// more, otherwise cracking. Selling intact and refining are the two pieces of
+// What a row's stack brings is the planner's value of its decision. Selling intact and refining are the two pieces of
 // advice a player can overrule with a plain crack; the row then counts the crack.
 const overrulable = (p: RelicPlanEntry) => p.decision?.verdict === 'sell-intact' || p.decision?.verdict === 'refine';
 const crackingAnyway = (p: RelicPlanEntry) => overrulable(p) && !!crackAnyway?.has(p.relic_slug);
 const sellsIntact = (p: RelicPlanEntry) => p.decision?.verdict === 'sell-intact' && p.sell_now > 0 && !crackingAnyway(p);
-const advisedValue = (p: RelicPlanEntry) => (sellsIntact(p) ? p.sell_now * p.owned : p.epp_owned);
+const advisedValue = (p: RelicPlanEntry) => (crackingAnyway(p) ? p.epp_owned : p.stack_value);
+function valueTitle(p: RelicPlanEntry): string {
+  if (sellsIntact(p)) return t('relic.sellAll', { count: p.owned, price: plat(p.sell_now) });
+  const rung = p.decision?.verdict === 'refine' && !crackingAnyway(p) ? p.decision.best : null;
+  return rung ? t('relic.refineAll', { rung: rungName(rung.refinement), threshold: REFINE_WORTH_IT, traces: (rung.traces * p.owned).toLocaleString(formatLocale()) }) : t('relic.crackAll');
+}
 let byStack = $derived(order?.by === 'stack');
 // The plan arrives ranked per crack. Overruling a decision changes what its
 // row is worth but not its place, so the row stays under the pointer.
-let ranked = $derived.by(() => {
-  if (!byStack) return relicPlan;
-  const worth = untrack(() => new Map(relicPlan.map((p) => [p.relic_slug, advisedValue(p)])));
-  return [...relicPlan].sort((a, b) => worth.get(b.relic_slug)! - worth.get(a.relic_slug)!);
-});
+let ranked = $derived(byStack ? [...relicPlan].sort((a, b) => a.stack_rank - b.stack_rank) : relicPlan);
 let relicVisible = $derived(relicShowAll ? ranked : ranked.slice(0, RELIC_PREVIEW));
 let expectedTotal = $derived(relicPlan.reduce((n, p) => n + advisedValue(p), 0));
 function rung(decision: RelicDecision | null | undefined, refinement: string) {
@@ -97,7 +96,7 @@ function rarityInitial(rarity: string): string {
           {#if relicResult.phase === 'loading'}
             {t('relic.loading')}
           {:else}
-            {t(byStack ? 'relic.ledeStack' : 'relic.lede')}
+            {byStack ? t('relic.ledeStack', { threshold: REFINE_WORTH_IT }) : t('relic.lede')}
           {/if}
           {#if relicSurfaceAge}
             <span data-shell class="muted">· {t('relic.dropAge', { age: relicSurfaceAge })}</span>
@@ -107,7 +106,7 @@ function rarityInitial(rarity: string): string {
           <div data-shell class="vh-end">
             <div data-shell class="ui-totals" role="group" aria-label={t('relic.summary')}>
               <div data-shell class="cell"><span data-shell class="k">{t('relic.title')}</span><span data-shell class="v">{relicPlan.length} · ×{ownedTotal}</span></div>
-              <div data-shell class="cell"><span data-shell class="k">{t('relic.expected')}</span><span data-shell class="v" title={t('relic.expectedHelp')}>≈{plat(expectedTotal)}<span data-shell class="unit">p</span></span></div>
+              <div data-shell class="cell"><span data-shell class="k">{t('relic.expected')}</span><span data-shell class="v" title={t('relic.expectedHelp', { threshold: REFINE_WORTH_IT })}>≈{plat(expectedTotal)}<span data-shell class="unit">p</span></span></div>
             </div>
           </div>
         {/if}
@@ -158,7 +157,7 @@ function rarityInitial(rarity: string): string {
                     {#if r}<span data-shell class="lv">{decimal(r.ev, 1)}</span><span data-shell class="lbar" aria-hidden="true"><i data-shell style="width:{Math.max(4, (r.ev / max) * 100)}%"></i></span>{:else}<Missing reason={t('relic.noRung')} />{/if}
                   </td>
                 {/each}
-                <td data-shell class="price" title={sellsIntact(p) ? t('relic.sellAll', { count: p.owned, price: plat(p.sell_now) }) : t('relic.crackAll')}>≈{plat(advisedValue(p))}<span data-shell class="unit">p</span></td>
+                <td data-shell class="price" title={valueTitle(p)}>≈{plat(advisedValue(p))}<span data-shell class="unit">p</span></td>
                 <td data-shell class={{ 'ok-text': p.sell_now > p.epp }} title={t('relic.orSellHelp')}>{#if p.sell_now > 0}{plat(p.sell_now)}<span data-shell class="unit">{t('relic.each')}</span>{:else}<Missing reason={t('table.noAsk')} />{/if}</td>
                 <td data-shell class="l why">
                   {#if cracking && p.decision}{t('relic.yourCall', { advice: verdictText(p.decision) })}

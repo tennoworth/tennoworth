@@ -74,6 +74,12 @@ pub struct RelicPlanEntry {
     pub owned: f64,
     pub epp: f64,
     pub epp_owned: f64,
+    /// What following the decision brings for every owned copy: the sale where
+    /// it says to sell, the refined crack less its traces where it says to
+    /// refine, otherwise the plain crack.
+    pub stack_value: f64,
+    /// The relic's place by `stack_value`, 0 first.
+    pub stack_rank: usize,
     pub sell_now: f64,
     pub moving_count: usize,
     pub total_rewards: usize,
@@ -174,6 +180,17 @@ pub fn decide_relic(rewards: &[Value], slug: &str, market: &Value) -> RelicDecis
         verdict,
     }
 }
+/// What one copy brings under its decision. A refinement is charged for its
+/// traces at the price it had to beat to be recommended, so a recommended one
+/// never counts for less than the plain crack.
+fn advised_value(epp: f64, decision: Option<&RelicDecision>) -> f64 {
+    let Some(d) = decision else { return epp };
+    match (&d.verdict, &d.best) {
+        (RelicVerdict::SellIntact, _) => d.sell_now,
+        (RelicVerdict::Refine, Some(rung)) => rung.ev - rung.traces * REFINE_WORTH_IT,
+        _ => epp,
+    }
+}
 pub fn relic_plan(r: &PlannerRequest) -> Vec<RelicPlanEntry> {
     let mut out = Vec::new();
     for rec in &r.owned {
@@ -224,22 +241,27 @@ pub fn relic_plan(r: &PlannerRequest) -> Vec<RelicPlanEntry> {
         }
         rewards.sort_by(|a, b| b.chance.total_cmp(&a.chance));
         let decision = decide_relic(table, &rec.slug, &r.market);
+        let sell_now = decision.sell_now;
+        let decision = (decision.ladder.len() > 1).then_some(decision);
         out.push(RelicPlanEntry {
             relic_slug: rec.slug.clone(),
             relic_name: rec.name.clone(),
             owned: rec.count,
             epp,
             epp_owned: epp * rec.count,
-            sell_now: decision.sell_now,
+            stack_value: advised_value(epp, decision.as_ref()) * rec.count,
+            stack_rank: 0,
+            sell_now,
             moving_count,
             total_rewards: table.len(),
             rewards,
-            decision: if decision.ladder.len() > 1 {
-                Some(decision)
-            } else {
-                None
-            },
+            decision,
         });
+    }
+    let mut by_stack: Vec<usize> = (0..out.len()).collect();
+    by_stack.sort_by(|&a, &b| out[b].stack_value.total_cmp(&out[a].stack_value));
+    for (rank, index) in by_stack.into_iter().enumerate() {
+        out[index].stack_rank = rank;
     }
     out.sort_by(|a, b| b.epp.total_cmp(&a.epp));
     cap(out, r.limit.unwrap_or(3))
@@ -279,4 +301,55 @@ pub fn validate_relic_request(r: &PlannerRequest) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn a_stack_is_ranked_by_the_action_its_row_recommends() {
+        let reward = |slug: &str, intact: f64, radiant: f64| {
+            json!([{ "reward_slug": slug, "reward_name": slug, "rarity": "rare", "chance": intact,
+                "chances": { "intact": intact, "exceptional": intact, "flawless": intact, "radiant": radiant } }])
+        };
+        let owned = |slug: &str| json!({ "slug": slug, "name": slug, "count": 10, "type": "Relics", "subtype": "intact", "kept_lvl": null, "leveled": 0 });
+        let plan = relic_plan(
+            &serde_json::from_value(json!({
+                "owned": [owned("sells"), owned("refines"), owned("cracks")],
+                "market": {
+                    "items": {
+                        "part": { "low_sell": 100, "vol": 40 },
+                        "sells": { "low_sell": 12, "vol": 40 },
+                    },
+                    "relic_rewards": {
+                        "sells": reward("part", 5.0, 5.0),
+                        "refines": reward("part", 10.0, 30.0),
+                        "cracks": reward("part", 11.0, 11.0),
+                    },
+                },
+                "limit": 10,
+            }))
+            .unwrap(),
+        );
+        let mut rows: Vec<_> = plan
+            .iter()
+            .map(|p| (p.stack_rank, p.relic_slug.as_str(), p.stack_value.round()))
+            .collect();
+        rows.sort_by_key(|row| row.0);
+        // Ten radiant cracks at 30p, less 100 traces each at 0.15p, beat ten
+        // sales at 12p and ten plain cracks at 11p.
+        assert_eq!(
+            rows,
+            [
+                (0, "refines", 150.0),
+                (1, "sells", 120.0),
+                (2, "cracks", 110.0)
+            ]
+        );
+        // The order the plan comes in stays one solo, unrefined crack.
+        let sent: Vec<_> = plan.iter().map(|p| p.relic_slug.as_str()).collect();
+        assert_eq!(sent, ["cracks", "refines", "sells"]);
+    }
 }

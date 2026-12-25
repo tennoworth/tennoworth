@@ -12588,9 +12588,10 @@ msgstr "Classées par platine attendue par ouverture en solo ; l’échelle mont
 
 #. Line under the heading, when the player ranks by whole stack.
 #, fuzzy
+#| msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
 msgctxt "relic.ledeStack"
-msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
-msgstr "Classées selon la valeur de tout votre stock de chaque relique si vous suivez sa décision ; l’échelle montre ce que le raffinage ajouterait."
+msgid "Ranked by what your whole stack of each relic is worth when you follow its decision, less {threshold}p for each trace a refine takes."
+msgstr "Classées selon la valeur de tout votre stock de chaque relique si vous suivez sa décision, moins {threshold}p par Vestige dépensé pour raffiner."
 
 #. Warning; age reads like "3d 4h".
 #, fuzzy
@@ -12613,9 +12614,10 @@ msgstr "Attendu"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
 msgctxt "relic.expectedHelp"
-msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
-msgstr "En suivant la décision de chaque relique, ou votre propre choix là où vous avez décidé de l’ouvrir quand même : vendre intacte quand cela rapporte plus, ouvrir le reste. Les gains de raffinage ne sont pas inclus ; chaque ouverture varie."
+msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, refining at the refined value less {threshold}p per trace, cracking the rest. Any single crack varies."
+msgstr "En suivant la décision de chaque relique, ou votre propre choix là où vous avez décidé de l’ouvrir quand même : vendre intacte quand cela rapporte plus, raffiner à la valeur raffinée moins {threshold}p par Vestige, ouvrir le reste. Chaque ouverture varie."
 
 #. Status.
 #, fuzzy
@@ -12768,6 +12770,12 @@ msgstr "{rung} : {ev}p attendus, en solo · {traces} Vestiges · {perTrace}p par
 msgctxt "relic.sellAll"
 msgid "Selling all {count} intact at {price}p each."
 msgstr "Vente des {count} intactes à {price}p pièce."
+
+#. Tooltip; rung is a refinement level.
+#, fuzzy
+msgctxt "relic.refineAll"
+msgid "Expected value of refining every one you own to {rung} and cracking it, less {threshold}p for each of the {traces} traces; any single crack varies."
+msgstr "Valeur attendue en raffinant en {rung} puis en ouvrant toutes celles que vous possédez, moins {threshold}p pour chacun des {traces} Vestiges ; chaque ouverture varie."
 
 #. Tooltip.
 #, fuzzy

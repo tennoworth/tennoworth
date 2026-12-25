@@ -12588,9 +12588,10 @@ msgstr "按每次单人开启的预期白金收益排序；阶梯显示精炼能
 
 #. Line under the heading, when the player ranks by whole stack.
 #, fuzzy
+#| msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
 msgctxt "relic.ledeStack"
-msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
-msgstr "按照每种遗物的建议处理时，你全部存货的总价值排序；阶梯显示精炼能带来的额外收益。"
+msgid "Ranked by what your whole stack of each relic is worth when you follow its decision, less {threshold}p for each trace a refine takes."
+msgstr "按照每种遗物的建议处理时，你全部存货的总价值排序；精炼每消耗一个光体扣除 {threshold}p。"
 
 #. Warning; age reads like "3d 4h".
 #, fuzzy
@@ -12613,9 +12614,10 @@ msgstr "期望值"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
 msgctxt "relic.expectedHelp"
-msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
-msgstr "按照每个遗物的决策，或在你选择仍要开启时按你的决定：能卖得更多的就完整出售，其余的开启。不包括精炼收益；每次开启的结果都会有波动。"
+msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, refining at the refined value less {threshold}p per trace, cracking the rest. Any single crack varies."
+msgstr "按照每个遗物的决策，或在你选择仍要开启时按你的决定：能卖得更多的就完整出售，精炼的按精炼后价值减去每光体 {threshold}p 计算，其余的开启。每次开启的结果都会有波动。"
 
 #. Status.
 #, fuzzy
@@ -12768,6 +12770,12 @@ msgstr "{rung}：期望 {ev}p，单人 · {traces} 虚空光体 · 每光体 {pe
 msgctxt "relic.sellAll"
 msgid "Selling all {count} intact at {price}p each."
 msgstr "以每个 {price}p 完整出售全部 {count} 个。"
+
+#. Tooltip; rung is a refinement level.
+#, fuzzy
+msgctxt "relic.refineAll"
+msgid "Expected value of refining every one you own to {rung} and cracking it, less {threshold}p for each of the {traces} traces; any single crack varies."
+msgstr "将你拥有的全部精炼至{rung}并开启的期望值，减去 {traces} 个光体每个 {threshold}p；每次开启的结果都会有波动。"
 
 #. Tooltip.
 #, fuzzy

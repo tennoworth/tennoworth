@@ -12588,9 +12588,10 @@ msgstr "솔로 개봉당 예상 플래티넘 순으로 정렬합니다. 단계�
 
 #. Line under the heading, when the player ranks by whole stack.
 #, fuzzy
+#| msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
 msgctxt "relic.ledeStack"
-msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
-msgstr "각 성유물의 결정을 따를 때 보유분 전체의 가치 순입니다. 단계별 표는 정제로 얼마가 늘어나는지 보여 줍니다."
+msgid "Ranked by what your whole stack of each relic is worth when you follow its decision, less {threshold}p for each trace a refine takes."
+msgstr "각 성유물의 결정을 따를 때 보유분 전체의 가치 순입니다. 정제에 드는 잔영물 하나당 {threshold}p를 뺍니다."
 
 #. Warning; age reads like "3d 4h".
 #, fuzzy
@@ -12613,9 +12614,10 @@ msgstr "기댓값"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
 msgctxt "relic.expectedHelp"
-msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
-msgstr "각 성유물의 판단(또는 그래도 열겠다고 직접 고른 경우 그 선택)을 따릅니다. 원형으로 파는 편이 나으면 팔고, 나머지는 엽니다. 정제 이득은 포함하지 않으며, 개봉 결과는 매번 다릅니다."
+msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, refining at the refined value less {threshold}p per trace, cracking the rest. Any single crack varies."
+msgstr "각 성유물의 판단(또는 그래도 열겠다고 직접 고른 경우 그 선택)을 따릅니다. 원형으로 파는 편이 나으면 팔고, 정제할 것은 정제 후 가치에서 잔영물당 {threshold}p를 빼며, 나머지는 엽니다. 개봉 결과는 매번 다릅니다."
 
 #. Status.
 #, fuzzy
@@ -12768,6 +12770,12 @@ msgstr "{rung}: 솔로 기댓값 {ev}p · 잔영물 {traces}개 · 잔영물당 
 msgctxt "relic.sellAll"
 msgid "Selling all {count} intact at {price}p each."
 msgstr "{count}개 전부 원형으로 개당 {price}p에 판매."
+
+#. Tooltip; rung is a refinement level.
+#, fuzzy
+msgctxt "relic.refineAll"
+msgid "Expected value of refining every one you own to {rung} and cracking it, less {threshold}p for each of the {traces} traces; any single crack varies."
+msgstr "보유한 전부를 {rung}(으)로 정제해 열었을 때의 기댓값에서 잔영물 {traces}개에 대해 하나당 {threshold}p를 뺀 값입니다. 개봉 결과는 매번 다릅니다."
 
 #. Tooltip.
 #, fuzzy

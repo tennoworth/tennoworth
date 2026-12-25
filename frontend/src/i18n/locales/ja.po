@@ -12588,9 +12588,10 @@ msgstr "ソロ開封1回あたりの期待プラチナ順。段階表は精錬�
 
 #. Line under the heading, when the player ranks by whole stack.
 #, fuzzy
+#| msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
 msgctxt "relic.ledeStack"
-msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
-msgstr "各レリックの判断に従った場合の、所持分すべての価値順です。段階表は精錬で増える分を示します。"
+msgid "Ranked by what your whole stack of each relic is worth when you follow its decision, less {threshold}p for each trace a refine takes."
+msgstr "各レリックの判断に従った場合の、所持分すべての価値順です。精錬に使うトレース1つにつき {threshold}p を差し引きます。"
 
 #. Warning; age reads like "3d 4h".
 #, fuzzy
@@ -12613,9 +12614,10 @@ msgstr "期待値"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
 msgctxt "relic.expectedHelp"
-msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
-msgstr "各レリックの判断（自分で開封を選んだ場合はその判断）に従った値です。未開封の方が高く売れるものは売却、それ以外は開封として計算します。精錬による増加は含まず、1回ごとの開封結果はばらつきます。"
+msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, refining at the refined value less {threshold}p per trace, cracking the rest. Any single crack varies."
+msgstr "各レリックの判断（自分で開封を選んだ場合はその判断）に従った値です。未開封の方が高く売れるものは売却、精錬するものは精錬後の価値から1トレースにつき {threshold}p を引き、それ以外は開封として計算します。1回ごとの開封結果はばらつきます。"
 
 #. Status.
 #, fuzzy
@@ -12768,6 +12770,12 @@ msgstr "{rung}：期待値 {ev}p（ソロ） · {traces} トレース · 1トレ
 msgctxt "relic.sellAll"
 msgid "Selling all {count} intact at {price}p each."
 msgstr "未開封の {count} 個すべてを1個 {price}p で売却。"
+
+#. Tooltip; rung is a refinement level.
+#, fuzzy
+msgctxt "relic.refineAll"
+msgid "Expected value of refining every one you own to {rung} and cracking it, less {threshold}p for each of the {traces} traces; any single crack varies."
+msgstr "所持しているすべてを{rung}に精錬して開封した場合の期待値から、{traces} トレースにつき1つあたり {threshold}p を引いた値です。1回ごとの開封結果はばらつきます。"
 
 #. Tooltip.
 #, fuzzy

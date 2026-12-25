@@ -11,6 +11,7 @@ afterEach(cleanup);
 function entry(name: string, owned: number, epp: number, sellNow: number, verdict: RelicVerdict): RelicPlanEntry {
   return {
     relic_slug: name.toLowerCase().replace(/ /g, '_'), relic_name: name, owned, epp, epp_owned: epp * owned,
+    stack_value: verdict === 'sell-intact' ? sellNow * owned : epp * owned, stack_rank: 0,
     sell_now: sellNow, moving_count: 6, total_rewards: 6, rewards: [],
     decision: { ladder: [], best: null, sellNow, movingCount: 6, totalRewards: 6, verdict },
   };
@@ -30,6 +31,20 @@ describe('RelicPlannerView', () => {
     expect(within(screen.getByRole('group', { name: 'Relics summary' })).getByText(/≈225/)).toBeTruthy();
   });
 
+  it('counts a refine at its refined value less its traces, and a plain crack when overruled', async () => {
+    const radiant = { refinement: 'radiant' as const, ev: 30, traces: 100, gainOverIntact: 20, platPerTrace: 0.2 };
+    const refine = entry('Lith R1 Relic', 10, 10, 0, 'refine');
+    const plan = [{ ...refine, stack_value: 150, decision: { ...refine.decision!, best: radiant } }];
+    const relicResult = new DomainResult<RelicPlanEntry[]>(() => []);
+    relicResult.value = plan;
+    relicResult.phase = 'done';
+    const store = { getSetting: () => null, setSetting: async () => {} };
+    render(RelicPlannerView, { props: { relicResult, relicPlan: plan, relicSurfaceAge: null, onretry: () => {}, crackAnyway: new CrackAnyway(store as never) } });
+    expect(screen.getByTitle(/less 0.15p for each of the 1,000 traces/).textContent).toMatch(/≈150\s*p/);
+    await fireEvent.click(screen.getByRole('button', { name: /crack Lith R1 Relic anyway/ }));
+    expect(screen.getByTitle(/cracking every one you own/).textContent).toMatch(/≈100\s*p/);
+  });
+
   it('shows the winning Or sell price as the advice, never as an error', () => {
     const plan = [entry('Meso O2 Relic', 9, 6.3, 15, 'sell-intact'), entry('Meso T7 Relic', 17, 5.3, 4, 'crack')];
     const relicResult = new DomainResult<RelicPlanEntry[]>(() => []);
@@ -43,8 +58,8 @@ describe('RelicPlannerView', () => {
   });
 
   it('sorts by the whole stack on request, says so, and remembers it', async () => {
-    // Per crack, as the planner sends them; by stack the 17 small ones lead.
-    const plan = [entry('Meso O2 Relic', 2, 9, 0, 'crack'), entry('Axi A1 Relic', 3, 6, 20, 'sell-intact'), entry('Meso T7 Relic', 17, 5, 0, 'crack')];
+    // Per crack, as the planner sends them, each with its place by stack.
+    const plan = [{ ...entry('Meso O2 Relic', 2, 9, 0, 'crack'), stack_rank: 2 }, { ...entry('Axi A1 Relic', 3, 6, 20, 'sell-intact'), stack_rank: 1 }, entry('Meso T7 Relic', 17, 5, 0, 'crack')];
     const relicResult = new DomainResult<RelicPlanEntry[]>(() => []);
     relicResult.value = plan;
     relicResult.phase = 'done';
@@ -62,7 +77,7 @@ describe('RelicPlannerView', () => {
     expect(screen.queryByText(/per solo crack/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Whole stack' }).getAttribute('aria-pressed')).toBe('true');
     // Overruling a decision changes the row's value, not its place under the
-    // pointer; the next time the order is chosen it counts.
+    // pointer: the order is by the advice.
     await fireEvent.click(screen.getByRole('button', { name: /crack Axi A1 Relic anyway/ }));
     expect(names()).toEqual(['Meso T7 Relic', 'Axi A1 Relic', 'Meso O2 Relic']);
     view.unmount();

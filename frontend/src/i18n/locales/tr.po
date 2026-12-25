@@ -12588,9 +12588,10 @@ msgstr "Tek başına açılış başına beklenen plata göre sıralı; basamakl
 
 #. Line under the heading, when the player ranks by whole stack.
 #, fuzzy
+#| msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
 msgctxt "relic.ledeStack"
-msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
-msgstr "Her reliğin kararına uyduğunda elindeki tüm kopyaların değerine göre sıralı; basamaklar geliştirmenin ne katacağını gösterir."
+msgid "Ranked by what your whole stack of each relic is worth when you follow its decision, less {threshold}p for each trace a refine takes."
+msgstr "Her reliğin kararına uyduğunda elindeki tüm kopyaların değerine göre sıralı; geliştirmenin harcadığı her İz için {threshold}p düşülür."
 
 #. Warning; age reads like "3d 4h".
 #, fuzzy
@@ -12613,9 +12614,10 @@ msgstr "Beklenen"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
 msgctxt "relic.expectedHelp"
-msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
-msgstr "Her reliğin kararına veya yine de açmayı seçtiğin yerde kendi kararına göre: daha fazla getirdiğinde Sağlam satmak, geri kalanı açmak. Geliştirme kazançları dahil değildir; tek bir açılış değişkenlik gösterir."
+msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, refining at the refined value less {threshold}p per trace, cracking the rest. Any single crack varies."
+msgstr "Her reliğin kararına veya yine de açmayı seçtiğin yerde kendi kararına göre: daha fazla getirdiğinde Sağlam satmak, geliştirileni geliştirilmiş değerinden İz başına {threshold}p düşerek saymak, geri kalanı açmak. Tek bir açılış değişkenlik gösterir."
 
 #. Status.
 #, fuzzy
@@ -12768,6 +12770,12 @@ msgstr "{rung}: beklenen {ev}p, tek başına · {traces} İz · İz başına {pe
 msgctxt "relic.sellAll"
 msgid "Selling all {count} intact at {price}p each."
 msgstr "{count} reliğin tamamı Sağlam olarak tanesi {price}p fiyatla satılıyor."
+
+#. Tooltip; rung is a refinement level.
+#, fuzzy
+msgctxt "relic.refineAll"
+msgid "Expected value of refining every one you own to {rung} and cracking it, less {threshold}p for each of the {traces} traces; any single crack varies."
+msgstr "Sahip olduğun her birini {rung} seviyesine geliştirip açmanın beklenen değeri, {traces} İz'in her biri için {threshold}p düşülmüş; tek bir açılış değişkenlik gösterir."
 
 #. Tooltip.
 #, fuzzy

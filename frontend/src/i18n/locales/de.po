@@ -12588,9 +12588,10 @@ msgstr "Nach erwartetem Platin pro Solo-Öffnung sortiert; die Leiter zeigt, was
 
 #. Line under the heading, when the player ranks by whole stack.
 #, fuzzy
+#| msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
 msgctxt "relic.ledeStack"
-msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
-msgstr "Sortiert danach, was dein ganzer Stapel jedes Relikts wert ist, wenn du seiner Entscheidung folgst; die Leiter zeigt, was Verfeinern bringen würde."
+msgid "Ranked by what your whole stack of each relic is worth when you follow its decision, less {threshold}p for each trace a refine takes."
+msgstr "Sortiert danach, was dein ganzer Stapel jedes Relikts wert ist, wenn du seiner Entscheidung folgst, abzüglich {threshold}p je Spur fürs Verfeinern."
 
 #. Warning; age reads like "3d 4h".
 #, fuzzy
@@ -12613,9 +12614,10 @@ msgstr "Erwartet"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
 msgctxt "relic.expectedHelp"
-msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
-msgstr "Folgt der Entscheidung jedes Relikts oder deiner eigenen, wo du dich fürs Öffnen entschieden hast: intakt verkaufen, wo das mehr bringt, den Rest öffnen. Verfeinerungsgewinne sind nicht enthalten; jede einzelne Öffnung schwankt."
+msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, refining at the refined value less {threshold}p per trace, cracking the rest. Any single crack varies."
+msgstr "Folgt der Entscheidung jedes Relikts oder deiner eigenen, wo du dich fürs Öffnen entschieden hast: intakt verkaufen, wo das mehr bringt, verfeinern zum verfeinerten Wert abzüglich {threshold}p je Spur, den Rest öffnen. Jede einzelne Öffnung schwankt."
 
 #. Status.
 #, fuzzy
@@ -12768,6 +12770,12 @@ msgstr "{rung}: {ev}p erwartet, solo · {traces} Spuren · {perTrace}p pro Spur"
 msgctxt "relic.sellAll"
 msgid "Selling all {count} intact at {price}p each."
 msgstr "Alle {count} intakt für je {price}p verkaufen."
+
+#. Tooltip; rung is a refinement level.
+#, fuzzy
+msgctxt "relic.refineAll"
+msgid "Expected value of refining every one you own to {rung} and cracking it, less {threshold}p for each of the {traces} traces; any single crack varies."
+msgstr "Erwartungswert, wenn du jedes Exemplar in deinem Besitz auf {rung} verfeinerst und öffnest, abzüglich {threshold}p für jede der {traces} Spuren; jede einzelne Öffnung schwankt."
 
 #. Tooltip.
 #, fuzzy
