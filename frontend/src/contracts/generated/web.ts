@@ -857,10 +857,18 @@ components?: { [key in string]: number } | null,
  */
 component_limits?: { [key in string]: number } | null,
 /**
- * The snapshot's clearing price in whole platinum, sent with the item
- * for the slug check.
+ * The snapshot's clearing price for the row.
  */
-reference_low_sell?: number | null,
+clearing_price?: number | null,
+/**
+ * The average of its five cheapest asks; `0` when the snapshot has none.
+ */
+low5_avg?: number | null,
+/**
+ * How many asks that book holds, at the row's own rank or size; absent
+ * when the snapshot does not say.
+ */
+sells?: number | null,
 /**
  * The rank the copies are listed at.
  */
@@ -1099,8 +1107,13 @@ overruled: boolean, };
 
 export type RowBounds = {
 /**
+ * The price the send checks the row's against, in whole platinum; sent
+ * with the item. `null` when the snapshot has none.
+ */
+reference: number | null,
+/**
  * The lowest price the send takes: the minimum listing price, or a third
- * of the snapshot's clearing price when that is higher.
+ * of `reference` when that is higher.
  */
 min_price: number,
 /**
@@ -1126,6 +1139,14 @@ export type RowVerdict = {
  * with no rule of its own, from the 48-hour average; `null` otherwise.
  */
 price_off: PriceOff | null,
+/**
+ * The cheapest seller's ask, when the price sits far enough under it for
+ * My orders to call a listing underpriced; `null` otherwise. The
+ * suggestion follows what an item has sold for, so it can be the lowest
+ * price on offer by a distance, and only the player can say whether to
+ * ask for more. It never refuses the send.
+ */
+under_ask: number | null,
 /**
  * The live asks as read: the one worth competing with, and a skipped
  * troll undercut. `null` before a check or when it failed.
@@ -1660,6 +1681,11 @@ avg: number,
  * 0 means `avg` is the 90-day median.
  */
 vol?: number | null,
+/**
+ * The snapshot's lowest ask at the row's rank or size, compared with until
+ * a live check answers.
+ */
+low_sell: number,
 /**
  * The snapshot figures of the row's rank the rule can start from.
  */

@@ -747,7 +747,7 @@ impl LotTarget {
 
 /// Whether an ask `gap` platinum a copy away from its target is worth a
 /// reprice: both drift gates must pass.
-fn worth_repricing(gap: f64, listed: f64) -> bool {
+pub(crate) fn worth_repricing(gap: f64, listed: f64) -> bool {
     gap >= MIN_DRIFT_PLAT && gap / listed >= DRIFT_PCT
 }
 

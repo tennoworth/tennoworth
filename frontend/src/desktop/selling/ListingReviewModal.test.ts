@@ -106,7 +106,7 @@ describe('ListingReviewModal', () => {
     await fireEvent.input(price, { target: { value: '9' } });
     expect((send as HTMLButtonElement).disabled).toBe(true);
     expect(price.getAttribute('aria-invalid')).toBe('true');
-    const why = "Far under the snapshot's clearing price (30p), so the send refuses it as a likely wrong item. 10p or more passes.";
+    const why = "Far under what this item goes for in the snapshot (30p), so the send refuses it as a likely wrong item. 10p or more passes.";
     expect(document.getElementById(price.getAttribute('aria-describedby') ?? '')?.textContent).toBe(why);
     expect(price.getAttribute('title')).toBe(why);
     expect(screen.getByText(`Ash Prime Blueprint: ${why}`).classList.contains('refusal')).toBe(true);
@@ -477,7 +477,7 @@ describe('ListingReviewModal under a price rule', () => {
     openModal({ rows: [{ ...ruled[0], low_sell: 30, clearing_price: 30 }] });
     await fireEvent.click(screen.getByRole('button', { name: /Check live prices/ }));
     const ask = await screen.findByRole('button', { name: '9p' });
-    expect(ask.getAttribute('title')).toContain("The send refuses that price: it is under a third of the snapshot's clearing price (30p)");
+    expect(ask.getAttribute('title')).toContain("The send refuses that price: it is under a third of what this item goes for in the snapshot (30p)");
     expect(ask.getAttribute('title')).toContain('10p or more passes.');
     cleanup();
     openModal({ rows: [{ ...ruled[0], low_sell: 12, clearing_price: 12 }] });

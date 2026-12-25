@@ -2130,10 +2130,9 @@ msgstr "usa Vendáveis × Média quando não há ofertas de venda ativas"
 
 #. Column guide: Priority. Keep the formula as written.
 #, fuzzy
-#| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
-msgstr "Ordem de prioridade, não platina esperada por dia. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; a utilização da DE aplica depois um peso limitado de 0,75×–1,25×. Utilização em falta ou inválida é neutra. O preço de saída é o anúncio ao vivo mais baixo, elevado à mediana de 90 dias quando esse anúncio é um corte isolado de troll, para que um anúncio de 1p não afunde a linha. Artigos com menos de 3 vendas / 48 h mantêm a prioridade e recebem a etiqueta \"venda lenta\", mas ficam fora das melhores escolhas."
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
+msgstr "Ordem de prioridade, não platina esperada por dia. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; a utilização da DE aplica depois um peso limitado de 0,75×–1,25×. Utilização em falta ou inválida é neutra. O preço de saída é o anúncio ao vivo mais baixo, comparado com o preço a que o artigo se vendeu recentemente: um anúncio abaixo de um terço desse preço é substituído por ele e um acima de 1,5× fica limitado aí, para que um anúncio isolado de troll ou de fantasia não mova a linha. Artigos com menos de 3 vendas / 48 h mantêm a prioridade e recebem a etiqueta \"venda lenta\", mas ficam fora das melhores escolhas."
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -3349,6 +3348,12 @@ msgctxt "review.priceOffSuggested"
 msgid "More than {pct}% off the suggested price ({price}p) - double-check before sending"
 msgstr "Mais de {pct}% afastado do preço sugerido ({price}p) - confirme antes de enviar"
 
+#. Tooltip on a price that sits far below the cheapest seller.
+#, fuzzy
+msgctxt "review.underAsk"
+msgid "Your price ({price}p) is well under the lowest ask ({ask}p): you may be able to ask for more."
+msgstr "O seu preço ({price}p) está muito abaixo da oferta de venda mais baixa ({ask}p): talvez possa pedir mais."
+
 #. Why Send is off, on the price field.
 #, fuzzy
 msgctxt "review.refuse.price"
@@ -3357,10 +3362,9 @@ msgstr "O preço deve ser um número inteiro de {min}p a {max}p."
 
 #. Why Send is off, on the price field.
 #, fuzzy
-#| msgid "Far under the snapshot's lowest ask ({ask}p), so the send refuses it as a likely wrong item. {min}p or more passes."
 msgctxt "review.refuse.underReference"
-msgid "Far under the snapshot's clearing price ({ask}p), so the send refuses it as a likely wrong item. {min}p or more passes."
-msgstr "Muito abaixo do preço de saída do instantâneo ({ask}p), por isso o envio recusa-o como provável item errado. {min}p ou mais passa."
+msgid "Far under what this item goes for in the snapshot ({ask}p), so the send refuses it as a likely wrong item. {min}p or more passes."
+msgstr "Muito abaixo do preço do item no instantâneo ({ask}p), por isso o envio recusa-o como provável item errado. {min}p ou mais passa."
 
 #. Why Send is off, on the price field; {lot} is units per trade.
 #, fuzzy
@@ -3431,10 +3435,9 @@ msgstr "n/d"
 
 #. Tooltip sentence after the online asks, when the live price is too far under the snapshot.
 #, fuzzy
-#| msgid "The send refuses that price: it is under a third of the snapshot's lowest ask ({ask}p), which is how a wrong item looks. Check the item, or leave the row out. {min}p or more passes."
 msgctxt "review.liveUnderReference"
-msgid "The send refuses that price: it is under a third of the snapshot's clearing price ({ask}p), which is how a wrong item looks. Check the item, or leave the row out. {min}p or more passes."
-msgstr "O envio recusa esse preço: está abaixo de um terço do preço de saída do instantâneo ({ask}p), o que indica um item errado. Confirme o item ou deixe a linha de fora. {min}p ou mais passa."
+msgid "The send refuses that price: it is under a third of what this item goes for in the snapshot ({ask}p), which is how a wrong item looks. Check the item, or leave the row out. {min}p or more passes."
+msgstr "O envio recusa esse preço: está abaixo de um terço do preço do item no instantâneo ({ask}p), o que indica um item errado. Confirme o item ou deixe a linha de fora. {min}p ou mais passa."
 
 #. Tooltip.
 #, fuzzy

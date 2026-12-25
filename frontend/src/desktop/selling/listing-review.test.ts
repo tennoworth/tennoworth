@@ -3,13 +3,15 @@ import { ordersRead } from '../../dev/testing/own-orders';
 import { flushSync } from 'svelte';
 import { controllerTestRoot } from '../../dev/testing/controller-test-root.svelte';
 import { createListingReview, reviewRow, sessionReviewRows, sessionTradeLine } from './listing-review.svelte';
-import { selectSession, type SessionCandidate, type SessionRequest } from '../../domain/trade-session';
+import { selectSession, type SessionCandidate, type SessionRequest, type SessionRow } from '../../domain/trade-session';
+import { computeResults } from '../../domain/filter-engine';
+import type { ScoredInventoryFact } from '../../contracts/generated/domain';
 import { ListingController } from './controller.svelte';
 import type { DesktopCapabilities } from '../../contracts/desktop';
 import type { DesktopServices } from '../../contracts/services';
 import type { ListingCandidate } from '../../contracts/listing';
 import type { OwnOrder, OwnOrders } from '../../contracts/generated/desktop';
-import type { TradeSessionState, PlanResponse } from '../../contracts/data';
+import type { Market, OwnedRecord, TradeSessionState, PlanResponse, SessionConstraint } from '../../contracts/data';
 import clearing from '../../../../tests/fixtures/sell-priority/clearing.json';
 
 function deferred<T>() {
@@ -183,6 +185,62 @@ it.each(clearing.cases.map(c => [c.name, c] as const))('sends its own suggestion
   await review.send();
   // Native reads the reference as whole platinum.
   expect(vi.mocked(transport.submitPlan).mock.calls[0]![0][0]).toMatchObject({ reference_low_sell: Math.ceil(c.clearing) });
+});
+
+// Warm Coat on 22 December: it had sold near 45p, but its five cheapest
+// sellers average 5.2p, so 5p is the market and not a wrong item.
+it('lets a price through that matches a book far under the clearing price', async () => {
+  const { c: review, transport } = setup([{ ...rows[0], low_sell: 5, low5_avg: 5.2, sells: 7, avg_price: 45, clearing_price: 45 }]);
+  review.plan[0].platinum = 5;
+  flushSync();
+  expect(review.review.problems).toEqual([]);
+  await review.send();
+  expect(vi.mocked(transport.submitPlan).mock.calls[0]![0][0]).toMatchObject({ platinum: 5, reference_low_sell: 6 });
+});
+
+// One player can make a book of one: its 1p ask is the whole five-ask average.
+it('keeps the clearing price as the check when the book is thin or uncounted', () => {
+  for (const sells of [1, 2, undefined]) {
+    const { c: review } = setup([{ ...rows[0], low_sell: 1, low5_avg: 1, sells, avg_price: 100, clearing_price: 100 }]);
+    review.plan[0].platinum = 10;
+    flushSync();
+    expect(review.review.problems).toEqual(['under-reference']);
+  }
+});
+
+it('counts a ranked row by its own rank, beside a deep unranked book', () => {
+  const tier = { avg: 100, low_sell: 1, low5_avg: 1, vol: 20, sells: 2, median_now: 100, median_90d: 100 };
+  const market = { items: { arcane: { ...tier, avg: 5, low_sell: 5, low5_avg: 5, sells: 40, median_now: 5, median_90d: 5, max_rank: 5, ranked: { rank: 5, ...tier } } } } as unknown as Market;
+  const owned = new Map<string, OwnedRecord>([['arcane|r5', { slug: 'arcane', name: 'Arcane', type: 'Arcanes', count: 1, kept_lvl: 5, leveled: 0, subtype: null, rank: 5 } as OwnedRecord]]);
+  const facts = new Map([['arcane|r5', { key: 'arcane|r5', sellable: 1, clearing_price: 100, sell_score: 50, patience: false, ducats: null, plat_per_100d: null,
+    potential_plat: 100, raw_value: 1, medians_7d: [], median_90d: 100, delta_90d_pct: null, timing: 'neutral',
+    demand: { usage: null, inherited: false, liquidity: 'sells-today', band: null } } as ScoredInventoryFact]]);
+  const [row] = computeResults(owned, market, { minPrice: 0, minOwned: 1, typeFilter: 'all', hideAtLvl: 11, activeTags: new Set(),
+    vaultOnly: false, ducatsOnly: false, minVol: 0, minMedian: 0, typesAny: [], sparesOnly: false, adviceOnly: false }, facts);
+  expect(row).toMatchObject({ rank: 5, low5_avg: 1, sells: 2 });
+  const { c: review } = setup([row!]);
+  review.plan[0].platinum = 10;
+  flushSync();
+  expect(review.review.problems).toEqual(['under-reference']);
+});
+
+// Athodai Receiver on 22 December: 21 sales averaging 19.8p, cheapest seller
+// 50p, 30p suggested. "Far off the average" argued for asking less.
+it('says when the suggestion is well under the cheapest seller, and still sends it', () => {
+  const row = { ...rows[0], low_sell: 50, avg_price: 19.8, volume_48h: 21, clearing_price: 29.7 };
+  const { c: review } = setup([row]);
+  expect(review.plan[0].platinum).toBe(30);
+  expect(review.cautionText(0)).toBe('Your price (30p) is well under the lowest ask (50p): you may be able to ask for more.');
+  expect(review.review.problems).toEqual([]);
+  review.plan[0].include = false;
+  flushSync();
+  expect(review.cautionText(0)).toBeNull();
+});
+
+it('compares a Trade Session row with its cheapest seller, not with its own price', () => {
+  const [row] = sessionReviewRows([{ slug: 'x', platinum: 30, quantity: 1, market: { avg: 19.8, vol: 21, low_sell: 50, low5_avg: 52, sells: 6 } } as unknown as SessionRow],
+    { snapshotId: 1, session: {} as SessionConstraint });
+  expect(row).toMatchObject({ clearing_price: 30, low_sell: 50, low5_avg: 52, sells: 6 });
 });
 
 it('prepares every row for the review with its snapshot, bulk status and own listed copies', () => {

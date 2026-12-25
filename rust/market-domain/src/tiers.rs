@@ -52,12 +52,10 @@ pub fn variant_entry(item: Option<&Value>, subtype: Option<&str>) -> Option<Valu
     for (key, value) in overlay {
         out.insert(key.clone(), value.clone());
     }
-    match overlay.get("thin_median") {
-        Some(value) => {
-            out.insert("thin_median".into(), value.clone());
-        }
-        None => {
-            out.remove("thin_median");
+    // Another size's thin median or ask count says nothing about this one.
+    for key in ["thin_median", "sells"] {
+        if !overlay.contains_key(key) {
+            out.remove(key);
         }
     }
     out.insert("medians_7d".into(), Value::Array(Vec::new()));
@@ -339,6 +337,32 @@ mod tests {
             "by_subtype": { "large": { "avg": 12, "low_sell": 11, "low5_avg": 12, "low20_avg": 13,
                 "top_buy": 9, "vol": 4, "buys": 1, "sells": 2, "median_now": 12, "median_90d": 12, "ratio": 0.5 } }
         })
+    }
+
+    /// The send's wrong-item check reads the ask count beside the five-ask
+    /// average, so a tier's average must never sit beside another book's count.
+    #[test]
+    fn a_tier_without_an_ask_count_does_not_borrow_the_items() {
+        let item = json!({ "low_sell": 9, "low5_avg": 9, "sells": 40, "subtypes": ["small", "large"],
+            "ranked": { "rank": 5, "low_sell": 1, "low5_avg": 1 },
+            "by_subtype": { "small": { "low_sell": 1, "low5_avg": 1 },
+                            "large": { "low_sell": 1, "low5_avg": 1, "sells": 2 } } });
+        let sells = |rank: Option<f64>, subtype: Option<&str>| {
+            let tier = tier_for_row(Some(&item), rank, subtype).unwrap();
+            assert_eq!(
+                tier["low5_avg"],
+                if rank.or(subtype.map(|_| 1.0)).is_some() {
+                    1
+                } else {
+                    9
+                }
+            );
+            tier.get("sells").cloned()
+        };
+        assert_eq!(sells(None, None), Some(json!(40)));
+        assert_eq!(sells(Some(5.0), None), None);
+        assert_eq!(sells(None, Some("small")), None);
+        assert_eq!(sells(None, Some("large")), Some(json!(2)));
     }
 
     #[test]

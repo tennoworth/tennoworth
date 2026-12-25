@@ -582,9 +582,15 @@ the one the review suggested (and, on a row with no price rule of its own,
 from the 48-hour average, or the 90-day median it names for an item with no
 trade in 48 hours) is a caution: a dashed amber `--warn` border and a
 tooltip, described to assistive technology but not marked invalid, and Send
-stays on. A value the send would refuse (a price outside the listing caps or
-far under the snapshot's clearing price, a quantity past what the row may list,
-or units per trade) is marked `aria-invalid="true"`, which draws the `--bad`
+stays on. So is a price well under the cheapest seller, by the gates that mark a
+listing underpriced in My orders: the suggestion follows what an item has sold
+for, so the tooltip names both figures and says the player may ask for more. A
+price already under the asks is never called too high for its average or its
+suggestion, which would argue it further down. A value the send would refuse (a
+price outside the listing caps or under a third of what the item goes for, the
+lower of its clearing price and, in a book of five asks or more, the average of
+its five cheapest, a
+quantity past what the row may list, or units per trade) is marked `aria-invalid="true"`, which draws the `--bad`
 border as `.ui-field` does. Its reason, with what would pass ("10p or more
 passes"), is the field's tooltip and its `aria-describedby`; a scan rank past
 the item's top rank, which has no field, turns the rank text `--bad` with its

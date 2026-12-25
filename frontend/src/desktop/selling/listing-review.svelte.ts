@@ -42,7 +42,12 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     max_rank: number | null;
     in_use: number | null;
     used_by: UsedBy | null;
-    reference_low_sell: number;
+    /** The snapshot's clearing price, five-ask average and lowest ask. */
+    clearing_price: number;
+    low5_avg: number;
+    /** How many asks that average is over, at the row's own rank or size. */
+    sells: number | null;
+    low_sell: number;
     avg: number;
     vol: number | null;
     per_trade: number;
@@ -124,7 +129,7 @@ export function reviewRow(row: InputRow, context: { snapshotId: number | null; b
 export function sessionReviewRows(rows: readonly SessionRow[], context: { snapshotId: number | null; session: SessionConstraint }): InputRow[] {
   return rows.map((r) => ({
     ...r, inventory_snapshot_id: context.snapshotId ?? undefined, proposed_quantity: r.quantity, clearing_price: r.platinum,
-    low_sell: r.platinum, avg_price: r.market.avg, volume_48h: r.market.vol, listed: r.listed ?? 0, session: context.session,
+    low_sell: r.market.low_sell, low5_avg: r.market.low5_avg, sells: r.market.sells, avg_price: r.market.avg, volume_48h: r.market.vol, listed: r.listed ?? 0, session: context.session,
   }));
 }
 
@@ -204,9 +209,10 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         max_rank: (r.market ?? input.market?.items?.[r.slug])?.max_rank ?? null,
         in_use: r.in_use ?? null,
         used_by: r.used_by ?? null,
-        // The clearing price, not the raw ask: one fantasy ask would refuse the
-        // suggested price, and one 1p troll would let any typing mistake through.
-        reference_low_sell: Math.ceil(r.clearing_price) || 0,
+        clearing_price: r.clearing_price,
+        low5_avg: r.low5_avg ?? 0,
+        sells: r.sells ?? null,
+        low_sell: r.low_sell,
         avg: r.avg_price,
         vol: r.volume_48h ?? null,
       };
@@ -431,7 +437,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       const m = r.session ? r.market : undefined;
       const item = r.market ?? input.market?.items?.[r.slug] ?? null;
       return {
-        platinum: r.platinum, prefill: r.prefill, avg: r.avg, vol: r.vol,
+        platinum: r.platinum, prefill: r.prefill, avg: r.avg, vol: r.vol, low_sell: r.low_sell,
         item, apply_variant: r.market == null, subtype: r.subtype ?? undefined, rank: r.rank ?? undefined,
         live: liveFor(r) ?? null, session: !!r.session,
         session_market: m ? { vol: m.vol, avg: m.avg, median_now: m.median_now, median_90d: m.median_90d, thin_median: m.thin_median ?? null } : null,
@@ -457,7 +463,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     rows: plan.map((r) => ({
       include: r.include, platinum: r.platinum, quantity: r.quantity, sellable: r.sellable, per_trade: r.per_trade,
       bulk: r.bulk, session: !!r.session, slug: r.slug, components: r.components ?? null,
-      component_limits: r.component_limits ?? null, reference_low_sell: r.reference_low_sell || null,
+      component_limits: r.component_limits ?? null, clearing_price: r.clearing_price, low5_avg: r.low5_avg, sells: r.sells,
       rank: r.rank, max_rank: r.max_rank, listed: r.listed,
     })),
     session: hasSession ? { remaining: sessionRemaining, budget: plan[0]?.session?.budget ?? 0 } : null,
@@ -476,7 +482,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     const b = bounds;
     switch (problem) {
       case 'price': return t('review.refuse.price', { min: MIN_PLATINUM, max: MAX_PLATINUM });
-      case 'under-reference': return t('review.refuse.underReference', { ask: row.reference_low_sell, min: b?.min_price ?? MIN_PLATINUM });
+      case 'under-reference': return t('review.refuse.underReference', { ask: b?.reference ?? 0, min: b?.min_price ?? MIN_PLATINUM });
       case 'lot-total': return t('review.refuse.lotTotal', { lot, cap: MAX_PLATINUM, max: b?.max_price ?? 0 });
       case 'quantity': return t('review.refuse.quantity');
       case 'over-sellable': return t('review.refuse.overSellable', { max: b?.max_quantity ?? 0 });
@@ -522,9 +528,16 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   }
   let sendNote = $derived(problemText(review.problems, hasSession ? ['components-over', 'over-sellable'] : []));
 
-  /** A price that looks wrong, worded with what it was judged against. */
+  /** Why a price deserves a second look: far from what it was judged
+   *  against, or well under the cheapest seller. */
+  function cautionText(i: number): string | null {
+    const row = plan[i];
+    if (!row?.include) return null;
+    const ask = verdicts[i]?.under_ask;
+    return [priceOffText(i), ask != null ? t('review.underAsk', { price: row.platinum, ask }) : null].filter(Boolean).join(' ') || null;
+  }
   function priceOffText(i: number): string | null {
-    const off = plan[i]?.include ? verdicts[i]?.price_off : null;
+    const off = verdicts[i]?.price_off;
     if (!off) return null;
     if (off.anchor === 'suggested') return t('review.priceOffSuggested', { pct: off.percent, price: off.reference });
     return off.anchor === 'median-90d'
@@ -559,8 +572,8 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     networkError = null;
     const lots = review.lots;
     const items = plan
-      .flatMap((r, i) => r.include ? [{ r, lot: lots[i] }] : [])
-      .map(({ r, lot }) => ({
+      .flatMap((r, i) => r.include ? [{ r, lot: lots[i], reference: review.bounds[i]?.reference }] : [])
+      .map(({ r, lot, reference }) => ({
         inventory_snapshot_id: r.inventory_snapshot_id,
         slug: r.slug,
         platinum: r.platinum,
@@ -572,7 +585,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         visible: false,
         rank: r.rank > 0 ? r.rank : undefined,
         subtype: r.subtype || undefined,
-        reference_low_sell: r.reference_low_sell || undefined,
+        reference_low_sell: reference ?? undefined,
       }));
     try {
       const resp = await input.sendThrough(() => input.transport.submitPlan(items));
@@ -692,7 +705,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     get review() { return review; },
     get sendNote() { return sendNote; },
     get refusals() { return refusals; },
-    priceOffText,
+    cautionText,
     get updatedCount() { return updatedCount; },
     get okCount() { return okCount; },
     get pendingCount() { return pendingCount; },
