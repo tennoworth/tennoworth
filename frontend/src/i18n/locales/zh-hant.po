@@ -7660,6 +7660,12 @@ msgctxt "orders.priceCap"
 msgid "Price {price}p is above the {cap}p cap."
 msgstr "價格 {price}p 超過 {cap}p 的上限。"
 
+#. Toast: the price typed is empty, zero or a fraction.
+#, fuzzy
+msgctxt "orders.priceWhole"
+msgid "Enter a whole number of platinum, {floor}p or more."
+msgstr "請輸入整數白金，至少 {floor}p。"
+
 #. Toast.
 #, fuzzy
 msgctxt "orders.priceFloor"

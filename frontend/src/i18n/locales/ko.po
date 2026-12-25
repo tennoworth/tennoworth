@@ -7660,6 +7660,12 @@ msgctxt "orders.priceCap"
 msgid "Price {price}p is above the {cap}p cap."
 msgstr "가격 {price}p가 상한 {cap}p를 넘습니다."
 
+#. Toast: the price typed is empty, zero or a fraction.
+#, fuzzy
+msgctxt "orders.priceWhole"
+msgid "Enter a whole number of platinum, {floor}p or more."
+msgstr "플래티넘을 {floor}p 이상의 정수로 입력하세요."
+
 #. Toast.
 #, fuzzy
 msgctxt "orders.priceFloor"

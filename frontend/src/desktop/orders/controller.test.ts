@@ -232,6 +232,19 @@ it.each([
   if (!sent) expect(c.toasts).toEqual([expect.objectContaining({ kind: 'error', text: expect.stringContaining('minimum for this lot') })]);
 });
 
+it.each([12.5, 0, -3, null, Number.NaN, ''])('refuses a price of %s with a reason and sends nothing', async (price) => {
+  const updateOrder = vi.fn().mockResolvedValue({ status: 'ok' });
+  const c = setup({ updateOrder });
+  await settle();
+  c.startEdit(c.orders[0]);
+  c.editValue = price as number;
+  await c.saveEdit(c.orders[0]);
+  expect(updateOrder).not.toHaveBeenCalled();
+  // The edit stays open, so the player corrects what they typed.
+  expect(c.editingId).toBe('one');
+  expect(c.toasts).toEqual([expect.objectContaining({ kind: 'error', about: 'one:price', text: 'Enter a whole number of platinum, 5p or more.' })]);
+});
+
 function priced(orders: OwnOrder[], quotes: unknown[], market: unknown, rule: PriceRule = { basis: 'low5-avg', offset: 0 }, prefs: Partial<HealthPrefs> = {}) {
   const updateOrder = vi.fn().mockResolvedValue({ status: 'ok' });
   let controller!: ReturnType<typeof createOrdersController>;
