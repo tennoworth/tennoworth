@@ -1234,6 +1234,35 @@ for (const lang of ['en', 'es', 'ru', 'uk', 'pseudo']) {
   });
 }
 
+test('column groups draw one straight line from header to last row, and the pointer lights its column', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample');
+  await page.locator('.sidebar').getByRole('button', { name: /^Rivens/ }).click();
+  const table = page.getByTestId('rivens-view').locator('table');
+  await expect(table.locator('tbody tr').first()).toBeVisible();
+  const columns = await table.evaluate((t) => {
+    const heads = [...t.querySelectorAll('thead th')];
+    return heads.flatMap((th, i) => (th.hasAttribute('data-group') ? [i] : [])).map((i) => {
+      const lefts = [...t.querySelectorAll('tr')]
+        .filter((r) => r.children.length === heads.length)
+        .map((r) => {
+          const cell = r.children[i] as HTMLElement;
+          return { left: Math.round(cell.getBoundingClientRect().left), border: getComputedStyle(cell).borderLeftWidth };
+        });
+      return lefts;
+    });
+  });
+  expect(columns.length).toBeGreaterThan(2);
+  for (const cells of columns) {
+    expect(new Set(cells.map((c) => c.left)).size, 'every cell in a group column starts at the same x').toBe(1);
+    expect(cells.every((c) => c.border === '1px'), 'every cell carries the group line').toBe(true);
+  }
+  const verdictHead = table.locator('thead th[data-key]');
+  await expect(verdictHead).toHaveCount(1);
+  await table.locator('tbody tr').first().locator('td').nth(3).hover();
+  await expect(table.locator('thead th').nth(3)).toHaveAttribute('data-hot', '');
+  await expect(table.locator('thead th[data-hot]')).toHaveCount(1);
+});
+
 test('the offer check draws each mark beside its own label, in price order, at any width', async ({ page }) => {
   for (const width of [1920, 1200, 600, 320]) {
     await page.setViewportSize({ width, height: 880 });
@@ -1271,35 +1300,6 @@ test('the offer check draws each mark beside its own label, in price order, at a
     const bar = (await scale.locator('.bar').last().boundingBox())!;
     expect(Math.abs(await mark('.you') - (bar.x + bar.width))).toBeLessThan(2);
   }
-});
-
-test('column groups draw one straight line from header to last row, and the pointer lights its column', async ({ page }) => {
-  await page.goto('/?preview-desktop&sample');
-  await page.locator('.sidebar').getByRole('button', { name: /^Rivens/ }).click();
-  const table = page.getByTestId('rivens-view').locator('table');
-  await expect(table.locator('tbody tr').first()).toBeVisible();
-  const columns = await table.evaluate((t) => {
-    const heads = [...t.querySelectorAll('thead th')];
-    return heads.flatMap((th, i) => (th.hasAttribute('data-group') ? [i] : [])).map((i) => {
-      const lefts = [...t.querySelectorAll('tr')]
-        .filter((r) => r.children.length === heads.length)
-        .map((r) => {
-          const cell = r.children[i] as HTMLElement;
-          return { left: Math.round(cell.getBoundingClientRect().left), border: getComputedStyle(cell).borderLeftWidth };
-        });
-      return lefts;
-    });
-  });
-  expect(columns.length).toBeGreaterThan(2);
-  for (const cells of columns) {
-    expect(new Set(cells.map((c) => c.left)).size, 'every cell in a group column starts at the same x').toBe(1);
-    expect(cells.every((c) => c.border === '1px'), 'every cell carries the group line').toBe(true);
-  }
-  const verdictHead = table.locator('thead th[data-key]');
-  await expect(verdictHead).toHaveCount(1);
-  await table.locator('tbody tr').first().locator('td').nth(3).hover();
-  await expect(table.locator('thead th').nth(3)).toHaveAttribute('data-hot', '');
-  await expect(table.locator('thead th[data-hot]')).toHaveCount(1);
 });
 
 test('Sell filters popover closes on Escape and returns focus to its trigger', async ({ page }) => {

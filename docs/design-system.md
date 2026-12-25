@@ -1020,7 +1020,8 @@ numbers share a line, stats list one per line with the sign in its own
 gutter, and Comps and Check offer sit under the weapon and open drawers under
 the row. Its rows grow with their stats, so their rule is a snapped border
 rather than the shared background tile, which Chromium blurs when a row edge
-lands on a half pixel.
+lands on a half pixel. The columns widen to their header, so a longer language is
+neither cut nor split inside a word.
 
 With price sharing available, a quiet rating sits under each verdict's
 reasons, above a dotted rule: "Verdict right?" with Yes and No. No opens a
@@ -1037,8 +1038,7 @@ roll may sell for more, wherever the offer sits. Players' prices follow as a
 separate line (sellers, median, week, that reports are not checked, and whether
 the sample is small or not recent) and change no word of the answer, because reports can be planted ([price-reports.md](price-reports.md)).
 Check it in `?preview-desktop&sample`, `sample=riven-prices-none` and
-`sample=riven-prices-old`. The Rivens columns widen to their header, so a longer
-language is neither cut nor split inside a word.
+`sample=riven-prices-old`.
 
 ### Row cursor and button hover
 
