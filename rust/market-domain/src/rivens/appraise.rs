@@ -205,7 +205,7 @@ pub fn distribution_of(tier: Option<&RivenTier>) -> Option<Distribution> {
 
 /// Ratio of mean to median - how far a few large sales drag the average.
 pub fn skew_of(dist: &Distribution) -> Option<f64> {
-    (dist.median > 0.0 && dist.avg > 0.0).then(|| dist.avg / dist.median)
+    (dist.median > 0.0 && dist.avg > 0.0).then_some(dist.avg / dist.median)
 }
 
 pub fn placement_of(price: f64, dist: &Distribution) -> Placement {
