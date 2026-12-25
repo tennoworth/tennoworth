@@ -374,6 +374,7 @@ it('takes a listing the app closed for a sale down at once, for good', async () 
 });
 
 it('a background refresh that fails keeps the rows and says nothing', async () => {
+  const errors = vi.spyOn(console, 'error');
   const fetchOrders = vi.fn().mockResolvedValueOnce(ordersRead([order])).mockRejectedValue(new Error('network down'));
   const { c, summaries } = offScreen({ fetchOrders });
   await settle();
@@ -383,6 +384,7 @@ it('a background refresh that fails keeps the rows and says nothing', async () =
   expect(c.phase).toBe('done');
   expect(c.asOf('one')).toBe(before);
   expect(summaries.at(-1)).toEqual({ live: 1, issues: 0 });
+  expect(errors).not.toHaveBeenCalled();
 });
 
 it('drops the last account’s listings and totals the moment the account changes', async () => {
