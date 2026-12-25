@@ -3265,6 +3265,12 @@ msgctxt "review.col.subtotal"
 msgid "Subtotal"
 msgstr "小計"
 
+#. The same note while the row is ticked.
+#, fuzzy
+msgctxt "review.adviceHoldTicked"
+msgid "Advice: wait. Ticked, so it will be listed."
+msgstr "建議：等待。已勾選，將會上架。"
+
 #. Note under an item name: the Advice column says to wait on this item, so its row starts unticked. "Wait" is the Advice column's verdict.
 #, fuzzy
 #| msgid "Advice: hold. Left out unless you tick it."
@@ -4940,6 +4946,12 @@ msgstr "直接賣給 {bid}p 的最高買價，相較於這些部件會<bad>−{a
 msgctxt "sets.sellWhole"
 msgid "{count, plural, one {The full set asks <b>{ask}p</b>, enough over its parts to be worth selling whole.} other {The # full sets ask <b>{ask}p</b> each, enough over their parts to be worth selling whole.}}"
 msgstr "{count, plural, one {整套要價 <b>{ask}p</b>，比部件高出不少，值得整套出售。} other {# 整套每套要價 <b>{ask}p</b>，比部件高出不少，值得整套出售。}}"
+
+#. Explanation when the advice is to wait on the set: its parts are not offered singly either. Keep <b>.
+#, fuzzy
+msgctxt "sets.wholeWaits"
+msgid "{count, plural, one {The full set (<b>{ask}p</b>) sells better whole, so it waits.} other {The # full sets (<b>{ask}p</b> each) sell better whole, so they wait.}}"
+msgstr "{count, plural, one {整套（<b>{ask}p</b>）整體出售更划算，因此等待。} other {# 整套（每套 <b>{ask}p</b>）整體出售更划算，因此等待。}}"
 
 #. Explanation after the full sets; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy

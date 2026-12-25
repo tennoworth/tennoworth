@@ -3265,6 +3265,12 @@ msgctxt "review.col.subtotal"
 msgid "Subtotal"
 msgstr "Разом"
 
+#. The same note while the row is ticked.
+#, fuzzy
+msgctxt "review.adviceHoldTicked"
+msgid "Advice: wait. Ticked, so it will be listed."
+msgstr "Порада: чекати. Позначено, тому буде виставлено."
+
 #. Note under an item name: the Advice column says to wait on this item, so its row starts unticked. "Wait" is the Advice column's verdict.
 #, fuzzy
 #| msgid "Advice: hold. Left out unless you tick it."
@@ -4940,6 +4946,12 @@ msgstr "Миттєвий продаж за найвищою ціною купі�
 msgctxt "sets.sellWhole"
 msgid "{count, plural, one {The full set asks <b>{ask}p</b>, enough over its parts to be worth selling whole.} other {The # full sets ask <b>{ask}p</b> each, enough over their parts to be worth selling whole.}}"
 msgstr "{count, plural, one {# повний набір коштує <b>{ask}p</b>: помітно дорожче за частини, вигідніше продати цілим.} few {# повні набори коштують по <b>{ask}p</b>: помітно дорожче за частини, вигідніше продати цілими.} many {# повних наборів коштують по <b>{ask}p</b>: помітно дорожче за частини, вигідніше продати цілими.} other {# повного набору коштують по <b>{ask}p</b>: помітно дорожче за частини, вигідніше продати цілими.}}"
+
+#. Explanation when the advice is to wait on the set: its parts are not offered singly either. Keep <b>.
+#, fuzzy
+msgctxt "sets.wholeWaits"
+msgid "{count, plural, one {The full set (<b>{ask}p</b>) sells better whole, so it waits.} other {The # full sets (<b>{ask}p</b> each) sell better whole, so they wait.}}"
+msgstr "{count, plural, one {# повний набір (<b>{ask}p</b>) вигідніше продати цілим, тому він чекає.} few {# повні набори (по <b>{ask}p</b>) вигідніше продати цілими, тому вони чекають.} many {# повних наборів (по <b>{ask}p</b>) вигідніше продати цілими, тому вони чекають.} other {# повного набору (по <b>{ask}p</b>) вигідніше продати цілими, тому вони чекають.}}"
 
 #. Explanation after the full sets; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy

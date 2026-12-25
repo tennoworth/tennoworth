@@ -237,7 +237,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let setResult = $derived(workspace.setResult);
   const setPicks = createSetPicks({
     get active() { return visited.has('sets'); }, get epoch() { return workspace.calculationEpoch; }, get market() { return inventory.market; },
-    get recos() { return workspace.setRecos; }, get completeSets() { return workspace.completeSets; }, get sellable() { return workspace.availableOwned; },
+    get recos() { return workspace.setRecos; }, get completeSets() { return workspace.completeSets; }, get setsPhase() { return workspace.completeResult.phase; }, get setsError() { return workspace.completeResult.error; }, get sellable() { return workspace.availableOwned; },
     get copies() { return workspace.guidanceAvailability; }, get facts() { return workspace.defaultFacts.value; }, get advice() { return workspace.adviceMap; },
     listedFor: (row) => workspace.listedFor(row),
   }, notesServices);
@@ -942,7 +942,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('sets')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'sets')}>
-      <SetPicksView marketNotice={marketBlocked ? marketNotice : undefined} empty={workspace.noSets} onkeep={openKeepEditor} onscan={() => void inventory.pullInventory()} {inventory} {setSurfaceAge} {keepSection} {guidanceUnavailable} {setResult} {setRecos} {adviceMap} onretry={() => workspace.calculationEpoch += 1}
+      <SetPicksView marketNotice={marketBlocked ? marketNotice : undefined} empty={workspace.noSets} onkeep={openKeepEditor} onscan={() => void inventory.pullInventory()} {inventory} {setSurfaceAge} {keepSection} {guidanceUnavailable} {setResult} setRecos={[...setPicks.recos]} toList={setPicks.toList} {adviceMap} onretry={() => workspace.calculationEpoch += 1}
         picks={setPicks.picks} picksPending={workspace.picksPending || defaultFacts.phase === 'loading' || !setPicks.settled} picksError={defaultFacts.error ?? setPicks.error}
         canList={listingQuantitiesKnown} blockReason={listingBlockReason} checkLabel={listingActionLabel} oncheck={checkListingRequirements} onlist={(rows) => { if (listingQuantitiesKnown) void listing.openListingFlow(rows.map(forReview)); }} />
     </div>

@@ -92,36 +92,113 @@ pub enum SetPickAction {
     Wait,
 }
 
+/// A part a Set picks row lists: the copies Sell offers of it, and Sell's
+/// answer on it.
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct SetPickPart {
+    pub slug: String,
+    pub count: f64,
+    pub act: Option<Act>,
+}
+
 /// A Set picks row and the answers Sell gives what it would list.
 #[derive(Debug, Clone, Deserialize, TS)]
 pub struct SetPickRequest {
-    pub kind: SetRecoKind,
-    pub set_wins: Option<bool>,
+    pub reco: SetReco,
     /// Sell's answer on the set, for a row that sells sets.
     pub set_act: Option<Act>,
-    /// Sell's answer on each part the row lists.
-    pub part_acts: Vec<Option<Act>>,
+    pub parts: Vec<SetPickPart>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct SetPickAnswer {
+    pub set_slug: String,
+    pub action: SetPickAction,
+    /// What the row says to list is worth; everything it holds when it says
+    /// to wait; the gain of completing a set.
+    pub plat: f64,
+    /// The parts' share of `plat`.
+    pub parts_plat: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct SetPicks {
+    /// Most valuable first.
+    pub rows: Vec<SetPickAnswer>,
+    /// What the rows say to list now, together: no set to complete, nothing
+    /// that waits.
+    pub to_list: f64,
+}
+
+fn waits(act: &Option<Act>) -> bool {
+    *act == Some(Act::Wait)
 }
 
 /// The row's instruction. Sell and Set picks must not send the player two
 /// ways about one item, so a row names only what Sell would not hold: a set
 /// to wait on leaves its spares to list, and a row with nothing else waits.
-pub fn set_pick_action(r: &SetPickRequest) -> SetPickAction {
-    if matches!(r.kind, SetRecoKind::NearComplete) {
+fn set_pick_action(r: &SetPickRequest) -> SetPickAction {
+    if matches!(r.reco.kind, SetRecoKind::NearComplete) {
         return SetPickAction::CompleteSet;
     }
-    let sells_sets = matches!(r.kind, SetRecoKind::CompleteWithExtras) && r.set_wins == Some(true);
-    let waits = |act: &Option<Act>| *act == Some(Act::Wait);
-    let parts_wait = r.part_acts.iter().all(waits);
-    if sells_sets && !waits(&r.set_act) {
+    let parts_wait = r.parts.iter().all(|part| waits(&part.act));
+    if sells_sets(&r.reco) && !waits(&r.set_act) {
         SetPickAction::SellSets
-    } else if parts_wait && (sells_sets || !r.part_acts.is_empty()) {
+    } else if parts_wait && (sells_sets(&r.reco) || !r.parts.is_empty()) {
         SetPickAction::Wait
-    } else if sells_sets || matches!(r.kind, SetRecoKind::Extras) {
+    } else if sells_sets(&r.reco) || matches!(r.reco.kind, SetRecoKind::Extras) {
         SetPickAction::ListSpares
     } else {
         SetPickAction::ListParts
     }
+}
+
+fn sells_sets(reco: &SetReco) -> bool {
+    matches!(reco.kind, SetRecoKind::CompleteWithExtras) && reco.set_wins == Some(true)
+}
+
+fn set_pick(r: &SetPickRequest) -> SetPickAnswer {
+    let action = set_pick_action(r);
+    let counts = |act: &Option<Act>| action == SetPickAction::Wait || !waits(act);
+    let ask = |slug: &str| {
+        let spares = r.reco.spares.iter().flatten();
+        spares
+            .filter(|spare| spare.slug == slug)
+            .map(|spare| spare.low_sell)
+            .sum::<f64>()
+    };
+    let parts_plat = r
+        .parts
+        .iter()
+        .filter(|part| counts(&part.act))
+        .map(|part| part.count * ask(&part.slug))
+        .sum();
+    let sets_plat = if sells_sets(&r.reco) && counts(&r.set_act) {
+        r.reco.sets.unwrap_or(0.0) * r.reco.set_low_sell.unwrap_or(0.0)
+    } else {
+        0.0
+    };
+    SetPickAnswer {
+        set_slug: r.reco.set_slug.clone(),
+        action,
+        plat: if action == SetPickAction::CompleteSet {
+            r.reco.net_plat
+        } else {
+            sets_plat + parts_plat
+        },
+        parts_plat,
+    }
+}
+
+pub fn set_picks(requests: &[SetPickRequest]) -> SetPicks {
+    let mut rows: Vec<SetPickAnswer> = requests.iter().map(set_pick).collect();
+    rows.sort_by(|a, b| b.plat.total_cmp(&a.plat));
+    let to_list = rows
+        .iter()
+        .filter(|row| !matches!(row.action, SetPickAction::CompleteSet | SetPickAction::Wait))
+        .map(|row| row.plat)
+        .sum();
+    SetPicks { rows, to_list }
 }
 /// Copies of one part a Set picks row lists as parts.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
@@ -791,12 +868,22 @@ mod complete_set_tests {
         use SetPickAction::*;
         let wait = Some(Act::Wait);
         let sell = Some(Act::SellNow);
-        let action = |kind, set_wins, set_act, part_acts: &[Option<Act>]| {
+        let action = |kind: SetRecoKind,
+                      set_wins: Option<bool>,
+                      set_act,
+                      part_acts: &[Option<Act>]| {
+            let reco = json!({ "kind": kind, "set_slug": "x_set", "set_name": "X", "parts": [], "set_wins": set_wins, "net_plat": 1.0 });
             set_pick_action(&SetPickRequest {
-                kind,
-                set_wins,
+                reco: serde_json::from_value(reco).unwrap(),
                 set_act,
-                part_acts: part_acts.to_vec(),
+                parts: part_acts
+                    .iter()
+                    .map(|act| SetPickPart {
+                        slug: "a".into(),
+                        count: 1.0,
+                        act: *act,
+                    })
+                    .collect(),
             })
         };
         let extras = |acts: &[Option<Act>]| action(SetRecoKind::Extras, None, None, acts);
@@ -818,6 +905,48 @@ mod complete_set_tests {
             action(SetRecoKind::NearComplete, None, wait, &[]),
             CompleteSet
         );
+    }
+
+    #[test]
+    fn a_row_is_worth_what_it_says_to_list() {
+        use SetPickAction::*;
+        // Two sets at 60p and one spare of each part, at 10p and 20p.
+        let whole = |set_act, a, b| {
+            let reco = json!({ "kind": "complete-with-extras", "set_slug": "x_set", "set_name": "X", "parts": [], "set_wins": true,
+                "sets": 2.0, "set_low_sell": 60.0, "net_plat": 150.0, "spares": [
+                    { "slug": "a", "name": "A", "count": 1.0, "low_sell": 10.0 }, { "slug": "b", "name": "B", "count": 1.0, "low_sell": 20.0 }] });
+            let part = |slug: &str, act| SetPickPart {
+                slug: slug.into(),
+                count: 1.0,
+                act,
+            };
+            SetPickRequest {
+                reco: serde_json::from_value(reco).unwrap(),
+                set_act,
+                parts: vec![part("a", a), part("b", b)],
+            }
+        };
+        let wait = Some(Act::Wait);
+        let read = |r: SetPickRequest| {
+            let picks = set_picks(&[r]);
+            let row = &picks.rows[0];
+            (row.action, row.plat, row.parts_plat, picks.to_list)
+        };
+        assert_eq!(
+            read(whole(None, None, None)),
+            (SellSets, 150.0, 30.0, 150.0)
+        );
+        assert_eq!(
+            read(whole(wait, None, None)),
+            (ListSpares, 30.0, 30.0, 30.0)
+        );
+        assert_eq!(
+            read(whole(wait, None, wait)),
+            (ListSpares, 10.0, 10.0, 10.0)
+        );
+        assert_eq!(read(whole(None, wait, wait)), (SellSets, 120.0, 0.0, 120.0));
+        // Waiting on everything shows its worth and adds nothing to list.
+        assert_eq!(read(whole(wait, wait, wait)), (Wait, 150.0, 30.0, 0.0));
     }
 
     #[test]

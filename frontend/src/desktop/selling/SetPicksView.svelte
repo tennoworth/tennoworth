@@ -12,7 +12,7 @@ import { formatLocale, t } from '../../i18n/i18n.svelte';
 import { NOTE_LABEL, setAdvice } from './advice';
 import type { SetPick } from './set-picks.svelte';
 import type { ListingCandidate } from '../../contracts/listing';
-  let { inventory, setSurfaceAge, keepSection, guidanceUnavailable, setResult, setRecos, adviceMap, onretry, picks, picksPending = false, picksError = null, canList, blockReason = null, checkLabel, oncheck, onlist, empty = null, marketNotice, onkeep, onscan }: {
+  let { inventory, setSurfaceAge, keepSection, guidanceUnavailable, setResult, setRecos, adviceMap, onretry, picks, toList = 0, picksPending = false, picksError = null, canList, blockReason = null, checkLabel, oncheck, onlist, empty = null, marketNotice, onkeep, onscan }: {
     inventory: InventoryController;
     setSurfaceAge: string | null;
     keepSection: Snippet;
@@ -23,6 +23,8 @@ import type { ListingCandidate } from '../../contracts/listing';
     onretry: () => void;
     /** What each row tells the player to do and the rows it lists, by set. */
     picks: ReadonlyMap<string, SetPick>;
+    /** What the rows say to list now, together. */
+    toList?: number;
     /** Sell has not scored the parts yet, so no row can say what to do. */
     picksPending?: boolean;
     picksError?: string | null;
@@ -47,13 +49,15 @@ import type { ListingCandidate } from '../../contracts/listing';
   // A complete set's row sells the sets only when they beat their parts
   // (planners::sells_as_set, the answer Sell and Trade Session give).
   const sellsSets = (r: SetReco) => r.kind === 'complete-with-extras' && r.set_wins === true;
-  // Near-complete rows show the gain from completing a set; the others what
-  // listing brings. Only the latter add up to plat the player can list, and
-  // not while the row says to wait.
-  let toList = $derived(setRecos.filter((r) => !['complete_set', 'wait', undefined].includes(picks.get(r.set_slug)?.action)).reduce((n, r) => n + r.net_plat, 0));
   const partName = (r: SetReco, name: string) => name.startsWith(`${r.set_name} `) ? name.slice(r.set_name.length + 1) : name;
+  /** The parts the row says to list: none that wait, unless all do. */
+  function listedSpares(r: SetReco) {
+    const pick = picks.get(r.set_slug);
+    return (r.spares ?? []).filter((s) => pick?.action === 'wait' || !pick?.waits.some((w) => w.slug === s.slug));
+  }
+  const setWaits = (r: SetReco) => !!picks.get(r.set_slug)?.waits.some((w) => w.slug === r.set_slug);
   function spareList(r: SetReco): string {
-    return (r.spares ?? []).map((s) => `${partName(r, s.name)}${s.count > 1 ? ` ×${s.count}` : ''}`).join(', ');
+    return listedSpares(r).map((s) => `${partName(r, s.name)}${s.count > 1 ? ` ×${s.count}` : ''}`).join(', ');
   }
   /** Copies of the listed parts the unfinished set still needs. */
   function keptBack(r: SetReco): number {
@@ -141,7 +145,7 @@ import type { ListingCandidate } from '../../contracts/listing';
                   <button type="button" class={['btn', { ghost: pick.action === 'wait' }]} aria-label="{label}: {r.set_name}" disabled={!canList || !pick.rows.length} title={canList ? undefined : blockReason} onclick={() => onlist(pick.rows)}>{label}</button>
                 {:else if pick}{t(DO.complete_set)}{/if}
               </td>
-              <td data-shell class="price">{r.kind === 'near-complete' ? '+' : ''}{r.net_plat}<span data-shell class="unit">p</span></td>
+              <td data-shell class="price">{r.kind === 'near-complete' ? '+' : ''}{pick?.plat ?? r.net_plat}<span data-shell class="unit">p</span></td>
               <td data-shell>
                 {#if r.set_vol !== undefined && (r.kind === 'near-complete' || sellsSets(r))}
                   {#if r.set_vol < 1}
@@ -166,16 +170,16 @@ import type { ListingCandidate } from '../../contracts/listing';
                   {/if}
                 {:else if r.kind === 'complete-with-extras'}
                   {#if sellsSets(r)}
-                    <Rich text={t('sets.sellWhole', { count: r.sets ?? 0, ask: r.set_low_sell ?? '' })} />
-                    {#if r.spares?.length}<Rich text={t('sets.sparesBeside', { plat: r.extras_plat ?? '', parts: spareList(r) })} />{/if}
+                    <Rich text={t(setWaits(r) ? 'sets.wholeWaits' : 'sets.sellWhole', { count: r.sets ?? 0, ask: r.set_low_sell ?? '' })} />
+                    {#if listedSpares(r).length}<Rich text={t('sets.sparesBeside', { plat: pick?.partsPlat ?? r.extras_plat ?? '', parts: spareList(r) })} />{/if}
                   {:else if r.set_wins === false}
-                    <Rich text={t('sets.partsBeatSet', { plat: r.net_plat, parts: spareList(r) })} />
+                    <Rich text={t('sets.partsBeatSet', { plat: pick?.partsPlat ?? r.net_plat, parts: spareList(r) })} />
                   {:else}
                     <!-- No set price, so no verdict: the parts are what can be listed. -->
-                    <Rich text={t('sets.noSetPrice', { plat: r.net_plat, parts: spareList(r) })} />
+                    <Rich text={t('sets.noSetPrice', { plat: pick?.partsPlat ?? r.net_plat, parts: spareList(r) })} />
                   {/if}
                 {:else}
-                  <Rich text={t('sets.duplicateParts', { count: r.extras ?? 0, plat: r.extras_plat ?? '', parts: spareList(r) })} />
+                  <Rich text={t('sets.duplicateParts', { count: listedSpares(r).reduce((n, s) => n + s.count, 0), plat: pick?.partsPlat ?? r.extras_plat ?? '', parts: spareList(r) })} />
                   {t('sets.keptBack', { count: keptBack(r) })}
                 {/if}
                 {#if waiting.length}<span data-shell>{t('sets.waits', { items: waiting.map((w) => `${partName(r, w.name)} (${w.why})`).join(', ') })}</span>{/if}
