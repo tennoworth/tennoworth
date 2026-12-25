@@ -179,3 +179,40 @@ fn build_reads_and_locks_the_named_data_dir_outside_a_checkout() {
     assert!(!root.join(".wfm-output.lock").exists());
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+/// The desk's advice ships in the homepage's copy, and a history that cannot
+/// be read costs the advice its year, never the prices.
+#[test]
+fn build_publishes_the_sell_board_without_a_readable_history() {
+    let dir = stage_fixtures("build");
+    let csv = dir.join("wfm_results.csv");
+    let rows = std::fs::read_to_string(&csv).unwrap();
+    let risen = rows.replace("384,43.2,37,33,", "384,43.2,45,33,");
+    assert_ne!(rows, risen);
+    std::fs::write(&csv, risen).unwrap();
+    std::fs::create_dir(dir.join("history.json")).unwrap();
+    let out = run(
+        &[
+            "build",
+            "--fixtures-dir",
+            dir.to_str().unwrap(),
+            "--now",
+            "2026-07-01T12:00:00Z",
+        ],
+        &dir,
+    );
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success(), "build failed:\n{said}");
+    assert!(said.contains("sell board: read"), "{said}");
+    let read = |name: &str| -> serde_json::Value {
+        serde_json::from_slice(&std::fs::read(dir.join(name)).unwrap()).unwrap()
+    };
+    let board = &read("market.json")["sell_board"];
+    assert_eq!(board["sell_now"], serde_json::json!(["primed_continuity"]));
+    assert_eq!(
+        board["answers"]["primed_continuity"],
+        serde_json::json!({ "act": "sell_now", "basis": "price" })
+    );
+    assert_eq!(&read("market-home.json")["sell_board"], board);
+    assert!(read("market-public.json").get("sell_board").is_none());
+}

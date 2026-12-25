@@ -47,7 +47,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(banner).toHaveCount(0);
       if (surface === 'hosted') {
         await page.reload();
-        await expect(page.getByTestId('market-browser')).toBeVisible();
+        await expect(page.getByTestId('market-desk')).toBeVisible();
         await expect(banner).toHaveCount(0);
       } else {
         await page.locator('.sidebar').getByRole('button', { name: /^Notifications/ }).click();
@@ -68,7 +68,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.route('**/announcements.json', route => offline ? route.abort() : route.fulfill({ json: feed }));
       await page.goto(surface === 'hosted' ? '/' : '/?preview-desktop&sample');
       const banner = page.getByRole('region', { name: title, exact: true });
-      await expect(page.getByTestId('market-browser').or(page.locator('.workspace'))).toBeVisible();
+      await expect(page.getByTestId('market-desk').or(page.locator('.workspace'))).toBeVisible();
       await expect(banner).toHaveCount(0);
       await page.clock.setFixedTime(new Date('2026-10-13T00:00:00Z'));
       await page.evaluate(() => window.dispatchEvent(new Event('focus')));

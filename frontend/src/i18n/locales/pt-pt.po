@@ -14623,30 +14623,6 @@ msgctxt "market.col.demandHelp"
 msgid "Live buyers ÷ live sellers - > 1 means buyers outnumber sellers"
 msgstr "Compradores ativos ÷ vendedores ativos - > 1 significa mais compradores do que vendedores"
 
-#. Text before a link. Keep the trailing space.
-#, fuzzy
-msgctxt "market.handoffBefore"
-msgid "Own · Priority · Stack value fill in when the "
-msgstr "Tem · Prioridade · Valor total são preenchidos quando a "
-
-#. Link text.
-#, fuzzy
-msgctxt "market.desktopApp"
-msgid "desktop app"
-msgstr "aplicação para computador"
-
-#. Text after the link. Keep the leading space.
-#, fuzzy
-msgctxt "market.handoffAfter"
-msgid " scans your inventory - free, Windows + Linux, no login."
-msgstr " analisa o seu inventário - gratuita, Windows + Linux, sem início de sessão."
-
-#. Link.
-#, fuzzy
-msgctxt "market.seeCompleted"
-msgid "↓ see the completed row"
-msgstr "↓ ver a linha preenchida"
-
 #. Note.
 #, fuzzy
 msgctxt "market.fillOnScan"
@@ -14794,12 +14770,6 @@ msgstr "Mostrar top {count}"
 msgctxt "market.allItems"
 msgid "All {count} items"
 msgstr "Todos os {count} itens"
-
-#. Link.
-#, fuzzy
-msgctxt "market.ducatMath"
-msgid "Ducat math for what you own →"
-msgstr "Contas de Ducats para o que tem →"
 
 #. Screen reader name.
 #, fuzzy

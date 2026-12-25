@@ -1,25 +1,13 @@
 <script lang="ts">
-  import { fitTable } from '../../ui/table-fit';
-  import FeatureRail from './FeatureRail.svelte';
   import CopyButton from '../../ui/CopyButton.svelte';
-  import { wfmItemUrl } from '../../ui/format';
-  import Sparkline from '../../ui/Sparkline.svelte';
-  import AvgPrice from '../../ui/AvgPrice.svelte';
-  import { avgIsMedian } from '../../domain/avg-basis';
-  import { t } from '../../i18n/i18n.svelte';
-  import { hasSparkline } from '../../ui/sparkline';
+  import { fitTable } from '../../ui/table-fit';
   import { LINUX_INSTALL_COMMAND } from './install-command';
-  import type { HandoffRow } from '../../domain/market-browse';
+  import { money, type DeskRow } from '../market/desk';
 
-  // The hand-off panel on the informational landing (hosted site only -
-  // HostedShell renders it; a desktop user is already in the app).
-  // The SAME rows the visitor just read in the search table, now with
-  // Own · Priority · Stack value filled (sample owned counts, everything else
-  // from the snapshot), beside a site-vs-app table and the two install buttons.
-  // The install commands, first-run notes and the verify/signature information
-  // live under one disclosure - they carry information but they aren't the
-  // pitch. Anchor: <section id="desktop">.
-  let { rows = [] }: { rows?: HandoffRow[] } = $props();
+  let { rows = [] }: {
+    /** Items the pipeline picked for a sample inventory, at real prices. */
+    rows?: Array<DeskRow & { owned: number }>;
+  } = $props();
 
   // Two platforms, two tabs: Windows installer and Linux AppImage.
   type Os = 'windows' | 'linux';
@@ -85,103 +73,37 @@
   const PTRACE_CMD = 'sudo sysctl kernel.yama.ptrace_scope=0';
   const isLinux = $derived(activeOs === 'linux');
 
-  const compare = [
-    { what: 'Prices, trends, vault status', site: 'ok', app: 'ok' },
-    { what: 'Your inventory, ranked', site: '-', app: 'ok scan' },
-    { what: 'Top picks · sets · relics · spares', site: '-', app: 'ok' },
-    { what: 'List & manage WFM orders', site: '-', app: 'ok' },
-    { what: 'Listing health, live top-of-book', site: '-', app: 'ok' },
-    { what: 'Login', site: 'none', app: 'only to list' },
-    { what: 'Where your data lives', site: 'nowhere', app: 'your machine' },
-  ] as const;
 </script>
 
-{#snippet mark(v: string)}
-  {#if v === 'ok'}<span class="ok">✓</span>
-  {:else if v === 'ok scan'}<span class="ok">✓</span> scan
-  {:else if v === '-'}<span class="no">-</span>
-  {:else}{v}{/if}
-{/snippet}
-
-{#snippet handoffRows()}
+<section id="desktop" class="wrap tw pitch" aria-labelledby="desktop-title">
+  <div class="rail"><h2 id="desktop-title">Desktop app</h2></div>
+  <div class="halves">
+    <div class="say">
+      <h3>See which of these you already own.</h3>
+      <p>The app reads your inventory on your own PC, ranks what to sell, and lists it on warframe.market when you say so.</p>
+      <div class="get">
+        <a class="btn primary lg" href={RELEASES} target="_blank" rel="noopener noreferrer">Download for Windows</a>
+        <button type="button" class="btn lg" onclick={() => openInstall('linux')} aria-expanded={installOpen} aria-controls="desktop-install">Linux and Steam Deck</button>
+      </div>
+      <p>Free and open source. No Overwolf, no ads, no TennoWorth account.</p>
+      <p><a href="#trust">Is this safe? Can I get banned?</a></p>
+    </div>
+    <div class="demo">
       {#if rows.length}
         <div class="scroll" {@attach fitTable}>
-        <table class="tw handoff-table">
-          <thead><tr>
-            <th class="l">Item</th>
-            <th data-drop="2">Avg</th>
-            <th data-drop="3">Δ 90d</th>
-            <th data-drop="1">Trend</th>
-            <th data-drop="1">Vol 48h</th>
-            <th data-drop="3" class="you y1" title="How many you own - read from your inventory by the scan">Own</th>
-            <th class="you" title="Priority from price × likely sell-through × bounded DE usage; not expected plat/day">Priority</th>
-            <th class="you" title="Sellable copies × the Avg price (the 48 h average, or the 90-day median for an item with no trade in 48 h)">Stack value</th>
-            <th data-drop="3" class="you"></th>
-          </tr></thead>
-          <tbody>
-            {#each rows as r (r.slug)}
-              <tr>
-                <td class="l">
-                  <a href={wfmItemUrl(r.slug)} target="_blank" rel="noopener noreferrer">{r.name}</a>
-                  {#if r.vault === 'vaulted'}<span class="tag vaulted">vaulted</span>{:else if r.vault === 'vaulting-soon'}<span class="tag soon">soon</span>{/if}
-                </td>
-                <td class="price"><AvgPrice avg={r.avg} vol={r.vol} unit /></td>
-                <td>
-                  {#if r.deltaPct != null && Math.abs(r.deltaPct) >= 1}
-                    {#if r.deltaPct > 0}<span class="up">▲{r.deltaPct.toFixed(0)}%</span>{:else}<span class="down">▼{Math.abs(r.deltaPct).toFixed(0)}%</span>{/if}
-                  {:else}<span class="flat">·</span>{/if}
-                </td>
-                <td>
-                  {#if hasSparkline(r.medians_7d)}
-                    <Sparkline series={r.medians_7d} baseline={r.median90} />
-                  {:else}<span class="faint">-</span>{/if}
-                </td>
-                <td>{r.vol.toLocaleString()}</td>
-                <td class="you y1">{r.owned}</td>
-                <td class="you score">{r.score.toLocaleString()}</td>
-                <td class="you">{r.potential.toLocaleString()}<span class="unit">p</span></td>
-                <td class="you act"><span class="btn xs" aria-hidden="true">List</span></td>
-              </tr>
-            {/each}
-          </tbody>
-        </table>
+          <table class="tw sample">
+            <thead><tr><th class="l">Item</th><th>You own</th><th data-drop="1">Price</th><th>Worth</th></tr></thead>
+            <tbody>
+              {#each rows as row (row.slug)}
+                <tr><td class="l">{row.name}</td><td>{row.owned}</td><td class="price">{money(row.price)}</td><td class="price">{money(row.price == null ? null : row.price * row.owned)}</td></tr>
+              {/each}
+            </tbody>
+          </table>
         </div>
-        {#if rows.some((r) => avgIsMedian(r.avg, r.vol))}<div class="line median-note"><span class="exp"><span aria-hidden="true">*</span> {t('market.medianAvg')}</span></div>{/if}
       {/if}
-      <div class="line">
-        <span class="exp">Priority ranks what to list from price, likely sell-through, and a bounded DE usage weight - it is not expected plat/day. Stack value remains the unweighted value of the copies you can sell. Owned counts here are sample values; the desktop app scans the running game and fills these. Nothing is uploaded; no WFM login until you list.</span>
-      </div>
-{/snippet}
-
-<!-- One desktop pitch: the app's surfaces as tabs, whose Sell tab is the visitor's own rows completed by the app, with the comparison and the downloads beside them. -->
-<section id="desktop" class="wrap tw handoff" aria-label="TennoWorth Desktop">
-  <div class="rail">
-    <h3>Desktop app</h3>
-    <span class="exp">Own any of this? Same rows, plus what you own, what it's worth to <em>you</em>, and one-click listing on warframe.market. Every number in the tabs is a sample.</span>
-  </div>
-
-  <div class="hbody">
-    <div class="rows">
-      <FeatureRail embedded ownRows={rows.length ? handoffRows : undefined} />
-    </div>
-    <div class="side">
-      <table class="tw cmp" aria-label="This site versus the desktop app">
-        <thead><tr><th class="l">&nbsp;</th><th>Site</th><th>App</th></tr></thead>
-        <tbody>
-          {#each compare as c (c.what)}
-            <tr><td class="l">{c.what}</td><td>{@render mark(c.site)}</td><td>{@render mark(c.app)}</td></tr>
-          {/each}
-        </tbody>
-      </table>
-      <div class="cta">
-        <a class="btn lg" href={RELEASES} target="_blank" rel="noopener noreferrer">Windows · .exe</a>
-        <button type="button" class="btn lg" onclick={() => openInstall(activeOs === 'windows' ? 'linux' : activeOs)} aria-expanded={installOpen} aria-controls="desktop-install">Linux · AppImage</button>
-        <span class="fine">free · open source · reads memory only<br />unsigned Windows build - see Install &amp; verify</span>
-      </div>
+      <div class="line"><span class="exp">{#if rows.length}A sample inventory at real prices.{' '}{/if}The app also covers sets and spare parts, relics, rivens, price watches and a sales ledger. <a href="/desktop/">Look around the app</a></span></div>
     </div>
   </div>
-
-  <div class="line"><span class="exp">Is this safe? Can I get banned? The honest answer, and what the app reads, are in <a href="#trust">Trust &amp; safety ↓</a></span></div>
 
   <details class="disc install" id="desktop-install" bind:open={installOpen}>
     <summary>
@@ -260,45 +182,19 @@
 </section>
 
 <style>
-  /* Avg drops at fit step 3 (data-drop="2"); its footnote goes with it. The
-     step is set by script, so the compiler cannot see it in the markup. */
-  .scroll:global(:is([data-fit="3"], [data-fit="4"])) + .median-note { display: none; }
-  .handoff { scroll-margin-top: var(--s3); }
-  /* Rows + CTA on the left, the comparison table in a 24rem right column. */
-  .hbody { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; }
-  .side { display: flex; flex-direction: column; min-width: 0; }
-  .rows { border-right: 1px var(--rule) var(--hairline); min-width: 0; display: flex; flex-direction: column; }
-  .rows .scroll { overflow-x: auto; }
-  .rows :global(.handoff-table) { min-width: 42rem; }
-  .rows .line {
-    display: flex; align-items: center; gap: var(--s2);
-    min-height: var(--rail); padding: var(--s2) var(--inset);
-    border-top: 1px var(--rule) var(--hairline);
-    font-size: var(--text-caption); line-height: 1rem; color: var(--muted);
-  }
-  .rows .line .exp { white-space: normal; }
-  .cta {
-    display: flex; align-items: center; gap: var(--s2);
-    padding: var(--s3) var(--inset);
-    border-top: 1px var(--rule) var(--hairline);
-    margin-top: auto;
-  }
-  .cta { flex-wrap: wrap; }
-  .cta .fine { color: var(--muted); /* informational - --faint is decorative-only */ font-size: var(--text-caption); line-height: 1rem; flex-basis: 100%; }
-  .cmp { font-size: var(--text-caption); }
-  /* Words wrap so the comparison fits the side column on a phone. */
-  .cmp td { height: 1.5rem; font-family: var(--font-body); color: var(--muted); white-space: normal; }
-  .cmp td.l { color: var(--fg); }
-  .cmp .ok { color: var(--good); }
-  .cmp .no { color: var(--muted); }
-  @media (max-width: 900px) {
-    .hbody { grid-template-columns: 1fr; }
-    .rows { border-right: none; border-bottom: 1px var(--rule) var(--hairline); }
+  .pitch { scroll-margin-top: var(--s3); }
+  .halves { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+  .say { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s3); padding: var(--s5) var(--s5) var(--s5) var(--inset); border-right: 1px solid var(--hairline); font-family: var(--font-body); }
+  .say h3 { margin: 0; font: 600 var(--text-statement)/1.25 var(--font-body); letter-spacing: 0; text-transform: none; text-wrap: balance; color: var(--fg); }
+  .say p { margin: 0; max-width: 44ch; font-size: var(--text-body); line-height: 1.5; color: var(--muted); }
+  .get { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  .demo { display: flex; flex-direction: column; min-width: 0; }
+  .demo .line { margin-top: auto; padding: var(--s2) var(--inset); border-top: 1px var(--rule) var(--hairline); font-size: var(--text-caption); }
+  @media (max-width: 48rem) {
+    .halves { grid-template-columns: minmax(0, 1fr); }
+    .say { padding: var(--s4) var(--inset); border-right: 0; border-bottom: 1px solid var(--hairline); }
   }
 
-  /* Two disclosures under the panel: the ban answer, then install & verify.
-     Same rail chrome, so they read as one pair of quiet rows rather than
-     two different widgets. */
   .disc { border-top: 1px solid var(--border); }
   .disc > summary {
     display: flex; align-items: center; gap: var(--s2);

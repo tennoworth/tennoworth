@@ -1,0 +1,77 @@
+import type { Market } from '../../contracts/data';
+import type { BoardAnswer } from '../../contracts/generated/domain';
+import type { BrowseRow } from '../../domain/market-browse';
+import { call } from '../../domain/native';
+import type { SetVerdict } from '../../contracts/generated/web';
+import { utcDay } from '../../features/calendar/time';
+import { plat } from '../../ui/format';
+
+/** One item as the desk shows it: its row, and everything its story needs. */
+export interface DeskRow extends BrowseRow {
+  /** The latest daily median; the 90-day one for an item with no trade in
+   *  48 hours, whose latest can be weeks old. */
+  price: number | null;
+  quiet: boolean;
+  low90: number | null;
+  high90: number | null;
+}
+
+const positive = (n: unknown): number | null => typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : null;
+
+export function deskRow(market: Market, row: BrowseRow): DeskRow {
+  const entry = market.items[row.slug];
+  const quiet = !(row.vol > 0);
+  const low = positive(entry?.donch_bot_90d), high = positive(entry?.donch_top_90d);
+  return {
+    ...row, quiet,
+    price: (quiet ? null : positive(entry?.median_now)) ?? row.median90 ?? positive(row.avg),
+    deltaPct: quiet ? null : row.deltaPct,
+    low90: low != null && high != null && high > low ? low : null,
+    high90: low != null && high != null && high > low ? high : null,
+  };
+}
+
+export interface PartsSale { total: number; sales: number; rule: SetVerdict }
+
+/** A set against its parts, by the app's own rule. Null when any part has no
+ *  price or no known quantity: a partial total would undersell the parts. */
+export function partsSale(market: Market, row: DeskRow): PartsSale | null {
+  const parts = market.set_to_parts?.[row.slug]?.parts;
+  if (!parts?.length || row.price == null) return null;
+  let total = 0, sales = 0;
+  for (const part of parts) {
+    const price = positive(market.items[part.slug]?.median_now);
+    if (price == null || !part.quantity) return null;
+    total += price * part.quantity;
+    sales += part.quantity;
+  }
+  const rule = call({ op: 'set_verdict', input: { set_price: row.price, parts_total: total, set_volume: row.vol } });
+  return { total, sales, rule };
+}
+
+export interface AnswerText { act: 'sell' | 'wait' | null; head: string; why: string }
+
+/** The app's answer in a sentence. The order comes from the snapshot; this
+ *  only words it. */
+export function answerText(answer: BoardAnswer | undefined, row: DeskRow): AnswerText {
+  if (answer?.act) return { act: answer.act === 'sell_now' ? 'sell' : 'wait', head: answer.act === 'sell_now' ? 'Sell now.' : 'Better to wait.', why: reason(answer) };
+  if (answer) return { act: null, head: 'No strong call.', why: answer.basis === 'calendar' ? reason(answer) : 'Its price is falling while far more are sold than usual, and only about half of drops like this recover within a month.' };
+  if (row.price == null) return { act: null, head: 'No price yet.', why: 'Nobody has traded it recently.' };
+  return { act: null, head: 'No strong call.', why: row.quiet ? 'Nobody has traded it in the last 48 hours.' : 'Nothing marks today as a good or a bad day to sell it.' };
+}
+
+function reason({ act, cause }: BoardAnswer): string {
+  const day = (iso: string) => { const ms = Date.parse(`${iso}T00:00:00Z`); return Number.isFinite(ms) ? utcDay(ms, true) : iso; };
+  switch (cause?.kind) {
+    case 'released': return `It came out ${cause.days} days ago, and new Primes usually get cheaper over their first weeks.`;
+    case 'unvaulted': return `It returned to the drop tables for good ${cause.days} days ago, so supply keeps growing.`;
+    case 'reprint': return `Prime Resurgence sells it until ${day(cause.until)}, and prices usually slip while it does.`;
+    case 'relic_reprint': return `Prime Resurgence relics drop it until ${day(cause.until)}, which adds supply.`;
+    case 'post_vault': return `It was vaulted ${cause.days} days ago, and prices usually climb for months after that.`;
+    case 'year_high': return `It is at ${cause.pct}% of its highest price in a year.`;
+    case 'vault_soon': return `It may be vaulted in about ${cause.days} days, and prices usually climb after that.`;
+    default: return act === 'sell_now' ? 'It is near its highest price in 90 days.' : 'It is near its lowest price in 90 days, and dips like this usually pass within a month.';
+  }
+}
+
+export const money = (n: number | null): string => n == null ? '-' : `${plat(n)}p`;

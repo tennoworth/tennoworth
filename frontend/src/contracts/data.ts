@@ -1,6 +1,8 @@
 // Shared snapshot, inventory, and desktop command data contracts. Optional
 // snapshot surfaces retain their unknown/missing states at each consumer.
 
+import type { SellBoard } from './generated/domain';
+
 // market.json
 
 /** Per-slug market entry baked by `tennoworth-pipeline build`. */
@@ -294,6 +296,9 @@ export interface Market {
   }>;
   /** Absent on snapshots built before the pipeline published it. */
   handoff_sample?: HandoffPick[] | null;
+  /** The desktop's advice for every item, worked out by the pipeline because it
+   *  needs the year of history. Absent on snapshots built before it did. */
+  sell_board?: SellBoard | null;
 }
 
 export interface EventRewardItem {

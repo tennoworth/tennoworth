@@ -69,9 +69,9 @@ for (const mode of ['light', 'dark'] as const) for (const size of [{ width:320, 
 for (const size of [{ width:320, height:740 }, { width:390, height:844 }, { width:768, height:1024 }, { width:820, height:1180 }, { width:1360, height:880 }, { width:1920, height:1080 }]) test(`landing table cells are never cut ${size.width}`, async ({ page }) => {
   await page.setViewportSize(size);
   await page.goto('/?q=prime');
-  await expect(page.locator('.mini-table').first()).toBeVisible();
+  await expect(page.locator('.desk tbody tr').first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.locator('.handoff-table')).toBeVisible();
+  await expect(page.locator('table.sample')).toBeVisible();
   const cut = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('main table.tw :is(td, th)')]
     .filter(cell => cell.getClientRects().length && cell.scrollWidth > cell.clientWidth + 1).map(cell => cell.textContent?.trim()));
   expect(cut).toEqual([]);
@@ -90,7 +90,7 @@ for (const width of [320, 390, 768, 1360]) test(`the site strip keeps its height
   const strip = page.locator('header.statusbar');
   const loading = (await strip.boundingBox())!.height;
   release();
-  await expect(page.locator('.mini-table').first()).toBeVisible();
+  await expect(page.locator('.desk tbody tr').first()).toBeVisible();
   expect((await strip.boundingBox())!.height).toBe(loading);
   if (width <= 390) {
     const rows = await strip.evaluate(header => new Set([...header.children].filter(c => c.getClientRects().length).map(c => Math.round(c.getBoundingClientRect().top))).size);
@@ -499,7 +499,7 @@ test('the 404 search works without JavaScript and lands on the restored search',
   await page.getByRole('searchbox', { name:'Search the market' }).fill('bo prime');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('textbox', { name:'Search items' })).toHaveValue('bo prime');
-  await expect(page.getByRole('region', { name:/Search results/ }).getByRole('link', { name:'Bo Prime Set', exact:true })).toBeVisible();
+  await expect(page.getByRole('region', { name:/Search results/ }).getByRole('button', { name:'Bo Prime Set', exact:true })).toBeVisible();
 });
 
 test('Back from an item page returns to the same search', async ({ page }) => {
@@ -508,12 +508,13 @@ test('Back from an item page returns to the same search', async ({ page }) => {
   await search.fill('bo prime');
   await expect(page).toHaveURL(/\/\?q=bo\+prime$/);
   const results = page.getByRole('region', { name:/Search results/ });
-  await results.getByRole('link', { name:'Bo Prime Set', exact:true }).click();
+  await results.getByRole('button', { name:'Bo Prime Set', exact:true }).click();
+  await page.getByRole('link', { name:'Full price page' }).click();
   await expect(page).toHaveURL(/\/items\/bo_prime_set\/$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/\?q=bo\+prime$/);
   await expect(search).toHaveValue('bo prime');
-  await expect(results.getByRole('link', { name:'Bo Prime Set', exact:true })).toBeVisible();
+  await expect(results.getByRole('button', { name:'Bo Prime Set', exact:true })).toBeVisible();
 });
 
 test('prerendered words are never covered, and sorting the ducat table glides its rows', async ({ page }) => {
@@ -539,4 +540,33 @@ test('prerendered words are never covered, and sorting the ducat table glides it
   });
   expect(gliding).toBeGreaterThan(0);
   expect(await page.evaluate(() => (window as any).covers)).toBe(0);
+});
+
+test('on a phone the ink crosses wrapped tabs without flooding the strip', async ({ page }) => {
+  // A slow runner can spend a whole quarter-second animation between two frames.
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      const o = options as KeyframeAnimationOptions;
+      return animate.call(this, frames, { ...o, duration: Number(o.duration) * 4, delay: (o.delay ?? 0) * 4 });
+    };
+  });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/desktop/');
+  await expect(page.locator('html[data-motion]')).toHaveCount(1);
+  const share = await page.evaluate(async () => {
+    const strip = document.querySelector<HTMLElement>('[aria-label="Desktop app surfaces"]')!;
+    const tabs = strip.querySelectorAll<HTMLElement>('[role=tab]');
+    strip.scrollIntoView();
+    tabs[tabs.length - 1].click();
+    let most = 0;
+    for (let i = 0; i < 90 && (i < 5 || strip.querySelector('.ink-travel')); i++) {
+      await new Promise(requestAnimationFrame);
+      const ink = strip.querySelector('.ink-travel')?.getBoundingClientRect();
+      if (ink) most = Math.max(most, ink.height / strip.getBoundingClientRect().height);
+    }
+    return most;
+  });
+  expect(share).toBeGreaterThan(0);
+  expect(share).toBeLessThan(0.6);
 });

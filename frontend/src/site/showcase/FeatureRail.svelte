@@ -79,17 +79,10 @@
     },
   ];
 
-  // Embedded in the desktop hand-off panel on the hosted landing: no panel
-  // chrome of its own, and the Sell tab shows the visitor's own rows (the
-  // hand-off table) instead of a sample, so the two pitches are one.
   let {
-    ownRows,
-    embedded = false,
     title = 'The rest of the app, in miniature',
     getApp = { href: '#desktop', label: '↑ get the app' },
   }: {
-    ownRows?: import('svelte').Snippet;
-    embedded?: boolean;
     /** The downloads page has no first part for "the rest of" to follow. */
     title?: string;
     /** Where the downloads are on this page. */
@@ -224,10 +217,6 @@
     {#each TABS as t (t.id)}
       {#if active === t.id}
         <div class="panel" role="tabpanel" id="frp-{t.id}" aria-labelledby="frt-{t.id}" tabindex="0">
-          {#if t.id === 'sell' && ownRows}
-            <p class="desc">{t.blurb}</p>
-            {@render ownRows()}
-          {:else}
           <p class="desc">{t.blurb}</p>
 
           <div class="mini scroll" {@attach fitTable}>
@@ -413,7 +402,6 @@
               clears 22p each - under the crack, so run it.
             </p>
           {/if}
-          {/if}
         </div>
       {/if}
     {/each}
@@ -421,9 +409,6 @@
 
 {/snippet}
 
-{#if embedded}
-  {@render railBody()}
-{:else}
 <section class="wrap tw rail-panel" aria-labelledby="feature-rail-h">
   <div class="rail">
     <h3 id="feature-rail-h">{title}</h3>
@@ -438,7 +423,6 @@
     <a href={getApp.href}>{getApp.label}</a>
   </div>
 </section>
-{/if}
 
 <style>
   /* Tab list left, panel right; the list collapses to a wrapping strip above

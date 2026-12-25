@@ -187,6 +187,11 @@ function drawData(root: Element): void {
     play(bar, [{ transform: 'scaleY(0)', transformOrigin: '0 100%' }, { transform: 'none', transformOrigin: '0 100%' }], 260, { delay: 120 }));
 }
 
+/** A chart the visitor just asked for draws from its first day to its last. */
+export const drawChart: Attachment<SVGElement> = (chart) => {
+  if (moves()) play(chart, [{ clipPath: 'inset(-10% 100% -10% 0)' }, { clipPath: 'inset(-10% 0 -10% 0)' }], 260, { easing: IN_OUT });
+};
+
 function decodeTitle(pane: Element): void {
   const title = pane.querySelector<HTMLElement>('.view-header h2');
   if (!title || !shown(title) || title.hasAttribute('aria-label')) return;

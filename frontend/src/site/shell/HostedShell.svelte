@@ -1,20 +1,21 @@
 <script lang="ts">
 import Introduction from '../pages/Introduction.svelte';
-import Links from '../pages/Links.svelte';
-import { ago, marketFreshness as marketFreshnessBucket, plat } from '../../ui/format';
 import SiteHeader from './SiteHeader.svelte';
 import SiteFooter from './SiteFooter.svelte';
-import { onMount, tick } from 'svelte';
+import { onMount, tick, untrack } from 'svelte';
 import { followSelection, startMotion } from '../../ui/motion';
-import MarketBrowser from '../../features/market/MarketBrowser.svelte';
+import Guides from '../pages/Guides.svelte';
+import ComingUp from '../market/ComingUp.svelte';
+import MarketDesk from '../market/MarketDesk.svelte';
+import MoreData, { isExtra, type Extra } from '../market/MoreData.svelte';
+import { deskRow, money } from '../market/desk';
+import { boardRows, buildBrowseIndex, handoffSample } from '../../domain/market-browse';
 import SiteReportSheet from '../../features/report/SiteReportSheet.svelte';
 import MarketAnnouncement from '../../features/announcements/MarketAnnouncement.svelte';
 import DesktopShowcase from '../showcase/DesktopShowcase.svelte';
 import RetryNotice from '../../ui/RetryNotice.svelte';
 import LoadingRows from '../../ui/LoadingRows.svelte';
 import Faq from '../../features/faq/Faq.svelte';
-import UsageChart from '../showcase/UsageChart.svelte';
-import CalendarView from '../../features/calendar/CalendarView.svelte';
 import { loadHomeMarket, revalidateHomeMarket, startHostedMarketRevalidation } from '../../adapters/market';
 import { HostedTransport } from '../../adapters/hosted';
 import { baroLocation } from '../../ui/format';
@@ -33,7 +34,7 @@ function findReported(typed: string) {
   return {
     item: { slug, name: shown || typed.replace(/\s+/g, ' ').trim() },
     facts: [
-      { key: 'Avg', value: `${plat(entry.avg)}p` },
+      { key: 'Price', value: money(deskRow(market!, boardRows(market!, index, [slug])[0]!).price) },
       { key: 'Vol 48h', value: entry.vol.toLocaleString('en') },
     ],
   };
@@ -67,14 +68,31 @@ let voidTrader = $derived.by(() => {
 let displayNow = $state(Date.now());
 // Only a newer valid snapshot replaces the shown one, so search and other page
 // state carry over, and a failed check changes nothing.
-// A #calendar, #faq or #trust link points into sections that render only once
-// the market arrives, after the browser's own anchor scroll has given up.
+const index = $derived(buildBrowseIndex(market));
+const sample = $derived(market ? handoffSample(market, index).map(row => ({ ...deskRow(market!, row), owned: row.owned })) : []);
+// Links to a folded section open it first, from this page or another.
+let extra = $state<Extra | null>(null);
+let allQuestions = $state(false);
+async function reveal(hash: string): Promise<void> {
+  const id = decodeURIComponent(hash.slice(1));
+  if (!id) return;
+  if (isExtra(id)) extra = id;
+  if (id === 'trust') allQuestions = true;
+  await tick();
+  document.getElementById(id)?.scrollIntoView({ block: 'start' });
+}
+function followHash(event: MouseEvent): void {
+  if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  const link = (event.target as Element).closest?.('a');
+  if (link?.hash && link.origin === location.origin && link.pathname === location.pathname) void reveal(link.hash);
+}
+// The sections a link points into render only once the market arrives, after
+// the browser's own anchor scroll has given up.
 let anchorDone = false;
 $effect(() => {
   if (anchorDone || !(market || marketError)) return;
   anchorDone = true;
-  const id = decodeURIComponent(location.hash.slice(1));
-  if (id) void tick().then(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }));
+  untrack(() => void reveal(location.hash));
 });
 onMount(startMotion);
 onMount(() => startHostedMarketRevalidation(async () => {
@@ -94,58 +112,49 @@ onMount(() => {
     };
   });
 let baroState = $derived(voidTrader ? baroPhase(voidTrader.activation, voidTrader.expiry, displayNow) : null);
-let marketStaleness = $derived(ago(market?.updated_at, displayNow));
-let marketFreshness = $derived(marketFreshnessBucket(market?.updated_at, displayNow));
 </script>
+
+<svelte:document onclick={followHash} />
 
 <a class="skip-navigation" href={market ? '#item-search' : '#hosted-content'} onclick={(event) => { event.preventDefault(); (document.querySelector<HTMLElement>('[data-shortcut-search]') ?? document.getElementById('hosted-content'))?.focus(); }}>{market ? 'Skip to item search' : 'Skip to content'}</a>
 <main id="hosted-content" tabindex="-1" data-shell class="landing" {@attach followSelection()} oncontextmenu={(e) => reportSheet?.contextmenu(e)} onpointerdown={(e) => reportSheet?.pointerdown(e)} onpointermove={(e) => reportSheet?.pointermove(e)} onpointerup={() => reportSheet?.pointerup()} onpointercancel={() => reportSheet?.pointerup()} onclickcapture={(e) => reportSheet?.click(e)}>
   <SiteHeader home stamp={market?.updated_at ?? null} now={displayNow} loading={!market && !marketError} failed={marketError && !market} baro={baroState} baroPending={!market && !marketError} />
-  <!-- One lede line under the strip (the strip's descriptor already says what this is); search is the first control. -->
   <Introduction />
 
   <MarketAnnouncement now={displayNow} {store} load={() => transport.loadAnnouncements()} />
 
-  
-    
-
-    {#if marketError && !market}
-      <RetryNotice message="Couldn't load the market snapshot, so search and the price lists are unavailable right now." onretry={() => (marketAttempt += 1)} />
-      <DesktopShowcase />
-    {:else if !market}
-      <!-- The market panels' space is held while the snapshot loads, so the sections below never sit at the top and then drop ~3000px when it arrives. -->
-      <div data-shell class="landing-loading">
-        <LoadingRows framed rows={10} label="Loading market prices…" />
-      </div>
-    {:else}
-      
-        <!-- Hosted: the browser hands the visitor off to the desktop app with
-             the same rows completed (DesktopShowcase renders inside the
-             browser's flow so it can use the browser's sample rows). -->
-        <MarketBrowser market={market} staleness={marketStaleness} freshness={marketFreshness} loadHistory={() => transport.loadHistory()} handoff={handoffPanel} syncUrl />
-      
-    {/if}
-  
-
-  
-
-
-  {#if market}
-    <div data-shell id="calendar" class="hosted-calendar">
-      <CalendarView {market} now={displayNow} loadAnnouncements={() => transport.loadAnnouncements()} {store} surface="hosted" />
+  {#if marketError && !market}
+    <RetryNotice message="Couldn't load the market snapshot, so search and the price lists are unavailable right now." onretry={() => (marketAttempt += 1)} />
+  {:else if !market}
+    <!-- The desk's space is held while the snapshot loads, so the sections below never sit at the top and then drop when it arrives. -->
+    <div data-shell class="landing-loading">
+      <LoadingRows framed rows={10} label="Loading market prices…" />
     </div>
+  {:else}
+    <MarketDesk {market} {index} loadHistory={() => transport.loadHistory()} />
   {/if}
   <!-- Later sections wait for the market, so the page never shows them first. -->
   {#if market || marketError}
-    <UsageChart />
-    <Faq />
+    <DesktopShowcase rows={sample} />
+    <div class={['pair', { alone: !market }]}>
+      {#if market}<ComingUp {market} now={displayNow} />{/if}
+      <Guides />
+    </div>
+    <div class="questions">
+      <Faq brief={!allQuestions} />
+      {#if !allQuestions}<button type="button" class="btn" onclick={() => (allQuestions = true)}>All questions</button>{/if}
+    </div>
+    <MoreData {market} now={displayNow} {store} loadAnnouncements={() => transport.loadAnnouncements()} bind:open={extra} />
   {/if}
 
-  <Links />
   <SiteFooter home stamp={market?.updated_at ?? null} {theme} {store} shortcuts onreport={() => reportSheet?.openBlank()} />
   <SiteReportSheet bind:this={reportSheet} context={reportContext} version={`build ${__APP_COMMIT__}`} find={findReported} />
 </main>
 
-{#snippet handoffPanel(rows: import('svelte').ComponentProps<typeof DesktopShowcase>['rows'])}
-  <DesktopShowcase {rows} />
-{/snippet}
+<style>
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--stack); }
+  .pair.alone { grid-template-columns: minmax(0, 1fr); }
+  .questions { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s2); }
+  .questions > :global(.faq) { box-sizing: border-box; width: 100%; margin: 0; }
+  @media (max-width: 48rem) { .pair { grid-template-columns: minmax(0, 1fr); } }
+</style>
