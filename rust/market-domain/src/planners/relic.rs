@@ -258,10 +258,10 @@ pub fn relic_plan(r: &PlannerRequest) -> Vec<RelicPlanEntry> {
             decision,
         });
     }
-    let mut by_stack: Vec<usize> = (0..out.len()).collect();
-    by_stack.sort_by(|&a, &b| out[b].stack_value.total_cmp(&out[a].stack_value));
-    for (rank, index) in by_stack.into_iter().enumerate() {
-        out[index].stack_rank = rank;
+    let mut by_stack: Vec<&mut RelicPlanEntry> = out.iter_mut().collect();
+    by_stack.sort_by(|a, b| b.stack_value.total_cmp(&a.stack_value));
+    for (rank, entry) in by_stack.into_iter().enumerate() {
+        entry.stack_rank = rank;
     }
     out.sort_by(|a, b| b.epp.total_cmp(&a.epp));
     cap(out, r.limit.unwrap_or(3))
