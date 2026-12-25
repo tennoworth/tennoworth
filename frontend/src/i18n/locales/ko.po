@@ -1039,6 +1039,55 @@ msgctxt "sell.reasonDown"
 msgid "Down {pct}% vs its 90-day baseline"
 msgstr "90일 기준선 대비 {pct}% 하락"
 
+#. Why a pick is suggested: a new prime. d = days. Keep it short; a price move such as "down 14%" may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.released"
+msgid "Released {days} d ago: new primes lose value"
+msgstr "{days}일 전 출시: 새 프라임은 값이 떨어짐"
+
+#. Why a pick is suggested: the prime returned to the drop tables for good. d = days. Keep it short; a price move may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.unvaulted"
+msgid "Unvaulted {days} d ago: supply is growing"
+msgstr "{days}일 전 언볼트: 공급 증가 중"
+
+#. Why a pick is suggested: Prime Resurgence sells this prime until the date. Resurgence is a game event (Prime Resurgence). Keep it short; a price move may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.reprint"
+msgid "Resurgence until {date}: supply is growing"
+msgstr "{date}까지 리서전스: 공급 증가 중"
+
+#. Why a pick is suggested: relics Prime Resurgence sells drop this item until the date. Keep it short; a price move may follow it.
+#. Max 54 characters.
+#, fuzzy
+msgctxt "sell.why.relicReprint"
+msgid "Resurgence relics until {date}: supply is growing"
+msgstr "{date}까지 리서전스 유물: 공급 증가 중"
+
+#. Why a pick is suggested: the price is close to its highest in a year. A price move may follow it.
+#. Max 40 characters.
+#, fuzzy
+msgctxt "sell.why.yearHigh"
+msgid "At {pct}% of its 1-year high"
+msgstr "연중 고점의 {pct}%"
+
+#. After the reason a pick is suggested, joined by " · ": today's price against its 90-day median.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sell.move.up"
+msgid "up {pct}%"
+msgstr "{pct}% 상승"
+
+#. After the reason a pick is suggested, joined by " · ": today's price against its 90-day median.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sell.move.down"
+msgid "down {pct}%"
+msgstr "{pct}% 하락"
+
 #. Why a pick is suggested.
 #, fuzzy
 msgctxt "sell.reasonFlat"
@@ -2419,14 +2468,15 @@ msgstr "48시간 거래량이 2회 미만입니다. 등록해도 팔리기까지
 #, fuzzy
 #| msgid "Price is near its 90-day low - you'd be selling into a trough. Common right after a Baro visit floods the mod; it typically recovers over weeks. Consider holding."
 msgctxt "table.badge.hold"
-msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider waiting."
-msgstr "평소 거래량에서 가격이 90일 저점 근처입니다. 바닥에서 파는 셈입니다. 지난 1년간 이런 하락 10건 중 약 9건이 한 달 안에 평소 가격 근처로 돌아왔고, 대부분 며칠 만이었습니다. 기다리는 편이 좋습니다."
+msgid "Price is near its 90-day low, at least a tenth under its 90-day median, on ordinary volume. Over the past year about 6 in 10 dips like this were followed by a higher price over the next month, and about 1 in 8 by a lower one. Consider waiting."
+msgstr "평소 거래량에서 가격이 90일 저점 근처이고 90일 중앙값보다 10% 이상 낮습니다. 지난 1년간 이런 하락 10건 중 약 6건은 다음 한 달 동안 가격이 더 높았고, 8건 중 약 1건은 더 낮았습니다. 기다리는 편이 좋습니다."
 
 #. Tooltip of the Advice cell when the price is falling on heavy selling.
 #, fuzzy
+#| msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
 msgctxt "table.badge.drop"
-msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
-msgstr "가격이 90일 최저가 근처이고 평소의 3배 속도로 팔리고 있습니다. 시장이 가격을 다시 매기는 중입니다. 지난 1년간 이런 하락은 절반 정도만 한 달 안에 평소 가격 근처로 돌아왔습니다. 기다리는 건 도박이니, 플래티넘이 필요하면 지금 파세요."
+msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year fewer than half of drops like this were followed by a higher price over the next month, and about a third by a lower one. Waiting is a gamble; sell if you want the platinum."
+msgstr "가격이 90일 최저가 근처이고 평소의 3배 속도로 팔리고 있습니다. 시장이 가격을 다시 매기는 중입니다. 지난 1년간 이런 하락 중 다음 한 달 동안 가격이 더 높아진 것은 절반이 안 되고, 약 3분의 1은 더 낮아졌습니다. 기다리는 건 도박이니, 플래티넘이 필요하면 지금 파세요."
 
 #. Tooltip of the crowded badge.
 #, fuzzy
@@ -5960,6 +6010,18 @@ msgstr "빌드 {commit}"
 msgctxt "shell.colourMode"
 msgid "Colour mode"
 msgstr "색상 모드"
+
+#. Notice above Sell, Set picks and Trade Session. Price history is a year of daily prices.
+#, fuzzy
+msgctxt "shell.historyLoading"
+msgid "Price history is still loading. Until it arrives, advice uses the prime calendar and 90-day prices, so Top picks may change."
+msgstr "가격 기록을 불러오는 중입니다. 도착할 때까지는 프라임 일정과 90일 가격으로 조언하므로 추천 항목이 바뀔 수 있습니다."
+
+#. Notice above Sell, Set picks and Trade Session. Price history is a year of daily prices.
+#, fuzzy
+msgctxt "shell.historyMissing"
+msgid "Price history is unavailable, so advice uses only the prime calendar and 90-day prices. It is used as soon as it can be downloaded."
+msgstr "가격 기록을 사용할 수 없어 프라임 일정과 90일 가격으로만 조언합니다. 내려받을 수 있게 되면 바로 사용합니다."
 
 #. Warning; error is technical. The prime calendar advice is what the Advice column bases Sell now and Wait on for primes.
 #, fuzzy

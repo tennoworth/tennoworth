@@ -9,7 +9,7 @@ import BuildVsBuy from './BuildVsBuy.svelte';
 import ItemArt from '../../ui/ItemArt.svelte';
 import Rich from '../../ui/Rich.svelte';
 import { formatLocale, t } from '../../i18n/i18n.svelte';
-import { setAdvice } from './advice';
+import { NOTE_LABEL, setAdvice } from './advice';
   let { inventory, setSurfaceAge, keepSection, guidanceUnavailable, setResult, setRecos, adviceMap, onretry }: {
     inventory: InventoryController;
     setSurfaceAge: string | null;
@@ -93,7 +93,7 @@ import { setAdvice } from './advice';
                   </span>
                 {:else if av?.note && judged}
                   <span data-shell class="tag advice {av.note}" title={av.title}>
-                    {t('table.note.reprint')}<span class="visually-hidden">: {av.why}</span>
+                    {t(NOTE_LABEL[av.note])}<span class="visually-hidden">: {av.why}</span>
                   </span>
                 {/if}
               </td>

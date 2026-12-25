@@ -1039,6 +1039,55 @@ msgctxt "sell.reasonDown"
 msgid "Down {pct}% vs its 90-day baseline"
 msgstr "ลง {pct}% เทียบกับค่าฐาน 90 วัน"
 
+#. Why a pick is suggested: a new prime. d = days. Keep it short; a price move such as "down 14%" may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.released"
+msgid "Released {days} d ago: new primes lose value"
+msgstr "ออก {days} วันก่อน: Prime ใหม่ราคาจะตก"
+
+#. Why a pick is suggested: the prime returned to the drop tables for good. d = days. Keep it short; a price move may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.unvaulted"
+msgid "Unvaulted {days} d ago: supply is growing"
+msgstr "ปลดล็อก {days} วันก่อน: ของในตลาดกำลังเพิ่ม"
+
+#. Why a pick is suggested: Prime Resurgence sells this prime until the date. Resurgence is a game event (Prime Resurgence). Keep it short; a price move may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.reprint"
+msgid "Resurgence until {date}: supply is growing"
+msgstr "Resurgence ถึง {date}: ของในตลาดกำลังเพิ่ม"
+
+#. Why a pick is suggested: relics Prime Resurgence sells drop this item until the date. Keep it short; a price move may follow it.
+#. Max 54 characters.
+#, fuzzy
+msgctxt "sell.why.relicReprint"
+msgid "Resurgence relics until {date}: supply is growing"
+msgstr "เรลิก Resurgence ถึง {date}: ของกำลังเพิ่ม"
+
+#. Why a pick is suggested: the price is close to its highest in a year. A price move may follow it.
+#. Max 40 characters.
+#, fuzzy
+msgctxt "sell.why.yearHigh"
+msgid "At {pct}% of its 1-year high"
+msgstr "อยู่ที่ {pct}% ของจุดสูงสุดในรอบปี"
+
+#. After the reason a pick is suggested, joined by " · ": today's price against its 90-day median.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sell.move.up"
+msgid "up {pct}%"
+msgstr "ขึ้น {pct}%"
+
+#. After the reason a pick is suggested, joined by " · ": today's price against its 90-day median.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sell.move.down"
+msgid "down {pct}%"
+msgstr "ลง {pct}%"
+
 #. Why a pick is suggested.
 #, fuzzy
 msgctxt "sell.reasonFlat"
@@ -2419,14 +2468,15 @@ msgstr "ปริมาณต่ำกว่า 2 เทรด/48 ชม. รา
 #, fuzzy
 #| msgid "Price is near its 90-day low - you'd be selling into a trough. Common right after a Baro visit floods the mod; it typically recovers over weeks. Consider holding."
 msgctxt "table.badge.hold"
-msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider waiting."
-msgstr "ราคาอยู่ใกล้จุดต่ำสุด 90 วันด้วยปริมาณปกติ - คุณจะขายตอนราคาตกท้องร่อง ในปีที่ผ่านมา การย่อตัวแบบนี้ราว 9 ใน 10 ครั้งกลับไปใกล้ราคาปกติภายในหนึ่งเดือน ส่วนใหญ่ภายในไม่กี่วัน รอก่อนน่าจะดีกว่า"
+msgid "Price is near its 90-day low, at least a tenth under its 90-day median, on ordinary volume. Over the past year about 6 in 10 dips like this were followed by a higher price over the next month, and about 1 in 8 by a lower one. Consider waiting."
+msgstr "ราคาใกล้จุดต่ำสุด 90 วัน และต่ำกว่าค่ามัธยฐาน 90 วันอย่างน้อยหนึ่งในสิบ ด้วยปริมาณปกติ ในปีที่ผ่านมา การย่อตัวแบบนี้ราว 6 ใน 10 ครั้งตามมาด้วยราคาที่สูงขึ้นในเดือนถัดไป และราว 1 ใน 8 ครั้งต่ำลง รอก่อนน่าจะดีกว่า"
 
 #. Tooltip of the Advice cell when the price is falling on heavy selling.
 #, fuzzy
+#| msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
 msgctxt "table.badge.drop"
-msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
-msgstr "ราคาใกล้ต่ำสุดใน 90 วัน และขายเร็วกว่าปกติสามเท่า ตลาดกำลังปรับราคาไอเทมนี้ ในรอบปีที่ผ่านมามีเพียงราวครึ่งหนึ่งของการตกแบบนี้ที่กลับมาใกล้ราคาปกติภายในหนึ่งเดือน การรอเป็นการเสี่ยง ถ้าอยากได้แพลทินัมก็ขายเลย"
+msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year fewer than half of drops like this were followed by a higher price over the next month, and about a third by a lower one. Waiting is a gamble; sell if you want the platinum."
+msgstr "ราคาใกล้ต่ำสุดใน 90 วัน และขายเร็วกว่าปกติสามเท่า ตลาดกำลังปรับราคาไอเทมนี้ ในรอบปีที่ผ่านมา ไม่ถึงครึ่งของการตกแบบนี้ตามมาด้วยราคาที่สูงขึ้นในเดือนถัดไป และราวหนึ่งในสามต่ำลง การรอเป็นการเสี่ยง ถ้าอยากได้แพลทินัมก็ขายเลย"
 
 #. Tooltip of the crowded badge.
 #, fuzzy
@@ -5960,6 +6010,18 @@ msgstr "บิลด์ {commit}"
 msgctxt "shell.colourMode"
 msgid "Colour mode"
 msgstr "โหมดสี"
+
+#. Notice above Sell, Set picks and Trade Session. Price history is a year of daily prices.
+#, fuzzy
+msgctxt "shell.historyLoading"
+msgid "Price history is still loading. Until it arrives, advice uses the prime calendar and 90-day prices, so Top picks may change."
+msgstr "กำลังโหลดประวัติราคา ระหว่างนี้คำแนะนำใช้ปฏิทิน Prime และราคา 90 วัน รายการแนะนำจึงอาจเปลี่ยนได้"
+
+#. Notice above Sell, Set picks and Trade Session. Price history is a year of daily prices.
+#, fuzzy
+msgctxt "shell.historyMissing"
+msgid "Price history is unavailable, so advice uses only the prime calendar and 90-day prices. It is used as soon as it can be downloaded."
+msgstr "ไม่มีประวัติราคา คำแนะนำจึงใช้เฉพาะปฏิทิน Prime และราคา 90 วัน และจะใช้ประวัติราคาทันทีที่ดาวน์โหลดได้"
 
 #. Warning; error is technical. The prime calendar advice is what the Advice column bases Sell now and Wait on for primes.
 #, fuzzy

@@ -1039,6 +1039,55 @@ msgctxt "sell.reasonDown"
 msgid "Down {pct}% vs its 90-day baseline"
 msgstr "比 90 天基準下跌 {pct}%"
 
+#. Why a pick is suggested: a new prime. d = days. Keep it short; a price move such as "down 14%" may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.released"
+msgid "Released {days} d ago: new primes lose value"
+msgstr "{days}天前推出：新 Prime 會貶值"
+
+#. Why a pick is suggested: the prime returned to the drop tables for good. d = days. Keep it short; a price move may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.unvaulted"
+msgid "Unvaulted {days} d ago: supply is growing"
+msgstr "{days}天前解除入庫：供應正在增加"
+
+#. Why a pick is suggested: Prime Resurgence sells this prime until the date. Resurgence is a game event (Prime Resurgence). Keep it short; a price move may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.reprint"
+msgid "Resurgence until {date}: supply is growing"
+msgstr "復興至{date}：供應正在增加"
+
+#. Why a pick is suggested: relics Prime Resurgence sells drop this item until the date. Keep it short; a price move may follow it.
+#. Max 54 characters.
+#, fuzzy
+msgctxt "sell.why.relicReprint"
+msgid "Resurgence relics until {date}: supply is growing"
+msgstr "復興遺物至{date}：供應正在增加"
+
+#. Why a pick is suggested: the price is close to its highest in a year. A price move may follow it.
+#. Max 40 characters.
+#, fuzzy
+msgctxt "sell.why.yearHigh"
+msgid "At {pct}% of its 1-year high"
+msgstr "處於一年高點的{pct}%"
+
+#. After the reason a pick is suggested, joined by " · ": today's price against its 90-day median.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sell.move.up"
+msgid "up {pct}%"
+msgstr "上漲 {pct}%"
+
+#. After the reason a pick is suggested, joined by " · ": today's price against its 90-day median.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sell.move.down"
+msgid "down {pct}%"
+msgstr "下跌 {pct}%"
+
 #. Why a pick is suggested.
 #, fuzzy
 msgctxt "sell.reasonFlat"
@@ -2419,14 +2468,15 @@ msgstr "成交量低於每 48 小時 2 筆——上架後要等一陣子才會�
 #, fuzzy
 #| msgid "Price is near its 90-day low - you'd be selling into a trough. Common right after a Baro visit floods the mod; it typically recovers over weeks. Consider holding."
 msgctxt "table.badge.hold"
-msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider waiting."
-msgstr "價格在正常成交量下接近 90 天低點——你會賣在低谷。過去一年裡，這類回檔約有十分之九在一個月內回到常見價格附近，大多數只用了幾天。建議等待。"
+msgid "Price is near its 90-day low, at least a tenth under its 90-day median, on ordinary volume. Over the past year about 6 in 10 dips like this were followed by a higher price over the next month, and about 1 in 8 by a lower one. Consider waiting."
+msgstr "價格在正常成交量下接近 90 天低點，且比 90 天中位數低至少一成。過去一年裡，這類回檔約有十分之六在接下來一個月價格更高，約八分之一更低。建議等待。"
 
 #. Tooltip of the Advice cell when the price is falling on heavy selling.
 #, fuzzy
+#| msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
 msgctxt "table.badge.drop"
-msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
-msgstr "價格接近 90 天最低，且成交速度是平常的三倍：市場正在重新定價。過去一年，這類下跌只有約一半在一個月內回到接近平常的價格。等待是一場賭注；想拿到白金就賣吧。"
+msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year fewer than half of drops like this were followed by a higher price over the next month, and about a third by a lower one. Waiting is a gamble; sell if you want the platinum."
+msgstr "價格接近 90 天最低，且成交速度是平常的三倍：市場正在重新定價。過去一年，這類下跌不到一半在接下來一個月價格更高，約三分之一更低。等待是一場賭注；想拿到白金就賣吧。"
 
 #. Tooltip of the crowded badge.
 #, fuzzy
@@ -5960,6 +6010,18 @@ msgstr "版本 {commit}"
 msgctxt "shell.colourMode"
 msgid "Colour mode"
 msgstr "色彩模式"
+
+#. Notice above Sell, Set picks and Trade Session. Price history is a year of daily prices.
+#, fuzzy
+msgctxt "shell.historyLoading"
+msgid "Price history is still loading. Until it arrives, advice uses the prime calendar and 90-day prices, so Top picks may change."
+msgstr "價格歷史仍在載入。在此之前，建議依據 Prime 日曆和 90 天價格給出，因此首選項目可能會改變。"
+
+#. Notice above Sell, Set picks and Trade Session. Price history is a year of daily prices.
+#, fuzzy
+msgctxt "shell.historyMissing"
+msgid "Price history is unavailable, so advice uses only the prime calendar and 90-day prices. It is used as soon as it can be downloaded."
+msgstr "價格歷史無法使用，因此建議僅依據 Prime 日曆和 90 天價格。一旦可以下載便會使用。"
 
 #. Warning; error is technical. The prime calendar advice is what the Advice column bases Sell now and Wait on for primes.
 #, fuzzy

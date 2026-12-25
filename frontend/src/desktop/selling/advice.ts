@@ -22,13 +22,16 @@ export interface RowAdvice {
   overruled: string | null;
 }
 
+/** The word for an answer without a verdict, where its reason does not fit. */
+export const NOTE_LABEL = { falling: 'table.pill.drop', reprint: 'table.note.reprint' } as const;
+
 const PRICE_WHY = { sell_now: 'peak', wait: 'hold', none: 'drop' } as const;
 const TIMING_WHY = { peak: 'table.why.peak', hold: 'table.why.hold', drop: 'table.why.drop' } as const;
 const TIMING_TITLE = { peak: 'table.badge.peak', hold: 'table.badge.hold', drop: 'table.badge.drop' } as const;
 
 /** A short calendar date in the reader's locale; the snapshot's ISO date is
  *  shown as is when it does not parse. */
-function day(iso: string): string {
+export function causeDay(iso: string): string {
   const ms = Date.parse(`${iso}T00:00:00Z`);
   return Number.isFinite(ms) ? new Date(ms).toLocaleDateString(formatLocale(), { month: 'short', day: 'numeric', timeZone: 'UTC' }) : iso;
 }
@@ -40,8 +43,8 @@ export function causeText(cause: Cause | null | undefined): string | null {
   switch (cause?.kind) {
     case 'released': return t('table.cause.released', { days: cause.days });
     case 'unvaulted': return t('table.cause.unvaulted', { days: cause.days });
-    case 'reprint': return t('table.cause.reprint', { date: day(cause.until) });
-    case 'relic_reprint': return t('table.cause.relicReprint', { date: day(cause.until) });
+    case 'reprint': return t('table.cause.reprint', { date: causeDay(cause.until) });
+    case 'relic_reprint': return t('table.cause.relicReprint', { date: causeDay(cause.until) });
     case 'post_vault': return t('table.cause.postVault', { days: cause.days });
     case 'year_high': return t('table.cause.yearHigh', { pct: cause.pct });
     case 'vault_soon': return t('table.cause.vaultSoon', { days: cause.days });

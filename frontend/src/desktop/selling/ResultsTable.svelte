@@ -25,7 +25,7 @@
   import Rich from '../../ui/Rich.svelte';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import { holdPlace } from '../../ui/hold-place';
-  import { rowAdvice, type RowAdvice } from './advice';
+  import { NOTE_LABEL, rowAdvice, type RowAdvice } from './advice';
   import type { MessageKey } from '../../i18n/en';
 
   interface ColumnBase {
@@ -221,7 +221,6 @@
   const hasAdviceCell = (r: Row) => !!(rowAdvice(r) || r.set || r.in_sets);
 
   const VERDICT_LABEL = { sell: 'table.verdict.sell', wait: 'table.verdict.wait' } as const;
-  const NOTE_LABEL = { falling: 'table.pill.drop', reprint: 'table.note.reprint' } as const;
   // Why parts won, when it was not the price: the set's margin or its market.
   function setVerdictTitle(set: NonNullable<Row['set']>): string {
     if (set.setWins) return t('table.set.winsTitle', { plat: Math.round(set.gap), vol: set.setVol });

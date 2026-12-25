@@ -1039,6 +1039,55 @@ msgctxt "sell.reasonDown"
 msgid "Down {pct}% vs its 90-day baseline"
 msgstr "90日間の基準値より {pct}% 下落"
 
+#. Why a pick is suggested: a new prime. d = days. Keep it short; a price move such as "down 14%" may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.released"
+msgid "Released {days} d ago: new primes lose value"
+msgstr "{days}日前に登場：新しいPrimeは値下がりします"
+
+#. Why a pick is suggested: the prime returned to the drop tables for good. d = days. Keep it short; a price move may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.unvaulted"
+msgid "Unvaulted {days} d ago: supply is growing"
+msgstr "{days}日前に開放：供給が増加中"
+
+#. Why a pick is suggested: Prime Resurgence sells this prime until the date. Resurgence is a game event (Prime Resurgence). Keep it short; a price move may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.reprint"
+msgid "Resurgence until {date}: supply is growing"
+msgstr "{date}までリサージェンス：供給が増加中"
+
+#. Why a pick is suggested: relics Prime Resurgence sells drop this item until the date. Keep it short; a price move may follow it.
+#. Max 54 characters.
+#, fuzzy
+msgctxt "sell.why.relicReprint"
+msgid "Resurgence relics until {date}: supply is growing"
+msgstr "{date}までリサージェンス遺物：供給が増加中"
+
+#. Why a pick is suggested: the price is close to its highest in a year. A price move may follow it.
+#. Max 40 characters.
+#, fuzzy
+msgctxt "sell.why.yearHigh"
+msgid "At {pct}% of its 1-year high"
+msgstr "年間高値の{pct}%"
+
+#. After the reason a pick is suggested, joined by " · ": today's price against its 90-day median.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sell.move.up"
+msgid "up {pct}%"
+msgstr "{pct}%上昇"
+
+#. After the reason a pick is suggested, joined by " · ": today's price against its 90-day median.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sell.move.down"
+msgid "down {pct}%"
+msgstr "{pct}%下落"
+
 #. Why a pick is suggested.
 #, fuzzy
 msgctxt "sell.reasonFlat"
@@ -2419,14 +2468,15 @@ msgstr "取引量が48時間で2回未満。売れるまでしばらくかかり
 #, fuzzy
 #| msgid "Price is near its 90-day low - you'd be selling into a trough. Common right after a Baro visit floods the mod; it typically recovers over weeks. Consider holding."
 msgctxt "table.badge.hold"
-msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider waiting."
-msgstr "通常の出来高で価格が90日安値付近です。底で売ることになります。過去1年、このような押し目の約10件中9件が1か月以内にいつもの価格近くへ戻り、ほとんどは数日でした。待つのがよさそうです。"
+msgid "Price is near its 90-day low, at least a tenth under its 90-day median, on ordinary volume. Over the past year about 6 in 10 dips like this were followed by a higher price over the next month, and about 1 in 8 by a lower one. Consider waiting."
+msgstr "通常の出来高で、価格が90日安値付近にあり、90日中央値を1割以上下回っています。過去1年では、このような押し目の約10件中6件で翌月の価格が上がり、約8件中1件で下がりました。待つのがよさそうです。"
 
 #. Tooltip of the Advice cell when the price is falling on heavy selling.
 #, fuzzy
+#| msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
 msgctxt "table.badge.drop"
-msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
-msgstr "価格が90日間の最安値付近にあり、通常の3倍のペースで売られています。市場がこのアイテムの価格を見直している状態です。過去1年では、このような下落のうち1か月以内に通常価格付近まで戻ったのは約半数でした。待つのは賭けです。プラチナが欲しいなら売りましょう。"
+msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year fewer than half of drops like this were followed by a higher price over the next month, and about a third by a lower one. Waiting is a gamble; sell if you want the platinum."
+msgstr "価格が90日間の最安値付近にあり、通常の3倍のペースで売られています。市場がこのアイテムの価格を見直している状態です。過去1年では、このような下落のうち翌月に価格が上がったのは半数未満で、約3分の1は下がりました。待つのは賭けです。プラチナが欲しいなら売りましょう。"
 
 #. Tooltip of the crowded badge.
 #, fuzzy
@@ -5960,6 +6010,18 @@ msgstr "ビルド {commit}"
 msgctxt "shell.colourMode"
 msgid "Colour mode"
 msgstr "カラーモード"
+
+#. Notice above Sell, Set picks and Trade Session. Price history is a year of daily prices.
+#, fuzzy
+msgctxt "shell.historyLoading"
+msgid "Price history is still loading. Until it arrives, advice uses the prime calendar and 90-day prices, so Top picks may change."
+msgstr "価格履歴を読み込み中です。届くまではPrimeカレンダーと90日間の価格で判断するため、おすすめが変わることがあります。"
+
+#. Notice above Sell, Set picks and Trade Session. Price history is a year of daily prices.
+#, fuzzy
+msgctxt "shell.historyMissing"
+msgid "Price history is unavailable, so advice uses only the prime calendar and 90-day prices. It is used as soon as it can be downloaded."
+msgstr "価格履歴を利用できないため、Primeカレンダーと90日間の価格だけで判断しています。ダウンロードでき次第、使用します。"
 
 #. Warning; error is technical. The prime calendar advice is what the Advice column bases Sell now and Wait on for primes.
 #, fuzzy
