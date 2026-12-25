@@ -1,6 +1,6 @@
 use super::*;
-use std::collections::BTreeMap;
 use crate::sell_filter::Act;
+use std::collections::BTreeMap;
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "kebab-case")]
 pub enum SetRecoKind {
@@ -110,8 +110,7 @@ pub fn set_pick_action(r: &SetPickRequest) -> SetPickAction {
     if matches!(r.kind, SetRecoKind::NearComplete) {
         return SetPickAction::CompleteSet;
     }
-    let sells_sets =
-        matches!(r.kind, SetRecoKind::CompleteWithExtras) && r.set_wins == Some(true);
+    let sells_sets = matches!(r.kind, SetRecoKind::CompleteWithExtras) && r.set_wins == Some(true);
     let waits = |act: &Option<Act>| *act == Some(Act::Wait);
     let parts_wait = r.part_acts.iter().all(waits);
     if sells_sets && !waits(&r.set_act) {
