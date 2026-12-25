@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { appraise, describeComps } from './riven-appraise';
 import type { RivenAuction } from '../contracts/desktop';
 import type { RivenStatTier } from '../contracts/data';
+import type { RollContext } from '../contracts/generated/web';
 import fixture from '../../../tests/fixtures/rivens/appraise.json';
 
 function tier(over: Partial<RivenStatTier>): RivenStatTier {
@@ -285,6 +286,13 @@ describe('shared fixture', () => {
   it('appraises the shared cases', () => {
     for (const c of fixture.appraise) {
       expect(appraise(c.price, c.tier as RivenStatTier | null | undefined, c.rerolls, c.locked), c.name).toEqual(c.expected);
+    }
+  });
+
+  it('reads offers for a rated roll on the shared cases', () => {
+    for (const { name, request, expected } of fixture.roll_offers) {
+      const roll = appraise(request.price, request.tier as RivenStatTier, request.rerolls, request.locked, request.roll as RollContext).roll;
+      expect(roll ?? null, name).toEqual(expected);
     }
   });
 

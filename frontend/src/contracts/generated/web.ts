@@ -46,7 +46,12 @@ skewed: boolean,
 /**
  * Notes the UI must show alongside any number - the limits of the model.
  */
-caveats: Array<AppraisalCaveat>, };
+caveats: Array<AppraisalCaveat>,
+/**
+ * The offer read for this roll; absent when the guide does not rate it,
+ * and then `verdict` on the weapon's band is all there is.
+ */
+roll?: RollOfferRead, };
 
 export type AppraisalCaveat = "no-data" | "band" | "desirability" | "spliced" | "rare" | "skewed";
 
@@ -54,7 +59,11 @@ export type AppraiseRequest = { price: number | null, tier: RivenTier | null,
 /**
  * Null reads as a fresh riven.
  */
-rerolls: number | null, locked: boolean, };
+rerolls: number | null, locked: boolean,
+/**
+ * Null for a riven the roll guide does not rate.
+ */
+roll?: RollContext, };
 
 export type AuctionStatSign = { url_name: string, positive: boolean, };
 
@@ -728,6 +737,8 @@ min_price?: number,
  */
 limit?: number, };
 
+export type OfferBasis = "players" | "weapon";
+
 export type OnlyShare = { slug: string, name: string, category: string, year: number, share: number, };
 
 export type OrderQuantity = { kind: QuantityKind | null, listed: number,
@@ -873,6 +884,18 @@ max_rank?: number | null,
  * leaves them out, so its row keeps them and adds its own on top.
  */
 listed: number, };
+
+export type PlayersPrice = {
+/**
+ * ISO week, such as `2026-W47`.
+ */
+week: string, contributors: number, p25: number, median: number, p75: number, };
+
+export type PlayersRead = { p25: number, median: number, p75: number, sellers: number, week: string,
+/**
+ * Under [`FEW_SELLERS`].
+ */
+few: boolean, };
 
 export type PriceAnchor = "suggested" | "average" | "median-90d";
 
@@ -1050,6 +1073,28 @@ export type RivenStatTag = { tag: string, };
 export type RivenTier = { avg: number, median: number, min: number, max: number, stddev: number, pop: number, };
 
 export type RollCheck = { "kind": "read" } & RollRead | { "kind": "no_guide" } | { "kind": "unknown_stat" };
+
+export type RollContext = { verdict: RollVerdict, players: PlayersPrice | null,
+/**
+ * Without it the age of the players' price is unknown and it is not used.
+ */
+now_ms: number | null, };
+
+export type RollOffer = "below" | "fair" | "above" | "outlier" | "disputed" | "may-sell-higher" | "may-sell-lower";
+
+export type RollOfferRead = { basis: OfferBasis,
+/**
+ * Null without an offer.
+ */
+verdict: RollOffer | null,
+/**
+ * The players' price the offer is judged by.
+ */
+players: PlayersRead | null,
+/**
+ * The week of a players' price too old to judge by.
+ */
+staleWeek: string | null, };
 
 export type RollRead = { verdict: RollVerdict,
 /**

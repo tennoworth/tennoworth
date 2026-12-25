@@ -20,8 +20,17 @@
 //! how skewed the market is, and what rerolling costs. The price still comes
 //! from the USER - an offer they received, or their own estimate.
 //!
+//! DE's five numbers cover every roll of a weapon, so for a roll the guide
+//! rates, the offer is read against what players reported selling rolls of
+//! that verdict for ([`read_roll_offer`]), and against the weapon's band only
+//! when no recent report exists.
+//!
 //! Parity with the TypeScript rules this replaced: tests/fixtures/rivens/appraise.json.
 
+use super::roll_guide::RollVerdict;
+use jiff::civil::{ISOWeekDate, Weekday};
+use jiff::tz::TimeZone;
+use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -58,6 +67,16 @@ pub const SKEWED: f64 = 1.5;
 /// for [`SKEWED`]. Both are tuneable opinions about presentation; neither is
 /// dressed up as a derived quantity.
 pub const LOWBALL_FRACTION: f64 = 0.75;
+
+/// Weeks after which players' prices no longer judge an offer. Riven prices
+/// move with dispositions and with what is played, so a month-old median
+/// describes another market. A product judgement.
+pub const MAX_PLAYERS_WEEKS: i64 = 4;
+
+/// Under this many sellers the view calls the players' price a small sample.
+/// The service publishes from five, where two unusual sales move the median.
+/// A product judgement.
+pub const FEW_SELLERS: u32 = 10;
 
 const DAY_MS: f64 = 86_400_000.0;
 
@@ -168,6 +187,82 @@ pub struct Appraisal {
     pub skewed: bool,
     /// Notes the UI must show alongside any number - the limits of the model.
     pub caveats: Vec<AppraisalCaveat>,
+    /// The offer read for this roll; absent when the guide does not rate it,
+    /// and then `verdict` on the weapon's band is all there is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub roll: Option<RollOfferRead>,
+}
+
+/// What players reported selling rivens of one weapon and roll verdict for, in
+/// one ISO week: completed trades, not asking prices. Each seller has one vote,
+/// and the middle half of the votes lies between `p25` and `p75`.
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct PlayersPrice {
+    /// ISO week, such as `2026-W47`.
+    pub week: String,
+    pub contributors: u32,
+    pub p25: f64,
+    pub median: f64,
+    pub p75: f64,
+}
+
+/// The roll an offer is for.
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct RollContext {
+    pub verdict: RollVerdict,
+    #[serde(default)]
+    pub players: Option<PlayersPrice>,
+    /// Without it the age of the players' price is unknown and it is not used.
+    #[serde(default)]
+    pub now_ms: Option<f64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum OfferBasis {
+    /// Players' reported sales of rolls with this verdict.
+    Players,
+    /// DE's band for every roll of the weapon.
+    Weapon,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "kebab-case")]
+pub enum RollOffer {
+    Below,
+    Fair,
+    Above,
+    Outlier,
+    /// Players' reports and DE's band point opposite ways.
+    Disputed,
+    /// Typical for the weapon, on a roll buyers look for.
+    MaySellHigher,
+    /// Under the weapon's typical price, on a roll few buyers look for.
+    MaySellLower,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct PlayersRead {
+    pub p25: f64,
+    pub median: f64,
+    pub p75: f64,
+    pub sellers: u32,
+    pub week: String,
+    /// Under [`FEW_SELLERS`].
+    pub few: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct RollOfferRead {
+    pub basis: OfferBasis,
+    /// Null without an offer.
+    pub verdict: Option<RollOffer>,
+    /// The players' price the offer is judged by.
+    pub players: Option<PlayersRead>,
+    /// The week of a players' price too old to judge by.
+    pub stale_week: Option<String>,
 }
 
 /// Kuva for the next spin. A fractional count reads as the spins completed,
@@ -254,6 +349,101 @@ pub fn reroll_read(price: f64, dist: &Distribution, rerolls: f64, locked: bool) 
     }
 }
 
+/// Whole ISO weeks from `week` to now; None when either cannot be read. A week
+/// ahead of the player's clock counts as the current one.
+fn weeks_since(week: &str, now_ms: Option<f64>) -> Option<i64> {
+    let (year, number) = week.split_once("-W")?;
+    let monday = |date: ISOWeekDate| ISOWeekDate::new(date.year(), date.week(), Weekday::Monday);
+    let then = ISOWeekDate::new(year.parse().ok()?, number.parse().ok()?, Weekday::Monday).ok()?;
+    let now = Timestamp::from_millisecond(now_ms.filter(|n| n.is_finite())? as i64).ok()?;
+    let now = monday(now.to_zoned_datetime(TimeZone::UTC).date().iso_week_date()).ok()?;
+    let days = then.date().until(now.date()).ok()?.get_days();
+    Some(i64::from(days / 7).max(0))
+}
+
+/// An offer against players' reported sales of rolls like this one. Low takes
+/// both less than three in four sellers got and a real gap under the median,
+/// so tightly grouped reports do not turn ordinary haggling into a lowball.
+fn judge_by_players(price: f64, players: &PlayersPrice) -> RollOffer {
+    if price < players.p25 && price < players.median * LOWBALL_FRACTION {
+        RollOffer::Below
+    } else if price > players.p75 {
+        RollOffer::Above
+    } else {
+        RollOffer::Fair
+    }
+}
+
+/// Reading an offer for a roll the guide rates.
+///
+/// Reports are anonymous and a handful of ids can move one, so DE's band
+/// checks them. DE's median counts every roll: a sellable roll belongs at or
+/// above it and a weak one at or below. An answer that needs the opposite, or
+/// that calls low what is over the dearest trade DE saw, is disputed rather
+/// than given.
+pub fn read_roll_offer(
+    price: Option<f64>,
+    dist: &Distribution,
+    roll: &RollContext,
+) -> RollOfferRead {
+    let usable = roll
+        .players
+        .as_ref()
+        .filter(|p| p.contributors > 0 && p.p25 > 0.0 && p.p25 <= p.median && p.median <= p.p75);
+    let age = usable.and_then(|p| weeks_since(&p.week, roll.now_ms));
+    let current = usable.filter(|_| age.is_some_and(|weeks| weeks <= MAX_PLAYERS_WEEKS));
+    let stale_week = usable
+        .filter(|_| age.is_some_and(|weeks| weeks > MAX_PLAYERS_WEEKS))
+        .map(|p| p.week.clone());
+    let by_weapon = |price: f64| judge_offer(price, dist);
+    let verdict = price.map(|price| match current {
+        Some(players) => {
+            let read = judge_by_players(price, players);
+            let low = read == RollOffer::Below;
+            let weapon = by_weapon(price);
+            let disputed = match roll.verdict {
+                RollVerdict::Sellable => !low && weapon == PriceVerdict::Below,
+                RollVerdict::Weak => low && price >= dist.median,
+                RollVerdict::Almost => false,
+            } || (low && weapon == PriceVerdict::Outlier);
+            if disputed {
+                RollOffer::Disputed
+            } else {
+                read
+            }
+        }
+        None => match (by_weapon(price), roll.verdict) {
+            (PriceVerdict::Fair, RollVerdict::Sellable) => RollOffer::MaySellHigher,
+            (PriceVerdict::Below, RollVerdict::Weak)
+                if placement_of(price, dist) != Placement::BelowObserved =>
+            {
+                RollOffer::MaySellLower
+            }
+            (PriceVerdict::Below, _) => RollOffer::Below,
+            (PriceVerdict::Fair, _) => RollOffer::Fair,
+            (PriceVerdict::Above, _) => RollOffer::Above,
+            (PriceVerdict::Outlier, _) => RollOffer::Outlier,
+        },
+    });
+    RollOfferRead {
+        basis: if current.is_some() {
+            OfferBasis::Players
+        } else {
+            OfferBasis::Weapon
+        },
+        verdict,
+        players: current.map(|p| PlayersRead {
+            p25: p.p25,
+            median: p.median,
+            p75: p.p75,
+            sellers: p.contributors,
+            week: p.week.clone(),
+            few: p.contributors < FEW_SELLERS,
+        }),
+        stale_week,
+    }
+}
+
 /// Appraise an offer against a weapon's distribution.
 ///
 /// `price` is supplied by the user. We do not invent it, and the caveats say so.
@@ -272,6 +462,7 @@ pub fn appraise(
             reroll: None,
             skewed: false,
             caveats: vec![AppraisalCaveat::NoData],
+            roll: None,
         };
     };
     let skewed = skew_of(&dist).is_some_and(|skew| skew >= SKEWED);
@@ -295,6 +486,7 @@ pub fn appraise(
         reroll: offer.map(|p| reroll_read(p, &dist, rerolls, locked)),
         skewed,
         caveats,
+        roll: None,
     }
 }
 
@@ -309,16 +501,26 @@ pub struct AppraiseRequest {
     pub rerolls: Option<f64>,
     #[serde(default)]
     pub locked: bool,
+    /// Null for a riven the roll guide does not rate.
+    #[serde(default)]
+    #[ts(optional)]
+    pub roll: Option<RollContext>,
 }
 
 impl AppraiseRequest {
     pub fn run(&self) -> Appraisal {
-        appraise(
+        let mut read = appraise(
             self.price,
             self.tier.as_ref(),
             self.rerolls.unwrap_or(0.0),
             self.locked,
-        )
+        );
+        read.roll = read
+            .dist
+            .as_ref()
+            .zip(self.roll.as_ref())
+            .map(|(dist, roll)| read_roll_offer(self.price.filter(|p| *p > 0.0), dist, roll));
+        read
     }
 }
 
@@ -465,6 +667,35 @@ mod tests {
                 c["name"].as_str().unwrap(),
             );
         }
+    }
+
+    #[test]
+    fn roll_offers_match_the_shared_fixture() {
+        let cases = fixture()["roll_offers"].as_array().unwrap().clone();
+        assert!(cases.len() > 25);
+        for c in cases {
+            let request: AppraiseRequest = serde_json::from_value(c["request"].clone()).unwrap();
+            same(
+                &serde_json::to_value(request.run().roll).unwrap(),
+                &c["expected"],
+                c["name"].as_str().unwrap(),
+            );
+        }
+    }
+
+    #[test]
+    fn a_players_price_ages_by_iso_week_across_the_year_end() {
+        // Friday 2027-01-08 is in 2027-W01; 2026 has 53 ISO weeks.
+        let now = Some(1_799_366_400_000.0);
+        assert_eq!(weeks_since("2027-W01", now), Some(0));
+        assert_eq!(weeks_since("2026-W53", now), Some(1));
+        assert_eq!(weeks_since("2026-W49", now), Some(5));
+        assert_eq!(weeks_since("2027-W03", now), Some(0), "a slow clock");
+        for bad in ["", "2026", "2026-W", "2026-W54", "week 5"] {
+            assert_eq!(weeks_since(bad, now), None, "{bad}");
+        }
+        assert_eq!(weeks_since("2026-W53", None), None);
+        assert_eq!(weeks_since("2026-W53", Some(f64::NAN)), None);
     }
 
     #[test]

@@ -6,19 +6,21 @@
 
 import type { RivenAuction } from '../contracts/desktop';
 import type { RivenStatTier } from '../contracts/data';
-import type { Appraisal, AppraisalCaveat, CompsSampleRead } from '../contracts/generated/web';
+import type { Appraisal, AppraisalCaveat, CompsSampleRead, RollContext } from '../contracts/generated/web';
 import { call } from './native';
 
 export type { Appraisal, AppraisalCaveat, CompsSampleRead };
 
 const num = (v: unknown) => Number(v) || 0;
 
-/** Appraise an offer against a weapon's DE band. */
+/** Appraise an offer against a weapon's DE band and, for a roll the guide
+ *  rates, against what players reported for rolls like it. */
 export function appraise(
   price: number | null,
   tier: RivenStatTier | null | undefined,
   rerolls: number,
   locked = false,
+  roll?: RollContext,
 ): Appraisal {
   return call({ op: 'appraise_riven', input: {
     price,
@@ -27,6 +29,7 @@ export function appraise(
       : null,
     rerolls,
     locked,
+    roll,
   } });
 }
 
