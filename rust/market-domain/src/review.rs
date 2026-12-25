@@ -399,7 +399,8 @@ pub struct PlanRow {
     pub components: Option<BTreeMap<String, f64>>,
     /// The copies of each part (or of the row's own item) the session can use.
     pub component_limits: Option<BTreeMap<String, f64>>,
-    /// The snapshot's lowest ask, sent with the item for the slug check.
+    /// The snapshot's clearing price in whole platinum, sent with the item
+    /// for the slug check.
     pub reference_low_sell: Option<f64>,
     /// The rank the copies are listed at.
     #[ts(type = "number")]
@@ -489,7 +490,7 @@ pub enum PlanProblem {
     TooManyItems,
     /// A price that is not a whole number within the listing caps.
     Price,
-    /// A price so far under the item's lowest ask that the send would refuse
+    /// A price so far under the item's clearing price that the send would refuse
     /// it as a likely wrong item.
     UnderReference,
     /// A lot whose total passes the price cap.
@@ -516,7 +517,7 @@ pub enum PlanProblem {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
 pub struct RowBounds {
     /// The lowest price the send takes: the minimum listing price, or a third
-    /// of the snapshot's lowest ask when that is higher.
+    /// of the snapshot's clearing price when that is higher.
     pub min_price: f64,
     /// The highest per-copy price the row's lot allows.
     pub max_price: f64,

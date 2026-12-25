@@ -46,6 +46,10 @@ These bind every crate here, including callers:
   evening digest and the send check all read it. The desktop gathers its
   inputs through `MarketData::held_rows` and `protection::holdings_input`;
   never add a second "free copies" count beside it.
+- **A price is judged against one median: `math::sell_priority::reference_median`.**
+  `clearing_price`, the live check's troll skip (`tiers::snapshot_evidence`) and,
+  through the clearing price, the send's wrong-item refusal all follow it. Never
+  read `median_now` as today's price: it is the last traded day, however old.
 - **Every ranking gets its advice from `sellables::AdviceSource`**: the tray and
   the evening digest directly, Sell, Set picks, Trade Session and Gaming Mode
   through the `sell_advice` command. It pairs the snapshot with the year of

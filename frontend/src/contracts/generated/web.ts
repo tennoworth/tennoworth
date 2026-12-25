@@ -856,7 +856,8 @@ components?: { [key in string]: number } | null,
  */
 component_limits?: { [key in string]: number } | null,
 /**
- * The snapshot's lowest ask, sent with the item for the slug check.
+ * The snapshot's clearing price in whole platinum, sent with the item
+ * for the slug check.
  */
 reference_low_sell?: number | null,
 /**
@@ -1098,7 +1099,7 @@ overruled: boolean, };
 export type RowBounds = {
 /**
  * The lowest price the send takes: the minimum listing price, or a third
- * of the snapshot's lowest ask when that is higher.
+ * of the snapshot's clearing price when that is higher.
  */
 min_price: number,
 /**

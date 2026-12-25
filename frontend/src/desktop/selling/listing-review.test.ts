@@ -10,6 +10,7 @@ import type { DesktopServices } from '../../contracts/services';
 import type { ListingCandidate } from '../../contracts/listing';
 import type { OwnOrder, OwnOrders } from '../../contracts/generated/desktop';
 import type { TradeSessionState, PlanResponse } from '../../contracts/data';
+import clearing from '../../../../tests/fixtures/sell-priority/clearing.json';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -160,6 +161,28 @@ it('starts the rows the Advice column says to wait on left out of a batch, but n
   expect(c.selectedCount).toBe(1);
   const alone = setup([held]).c;
   expect(alone.plan[0]).toMatchObject({ include: true, held: true });
+});
+
+// The wrong-item check compares with the price the row was suggested at, so
+// one fantasy ask cannot refuse the suggestion, and a typing mistake far under
+// it is refused even when a 1p troll is the lowest ask.
+it.each(clearing.cases.map(c => [c.name, c] as const))('sends its own suggestion and refuses a price far under it: %s', async (_, c) => {
+  const row = { ...rows[0], low_sell: c.low_sell, avg_price: c.avg, clearing_price: c.clearing };
+  const { c: review, transport } = setup([row]);
+  expect(review.plan[0].platinum).toBe(Math.max(5, Math.ceil(c.clearing)));
+  expect(review.review.problems).toEqual([]);
+  const third = Math.ceil(Math.ceil(c.clearing) / 3);
+  if (third > 5) {
+    review.plan[0].platinum = third - 1;
+    flushSync();
+    expect(review.review.problems).toEqual(['under-reference']);
+    review.plan[0].platinum = third;
+    flushSync();
+    expect(review.review.problems).toEqual([]);
+  }
+  await review.send();
+  // Native reads the reference as whole platinum.
+  expect(vi.mocked(transport.submitPlan).mock.calls[0]![0][0]).toMatchObject({ reference_low_sell: Math.ceil(c.clearing) });
 });
 
 it('prepares every row for the review with its snapshot, bulk status and own listed copies', () => {

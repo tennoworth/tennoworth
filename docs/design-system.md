@@ -566,7 +566,7 @@ from the 48-hour average, or the 90-day median it names for an item with no
 trade in 48 hours) is a caution: a dashed amber `--warn` border and a
 tooltip, described to assistive technology but not marked invalid, and Send
 stays on. A value the send would refuse (a price outside the listing caps or
-far under the snapshot's lowest ask, a quantity past what the row may list,
+far under the snapshot's clearing price, a quantity past what the row may list,
 or units per trade) is marked `aria-invalid="true"`, which draws the `--bad`
 border as `.ui-field` does. Its reason, with what would pass ("10p or more
 passes"), is the field's tooltip and its `aria-describedby`; a scan rank past
