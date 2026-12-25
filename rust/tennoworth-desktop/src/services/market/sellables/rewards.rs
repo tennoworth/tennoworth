@@ -1,9 +1,9 @@
 use std::collections::{BTreeMap, HashMap};
 
 use crate::persistence::Db;
-use market_domain::math::sell_priority;
+use market_domain::math::sell_priority::{self, PricedEntry};
 
-use super::{MarketData, OverlayCatalogItem, OverlayMarketFacts};
+use super::{MarketData, MarketEntry, OverlayCatalogItem, OverlayMarketFacts};
 
 /// What the reward screen shows for the Forma Blueprint, which warframe.market
 /// does not list. Each word is the game's own (its exported item names):
@@ -28,6 +28,11 @@ const FORMA_BLUEPRINT_NAMES: &[(&str, &str)] = &[
     ("zh-hans", "Forma 蓝图"),
     ("zh-hant", "Forma 藍圖"),
 ];
+
+fn whole_value(priced: &PricedEntry) -> Option<u32> {
+    sell_priority::sale_value(priced)
+        .map(|value| value.round().clamp(1.0, f64::from(u32::MAX)) as u32)
+}
 
 impl MarketData {
     /// The names a reward screen can show. `language` is a WFM language code;
@@ -97,12 +102,21 @@ impl MarketData {
                 ducats: None,
             };
         };
-        let cached_platinum = sell_priority::sale_value(&entry.priced())
-            .map(|value| value.round().clamp(1.0, u32::MAX as f64) as u32);
+        let cached_platinum = whole_value(&entry.priced());
         OverlayMarketFacts {
             cached_platinum,
             ducats: entry.ducats.and_then(|value| u32::try_from(value).ok()),
         }
+    }
+
+    /// What a reward would sell for with `ask` as its lowest listing now. The
+    /// snapshot supplies what it has sold for; without it the ask stands.
+    pub fn overlay_live_value(&self, slug: &str, ask: f64) -> Option<u32> {
+        let sold = self.items.get(slug).map(MarketEntry::priced);
+        whole_value(&PricedEntry {
+            low_sell: ask,
+            ..sold.unwrap_or_default()
+        })
     }
 
     pub fn overlay_owned(&self, db: &Db) -> Option<HashMap<String, u32>> {
