@@ -12,7 +12,7 @@ const market = {
   catalog: { 'ash prime set': 'ash_prime_set', 'ash prime systems': 'ash_prime_systems', 'ash prime chassis': 'ash_prime_chassis', 'primed flow': 'primed_flow', 'quiet thing': 'quiet_thing', 'bo prime set': 'bo_prime_set' },
   items: {
     ash_prime_set: item(60, 50), ash_prime_systems: item(20, 20), ash_prime_chassis: item(15, 15),
-    primed_flow: item(20, 30, { ranked: { rank: 5, median_now: 80, avg: 81 } }), bo_prime_set: item(30, 20),
+    primed_flow: item(20, 30, { ranked: { rank: 5, vol: 9, median_now: 80, avg: 81 } }), bo_prime_set: item(30, 20),
     quiet_thing: item(99, 40, { vol: 0, avg: 0 }),
   },
   set_to_parts: { ash_prime_set: { name: 'Ash Prime Set', parts: [{ slug: 'ash_prime_systems', component_name: 'Systems', quantity: 2 }, { slug: 'ash_prime_chassis', component_name: 'Chassis', quantity: 1 }] } },
@@ -142,6 +142,18 @@ describe('the figures', () => {
   it('prices an untraded item at its 90-day median, without a change against it', () => {
     expect(row('quiet_thing')).toMatchObject({ price: 40, quiet: true, deltaPct: null });
     expect(row('ash_prime_set')).toMatchObject({ price: 60, quiet: false });
+  });
+
+  it('never states an old full-rank trade as today\'s price, and tags a mod without one', () => {
+    const at = (extra: object) => { const m = { ...market, items: { ...market.items, primed_flow: item(20, 30, extra) } } as unknown as Market; return deskRow(m, boardRows(m, buildBrowseIndex(m), ['primed_flow'])[0]!).maxed; };
+    expect(at({ ranked: { rank: 5, vol: 0, median_now: 115, median_90d: 28 } })).toEqual({ rank: 5, price: 28, quiet: true });
+    expect(at({ max_rank: 10 })).toEqual({ rank: 10, price: null, quiet: true });
+  });
+
+  it('drops a Resurgence order at the rotation\'s own hour', () => {
+    const m = { ...market, calendar: { resurgence_current: { from: '2026-07-20T18:00:00Z', to: '2026-08-16T19:20:00Z', frames: [] } }, sell_board: { answers: { ash_prime_set: { act: 'sell_now', basis: 'calendar', cause: { kind: 'reprint', until: '2026-08-16' } } }, sell_now: ['ash_prime_set'], wait: [] } } as unknown as Market;
+    expect(currentBoard(m, Date.parse('2026-08-16T19:19:00Z'))?.sell_now).toHaveLength(1);
+    expect(currentBoard(m, Date.parse('2026-08-16T19:20:00Z'))?.sell_now).toHaveLength(0);
   });
 
   it('drops a Resurgence order the day after the rotation ends', () => {

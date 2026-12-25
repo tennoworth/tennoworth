@@ -84,7 +84,10 @@ test('Baro charges are listed, and the chart is labelled under its line', async 
   expect(caption.width).toBeCloseTo(plot.width, 0);
   await expect(page.locator('.find input')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await page.getByRole('tab', { name: 'Baro’s stock' }).click();
-  for (const cell of await page.locator('.desk tr.item td:last-child').allTextContents()) expect(cell).toMatch(/^\d+$/);
+  const rows = await page.locator('.desk tr.item').evaluateAll(trs => trs.map(tr => [1, 2, 4].map(i => parseFloat((tr as HTMLTableRowElement).cells[i]!.textContent!.replaceAll(',', '')))));
+  expect(rows.length).toBeGreaterThan(0);
+  for (const [price, ratio, ducats] of rows) expect(ratio).toBeCloseTo(price! / ducats! * 100, 0);
+  expect(rows.map(row => row[1])).toEqual(rows.map(row => row[1]!).sort((a, b) => b - a));
 });
 
 test('a long press on the open story reports its own item', async ({ page }) => {

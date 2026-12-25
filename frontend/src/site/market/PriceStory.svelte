@@ -40,7 +40,7 @@
   <h3>{row.name}{#if row.vault === 'vaulted'}{' '}<span class="tag vaulted">vaulted</span>{:else if row.vault === 'vaulting-soon'}{' '}<span class="tag soon">soon</span>{/if}</h3>
   <p class="now"><strong>{money(row.price)}</strong>{#if row.median90 != null && !row.quiet}<span>usually {money(row.median90)}{#if change}{' · '}{change}{/if}</span>{:else if row.quiet && row.price != null}<span>90-day median</span>{/if}</p>
   {#if answer}<p class={['answer', answer.act]}><strong>{answer.head}</strong> {answer.why}{#if age}{' '}<span class="age">From prices {age}.</span>{/if}</p>{/if}
-  {#if row.maxed}<p class="parts">All of this is for an unranked copy. At rank {row.maxed.rank} it sells for <b>{money(row.maxed.price)}</b>.</p>{/if}
+  {#if row.maxed}<p class="parts">All of this is for an unranked copy.{#if row.maxed.price != null}{' '}At rank {row.maxed.rank} {row.maxed.quiet ? 'its 90-day median is' : 'it sells for'} <b>{money(row.maxed.price)}</b>.{/if}</p>{/if}
 
   {#if week || span === 'year'}
     <div class="chart">

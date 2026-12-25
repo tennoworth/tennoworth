@@ -230,10 +230,13 @@ fn build_with_history(write: impl FnOnce(&std::path::Path)) -> (String, std::pat
     // Vaulted long enough ago that only its price has anything to say.
     let prior = dir.join("prior-market.json");
     let mut market = read_json(&prior);
-    market["surface_fetched_at"]["calendar"] = serde_json::json!("2026-07-01T00:00:00Z");
-    market["calendar"] = serde_json::json!({ "primes": { "volt_prime_set": {
+    let calendar = serde_json::json!({ "primes": { "volt_prime_set": {
         "name": "Volt Prime", "vaulted": true, "released": "2015-03-25", "vault_date": "2016-01-01"
     } } });
+    market
+        .as_object_mut()
+        .unwrap()
+        .insert("calendar".into(), calendar);
     std::fs::write(&prior, market.to_string()).unwrap();
     write(&dir.join("history.json"));
     let out = run(

@@ -12,9 +12,9 @@ export interface DeskRow extends BrowseRow {
   quiet: boolean;
   low90: number | null;
   high90: number | null;
-  /** The full-rank copy of a mod or arcane; every other figure, the advice
-   *  included, is for an unranked one. */
-  maxed: { rank: number; price: number } | null;
+  /** Set on a mod or arcane, whose every other figure, the advice included,
+   *  is for an unranked copy. The full-rank price is priced as `price` is. */
+  maxed: { rank: number; price: number | null; quiet: boolean } | null;
 }
 
 const positive = (n: unknown): number | null => typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : null;
@@ -22,13 +22,15 @@ const positive = (n: unknown): number | null => typeof n === 'number' && Number.
 export function deskRow(market: Market, row: BrowseRow): DeskRow {
   const entry = market.items[row.slug];
   const quiet = !(row.vol > 0);
-  const ranked = entry?.ranked, rankedPrice = positive(ranked?.median_now) ?? positive(ranked?.avg);
+  const ranked = entry?.ranked, rank = ranked?.rank ?? entry?.max_rank;
+  const rankQuiet = !((ranked?.vol ?? 0) > 0);
+  const rankPrice = (rankQuiet ? null : positive(ranked?.median_now)) ?? positive(ranked?.median_90d) ?? positive(ranked?.avg);
   const low = positive(entry?.donch_bot_90d), high = positive(entry?.donch_top_90d);
   return {
     ...row, quiet,
     price: (quiet ? null : positive(entry?.median_now)) ?? row.median90 ?? positive(row.avg),
     deltaPct: quiet ? null : row.deltaPct,
-    maxed: ranked?.rank && rankedPrice != null ? { rank: ranked.rank, price: rankedPrice } : null,
+    maxed: rank ? { rank, price: rankPrice, quiet: rankQuiet } : null,
     low90: low != null && high != null && high > low ? low : null,
     high90: low != null && high != null && high > low ? high : null,
   };
@@ -59,7 +61,10 @@ const WEEK_MS = 7 * 86_400_000;
 export function currentBoard(market: Market, now: number): SellBoard | null {
   const board = market.sell_board;
   if (!board || !(now - Date.parse(market.updated_at) < WEEK_MS)) return null;
-  const over = ({ cause }: BoardAnswer) => (cause?.kind === 'reprint' || cause?.kind === 'relic_reprint') && Date.parse(`${cause.until}T00:00:00Z`) + 86_400_000 <= now;
+  const rotation = market.calendar?.resurgence_current?.to;
+  // The answer keeps the end's day; the rotation itself knows the hour.
+  const endOf = (day: string) => rotation?.startsWith(day) ? Date.parse(rotation) : Date.parse(`${day}T00:00:00Z`) + 86_400_000;
+  const over = ({ cause }: BoardAnswer) => (cause?.kind === 'reprint' || cause?.kind === 'relic_reprint') && endOf(cause.until) <= now;
   const answers = Object.fromEntries(Object.entries(board.answers).filter(([, answer]) => !over(answer)));
   return { answers, sell_now: board.sell_now.filter(slug => answers[slug]), wait: board.wait.filter(slug => answers[slug]) };
 }

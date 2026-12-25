@@ -50,7 +50,10 @@
   const board = $derived(currentBoard(market, now));
   const age = $derived(marketFreshness(market.updated_at, now) === 'stale' ? ago(market.updated_at, now) : null);
   const movers = $derived(topMovers(market, index, { minVol: 20, minPrice: 10, limit: TOP }));
-  const baroRows = $derived(boardRows(market, index, baroStockList(market).flatMap(s => s.slug && s.price != null && s.ducats ? [s.slug] : [])));
+  // What Baro charges, and the ratio from the price the row shows.
+  const charges = $derived(new Map(baroStockList(market).flatMap(s => s.slug && s.ducats ? [[s.slug, s.ducats] as const] : [])));
+  const perDucat = (row: BrowseRow) => (deskRow(market, row).price ?? 0) / charges.get(row.slug)!;
+  const baroRows = $derived(boardRows(market, index, [...charges.keys()]).filter(row => perDucat(row) > 0).sort((a, b) => perDucat(b) - perDucat(a)));
   const lists = $derived.by((): Record<List, BrowseRow[]> => ({
     sell: boardRows(market, index, board?.sell_now ?? []),
     wait: boardRows(market, index, board?.wait ?? []),
@@ -70,7 +73,6 @@
   const total = $derived(searching ? search.total : tab ? lists[tab].length : 0);
   const rows = $derived((searching ? search.rows : tab ? lists[tab].slice(0, all ? undefined : TOP) : []).map(row => deskRow(market, row)));
   const baro = $derived(!searching && tab === 'baro');
-  const stock = $derived(new Map(baroStockList(market).map(s => [s.slug, s])));
   const pastStock = $derived(!stockIsCurrent(market.baro?.inventory_for, market.baro?.activation));
   const caption = $derived(searching ? 'Search results' : tab ? LISTS[tab].title : 'Prices');
 
@@ -194,9 +196,9 @@
                   <tr class={['item', { on }]} data-report-item={row.slug} data-report-name={row.name}>
                     <td class="l"><button type="button" class="pick" aria-expanded={phone.current ? on : undefined} aria-current={!phone.current && on ? 'true' : undefined} onclick={() => toggle(row.slug)}>{row.name}</button>{#if row.vault === 'vaulted' && tab !== 'vaulted'}{' '}<span class="tag vaulted">vaulted</span>{:else if row.vault === 'vaulting-soon'}{' '}<span class="tag soon">soon</span>{/if}{#if row.maxed}{' '}<span class="tag">unranked</span>{/if}</td>
                     <td class="price">{plat(row.price)}{#if row.price != null}<span class="unit">p</span>{/if}{#if row.quiet && row.price != null}<span title="90-day median: no trade in the last 48 hours" aria-label="90-day median: no trade in the last 48 hours" role="note">*</span>{/if}</td>
-                    <td>{#if baro}{per100Ducats(stock.get(row.slug)?.perDucat)}{:else if row.deltaPct != null && Math.abs(row.deltaPct) >= 1}{row.deltaPct > 0 ? '▲' : '▼'}{Math.abs(row.deltaPct).toFixed(0)}%{:else}·{/if}</td>
+                    <td>{#if baro}{per100Ducats(perDucat(row))}{:else if row.deltaPct != null && Math.abs(row.deltaPct) >= 1}{row.deltaPct > 0 ? '▲' : '▼'}{Math.abs(row.deltaPct).toFixed(0)}%{:else}·{/if}</td>
                     <td>{#if hasSparkline(row.medians_7d)}<Sparkline series={row.medians_7d} baseline={row.median90} />{:else}-{/if}</td>
-                    <td>{baro ? stock.get(row.slug)?.ducats ?? '-' : row.vol.toLocaleString(formatLocale())}</td>
+                    <td>{baro ? charges.get(row.slug) : row.vol.toLocaleString(formatLocale())}</td>
                   </tr>
                   {#if phone.current && on}<tr class="under"><td colspan="5">{@render story(row)}</td></tr>{/if}
                 {/each}

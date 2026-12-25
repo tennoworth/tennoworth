@@ -688,8 +688,8 @@ warframe.market. The advice and both advice lists are the desktop's own answer,
 published in the snapshot (`sell_board`); a snapshot without them shows neither
 rather than advice of the site's own. Once the prices are stale their age stands
 beside the advice, and after a week the advice is withdrawn: its reasons are
-dated. A mod or arcane with a full-rank price is tagged unranked, and its story
-names that price, because every figure and the advice are for an unranked copy. Only "Sell now" is green: a rise is not a
+dated. A mod or arcane is tagged unranked, and its story
+names the full-rank price when there is one, because every figure and the advice are for an unranked copy. Only "Sell now" is green: a rise is not a
 verdict. An untraded item shows its 90-day median, marked, and no change.
 
 Below the desk, each once and short: the desktop app (one claim, two download
