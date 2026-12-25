@@ -10,7 +10,7 @@
     onopenorders: () => void;
   } = $props();
   const uid = $props.id();
-  let named = $derived(hiddenNames(hidden.waiting));
+  let offered = $derived(hidden.showable || hidden.busy);
 
   async function show() {
     await hidden.makeVisible();
@@ -25,11 +25,11 @@
 {#if hidden.waiting.length}
   <div class={['ui-notice hidden-line', { 'action-banner': hidden.problem === null }]} role="group" aria-label={t('sell.hiddenListings')} data-tone={hidden.problem === null ? undefined : 'bad'}>
     <p id="{uid}-hidden">
-      {t('sell.hiddenFromBuyers', { count: hidden.waiting.length })} <span class="muted">· {named.text}</span>
-      {#if named.more}<button type="button" class="link" data-opens-view onclick={onopenorders}>{t('sell.myOrdersLink')}</button>{/if}
+      {t('sell.hiddenFromBuyers', { count: hidden.waiting.length })} <span class="muted">· {hiddenNames(hidden.waiting)}</span>
+      {#if !offered}<button type="button" class="link" data-opens-view onclick={onopenorders}>{t('sell.myOrdersLink')}</button>{/if}
       {#if hidden.problem !== null}<span class="why" role="alert">{t('sell.hiddenFailed', { error: hidden.problem })}</span>{/if}
     </p>
-    <button type="button" class="btn" aria-describedby="{uid}-hidden" {@attach busy(() => hidden.busy)} onclick={show}>{t(hidden.busy ? 'review.makingVisible' : 'sell.makeVisible')}</button>
+    {#if offered}<button type="button" class="btn" aria-describedby="{uid}-hidden" {@attach busy(() => hidden.busy)} onclick={show}>{t(hidden.busy ? 'review.makingVisible' : 'sell.makeVisible')}</button>{/if}
     <button type="button" class="btn ghost" aria-describedby="{uid}-hidden" title={t('sell.keepHiddenTitle')} {@attach busy(() => hidden.busy)} onclick={keep}>{t('sell.keepHidden')}</button>
   </div>
 {/if}

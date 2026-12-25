@@ -92,6 +92,8 @@
     /** Calculations are still running: hold the picks panel's place with
      *  placeholder rows, so the table does not drop when they arrive. */
     picksPending?: boolean;
+    /** Whether Top picks is unfolded. */
+    picksOpen?: boolean;
     /** Index of the first pick that no longer fits in today's trades; a
      *  divider row from `picksCutRow` goes above it. */
     picksCut?: number | null;
@@ -108,14 +110,13 @@
   let {
     results, allocation = null, quantityStatus = false, estimatedGuidance = false, deltas = new Map(), visibleColumns = null, presetSort = null, sort = $bindable({ key: 'sell_score', dir: -1 }), onfiltered = undefined, columnsCustomized = false, oncolumnschange = undefined,
     scope = undefined, filters = undefined, categories = undefined, narrow = undefined, cta = undefined,
-    picks = null, picksCut = null, picksCutRow = undefined, picksHead = undefined, pickActions = undefined, pickReason = undefined, picksEmpty = undefined, pickReceipt = undefined, listedFor = undefined, picksPending = false,
+    picks = null, picksCut = null, picksCutRow = undefined, picksHead = undefined, pickActions = undefined, pickReason = undefined, picksEmpty = undefined, pickReceipt = undefined, listedFor = undefined, picksPending = false, picksOpen = $bindable(true),
     empty = undefined,
   }: Props = $props();
   const uid = $props.id();
   const badgePopoverId = `${uid}-badges`;
 
   // Picks panel collapse - session-only; the rail stays as a one-line reminder.
-  let picksOpen = $state(true);
 
   let sortKey = $derived(sort.key);
   let sortDir = $derived(sort.dir);

@@ -4,16 +4,28 @@
 import type { ItemResult } from '../../contracts/data';
 import type { OwnOrder } from '../../contracts/generated/desktop';
 import type { SettingsStore } from '../../contracts/state-store';
+import { confirmedSends, type SentItem } from '../selling/receipts.svelte';
+import type { Judged } from './controller.svelte';
 import { t } from '../../i18n/i18n.svelte';
 
 /** Order ids remembered as hidden on purpose, newest kept: far more than an
  *  account lists at once, and ids of closed orders fall off the end. */
 const KEPT_MAX = 1000;
 
+/** Past this many the line cannot name each one with its price, so it shows
+ *  none of them itself. */
+export const NAMED_MAX = 3;
+
+const terms = (o: OwnOrder) => `${o.quantity} ${o.platinum} ${o.per_trade ?? 1}`;
+
 export interface HiddenListingsInput {
   /** The account's orders as last read, or null while they are not known. */
   readonly orders: readonly OwnOrder[] | null;
   readonly store: Pick<SettingsStore, 'getSetting' | 'setSetting'>;
+  /** What the scan says of a listing. */
+  judged(order: OwnOrder): Judged;
+  /** Reads the orders and their verdicts again; rejects when it cannot. */
+  recheck(): Promise<void>;
   /** Shows these orders to buyers. */
   show(ids: string[]): Promise<ItemResult[]>;
   /** The reason to give for a request that failed; null when the sign-in it
@@ -26,7 +38,10 @@ export class HiddenListings {
   #kept = $state.raw<ReadonlySet<string>>(new Set());
   #failure = $state.raw<{ ids: ReadonlySet<string>; reason: string } | null>(null);
   busy = $state(false);
-  waiting = $derived.by(() => (this.#input.orders ?? []).filter((o) => o.side !== 'buy' && o.visible === false && !this.#kept.has(o.id)));
+  /** A listing the scan proves wrong is for My orders to fix, not to show. */
+  waiting = $derived.by(() => (this.#input.orders ?? []).filter((o) => o.side !== 'buy' && o.visible === false && !this.#kept.has(o.id) && !['wrong', 'pending'].includes(this.#input.judged(o))));
+  /** Whether the line names every listing it would show, each checked. */
+  showable = $derived.by(() => this.waiting.length > 0 && this.waiting.length <= NAMED_MAX && this.waiting.every((o) => this.#input.judged(o) === 'fine'));
   /** Why the last attempt left a listing hidden, while it still is. */
   problem = $derived.by(() => (this.waiting.some((o) => this.#failure?.ids.has(o.id)) ? this.#failure!.reason : null));
 
@@ -43,26 +58,35 @@ export class HiddenListings {
     this.#save([...[...this.#kept].filter((id) => !ids.includes(id)), ...ids]);
   }
 
-  /** Sending more copies of a listing says it is for sale again. */
-  sent(results: readonly ItemResult[]): void {
-    const ids = new Set(results.filter((r) => r.status === 'ok').map((r) => r.order_id));
-    if ([...this.#kept].some((id) => ids.has(id))) this.#save([...this.#kept].filter((id) => !ids.has(id)));
+  /** Listing more copies than an order had says it is for sale again; a new
+   *  price for the same copies does not. `before` is the orders as they stood
+   *  when the send was asked for. */
+  sent(before: readonly OwnOrder[], sent: readonly SentItem[], results: readonly ItemResult[]): void {
+    const listed = new Map(before.map((o) => [o.id, o.quantity]));
+    const more = new Set(confirmedSends(sent, results).filter(({ item, result }) => item.quantity > (listed.get(result.order_id ?? '') ?? Infinity)).map(({ result }) => result.order_id));
+    if ([...this.#kept].some((id) => more.has(id))) this.#save([...this.#kept].filter((id) => !more.has(id)));
   }
 
-  /** Shows the listings now waiting, and only those. */
+  /** Shows the listings the line names, each only while it is still the one
+   *  named: the same copies at the same price, and nothing the scan rules out. */
   async makeVisible(): Promise<void> {
-    const ids = this.waiting.map((o) => o.id);
-    if (this.busy || ids.length === 0) return;
+    if (this.busy || !this.showable) return;
+    const named = new Map(this.waiting.map((o) => [o.id, terms(o)]));
+    let asked = [...named.keys()];
     this.busy = true;
     try {
-      const results = await this.#input.show(ids);
+      await this.#input.recheck();
+      const still = this.waiting.filter((o) => named.has(o.id));
+      asked = still.filter((o) => terms(o) === named.get(o.id) && this.#input.judged(o) === 'fine').map((o) => o.id);
+      const changed = still.filter((o) => !asked.includes(o.id)).map((o) => o.id);
+      const results = asked.length ? await this.#input.show(asked) : [];
       const shown = new Set(results.filter((r) => r.status === 'ok').map((r) => r.order_id));
-      const left = ids.filter((id) => !shown.has(id));
-      const reason = results.find((r) => r.status !== 'ok' && r.message)?.message ?? t('orders.notConfirmed');
-      this.#failure = left.length ? { ids: new Set(left), reason } : null;
+      const left = asked.filter((id) => !shown.has(id));
+      const reason = left.length ? results.find((r) => r.status !== 'ok' && r.message)?.message ?? t('orders.notConfirmed') : t('sell.hiddenChanged');
+      this.#failure = left.length || changed.length ? { ids: new Set([...left, ...changed]), reason } : null;
     } catch (error) {
       const reason = this.#input.failed(error);
-      this.#failure = reason === null ? null : { ids: new Set(ids), reason };
+      this.#failure = reason === null ? null : { ids: new Set(asked), reason };
     } finally {
       this.busy = false;
     }

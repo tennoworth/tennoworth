@@ -1185,6 +1185,24 @@ msgctxt "sell.hiddenFromBuyers"
 msgid "{count, plural, one {# listing is hidden from buyers} other {# listings are hidden from buyers}}"
 msgstr "{count, plural, other {# รายการขายถูกซ่อนจากผู้ซื้อ}}"
 
+#. One hidden listing in that line: how many copies, and the price buyers would see. " / 6 units" follows when copies sell in lots.
+#, fuzzy
+msgctxt "sell.hiddenNamed"
+msgid "{item} ×{quantity} at {price}p"
+msgstr "{item} ×{quantity} ราคา {price}p"
+
+#. After "Could not make visible:": the listing no longer has the quantity or price shown.
+#, fuzzy
+msgctxt "sell.hiddenChanged"
+msgid "the listing changed. Check it, then press again."
+msgstr "รายการขายเปลี่ยนไปแล้ว ตรวจดูแล้วกดอีกครั้ง"
+
+#. After "Could not make visible:": the listings are read again first, and that failed.
+#, fuzzy
+msgctxt "sell.hiddenUnchecked"
+msgid "your listings could not be checked. Try again."
+msgstr "ตรวจสอบรายการขายของคุณไม่ได้ ลองอีกครั้ง"
+
 #. After the hidden listings line when showing them failed; error is a technical message.
 #, fuzzy
 msgctxt "sell.hiddenFailed"
@@ -17440,6 +17458,13 @@ msgstr ""
 msgctxt "gaming.show"
 msgid "Show"
 msgstr ""
+
+#. Button while Orders shows only the hidden listings: shows every listing again.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "gaming.showAllOrders"
+msgid "Show all"
+msgstr "แสดงทั้งหมด"
 
 #. Order row facts.
 msgctxt "gaming.priceQty"

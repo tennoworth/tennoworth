@@ -41,6 +41,7 @@ import type { ItemResult, PlanResponse, TradeAllowance } from '../../contracts/d
   import ProtectedPlan from '../selling/ProtectedPlan.svelte';
   import { captureDiagnostics, webviewMajor, type WfmSession } from '../../features/feedback/feedback';
   import { humanError, DesktopCmdError } from '../../contracts/errors';
+  import type { OwnOrder } from '../../contracts/generated/desktop';
   import { humanWindow } from '../../ui/format';
   import { decodeChange } from '../../ui/decode';
   import { busy, focusLater } from '../../ui/keyboard-actions';
@@ -487,6 +488,13 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     madeVisible(results);
     return results;
   }
+  /** Before hidden listings are shown: as the account and the scan have them
+   *  now, not as they were when the line was drawn. */
+  async function recheckOrders(): Promise<void> {
+    if (await orders.recheck(() => (hasInventory ? protection.refresh() : orders.refresh()))) return;
+    if (orders.phase === 'locked') throw new DesktopCmdError(orders.authCode ?? 'needs_unlock', '');
+    throw new Error(t('sell.hiddenUnchecked'));
+  }
   /** Asks for the sign-in a refused change needs; else says why it failed. */
   function visibilityFailed(error: unknown): string | null {
     if (error instanceof DesktopCmdError && (error.code === 'needs_login' || error.code === 'needs_unlock')) { void wfmAuthDialogsRef?.open(error.code); return null; }
@@ -708,7 +716,8 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   }, notesServices);
   onDestroy(() => orders.dispose());
   const receipts = new ListingReceipts(orders);
-  const hidden = untrack(() => new HiddenListings({ get orders() { return orders.summary ? orders.orders : null; }, store, show: showOrders, failed: visibilityFailed }));
+  const hidden = untrack(() => new HiddenListings({ get orders() { return orders.summary ? orders.orders : null; }, judged: (o) => orders.judged(o), recheck: recheckOrders, store, show: showOrders, failed: visibilityFailed }));
+  let ordersBeforeSend: readonly OwnOrder[] = [];
   function openHiddenOrders() { orders.nameFilter = ''; orders.show = 'hidden'; filters.setView('orders'); }
   $effect(() => { if (listing.accountEpoch) untrack(() => receipts.accountChanged()); });
   // A listing just created that no read shows yet is asked for once more when
@@ -1175,8 +1184,8 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   sessionRequest={listing.reviewSessionRequest}
   {transport}
   onauthrequired={(code) => wfmAuthDialogsRef?.open(code, 'list')}
-  sendThrough={(send) => activity.track(t('shell.sendingListings'), () => listing.trackSend(send), (response) => sendSummary(response as PlanResponse), () => t('shell.listingFailed'))}
-  onsent={(sent, results) => { receipts.record(sent, results); hidden.sent(results); refreshHoldings(); }}
+  sendThrough={(send) => { ordersBeforeSend = orders.orders; return activity.track(t('shell.sendingListings'), () => listing.trackSend(send), (response) => sendSummary(response as PlanResponse), () => t('shell.listingFailed')); }}
+  onsent={(sent, results) => { receipts.record(sent, results); hidden.sent(ordersBeforeSend, sent, results); refreshHoldings(); }}
   onvisible={(results) => { madeVisible(results); const shown = results.filter((r) => r.status === 'ok').length; if (shown) activity.finish(activity.begin(''), t('shell.visibleCount', { count: shown })); }}
   onclose={() => { listing.reviewRowsOverride = null; listing.reviewSessionRequest = null; void protection.refresh(); void listing.refreshPendingPlan(); }}
 />

@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { reactiveBox } from '../../dev/testing/controller-test-root.svelte';
 import { HiddenListings } from './hidden-listings.svelte';
+import type { Judged } from './controller.svelte';
 import type { ItemResult } from '../../contracts/data';
 import type { OwnOrder } from '../../contracts/generated/desktop';
 
@@ -10,12 +11,14 @@ const done = (id: string, patch: Partial<ItemResult> = {}): ItemResult => ({ slu
 
 function setup(listed: OwnOrder[] | null, saved: string | null = null) {
   const orders = reactiveBox(listed);
+  const verdicts = reactiveBox<Record<string, Judged>>({});
   const row = { saved };
   const store = { getSetting: () => row.saved, setSetting: vi.fn(async (_key: string, value: string) => { row.saved = value; }) };
   const show = vi.fn(async (ids: string[]) => ids.map((id) => done(id)));
   const failed = vi.fn((error: unknown): string | null => String(error));
-  const make = () => new HiddenListings({ get orders() { return orders.value; }, store, show, failed });
-  return { orders, store, show, failed, make, hidden: make() };
+  const recheck = vi.fn(async () => {});
+  const make = () => new HiddenListings({ get orders() { return orders.value; }, judged: (o) => verdicts.value[o.id] ?? 'fine', recheck, store, show, failed });
+  return { orders, verdicts, store, show, failed, recheck, make, hidden: make() };
 }
 const ids = (hidden: HiddenListings) => hidden.waiting.map((o) => o.id);
 
@@ -27,15 +30,19 @@ it('counts hidden sell listings only, and none while the orders are unknown', ()
   expect(ids(hidden)).toEqual([]);
 });
 
-it('remembers what is kept hidden across a restart, until more of it is sent', () => {
+it('remembers what is kept hidden across a restart, until more copies are sent, not a new price', () => {
   const { hidden, make } = setup([order('a'), order('b')]);
   hidden.keep(['a']);
   expect(ids(hidden)).toEqual(['b']);
   const later = make();
   expect(ids(later)).toEqual(['b']);
-  later.sent([done('a', { status: 'error' })]);
+  const updated = done('a', { slug: 'a', action: 'updated' });
+  const before = [order('a', { quantity: 2 })];
+  later.sent(before, [{ slug: 'a', platinum: 9, quantity: 3 }], [{ ...updated, status: 'error' }]);
+  later.sent(before, [{ slug: 'a', platinum: 9, quantity: 2 }], [updated]);
+  later.sent(before, [{ slug: 'a', platinum: 9, quantity: 1 }], [updated]);
   expect(ids(later)).toEqual(['b']);
-  later.sent([done('a', { action: 'updated' })]);
+  later.sent(before, [{ slug: 'a', platinum: 9, quantity: 3 }], [updated]);
   expect(ids(later)).toEqual(['a', 'b']);
   expect(ids(make())).toEqual(['a', 'b']);
 });
@@ -71,4 +78,35 @@ it('keeps the line plain when the sign-in is being asked for', async () => {
   expect([hidden.problem, hidden.busy, ids(hidden)]).toEqual([null, false, ['a']]);
   await hidden.makeVisible();
   expect(hidden.problem).toContain('locked');
+});
+
+it('leaves out listings the scan proves wrong and waits for ones not judged yet', () => {
+  const { hidden, verdicts } = setup([order('a'), order('b'), order('c')]);
+  verdicts.value = { a: 'wrong', b: 'pending' };
+  expect(ids(hidden)).toEqual(['c']);
+  expect(hidden.showable).toBe(true);
+  verdicts.value = { a: 'unchecked', b: 'unchecked', c: 'unchecked' };
+  expect(ids(hidden)).toEqual(['a', 'b', 'c']);
+  expect(hidden.showable).toBe(false);
+});
+
+it('never shows more than it names', async () => {
+  const { hidden, orders, show, recheck } = setup(['a', 'b', 'c', 'd'].map((id) => order(id)));
+  expect(hidden.showable).toBe(false);
+  await hidden.makeVisible();
+  orders.value = orders.value!.slice(0, 3);
+  recheck.mockImplementationOnce(async () => { orders.value = [order('a'), order('b', { platinum: 5 }), order('c', { quantity: 9 }), order('new')]; });
+  await hidden.makeVisible();
+  expect(show.mock.calls).toEqual([[['a']]]);
+});
+
+it('shows nothing when the check at the press fails or finds the listing wrong', async () => {
+  const { hidden, verdicts, show, recheck } = setup([order('a')]);
+  recheck.mockRejectedValueOnce(new Error('offline'));
+  await hidden.makeVisible();
+  expect(hidden.problem).toContain('offline');
+  recheck.mockImplementationOnce(async () => { verdicts.value = { a: 'wrong' }; });
+  await hidden.makeVisible();
+  expect(show).not.toHaveBeenCalled();
+  expect([hidden.problem, ids(hidden)]).toEqual([null, []]);
 });

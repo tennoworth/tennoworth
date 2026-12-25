@@ -13,7 +13,7 @@ export async function rememberOrders(page: Page) {
     let orders: Order[] | null = null;
     let made = 0;
     let resumed = false;
-    const asked = { fetch_orders: 0, protection_state: 0, failing: false, unseen: false, refuse: [] as string[], answered: { fetch_orders: 0, protection_state: 0 } };
+    const asked = { fetch_orders: 0, protection_state: 0, failing: false, unseen: false, refuse: [] as string[], timeout: false, verdicts: null as null | 'pending' | 'failed' | Record<string, unknown>, shown: [] as string[], answered: { fetch_orders: 0, protection_state: 0 } };
     // A listing sent here that reads do not show yet, while `unseen` is set.
     const readBack = () => structuredClone(orders!.filter(o => !asked.unseen || !o.id.startsWith('made-')));
     const listeners = new Map<string, Set<(event: unknown) => void>>();
@@ -33,6 +33,15 @@ export async function rememberOrders(page: Page) {
       }
       if (command === 'get_pending_plan' && resumed) return null;
       if (!orders) return invoke(command, args);
+      if (command === 'order_verdicts') {
+        // Native answers for every order; one nothing is said about is right.
+        const none = { kind: null, listed: 1, fits: 1, scanned: null, given: 0, unsure: 0, certain: false };
+        const every = (said: object) => ({ ...Object.fromEntries(orders!.map(o => [o.id, none])), ...said });
+        if (!asked.verdicts) { const found = await invoke(command, args); return { ...found, orders: every(found.orders) }; }
+        if (asked.verdicts === 'pending') return new Promise(() => {});
+        if (asked.verdicts === 'failed') throw { code: 'internal', message: 'no verdicts' };
+        return { evidence: { kind: 'watched' }, orders: every(asked.verdicts), checked: { count: 0, of: 0 }, watched_until: null };
+      }
       // Only these reach the market: native refuses a session that is not open.
       if (read) asked.answered[read] += 1;
       if (command === 'fetch_orders') return { orders: readBack(), unread: [] };
@@ -65,11 +74,12 @@ export async function rememberOrders(page: Page) {
           return { slug: item.slug, status: 'ok', action: 'created', order_id: order.id };
         }) };
       }
-      if (command === 'update_order') { Object.assign(orders.find(o => o.id === args.orderId)!, args.patch); return { order_id: args.orderId, status: 'ok' }; }
+      if (command === 'update_order') { Object.assign(orders.find(o => o.id === args.orderId)!, args.patch); if (asked.timeout) throw { code: 'wfm', message: 'timed out' }; return { order_id: args.orderId, status: 'ok' }; }
       if (command === 'bulk_visibility') return args.orderIds.map((id: string) => {
         const order = orders!.find(o => o.id === id);
         if (!order || asked.refuse.includes(order.slug)) return { order_id: id, status: 'error', message: order ? 'too many requests' : 'not found' };
         order.visible = args.visible;
+        if (args.visible) asked.shown.push(id);
         return { order_id: id, status: 'ok' };
       });
       if (command === 'delete_order') { orders = orders.filter(o => o.id !== args.orderId); return null; }

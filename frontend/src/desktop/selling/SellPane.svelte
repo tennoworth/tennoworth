@@ -283,6 +283,14 @@
     const h = Math.floor(left / 3_600_000), m = Math.floor(left / 60_000) % 60;
     return h ? t('sell.resetHoursMinutes', { h, m }) : t('sell.resetMinutes', { m });
   }
+  let picksOpen = $state(true);
+  let picksShown = $derived(calculationReady && !picksPending && results.length > 0 && allPicks.length > 0);
+  // A receipt already says its listing is hidden and offers to show it.
+  let onReceipts = $derived.by(() => {
+    if (!hidden || !picksShown || !picksOpen) return false;
+    const said = new Set(picks.filter((p) => !isSnoozed(p)).map(listedReceipt).filter((r) => r?.visible === false).map((r) => r?.orderId));
+    return hidden.waiting.every((o) => said.has(o.id));
+  });
   const listedReceipt = (p: SellRow) => receipts?.forRow(p.slug, p.subtype, p.rank);
   const clock = (at: number) => new Date(at).toLocaleTimeString(formatLocale(), { hour: '2-digit', minute: '2-digit' });
 
@@ -417,7 +425,7 @@
   </p>
 {/if}
 
-{#if hidden}<HiddenListingsNotice {hidden} onopenorders={onopenhidden} />{/if}
+{#if hidden && (!onReceipts || hidden.busy || hidden.problem !== null)}<HiddenListingsNotice {hidden} onopenorders={onopenhidden} />{/if}
 
 {@render keep?.()}
 
@@ -779,7 +787,7 @@
 <ResultsTable {allocation} quantityStatus {estimatedGuidance} results={tableRows} {deltas} {visibleColumns} {presetSort} bind:sort {columnsCustomized} {oncolumnschange}
   onfiltered={(rows, active) => (tableView = { rows, active: active || changesOnly })}
   scope={scopeRow} filters={filtersControl} categories={categoriesRow} narrow={narrowChips} cta={listCta}
-  picks={calculationReady && !picksPending && results.length > 0 && allPicks.length > 0 ? picks : null}
+  picks={picksShown ? picks : null} bind:picksOpen
   {picksPending}
   pickReceipt={(p) => isSnoozed(p) || !!listedReceipt(p)}
   listedFor={(r) => listedCopies?.(r) || null}

@@ -547,14 +547,21 @@ A hidden listing cannot sell, so Sell says so in one line above the keep strip:
 "3 listings are hidden from buyers · Primed Flow, …", Make visible and Keep
 hidden. It is a `.ui-notice.action-banner` at control size with plain buttons,
 so Top picks stays the loudest thing on the page, and Gaming Mode's Sell now
-shows it as a `.gm-notice` above the picks without moving the cursor. It names
-what Make visible will show, up to three listings; past three it names two,
-counts the rest and links to My orders on its Hidden filter. It counts every
-hidden sell listing on the account except those hidden on purpose: Keep hidden,
-or hiding a listing in My orders or Gaming Mode's Orders, is remembered
-(`kept-hidden-listings`) until more of that listing is sent. It reads the orders
-already on hand and says nothing while they are unknown (locked, signed out,
-unread). When some could not be shown it keeps those, turns bad-toned and gives
+shows it as a `.gm-notice` above the picks without moving the cursor. One press
+never shows buyers a listing the line does not name with its copies and price:
+up to three are named so ("Primed Flow ×6 at 30p") with Make visible;
+past three it names two, counts the rest, and in place of Make visible links to
+My orders on its Hidden filter, or to Orders showing only the hidden listings,
+with Show all as the way back. It leaves out listings hidden on purpose: Keep
+hidden, or asking to hide one in My orders or Gaming Mode's Orders, whatever
+the market answers, is remembered (`kept-hidden-listings`) until more copies of
+that listing are sent; a new price alone does not bring it back. It leaves out
+listings the scan is certain are not owned, over what is owned or kept, which
+My orders fixes, and any not checked yet; when the check failed it links to My
+orders instead of offering Make visible. The press reads the orders and their
+verdicts again first, and shows only those still as named. It says nothing
+while the orders are unknown (locked, signed out, unread), nor while receipts
+on screen in Top picks already say it for every listing. When some could not be shown it keeps those, turns bad-toned and gives
 the reason, and Make visible tries again. `hidden-listings.spec.ts` covers it.
 
 Retained inventory displays its original absolute timestamp alongside a live

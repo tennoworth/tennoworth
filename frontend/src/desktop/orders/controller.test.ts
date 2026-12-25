@@ -928,7 +928,7 @@ it('reports Fix all failures once, with their count and names', async () => {
   }
 });
 
-it('reports what the player hid here, and only what was hidden', async () => {
+it('reports what the player asked to hide, whatever the market answers, and nothing they show', async () => {
   const onhidden = vi.fn();
   let c!: ReturnType<typeof createOrdersController>;
   const rows = [order, { ...order, id: 'two' }];
@@ -947,5 +947,45 @@ it('reports what the player hid here, and only what was hidden', async () => {
   await c.toggleVisible(c.orders[0]);
   expect(onhidden.mock.calls).toEqual([[['one']]]);
   await c.bulkSetVisible(false);
-  expect(onhidden.mock.calls.slice(1)).toEqual([[['two']]]);
+  expect(onhidden.mock.calls.slice(1)).toEqual([[['one', 'two']]]);
+  vi.mocked(transport.updateOrder).mockRejectedValue(new Error('timed out'));
+  await c.toggleVisible(c.orders[0]);
+  expect(onhidden.mock.calls.slice(2)).toEqual([[['one']]]);
+});
+
+it('judges each listing by the verdict asked for it as it stands', async () => {
+  const answers = [deferred<OrderVerdicts>(), deferred<OrderVerdicts>(), deferred<OrderVerdicts>()];
+  const desktopOrderVerdicts = vi.fn().mockImplementation(() => answers[desktopOrderVerdicts.mock.calls.length - 1].promise);
+  const quantity = (kind: OrderQuantity['kind'], certain: boolean): OrderQuantity => ({ kind, listed: 1, fits: 0, scanned: 0, given: 0, unsure: 0, certain });
+  const rows = ['sold', 'maybe', 'fine'].map((id) => ({ ...order, id }));
+  let c!: ReturnType<typeof createOrdersController>;
+  const stop = controllerTestRoot(() => {
+    c = createOrdersController({ transport: { fetchOrders: vi.fn().mockResolvedValue(ordersRead(rows)) } as unknown as DesktopCapabilities }, { desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts });
+  });
+  cleanups.push(() => { c.dispose(); stop(); });
+  flushSync();
+  await settle();
+  const judged = () => c.orders.map((o) => c.judged(o));
+  expect(judged()).toEqual(['pending', 'pending', 'pending']);
+  answers[0].resolve({ ...unchecked, evidence: { kind: 'watched' } as never, orders: { sold: quantity('not_owned', true), maybe: quantity('excess', false), fine: quantity(null, true) } });
+  await settle();
+  expect(judged()).toEqual(['wrong', 'fine', 'fine']);
+  // More copies than were judged wait for their own verdict; the rest stand.
+  expect(c.judged({ ...rows[2], quantity: 5 })).toBe('pending');
+
+  // A recheck answers once orders and verdicts asked after it are in.
+  let settled = false;
+  const again = c.recheck(async () => { await c.refresh(); }).then((ok) => { settled = true; return ok; });
+  await settle();
+  expect(settled).toBe(false);
+  answers[1].resolve({ ...unchecked, orders: { sold: quantity(null, false), maybe: quantity(null, false) } });
+  expect(await again).toBe(true);
+  // One native did not judge is never taken as right.
+  expect(judged()).toEqual(['fine', 'fine', 'unchecked']);
+  expect(await c.recheck(async () => {})).toBe(false);
+  const failing = c.recheck(async () => { await c.refresh(); });
+  await settle();
+  answers[2].reject(new Error('offline'));
+  expect(await failing).toBe(false);
+  expect(judged()).toEqual(['unchecked', 'unchecked', 'unchecked']);
 });

@@ -30,20 +30,29 @@
     });
   });
 
+  // Only the listings buyers cannot see, while there are any: Sell opens the
+  // section so when it cannot name them all.
+  let hiddenCount = $derived(controller.orders.filter((o) => o.side !== 'buy' && o.visible === false).length);
+  let filtered = $derived(controller.show === 'hidden' && hiddenCount > 0);
+  export function onlyHidden() { return filtered; }
+  let issues = $derived(controller.health.filter((issue) => !filtered || controller.orderById(issue.id)?.visible === false));
   // Only what one press fixes counts as needing a fix; advice is to check.
-  let fixable = $derived(new Set(controller.health.filter((issue) => controller.canFix(issue) || !!controller.keepRulesFor(issue)).map((issue) => issue.id)).size);
+  let fixable = $derived(new Set(issues.filter((issue) => controller.canFix(issue) || !!controller.keepRulesFor(issue)).map((issue) => issue.id)).size);
   let issueIds = $derived(new Set(controller.health.map((issue) => issue.id)));
   // The pad starts on the first fix it can apply, so A does something.
-  let padDefault = $derived(Math.max(0, controller.health.findIndex((issue) => controller.canFix(issue) || !!controller.keepRulesFor(issue))));
-  let others = $derived(controller.orders.filter((o) => o.side !== 'buy' && !issueIds.has(o.id)));
+  let padDefault = $derived(Math.max(0, issues.findIndex((issue) => controller.canFix(issue) || !!controller.keepRulesFor(issue))));
+  let others = $derived(controller.orders.filter((o) => o.side !== 'buy' && !issueIds.has(o.id) && (!filtered || o.visible === false)));
   let connected = $derived(!!wfmStatus?.unlocked);
-  export function secondary() { if (controller.healthSummary.overpriced + controller.healthSummary.underbid > 0 && !controller.fixAllBusy) void controller.fixAllPrices(); }
+  export function secondary() { if (!filtered && controller.healthSummary.overpriced + controller.healthSummary.underbid > 0 && !controller.fixAllBusy) void controller.fixAllPrices(); }
 </script>
 
 <section class="gm-section" aria-labelledby="gm-orders-title">
   <header class="gm-head">
     <h2 id="gm-orders-title">{t('gaming.orders')}</h2>
-    {#if controller.phase === 'done'}
+    {#if filtered}
+      <p class="muted" role="status">{t('sell.hiddenFromBuyers', { count: hiddenCount })}</p>
+      <button type="button" class="gm-action" onclick={() => (controller.show = 'all')}>{t('gaming.showAllOrders')}</button>
+    {:else if controller.phase === 'done'}
       <p class="muted" role="status">{t('gaming.ordersCount', { count: controller.orders.length })} · {fixable ? t('gaming.ordersIssues', { count: fixable }) : controller.counts.issues ? t('gaming.ordersToCheck', { count: controller.counts.issues }) : t('gaming.ordersFine')}{#if controller.uncheckedText} · {controller.uncheckedText}{/if}</p>
       {#if controller.healthSummary.overpriced + controller.healthSummary.underbid > 0}<button type="button" class="gm-action" disabled={controller.fixAllBusy} onclick={secondary}><kbd class="gm-key">X</kbd>{t('gaming.fixAll')}</button>{/if}
     {/if}
@@ -62,7 +71,7 @@
     {#if controller.phase === 'error'}{@render failed(t('orders.refreshFailed', { error: controller.error ?? '' }))}{/if}
     {#if controller.unreadText}<p class="muted" role="status">{controller.unreadText}</p>{/if}
     <ul class="gm-list" data-pad-scroll>
-      {#each controller.health as issue, index (`${issue.id}:${issue.kind}`)}
+      {#each issues as issue, index (`${issue.id}:${issue.kind}`)}
         {const listed = $derived(controller.orderById(issue.id))}
         {const tier = $derived(listed ? controller.itemTier(listed) : '')}
         <li>
@@ -94,9 +103,9 @@
           {/if}
         </li>
       {/each}
-      {#each others as order (order.id)}
+      {#each others as order, index (order.id)}
         <li>
-          <button type="button" class="gm-row" disabled={controller.busyIds.has(order.id)} onclick={() => void controller.toggleVisible(order)}>
+          <button type="button" class="gm-row" data-pad-default={filtered && !issues.length && index === 0 ? '' : undefined} disabled={controller.busyIds.has(order.id)} onclick={() => void controller.toggleVisible(order)}>
             <span class="gm-main">
               <span class="gm-name">{controller.itemName(order)}{#if controller.itemTier(order)}<span class="gm-sub">{' · '}{controller.itemTier(order)}</span>{/if}</span>
               <span class="gm-sub mono">{t('gaming.priceQty', { price: order.platinum, quantity: order.quantity })}{#if order.visible === false}{' · '}{t('gaming.hidden')}{/if}</span>
