@@ -23,6 +23,8 @@
   } as const satisfies Record<Exclude<AppraisalCaveat, 'band' | 'skewed'>, MessageKey>;
   const VERDICT = { sellable: 'riven.roll.sellable', almost: 'riven.roll.almost', weak: 'riven.roll.weak' } as const;
 
+  const PLAYERS_READ = { below: 'offer.roll.below', fair: 'offer.roll.fair', above: 'offer.roll.above' } as const;
+
   let {
     riven,
     market,
@@ -61,7 +63,7 @@
     if (read === 'may-sell-higher') return { lead: t('offer.roll.higher'), rest: '' };
     if (read === 'may-sell-lower') return { lead: t('offer.roll.lower'), rest: '' };
     if (roll?.basis === 'players' && (read === 'below' || read === 'fair' || read === 'above')) {
-      return { lead: t(`offer.roll.${read}`, { verdict: rollName }), rest: '' };
+      return { lead: t(PLAYERS_READ[read], { verdict: rollName }), rest: '' };
     }
     return { lead: t(`offer.place.${result.placement}`), rest: t(`offer.verdict.${result.verdict}`) };
   });
@@ -256,7 +258,8 @@
     width: 6px;
     height: 6px;
     top: calc(50% - 3px);
-    margin-left: -3px;
+    margin-left: 0;
+    transform: translateX(-50%);
   }
   .guide {
     position: absolute;
