@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const CRASHED = '/?preview-desktop&sample=crash';
 
@@ -124,4 +124,33 @@ test('an offline first-run calendar shows the failure and the routines instead o
   await expect(page.getByRole('button', { name: 'Reload market', exact: true })).toBeVisible();
   await expect(page.getByText(/Daily reset/).first()).toBeVisible();
   await expect(page.getByRole('status').filter({ hasText: 'Loading the calendar' })).toHaveCount(0);
+});
+
+/** The desktop's settings store as the last run left it. */
+const openedLastOn = (page: Page, view: string) => page.addInitScript((saved) => {
+  type Invoke = (command: string, args?: { key?: string }) => Promise<unknown>;
+  type Runtime = { invoke?: Invoke; core?: { invoke: Invoke } };
+  const seeded = (invoke: Invoke): Invoke => (command, args) => command === 'get_setting' && args?.key === 'view' ? Promise.resolve(saved) : invoke(command, args);
+  for (const key of ['__TAURI_INTERNALS__', '__TAURI__']) {
+    let value: Runtime | undefined;
+    Object.defineProperty(window, key, {
+      configurable: true,
+      get: () => value,
+      set: (next?: Runtime) => {
+        value = next && { ...next, ...(next.invoke ? { invoke: seeded(next.invoke) } : {}), ...(next.core ? { core: { ...next.core, invoke: seeded(next.core.invoke) } } : {}) };
+      },
+    });
+  }
+}, view);
+
+// The app reopens on its last page, so a page that fails while the app starts
+// would lock the player out of every start after it.
+test('Meta Drift is still the page the app opens on, and survives Gaming Mode', async ({ page }) => {
+  await openedLastOn(page, 'meta');
+  await page.goto('/?preview-desktop&gaming&sample');
+  await page.getByRole('tab', { name: 'Setup' }).click();
+  await page.getByRole('button', { name: /Use desktop layout/ }).click();
+  const item = page.locator('.sidebar').getByRole('button', { name: /^Meta Drift/ });
+  await expect(item).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('main h2:visible').first()).toHaveText('Meta Drift');
 });
