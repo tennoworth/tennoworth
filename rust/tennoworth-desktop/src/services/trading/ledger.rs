@@ -43,7 +43,7 @@ pub fn summary(
 pub(crate) mod tests {
     use super::*;
     use crate::contracts::trading::{LogPosition, TradeEvent, TradeItem};
-    use market_domain::ledger::TradeReading;
+    use market_domain::ledger::{LedgerSetPart, TradeReading};
 
     const DAY: i64 = 86_400;
 
@@ -125,6 +125,23 @@ pub(crate) mod tests {
         assert_eq!((out.weeks[0].plat, out.sold[0].plat), (500.0, 500.0));
         db.set_trade_reading(1, None, 0).unwrap();
         assert_eq!(figures(&db, 501 * 60).all_time.net, 501.0);
+    }
+
+    #[test]
+    fn top_sellers_use_the_sets_the_page_sends() {
+        let set = LedgerSet {
+            slug: "sample_set".into(),
+            name: "Sample Set".into(),
+            parts: vec![LedgerSetPart {
+                names: vec!["primed flow".into()],
+                component: "Part".into(),
+                quantity: 1.0,
+            }],
+        };
+        let sold = summary(&stored(2), vec![set], vec![0.0, 1.0], 100)
+            .unwrap()
+            .sold;
+        assert_eq!((sold[0].name.as_str(), sold[0].plat), ("Sample Set", 2.0));
     }
 
     #[test]

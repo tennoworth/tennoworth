@@ -1207,6 +1207,33 @@ mod tests {
     }
 
     #[test]
+    fn the_summary_names_a_set_from_the_sets_it_is_given() {
+        let sold = |sets: serde_json::Value| {
+            let request = serde_json::from_value(json!({
+                "trades": [{"at": 10, "kind": "sale", "plat": 40, "items": [
+                    {"name": "Lex Prime Barrel", "qty": 1, "direction": "given"},
+                    {"name": "Lex Prime Receiver", "qty": 1, "direction": "given"},
+                ]}],
+                "sets": sets,
+                "bounds": [0, 604_800_000],
+                "now_secs": 20,
+            }))
+            .unwrap();
+            super::summary(request)
+                .sold
+                .into_iter()
+                .map(|s| (s.name, s.plat))
+                .collect::<Vec<_>>()
+        };
+        let lex = json!([{"slug": "lex_prime_set", "name": "Lex Prime Set", "parts": [
+            {"names": ["lex prime barrel"], "component": "Barrel", "quantity": 1},
+            {"names": ["lex prime receiver"], "component": "Receiver", "quantity": 1},
+        ]}]);
+        assert_eq!(sold(lex), [("Lex Prime Set".to_string(), 40.0)]);
+        assert_eq!(sold(json!([])).len(), 2);
+    }
+
+    #[test]
     fn since_slices_by_age() {
         let request = LedgerSinceRequest {
             at: vec![1000.0, 2000.0, 3000.0, 4000.0, 5000.0],

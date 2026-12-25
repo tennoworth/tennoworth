@@ -80,7 +80,6 @@ import type { LedgerSet, LedgerTotals, TradeReading } from '../../contracts/gene
       .then((read) => ({ read, error: null }), (e: unknown) => ({ read: null, error: humanError(e) }));
     figures = { sets: asked, answer };
   }
-  /** The answer to the last request, also when it was made while waiting. */
   async function latestTotals(): Promise<Figures> {
     for (;;) {
       const asked = figures!;
