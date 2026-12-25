@@ -12261,8 +12261,8 @@ msgstr "Gli acquirenti cercano questo tiro: potrebbe valere di più."
 #. A fact beside the answer; verdict is a roll verdict such as Sellable, week an ISO week such as 2026-W47.
 #, fuzzy
 msgctxt "offer.players"
-msgid "{count, plural, one {# seller} other {# sellers}} reported a median of {price}p for {verdict} rolls in week {week}."
-msgstr "{count, plural, one {# venditore ha riportato} other {# venditori hanno riportato}} una mediana di {price}p per i tiri «{verdict}» nella settimana {week}."
+msgid "{count, plural, one {# seller} other {# sellers}} reported a median of {price}p for {verdict} rolls in week {week}. Reports are not checked."
+msgstr "{count, plural, one {# venditore ha riportato} other {# venditori hanno riportato}} una mediana di {price}p per i tiri «{verdict}» nella settimana {week}. Le segnalazioni non vengono verificate."
 
 #. After the number of sellers.
 #, fuzzy
@@ -12276,11 +12276,11 @@ msgctxt "offer.players.old"
 msgid "That is not a recent price."
 msgstr "Non è recente."
 
-#. After the answer; comps is the button that lists comparable listings.
+#. After the answer. Keep <b>: it is the button that opens comparable listings.
 #, fuzzy
 msgctxt "offer.compare"
-msgid "Open {comps} to see what similar rivens are listed for before you accept."
-msgstr "Apri {comps} per vedere a quanto sono in vendita Riven simili prima di accettare."
+msgid "Open <b>{comps}</b> to see what similar rivens are listed for before you accept."
+msgstr "Apri <b>{comps}</b> per vedere a quanto sono in vendita Riven simili prima di accettare."
 
 #. Shown when the offer is zero or less.
 #, fuzzy
@@ -12379,20 +12379,8 @@ msgstr "Questa settimana DE non ha pubblicato prezzi per quest’arma e questo s
 #. Caveat. Popularity is not a trade count.
 #, fuzzy
 msgctxt "offer.caveat.band"
-msgid "DE’s weekly band for the weapon’s market, not this riven’s stats. Popularity {pop}/100 is a relative score, not a count of trades."
-msgstr "La fascia settimanale di DE riguarda il mercato dell’arma, non le statistiche di questo Riven. La popolarità {pop}/100 è un punteggio relativo, non un numero di scambi."
-
-#. Caveat.
-#, fuzzy
-msgctxt "offer.caveat.desirability"
-msgid "Stat desirability is not modelled; a god roll and a junk roll sit in the same band."
-msgstr "La desiderabilità delle statistiche non è considerata: un tiro perfetto e uno pessimo stanno nella stessa fascia."
-
-#. Caveat.
-#, fuzzy
-msgctxt "offer.caveat.players"
-msgid "Players’ prices are anonymous reports, grouped by roll verdict. They do not change the answer above."
-msgstr "I prezzi dei giocatori sono segnalazioni anonime raggruppate per verdetto. Non cambiano la risposta qui sopra."
+msgid "Popularity {pop}/100 is a relative score, not a count of trades."
+msgstr "La popolarità {pop}/100 è un punteggio relativo, non un numero di scambi."
 
 #. Caveat.
 #, fuzzy

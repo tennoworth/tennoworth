@@ -5,7 +5,7 @@
   import RivenOffer from './RivenOffer.svelte';
   import RollRating from './RollRating.svelte';
   import { pricePosition } from './price-scale';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import type { CommunityRivenPrice, RollVote } from '../../contracts/price-reports';
   import CopyButton from '../../ui/CopyButton.svelte';
   import Pager from '../../ui/Pager.svelte';
@@ -57,6 +57,7 @@
   // One comps drawer open at a time, keyed by ROW: two rivens for the same
   // weapon are different rolls and must not share a drawer.
   let openRow = $state<string | null>(null);
+  let compsDrawer = $state<HTMLElement>();
   // The offer check opens under its row too, independently of comps.
   let openOffer = $state<string | null>(null);
   let scopeByRow = $state<Map<string, CompsScope>>(new Map());
@@ -184,6 +185,13 @@
     }
     openRow = row.key;
     await loadComps(row, false);
+  }
+
+  /** From the answer: opens the comps and never closes them. */
+  async function openComps(row: Row): Promise<void> {
+    if (openRow !== row.key) void showComps(row);
+    await tick();
+    compsDrawer?.focus();
   }
 
   async function setScope(row: Row, scope: CompsScope): Promise<void> {
@@ -487,14 +495,14 @@
                    distribution - placement and reroll cost. -->
               <tr class="drawer-row">
                 <td colspan="8">
-                  <div class="offer-check" data-testid="offer-check"><RivenOffer riven={r} market={market} verdict={row.verdict === 'unrated' ? null : row.verdict} players={playersFor(row) ?? null} /></div>
+                  <div class="offer-check" data-testid="offer-check"><RivenOffer riven={r} market={market} verdict={row.verdict === 'unrated' ? null : row.verdict} players={playersFor(row) ?? null} fetching={compsBusy !== null} oncomps={() => openComps(row)} /></div>
                 </td>
               </tr>
             {/if}
             {#if openRow === row.key && query}
               {const comps = $derived(compsCache.get(query.key))}
               <tr class="drawer-row">
-                <td colspan="8">
+                <td colspan="8" tabindex="-1" data-testid="comps-drawer" bind:this={compsDrawer}>
                   <div class="comps-bar">
                     <span class="ui-segmented xs" role="group" aria-label={t('riven.compareWith')} {@attach roving()}>
                       <button type="button" aria-pressed={scopeOf(row) === 'matched'} disabled={!row.filter || compsBusy !== null} onclick={() => setScope(row, 'matched')}>{t('riven.samePositive')}</button>
@@ -581,8 +589,6 @@
      app.css; only riven-specific styles live here. Cells start at the top so a
      riven's weapon, verdict, first stat and numbers share one line however tall
      its stats and reasons make the row. */
-  /* Automatic layout reads the column widths as minimums, so a header longer
-     in another language widens its column instead of being cut. */
   table.tw.fixed { min-width: 62rem; table-layout: auto; }
   /* A border snaps to whole pixels; the shared 1px row tile blurs on half-pixel rows. */
   tbody > tr:not(:first-child) > td { border-top-color: var(--hairline); background-image: none; }
@@ -625,7 +631,6 @@
   .guide-credit a { color: var(--fg); }
   .comps-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s2); padding-top: var(--s1); }
   .scroll { container-type: inline-size; }
-  /* The answer stays in view when an enlarged or phone-width table scrolls. */
   .offer-check { position: sticky; left: var(--inset); box-sizing: border-box; width: min(48rem, 100cqw - 2 * var(--inset)); padding: var(--s1) 0; text-align: left; }
   .small { font-size: var(--text-caption); }
   .muted { color: var(--muted); }

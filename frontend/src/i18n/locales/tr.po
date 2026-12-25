@@ -12261,8 +12261,8 @@ msgstr "Alıcılar bu atışı arıyor; daha yükseğe satılabilir."
 #. A fact beside the answer; verdict is a roll verdict such as Sellable, week an ISO week such as 2026-W47.
 #, fuzzy
 msgctxt "offer.players"
-msgid "{count, plural, one {# seller} other {# sellers}} reported a median of {price}p for {verdict} rolls in week {week}."
-msgstr "{week} haftasında {count, plural, one {# satıcı} other {# satıcı}} “{verdict}” atışlar için {price}p medyan bildirdi."
+msgid "{count, plural, one {# seller} other {# sellers}} reported a median of {price}p for {verdict} rolls in week {week}. Reports are not checked."
+msgstr "{week} haftasında {count, plural, one {# satıcı} other {# satıcı}} “{verdict}” atışlar için {price}p medyan bildirdi. Bildirimler doğrulanmaz."
 
 #. After the number of sellers.
 #, fuzzy
@@ -12276,11 +12276,11 @@ msgctxt "offer.players.old"
 msgid "That is not a recent price."
 msgstr "Güncel değil."
 
-#. After the answer; comps is the button that lists comparable listings.
+#. After the answer. Keep <b>: it is the button that opens comparable listings.
 #, fuzzy
 msgctxt "offer.compare"
-msgid "Open {comps} to see what similar rivens are listed for before you accept."
-msgstr "Kabul etmeden önce {comps} bölümünü açıp benzer rivenlerin kaça listelendiğine bak."
+msgid "Open <b>{comps}</b> to see what similar rivens are listed for before you accept."
+msgstr "Kabul etmeden önce <b>{comps}</b> bölümünü açıp benzer rivenlerin kaça listelendiğine bak."
 
 #. Shown when the offer is zero or less.
 #, fuzzy
@@ -12379,20 +12379,8 @@ msgstr "DE bu hafta bu silah ve yeniden atış durumu için fiyat yayımlamadı.
 #. Caveat. Popularity is not a trade count.
 #, fuzzy
 msgctxt "offer.caveat.band"
-msgid "DE’s weekly band for the weapon’s market, not this riven’s stats. Popularity {pop}/100 is a relative score, not a count of trades."
-msgstr "Silahın pazarı için DE'nin haftalık aralığı, bu rivenin statları için değil. Popülerlik {pop}/100 göreli bir puandır, takas sayısı değildir."
-
-#. Caveat.
-#, fuzzy
-msgctxt "offer.caveat.desirability"
-msgid "Stat desirability is not modelled; a god roll and a junk roll sit in the same band."
-msgstr "Stat çekiciliği modellenmez; mükemmel bir atış ile çöp bir atış aynı aralıkta durur."
-
-#. Caveat.
-#, fuzzy
-msgctxt "offer.caveat.players"
-msgid "Players’ prices are anonymous reports, grouped by roll verdict. They do not change the answer above."
-msgstr "Oyuncu fiyatları, atış değerlendirmesine göre gruplanmış anonim bildirimlerdir. Yukarıdaki yanıtı değiştirmezler."
+msgid "Popularity {pop}/100 is a relative score, not a count of trades."
+msgstr "Popülerlik {pop}/100 göreli bir puandır, takas sayısı değildir."
 
 #. Caveat.
 #, fuzzy

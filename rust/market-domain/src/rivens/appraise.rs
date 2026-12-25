@@ -140,7 +140,7 @@ pub enum Unavailable {
 }
 
 /// The limits of the model, worded by the view: `band` (a weapon band, not
-/// this roll; popularity is a score, not a trade count), `desirability`,
+/// this roll; popularity is a score, not a trade count),
 /// `spliced` (the band mixes spliced and classic rivens since Update 44.1),
 /// `rare` (few trades), `skewed` (average far above the median).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
@@ -148,7 +148,6 @@ pub enum Unavailable {
 pub enum AppraisalCaveat {
     NoData,
     Band,
-    Desirability,
     Spliced,
     Rare,
     Skewed,
@@ -169,9 +168,9 @@ pub struct Appraisal {
     pub skewed: bool,
     /// Notes the UI must show alongside any number - the limits of the model.
     pub caveats: Vec<AppraisalCaveat>,
-    /// The offer is at or above the weapon's median and buyers look for this
-    /// roll. DE's median counts weak rolls too, so a sellable one may go for
-    /// more than the range suggests.
+    /// There is an offer and buyers look for this roll. DE's range counts weak
+    /// rolls too, so a sellable one may go for more than any place in it
+    /// suggests.
     pub may_sell_higher: bool,
 }
 
@@ -311,7 +310,6 @@ pub fn appraise(
     let skewed = skew_of(&dist).is_some_and(|skew| skew >= SKEWED);
     let mut caveats = vec![
         AppraisalCaveat::Band,
-        AppraisalCaveat::Desirability,
         AppraisalCaveat::Spliced,
     ];
     if dist.pop <= LOW_POPULARITY {
@@ -328,8 +326,7 @@ pub fn appraise(
         reroll: offer.map(|p| reroll_read(p, &dist, rerolls, locked)),
         skewed,
         caveats,
-        may_sell_higher: roll == Some(RollVerdict::Sellable)
-            && offer.is_some_and(|p| p >= dist.median),
+        may_sell_higher: roll == Some(RollVerdict::Sellable) && offer.is_some(),
     }
 }
 

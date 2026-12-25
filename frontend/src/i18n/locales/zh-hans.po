@@ -12261,8 +12261,8 @@ msgstr "买家在找这种属性，可能卖得更高。"
 #. A fact beside the answer; verdict is a roll verdict such as Sellable, week an ISO week such as 2026-W47.
 #, fuzzy
 msgctxt "offer.players"
-msgid "{count, plural, one {# seller} other {# sellers}} reported a median of {price}p for {verdict} rolls in week {week}."
-msgstr "{week} 周有 {count, plural, other {# 位卖家}}上报“{verdict}”属性的中位数为 {price}p。"
+msgid "{count, plural, one {# seller} other {# sellers}} reported a median of {price}p for {verdict} rolls in week {week}. Reports are not checked."
+msgstr "{week} 周有 {count, plural, other {# 位卖家}}上报“{verdict}”属性的中位数为 {price}p。上报内容未经核实。"
 
 #. After the number of sellers.
 #, fuzzy
@@ -12276,11 +12276,11 @@ msgctxt "offer.players.old"
 msgid "That is not a recent price."
 msgstr "这不是近期价格。"
 
-#. After the answer; comps is the button that lists comparable listings.
+#. After the answer. Keep <b>: it is the button that opens comparable listings.
 #, fuzzy
 msgctxt "offer.compare"
-msgid "Open {comps} to see what similar rivens are listed for before you accept."
-msgstr "接受前请打开“{comps}”，看看类似裂罅 Mod 的挂牌价。"
+msgid "Open <b>{comps}</b> to see what similar rivens are listed for before you accept."
+msgstr "接受前请打开“<b>{comps}</b>”，看看类似裂罅 Mod 的挂牌价。"
 
 #. Shown when the offer is zero or less.
 #, fuzzy
@@ -12379,20 +12379,8 @@ msgstr "本周 DE 没有公布此武器及该洗练状态的价格。"
 #. Caveat. Popularity is not a trade count.
 #, fuzzy
 msgctxt "offer.caveat.band"
-msgid "DE’s weekly band for the weapon’s market, not this riven’s stats. Popularity {pop}/100 is a relative score, not a count of trades."
-msgstr "这是 DE 针对该武器市场的每周区间，而非针对此裂罅 Mod 的属性。热度 {pop}/100 是相对分数，不是交易次数。"
-
-#. Caveat.
-#, fuzzy
-msgctxt "offer.caveat.desirability"
-msgid "Stat desirability is not modelled; a god roll and a junk roll sit in the same band."
-msgstr "未考虑属性的好坏；极品和垃圾属性处于同一区间。"
-
-#. Caveat.
-#, fuzzy
-msgctxt "offer.caveat.players"
-msgid "Players’ prices are anonymous reports, grouped by roll verdict. They do not change the answer above."
-msgstr "玩家价格是按属性评级分组的匿名上报，不影响上面的结论。"
+msgid "Popularity {pop}/100 is a relative score, not a count of trades."
+msgstr "热度 {pop}/100 是相对分数，不是交易次数。"
 
 #. Caveat.
 #, fuzzy

@@ -12261,8 +12261,8 @@ msgstr "구매자가 찾는 옵션이라 더 비싸게 팔릴 수 있습니다."
 #. A fact beside the answer; verdict is a roll verdict such as Sellable, week an ISO week such as 2026-W47.
 #, fuzzy
 msgctxt "offer.players"
-msgid "{count, plural, one {# seller} other {# sellers}} reported a median of {price}p for {verdict} rolls in week {week}."
-msgstr "{week} 주에 판매자 {count, plural, other {#명}}이 “{verdict}” 옵션의 중앙값을 {price}p로 보고했습니다."
+msgid "{count, plural, one {# seller} other {# sellers}} reported a median of {price}p for {verdict} rolls in week {week}. Reports are not checked."
+msgstr "{week} 주에 판매자 {count, plural, other {#명}}이 “{verdict}” 옵션의 중앙값을 {price}p로 보고했습니다. 보고 내용은 검증되지 않습니다."
 
 #. After the number of sellers.
 #, fuzzy
@@ -12276,11 +12276,11 @@ msgctxt "offer.players.old"
 msgid "That is not a recent price."
 msgstr "최근 가격이 아닙니다."
 
-#. After the answer; comps is the button that lists comparable listings.
+#. After the answer. Keep <b>: it is the button that opens comparable listings.
 #, fuzzy
 msgctxt "offer.compare"
-msgid "Open {comps} to see what similar rivens are listed for before you accept."
-msgstr "수락하기 전에 {comps}을(를) 열어 비슷한 리벤의 등록 가격을 확인하세요."
+msgid "Open <b>{comps}</b> to see what similar rivens are listed for before you accept."
+msgstr "수락하기 전에 <b>{comps}</b>을(를) 열어 비슷한 리벤의 등록 가격을 확인하세요."
 
 #. Shown when the offer is zero or less.
 #, fuzzy
@@ -12379,20 +12379,8 @@ msgstr "DE가 이번 주 이 무기와 리롤 상태에 대한 가격을 공개�
 #. Caveat. Popularity is not a trade count.
 #, fuzzy
 msgctxt "offer.caveat.band"
-msgid "DE’s weekly band for the weapon’s market, not this riven’s stats. Popularity {pop}/100 is a relative score, not a count of trades."
-msgstr "리벤 옵션이 아니라 무기 시장 전체에 대한 DE의 주간 구간입니다. 인기도 {pop}/100은 상대 점수이며 거래 횟수가 아닙니다."
-
-#. Caveat.
-#, fuzzy
-msgctxt "offer.caveat.desirability"
-msgid "Stat desirability is not modelled; a god roll and a junk roll sit in the same band."
-msgstr "옵션의 선호도는 반영하지 않습니다. 최고 옵션과 쓰레기 옵션이 같은 구간에 들어갑니다."
-
-#. Caveat.
-#, fuzzy
-msgctxt "offer.caveat.players"
-msgid "Players’ prices are anonymous reports, grouped by roll verdict. They do not change the answer above."
-msgstr "플레이어 가격은 옵션 평가별로 묶은 익명 보고입니다. 위의 답에는 영향을 주지 않습니다."
+msgid "Popularity {pop}/100 is a relative score, not a count of trades."
+msgstr "인기도 {pop}/100은 상대 점수이며 거래 횟수가 아닙니다."
 
 #. Caveat.
 #, fuzzy

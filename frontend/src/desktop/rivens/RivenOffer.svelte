@@ -12,15 +12,16 @@
   import type { Market } from '../../contracts/data';
   import type { CommunityRivenPrice } from '../../contracts/price-reports';
   import { t } from '../../i18n/i18n.svelte';
+  import { richParts } from '../../i18n/message';
   import { plat } from '../../ui/format';
+  import { busy } from '../../ui/keyboard-actions';
   import Rich from '../../ui/Rich.svelte';
   import type { AppraisalCaveat } from '../../domain/riven-appraise';
   import type { MessageKey } from '../../i18n/en';
   import { pricePosition } from './price-scale';
 
   const CAVEAT_KEY = {
-    'no-data': 'offer.caveat.no-data', desirability: 'offer.caveat.desirability',
-    spliced: 'offer.caveat.spliced', rare: 'offer.caveat.rare',
+    'no-data': 'offer.caveat.no-data', spliced: 'offer.caveat.spliced', rare: 'offer.caveat.rare',
   } as const satisfies Record<Exclude<AppraisalCaveat, 'band' | 'skewed'>, MessageKey>;
   const VERDICT = { sellable: 'riven.roll.sellable', almost: 'riven.roll.almost', weak: 'offer.weakName' } as const;
 
@@ -29,6 +30,8 @@
     market,
     verdict,
     players,
+    fetching,
+    oncomps,
   }: {
     riven: Pick<OwnedRiven, 'slug' | 'rerolls'>;
     market: Market | null;
@@ -36,6 +39,10 @@
     verdict: keyof typeof VERDICT | null;
     /** What players reported for this weapon under that verdict. */
     players: CommunityRivenPrice | null;
+    /** A sample of live listings is being fetched. */
+    fetching: boolean;
+    /** Open this riven's comparable listings. */
+    oncomps: () => void;
   } = $props();
 
   // A number input binds a number, or null while the box is empty or not a
@@ -53,18 +60,20 @@
   let sample = $derived(players ? playersSample(players.week, players.contributors, Date.now()) : null);
   let rollName = $derived(verdict ? t(VERDICT[verdict]) : '');
 
-  interface Band { label: string; text: string; from: number | null; to: number | null; at: number }
+  interface Band { source: 'de' | 'players'; label: string; text: string; from: number | null; to: number | null; at: number }
   let bands = $derived.by<Band[]>(() => {
     const d = result.dist;
     if (!d) return [];
     const ranged = d.min > 0 && d.max >= d.min;
     const median = (price: number) => t('offer.median', { price: plat(price) });
     const rows: Band[] = [{
+      source: 'de',
       label: t('offer.row.weapon'),
       text: (ranged ? `${plat(d.min)}–${plat(d.max)}p · ` : '') + median(d.median),
       from: ranged ? d.min : null, to: ranged ? d.max : null, at: d.median,
     }];
     if (players) rows.push({
+      source: 'players',
       label: t('offer.row.players', { verdict: rollName }),
       text: `${t('offer.halfSold', { low: plat(players.p25), high: plat(players.p75) })} · ${median(players.median)}`,
       from: players.p25, to: players.p75, at: players.median,
@@ -105,14 +114,11 @@
   {#if result.unavailable}
     <p class="note">{caveatText(result.caveats[0])}</p>
   {:else if result.dist}
-    <!-- One row per source on the range column's log scale, each with its
-         values as text, so a mark and its label cannot come apart and labels
-         never run into each other. -->
     <div class="scale" data-testid="offer-scale">
-      {#each bands as b (b.label)}
-        <span class="name">{b.label}</span>
-        <span class="value">{b.text}</span>
-        <span class="bar" aria-hidden="true">
+      {#each bands as b (b.source)}
+        <span class="name" data-source={b.source}>{b.label}</span>
+        <span class="value" data-source={b.source}>{b.text}</span>
+        <span class="bar" data-source={b.source} aria-hidden="true">
           {#if b.from != null && b.to != null}
             <span class="span" style:left="{pricePosition(b.from)}%" style:width="{Math.max(pricePosition(b.to) - pricePosition(b.from), 0.5)}%"></span>
           {/if}
@@ -135,7 +141,7 @@
         <strong>{t(`offer.place.${result.placement}`)}</strong>.
         {t('offer.basis')}
         {#if result.maySellHigher}{t('offer.maySellHigher')}{/if}
-        {t('offer.compare', { comps: t('riven.comps') })}
+        {#each richParts(t('offer.compare', { comps: t('riven.comps') })) as part, i (i)}{#if part.tag}<button type="button" class="comps-link" onclick={oncomps} {@attach busy(() => fetching)}>{part.text}</button>{:else}{part.text}{/if}{/each}
       </p>
     {/if}
     {#if players && sample}
@@ -163,7 +169,6 @@
     {/if}
 
     <ul class="caveats">
-      {#if players}<li>{t('offer.caveat.players')}</li>{/if}
       {#each result.caveats as c (c)}
         <li>{caveatText(c)}</li>
       {/each}
@@ -252,6 +257,19 @@
   .read strong,
   .read :global(b) {
     color: var(--fg);
+  }
+  .comps-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fg);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .comps-link[aria-disabled='true'] {
+    color: var(--muted);
+    cursor: default;
   }
   .warnish {
     color: var(--warn);

@@ -48,13 +48,13 @@ skewed: boolean,
  */
 caveats: Array<AppraisalCaveat>,
 /**
- * The offer is at or above the weapon's median and buyers look for this
- * roll. DE's median counts weak rolls too, so a sellable one may go for
- * more than the range suggests.
+ * There is an offer and buyers look for this roll. DE's range counts weak
+ * rolls too, so a sellable one may go for more than any place in it
+ * suggests.
  */
 maySellHigher: boolean, };
 
-export type AppraisalCaveat = "no-data" | "band" | "desirability" | "spliced" | "rare" | "skewed";
+export type AppraisalCaveat = "no-data" | "band" | "spliced" | "rare" | "skewed";
 
 export type AppraiseRequest = { price: number | null, tier: RivenTier | null,
 /**

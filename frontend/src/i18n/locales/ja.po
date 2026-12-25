@@ -12261,8 +12261,8 @@ msgstr "需要のあるロールなので、もっと高く売れる可能性が
 #. A fact beside the answer; verdict is a roll verdict such as Sellable, week an ISO week such as 2026-W47.
 #, fuzzy
 msgctxt "offer.players"
-msgid "{count, plural, one {# seller} other {# sellers}} reported a median of {price}p for {verdict} rolls in week {week}."
-msgstr "{week}週に{count, plural, other {#人}}の売り手が「{verdict}」ロールの中央値を{price}pと報告しました。"
+msgid "{count, plural, one {# seller} other {# sellers}} reported a median of {price}p for {verdict} rolls in week {week}. Reports are not checked."
+msgstr "{week}週に{count, plural, other {#人}}の売り手が「{verdict}」ロールの中央値を{price}pと報告しました。報告内容は確認されていません。"
 
 #. After the number of sellers.
 #, fuzzy
@@ -12276,11 +12276,11 @@ msgctxt "offer.players.old"
 msgid "That is not a recent price."
 msgstr "最近の価格ではありません。"
 
-#. After the answer; comps is the button that lists comparable listings.
+#. After the answer. Keep <b>: it is the button that opens comparable listings.
 #, fuzzy
 msgctxt "offer.compare"
-msgid "Open {comps} to see what similar rivens are listed for before you accept."
-msgstr "承諾する前に「{comps}」を開き、似たRivenの出品価格を確認してください。"
+msgid "Open <b>{comps}</b> to see what similar rivens are listed for before you accept."
+msgstr "承諾する前に「<b>{comps}</b>」を開き、似たRivenの出品価格を確認してください。"
 
 #. Shown when the offer is zero or less.
 #, fuzzy
@@ -12379,20 +12379,8 @@ msgstr "今週、DE はこの武器とリロール状態の価格を公開して
 #. Caveat. Popularity is not a trade count.
 #, fuzzy
 msgctxt "offer.caveat.band"
-msgid "DE’s weekly band for the weapon’s market, not this riven’s stats. Popularity {pop}/100 is a relative score, not a count of trades."
-msgstr "この Riven の能力値ではなく、武器の相場に対する DE の週間価格帯です。人気度 {pop}/100 は相対的なスコアで、取引数ではありません。"
-
-#. Caveat.
-#, fuzzy
-msgctxt "offer.caveat.desirability"
-msgid "Stat desirability is not modelled; a god roll and a junk roll sit in the same band."
-msgstr "能力値の良し悪しは考慮していません。神ロールもハズレも同じ価格帯に入ります。"
-
-#. Caveat.
-#, fuzzy
-msgctxt "offer.caveat.players"
-msgid "Players’ prices are anonymous reports, grouped by roll verdict. They do not change the answer above."
-msgstr "プレイヤー価格はロール判定ごとにまとめた匿名の報告です。上の回答には影響しません。"
+msgid "Popularity {pop}/100 is a relative score, not a count of trades."
+msgstr "人気度 {pop}/100 は相対的なスコアで、取引数ではありません。"
 
 #. Caveat.
 #, fuzzy

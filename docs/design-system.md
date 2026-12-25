@@ -1030,11 +1030,12 @@ Change. Players' reported price for the riven's weapon and verdict sits under
 DE's range in ink, labelled "Players", so it never reads as DE's figure.
 
 Check offer says where the offer sits in DE's range, that the range covers every
-roll of the weapon, and to open Comps before accepting. It never calls an offer
-fair, low or good; for a sellable roll at or above the median it adds that the
-roll may sell for more. Players' prices follow as a separate line (sellers,
-median, week, and whether the sample is small or not recent) and change no word
-of the answer, because reports can be planted ([price-reports.md](price-reports.md)).
+roll of the weapon, and to open Comps before accepting; Comps there is a button
+that opens that riven's Comps and moves focus to them, and never closes them. It
+never calls an offer fair, low or good; for a sellable roll it adds that the
+roll may sell for more, wherever the offer sits. Players' prices follow as a
+separate line (sellers, median, week, that reports are not checked, and whether
+the sample is small or not recent) and change no word of the answer, because reports can be planted ([price-reports.md](price-reports.md)).
 Check it in `?preview-desktop&sample`, `sample=riven-prices-none` and
 `sample=riven-prices-old`. The Rivens columns widen to their header, so a longer
 language is neither cut nor split inside a word.

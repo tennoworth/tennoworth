@@ -166,9 +166,9 @@ describe('appraise', () => {
     expect(a.reroll).toBeNull();
   });
 
-  it('always carries the caveat that stat quality is not modelled', () => {
+  it('always carries the limits of DE’s band', () => {
     const a = appraise(250, tier({}), 2);
-    expect(a.caveats).toEqual(expect.arrayContaining(['band', 'desirability', 'spliced']));
+    expect(a.caveats).toEqual(expect.arrayContaining(['band', 'spliced']));
   });
 
   it('warns when the average is not a typical price', () => {
