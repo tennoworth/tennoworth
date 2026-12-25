@@ -210,7 +210,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
       }
       return true;
     }
-    if (quiet) { console.error('Background orders refresh failed', e); return false; }
+    if (quiet) { console.warn('Background orders refresh failed', e); return false; }
     error = humanError(e);
     phase = 'error';
     return false;
