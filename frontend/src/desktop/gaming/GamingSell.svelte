@@ -89,6 +89,17 @@
     section?.querySelector<HTMLElement>('[data-pad-default]:not([disabled])')?.focus({ preventScroll: true });
   }
 
+  // The hidden listings line goes with its last listing. When it takes the
+  // cursor with it, the next thing to do is the best pick, not whatever lies
+  // nearest the line. Read before the line leaves the page: showing a listing
+  // takes a while, and the player may have moved on.
+  let hiddenLine = $state<HTMLElement>();
+  let hiddenShown = $derived(!!hidden?.waiting.length);
+  $effect.pre(() => {
+    if (hiddenShown || !hiddenLine?.contains(document.activeElement)) return;
+    void tick().then(() => (section?.querySelector<HTMLElement>('.gm-list .gm-row') ?? section?.querySelector<HTMLElement>('[data-pad-default]'))?.focus());
+  });
+
   export function secondary() {
     if (!canList) oncheck();
     else if (ready && picks.length) onlist(picks);
@@ -124,8 +135,8 @@
       <button type="button" class="gm-action" {@attach busy(() => marketReloading)} onclick={onreloadmarket}>{marketReloading ? t('sell.reloadingMarket') : t('sell.reloadMarket')}</button>
     </div>
   {/if}
-  {#if hidden?.waiting.length}
-    <div class="gm-notice" role="group" aria-label={t('sell.hiddenListings')} data-tone={hidden.problem === null ? undefined : 'bad'}>
+  {#if hidden && hiddenShown}
+    <div class="gm-notice" bind:this={hiddenLine} role="group" aria-label={t('sell.hiddenListings')} data-tone={hidden.problem === null ? undefined : 'bad'}>
       <p>{t('sell.hiddenFromBuyers', { count: hidden.waiting.length })} <span class="muted">· {hiddenNames(hidden.waiting)}</span>{#if hidden.problem !== null}{' '}<span role="alert">{t('sell.hiddenFailed', { error: hidden.problem })}</span>{/if}</p>
       {#if hidden.showable || hidden.busy}<button type="button" class="gm-action" {@attach busy(() => hidden.busy)} onclick={() => void hidden.makeVisible()}>{t(hidden.busy ? 'review.makingVisible' : 'sell.makeVisible')}</button>
       {:else}<button type="button" class="gm-action" onclick={onopenhidden}>{t('gaming.orders')}</button>{/if}

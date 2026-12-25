@@ -177,3 +177,25 @@ it('says why there are no picks and offers what the pad can do about it', async 
   expect(screen.queryByText('Picks wait for your quantities.')).toBeNull();
   expect(screen.queryByRole('button')).toBeNull();
 });
+
+// The line goes with its last listing, and the pick it stood above is what the
+// player came for. A player who moved on meanwhile keeps the cursor.
+it('gives the cursor to the first pick when the hidden listings line goes', async () => {
+  const order = { id: 'o1', slug: 'hidden_mod', name: 'Hidden Mod', quantity: 1, platinum: 5 };
+  const line = (waiting: unknown[]) => ({ waiting, showable: true, busy: false, problem: null, makeVisible: async () => {}, keep: () => {} }) as never;
+  const rows = [row, { ...row, key: 'k2', slug: 'other_mod', name: 'Other Mod' }];
+  const view = render(GamingSell, { props: { ...props, results: rows, hidden: line([order]) } });
+  const picks = () => [...view.container.querySelectorAll<HTMLElement>('.gm-row')];
+  for (const canList of [true, false]) for (const name of ['Make visible', 'Keep hidden']) {
+    await view.rerender({ canList, hidden: line([order]) });
+    screen.getByRole('button', { name }).focus();
+    await view.rerender({ hidden: line([]) });
+    await tick();
+    expect(document.activeElement, name).toBe(picks()[0]);
+  }
+  await view.rerender({ hidden: line([order]) });
+  picks()[1]!.focus();
+  await view.rerender({ hidden: line([]) });
+  await tick();
+  expect(document.activeElement).toBe(picks()[1]);
+});

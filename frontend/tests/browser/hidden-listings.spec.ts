@@ -360,7 +360,17 @@ for (const theme of ['light', 'dark'] as const) test(`${theme} Gaming Mode names
   await expect(notice.getByRole('button', { name: 'Make visible' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(notice).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => document.activeElement?.closest('.gm-pane') != null)).toBe(true);
+  await expect(pick).toBeFocused();
+  // Not List all picks beside the line, once the pad's own recovery has run.
+  await page.waitForTimeout(200);
+  await expect(pick).toBeFocused();
+  await website(page, 'add', 'primed_continuity', 1, { name: 'Primed Continuity', visible: false });
+  await reread(page);
+  await expect(notice).toBeVisible();
+  await notice.getByRole('button', { name: 'Keep hidden' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(notice).toHaveCount(0);
+  await expect(pick).toBeFocused();
 });
 
 for (const lang of ['en', 'de', 'pseudo']) test(`a listed pick shows its state and its action whole in ${lang}`, async ({ page }, testInfo) => {

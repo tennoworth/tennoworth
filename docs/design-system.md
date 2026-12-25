@@ -547,7 +547,8 @@ A hidden listing cannot sell, so Sell says so in one line above the keep strip:
 "3 listings are hidden from buyers · Primed Flow, …", Make visible and Keep
 hidden. It is a `.ui-notice.action-banner` at control size with plain buttons,
 so Top picks stays the loudest thing on the page, and Gaming Mode's Sell now
-shows it as a `.gm-notice` above the picks without moving the cursor. Make
+shows it as a `.gm-notice` above the picks without moving the cursor; when the
+line goes with the cursor on it, the cursor goes to the first pick. Make
 visible is offered only when the line names every listing with its copies and
 price, up to three ("Primed Flow ×6 at 30p"), and the scan has nothing against
 any of them. Past three it names two, counts the rest, and in place of Make
