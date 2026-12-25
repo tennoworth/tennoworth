@@ -1202,6 +1202,39 @@ test('riven bands draw the median inside their min-max range on one shared scale
   expect(high.x).toBeGreaterThan(low.x);
 });
 
+for (const lang of ['en', 'es', 'ru', 'uk', 'ja', 'ko', 'zh-hans', 'zh-hant', 'pseudo']) {
+  test(`Rivens headers show whole words: ${lang}`, async ({ page }) => {
+    for (const width of [1920, 1360, 1200, 1080, 960]) {
+      await page.setViewportSize({ width, height: 880 });
+      await page.goto(`/?preview-desktop&sample&lang=${lang}`);
+      // By place, since the name is translated.
+      await page.locator('.sidebar button.nav-item').nth(4).click();
+      const heads = page.getByTestId('rivens-view').locator('thead th:visible');
+      await expect(heads.first()).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const cut = await heads.evaluateAll(all => all.flatMap(th => {
+        const text = document.createRange();
+        text.selectNodeContents(th);
+        const label = text.getBoundingClientRect(), cell = th.getBoundingClientRect(), style = getComputedStyle(th);
+        // Tracking adds a blank after the last letter; it is not the label.
+        const tracking = parseFloat(style.letterSpacing) || 0;
+        // A word on two lines has two boxes at different heights.
+        const node = th.firstChild!, words = [...th.textContent!.matchAll(/\S+/g)];
+        const split = words.some(word => {
+          text.setStart(node, word.index); text.setEnd(node, word.index + word[0].length);
+          return new Set([...text.getClientRects()].map(r => Math.round(r.top))).size > 1;
+        });
+        return split || label.left < cell.left + parseFloat(style.paddingLeft) - 0.5
+          || label.right - tracking > cell.right - parseFloat(style.paddingRight) + 0.5
+          || th.scrollHeight > th.clientHeight + 1
+          ? [`${th.textContent} ${Math.round(label.width)} in ${Math.round(cell.width)}`] : [];
+      }));
+      expect(cut, `${lang} at ${width}px`).toEqual([]);
+      expect(await overflowingTables(page), `${lang} at ${width}px`).toEqual([]);
+    }
+  });
+}
+
 test('column groups draw one straight line from header to last row, and the pointer lights its column', async ({ page }) => {
   await page.goto('/?preview-desktop&sample');
   await page.locator('.sidebar').getByRole('button', { name: /^Rivens/ }).click();
@@ -1229,6 +1262,45 @@ test('column groups draw one straight line from header to last row, and the poin
   await table.locator('tbody tr').first().locator('td').nth(3).hover();
   await expect(table.locator('thead th').nth(3)).toHaveAttribute('data-hot', '');
   await expect(table.locator('thead th[data-hot]')).toHaveCount(1);
+});
+
+test('the offer check draws each mark beside its own label, in price order, at any width', async ({ page }) => {
+  for (const width of [1920, 1200, 600, 320]) {
+    await page.setViewportSize({ width, height: 880 });
+    await page.goto('/?preview-desktop&sample');
+    await page.locator('.sidebar').getByRole('button', { name: /^Rivens/ }).click();
+    // The sample's sellable Acceltra, which players sell for a median of 260p.
+    await page.getByRole('button', { name: /^Check offer / }).first().click();
+    const check = page.getByTestId('offer-check');
+    const scale = check.getByTestId('offer-scale');
+    const mark = async (selector: string, row = 0) => {
+      const box = (await scale.locator(selector).nth(row).boundingBox())!;
+      return box.x + box.width / 2;
+    };
+    await check.getByRole('spinbutton').fill('200');
+    await expect(scale.locator('.you')).toBeVisible();
+    const median = Number((await scale.locator('.value').first().textContent())!.match(/median ([\d,]+)p/)![1]!.replace(',', ''));
+    expect(median).toBeLessThan(200);
+    expect(await mark('.mid'), `DE's median is left of the offer at ${width}px`).toBeLessThan(await mark('.you'));
+    expect(await mark('.you'), `the offer is left of the players' median at ${width}px`).toBeLessThan(await mark('.mid', 1));
+    await expect(check.getByTestId('offer-answer')).toContainText('it may sell for more');
+    await expect(check.getByTestId('offer-players')).toContainText('reported a median of 260p for Sellable rolls');
+    // No label runs into another or out of the window.
+    const boxes = await scale.locator('.name, .value').evaluateAll(all => all.map(el => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    }));
+    boxes.forEach((a, i) => {
+      expect(a.right, `label ${i} at ${width}px`).toBeLessThanOrEqual(width);
+      for (const b of boxes.slice(i + 1)) {
+        expect(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5, `labels overlap at ${width}px`).toBe(true);
+      }
+    });
+    // An offer off the scale stays on it.
+    await check.getByRole('spinbutton').fill('250000');
+    const bar = (await scale.locator('.bar').last().boundingBox())!;
+    expect(Math.abs(await mark('.you') - (bar.x + bar.width))).toBeLessThan(2);
+  }
 });
 
 test('Sell filters popover closes on Escape and returns focus to its trigger', async ({ page }) => {

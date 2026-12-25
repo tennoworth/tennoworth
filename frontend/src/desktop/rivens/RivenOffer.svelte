@@ -2,30 +2,47 @@
   // "Someone offered me 200p - is that good, and should I reroll instead?"
   //
   // Never "this riven is worth N": the price comes from the USER. What we add
-  // is the arithmetic against DE's weekly distribution for the weapon - where
-  // the offer sits and what a reroll would cost. Every number carries the
-  // limits of the band it came from.
-  import { appraise } from '../../domain/riven-appraise';
+  // is where the offer sits in DE's weekly range for the weapon and what a
+  // reroll would cost. That range covers every roll, so nothing here calls an
+  // offer fair or good: it points to the live listings instead. Players'
+  // reported prices are printed beside it and change no word of the answer.
+  import { appraise, playersSample } from '../../domain/riven-appraise';
   import { bandForRiven } from '../../domain/rivens';
   import type { OwnedRiven } from '../../domain/rivens';
   import type { Market } from '../../contracts/data';
+  import type { CommunityRivenPrice } from '../../contracts/price-reports';
   import { t } from '../../i18n/i18n.svelte';
+  import { richParts } from '../../i18n/message';
   import { plat } from '../../ui/format';
+  import { busy } from '../../ui/keyboard-actions';
   import Rich from '../../ui/Rich.svelte';
   import type { AppraisalCaveat } from '../../domain/riven-appraise';
   import type { MessageKey } from '../../i18n/en';
+  import { pricePosition } from './price-scale';
 
   const CAVEAT_KEY = {
-    'no-data': 'offer.caveat.no-data', desirability: 'offer.caveat.desirability',
-    spliced: 'offer.caveat.spliced', rare: 'offer.caveat.rare',
+    'no-data': 'offer.caveat.no-data', spliced: 'offer.caveat.spliced', rare: 'offer.caveat.rare',
   } as const satisfies Record<Exclude<AppraisalCaveat, 'band' | 'skewed'>, MessageKey>;
+  const VERDICT = { sellable: 'riven.roll.sellable', almost: 'riven.roll.almost', weak: 'offer.weakName' } as const;
 
   let {
     riven,
     market,
+    verdict,
+    players,
+    fetching,
+    oncomps,
   }: {
     riven: Pick<OwnedRiven, 'slug' | 'rerolls'>;
     market: Market | null;
+    /** The roll guide's verdict; null for a roll it does not rate. */
+    verdict: keyof typeof VERDICT | null;
+    /** What players reported for this weapon under that verdict. */
+    players: CommunityRivenPrice | null;
+    /** A sample of live listings is being fetched. */
+    fetching: boolean;
+    /** Open this riven's comparable listings. */
+    oncomps: () => void;
   } = $props();
 
   // A number input binds a number, or null while the box is empty or not a
@@ -39,7 +56,30 @@
   let locked = $state(false);
 
   let band = $derived(bandForRiven(riven, market?.riven_stats));
-  let result = $derived(appraise(offer, band, riven.rerolls, locked));
+  let result = $derived(appraise(offer, band, riven.rerolls, locked, verdict ?? undefined));
+  let sample = $derived(players ? playersSample(players.week, players.contributors, Date.now()) : null);
+  let rollName = $derived(verdict ? t(VERDICT[verdict]) : '');
+
+  interface Band { source: 'de' | 'players'; label: string; text: string; from: number | null; to: number | null; at: number }
+  let bands = $derived.by<Band[]>(() => {
+    const d = result.dist;
+    if (!d) return [];
+    const ranged = d.min > 0 && d.max >= d.min;
+    const median = (price: number) => t('offer.median', { price: plat(price) });
+    const rows: Band[] = [{
+      source: 'de',
+      label: t('offer.row.weapon'),
+      text: (ranged ? `${plat(d.min)}–${plat(d.max)}p · ` : '') + median(d.median),
+      from: ranged ? d.min : null, to: ranged ? d.max : null, at: d.median,
+    }];
+    if (players) rows.push({
+      source: 'players',
+      label: t('offer.row.players', { verdict: rollName }),
+      text: `${t('offer.halfSold', { low: plat(players.p25), high: plat(players.p75) })} · ${median(players.median)}`,
+      from: players.p25, to: players.p75, at: players.median,
+    });
+    return rows;
+  });
 
   function caveatText(code: AppraisalCaveat): string {
     const d = result.dist;
@@ -51,15 +91,6 @@
   function rerollKey(locked: boolean, above: boolean) {
     if (locked) return above ? 'offer.rerollLocked' : 'offer.rerollLockedAtOrBelow';
     return above ? 'offer.reroll' : 'offer.rerollAtOrBelow';
-  }
-
-  /** Position along the min–max track, clamped. `span` has a floor of 1 so a
-   *  weapon whose every trade landed on one price cannot divide by zero. */
-  function at(v: number): number {
-    const d = result.dist;
-    if (!d) return 0;
-    const span = Math.max(1, d.max - d.min);
-    return Math.min(100, Math.max(0, ((v - d.min) / span) * 100));
   }
 </script>
 
@@ -83,24 +114,41 @@
   {#if result.unavailable}
     <p class="note">{caveatText(result.caveats[0])}</p>
   {:else if result.dist}
-    <!-- min / median / max, with the offer marked. Positions are clamped so an
-         outlier offer sits at the edge instead of overflowing the bar. -->
-    <div class="dist" aria-hidden="true">
-      <span class="track"></span>
-      <span class="median" style="left:{at(result.dist.median)}%"></span>
+    <div class="scale" data-testid="offer-scale">
+      {#each bands as b (b.source)}
+        <span class="name" data-source={b.source}>{b.label}</span>
+        <span class="value" data-source={b.source}>{b.text}</span>
+        <span class="bar" data-source={b.source} aria-hidden="true">
+          {#if b.from != null && b.to != null}
+            <span class="span" style:left="{pricePosition(b.from)}%" style:width="{Math.max(pricePosition(b.to) - pricePosition(b.from), 0.5)}%"></span>
+          {/if}
+          <span class="mid" style:left="{pricePosition(b.at)}%"></span>
+          {#if offer != null}<span class="guide" style:left="{pricePosition(offer)}%"></span>{/if}
+        </span>
+      {/each}
       {#if offer != null}
-        <span class="you" style="left:{at(offer)}%"></span>
+        <span class="name">{t('offer.row.yours')}</span>
+        <span class="value">{plat(offer)}p</span>
+        <span class="bar" aria-hidden="true"><span class="you" style:left="{pricePosition(offer)}%"></span></span>
       {/if}
     </div>
-    <div class="axis">
-      <span>{plat(result.dist.min)}p</span>
-      <span>{t('offer.median', { price: plat(result.dist.median) })}</span>
-      <span>{plat(result.dist.max)}p</span>
-    </div>
 
-    {#if offer != null && result.placement && result.verdict}
-      <p class="read">
-        <strong>{t(`offer.place.${result.placement}`)}</strong> - {t(`offer.verdict.${result.verdict}`)}.
+    {#if offerValue != null && offer == null}
+      <p class="read">{t('offer.aboveZero')}</p>
+    {/if}
+    {#if result.placement}
+      <p class="read" data-testid="offer-answer">
+        <strong>{t(`offer.place.${result.placement}`)}</strong>.
+        {t('offer.basis')}
+        {#if result.maySellHigher}{t('offer.maySellHigher')}{/if}
+        {#each richParts(t('offer.compare', { comps: t('riven.comps') })) as part, i (i)}{#if part.tag}<button type="button" class="comps-link" onclick={oncomps} {@attach busy(() => fetching)}>{part.text}</button>{:else}{part.text}{/if}{/each}
+      </p>
+    {/if}
+    {#if players && sample}
+      <p class="read" data-testid="offer-players">
+        {t('offer.players', { count: players.contributors, price: plat(players.median), verdict: rollName, week: players.week })}
+        {#if sample.few}{t('offer.players.few')}{/if}
+        {#if !sample.recent}{t('offer.players.old')}{/if}
       </p>
     {/if}
 
@@ -138,9 +186,6 @@
     font-size: var(--text-control);
     font-family: var(--font-body);
   }
-  .axis {
-    font-family: var(--font-mono);
-  }
   label {
     display: flex;
     align-items: center;
@@ -150,37 +195,59 @@
   input[type='number'] {
     width: 6rem;
   }
-  .dist {
+  .scale {
+    display: grid;
+    grid-template-columns: max-content max-content minmax(8rem, 1fr);
+    align-items: center;
+    gap: var(--s1) var(--s3);
+  }
+  @container (max-width: 44rem) {
+    .scale { grid-template-columns: minmax(0, 1fr); }
+    .bar { margin-bottom: var(--s1); }
+  }
+  .name {
+    color: var(--muted);
+  }
+  .value {
+    color: var(--fg);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .bar {
     position: relative;
-    height: 1.1rem;
+    height: 1rem;
   }
-  .track {
+  .bar::before {
+    content: '';
     position: absolute;
-    left: 0;
-    right: 0;
+    inset: 50% 0 auto;
+    border-top: 1px dotted var(--faint);
+  }
+  .span {
+    position: absolute;
     top: 50%;
-    height: 1px;
-    background: var(--hairline);
+    border-top: 1px solid var(--muted);
   }
-  .median,
+  .mid,
   .you {
     position: absolute;
-    top: 0;
-    bottom: 0;
+    top: 3px;
+    bottom: 3px;
     width: 2px;
-  }
-  .median {
-    background: var(--faint);
-  }
-  .you {
+    margin-left: -1px;
     background: var(--fg);
   }
-  .axis {
-    display: flex;
-    justify-content: space-between;
-    font-size: var(--text-caption);
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
+  .you {
+    width: 6px;
+    height: 6px;
+    top: calc(50% - 3px);
+    margin-left: 0;
+    transform: translateX(-50%);
+  }
+  .guide {
+    position: absolute;
+    inset-block: calc(-1 * var(--s1)) 0;
+    border-left: 1px dotted var(--fg);
   }
   .read,
   .note {
@@ -190,6 +257,15 @@
   .read strong,
   .read :global(b) {
     color: var(--fg);
+  }
+  .comps-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--fg);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
   }
   .warnish {
     color: var(--warn);

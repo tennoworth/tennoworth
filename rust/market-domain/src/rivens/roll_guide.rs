@@ -128,7 +128,7 @@ fn guide() -> Option<&'static Guide> {
     GUIDE.get_or_init(|| parse(GUIDE_JSON).ok()).as_ref()
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 pub enum RollVerdict {
     /// A combination buyers look for, with a harmless negative or none.

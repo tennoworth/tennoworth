@@ -4,7 +4,8 @@
   const { desktopRivenComps, desktopPriceSharing, desktopRollVotes, desktopSendRollVote, desktopCommunityRivenPrices } = useDesktopServices();
   import RivenOffer from './RivenOffer.svelte';
   import RollRating from './RollRating.svelte';
-  import { onMount } from 'svelte';
+  import { pricePosition } from './price-scale';
+  import { onMount, tick } from 'svelte';
   import type { CommunityRivenPrice, RollVote } from '../../contracts/price-reports';
   import CopyButton from '../../ui/CopyButton.svelte';
   import Pager from '../../ui/Pager.svelte';
@@ -56,6 +57,7 @@
   // One comps drawer open at a time, keyed by ROW: two rivens for the same
   // weapon are different rolls and must not share a drawer.
   let openRow = $state<string | null>(null);
+  let compsDrawer = $state<HTMLElement>();
   // The offer check opens under its row too, independently of comps.
   let openOffer = $state<string | null>(null);
   let scopeByRow = $state<Map<string, CompsScope>>(new Map());
@@ -133,11 +135,6 @@
 
   // The DE weekly band for a riven, plus a note about which tier it is.
   // Falls back to the other tier when DE only published one.
-  // Every row shares one log scale, so the bars compare down the column.
-  // A band spans two or three orders of magnitude; linear would flatten
-  // the median against the left edge.
-  const BAND_SCALE_MAX = 10_000;
-  const bandPos = (p: number) => (Math.log10(Math.min(Math.max(p, 1), BAND_SCALE_MAX)) / Math.log10(BAND_SCALE_MAX)) * 100;
   function bandText(r: OwnedRiven): { price: string; range: string; note: string; bar: { from: number; to: number; at: number } | null } | null {
     const band = bandForRiven(r, market?.riven_stats);
     if (!band || !(band.median > 0)) return null;
@@ -146,7 +143,7 @@
       price: plat(band.median) + 'p',
       range: band.min > 0 || band.max > 0 ? plat(band.min) + '–' + plat(band.max) + 'p' : '',
       note: [bandIsClosest(r, market?.riven_stats) ? t('riven.closestBand') : '', t(rerolled ? 'riven.rolled' : 'riven.unrolled'), t('riven.popularity', { pop: band.pop })].filter(Boolean).join(' · '),
-      bar: band.min > 0 && band.max >= band.min ? { from: bandPos(band.min), to: bandPos(band.max), at: bandPos(band.median) } : null,
+      bar: band.min > 0 && band.max >= band.min ? { from: pricePosition(band.min), to: pricePosition(band.max), at: pricePosition(band.median) } : null,
     };
   }
 
@@ -188,6 +185,13 @@
     }
     openRow = row.key;
     await loadComps(row, false);
+  }
+
+  /** From the answer: opens the comps and never closes them. */
+  async function openComps(row: Row): Promise<void> {
+    if (openRow !== row.key) void showComps(row);
+    await tick();
+    compsDrawer?.focus();
   }
 
   async function setScope(row: Row, scope: CompsScope): Promise<void> {
@@ -239,13 +243,13 @@
   // cannot load, the view shows neither.
   let sharing = $state<'on' | 'off' | 'unavailable'>('unavailable');
   let myVotes = $state<RollVote[]>([]);
-  let community = $state<CommunityRivenPrice[]>([]);
+  let playersPrices = $state<CommunityRivenPrice[]>([]);
   onMount(() => {
     desktopPriceSharing()
       .then((p) => { sharing = !p.available ? 'unavailable' : p.enabled ? 'on' : 'off'; })
       .catch(() => {});
     desktopRollVotes().then((v) => { myVotes = v; }).catch(() => {});
-    desktopCommunityRivenPrices().then((c) => { community = c; }).catch(() => {});
+    desktopCommunityRivenPrices().then((c) => { playersPrices = c; }).catch(() => {});
   });
   async function vote(v: RollVote): Promise<void> {
     myVotes = await desktopSendRollVote(v);
@@ -253,7 +257,7 @@
   /** Players' reported price for this riven's weapon under its verdict. */
   function playersFor(row: Row): CommunityRivenPrice | undefined {
     if (!row.riven.slug || row.verdict === 'unrated') return undefined;
-    return community.find((c) => c.weapon === row.riven.slug && c.verdict === row.verdict);
+    return playersPrices.find((c) => c.weapon === row.riven.slug && c.verdict === row.verdict);
   }
 
   const ROLL_GUIDE_ISSUE = 'https://github.com/tennoworth/tennoworth/issues/new?template=riven-roll.yml';
@@ -491,14 +495,14 @@
                    distribution - placement and reroll cost. -->
               <tr class="drawer-row">
                 <td colspan="8">
-                  <div class="offer-check" data-testid="offer-check"><RivenOffer riven={r} market={market} /></div>
+                  <div class="offer-check" data-testid="offer-check"><RivenOffer riven={r} market={market} verdict={row.verdict === 'unrated' ? null : row.verdict} players={playersFor(row) ?? null} fetching={compsBusy !== null} oncomps={() => openComps(row)} /></div>
                 </td>
               </tr>
             {/if}
             {#if openRow === row.key && query}
               {const comps = $derived(compsCache.get(query.key))}
               <tr class="drawer-row">
-                <td colspan="8">
+                <td colspan="8" tabindex="-1" data-testid="comps-drawer" bind:this={compsDrawer}>
                   <div class="comps-bar">
                     <span class="ui-segmented xs" role="group" aria-label={t('riven.compareWith')} {@attach roving()}>
                       <button type="button" aria-pressed={scopeOf(row) === 'matched'} disabled={!row.filter || compsBusy !== null} onclick={() => setScope(row, 'matched')}>{t('riven.samePositive')}</button>
@@ -585,7 +589,8 @@
      app.css; only riven-specific styles live here. Cells start at the top so a
      riven's weapon, verdict, first stat and numbers share one line however tall
      its stats and reasons make the row. */
-  table { min-width: 62rem; }
+  table.tw.fixed { min-width: 62rem; table-layout: auto; }
+  th { word-break: keep-all; }
   /* A border snaps to whole pixels; the shared 1px row tile blurs on half-pixel rows. */
   tbody > tr:not(:first-child) > td { border-top-color: var(--hairline); background-image: none; }
   td.top { vertical-align: top; padding-block: var(--s2); white-space: normal; line-height: 1.5rem; }
@@ -626,13 +631,14 @@
   .guide-credit { margin: 0; padding: var(--s2) var(--inset); border-top: 1px var(--rule) var(--hairline); color: var(--muted); font: var(--text-caption)/var(--leading-body) var(--font-body); }
   .guide-credit a { color: var(--fg); }
   .comps-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s1) var(--s2); padding-top: var(--s1); }
-  .offer-check { padding: var(--s1) 0; text-align: left; max-width: 48rem; }
+  .scroll { container-type: inline-size; }
+  .offer-check { position: sticky; left: var(--inset); box-sizing: border-box; width: min(48rem, 100cqw - 2 * var(--inset)); padding: var(--s1) 0; text-align: left; }
   .small { font-size: var(--text-caption); }
   .muted { color: var(--muted); }
   .bad { color: var(--bad); }
   .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .similarity { color: var(--accent); border: 1px solid var(--accent); border-radius: var(--radius-ctl); padding: 1px var(--s1); font: 600 var(--text-caption) var(--font-mono); white-space: nowrap; }
-  .drawer-row td { background-color: var(--panel-2); height: auto; text-align: left; font-family: var(--font-body); white-space: normal; }
+  .drawer-row td { overflow: visible; background-color: var(--panel-2); height: auto; text-align: left; font-family: var(--font-body); white-space: normal; }
   .comps { display: flex; flex-direction: column; gap: var(--s1); max-height: 320px; overflow: auto; padding: var(--s1) 0; }
   .comps-sample { display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap; }
   .comp { border: 1px solid var(--border); border-radius: var(--radius-ctl); padding: var(--s2); display: flex; flex-direction: column; gap: var(--s1); background: var(--panel); }

@@ -385,3 +385,129 @@ describe('RivensPanel ratings and player prices', () => {
     expect(within(other).getByText('Verdict right?')).toBeTruthy();
   });
 });
+
+describe('RivensPanel offer check', () => {
+  const NOW = '2026-11-25T12:00:00Z';
+  const sellable: OwnedRiven = {
+    ...RAW_RIVENS[0]!, raw: undefined,
+    buffs: [{ tag: 'WeaponCritDamageMod', value: 1 }, { tag: 'WeaponViralDamageMod', value: 1 }],
+    curses: [],
+  };
+  const PLAYERS = { weapon: 'acceltra', verdict: 'sellable', week: '2026-W47', complete: true, contributors: 7, sales: 9, p25: 220, median: 260, p75: 340 };
+  const DE = { ...market, riven_stats: { acceltra: { name: 'Acceltra', rolled: { avg: 210, median: 150, min: 5, max: 980, stddev: 120, pop: 37 } } } } as unknown as Market;
+
+  async function check(riven: OwnedRiven | OwnedRiven[], prices: unknown[] | null, data = DE) {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) });
+    installTauri(vi.fn(async (cmd: string) => {
+      if (cmd === 'community_riven_prices' && prices) return prices;
+      throw new Error(`unexpected ${cmd}`);
+    }), undefined);
+    render(RivensPanel, { props: { market: data, rivens: resolveRivens([riven].flat(), data) } });
+    if (prices?.length) await screen.findAllByTestId('players-price');
+    await fireEvent.click((await screen.findAllByRole('button', { name: /^Check offer / }))[0]!);
+    const box = screen.getByTestId('offer-check');
+    const input = within(box).getByRole('spinbutton');
+    return { text: () => box.textContent!.replace(/\s+/g, ' '), type: (value: string) => fireEvent.input(input, { target: { value } }) };
+  }
+  afterEach(() => vi.useRealTimers());
+
+  const answer = () => screen.getByTestId('offer-answer').textContent!.replace(/\s+/g, ' ').trim();
+
+  it('places a sellable roll in DE’s range and says it may sell for more, at any offer', async () => {
+    const offer = await check(sellable, null);
+    await offer.type('160');
+    expect(answer()).toBe('Between median and average. That is its place in DE’s range for every roll of this weapon, which says little about this one. Buyers look for this roll, so it may sell for more. Open Comps to see what similar rivens are listed for before you accept.');
+    for (const price of ['2', '100', '149', '300', '2000']) {
+      await offer.type(price);
+      expect(answer(), `${price}p`).toContain('may sell for more');
+    }
+  });
+
+  it('shows everything but players’ own line and mark the same, whatever players reported', async () => {
+    // Two weapons with the same verdict and one weak roll, so an order taken
+    // from reported prices would show.
+    const DE2 = { ...DE,
+      rivens: { ...market.rivens!, weapons: { ...market.rivens!.weapons, soma: { name: 'Soma', disposition: 0.9, riven_type: 'rifle', game_ref: '/Lotus/Weapons/Tenno/Rifle/Soma' } } },
+      riven_stats: { ...DE.riven_stats, soma: { name: 'Soma', rolled: { avg: 90, median: 60, min: 5, max: 500, stddev: 60, pop: 20 } } },
+    } as unknown as Market;
+    const owned = [sellable, { ...sellable, compat: '/Lotus/Weapons/Tenno/Rifle/Soma' }, RAW_RIVENS[0]!];
+    const report = (weapon: string, verdict: string, median: number) => ({ ...PLAYERS, weapon, verdict, p25: median * 0.9, median, p75: median * 1.1 });
+    const low = [report('acceltra', 'sellable', 20), report('soma', 'sellable', 4000), report('acceltra', 'weak', 6000)];
+    const high = [report('acceltra', 'sellable', 5000), report('soma', 'sellable', 10), report('acceltra', 'weak', 5)];
+    // Under ten sellers is a small sample, so both sides of that are covered.
+    const many = (prices: typeof low) => prices.map((p) => ({ ...p, contributors: 12 }));
+    const reports: Record<string, unknown[]> = { absent: [], low, high, 'low, 12 sellers': many(low), 'high, 12 sellers': many(high) };
+    const seen: Record<string, string[]> = {};
+    for (const [name, prices] of Object.entries(reports)) {
+      const offer = await check(owned, prices, DE2);
+      const views: string[] = [];
+      const lines = new Set<string | null | undefined>();
+      for (const price of ['20', '120', '160', '300', '2000']) {
+        await offer.type(price);
+        lines.add(screen.queryByTestId('offer-players')?.textContent);
+        const view = screen.getByTestId('rivens-view').cloneNode(true) as HTMLElement;
+        const own = view.querySelectorAll('[data-testid="players-price"], [data-testid="offer-players"], [data-source="players"]');
+        expect(own.length, `${name}: players’ own elements`).toBe(prices.length ? 3 + 1 + 3 : 0);
+        own.forEach((el) => el.remove());
+        views.push(view.innerHTML.replace(/<!--.*?-->/g, '').replace(/\s+/g, ' '));
+      }
+      expect([...lines], `${name}: the players’ line at every offer`).toHaveLength(1);
+      seen[name] = views;
+      cleanup();
+    }
+    expect(seen.absent![0]).toContain('offer-answer');
+    expect(seen.absent![0]).toContain('Soma');
+    for (const [name, views] of Object.entries(seen)) expect(views, name).toEqual(seen.absent);
+  });
+
+  it('opens this riven’s Comps from the answer, and keeps them open', async () => {
+    const invoke = vi.fn(async (cmd: string) => { if (cmd === 'riven_comps') return AUCTIONS; throw new Error(`unexpected ${cmd}`); });
+    installTauri(invoke, undefined);
+    render(RivensPanel, { props: { market: DE, rivens: resolveRivens([sellable, RAW_RIVENS[0]!], DE) } });
+    await fireEvent.click((await screen.findAllByRole('button', { name: /^Check offer / }))[1]!);
+    await fireEvent.input(within(screen.getByTestId('offer-check')).getByRole('spinbutton'), { target: { value: '160' } });
+    const comps = within(screen.getByTestId('offer-answer')).getByRole('button', { name: 'Comps' });
+    await fireEvent.click(comps);
+    await screen.findByTestId('comps-sample');
+    // The second riven is the weak one: its single positive stat.
+    expect(invoke).toHaveBeenCalledWith('riven_comps', { weapon: 'acceltra', stats: { positive: ['critical_damage'], negative: [] } });
+    const drawer = screen.getByTestId('comps-drawer');
+    expect(document.activeElement).toBe(drawer);
+    await fireEvent.click(comps);
+    expect(screen.getByTestId('comps-drawer')).toBe(drawer);
+    expect(invoke.mock.calls.filter((call) => call[0] === 'riven_comps')).toHaveLength(1);
+  });
+
+  it('prints players’ prices as a labelled figure with the sellers and the week', async () => {
+    const offer = await check(sellable, [PLAYERS]);
+    await offer.type('160');
+    expect(screen.getByTestId('offer-players').textContent!.replace(/\s+/g, ' ').trim())
+      .toBe('7 sellers reported a median of 260p for Sellable rolls in week 2026-W47. Reports are not checked. That is a small sample.');
+    cleanup();
+    await check(sellable, [{ ...PLAYERS, week: '2026-W40', contributors: 12 }]);
+    expect(screen.getByTestId('offer-players').textContent!.replace(/\s+/g, ' ').trim())
+      .toBe('12 sellers reported a median of 260p for Sellable rolls in week 2026-W40. Reports are not checked. That is not a recent price.');
+  });
+
+  it('never calls an offer fair or good on a weak or unrated roll', async () => {
+    const unrated: OwnedRiven = { ...RAW_RIVENS[0]!, raw: undefined, buffs: [{ tag: 'NotARealTag', value: 1 }], curses: [] };
+    for (const riven of [RAW_RIVENS[0]!, unrated]) {
+      const offer = await check(riven, null);
+      await offer.type('160');
+      expect(answer()).toBe('Between median and average. That is its place in DE’s range for every roll of this weapon, which says little about this one. Open Comps to see what similar rivens are listed for before you accept.');
+      await offer.type('2000');
+      expect(answer()).toMatch(/^Over the dearest sale DE recorded\./);
+      cleanup();
+    }
+  });
+
+  it('asks for a price above zero, and says nothing while the box is empty', async () => {
+    const offer = await check(sellable, [PLAYERS]);
+    expect(offer.text()).not.toContain('Enter an offer above 0p');
+    await offer.type('0');
+    expect(offer.text()).toContain('Enter an offer above 0p');
+    expect(screen.queryByTestId('offer-answer')).toBeNull();
+    await offer.type('');
+    expect(offer.text()).not.toContain('Enter an offer above 0p');
+  });
+});

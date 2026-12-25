@@ -16,10 +16,18 @@ import type { CommunityRivenPrice, RollVote } from '../../contracts/price-report
 
 // Players' riven prices for the sample's Acceltra rivens, as the service
 // publishes them once five sellers have reported a verdict.
-const SAMPLE_COMMUNITY_RIVEN_PRICES: CommunityRivenPrice[] = [
-  { weapon: 'acceltra', verdict: 'sellable', week: '2026-W47', complete: true, contributors: 7, sales: 9, p25: 220, median: 260, p75: 340 },
-  { weapon: 'acceltra', verdict: 'weak', week: '2026-W47', complete: true, contributors: 5, sales: 6, p25: 20, median: 30, p75: 45 },
+const sampleRivenPrices = (week: string): CommunityRivenPrice[] => [
+  { weapon: 'acceltra', verdict: 'sellable', week, complete: true, contributors: 7, sales: 9, p25: 220, median: 260, p75: 340 },
+  { weapon: 'acceltra', verdict: 'weak', week, complete: true, contributors: 5, sales: 6, p25: 20, median: 30, p75: 45 },
 ];
+/** The ISO week `days` ago, as the service names it. */
+function isoWeek(days: number): string {
+  const day = new Date(Date.now() - days * 86_400_000);
+  // An ISO week belongs to the year its Thursday falls in.
+  day.setUTCDate(day.getUTCDate() + 4 - (day.getUTCDay() || 7));
+  const year = day.getUTCFullYear();
+  return `${year}-W${String(Math.ceil(((day.getTime() - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7)).padStart(2, '0')}`;
+}
 const NO_TRADES = { sales: 0, purchases: 0, platIn: 0, platOut: 0, net: 0 };
 export async function installPreview() {
   const scenario = new URLSearchParams(location.search).get('sample');
@@ -236,7 +244,9 @@ export async function installPreview() {
       rollVotes = [...rollVotes.filter((v) => v.weapon !== vote.weapon), vote];
       return Promise.resolve([...rollVotes]);
     }
-    if (cmd === 'community_riven_prices') return Promise.resolve(SAMPLE_COMMUNITY_RIVEN_PRICES);
+    if (cmd === 'community_riven_prices') {
+      return Promise.resolve(scenario === 'riven-prices-none' ? [] : sampleRivenPrices(isoWeek(scenario === 'riven-prices-old' ? 70 : 7)));
+    }
     if (cmd === 'report_frontend_failure') return Promise.resolve(null);
     if (cmd === 'take_crash_notice') { const crashed = crashNotice; crashNotice = false; return Promise.resolve(crashed); }
     if (cmd === 'component_states') return Promise.resolve(structuredClone(componentStates));

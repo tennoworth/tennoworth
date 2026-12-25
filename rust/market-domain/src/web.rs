@@ -15,7 +15,10 @@ use crate::listing::{
     PriceRuleRequest,
 };
 use crate::math::sell_priority::{self, PickCandidate};
-use crate::rivens::appraise::{Appraisal, AppraiseRequest, CompsSampleRead, DescribeCompsRequest};
+use crate::rivens::appraise::{
+    Appraisal, AppraiseRequest, CompsSampleRead, DescribeCompsRequest, PlayersSample,
+    PlayersSampleRequest,
+};
 use crate::rivens::{
     self, ExtractRivensRequest, OwnedRiven, ReadRivensRequest, ResolveRivensRequest, RivenRow,
     RivenRowsRequest, RivenSimilarityRequest,
@@ -391,6 +394,10 @@ web_operations! {
     DescribeRivenComps: DescribeCompsRequest => CompsSampleRead = |input: DescribeCompsRequest| {
         Ok::<_, String>(rivens::appraise::describe_comps(&input.comps, input.now_ms))
     },
+    #[cfg(feature = "desktop-views")]
+    RivenPlayersSample: PlayersSampleRequest => PlayersSample = |input: PlayersSampleRequest| Ok::<_, String>(
+        rivens::appraise::players_sample(&input)
+    ),
 }
 
 #[cfg(test)]
