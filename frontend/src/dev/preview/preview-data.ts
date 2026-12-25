@@ -309,7 +309,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       responses.wfm_auth_status = { logged_in: true, unlocked: true };
       return null;
     }
-    if (command === 'fetch_orders' && scenario === 'locked' && !(responses.wfm_auth_status as { unlocked: boolean }).unlocked) {
+    if (command === 'fetch_orders' && !(responses.wfm_auth_status as { unlocked: boolean }).unlocked) {
       throw { code: (responses.wfm_auth_status as { logged_in: boolean }).logged_in ? 'needs_unlock' : 'needs_login', message: 'Opening your saved warframe.market sign-in.' };
     }
     // The trade samples know bulk status only while warframe.market is unlocked, as the app does.
