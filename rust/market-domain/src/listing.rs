@@ -131,7 +131,7 @@ pub fn per_trade_size(lot: f64) -> Option<u32> {
 
 /// The per-unit price of a listing whose `platinum` buys one lot of `lot`.
 pub fn unit_price(platinum: f64, lot: f64) -> Option<f64> {
-    (platinum.is_finite() && platinum > 0.0 && lot_ok(lot)).then(|| platinum / lot)
+    (platinum.is_finite() && platinum > 0.0 && lot_ok(lot)).then_some(platinum / lot)
 }
 
 /// The whole-platinum lot total for a per-unit price.
