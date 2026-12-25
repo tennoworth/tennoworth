@@ -40,6 +40,7 @@ import type { PlanResponse, TradeAllowance } from '../../contracts/data';
   import { humanError, DesktopCmdError } from '../../contracts/errors';
   import { humanWindow } from '../../ui/format';
   import { decodeChange } from '../../ui/decode';
+  import { enterView, followSelection, readFigures, settleMotion, stampReceipts, startMotion, sweepScan, type Figures } from '../../ui/motion';
   import { busy, focusLater } from '../../ui/keyboard-actions';
   
   import { onMount, tick, untrack } from 'svelte';
@@ -544,7 +545,10 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   // diagnostics dialog serves Report a bug, where there is nothing to point at.
   function startReport() { void reportRef?.start(); }
   const reportServices = {
-    captureReportPicture: () => transport.captureReportPicture(),
+    captureReportPicture: async () => {
+      if (settleMotion()) await new Promise<void>((painted) => { requestAnimationFrame(() => setTimeout(painted, 20)); setTimeout(painted, 120); });
+      return transport.captureReportPicture();
+    },
     copyReportPicture: (png: string) => transport.copyReportPicture(png),
     saveReport: (report: Parameters<typeof transport.saveReport>[0]) => transport.saveReport(report),
     showSavedReports: () => transport.showSavedReports(),
@@ -664,6 +668,55 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     void store.setSetting('layout', layout);
   }
   $effect(() => { document.documentElement.dataset.layout = gamingLayout ? 'gaming' : 'desktop'; });
+
+  $effect(() => { if (!gamingLayout) return startMotion(); });
+  const entered = new Set<View>();
+  $effect(() => {
+    const view = effectiveView;
+    if (!showWorkspace || gamingLayout || restoring) return;
+    untrack(() => {
+      const first = !entered.has(view);
+      const launch = entered.size === 0;
+      entered.add(view);
+      if (launch) return;
+      void tick().then(() => { if (view === effectiveView) enterView(workspaceElement?.querySelector<HTMLElement>('.view-pane:not([hidden])'), first); });
+    });
+  });
+  // What a scan changed is marked once its quantities are checked and priced:
+  // the figures in between are estimates. One that takes too long is old news.
+  const SCAN_NEWS_MS = 10_000;
+  const SCAN_SETTLE_MS = 150;
+  let beforeScan: { figures: Figures; at: number } | null = null;
+  let scanSeen = untrack(() => inventory.lastUpdated);
+  $effect.pre(() => {
+    const updated = inventory.lastUpdated;
+    untrack(() => {
+      if (updated === scanSeen) return;
+      const replaced = scanSeen != null && updated != null && inventory.source === 'scan';
+      scanSeen = updated;
+      beforeScan = replaced ? { figures: readFigures(shellElement), at: performance.now() } : null;
+    });
+  });
+  // The totals follow the filters, so a filter changed meanwhile ends the comparison.
+  $effect.pre(() => { void filterState; untrack(() => { beforeScan = null; }); });
+  $effect(() => {
+    void inventory.lastUpdated;
+    if (!calculationsReady || defaultFacts.phase !== 'done' || protection.loading || !allocationMatches) return;
+    if (!untrack(() => beforeScan)) return;
+    const timer = setTimeout(() => {
+      const before = beforeScan;
+      beforeScan = null;
+      if (before && performance.now() - before.at < SCAN_NEWS_MS) sweepScan(shellElement, before.figures);
+    }, SCAN_SETTLE_MS);
+    return () => clearTimeout(timer);
+  });
+  // The review covers the row it lists, so the stamp waits for it to close.
+  let justListed: string[] = [];
+  function showReceipts(): void {
+    const slugs = justListed;
+    justListed = [];
+    if (slugs.length) void tick().then(() => stampReceipts(workspaceElement, slugs));
+  }
 </script>
 
 {#if !gamingLayout}<a class="skip-navigation" href="#workspace" onclick={(event) => { event.preventDefault(); workspaceElement?.focus(); }}>{t('shell.skip')}</a>{/if}
@@ -696,7 +749,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 />
 {:else}
 <!-- Keep the banner region mounted while navigation or a scan changes the content. -->
-<div data-shell data-testid="desktop-mode" class={[showWorkspace ? 'shell' : 'desktop-landing', { 'own-chrome': !showWorkspace && isDesktopRuntime() }]} bind:this={shellElement} data-sidebar={showWorkspace && sidebar.collapsed ? 'rail' : undefined} style:--sidebar={showWorkspace ? (sidebar.collapsed ? 'var(--sidebar-rail)' : `${sidebar.width}px`) : undefined}>
+<div data-shell data-testid="desktop-mode" class={[showWorkspace ? 'shell' : 'desktop-landing', { 'own-chrome': !showWorkspace && isDesktopRuntime() }]} bind:this={shellElement} {@attach followSelection()} data-sidebar={showWorkspace && sidebar.collapsed ? 'rail' : undefined} style:--sidebar={showWorkspace ? (sidebar.collapsed ? 'var(--sidebar-rail)' : `${sidebar.width}px`) : undefined}>
   <StatusStrip keyboardTools={firstRunKeyboard} bind:this={statusStripRef} inShell={showWorkspace} {inventory} {listing} {filters} {unresolvedCount} {unresolvedSummary} {inventoryFreshness} {inventoryStaleness} {inventoryTimestamp} {marketFreshness} {marketStaleness} {baroState} {unreadNotifications} {wfmLabel} {projectLinkAnchors} onexport={() => exportImportRef?.openExport()} onimport={() => exportImportRef?.pickImport()} onclear={() => workspace.clear()} onupdates={() => updates.check({ announce: true })} onfeedback={() => { feedbackFromMore = true; startReport(); }} onauth={(code) => wfmAuthDialogsRef?.open(code)} {presence} {activity} chrome={isDesktopRuntime() ? windowChrome : undefined} onpresencesettings={() => { settingsSection = 'account'; filters.setView('settings'); }} />
   {#if isDesktopRuntime() && !/Windows/.test(navigator.userAgent)}<ResizeEdges chrome={windowChrome} inset={!previewWindow} />{/if}
   {#if showWorkspace}
@@ -847,11 +900,14 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {#if effectiveView === 'sell' && restoring}
       <!-- Startup is still looking for the saved scan: hold the Sell layout
            with placeholder rows so the real ones fill in where they will stay. -->
-      <section data-shell class="view-header"><h2 data-shell>{t('shell.sellTitle')}</h2></section>
-      <LoadingRows framed rows={11} label={t('shell.loadingScan')} />
+      <div data-shell class="view-pane" data-view="sell">
+        <section data-shell class="view-header"><h2 data-shell>{t('shell.sellTitle')}</h2><p data-shell class="lede">{t('sell.lede')}</p></section>
+        <section data-shell class="wrap tw"><div data-shell class="rail"><h3 data-shell>{t('table.topPicks')}</h3></div><LoadingRows rows={5} label={t('shell.loadingScan')} /></section>
+        <LoadingRows framed rows={8} />
+      </div>
     {/if}
     {#if visited.has('sell') && !restoring}
-    <div data-shell class="view-pane" hidden={!(effectiveView === 'sell' && !restoring)}>
+    <div data-shell class="view-pane" data-view="sell" hidden={!(effectiveView === 'sell' && !restoring)}>
       <SellPane keep={keepSection} {receipts} allSellable={defaultFacts.phase === 'done' && !guidanceUnavailable && !sellableUnknown ? sellableCount : null} {tradeAllowance} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} priceRule={pricing.rule} market={inventory.market} onmakevisible={makeReceiptVisible} onopenorders={() => filters.setView('orders')}
         bind:minPrice={filters.minPrice} bind:minOwned={filters.minOwned} bind:typeFilter={filters.typeFilter} bind:hideAtLvl={filters.hideAtLvl} bind:activeTags={filters.activeTags}
         bind:tableView={workspace.tableView} bind:sort={workspace.sort}
@@ -1125,9 +1181,9 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   {transport}
   onauthrequired={(code) => wfmAuthDialogsRef?.open(code, 'list')}
   sendThrough={(send) => activity.track(t('shell.sendingListings'), () => listing.trackSend(send), (response) => sendSummary(response as PlanResponse), () => t('shell.listingFailed'))}
-  onsent={(sent, results) => receipts.record(sent, results)}
+  onsent={(sent, results) => { receipts.record(sent, results); justListed = results.filter((r) => r.status === 'ok').map((r) => r.slug); }}
   onvisible={(results) => { receipts.markVisible(results); const shown = results.filter((r) => r.status === 'ok').length; if (shown) activity.finish(activity.begin(''), t('shell.visibleCount', { count: shown })); }}
-  onclose={() => { listing.reviewRowsOverride = null; listing.reviewSessionRequest = null; void protection.refresh(); void listing.refreshPendingPlan(); }}
+  onclose={() => { showReceipts(); listing.reviewRowsOverride = null; listing.reviewSessionRequest = null; void protection.refresh(); void listing.refreshPendingPlan(); }}
 />
 
   <WfmAuthDialogs bind:this={wfmAuthDialogsRef} gaming={gamingLayout} platform={desktopPlatform} onunlocked={(next) => { listing.handleWfmUnlocked(next); void protection.refresh(); }} onautherror={(error) => (wfmAuthFailure = error)} onreport={reportBug} />

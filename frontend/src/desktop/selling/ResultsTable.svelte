@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { awaitData, rowGlide } from '../../ui/motion';
   import { roving } from '../../ui/keyboard-actions';
   import { columnCursor, fitNote, fitStep, fitTable, hidesAt, MAX_DROP_RANK, paneWidth as watchPaneWidth } from '../../ui/table-fit';
   import { keyboard, searchShortcut, tableNavigation } from '../../ui/keyboard.svelte';
@@ -519,6 +520,11 @@
   // An Avg that is the 90-day median carries an asterisk the footnote explains.
   let medianOnPage = $derived(shownColumns.some((c) => c.key === 'avg_price') && paged.some((r) => avgIsMedian(r.avg_price, r.volume_48h)));
 
+  let rowsElement = $state<HTMLElement>();
+  const glide = rowGlide();
+  $effect.pre(() => { void paged; untrack(() => glide.before(rowsElement)); });
+  $effect(() => { void paged; untrack(() => glide.after(rowsElement)); });
+
   function setPage(p: number): void {
     page = Math.max(0, Math.min(p, maxPage));
   }
@@ -747,7 +753,7 @@
   <!-- The real picks table with placeholder cells, so its height matches the
        rows that replace it to the pixel. -->
   <section class="wrap picks" aria-label={t('table.topPicks')}>
-    <div class="rail picks-head"><h3 class="pending-title">{t('table.topPicks')}</h3><span class="exp" role="status">{t('table.calculating')}</span></div>
+    <div class="rail picks-head" {@attach awaitData('.picks')}><h3 class="pending-title">{t('table.topPicks')}</h3><span class="exp" role="status">{t('table.calculating')}</span></div>
     <div class="scroll" aria-hidden="true">
     <table class="picks-table pending">
       <colgroup><col style="width:28%" /><col style="width:6.25rem" /><col style="width:5.75rem" /><col style="width:4.5rem" /><col style="width:5.5rem" /><col /></colgroup>
@@ -895,7 +901,7 @@
         {/each}
       </tr>
     </thead>
-    <tbody>
+    <tbody bind:this={rowsElement}>
       {#each paged as r (r.key ?? r.slug)}
         {const d = $derived(rowDelta(r))}
         <tr class={{ 'row-dim': r.sellable <= 0 }} data-report-item={r.slug} data-report-name={r.name || r.slug}>

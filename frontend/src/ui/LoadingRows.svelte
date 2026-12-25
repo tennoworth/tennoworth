@@ -1,13 +1,15 @@
 <script lang="ts">
+  import { awaitData } from './motion';
+
   // Loading is not empty: until the first answer, a list holds its place and
   // says what it is waiting for, so nobody is told they have nothing. The bars
   // are static at the final row height (no shimmer), so the real rows fill in
-  // where they will stay.
-  let { label, rows = 3, framed = false }: { label: string; rows?: number; framed?: boolean } = $props();
+  // where they will stay. A second placeholder of one wait takes no label.
+  let { label, rows = 3, framed = false }: { label?: string; rows?: number; framed?: boolean } = $props();
 </script>
 
-<div class={['loading-rows', { framed }]}>
-  <p role="status">{label}</p>
+<div class={['loading-rows', { framed }]} {@attach awaitData()}>
+  {#if label}<p role="status">{label}</p>{/if}
   <div aria-hidden="true">
     {#each { length: rows } as _, i (i)}<div class="row"><span></span><span></span><span></span></div>{/each}
   </div>
