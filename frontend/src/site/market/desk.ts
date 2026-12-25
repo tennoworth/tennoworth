@@ -1,8 +1,6 @@
 import type { Market } from '../../contracts/data';
-import type { BoardAnswer } from '../../contracts/generated/domain';
+import type { BoardAnswer, SellBoard } from '../../contracts/generated/domain';
 import type { BrowseRow } from '../../domain/market-browse';
-import { call } from '../../domain/native';
-import type { SetVerdict } from '../../contracts/generated/web';
 import { utcDay } from '../../features/calendar/time';
 import { plat } from '../../ui/format';
 
@@ -14,6 +12,9 @@ export interface DeskRow extends BrowseRow {
   quiet: boolean;
   low90: number | null;
   high90: number | null;
+  /** The full-rank copy of a mod or arcane; every other figure, the advice
+   *  included, is for an unranked one. */
+  maxed: { rank: number; price: number } | null;
 }
 
 const positive = (n: unknown): number | null => typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : null;
@@ -21,19 +22,21 @@ const positive = (n: unknown): number | null => typeof n === 'number' && Number.
 export function deskRow(market: Market, row: BrowseRow): DeskRow {
   const entry = market.items[row.slug];
   const quiet = !(row.vol > 0);
+  const ranked = entry?.ranked, rankedPrice = positive(ranked?.median_now) ?? positive(ranked?.avg);
   const low = positive(entry?.donch_bot_90d), high = positive(entry?.donch_top_90d);
   return {
     ...row, quiet,
     price: (quiet ? null : positive(entry?.median_now)) ?? row.median90 ?? positive(row.avg),
     deltaPct: quiet ? null : row.deltaPct,
+    maxed: ranked?.rank && rankedPrice != null ? { rank: ranked.rank, price: rankedPrice } : null,
     low90: low != null && high != null && high > low ? low : null,
     high90: low != null && high != null && high > low ? high : null,
   };
 }
 
-export interface PartsSale { total: number; sales: number; rule: SetVerdict }
+export interface PartsSale { total: number; sales: number }
 
-/** A set against its parts, by the app's own rule. Null when any part has no
+/** What a set's parts sell for one by one. Null when any part has no
  *  price or no known quantity: a partial total would undersell the parts. */
 export function partsSale(market: Market, row: DeskRow): PartsSale | null {
   const parts = market.set_to_parts?.[row.slug]?.parts;
@@ -45,8 +48,20 @@ export function partsSale(market: Market, row: DeskRow): PartsSale | null {
     total += price * part.quantity;
     sales += part.quantity;
   }
-  const rule = call({ op: 'set_verdict', input: { set_price: row.price, parts_total: total, set_volume: row.vol } });
-  return { total, sales, rule };
+  return { total, sales };
+}
+
+const WEEK_MS = 7 * 86_400_000;
+
+/** The snapshot's advice while it still holds. A price's place in its range
+ *  and a prime's days since release both move within a week, so older advice
+ *  is withdrawn; a Resurgence that has ended since takes its own with it. */
+export function currentBoard(market: Market, now: number): SellBoard | null {
+  const board = market.sell_board;
+  if (!board || !(now - Date.parse(market.updated_at) < WEEK_MS)) return null;
+  const over = ({ cause }: BoardAnswer) => (cause?.kind === 'reprint' || cause?.kind === 'relic_reprint') && Date.parse(`${cause.until}T00:00:00Z`) + 86_400_000 <= now;
+  const answers = Object.fromEntries(Object.entries(board.answers).filter(([, answer]) => !over(answer)));
+  return { answers, sell_now: board.sell_now.filter(slug => answers[slug]), wait: board.wait.filter(slug => answers[slug]) };
 }
 
 export interface AnswerText { act: 'sell' | 'wait' | null; head: string; why: string }
@@ -60,16 +75,18 @@ export function answerText(answer: BoardAnswer | undefined, row: DeskRow): Answe
   return { act: null, head: 'No strong call.', why: row.quiet ? 'Nobody has traded it in the last 48 hours.' : 'Nothing marks today as a good or a bad day to sell it.' };
 }
 
+const days = (n: number): string => n === 1 ? '1 day' : `${n} days`;
+
 function reason({ act, cause }: BoardAnswer): string {
   const day = (iso: string) => { const ms = Date.parse(`${iso}T00:00:00Z`); return Number.isFinite(ms) ? utcDay(ms, true) : iso; };
   switch (cause?.kind) {
-    case 'released': return `It came out ${cause.days} days ago, and new Primes usually get cheaper over their first weeks.`;
-    case 'unvaulted': return `It returned to the drop tables for good ${cause.days} days ago, so supply keeps growing.`;
+    case 'released': return `It came out ${days(cause.days)} ago, and new Primes usually get cheaper over their first weeks.`;
+    case 'unvaulted': return `It returned to the drop tables for good ${days(cause.days)} ago, so supply keeps growing.`;
     case 'reprint': return `Prime Resurgence sells it until ${day(cause.until)}, and prices usually slip while it does.`;
     case 'relic_reprint': return `Prime Resurgence relics drop it until ${day(cause.until)}, which adds supply.`;
-    case 'post_vault': return `It was vaulted ${cause.days} days ago, and prices usually climb for months after that.`;
+    case 'post_vault': return `It was vaulted ${days(cause.days)} ago, and prices usually climb for months after that.`;
     case 'year_high': return `It is at ${cause.pct}% of its highest price in a year.`;
-    case 'vault_soon': return `It may be vaulted in about ${cause.days} days, and prices usually climb after that.`;
+    case 'vault_soon': return `It may be vaulted in about ${days(cause.days)}, and prices usually climb after that.`;
     default: return act === 'sell_now' ? 'It is near its highest price in 90 days.' : 'It is near its lowest price in 90 days, and dips like this usually pass within a month.';
   }
 }

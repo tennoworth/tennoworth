@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 // The committed snapshot can predate the board, so the test publishes its own
 // over real items.
 const market = JSON.parse(readFileSync(new URL('../../public/market.json', import.meta.url), 'utf8'));
+market.updated_at = new Date(Date.now() - 3_600_000).toISOString();
 const busy = Object.keys(market.items).filter(slug => slug.endsWith('_prime_set') && market.items[slug].vol > 50).slice(0, 14);
 const list = busy.slice(0, 12);
 market.sell_board = {
@@ -61,6 +62,50 @@ test('the ban answer opens with every question', async ({ page }) => {
   await page.locator('#desktop').getByRole('link', { name: /Can I get banned/ }).click();
   await expect(page.locator('#trust')).toBeInViewport();
   expect(await page.locator('.faq details:visible').count()).toBeGreaterThan(10);
+});
+
+test('on a phone the tapped row stays under the finger when the story above it closes', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await page.locator('.desk tr.item .pick').first().click();
+  const row = page.locator('.desk tr.item').nth(5);
+  await row.scrollIntoViewIfNeeded();
+  const before = (await row.boundingBox())!.y;
+  await row.locator('td.price').click();
+  await expect(row.locator('xpath=following-sibling::tr[1]')).toHaveClass(/under/);
+  expect(Math.abs((await row.boundingBox())!.y - before)).toBeLessThan(2);
+});
+
+test('Baro charges are listed, and the chart is labelled under its line', async ({ page }) => {
+  await open(page);
+  const plot = (await page.locator('.story .plot').boundingBox())!;
+  const caption = (await page.locator('.story figcaption').boundingBox())!;
+  expect(caption.y).toBeGreaterThanOrEqual(plot.y + plot.height);
+  expect(caption.width).toBeCloseTo(plot.width, 0);
+  await expect(page.locator('.find input')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await page.getByRole('tab', { name: 'Baro’s stock' }).click();
+  for (const cell of await page.locator('.desk tr.item td:last-child').allTextContents()) expect(cell).toMatch(/^\d+$/);
+});
+
+test('a long press on the open story reports its own item', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const row = page.locator('.desk tr.item').first();
+  await row.locator('.pick').click();
+  await page.locator('tr.under .story h3').click({ button: 'right' });
+  const sheet = page.locator('dialog.site-report');
+  await expect(sheet.getByRole('heading', { name: `Report · ${await row.getAttribute('data-report-name')}` })).toBeVisible();
+  const link = new URL((await sheet.getByRole('link', { name: 'Post on GitHub…' }).getAttribute('href'))!);
+  expect(link.searchParams.get('item')).toContain(`(${list[0]})`);
+  expect(link.searchParams.get('shown')).toContain('| Price |');
+});
+
+test('a changed address opens its folded section, and All questions keeps the focus', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => { location.hash = '#calendar'; });
+  await expect(page.locator('#calendar')).toBeInViewport();
+  await page.getByRole('button', { name: 'All questions' }).press('Enter');
+  await expect(page.locator('.faq summary').nth(1)).toBeFocused();
 });
 
 test('a snapshot without the board opens on Rising and gives no advice', async ({ page }) => {

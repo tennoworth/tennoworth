@@ -7,7 +7,7 @@
   import { baroStockList, boardRows, searchMatches, topMovers, vaultedTop, type BrowseIndex, type BrowseRow } from '../../domain/market-browse';
   import { stockIsCurrent } from '../../domain/baro-board';
   import { formatLocale } from '../../i18n/i18n.svelte';
-  import { plat } from '../../ui/format';
+  import { ago, marketFreshness, per100Ducats, plat } from '../../ui/format';
   import { keyboard, searchShortcut, tableNavigation } from '../../ui/keyboard.svelte';
   import Pager from '../../ui/Pager.svelte';
   import { pageWindow } from '../../ui/paging';
@@ -16,9 +16,9 @@
   import { hasSparkline } from '../../ui/sparkline';
   import { fitTable } from '../../ui/table-fit';
   import PriceStory from './PriceStory.svelte';
-  import { deskRow, type DeskRow } from './desk';
+  import { answerText, currentBoard, deskRow, money, type DeskRow } from './desk';
 
-  let { market, index, loadHistory }: { market: Market; index: BrowseIndex; loadHistory: () => Promise<History | null> } = $props();
+  let { market, index, now, loadHistory }: { market: Market; index: BrowseIndex; now: number; loadHistory: () => Promise<History | null> } = $props();
 
   // `?q=` holds the search, so Back from an item page restores it. Safari
   // throws past 100 replaceState calls in 10 seconds, hence the delay.
@@ -38,7 +38,7 @@
   const TOP = 12;
   const PAGE = 50;
   const LISTS = {
-    sell: { title: 'Sell now', about: 'What the app would tell an owner to sell today, busiest first. At least 100 trades in 48 hours.' },
+    sell: { title: 'Sell now', about: 'What the app would tell an owner to sell today: 20p or more, at least 100 trades in 48 hours, most platinum traded first.' },
     wait: { title: 'Better to wait', about: 'Low for now, or usually worth more later. Sell these only if you need the platinum today.' },
     rising: { title: 'Rising', about: 'Furthest above their 90-day median, with 20 or more trades in 48 hours.' },
     falling: { title: 'Falling', about: 'Furthest below their 90-day median, with 20 or more trades in 48 hours.' },
@@ -47,11 +47,13 @@
   } as const;
   type List = keyof typeof LISTS;
 
+  const board = $derived(currentBoard(market, now));
+  const age = $derived(marketFreshness(market.updated_at, now) === 'stale' ? ago(market.updated_at, now) : null);
   const movers = $derived(topMovers(market, index, { minVol: 20, minPrice: 10, limit: TOP }));
   const baroRows = $derived(boardRows(market, index, baroStockList(market).flatMap(s => s.slug && s.price != null && s.ducats ? [s.slug] : [])));
   const lists = $derived.by((): Record<List, BrowseRow[]> => ({
-    sell: boardRows(market, index, market.sell_board?.sell_now ?? []),
-    wait: boardRows(market, index, market.sell_board?.wait ?? []),
+    sell: boardRows(market, index, board?.sell_now ?? []),
+    wait: boardRows(market, index, board?.wait ?? []),
     rising: movers.risers,
     falling: movers.fallers,
     vaulted: vaultedTop(market, index, TOP),
@@ -68,6 +70,7 @@
   const total = $derived(searching ? search.total : tab ? lists[tab].length : 0);
   const rows = $derived((searching ? search.rows : tab ? lists[tab].slice(0, all ? undefined : TOP) : []).map(row => deskRow(market, row)));
   const baro = $derived(!searching && tab === 'baro');
+  const stock = $derived(new Map(baroStockList(market).map(s => [s.slug, s])));
   const pastStock = $derived(!stockIsCurrent(market.baro?.inventory_for, market.baro?.activation));
   const caption = $derived(searching ? 'Search results' : tab ? LISTS[tab].title : 'Prices');
 
@@ -75,7 +78,15 @@
   const phone = new MediaQuery('(max-width: 48rem)');
   let chosen = $state<string | null>(null);
   const open = $derived(rows.find(row => row.slug === chosen) ?? (phone.current ? undefined : rows[0]));
-  const toggle = (slug: string) => { chosen = phone.current && chosen === slug ? null : slug; };
+  // Closing a story above the tapped row must not carry the row off the screen.
+  async function toggle(slug: string): Promise<void> {
+    const row = table?.querySelector(`tr.item[data-report-item="${CSS.escape(slug)}"]`);
+    const top = row?.getBoundingClientRect().top ?? 0;
+    chosen = phone.current && chosen === slug ? null : slug;
+    if (!phone.current || !row) return;
+    await tick();
+    scrollBy({ top: row.getBoundingClientRect().top - top, behavior: 'instant' });
+  }
 
   function choose(list: List): void {
     picked = list;
@@ -109,7 +120,7 @@
     const click = (event: MouseEvent) => {
       const target = event.target as Element;
       const slug = target.closest<HTMLElement>('tr.item')?.dataset.reportItem;
-      if (slug && !target.closest('a, button') && !getSelection()?.toString()) toggle(slug);
+      if (slug && !target.closest('a, button') && !getSelection()?.toString()) void toggle(slug);
     };
     const key = (event: KeyboardEvent) => {
       const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
@@ -136,7 +147,7 @@
   }
 </script>
 
-{#snippet story(row: DeskRow)}<PriceStory {market} {row} history={yearly} {span} onspan={setSpan} />{/snippet}
+{#snippet story(row: DeskRow)}<PriceStory {market} {board} {age} {row} history={yearly} {span} onspan={setSpan} />{/snippet}
 
 <div class="desk" data-testid="market-desk">
   <div class="find shimmer-field" {@attach shimmer(() => ({ mode: sweep, sparks: true }))}>
@@ -173,7 +184,7 @@
               <thead><tr>
                 <th class="l">{searching ? `Item · ${rows.length < total ? `${rows.length} of ` : ''}${total} ${total === 1 ? 'match' : 'matches'}` : 'Item'}</th>
                 <th title="Median of the latest day it traded">Price</th>
-                <th title="Against the 90-day median">vs usual</th>
+                {#if baro}<th title="Platinum for every 100 ducats spent">p per 100 d</th>{:else}<th title="Against the 90-day median">vs usual</th>{/if}
                 <th data-drop="1" title="Daily medians. The dotted line is the 90-day median">7 days</th>
                 {#if baro}<th title="What Baro charges">Ducats</th>{:else}<th data-drop="2" title="Trades completed in the last 48 hours">Traded 48h</th>{/if}
               </tr></thead>
@@ -181,11 +192,11 @@
                 {#each rows as row (row.slug)}
                   {const on = $derived(open?.slug === row.slug)}
                   <tr class={['item', { on }]} data-report-item={row.slug} data-report-name={row.name}>
-                    <td class="l"><button type="button" class="pick" aria-expanded={phone.current ? on : undefined} aria-current={!phone.current && on ? 'true' : undefined} onclick={() => toggle(row.slug)}>{row.name}</button>{#if row.vault === 'vaulted' && tab !== 'vaulted'}{' '}<span class="tag vaulted">vaulted</span>{:else if row.vault === 'vaulting-soon'}{' '}<span class="tag soon">soon</span>{/if}</td>
+                    <td class="l"><button type="button" class="pick" aria-expanded={phone.current ? on : undefined} aria-current={!phone.current && on ? 'true' : undefined} onclick={() => toggle(row.slug)}>{row.name}</button>{#if row.vault === 'vaulted' && tab !== 'vaulted'}{' '}<span class="tag vaulted">vaulted</span>{:else if row.vault === 'vaulting-soon'}{' '}<span class="tag soon">soon</span>{/if}{#if row.maxed}{' '}<span class="tag">unranked</span>{/if}</td>
                     <td class="price">{plat(row.price)}{#if row.price != null}<span class="unit">p</span>{/if}{#if row.quiet && row.price != null}<span title="90-day median: no trade in the last 48 hours" aria-label="90-day median: no trade in the last 48 hours" role="note">*</span>{/if}</td>
-                    <td>{#if row.deltaPct != null && Math.abs(row.deltaPct) >= 1}{row.deltaPct > 0 ? '▲' : '▼'}{Math.abs(row.deltaPct).toFixed(0)}%{:else}·{/if}</td>
+                    <td>{#if baro}{per100Ducats(stock.get(row.slug)?.perDucat)}{:else if row.deltaPct != null && Math.abs(row.deltaPct) >= 1}{row.deltaPct > 0 ? '▲' : '▼'}{Math.abs(row.deltaPct).toFixed(0)}%{:else}·{/if}</td>
                     <td>{#if hasSparkline(row.medians_7d)}<Sparkline series={row.medians_7d} baseline={row.median90} />{:else}-{/if}</td>
-                    <td>{baro ? row.ducats ?? '-' : row.vol.toLocaleString(formatLocale())}</td>
+                    <td>{baro ? stock.get(row.slug)?.ducats ?? '-' : row.vol.toLocaleString(formatLocale())}</td>
                   </tr>
                   {#if phone.current && on}<tr class="under"><td colspan="5">{@render story(row)}</td></tr>{/if}
                 {/each}
@@ -204,6 +215,7 @@
         {/if}
       </div>
       {#if !phone.current && open}<section class="side" aria-label="Price story">{@render story(open)}</section>{/if}
+      <p class="sr-only" role="status">{!phone.current && open && open.slug === chosen ? `${open.name}, ${money(open.price)}. ${board ? answerText(board.answers[open.slug], open).head : ''}` : ''}</p>
     </div>
   </section>
 </div>
@@ -213,7 +225,7 @@
   .find { display: flex; align-items: center; gap: var(--s3); min-height: 3.25rem; padding: 0 var(--s4); border: 1px solid var(--fg); background: var(--panel); box-shadow: 6px 6px 0 var(--shadow-offset); }
   .find:focus-within { outline: 2px solid var(--fg); outline-offset: 2px; }
   .find svg { flex: none; width: 1.25rem; height: 1.25rem; fill: none; stroke: var(--muted); stroke-width: 2; }
-  .find input { flex: 1; min-width: 0; height: 3rem; border: 0; outline: 0; background: transparent; color: var(--fg); font: 400 var(--text-heading)/1.5 var(--font-body); appearance: none; }
+  .find input[type='text']#item-search { flex: 1; min-width: 0; height: 3rem; border: 0; outline: 0; background: transparent; color: var(--fg); font: 400 var(--text-heading)/1.5 var(--font-body); appearance: none; }
   .find input::placeholder { color: var(--muted); opacity: 1; }
   .find kbd { padding: 0 var(--s2); border: 1px solid var(--border); font: 600 var(--text-caption)/1.375rem var(--font-mono); color: var(--muted); }
   @media (pointer: coarse) { .find kbd { display: none; } }
@@ -227,6 +239,7 @@
   .split { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
   .list { display: flex; flex-direction: column; min-width: 0; border-right: 1px solid var(--border); }
   .side { min-width: 0; }
+  .sr-only { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .item { cursor: pointer; }
   .item.on td { background-color: var(--row-selected); }
   .item.on td:first-child { box-shadow: inset 4px 0 0 var(--fg); }

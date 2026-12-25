@@ -1,7 +1,8 @@
 //! The homepage's sell board: the answer the desktop's Sell table would give
 //! for every priced item, and the short lists the page opens on. The pipeline
 //! publishes it because the answer needs the year of history, which the site
-//! does not download, so the site and the app cannot disagree.
+//! does not download, so the site keeps no rule of its own. It answers for the
+//! unranked copy, and the history can be one sweep behind the desktop's.
 
 use crate::advisor::{advise_slugs, AdvisorInput, Cause};
 use crate::browse::delta_pct;

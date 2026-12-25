@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, within } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import MarketDesk from './MarketDesk.svelte';
-import { answerText, deskRow, partsSale } from './desk';
+import { answerText, currentBoard, deskRow, partsSale } from './desk';
 import { boardRows, buildBrowseIndex } from '../../domain/market-browse';
 import type { Market } from '../../contracts/data';
 
@@ -12,7 +12,7 @@ const market = {
   catalog: { 'ash prime set': 'ash_prime_set', 'ash prime systems': 'ash_prime_systems', 'ash prime chassis': 'ash_prime_chassis', 'primed flow': 'primed_flow', 'quiet thing': 'quiet_thing', 'bo prime set': 'bo_prime_set' },
   items: {
     ash_prime_set: item(60, 50), ash_prime_systems: item(20, 20), ash_prime_chassis: item(15, 15),
-    primed_flow: item(20, 30), bo_prime_set: item(30, 20),
+    primed_flow: item(20, 30, { ranked: { rank: 5, median_now: 80, avg: 81 } }), bo_prime_set: item(30, 20),
     quiet_thing: item(99, 40, { vol: 0, avg: 0 }),
   },
   set_to_parts: { ash_prime_set: { name: 'Ash Prime Set', parts: [{ slug: 'ash_prime_systems', component_name: 'Systems', quantity: 2 }, { slug: 'ash_prime_chassis', component_name: 'Chassis', quantity: 1 }] } },
@@ -22,8 +22,9 @@ const market = {
   },
 } as unknown as Market;
 const { sell_board: _, ...older } = market;
-const mount = (m: Market = market, loadHistory = vi.fn().mockResolvedValue(null)) => {
-  const view = render(MarketDesk, { props: { market: m, index: buildBrowseIndex(m), loadHistory } });
+const NOW = Date.parse('2026-08-16T18:00:00Z');
+const mount = (m: Market = market, loadHistory = vi.fn().mockResolvedValue(null), now = NOW) => {
+  const view = render(MarketDesk, { props: { market: m, index: buildBrowseIndex(m), now, loadHistory } });
   return { ...view, loadHistory };
 };
 const row = (slug: string) => deskRow(market, boardRows(market, buildBrowseIndex(market), [slug])[0]!);
@@ -49,6 +50,23 @@ describe('the desk', () => {
     expect(screen.queryByRole('tab', { name: 'Sell now' })).toBeNull();
     expect(screen.getByRole('tab', { name: 'Rising' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.queryByText(/Sell now|strong call|Better to wait/)).toBeNull();
+  });
+
+  it('dates stale advice beside it, and withdraws it after a week', () => {
+    const { unmount } = mount(market, undefined, NOW + 3 * 86_400_000);
+    expect(story().getByText(/From prices 3 d ago/)).toBeTruthy();
+    unmount();
+    mount(market, undefined, NOW + 8 * 86_400_000);
+    expect(screen.queryByRole('tab', { name: 'Sell now' })).toBeNull();
+    expect(screen.queryByText(/Sell now|strong call/)).toBeNull();
+  });
+
+  it('says an unranked price is one, with the full-rank price beside it', async () => {
+    mount();
+    expect(screen.queryByText('unranked')).toBeNull();
+    await fireEvent.click(screen.getByRole('tab', { name: 'Better to wait' }));
+    expect(screen.getByText('unranked')).toBeTruthy();
+    expect(story().getByText(/for an unranked copy. At rank 5/).textContent).toContain('80p');
   });
 
   it('opens the story of the row the arrow keys reach', async () => {
@@ -124,6 +142,12 @@ describe('the figures', () => {
   it('prices an untraded item at its 90-day median, without a change against it', () => {
     expect(row('quiet_thing')).toMatchObject({ price: 40, quiet: true, deltaPct: null });
     expect(row('ash_prime_set')).toMatchObject({ price: 60, quiet: false });
+  });
+
+  it('drops a Resurgence order the day after the rotation ends', () => {
+    const m = { ...market, sell_board: { answers: { ash_prime_set: { act: 'sell_now', basis: 'calendar', cause: { kind: 'reprint', until: '2026-08-16' } } }, sell_now: ['ash_prime_set'], wait: [] } } as Market;
+    expect(currentBoard(m, NOW)?.sell_now).toEqual(['ash_prime_set']);
+    expect(currentBoard(m, NOW + 86_400_000)).toEqual({ answers: {}, sell_now: [], wait: [] });
   });
 
   it('gives no parts total when a part has no price', () => {

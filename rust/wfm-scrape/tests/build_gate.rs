@@ -184,13 +184,58 @@ fn build_reads_and_locks_the_named_data_dir_outside_a_checkout() {
 /// be read costs the advice its year, never the prices.
 #[test]
 fn build_publishes_the_sell_board_without_a_readable_history() {
+    let (said, dir) = build_with_history(|path| std::fs::create_dir(path).unwrap());
+    assert!(said.contains("sell board: read"), "{said}");
+    let read = |name: &str| read_json(&dir.join(name));
+    let board = &read("market.json")["sell_board"];
+    assert_eq!(board["sell_now"], serde_json::json!(["primed_continuity"]));
+    assert_eq!(
+        board["answers"]["primed_continuity"],
+        serde_json::json!({ "act": "sell_now", "basis": "price" })
+    );
+    assert_eq!(&read("market-home.json")["sell_board"], board);
+    assert!(read("market-public.json").get("sell_board").is_none());
+}
+
+#[test]
+fn the_sell_board_reads_the_year_beside_the_output() {
+    let year: Vec<f64> = (0..365)
+        .map(|day| if day < 200 { 8.0 } else { 19.0 })
+        .collect();
+    let history = serde_json::json!({
+        "generated_at": "2026-07-01T00:00:00Z", "start": "2025-07-01", "days": 365,
+        "through": "2026-06-30", "missing_days": [],
+        "items": { "volt_prime_chassis_blueprint": { "median": year, "volume": vec![9; 365] } },
+    });
+    let (_, dir) = build_with_history(|path| std::fs::write(path, history.to_string()).unwrap());
+    let answers = &read_json(&dir.join("market.json"))["sell_board"]["answers"];
+    assert_eq!(
+        answers["volt_prime_chassis_blueprint"]["cause"]["kind"], "year_high",
+        "{answers}"
+    );
+}
+
+fn read_json(path: &std::path::Path) -> serde_json::Value {
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+/// The build fixtures with one item at its 90-day high.
+fn build_with_history(write: impl FnOnce(&std::path::Path)) -> (String, std::path::PathBuf) {
     let dir = stage_fixtures("build");
     let csv = dir.join("wfm_results.csv");
     let rows = std::fs::read_to_string(&csv).unwrap();
     let risen = rows.replace("384,43.2,37,33,", "384,43.2,45,33,");
     assert_ne!(rows, risen);
     std::fs::write(&csv, risen).unwrap();
-    std::fs::create_dir(dir.join("history.json")).unwrap();
+    // Vaulted long enough ago that only its price has anything to say.
+    let prior = dir.join("prior-market.json");
+    let mut market = read_json(&prior);
+    market["surface_fetched_at"]["calendar"] = serde_json::json!("2026-07-01T00:00:00Z");
+    market["calendar"] = serde_json::json!({ "primes": { "volt_prime_set": {
+        "name": "Volt Prime", "vaulted": true, "released": "2015-03-25", "vault_date": "2016-01-01"
+    } } });
+    std::fs::write(&prior, market.to_string()).unwrap();
+    write(&dir.join("history.json"));
     let out = run(
         &[
             "build",
@@ -201,18 +246,7 @@ fn build_publishes_the_sell_board_without_a_readable_history() {
         ],
         &dir,
     );
-    let said = String::from_utf8_lossy(&out.stderr);
+    let said = String::from_utf8_lossy(&out.stderr).into_owned();
     assert!(out.status.success(), "build failed:\n{said}");
-    assert!(said.contains("sell board: read"), "{said}");
-    let read = |name: &str| -> serde_json::Value {
-        serde_json::from_slice(&std::fs::read(dir.join(name)).unwrap()).unwrap()
-    };
-    let board = &read("market.json")["sell_board"];
-    assert_eq!(board["sell_now"], serde_json::json!(["primed_continuity"]));
-    assert_eq!(
-        board["answers"]["primed_continuity"],
-        serde_json::json!({ "act": "sell_now", "basis": "price" })
-    );
-    assert_eq!(&read("market-home.json")["sell_board"], board);
-    assert!(read("market-public.json").get("sell_board").is_none());
+    (said, dir)
 }

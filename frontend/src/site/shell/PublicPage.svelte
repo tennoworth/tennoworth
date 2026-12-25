@@ -114,7 +114,7 @@
       <h2>What stays local?</h2>
       <p>The desktop app reads the running game’s memory to obtain short-lived credentials, then requests inventory from Digital Extremes. It does not write game memory or inject gameplay input. Optional warframe.market operations make network requests. Usage and price sharing are optional.</p>
       <p>No third-party tool can promise freedom from bans. Read the <a href="https://github.com/tennoworth/tennoworth/blob/main/SECURITY.md">security and privacy explanation</a> before scanning. This website has no inventory uploads or visitor analytics.</p>
-      <p><a href="/#desktop">See the interactive product demonstration</a> · <a href="/">Try public market search first</a></p>
+      <p><a href="/">Try public market search first</a></p>
     {:else if kind !== 'troubleshooting'}
       {#if kind === 'decisions'}
         <p>Start with spare tradeable items you can afford to let go, then compare the price with reported activity. Check whether parts complete a set before listing them separately, and protect anything you still need for crafting.</p>

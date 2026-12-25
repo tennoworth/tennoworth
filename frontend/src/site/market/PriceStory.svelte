@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Market } from '../../contracts/data';
+  import type { SellBoard } from '../../contracts/generated/domain';
   import { yearViews, type History } from '../../domain/history';
   import { itemPath, pilotItems } from '../../features/market/pages';
   import { formatLocale } from '../../i18n/i18n.svelte';
@@ -8,8 +9,11 @@
   import PriceChart from './PriceChart.svelte';
   import { answerText, money, partsSale, type DeskRow } from './desk';
 
-  let { market, row, history, span, onspan }: {
+  let { market, board, age, row, history, span, onspan }: {
     market: Market;
+    board: SellBoard | null;
+    /** How old the prices are, said beside the advice once they are stale. */
+    age: string | null;
     row: DeskRow;
     /** Null until the year is asked for; `failed` when it could not be read. */
     history: History | 'loading' | 'failed' | null;
@@ -19,7 +23,7 @@
 
   // A snapshot without the board has no advice to give, which is not the same
   // as advice to do nothing.
-  const answer = $derived(market.sell_board ? answerText(market.sell_board.answers[row.slug], row) : null);
+  const answer = $derived(board ? answerText(board.answers[row.slug], row) : null);
   const parts = $derived(partsSale(market, row));
   const year = $derived.by(() => {
     if (span !== 'year' || !history || typeof history === 'string') return null;
@@ -32,10 +36,11 @@
   const change = $derived(row.deltaPct != null && Math.abs(row.deltaPct) >= 1 ? `${row.deltaPct > 0 ? '▲' : '▼'}${Math.abs(row.deltaPct).toFixed(0)}%` : null);
 </script>
 
-<div class="story" data-report-item={row.slug} data-report-name={row.name}>
+<div class="story">
   <h3>{row.name}{#if row.vault === 'vaulted'}{' '}<span class="tag vaulted">vaulted</span>{:else if row.vault === 'vaulting-soon'}{' '}<span class="tag soon">soon</span>{/if}</h3>
   <p class="now"><strong>{money(row.price)}</strong>{#if row.median90 != null && !row.quiet}<span>usually {money(row.median90)}{#if change}{' · '}{change}{/if}</span>{:else if row.quiet && row.price != null}<span>90-day median</span>{/if}</p>
-  {#if answer}<p class={['answer', answer.act]}><strong>{answer.head}</strong> {answer.why}</p>{/if}
+  {#if answer}<p class={['answer', answer.act]}><strong>{answer.head}</strong> {answer.why}{#if age}{' '}<span class="age">From prices {age}.</span>{/if}</p>{/if}
+  {#if row.maxed}<p class="parts">All of this is for an unranked copy. At rank {row.maxed.rank} it sells for <b>{money(row.maxed.price)}</b>.</p>{/if}
 
   {#if week || span === 'year'}
     <div class="chart">
@@ -45,7 +50,7 @@
       </div>
       {#key `${row.slug} ${span}`}
         {#if span === 'week' && week}
-          <PriceChart series={week} baseline={row.median90} label="Daily medians over the last 7 days, oldest first: {week.map(money).join(', ')}. The dotted line is the 90-day median." from="7 days ago" to="latest" />
+          <PriceChart series={week} baseline={row.median90} label="Daily medians of the last {week.length} days it traded, oldest first: {week.map(money).join(', ')}. The dotted line is the 90-day median." from="{week.length} traded days ago" to="latest" />
         {:else if year}
           <PriceChart series={year} baseline={row.median90} label="Weekly medians over the last year, from {money(Math.min(...year))} to {money(Math.max(...year))}. The dotted line is the 90-day median." from="a year ago" to="latest" />
         {:else}
@@ -81,12 +86,13 @@
 
 <style>
   .story { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; padding: var(--s4) var(--s5) var(--s5); font-family: var(--font-body); white-space: normal; text-align: left; }
-  h3 { margin: 0; font: 600 var(--text-heading)/1.3 var(--font-body); letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; }
+  h3 { margin: 0; font: 600 var(--text-heading)/1.3 var(--font-body); letter-spacing: 0; text-transform: none; color: var(--fg); overflow-wrap: anywhere; }
   p { margin: 0; }
   .now { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); color: var(--muted); }
   .now strong { font: 600 var(--text-metric-lg)/1.1 var(--font-mono); color: var(--fg); }
   .answer { padding: 2px 0 2px var(--s3); border-left: 3px solid var(--border); line-height: 1.45; color: var(--fg); }
   .answer.sell, .answer.wait { border-left-color: var(--fg); }
+  .answer .age { color: var(--warn); }
   .answer.sell strong { color: var(--good); }
   .chart { display: flex; flex-direction: column; gap: var(--s3); min-height: 11rem; }
   .chart .ui-segmented { align-self: flex-start; }

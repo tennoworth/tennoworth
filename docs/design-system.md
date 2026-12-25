@@ -686,14 +686,18 @@ a sentence, the week or year against the 90-day median, the 90-day range, the
 book, the set against its parts, and one filled action that leaves for
 warframe.market. The advice and both advice lists are the desktop's own answer,
 published in the snapshot (`sell_board`); a snapshot without them shows neither
-rather than advice of the site's own. Only "Sell now" is green: a rise is not a
+rather than advice of the site's own. Once the prices are stale their age stands
+beside the advice, and after a week the advice is withdrawn: its reasons are
+dated. A mod or arcane with a full-rank price is tagged unranked, and its story
+names that price, because every figure and the advice are for an unranked copy. Only "Sell now" is green: a rise is not a
 verdict. An untraded item shows its 90-day median, marked, and no change.
 
 Below the desk, each once and short: the desktop app (one claim, two download
 buttons, the ban question, a sample inventory at real prices, and Install &
 verify folded), Coming up beside Selling guides, and three questions with All
 questions. Coming up lists the next three dates that move prices; Baro's
-countdown stays in the strip, and so does the only warning about old prices.
+countdown stays in the strip, with the page's one general warning about old
+prices.
 Meta drift, Riven dispositions, the full calendar and Community usage fold into
 one More market data row that opens one panel at a time under it. A link to a
 folded section (`#calendar`, `#community-usage`, `#trust`) opens it, however

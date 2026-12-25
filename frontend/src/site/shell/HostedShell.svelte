@@ -81,10 +81,16 @@ async function reveal(hash: string): Promise<void> {
   await tick();
   document.getElementById(id)?.scrollIntoView({ block: 'start' });
 }
+// A link to the hash already in the address changes nothing the page can hear.
 function followHash(event: MouseEvent): void {
   if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   const link = (event.target as Element).closest?.('a');
-  if (link?.hash && link.origin === location.origin && link.pathname === location.pathname) void reveal(link.hash);
+  if (link?.hash && link.origin === location.origin && link.pathname === location.pathname && link.hash === location.hash) void reveal(link.hash);
+}
+async function showQuestions(): Promise<void> {
+  allQuestions = true;
+  await tick();
+  document.querySelectorAll<HTMLElement>('#faq summary')[1]?.focus();
 }
 // The sections a link points into render only once the market arrives, after
 // the browser's own anchor scroll has given up.
@@ -114,6 +120,7 @@ onMount(() => {
 let baroState = $derived(voidTrader ? baroPhase(voidTrader.activation, voidTrader.expiry, displayNow) : null);
 </script>
 
+<svelte:window onhashchange={() => void reveal(location.hash)} />
 <svelte:document onclick={followHash} />
 
 <a class="skip-navigation" href={market ? '#item-search' : '#hosted-content'} onclick={(event) => { event.preventDefault(); (document.querySelector<HTMLElement>('[data-shortcut-search]') ?? document.getElementById('hosted-content'))?.focus(); }}>{market ? 'Skip to item search' : 'Skip to content'}</a>
@@ -131,7 +138,7 @@ let baroState = $derived(voidTrader ? baroPhase(voidTrader.activation, voidTrade
       <LoadingRows framed rows={10} label="Loading market prices…" />
     </div>
   {:else}
-    <MarketDesk {market} {index} loadHistory={() => transport.loadHistory()} />
+    <MarketDesk {market} {index} now={displayNow} loadHistory={() => transport.loadHistory()} />
   {/if}
   <!-- Later sections wait for the market, so the page never shows them first. -->
   {#if market || marketError}
@@ -142,7 +149,7 @@ let baroState = $derived(voidTrader ? baroPhase(voidTrader.activation, voidTrade
     </div>
     <div class="questions">
       <Faq brief={!allQuestions} />
-      {#if !allQuestions}<button type="button" class="btn" onclick={() => (allQuestions = true)}>All questions</button>{/if}
+      {#if !allQuestions}<button type="button" class="btn" onclick={showQuestions}>All questions</button>{/if}
     </div>
     <MoreData {market} now={displayNow} {store} loadAnnouncements={() => transport.loadAnnouncements()} bind:open={extra} />
   {/if}

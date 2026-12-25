@@ -32,5 +32,5 @@
   .mark { position: absolute; width: 0.4375rem; height: 0.4375rem; translate: -50% -50%; background: var(--fg); }
   .usual { position: absolute; left: 100%; margin-left: var(--s2); translate: 0 -50%; }
   .usual, figcaption { font-size: var(--text-caption); line-height: 1rem; color: var(--muted); }
-  figcaption { display: flex; justify-content: space-between; gap: var(--s2); margin-top: var(--s2); }
+  figcaption { grid-column: 1; display: flex; justify-content: space-between; gap: var(--s2); margin-top: var(--s2); }
 </style>
