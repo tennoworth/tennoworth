@@ -13,7 +13,7 @@ export async function rememberOrders(page: Page) {
     let orders: Order[] | null = null;
     let made = 0;
     let resumed = false;
-    const asked = { fetch_orders: 0, protection_state: 0, failing: false, unseen: false, refuse: [] as string[], timeout: false, verdicts: null as null | 'pending' | 'failed' | Record<string, unknown>, shown: [] as string[], answered: { fetch_orders: 0, protection_state: 0 } };
+    const asked = { fetch_orders: 0, protection_state: 0, failing: false, unseen: false, refuse: [] as string[], timeout: false, verdicts: null as null | 'pending' | 'failed' | Record<string, unknown>, gap: null as string | null, asks: null as Record<string, number> | null, shown: [] as string[], hidden: [] as string[], answered: { fetch_orders: 0, protection_state: 0 } };
     // A listing sent here that reads do not show yet, while `unseen` is set.
     const readBack = () => structuredClone(orders!.filter(o => !asked.unseen || !o.id.startsWith('made-')));
     const listeners = new Map<string, Set<(event: unknown) => void>>();
@@ -34,9 +34,11 @@ export async function rememberOrders(page: Page) {
       if (command === 'get_pending_plan' && resumed) return null;
       if (!orders) return invoke(command, args);
       if (command === 'order_verdicts') {
-        // Native answers for every order; one nothing is said about is right.
-        const none = { kind: null, listed: 1, fits: 1, scanned: null, given: 0, unsure: 0, certain: false };
-        const every = (said: object) => ({ ...Object.fromEntries(orders!.map(o => [o.id, none])), ...said });
+        // Native answers for every order with a null kind when it has nothing
+        // to say, whether the scan is good or vouches for nothing: only
+        // `evidence` tells the two apart.
+        const every = (said: object) => ({ ...Object.fromEntries(orders!.map(o => [o.id, { kind: null, listed: o.quantity, fits: null, scanned: null, given: 0, unsure: 0, certain: false }])), ...said });
+        if (asked.gap) return { evidence: { kind: 'none', gap: asked.gap }, orders: every({}), checked: { count: 0, of: 0 }, watched_until: null };
         if (!asked.verdicts) { const found = await invoke(command, args); return { ...found, orders: every(found.orders) }; }
         if (asked.verdicts === 'pending') return new Promise(() => {});
         if (asked.verdicts === 'failed') throw { code: 'internal', message: 'no verdicts' };
@@ -60,8 +62,11 @@ export async function rememberOrders(page: Page) {
         if (asked.failing) return { ...state, account: { status: 'failed', error: { code: 'wfm', message: 'offline' } } };
         return { ...state, account: { status: 'read', orders: readBack(), unread: [] } };
       }
+      if (command === 'live_top_prices' && asked.asks) return args.queries.map((q: any) => ({ ...q, low_sell: asked.asks![q.slug] ?? null, top_buy: null, sells: q.slug in asked.asks! ? [asked.asks![q.slug]] : [], buys: [] }));
       if (command === 'resume_pending_plan') {
         resumed = true;
+        const open = orders.find(o => o.slug === 'primed_flow' && o.side === 'sell');
+        if (open) { open.quantity = 2; return { plan_id: 'preview-plan', results: [{ slug: 'primed_flow', status: 'ok', action: 'updated', order_id: open.id }] }; }
         orders.push({ id: 'resumed', item_id: 'primed_flow', slug: 'primed_flow', name: 'Primed Flow', side: 'sell', platinum: 26, quantity: 2, per_trade: null, visible: false, rank: null, subtype: null });
         return { plan_id: 'preview-plan', results: [{ slug: 'primed_flow', status: 'ok', action: 'created', order_id: 'resumed' }] };
       }
@@ -74,7 +79,7 @@ export async function rememberOrders(page: Page) {
           return { slug: item.slug, status: 'ok', action: 'created', order_id: order.id };
         }) };
       }
-      if (command === 'update_order') { Object.assign(orders.find(o => o.id === args.orderId)!, args.patch); if (asked.timeout) throw { code: 'wfm', message: 'timed out' }; return { order_id: args.orderId, status: 'ok' }; }
+      if (command === 'update_order') { if (args.patch.visible != null) asked[args.patch.visible ? 'shown' : 'hidden'].push(args.orderId); Object.assign(orders.find(o => o.id === args.orderId)!, args.patch); if (asked.timeout) throw { code: 'wfm', message: 'timed out' }; return { order_id: args.orderId, status: 'ok' }; }
       if (command === 'bulk_visibility') return args.orderIds.map((id: string) => {
         const order = orders!.find(o => o.id === id);
         if (!order || asked.refuse.includes(order.slug)) return { order_id: id, status: 'error', message: order ? 'too many requests' : 'not found' };

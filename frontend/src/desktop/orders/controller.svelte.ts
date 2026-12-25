@@ -73,8 +73,8 @@ export interface ReadStart { mark: number; at: number }
 export interface OrdersSummary { live: number; issues: number }
 
 /** What the scan says of one listing: `wrong` when it is certain the listing
- *  sells copies the player lacks, or keeps; `unchecked` when it could not be
- *  asked, and `pending` until it answers for the listing as it now stands. */
+ *  sells copies the player lacks, or keeps; `unchecked` when the scan cannot
+ *  say, or only that it may be wrong, and `pending` until it answers for the listing as it now stands. */
 export type Judged = 'pending' | 'unchecked' | 'wrong' | 'fine';
 
 export type OrdersController = ReturnType<typeof createOrdersController>;
@@ -508,8 +508,9 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     if (!verdicts) return verdictsFailed ? 'unchecked' : 'pending';
     if (judgedAt.get(o.id) !== o.quantity) return 'pending';
     const verdict = verdicts.orders[o.id];
-    if (!verdict) return 'unchecked';
-    return verdict.certain && (verdict.kind === 'not_owned' || verdict.kind === 'excess' || verdict.kind === 'kept') ? 'wrong' : 'fine';
+    // Native gives every order a null kind when the scan vouches for nothing.
+    if (!verdict || verdicts.evidence.kind === 'none' || (verdict.kind && !verdict.certain)) return 'unchecked';
+    return verdict.kind === 'not_owned' || verdict.kind === 'excess' || verdict.kind === 'kept' ? 'wrong' : 'fine';
   }
   /** Reads the orders with `read` and waits for the verdicts on them; false
    *  when either did not arrive. */

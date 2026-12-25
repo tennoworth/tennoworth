@@ -248,7 +248,10 @@ orders. Anything that hides a listing because the player asked reports it
 through the controller's `onhidden` before the request, since one that timed
 out may still have hidden it, or the line would bring it up as an oversight.
 The line trusts only a verdict asked for the listing as it now stands
-(`judged`), and `recheck` settles both reads before it shows anything.
+(`judged`), and `recheck` settles both reads before it shows anything. Native
+answers for every order even with no evidence, with a null kind, so read
+`evidence` before taking a null kind as nothing wrong. A failed check is not
+followed by another read; only a failed change is.
 
 An auth-gated surface that fetches on mount (My orders) must route a
 `needs_login` / `needs_unlock` rejection to the auth dialogs via an

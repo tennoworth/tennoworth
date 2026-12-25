@@ -1197,11 +1197,11 @@ msgctxt "sell.hiddenChanged"
 msgid "the listing changed. Check it, then press again."
 msgstr "등록 내용이 바뀌었습니다. 확인한 뒤 다시 누르세요."
 
-#. After "Could not make visible:": the listings are read again first, and that failed.
+#. After "Could not make visible:": the listings are read and checked against the inventory again first, and that failed.
 #, fuzzy
 msgctxt "sell.hiddenUnchecked"
-msgid "your listings could not be checked. Try again."
-msgstr "등록을 확인하지 못했습니다. 다시 시도하세요."
+msgid "your listings could not be checked just now."
+msgstr "지금은 등록을 확인하지 못했습니다."
 
 #. After the hidden listings line when showing them failed; error is a technical message.
 #, fuzzy
@@ -17465,6 +17465,18 @@ msgstr ""
 msgctxt "gaming.showAllOrders"
 msgid "Show all"
 msgstr "모두 보기"
+
+#. Orders, after the last hidden listing was shown while only those are listed. Show all follows.
+#, fuzzy
+msgctxt "gaming.noneHidden"
+msgid "None of your listings are hidden from buyers now."
+msgstr "이제 구매자에게 숨겨진 등록이 없습니다."
+
+#. Orders heading line while only the hidden listings are shown: why Fix all prices is not offered.
+#, fuzzy
+msgctxt "gaming.fixAllAfterShowAll"
+msgid "Show all to fix all prices"
+msgstr "모두 보기에서 모든 가격을 수정할 수 있습니다"
 
 #. Order row facts.
 msgctxt "gaming.priceQty"

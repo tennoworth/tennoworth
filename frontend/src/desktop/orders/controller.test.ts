@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import nativeCases from '../../../../tests/fixtures/order-verdict/cases.json';
 import { ordersRead } from '../../dev/testing/own-orders';
 import { flushSync } from 'svelte';
 import { controllerTestRoot, reactiveBox } from '../../dev/testing/controller-test-root.svelte';
@@ -967,9 +968,9 @@ it('judges each listing by the verdict asked for it as it stands', async () => {
   await settle();
   const judged = () => c.orders.map((o) => c.judged(o));
   expect(judged()).toEqual(['pending', 'pending', 'pending']);
-  answers[0].resolve({ ...unchecked, evidence: { kind: 'watched' } as never, orders: { sold: quantity('not_owned', true), maybe: quantity('excess', false), fine: quantity(null, true) } });
+  answers[0].resolve({ ...unchecked, evidence: { kind: 'watched' }, orders: { sold: quantity('not_owned', true), maybe: quantity('excess', false), fine: quantity(null, true) } });
   await settle();
-  expect(judged()).toEqual(['wrong', 'fine', 'fine']);
+  expect(judged()).toEqual(['wrong', 'unchecked', 'fine']);
   // More copies than were judged wait for their own verdict; the rest stand.
   expect(c.judged({ ...rows[2], quantity: 5 })).toBe('pending');
 
@@ -978,7 +979,7 @@ it('judges each listing by the verdict asked for it as it stands', async () => {
   const again = c.recheck(async () => { await c.refresh(); }).then((ok) => { settled = true; return ok; });
   await settle();
   expect(settled).toBe(false);
-  answers[1].resolve({ ...unchecked, orders: { sold: quantity(null, false), maybe: quantity(null, false) } });
+  answers[1].resolve({ ...unchecked, evidence: { kind: 'watched' }, orders: { sold: quantity(null, false), maybe: quantity(null, false) } });
   expect(await again).toBe(true);
   // One native did not judge is never taken as right.
   expect(judged()).toEqual(['fine', 'fine', 'unchecked']);
@@ -988,4 +989,28 @@ it('judges each listing by the verdict asked for it as it stands', async () => {
   answers[2].reject(new Error('offline'));
   expect(await failing).toBe(false);
   expect(judged()).toEqual(['unchecked', 'unchecked', 'unchecked']);
+});
+
+it.each([
+  ['a leveled copy is not a tradeable one', 'wrong'],
+  ['keeping 2 of 3 leaves a x3 listing room for 1', 'wrong'],
+  // A listing just sent: the scan is good and says nothing against it.
+  ['an order created after the walk began, with no book from before it, is not judged', 'fine'],
+  ["another account's inventory says nothing", 'unchecked'],
+  ['monitoring lost since the scan makes a verdict one to check', 'unchecked'],
+  ['a watched scan older than a day makes a verdict one to check', 'unchecked'],
+  ["a ranked listing above its rank's copies not in use is advice only", 'unchecked'],
+])('judges a native answer: %s', async (name, expected) => {
+  const native = nativeCases.cases.find((c) => c.name === name)!;
+  const evidence = { ...nativeCases.base, ...native.input }.evidence as OrderVerdicts['evidence'];
+  const verdicts = native.expect.orders as Record<string, OrderQuantity>;
+  const rows = native.input.orders!.map(({ id, slug, quantity }) => ({ ...order, id, slug, quantity }));
+  let c!: ReturnType<typeof createOrdersController>;
+  const stop = controllerTestRoot(() => {
+    c = createOrdersController({ transport: { fetchOrders: vi.fn().mockResolvedValue(ordersRead(rows)) } as unknown as DesktopCapabilities }, { desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts: vi.fn().mockResolvedValue({ ...unchecked, evidence, orders: verdicts }) });
+  });
+  cleanups.push(() => { c.dispose(); stop(); });
+  flushSync();
+  await settle();
+  expect(c.judged(c.orders[0])).toBe(expected);
 });

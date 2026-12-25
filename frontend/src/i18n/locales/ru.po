@@ -1197,11 +1197,11 @@ msgctxt "sell.hiddenChanged"
 msgid "the listing changed. Check it, then press again."
 msgstr "лот изменился. Проверьте его и нажмите ещё раз."
 
-#. After "Could not make visible:": the listings are read again first, and that failed.
+#. After "Could not make visible:": the listings are read and checked against the inventory again first, and that failed.
 #, fuzzy
 msgctxt "sell.hiddenUnchecked"
-msgid "your listings could not be checked. Try again."
-msgstr "не удалось проверить ваши лоты. Попробуйте ещё раз."
+msgid "your listings could not be checked just now."
+msgstr "сейчас не удалось проверить ваши лоты."
 
 #. After the hidden listings line when showing them failed; error is a technical message.
 #, fuzzy
@@ -17465,6 +17465,18 @@ msgstr ""
 msgctxt "gaming.showAllOrders"
 msgid "Show all"
 msgstr "Показать все"
+
+#. Orders, after the last hidden listing was shown while only those are listed. Show all follows.
+#, fuzzy
+msgctxt "gaming.noneHidden"
+msgid "None of your listings are hidden from buyers now."
+msgstr "Больше ни один ваш лот не скрыт от покупателей."
+
+#. Orders heading line while only the hidden listings are shown: why Fix all prices is not offered.
+#, fuzzy
+msgctxt "gaming.fixAllAfterShowAll"
+msgid "Show all to fix all prices"
+msgstr "Покажите все, чтобы исправить все цены"
 
 #. Order row facts.
 msgctxt "gaming.priceQty"

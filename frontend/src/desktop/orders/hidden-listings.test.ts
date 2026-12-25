@@ -3,7 +3,7 @@ import { flushSync } from 'svelte';
 import { reactiveBox } from '../../dev/testing/controller-test-root.svelte';
 import { HiddenListings } from './hidden-listings.svelte';
 import type { Judged } from './controller.svelte';
-import type { ItemResult } from '../../contracts/data';
+import type { ItemResult, PendingPlan } from '../../contracts/data';
 import type { OwnOrder } from '../../contracts/generated/desktop';
 
 const order = (id: string, patch: Partial<OwnOrder> = {}): OwnOrder => ({ id, item_id: id, slug: id, name: id, platinum: 20, quantity: 1, visible: false, rank: null, side: 'sell', per_trade: null, subtype: null, ...patch });
@@ -97,6 +97,9 @@ it('never shows more than it names', async () => {
   orders.value = orders.value!.slice(0, 3);
   recheck.mockImplementationOnce(async () => { orders.value = [order('a'), order('b', { platinum: 5 }), order('c', { quantity: 9 }), order('new')]; });
   await hidden.makeVisible();
+  orders.value = [order('rank', { rank: 5 }), order('variant', { subtype: 'intact' })];
+  recheck.mockImplementationOnce(async () => { orders.value = [order('rank', { rank: 0 }), order('variant', { subtype: 'radiant' })]; });
+  await hidden.makeVisible();
   expect(show.mock.calls).toEqual([[['a']]]);
 });
 
@@ -109,4 +112,25 @@ it('shows nothing when the check at the press fails or finds the listing wrong',
   await hidden.makeVisible();
   expect(show).not.toHaveBeenCalled();
   expect([hidden.problem, ids(hidden)]).toEqual([null, []]);
+});
+
+it('says the check failed, not that the listing changed, when the scan stops vouching for it', async () => {
+  const { hidden, verdicts, show, recheck } = setup([order('a')]);
+  recheck.mockImplementationOnce(async () => { verdicts.value = { a: 'unchecked' }; });
+  await hidden.makeVisible();
+  expect(show).not.toHaveBeenCalled();
+  expect([hidden.problem, hidden.showable]).toEqual(['your listings could not be checked just now.', false]);
+});
+
+it('takes a resumed batch that adds copies as a send, and nothing it had already settled', () => {
+  const names = ['more', 'landed', 'same', 'before'];
+  const { hidden } = setup(names.map((id) => order(id)));
+  hidden.keep(names);
+  const item = (slug: string, quantity: number, status: string, was?: number) => ({ slug, platinum: 9, quantity, order_type: 'sell', visible: false, status,
+    ...(was ? { sent_against: { state: 'existing', id: slug, platinum: 9, quantity: was, per_trade: null, visible: false } } : {}) });
+  const plan = { plan_id: 'p', started_at: '', items: [item('more', 3, 'pending'), item('landed', 3, 'uncertain_mutation', 1), item('same', 1, 'pending'), item('before', 3, 'ok', 1)] } as PendingPlan;
+  // The unconfirmed one had reached the market, so the orders on hand already show it.
+  const before = [order('more'), order('landed', { quantity: 3 }), order('same'), order('before', { quantity: 1 })];
+  hidden.resumed(before, plan, names.map((id) => done(id, { slug: id, action: 'updated' })));
+  expect(ids(hidden)).toEqual(['more', 'landed']);
 });

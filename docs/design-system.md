@@ -547,22 +547,33 @@ A hidden listing cannot sell, so Sell says so in one line above the keep strip:
 "3 listings are hidden from buyers · Primed Flow, …", Make visible and Keep
 hidden. It is a `.ui-notice.action-banner` at control size with plain buttons,
 so Top picks stays the loudest thing on the page, and Gaming Mode's Sell now
-shows it as a `.gm-notice` above the picks without moving the cursor. One press
-never shows buyers a listing the line does not name with its copies and price:
-up to three are named so ("Primed Flow ×6 at 30p") with Make visible;
-past three it names two, counts the rest, and in place of Make visible links to
-My orders on its Hidden filter, or to Orders showing only the hidden listings,
-with Show all as the way back. It leaves out listings hidden on purpose: Keep
-hidden, or asking to hide one in My orders or Gaming Mode's Orders, whatever
-the market answers, is remembered (`kept-hidden-listings`) until more copies of
-that listing are sent; a new price alone does not bring it back. It leaves out
-listings the scan is certain are not owned, over what is owned or kept, which
-My orders fixes, and any not checked yet; when the check failed it links to My
-orders instead of offering Make visible. The press reads the orders and their
-verdicts again first, and shows only those still as named. It says nothing
-while the orders are unknown (locked, signed out, unread), nor while receipts
-on screen in Top picks already say it for every listing. When some could not be shown it keeps those, turns bad-toned and gives
-the reason, and Make visible tries again. `hidden-listings.spec.ts` covers it.
+shows it as a `.gm-notice` above the picks without moving the cursor. Make
+visible is offered only when the line names every listing with its copies and
+price, up to three ("Primed Flow ×6 at 30p"), and the scan has nothing against
+any of them. Past three it names two, counts the rest, and in place of Make
+visible links to My orders on its Hidden filter, or to Gaming Mode's Orders
+showing only the hidden listings; it does the same when the scan vouches for
+nothing (none yet, the inventory changed since) or only suspects a problem.
+The press reads the orders and their verdicts again first and shows those that
+read still finds as named; a change on the website after that read is not
+seen. It leaves out listings hidden on purpose: Keep hidden, or asking to hide
+one in My orders or Gaming Mode's Orders, whatever the market answers, is
+remembered (`kept-hidden-listings`) until more copies of that listing are sent
+or a resumed batch adds them; a new price alone does not bring it back. It
+also leaves out listings the scan is certain are not owned, over what is owned
+or kept, which My orders fixes, and any whose check has not answered yet. It
+says nothing while the orders are unknown (locked, signed out, unread), nor
+while receipts on screen in Top picks already say it for every listing. When
+some could not be shown it keeps those, turns bad-toned and gives the reason.
+`hidden-listings.spec.ts` covers it.
+
+Gaming Mode's Orders opened from that line lists only the hidden listings, each
+with Show as its one action and what is wrong with it, if anything, on its row.
+The heading still counts every listing that needs a fix and says Show all
+brings Fix all prices back. The view lasts until the player leaves the section
+or picks Show all: after the last listing is shown it stays, empty, with the
+cursor on Show all, so one press too many does not land on another listing's
+Hide or price fix. It is not My orders' Hidden filter, which Gaming Mode ignores.
 
 Retained inventory displays its original absolute timestamp alongside a live
 relative age. Identify saved and imported snapshots explicitly. A failed refresh

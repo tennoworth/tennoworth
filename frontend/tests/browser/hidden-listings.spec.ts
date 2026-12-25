@@ -208,11 +208,48 @@ test('a receipt on screen says it already; the line speaks once it does not', as
   await expect(line(page)).toContainText('2 listings are hidden from buyers');
 });
 
-test('Gaming Mode opens Orders on the hidden listings when there are too many to name', async ({ page }, testInfo) => {
+test('losing the scan\'s word takes Make visible away, and a failed press reads the orders once', async ({ page }) => {
+  await rememberOrders(page);
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.getByRole('button', { name: 'List Primed Flow on WFM' })).toBeVisible();
+  await website(page, 'add', 'one', 1, { name: 'One', visible: false });
+  await reread(page);
+  const press = line(page).getByRole('button', { name: 'Make visible' });
+  await expect(press).toBeVisible();
+  await page.evaluate(() => { (window as any).asked.failing = true; });
+  const before = await page.evaluate(() => (window as any).asked.protection_state);
+  await press.click();
+  await expect(line(page).getByRole('alert')).toContainText('could not be checked');
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => (window as any).asked.protection_state)).toBe(before + 1);
+  await page.evaluate(() => { (window as any).asked.failing = false; (window as any).asked.gap = 'inventory_changed'; });
+  await reread(page);
+  await expect(press).toHaveCount(0);
+  await expect(line(page).getByRole('button', { name: /My orders/ })).toBeVisible();
+  expect(await shown(page)).toEqual([]);
+});
+
+test('a resumed batch that adds copies brings a kept listing back', async ({ page }) => {
+  await rememberOrders(page);
+  await page.goto('/?preview-desktop&sample=batch-pending');
+  await expect(page.getByRole('button', { name: 'List Primed Flow on WFM' })).toBeVisible();
+  await website(page, 'remove', 'primed_flow');
+  await website(page, 'add', 'primed_flow', 1, { visible: false });
+  await reread(page);
+  await line(page).getByRole('button', { name: 'Keep hidden' }).click();
+  await expect(line(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await expect(line(page)).toContainText('Primed Flow ×2');
+});
+
+/** Gaming Mode's Orders as Sell opens it on four hidden listings, beside one
+ *  visible listing that is priced too high. */
+async function openGamingHidden(page: Page) {
   await rememberOrders(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?preview-desktop&gaming&sample');
   await expect(page.getByRole('button', { name: 'List Primed Flow on WFM' })).toBeFocused();
+  await page.evaluate(() => { (window as any).asked.asks = { pyrana_prime_set: 10 }; });
   for (const name of ['Arcane A', 'Arcane B', 'Arcane C', 'Arcane D']) await website(page, 'add', name.toLowerCase().replace(' ', '_'), 1, { name, visible: false });
   await reread(page);
   const notice = page.getByRole('group', { name: 'Hidden listings' });
@@ -224,9 +261,46 @@ test('Gaming Mode opens Orders on the hidden listings when there are too many to
   const rows = page.locator('.gm-pane:not([hidden]) .gm-row');
   await expect(rows).toHaveCount(4);
   await expect(rows.first()).toBeFocused();
-  await page.screenshot({ path: testInfo.outputPath('gaming-orders-hidden.png') });
-  await page.getByRole('button', { name: 'Show all' }).click();
+  return rows;
+}
+
+for (const theme of ['light', 'dark'] as const) test(`${theme} Gaming Mode shows hidden listings one by one and never leaves another control under the cursor`, async ({ page }, testInfo) => {
+  await page.emulateMedia({ colorScheme: theme });
+  const rows = await openGamingHidden(page);
+  const head = page.locator('.gm-pane:not([hidden]) .gm-head');
+  await expect(head).toContainText('1 needs a fix');
+  await expect(head).toContainText('fix · Show all to fix all prices');
+  await page.keyboard.press('x');
+  await page.screenshot({ path: testInfo.outputPath(`gaming-orders-hidden-${theme}.png`) });
+  for (let left = 3; left >= 0; left--) {
+    await expect(page.locator('.gm-pane:not([hidden]) .gm-row:focus')).toContainText('Show');
+    await page.keyboard.press('Enter');
+    await expect(rows).toHaveCount(left);
+  }
+  expect((await shown(page)).length).toBe(4);
+  const all = page.getByRole('button', { name: 'Show all' });
+  await expect(all).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath(`gaming-orders-none-hidden-${theme}.png`) });
+  await page.keyboard.press('Enter');
   await expect(rows).toHaveCount(5);
+  await expect(rows.first()).toBeFocused();
+  await page.screenshot({ path: testInfo.outputPath(`gaming-orders-all-${theme}.png`) });
+  expect(await page.evaluate(() => (window as any).asked.hidden)).toEqual([]);
+});
+
+test('Gaming Mode shows every hidden listing with Show, and forgets the view on leaving Orders', async ({ page }) => {
+  const rows = await openGamingHidden(page);
+  await setVerdicts(page, { 'web-arcane_a': wrong('rank_short', false), 'web-arcane_b': wrong('not_owned') });
+  await reread(page);
+  await expect(rows.filter({ hasText: 'Arcane A' })).toContainText('check the listing yourself');
+  await expect(rows.filter({ hasText: 'Show' })).toHaveCount(4);
+  await rows.filter({ hasText: 'Arcane A' }).click();
+  await expect(rows).toHaveCount(3);
+  expect(await shown(page)).toEqual(['web-arcane_a']);
+  await page.getByRole('tab', { name: 'Watches' }).click();
+  await page.getByRole('tab', { name: 'Orders' }).click();
+  await expect(rows.filter({ hasText: 'Pyrana Prime Set' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Show all' })).toHaveCount(0);
 });
 
 for (const theme of ['light', 'dark'] as const) test(`${theme} Gaming Mode names the hidden listings and shows them with A`, async ({ page }, testInfo) => {

@@ -107,7 +107,7 @@ export const SELL = {
   'sell.hiddenFromBuyers': m('{count, plural, one {# listing is hidden from buyers} other {# listings are hidden from buyers}}', 'Line in Sell. The names follow after " · ".'),
   'sell.hiddenNamed': m('{item} ×{quantity} at {price}p', 'One hidden listing in that line: how many copies, and the price buyers would see. " / 6 units" follows when copies sell in lots.'),
   'sell.hiddenChanged': m('the listing changed. Check it, then press again.', 'After "Could not make visible:": the listing no longer has the quantity or price shown.'),
-  'sell.hiddenUnchecked': m('your listings could not be checked. Try again.', 'After "Could not make visible:": the listings are read again first, and that failed.'),
+  'sell.hiddenUnchecked': m('your listings could not be checked just now.', 'After "Could not make visible:": the listings are read and checked against the inventory again first, and that failed.'),
   'sell.hiddenFailed': m('Could not make visible: {error}', 'After the hidden listings line when showing them failed; error is a technical message.'),
   'sell.keepHidden': m('Keep hidden', 'Button beside Make visible: leave these listings hidden and stop mentioning them.', 18),
   'sell.keepHiddenTitle': m('Leaves them hidden and stops mentioning them here. My orders still shows them.', 'Tooltip on Keep hidden.'),

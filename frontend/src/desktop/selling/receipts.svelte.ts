@@ -61,9 +61,9 @@ export interface ListingReceipt {
  *  Results carry only a slug, so they are matched by position (the native plan
  *  answers one result per item, in order), or by slug when that slug was sent
  *  once; never by slug across sibling tiers. */
-export function confirmedSends(sent: readonly SentItem[], results: readonly ItemResult[]): { item: SentItem; result: ItemResult }[] {
+export function confirmedSends<T extends SentItem>(sent: readonly T[], results: readonly ItemResult[]): { item: T; result: ItemResult }[] {
   const positional = results.length === sent.length && results.every((r, i) => r.slug === sent[i].slug);
-  const once = new Map<string, SentItem | null>();
+  const once = new Map<string, T | null>();
   for (const item of sent) once.set(item.slug, once.has(item.slug) ? null : item);
   return results.flatMap((result, i) => {
     const item = positional ? sent[i] : once.get(result.slug);

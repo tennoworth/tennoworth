@@ -197,7 +197,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     }
     if (failure === null) await protection.refresh();
   }
-  const listing = new ListingController({ getPendingPlan: () => transport.getPendingPlan(), resumePendingPlan: () => transport.resumePendingPlan(), discardPendingPlan: () => transport.discardPendingPlan(), status: desktopWfmStatus, logout: desktopWfmLogout }, (code, next) => wfmAuthDialogsRef?.open(code, next));
+  const listing = new ListingController({ getPendingPlan: () => transport.getPendingPlan(), resumePendingPlan: resumeBatch, discardPendingPlan: () => transport.discardPendingPlan(), status: desktopWfmStatus, logout: desktopWfmLogout }, (code, next) => wfmAuthDialogsRef?.open(code, next));
   const activity = new ActivityLog();
   const workspace = createSellWorkspace({ inventory, filters, protection, listing, services: notesServices, getView: () => effectiveView, getNow: () => session.displayNow });
   let allocationMatches = $derived(workspace.allocationMatches);
@@ -481,7 +481,11 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   });
   // Make visible from the row that was listed, without reopening the review.
   async function showOrders(ids: string[]): Promise<ItemResult[]> {
-    const { results } = await activity.track(t('shell.makingVisible'), () => transport.bulkVisibility(ids, true), (r) => {
+    const { results } = await activity.track(t('shell.makingVisible'), () => transport.bulkVisibility(ids, true).catch((error) => {
+      // A change that failed may still have reached the market.
+      if (!needsSignIn(error)) refreshHoldings();
+      throw error;
+    }), (r) => {
       const count = r.results.filter((x) => x.status === 'ok').length;
       return count > 1 ? t('shell.visibleCount', { count }) : t(count ? 'shell.nowVisible' : 'shell.visibilityUnchanged');
     }, () => t('shell.visibilityUnchanged'));
@@ -495,10 +499,16 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     if (orders.phase === 'locked') throw new DesktopCmdError(orders.authCode ?? 'needs_unlock', '');
     throw new Error(t('sell.hiddenUnchecked'));
   }
+  const needsSignIn = (error: unknown): error is DesktopCmdError => error instanceof DesktopCmdError && (error.code === 'needs_login' || error.code === 'needs_unlock');
+  async function resumeBatch(): Promise<PlanResponse> {
+    const before = orders.orders, plan = listing.pendingPlan;
+    const response = await transport.resumePendingPlan();
+    if (plan) hidden.resumed(before, plan, response?.results ?? []);
+    return response;
+  }
   /** Asks for the sign-in a refused change needs; else says why it failed. */
   function visibilityFailed(error: unknown): string | null {
-    if (error instanceof DesktopCmdError && (error.code === 'needs_login' || error.code === 'needs_unlock')) { void wfmAuthDialogsRef?.open(error.code); return null; }
-    refreshHoldings();
+    if (needsSignIn(error)) { void wfmAuthDialogsRef?.open(error.code as 'needs_login' | 'needs_unlock'); return null; }
     return humanError(error);
   }
   async function makeReceiptVisible(shown: ListingReceipt): Promise<void> {

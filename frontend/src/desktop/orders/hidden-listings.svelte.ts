@@ -1,7 +1,7 @@
 // New listings start hidden, and a hidden listing cannot sell. These are the
 // account's hidden sell listings the player has not chosen to hide: Sell says
 // how many there are until they are shown or kept hidden.
-import type { ItemResult } from '../../contracts/data';
+import type { ItemResult, PendingPlan } from '../../contracts/data';
 import type { OwnOrder } from '../../contracts/generated/desktop';
 import type { SettingsStore } from '../../contracts/state-store';
 import { confirmedSends, type SentItem } from '../selling/receipts.svelte';
@@ -16,7 +16,9 @@ const KEPT_MAX = 1000;
  *  none of them itself. */
 export const NAMED_MAX = 3;
 
-const terms = (o: OwnOrder) => `${o.quantity} ${o.platinum} ${o.per_trade ?? 1}`;
+const terms = (o: OwnOrder) => [o.quantity, o.platinum, o.per_trade ?? 1, o.rank ?? '', o.subtype ?? ''].join('|');
+
+const copies = (orders: readonly OwnOrder[]) => new Map(orders.map((o) => [o.id, o.quantity]));
 
 export interface HiddenListingsInput {
   /** The account's orders as last read, or null while they are not known. */
@@ -62,13 +64,28 @@ export class HiddenListings {
    *  price for the same copies does not. `before` is the orders as they stood
    *  when the send was asked for. */
   sent(before: readonly OwnOrder[], sent: readonly SentItem[], results: readonly ItemResult[]): void {
-    const listed = new Map(before.map((o) => [o.id, o.quantity]));
-    const more = new Set(confirmedSends(sent, results).filter(({ item, result }) => item.quantity > (listed.get(result.order_id ?? '') ?? Infinity)).map(({ result }) => result.order_id));
+    this.#relisted(copies(before), confirmedSends(sent, results));
+  }
+
+  /** The same for a saved batch that was resumed. What it had settled earlier
+   *  was said then; an unconfirmed send may have reached the market already, so
+   *  it counts against the order it was sent for. */
+  resumed(before: readonly OwnOrder[], plan: PendingPlan, results: readonly ItemResult[]): void {
+    const listed = copies(before);
+    for (const { status, sent_against, reviewed_order } of plan.items) {
+      const was = sent_against ?? reviewed_order;
+      if (status === 'uncertain_mutation' && was?.state === 'existing') listed.set(was.id, was.quantity);
+    }
+    this.#relisted(listed, confirmedSends(plan.items, results).filter(({ item }) => item.status !== 'ok'));
+  }
+
+  #relisted(listed: ReadonlyMap<string, number>, sends: readonly { item: SentItem; result: ItemResult }[]): void {
+    const more = new Set(sends.filter(({ item, result }) => item.quantity > (listed.get(result.order_id ?? '') ?? Infinity)).map(({ result }) => result.order_id));
     if ([...this.#kept].some((id) => more.has(id))) this.#save([...this.#kept].filter((id) => !more.has(id)));
   }
 
-  /** Shows the listings the line names, each only while it is still the one
-   *  named: the same copies at the same price, and nothing the scan rules out. */
+  /** Shows the listings the line names, each only if the read at the press
+   *  still finds it as named and the scan has nothing against it. */
   async makeVisible(): Promise<void> {
     if (this.busy || !this.showable) return;
     const named = new Map(this.waiting.map((o) => [o.id, terms(o)]));
@@ -78,12 +95,13 @@ export class HiddenListings {
       await this.#input.recheck();
       const still = this.waiting.filter((o) => named.has(o.id));
       asked = still.filter((o) => terms(o) === named.get(o.id) && this.#input.judged(o) === 'fine').map((o) => o.id);
-      const changed = still.filter((o) => !asked.includes(o.id)).map((o) => o.id);
+      const changed = still.filter((o) => terms(o) !== named.get(o.id));
+      const skipped = still.filter((o) => !asked.includes(o.id)).map((o) => o.id);
       const results = asked.length ? await this.#input.show(asked) : [];
       const shown = new Set(results.filter((r) => r.status === 'ok').map((r) => r.order_id));
       const left = asked.filter((id) => !shown.has(id));
-      const reason = left.length ? results.find((r) => r.status !== 'ok' && r.message)?.message ?? t('orders.notConfirmed') : t('sell.hiddenChanged');
-      this.#failure = left.length || changed.length ? { ids: new Set([...left, ...changed]), reason } : null;
+      const reason = left.length ? results.find((r) => r.status !== 'ok' && r.message)?.message ?? t('orders.notConfirmed') : t(changed.length ? 'sell.hiddenChanged' : 'sell.hiddenUnchecked');
+      this.#failure = left.length || skipped.length ? { ids: new Set([...left, ...skipped]), reason } : null;
     } catch (error) {
       const reason = this.#input.failed(error);
       this.#failure = reason === null ? null : { ids: new Set(asked), reason };
