@@ -829,13 +829,14 @@ pub fn assess_listing(o: &HealthInput, prefs: &HealthPrefs) -> Vec<HealthIssue> 
             }
             // Raising an ask to a minimum the market itself sits under leaves
             // no platinum on the table.
-            (Some(target), _) if !target.under_floor => {
-                if worth_repricing(target.lot_price / lot - platinum, platinum) {
-                    out.push(HealthIssue {
-                        thin: o.vol.is_some_and(|vol| vol < LIQUID_VOL).then_some(true),
-                        ..priced(HealthKind::Underpriced, target.lot_price)
-                    });
-                }
+            (Some(target), _)
+                if !target.under_floor
+                    && worth_repricing(target.lot_price / lot - platinum, platinum) =>
+            {
+                out.push(HealthIssue {
+                    thin: o.vol.is_some_and(|vol| vol < LIQUID_VOL).then_some(true),
+                    ..priced(HealthKind::Underpriced, target.lot_price)
+                });
             }
             _ => {}
         }
