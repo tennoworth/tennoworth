@@ -13,6 +13,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import type { PriceRule } from '../../domain/price-rule';
   import { listingPrice } from './listing-price';
   import { reviewPlan, reviewVerdicts, type PlanProblem, type RowBounds, type RowVerdict } from '../../domain/listing-plan';
+  import { offeredCopies } from '../../domain/sell-priority';
   import { isDefaultRule } from '../settings/pricing.svelte';
   import { ruleText } from '../settings/price-rule-text';
   import { MAX_PER_TRADE, MAX_PLAN_ITEMS, MAX_PLATINUM, MIN_PLATINUM } from '../../domain/limits';
@@ -109,13 +110,17 @@ import { t } from '../../i18n/i18n.svelte';
  *  lets the review tell a stale inventory; bulk status lets it show the lot;
  *  copies on the row's own open order are added back, because a send
  *  replaces that order's quantity - for a fish size, that size's order.
- *  Native holdings report those copies per row (`own_listed`). */
+ *  Native holdings report those copies per row (`own_listed`). Copies that
+ *  make a set which sells better whole are left for the player to add. */
 export function reviewRow(row: InputRow, context: { snapshotId: number | null; bulkSlugs: ReadonlySet<string> | null; listedFor: (row: InputRow) => number }): InputRow {
+  const listed = row.components ? 0 : context.listedFor(row);
+  const offered = row.breaks_set ? offeredCopies(row) : 0;
   return {
     ...row,
+    ...(offered > 0 ? { proposed_quantity: offered + listed } : {}),
     inventory_snapshot_id: context.snapshotId ?? undefined,
     bulk: row.bulk ?? context.bulkSlugs?.has(row.slug) ?? false,
-    listed: row.components ? 0 : context.listedFor(row),
+    listed,
   };
 }
 

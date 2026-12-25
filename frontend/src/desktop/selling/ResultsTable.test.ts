@@ -548,7 +548,10 @@ describe('a part of a set that sells better whole', () => {
     await fireEvent.click(view.getByRole('button', { name: 'List Akjagara Prime Link on WFM' }));
     expect(onlistpart).toHaveBeenCalledWith(expect.objectContaining({ name: 'Akjagara Prime Link' }));
   });
-  it('keeps the deal while a copy is spare', () => {
-    expect(table({ ...part, owned: 3, sellable: 3 }).getByText('deal')).toBeTruthy();
+  it('keeps the deal while a copy is spare, which the picks and the batch list', () => {
+    const view = table({ ...part, owned: 3, sellable: 3 }, vi.fn());
+    expect(view.getByText('deal')).toBeTruthy();
+    expect(view.getByText(/2 belong to a set that sells better whole/)).toBeTruthy();
+    expect(view.queryByRole('button', { name: 'List Akjagara Prime Link on WFM' })).toBeNull();
   });
 });

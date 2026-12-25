@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { offeredCopies } from '../../domain/sell-priority';
   import { roving } from '../../ui/keyboard-actions';
   import { columnCursor, fitNote, fitStep, fitTable, hidesAt, MAX_DROP_RANK, paneWidth as watchPaneWidth } from '../../ui/table-fit';
   import { keyboard, searchShortcut, tableNavigation } from '../../ui/keyboard.svelte';
@@ -612,7 +613,7 @@
           >+{hiddenCount}</button>
         {/if}
         {#if r.set}<span class="set-parts">{r.set.parts}</span>{/if}
-        {#if r.breaks_set}<span class="set-parts">{t('table.breaksSet', { count: r.breaks_set })}{#if onlistpart}{' · '}<button type="button" class="used-by-toggle" aria-label={t('sell.listItem', { item: r.name || r.slug })} onclick={() => onlistpart(r)}>{t('sell.list')}</button>{/if}</span>{/if}
+        {#if r.breaks_set}<span class="set-parts">{t('table.breaksSet', { count: r.breaks_set })}{#if onlistpart && offeredCopies(r) === 0}{' · '}<button type="button" class="used-by-toggle" aria-label={t('sell.listItem', { item: r.name || r.slug })} onclick={() => onlistpart(r)}>{t('sell.list')}</button>{/if}</span>{/if}
         {#if r.in_use && r.used_by}{@render usedByLine(r, r.used_by, rowKey)}{/if}
       </span>
     </span>
@@ -674,7 +675,7 @@
   {:else if col.key === 'ducats'}
     {#if r.ducats != null}
       {r.ducats}
-      {#if r.plat_per_100d != null && r.plat_per_100d <= DUCAT_DEAL_PLAT_PER_100D && !(r.breaks_set && r.sellable <= r.breaks_set)}
+      {#if r.plat_per_100d != null && r.plat_per_100d <= DUCAT_DEAL_PLAT_PER_100D && !(r.breaks_set && offeredCopies(r) === 0)}
         <span class="ducat-badge" title={t('table.dealTitle')}>{t('table.deal')}</span>
       {/if}
     {:else}

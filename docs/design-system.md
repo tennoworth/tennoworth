@@ -867,8 +867,11 @@ show unavailable quantity states. Baro's ducat total counts only the copies free
 scrap, and the Ducats preset it opens shows those same copies: rows whose every
 copy is kept or listed leave it, and sets give their parts back, since Baro
 takes parts. Copies that make a set which sells better whole are counted and
-said to be such, in Baro's line and under the part's name; they are no Top
-pick, no deal and not in the bulk list, and the name's List lists one alone.
+said to be such, in Baro's line and under the part's name. Top picks, the bulk
+list and the review offer only the copies beyond them (one set and five more
+Links offer five), and the review takes more by hand. A part with no copy
+beyond them is no pick, no deal and not in the bulk list; List under its name
+is the way to list it anyway.
 The button says when it also puts Min owned back to 1. With nothing free, both say the rules or listings hold the copies
 and offer Change what I keep. An empty view never blames the player for what something else hides. Hidden
 by the keep rules or a listing (Set picks, Ducats, the no-picks card) offers

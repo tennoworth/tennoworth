@@ -4,7 +4,7 @@
   import { HIDE_RANKED_OFF, PRESET_NAMES, type PresetName } from '../../domain/presets';
   import { MAX_PLAN_ITEMS, MAX_PROTECTED } from '../../domain/limits';
   import type { NoPicks } from './sell-workspace.svelte';
-  import { selectPicks, MIN_PICK_SCORE, LIQUID_VOL } from '../../domain/sell-priority';
+  import { offeredCopies, selectPicks, MIN_PICK_SCORE, LIQUID_VOL } from '../../domain/sell-priority';
 
 
   import type { Snippet } from 'svelte';
@@ -254,7 +254,7 @@
   // trades the copies could fit: 9 arcanes list 3 a trade, so 3 trades.
   // A pick's listing replaces its live order, so it is priced and counted for
   // the free and listed copies together, as its review sends them.
-  const pickCopies = (p: SellRow) => p.sellable + liveListed(p);
+  const pickCopies = (p: SellRow) => offeredCopies(p) + liveListed(p);
   const pickPrice = (p: SellRow, bulk = bulkSlugs?.has(p.slug) ?? false) => listingPrice(p, { quantity: pickCopies(p), bulk }, priceRule, market);
   const pickTrades = (p: SellRow) => listingTrades(pickCopies(p), bulkSlugs?.has(p.slug) ?? false, pickPrice(p));
   const pickTradeRange = (p: SellRow): [number, number] => bulkSlugs ? [pickTrades(p), pickTrades(p)] : [listingTrades(pickCopies(p), true, pickPrice(p, true)), pickCopies(p)];
@@ -684,7 +684,7 @@
       aria-describedby="list-cta-scope"
       title={listTitle}
     >{t('sell.listOnWfm')}</button>
-    <span id="list-cta-scope" class="muted list-scope">{!calculationReady ? t('sell.stillCalculating') : listableRows.length === 0 ? t(results.some((r) => r.breaks_set && r.sellable > 0) ? 'sell.onlySetParts' : 'sell.nothingToList') : t('sell.rowsToReview', { count: stagedCount })}</span>
+    <span id="list-cta-scope" class="muted list-scope">{!calculationReady ? t('sell.stillCalculating') : listableRows.length === 0 ? t(results.some((r) => r.sellable > 0 && offeredCopies(r) === 0) ? 'sell.onlySetParts' : 'sell.nothingToList') : t('sell.rowsToReview', { count: stagedCount })}</span>
   {/if}
 {/snippet}
 
