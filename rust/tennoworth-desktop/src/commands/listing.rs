@@ -938,6 +938,54 @@ mod tests {
         );
     }
 
+    /// The Keep editor may save other rules around a goal that stopped
+    /// resolving, so the send itself has to hold: nothing goes out, an item
+    /// the goal never named included, until the goal is reviewed.
+    #[test]
+    fn no_send_passes_while_the_saved_goal_does_not_resolve() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let market = serde_json::from_value(serde_json::json!({
+            "items":{"spare":{},"arcane":{"tags":["mod"]}},
+            "path_to_info":{"/Lotus/Spare":{"name":"Spare","slug":"spare"},"/Lotus/Arcane":{"name":"Arcane","slug":"arcane"}},
+            "set_to_parts":{"test_set":{"parts":[{"slug":"dropped_part","quantity":1}]}}
+        }))
+        .unwrap();
+        let item = |slug: &str| crate::persistence::SnapshotItem {
+            slug: slug.into(),
+            count: 5,
+            leveled: 0,
+        };
+        db.record_snapshot(
+            "memory",
+            None,
+            &[item("/Lotus/Spare"), item("/Lotus/Arcane")],
+            &[crate::persistence::SnapshotRank {
+                slug: "/Lotus/Arcane".into(),
+                rank: 5,
+                count: 3,
+                in_use: 0,
+            }],
+        )
+        .unwrap();
+        let orders = serde_json::json!({"data":{"sell":[],"buy":[]}});
+        let send = |slug: &str, rank: Option<u32>| {
+            let item: PlanItem = serde_json::from_value(serde_json::json!({"slug":slug,"rank":rank,"quantity":1,"platinum":10,"order_type":"sell","visible":false})).unwrap();
+            validate_send_contents(&db, &market, &orders, &[item])
+        };
+        let goal = |goal: &str| {
+            db.set_setting(
+                "protected-selling-plan-v1",
+                &serde_json::json!({"reserves":{"spare":1},"goal":goal}).to_string(),
+            )
+            .unwrap();
+        };
+        assert_eq!(send("spare", None), Ok(()));
+        assert_eq!(send("arcane", Some(5)), Ok(()));
+        goal("test_set");
+        assert!(send("spare", None).is_err());
+        assert!(send("arcane", Some(5)).is_err());
+    }
+
     #[test]
     fn protection_counts_ranked_copies_apart_and_keeps_the_ones_in_use() {
         let db = Db::open(std::path::Path::new(":memory:")).unwrap();

@@ -84,13 +84,17 @@ pub(crate) fn save_keep_rules(
     plan: Option<&ProtectionPlan>,
     keep_copies: Option<u32>,
 ) -> Result<(), String> {
-    let plan = plan.map(|plan| plan.checked_row(db, market)).transpose()?;
-    let copies = keep_copies.map(reserve_row).transpose()?;
-    let rows: Vec<(&str, &str)> = [(KEY, &plan), (RESERVE_COPIES, &copies)]
-        .into_iter()
-        .filter_map(|(key, value)| value.as_deref().map(|value| (key, value)))
-        .collect();
-    db.set_settings(&rows).map_err(|e| e.to_string())
+    db.change_settings(KEY, |stored| {
+        let mut rows = Vec::new();
+        if let Some(plan) = plan {
+            let stored = ProtectionPlan::parse(stored).unwrap_or_default();
+            rows.push((KEY, plan.checked_row(&stored, market)?));
+        }
+        if let Some(count) = keep_copies {
+            rows.push((RESERVE_COPIES, reserve_row(count)?));
+        }
+        Ok(rows)
+    })
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -160,7 +164,11 @@ impl ProtectionPlan {
         Ok(self != &Self::default() || reserve_copies(db)? > 0)
     }
     pub fn load(db: &Db) -> Result<Self, String> {
-        match db.get_setting(KEY).map_err(|e| e.to_string())? {
+        Self::parse(db.get_setting(KEY).map_err(|e| e.to_string())?)
+    }
+
+    fn parse(stored: Option<String>) -> Result<Self, String> {
+        match stored {
             Some(raw) => serde_json::from_str(&raw).map_err(|_| {
                 "Protected plan could not be read. Review protection before selling.".into()
             }),
@@ -173,13 +181,12 @@ impl ProtectionPlan {
         save_keep_rules(db, market, Some(self), None)
     }
 
-    /// The row to store for this plan, or why it is refused.
-    fn checked_row(&self, db: &Db, market: &MarketData) -> Result<String, String> {
+    /// The row that replaces `stored` with this plan, or why it is refused.
+    fn checked_row(&self, stored: &Self, market: &MarketData) -> Result<String, String> {
         // A stored reserve for an item that has since left the market protects
         // nothing. Dropping it when it comes back unchanged keeps such an entry
         // (including one folded from the old per-item keeps) from blocking every
         // later save, while a newly chosen unknown item is still refused.
-        let stored = Self::load(db).unwrap_or_default();
         let mut plan = self.clone();
         plan.reserves.retain(|slug, count| {
             market.has_item(slug) || stored.reserves.get(slug) != Some(count)
@@ -193,7 +200,18 @@ impl ProtectionPlan {
                 "Choose valid market items and protection quantities from 0 to 1000000.".into(),
             );
         }
-        plan.requirements(market)?;
+        // The saved goal may stop resolving when the market data drops a part.
+        // The player still wants its parts, and listing waits while it is
+        // unresolved, so it stays saved rather than blocking every other rule.
+        // Only a newly chosen goal has to resolve.
+        let kept_unresolved = plan.goal == stored.goal
+            && plan
+                .goal
+                .as_deref()
+                .is_some_and(|goal| market.set_recipe(goal).is_err());
+        if !kept_unresolved {
+            plan.requirements(market)?;
+        }
         serde_json::to_string(&plan).map_err(|e| e.to_string())
     }
 
@@ -1071,6 +1089,57 @@ mod tests {
         assert_eq!(stored(), (plan("barrel", 3), Ok(4)));
         save_keep_rules(&db, &market, Some(&plan("barrel", 1)), None).unwrap();
         assert_eq!(stored(), (plan("barrel", 1), Ok(4)));
+    }
+
+    /// A set the player is building loses a part in the market data. The saved
+    /// goal goes on being kept, so it must not stop the player from keeping
+    /// more of everything else.
+    #[test]
+    fn a_saved_goal_that_stopped_resolving_does_not_block_other_rules() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let market: MarketData = serde_json::from_value(serde_json::json!({
+            "items": { "barrel": {}, "spare": {} },
+            "path_to_info": { "/Lotus/Spare": { "name": "Spare", "slug": "spare" } },
+            "set_to_parts": {
+                "test_set": { "parts": [{ "slug": "dropped_part", "quantity": 1 }] },
+                "other_set": { "parts": [{ "slug": "dropped_part", "quantity": 1 }] }
+            }
+        }))
+        .unwrap();
+        db.set_setting(KEY, r#"{"reserves":{},"goal":"test_set"}"#)
+            .unwrap();
+        db.insert_snapshot(
+            "memory",
+            None,
+            None,
+            &[crate::persistence::SnapshotItem {
+                slug: "/Lotus/Spare".into(),
+                count: 9,
+                leveled: 0,
+            }],
+        )
+        .unwrap();
+        let plan = |goal: &str| ProtectionPlan {
+            reserves: BTreeMap::from([("spare".into(), 3)]),
+            goal: Some(goal.into()),
+        };
+        save_keep_rules(&db, &market, Some(&plan("test_set")), Some(2)).unwrap();
+        assert_eq!(ProtectionPlan::load(&db).unwrap(), plan("test_set"));
+        assert_eq!(reserve_copies(&db), Ok(2));
+
+        // Listing stays paused, for items the goal does not name too.
+        let orders = Ok(serde_json::json!({"data":{"sell":[],"buy":[]}}));
+        let held = state(&db, &market, orders, None, &Default::default()).unwrap();
+        assert!(held.goal_unresolved);
+        assert_eq!(held.items["spare"].available, None);
+
+        // Choosing a goal that cannot be worked out is still refused.
+        assert!(save_keep_rules(&db, &market, Some(&plan("other_set")), Some(5)).is_err());
+        assert_eq!(ProtectionPlan::load(&db).unwrap(), plan("test_set"));
+        assert_eq!(reserve_copies(&db), Ok(2));
+        db.set_setting(KEY, r#"{"reserves":{},"goal":null}"#)
+            .unwrap();
+        assert!(save_keep_rules(&db, &market, Some(&plan("test_set")), None).is_err());
     }
 
     #[test]
