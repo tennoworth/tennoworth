@@ -1,7 +1,8 @@
 use std::collections::{BTreeMap, HashMap};
 
 use crate::persistence::Db;
-use market_domain::math::sell_priority::{self, PricedEntry};
+use market_domain::listing::reasonable_lowest_ask;
+use market_domain::math::sell_priority::{self, PricedEntry, TROLL_UNDERCUT_RATIO};
 
 use super::{MarketData, MarketEntry, OverlayCatalogItem, OverlayMarketFacts};
 
@@ -29,9 +30,15 @@ const FORMA_BLUEPRINT_NAMES: &[(&str, &str)] = &[
     ("zh-hant", "Forma 藍圖"),
 ];
 
+/// The most asks warframe.market returns for one item's live check.
+const FULL_REPLY_ASKS: usize = 5;
+
+fn whole(value: f64) -> u32 {
+    value.round().clamp(1.0, f64::from(u32::MAX)) as u32
+}
+
 fn whole_value(priced: &PricedEntry) -> Option<u32> {
-    sell_priority::sale_value(priced)
-        .map(|value| value.round().clamp(1.0, f64::from(u32::MAX)) as u32)
+    sell_priority::sale_value(priced).map(whole)
 }
 
 impl MarketData {
@@ -109,13 +116,25 @@ impl MarketData {
         }
     }
 
-    /// What a reward would sell for with `ask` as its lowest listing now. The
-    /// snapshot supplies what it has sold for; without it the ask stands.
-    pub fn overlay_live_value(&self, slug: &str, ask: f64) -> Option<u32> {
-        let sold = self.items.get(slug).map(MarketEntry::priced);
+    /// What a reward would sell for with `asks` as its cheapest listings now,
+    /// lowest first. The snapshot supplies what it has sold for; without it the
+    /// lowest ask stands. A full reply of asks far under those sales is a price
+    /// that has fallen since the snapshot, where one or two are trolls.
+    pub fn overlay_live_value(&self, slug: &str, asks: &[f64]) -> Option<u32> {
+        let sold = self
+            .items
+            .get(slug)
+            .map(MarketEntry::priced)
+            .unwrap_or_default();
+        let reference = sell_priority::reference_median(&sold);
+        let ask = reasonable_lowest_ask(asks, reference).ask?;
+        let far_under = reference.is_some_and(|sales| ask * TROLL_UNDERCUT_RATIO < sales);
+        if far_under && asks.len() >= FULL_REPLY_ASKS {
+            return Some(whole(ask));
+        }
         whole_value(&PricedEntry {
             low_sell: ask,
-            ..sold.unwrap_or_default()
+            ..sold
         })
     }
 

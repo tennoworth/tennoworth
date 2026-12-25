@@ -10931,14 +10931,14 @@ msgstr "최고 가치"
 #. After "Best value".
 #, fuzzy
 msgctxt "note.atStale"
-msgid "at last snapshot asking prices"
-msgstr "마지막 스냅샷 판매가 기준"
+msgid "at likely sale prices in the last snapshot"
+msgstr "마지막 스냅샷의 예상 판매가 기준"
 
 #. After "Best value".
 #, fuzzy
 msgctxt "note.atSnapshot"
-msgid "at snapshot asking prices"
-msgstr "스냅샷 판매가 기준"
+msgid "at likely sale prices"
+msgstr "예상 판매가 기준"
 
 #. Note.
 #, fuzzy
@@ -10979,14 +10979,14 @@ msgstr "개당 4p 미만"
 #. Figure note.
 #, fuzzy
 msgctxt "note.atStalePrices"
-msgid "At last snapshot asking prices"
-msgstr "마지막 스냅샷 판매가 기준"
+msgid "Likely sale prices, last snapshot"
+msgstr "예상 판매가, 마지막 스냅샷"
 
 #. Figure note.
 #, fuzzy
 msgctxt "note.atSnapshotPrices"
-msgid "At snapshot asking prices"
-msgstr "스냅샷 판매가 기준"
+msgid "At likely sale prices"
+msgstr "예상 판매가 기준"
 
 #. Note.
 #, fuzzy
@@ -13618,7 +13618,7 @@ msgctxt "baro.col.credits"
 msgid "Credits"
 msgstr "크레딧"
 
-#. Column header: current price.
+#. Column header: likely sale price now.
 #. Max 6 characters.
 #, fuzzy
 msgctxt "baro.col.now"
@@ -13635,8 +13635,8 @@ msgstr "90일"
 #. Tooltip on the Now column header.
 #, fuzzy
 msgctxt "baro.col.nowHint"
-msgid "The average of up to five of the cheapest asks."
-msgstr "가장 싼 판매가 최대 5개의 평균입니다."
+msgid "What one copy would likely sell for now: the lowest ask, checked against recent sales."
+msgstr "지금 한 개가 팔릴 만한 가격입니다. 최저 판매가를 최근 거래와 비교해 정합니다."
 
 #. Tooltip on the p/100d column header.
 #, fuzzy

@@ -638,7 +638,7 @@
     {/if}
   {:else if col.key === 'low_sell' && r.set}
     {#if r.low_sell > 0}{fmt(r.low_sell, col.key)}{:else}<Missing reason={t('table.noAsk')} />{/if}
-    <span class="set-sub" title={t('table.set.partsTitle')}>{t('table.set.partsAsk', { plat: fmt(r.set.partsPrice, col.key) })}</span>
+    <span class="set-sub" title={t('table.set.partsTitle')}>{t('table.set.partsAsk', { plat: plat(r.set.partsPrice) })}</span>
   {:else if col.key === 'low_sell' && !(r.low_sell > 0)}
     <Missing reason={t('table.noAsk')} />
   {:else if (col.key === 'sell_score' || col.key === 'potential_plat' || col.key === 'raw_value') && r.quantity_unknown}

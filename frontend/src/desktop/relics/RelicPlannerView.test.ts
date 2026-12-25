@@ -29,6 +29,19 @@ describe('RelicPlannerView', () => {
     expect(within(screen.getByRole('group', { name: 'Relics summary' })).getByText(/≈225/)).toBeTruthy();
   });
 
+  // Ivara Prime Blueprint on 24 December: 1.5 times a 6.6p median.
+  it('prices a drop in whole platinum', () => {
+    const reward = { slug: 'ivara', name: 'Ivara Prime Blueprint', rarity: 'uncommon', chance: 11, low_sell: 9.899999999999999, vol_48h: 3 };
+    const plan = [{ ...entry('Meso O2 Relic', 9, 6.3, 0, 'crack'), rewards: [reward, { ...reward, slug: 'none', name: 'Unpriced part', low_sell: 0 }] }];
+    const relicResult = new DomainResult<RelicPlanEntry[]>(() => []);
+    relicResult.value = plan;
+    relicResult.phase = 'done';
+    render(RelicPlannerView, { props: { relicResult, relicPlan: plan, relicSurfaceAge: null, onretry: () => {} } });
+    const drop = (name: string) => screen.getByText(name).closest('li')!.lastElementChild!.textContent;
+    expect(drop('Ivara Prime Blueprint')).toBe('10p');
+    expect(drop('Unpriced part')).toBe('-p');
+  });
+
   it('shows the winning Or sell price as the advice, never as an error', () => {
     const plan = [entry('Meso O2 Relic', 9, 6.3, 15, 'sell-intact'), entry('Meso T7 Relic', 17, 5.3, 4, 'crack')];
     const relicResult = new DomainResult<RelicPlanEntry[]>(() => []);

@@ -10931,14 +10931,14 @@ msgstr "Najlepsza wartość"
 #. After "Best value".
 #, fuzzy
 msgctxt "note.atStale"
-msgid "at last snapshot asking prices"
-msgstr "według cen z ostatniej migawki"
+msgid "at likely sale prices in the last snapshot"
+msgstr "po prawdopodobnych cenach sprzedaży z ostatniego zrzutu"
 
 #. After "Best value".
 #, fuzzy
 msgctxt "note.atSnapshot"
-msgid "at snapshot asking prices"
-msgstr "według cen z migawki"
+msgid "at likely sale prices"
+msgstr "po prawdopodobnych cenach sprzedaży"
 
 #. Note.
 #, fuzzy
@@ -10979,14 +10979,14 @@ msgstr "Poniżej 4p za sztukę"
 #. Figure note.
 #, fuzzy
 msgctxt "note.atStalePrices"
-msgid "At last snapshot asking prices"
-msgstr "Według cen z ostatniej migawki"
+msgid "Likely sale prices, last snapshot"
+msgstr "Prawdopodobne ceny sprzedaży, ostatni zrzut"
 
 #. Figure note.
 #, fuzzy
 msgctxt "note.atSnapshotPrices"
-msgid "At snapshot asking prices"
-msgstr "Według cen z migawki"
+msgid "At likely sale prices"
+msgstr "Po prawdopodobnych cenach sprzedaży"
 
 #. Note.
 #, fuzzy
@@ -13618,7 +13618,7 @@ msgctxt "baro.col.credits"
 msgid "Credits"
 msgstr "Kredyty"
 
-#. Column header: current price.
+#. Column header: likely sale price now.
 #. Max 6 characters.
 #, fuzzy
 msgctxt "baro.col.now"
@@ -13635,8 +13635,8 @@ msgstr "90d"
 #. Tooltip on the Now column header.
 #, fuzzy
 msgctxt "baro.col.nowHint"
-msgid "The average of up to five of the cheapest asks."
-msgstr "Średnia z maksymalnie pięciu najtańszych ofert sprzedaży."
+msgid "What one copy would likely sell for now: the lowest ask, checked against recent sales."
+msgstr "Za ile jedna sztuka prawdopodobnie sprzedałaby się teraz: najniższa oferta porównana z ostatnią sprzedażą."
 
 #. Tooltip on the p/100d column header.
 #, fuzzy

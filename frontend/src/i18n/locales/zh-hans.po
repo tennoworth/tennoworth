@@ -10931,14 +10931,14 @@ msgstr "最划算"
 #. After "Best value".
 #, fuzzy
 msgctxt "note.atStale"
-msgid "at last snapshot asking prices"
-msgstr "按上次快照的卖价"
+msgid "at likely sale prices in the last snapshot"
+msgstr "按上次快照的预计成交价"
 
 #. After "Best value".
 #, fuzzy
 msgctxt "note.atSnapshot"
-msgid "at snapshot asking prices"
-msgstr "按快照卖价"
+msgid "at likely sale prices"
+msgstr "按预计成交价"
 
 #. Note.
 #, fuzzy
@@ -10979,14 +10979,14 @@ msgstr "每件低于 4p"
 #. Figure note.
 #, fuzzy
 msgctxt "note.atStalePrices"
-msgid "At last snapshot asking prices"
-msgstr "按上次快照的卖价"
+msgid "Likely sale prices, last snapshot"
+msgstr "预计成交价（上次快照）"
 
 #. Figure note.
 #, fuzzy
 msgctxt "note.atSnapshotPrices"
-msgid "At snapshot asking prices"
-msgstr "按快照卖价"
+msgid "At likely sale prices"
+msgstr "按预计成交价"
 
 #. Note.
 #, fuzzy
@@ -13618,7 +13618,7 @@ msgctxt "baro.col.credits"
 msgid "Credits"
 msgstr "现金"
 
-#. Column header: current price.
+#. Column header: likely sale price now.
 #. Max 6 characters.
 #, fuzzy
 msgctxt "baro.col.now"
@@ -13635,8 +13635,8 @@ msgstr "90天"
 #. Tooltip on the Now column header.
 #, fuzzy
 msgctxt "baro.col.nowHint"
-msgid "The average of up to five of the cheapest asks."
-msgstr "最低的至多五个卖价的平均值。"
+msgid "What one copy would likely sell for now: the lowest ask, checked against recent sales."
+msgstr "单件现在大概能卖到的价格：最低卖价，并与近期成交对照。"
 
 #. Tooltip on the p/100d column header.
 #, fuzzy

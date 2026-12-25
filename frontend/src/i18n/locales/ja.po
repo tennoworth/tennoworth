@@ -10931,14 +10931,14 @@ msgstr "お得なもの"
 #. After "Best value".
 #, fuzzy
 msgctxt "note.atStale"
-msgid "at last snapshot asking prices"
-msgstr "最後のデータの売値基準"
+msgid "at likely sale prices in the last snapshot"
+msgstr "最後のデータの予想売却価格基準"
 
 #. After "Best value".
 #, fuzzy
 msgctxt "note.atSnapshot"
-msgid "at snapshot asking prices"
-msgstr "データの売値基準"
+msgid "at likely sale prices"
+msgstr "予想売却価格基準"
 
 #. Note.
 #, fuzzy
@@ -10979,14 +10979,14 @@ msgstr "1個あたり4p未満"
 #. Figure note.
 #, fuzzy
 msgctxt "note.atStalePrices"
-msgid "At last snapshot asking prices"
-msgstr "最後のデータの売値基準"
+msgid "Likely sale prices, last snapshot"
+msgstr "予想売却価格（最後のデータ）"
 
 #. Figure note.
 #, fuzzy
 msgctxt "note.atSnapshotPrices"
-msgid "At snapshot asking prices"
-msgstr "データの売値基準"
+msgid "At likely sale prices"
+msgstr "予想売却価格基準"
 
 #. Note.
 #, fuzzy
@@ -13618,7 +13618,7 @@ msgctxt "baro.col.credits"
 msgid "Credits"
 msgstr "クレジット"
 
-#. Column header: current price.
+#. Column header: likely sale price now.
 #. Max 6 characters.
 #, fuzzy
 msgctxt "baro.col.now"
@@ -13635,8 +13635,8 @@ msgstr "90日"
 #. Tooltip on the Now column header.
 #, fuzzy
 msgctxt "baro.col.nowHint"
-msgid "The average of up to five of the cheapest asks."
-msgstr "最安の売値から最大5件の平均です。"
+msgid "What one copy would likely sell for now: the lowest ask, checked against recent sales."
+msgstr "1個が今売れそうな価格です。最安の売値を最近の販売実績と照らし合わせています。"
 
 #. Tooltip on the p/100d column header.
 #, fuzzy

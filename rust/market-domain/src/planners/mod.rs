@@ -54,7 +54,10 @@ fn entry<'a>(market: &'a Value, slug: &str) -> &'a Value {
         .unwrap_or(&Value::Null)
 }
 fn price(market: &Value, slug: &str) -> Option<f64> {
-    let m = entry(market, slug);
+    entry_value(entry(market, slug))
+}
+/// What one copy of a snapshot entry is worth, as every page values it.
+pub(crate) fn entry_value(m: &Value) -> Option<f64> {
     sale_value(&PricedEntry {
         low_sell: field(m, "low_sell"),
         median_now: field(m, "median_now"),

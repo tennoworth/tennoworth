@@ -585,20 +585,20 @@ fn a_lone_live_troll_ask_neither_prices_a_reward_nor_takes_its_best_mark() {
         best_platinum: false,
         best_ducats: false,
     };
-    let refreshed = |asks: [Option<f64>; 3]| {
+    let refreshed = |asks: [&[f64]; 3]| {
         let live: Vec<wfm_trading::market::live_top::LiveTop> = ["good", "poor", "unlisted"]
             .iter()
             .zip(asks)
-            .map(|(slug, low_sell)| {
+            .map(|(slug, sells)| {
                 serde_json::from_value(serde_json::json!({
-                    "slug": slug, "sells": [], "buys": [], "low_sell": low_sell, "top_buy": null,
+                    "slug": slug, "sells": sells, "buys": [], "low_sell": sells.first(), "top_buy": null,
                 }))
                 .unwrap()
             })
             .collect();
         let mut slots = vec![slot(0, "good"), slot(1, "poor"), slot(2, "unlisted")];
-        apply_live_asks(&mut slots, &live, |slug, ask| {
-            market.overlay_live_value(slug, ask)
+        apply_live_asks(&mut slots, &live, |slug, asks| {
+            market.overlay_live_value(slug, asks)
         });
         slots
             .iter()
@@ -606,18 +606,28 @@ fn a_lone_live_troll_ask_neither_prices_a_reward_nor_takes_its_best_mark() {
             .collect::<Vec<_>>()
     };
     assert_eq!(
-        refreshed([Some(1.0), Some(10.0), None]),
+        refreshed([&[1.0], &[10.0], &[]]),
         [(Some(38), true), (Some(10), false), (None, false)]
     );
     assert_eq!(
-        refreshed([Some(30.0), Some(500.0), None]),
+        refreshed([&[30.0], &[500.0], &[]]),
         [(Some(30), true), (Some(15), false), (None, false)],
         "a fair ask is followed and a fantasy one is not"
     );
     assert_eq!(
-        refreshed([None, None, Some(7.0)]),
+        refreshed([&[], &[], &[7.0]]),
         [(None, true), (None, false), (Some(7), false)],
         "with no snapshot entry the ask is all there is"
+    );
+    // The reply holds up to five asks, and the next seller is the real price.
+    assert_eq!(
+        refreshed([&[1.0, 20.0, 21.0], &[10.0], &[]]),
+        [(Some(20), true), (Some(10), false), (None, false)]
+    );
+    assert_eq!(
+        refreshed([&[10.0, 10.0, 11.0, 11.0, 12.0], &[12.0], &[]]),
+        [(Some(10), false), (Some(12), true), (None, false)],
+        "a book that has fallen as a whole is followed down"
     );
 }
 

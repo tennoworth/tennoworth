@@ -10931,14 +10931,14 @@ msgstr "En iyi değer"
 #. After "Best value".
 #, fuzzy
 msgctxt "note.atStale"
-msgid "at last snapshot asking prices"
-msgstr "son verideki satış fiyatlarıyla"
+msgid "at likely sale prices in the last snapshot"
+msgstr "son anlık görüntüdeki olası satış fiyatlarıyla"
 
 #. After "Best value".
 #, fuzzy
 msgctxt "note.atSnapshot"
-msgid "at snapshot asking prices"
-msgstr "verideki satış fiyatlarıyla"
+msgid "at likely sale prices"
+msgstr "olası satış fiyatlarıyla"
 
 #. Note.
 #, fuzzy
@@ -10979,14 +10979,14 @@ msgstr "Tanesi 4p altında"
 #. Figure note.
 #, fuzzy
 msgctxt "note.atStalePrices"
-msgid "At last snapshot asking prices"
-msgstr "Son verideki satış fiyatlarıyla"
+msgid "Likely sale prices, last snapshot"
+msgstr "Olası satış fiyatları, son anlık görüntü"
 
 #. Figure note.
 #, fuzzy
 msgctxt "note.atSnapshotPrices"
-msgid "At snapshot asking prices"
-msgstr "Verideki satış fiyatlarıyla"
+msgid "At likely sale prices"
+msgstr "Olası satış fiyatlarıyla"
 
 #. Note.
 #, fuzzy
@@ -13618,7 +13618,7 @@ msgctxt "baro.col.credits"
 msgid "Credits"
 msgstr "Kredi"
 
-#. Column header: current price.
+#. Column header: likely sale price now.
 #. Max 6 characters.
 #, fuzzy
 msgctxt "baro.col.now"
@@ -13635,8 +13635,8 @@ msgstr "90g"
 #. Tooltip on the Now column header.
 #, fuzzy
 msgctxt "baro.col.nowHint"
-msgid "The average of up to five of the cheapest asks."
-msgstr "En ucuz satış fiyatlarından en fazla beşinin ortalaması."
+msgid "What one copy would likely sell for now: the lowest ask, checked against recent sales."
+msgstr "Bir kopyanın şu anda muhtemelen satılacağı fiyat: son satışlarla karşılaştırılan en düşük ilan."
 
 #. Tooltip on the p/100d column header.
 #, fuzzy

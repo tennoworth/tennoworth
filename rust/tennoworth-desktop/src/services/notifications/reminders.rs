@@ -211,9 +211,9 @@ pub fn scheduled(
                                     .map(|p| format!("{} {:.2}p/ducat", p.name, p.plat_per_ducat))
                                     .collect();
                                 let age = if fresh(string(market, "updated_at"), now) {
-                                    "at snapshot asking prices"
+                                    "at likely sale prices"
                                 } else {
-                                    "at last snapshot asking prices"
+                                    "at likely sale prices in the last snapshot"
                                 };
                                 body.push_str(&format!(" Best value {age}: {}", picks.join(", ")));
                                 if value.more_tradeable > 0 {
@@ -231,7 +231,7 @@ pub fn scheduled(
                             if let (Some(ducats), Some(items), Some(cheap)) =
                                 (value.fodder_ducats, value.fodder_items, value.cheap_fodder)
                             {
-                                body.push_str(&format!(" Ducat yield from all copies held: {ducats:.0}d across {items:.0} items ({cheap:.0} priced under 4p each at snapshot asks). Check keep rules in the planner before scrapping."));
+                                body.push_str(&format!(" Ducat yield from all copies held: {ducats:.0}d across {items:.0} items ({cheap:.0} likely to sell for under 4p each). Check keep rules in the planner before scrapping."));
                             } else {
                                 body.push_str(" Scan to estimate ducat yield from items you hold.");
                             }
@@ -658,7 +658,7 @@ mod tests {
         let now = stamp(START).unwrap();
         let mut m = market();
         m["updated_at"] = json!(START);
-        m["items"] = json!({"primed_flow":{"low5_avg":100,"median_90d":200,"vol":30},"part":{"ducats":45,"low_sell":3}});
+        m["items"] = json!({"primed_flow":{"low_sell":100,"median_90d":200,"vol":30},"part":{"ducats":45,"low_sell":3}});
         m["baro"]["inventory"][0]["ducats"] = json!(350);
         let owned = vec![PlannerOwned {
             slug: "part".into(),
@@ -674,13 +674,15 @@ mod tests {
         assert_eq!(c.expires_at, stamp(END).unwrap() + DAY);
         assert!(c
             .body
-            .contains("Best value at snapshot asking prices: Primed Flow 0.29p/ducat"));
+            .contains("Best value at likely sale prices: Primed Flow 0.29p/ducat"));
         assert!(c.body.contains("Arrival can depress prices"));
-        assert!(c.body.contains("180d across 4 items (4 priced under 4p"));
+        assert!(c
+            .body
+            .contains("180d across 4 items (4 likely to sell for under 4p each)"));
         m["updated_at"] = json!("2026-09-01T13:00:00Z");
         assert!(scheduled(&m, &held, Some(&owned), now)[0]
             .body
-            .contains("at last snapshot asking prices"));
+            .contains("at likely sale prices in the last snapshot"));
         assert!(scheduled(&m, &held, None, now)[0]
             .body
             .contains("Scan to estimate"));

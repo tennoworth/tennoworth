@@ -301,6 +301,13 @@ describe('set rows', () => {
     expect(container.querySelector('.tag.set')?.textContent).toBe('set');
   });
 
+  // Ash Prime on 22 December: a part's price stops at 1.5 times what buyers
+  // paid, which need not be whole platinum.
+  it('prices the parts in whole platinum', () => {
+    const { getByText } = render(ResultsTable, { results: [{ ...setRow, set: { ...setRow.set!, partsPrice: 38.65 } }], deltas: new Map(), visibleColumns: ['name', 'low_sell'] });
+    expect(getByText('parts 39')).toBeTruthy();
+  });
+
   it('reads parts when the set loses, with the reason in its tooltip', () => {
     const losing = { ...setRow, sellable: 0, set: { ...setRow.set!, gap: -12, setWins: false } };
     const { getByText } = render(ResultsTable, { results: [losing], deltas: new Map(), visibleColumns: ['name', 'advice'] });

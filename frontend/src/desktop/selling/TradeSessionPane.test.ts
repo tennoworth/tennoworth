@@ -187,7 +187,8 @@ it('offers each set the copies its parts make and prices the parts it uses', asy
     set_recipes: { x_set: { a: 1, b: 2 } } });
   const entry = (low_sell: number) => ({ avg: low_sell, low_sell, top_buy: 0, vol: 30, buys: 1, sells: 1, ratio: 1 });
   const market: Market = { updated_at: '2026-10-02T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
-    items: { a: entry(10), b: entry(4), x_set: entry(30) }, set_to_parts: { x_set: { name: 'X Prime', parts: [] } } } as unknown as Market;
+    // The 9p ask on b stops at 1.5 times what buyers paid: 3.825p a copy.
+    items: { a: entry(10), b: { ...entry(9), avg: 2.55, median_now: 2.55, median_90d: 2.55 }, x_set: entry(30) }, set_to_parts: { x_set: { name: 'X Prime', parts: [] } } } as unknown as Market;
   const record = (slug: string, count: number): OwnedRecord => ({ slug, name: slug, type: 'Prime', count, kept_lvl: null, leveled: 0, subtype: null });
   const owned = new Map<string, OwnedRecord>([['a|', record('a', 4)], ['b|', record('b', 5)]]);
   const fact = (key: string, sellable: number): ScoredInventoryFact => ({

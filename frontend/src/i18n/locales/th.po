@@ -10931,14 +10931,14 @@ msgstr "คุ้มที่สุด"
 #. After "Best value".
 #, fuzzy
 msgctxt "note.atStale"
-msgid "at last snapshot asking prices"
-msgstr "ที่ราคาขายของสแนปช็อตล่าสุด"
+msgid "at likely sale prices in the last snapshot"
+msgstr "ตามราคาที่น่าจะขายได้จากข้อมูลล่าสุดที่มี"
 
 #. After "Best value".
 #, fuzzy
 msgctxt "note.atSnapshot"
-msgid "at snapshot asking prices"
-msgstr "ที่ราคาขายของสแนปช็อต"
+msgid "at likely sale prices"
+msgstr "ตามราคาที่น่าจะขายได้"
 
 #. Note.
 #, fuzzy
@@ -10979,14 +10979,14 @@ msgstr "ต่ำกว่า 4p ต่อชิ้น"
 #. Figure note.
 #, fuzzy
 msgctxt "note.atStalePrices"
-msgid "At last snapshot asking prices"
-msgstr "ที่ราคาขายของสแนปช็อตล่าสุด"
+msgid "Likely sale prices, last snapshot"
+msgstr "ราคาที่น่าจะขายได้ จากข้อมูลล่าสุดที่มี"
 
 #. Figure note.
 #, fuzzy
 msgctxt "note.atSnapshotPrices"
-msgid "At snapshot asking prices"
-msgstr "ที่ราคาขายของสแนปช็อต"
+msgid "At likely sale prices"
+msgstr "ตามราคาที่น่าจะขายได้"
 
 #. Note.
 #, fuzzy
@@ -13618,7 +13618,7 @@ msgctxt "baro.col.credits"
 msgid "Credits"
 msgstr "เครดิต"
 
-#. Column header: current price.
+#. Column header: likely sale price now.
 #. Max 6 characters.
 #, fuzzy
 msgctxt "baro.col.now"
@@ -13635,8 +13635,8 @@ msgstr "90ว"
 #. Tooltip on the Now column header.
 #, fuzzy
 msgctxt "baro.col.nowHint"
-msgid "The average of up to five of the cheapest asks."
-msgstr "ค่าเฉลี่ยของราคาขายที่ถูกที่สุดไม่เกินห้ารายการ"
+msgid "What one copy would likely sell for now: the lowest ask, checked against recent sales."
+msgstr "ราคาที่หนึ่งชิ้นน่าจะขายได้ตอนนี้ คือราคาขายต่ำสุดเทียบกับการขายล่าสุด"
 
 #. Tooltip on the p/100d column header.
 #, fuzzy

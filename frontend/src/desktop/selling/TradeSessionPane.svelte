@@ -17,7 +17,7 @@
 import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   
   import { humanError } from '../../contracts/errors';
-  import { shortStamp } from '../../ui/format';
+  import { plat, shortStamp } from '../../ui/format';
   import { formatLocale, i18n, t } from '../../i18n/i18n.svelte';
   import type { MessageKey } from '../../i18n/en';
   const MODE_TEXT: Record<SessionMode, [MessageKey, MessageKey]> = {
@@ -369,7 +369,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
                       const name = parts.find(part => part.slug === slug)?.name ?? slug;
                       return `${name.startsWith(prefix) ? name.slice(prefix.length) : name}${count > 1 ? ` ×${count}` : ''}`;
                     }).join(', ') })}</small>
-                    {#if reference != null}<small>{t('session.setWins', { reference: `${Number(reference.toFixed(2))}p` })}</small>{/if}
+                    {#if reference != null}<small>{t('session.setWins', { reference: `${plat(reference)}p` })}</small>{/if}
                   {/if}
                   <button class="btn ghost xs compare-buyers" data-row={row.key} aria-expanded={buyerSelection?.key === row.key} aria-label={t('session.compareBuyersFor', { item: row.name })} onclick={() => compareBuyers(row)}>{t('session.compareBuyers')}</button>
                 </td>

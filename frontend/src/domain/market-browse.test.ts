@@ -295,9 +295,9 @@ describe('declaredMarket', () => {
   it('sends the stock list its declared keys, with only the item fields a planner reads', () => {
     const market = {
       catalog: { 'primed fury': 'fury' }, recipes: {},
-      items: { fury: { low5_avg: 142, medians_7d: [1, 2, 3], name: 'Primed Fury' } },
+      items: { fury: { low_sell: 142, medians_7d: [1, 2, 3], name: 'Primed Fury' } },
     } as unknown as Market;
-    expect(declaredMarket('baro_stock_rank', market)).toEqual({ catalog: { 'primed fury': 'fury' }, items: { fury: { low5_avg: 142 } } });
+    expect(declaredMarket('baro_stock_rank', market)).toEqual({ catalog: { 'primed fury': 'fury' }, items: { fury: { low_sell: 142 } } });
   });
 });
 
@@ -305,7 +305,7 @@ describe('baroStockList', () => {
   it("lists Baro's stock in the board's order, not by ducats", () => {
     const market = {
       catalog: { 'primed fury': 'fury', 'prisma skana': 'skana' },
-      items: { fury: { low5_avg: 142, avg: 140 }, skana: { low5_avg: 72, avg: 70 } },
+      items: { fury: { low_sell: 142, low5_avg: 150, avg: 140 }, skana: { low_sell: 72, avg: 70 } },
       baro: { inventory: [
         { item: 'Prisma Skana', ducats: 400 },
         { item: 'Cosmetic', ducats: 500 },

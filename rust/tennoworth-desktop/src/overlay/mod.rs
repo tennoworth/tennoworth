@@ -1435,8 +1435,8 @@ fn capture_and_recognize(
                 },
                 || wfm_trading::market::live_top::fetch_live_tops("pc", None, &queries, |_, _| {}),
             ) {
-                apply_live_asks(&mut result.slots, &live, |slug, ask| {
-                    market.overlay_live_value(slug, ask)
+                apply_live_asks(&mut result.slots, &live, |slug, asks| {
+                    market.overlay_live_value(slug, asks)
                 });
                 if state.lifecycle.is_current(&capture_id) {
                     *state
