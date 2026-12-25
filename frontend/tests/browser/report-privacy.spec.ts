@@ -10,7 +10,7 @@ async function leaks(page: Page) {
   return page.evaluate(async (names) => {
     const path = '/src/features/report/report.ts';
     const report = (await import(/* @vite-ignore */ path)) as typeof import('../../src/features/report/report');
-    const viewport = { w: innerWidth, h: innerHeight };
+    const viewport = report.windowRect();
     const texts = report.collectRegions(document.body, viewport).flatMap((r) => [r.name, ...r.facts.filter((f) => !f.private).flatMap((f) => [f.key, f.value])]);
     const textLeaks = texts.filter((text) => names.some((n) => text.includes(n)));
     // Every element showing a name sits under a blacked-out element.
@@ -65,7 +65,7 @@ test('buyer names in Compare buyers never reach a report', async ({ page }) => {
   const leaked = await page.evaluate(async (names) => {
     const path = '/src/features/report/report.ts';
     const report = (await import(/* @vite-ignore */ path)) as typeof import('../../src/features/report/report');
-    const texts = report.collectRegions(document.body, { w: innerWidth, h: innerHeight }).flatMap((r) => [r.name, ...r.facts.filter((f) => !f.private).map((f) => f.value)]);
+    const texts = report.collectRegions(document.body, report.windowRect()).flatMap((r) => [r.name, ...r.facts.filter((f) => !f.private).map((f) => f.value)]);
     const cells = Array.from(document.querySelectorAll('td')).filter((td) => names.includes((td.textContent ?? '').trim()));
     return { text: texts.filter((t) => names.some((n) => n && t.includes(n))), shown: cells.filter((td) => !report.isPrivate(td)).map((td) => td.textContent) };
   }, names.map((n) => n.trim()));

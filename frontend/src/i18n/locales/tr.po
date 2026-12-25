@@ -15321,26 +15321,26 @@ msgstr "Sonuncuyu geri al"
 #. Checkbox label under the picture.
 #, fuzzy
 msgctxt "report.blackout"
-msgid "Other players' names are blacked out. This picture will be public."
-msgstr "Diğer oyuncuların adları karartılır. Bu görsel herkese açık olacak."
+msgid "Other players' names are blacked out."
+msgstr "Diğer oyuncuların adları karartılır."
 
 #. Shown in place of the picture when No picture is chosen.
 #, fuzzy
 msgctxt "report.noPicture"
-msgid "Only the facts below and your note are posted."
-msgstr "Yalnızca aşağıdaki bilgiler ve notun paylaşılır."
+msgid "Only the facts below and your note are sent."
+msgstr "Yalnızca aşağıdaki bilgiler ve notun gönderilir."
 
 #. Notice when the window picture failed.
 #, fuzzy
 msgctxt "report.pictureFailed"
-msgid "Couldn’t take a picture of the window. The report can still be posted with the facts and your note."
-msgstr "Pencerenin resmi çekilemedi. Raporu yine de bilgiler ve notunla paylaşabilirsin."
+msgid "Couldn’t take a picture of the window. The report can still be sent with the facts and your note."
+msgstr "Pencerenin resmi çekilemedi. Raporu yine de bilgiler ve notunla gönderebilirsin."
 
 #. Accessible description of the picture preview.
 #, fuzzy
 msgctxt "report.pictureAlt"
-msgid "The picture that will be posted"
-msgstr "Paylaşılacak resim"
+msgid "The picture that will be sent"
+msgstr "Gönderilecek resim"
 
 #. Label above the list of facts.
 #, fuzzy
@@ -15447,8 +15447,167 @@ msgstr "Raporu kaydet"
 #. Fine print under the send buttons.
 #, fuzzy
 msgctxt "report.public"
-msgid "Public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
-msgstr "Herkese açık: Herkes issue'yu okuyabilir ve yukarıdaki resmi aynen görebilir. Bir GitHub hesabın olmalı; yeni ve anonim bir hesap da olur. warframe.market adın ve oyun hesabın asla eklenmez."
+msgid "Post on GitHub is public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
+msgstr "GitHub’da paylaşmak herkese açıktır: Herkes issue’yu okuyabilir ve yukarıdaki resmi aynen görebilir. Bir GitHub hesabın olmalı; yeni ve anonim bir hesap da olur. warframe.market adın ve oyun hesabın asla eklenmez."
+
+#. Fine print under the send buttons: who can read a report sent with Send, and for how long.
+#, fuzzy
+msgctxt "report.private"
+msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "Gönder herkese açık değildir: rapor TennoWorth’ün sorumlusuna gider; sorumlu, sözlerini veya resmini sana sormadan asla herkese açık bir issue’ya kopyalamaz. Raporu Cloudflare taşır ve teknik olarak okuyabilir. Resimler ve Discord adın 90 gün sonra, geri kalanı bir yıl sonra silinir; sunucu yedekleri kopyaları daha uzun tutabilir."
+
+#. Label of the optional field for a name to reply to.
+#, fuzzy
+msgctxt "report.contact"
+msgid "Discord name"
+msgstr "Discord adı"
+
+#. Hint after the Discord name label.
+#, fuzzy
+msgctxt "report.contactHint"
+msgid "optional, for a reply"
+msgstr "isteğe bağlı, yanıt için"
+
+#. Text under the Discord name field. Send is the button that sends the report privately.
+#, fuzzy
+msgctxt "report.contactHelp"
+msgid "Goes only with Send, never to GitHub, and is deleted after 90 days."
+msgstr "Yalnızca Gönder ile gider, GitHub’a asla gitmez ve 90 gün sonra silinir."
+
+#. Primary button: send the report privately to the maintainer.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.send"
+msgid "Send"
+msgstr "Gönder"
+
+#. The Send button while the report is on its way.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sending"
+msgid "Sending…"
+msgstr "Gönderiliyor…"
+
+#. The Send button after a failed send.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sendAgain"
+msgid "Send again"
+msgstr "Yeniden gönder"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.unconfirmed"
+msgid "Couldn’t confirm that the report arrived. Your report is still here, and sending it again never makes a copy. You can also post it on GitHub."
+msgstr "Raporun ulaştığı doğrulanamadı. Rapor hâlâ burada ve yeniden göndermek asla kopya oluşturmaz. GitHub’da da paylaşabilirsin."
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.busy"
+msgid "TennoWorth can’t take more reports right now. Your report is still here: send it again later, or post it on GitHub."
+msgstr "TennoWorth şu anda daha fazla rapor alamıyor. Raporun hâlâ burada: daha sonra yeniden gönder ya da GitHub’da paylaş."
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.refused"
+msgid "TennoWorth couldn’t accept this report. Try a shorter note or no picture, or post it on GitHub."
+msgstr "TennoWorth bu raporu kabul edemedi. Daha kısa bir notla veya resimsiz dene ya da GitHub’da paylaş."
+
+#. Error after sending a report the player changed since an earlier try. Send again is the button.
+#, fuzzy
+msgctxt "report.failed.earlier"
+msgid "This report already arrived, with the code {code}, but maybe without your last changes. Send again sends this version as a new report."
+msgstr "Bu rapor {code} koduyla zaten ulaştı, ama belki son değişikliklerin olmadan. Yeniden gönder, bu sürümü yeni bir rapor olarak iletir."
+
+#. Follows the error after a failed send with a picture. No picture is a button in the report.
+#, fuzzy
+msgctxt "report.failed.slow"
+msgid "If your connection is slow, No picture makes the report much smaller."
+msgstr "Bağlantın yavaşsa resimsiz rapor çok daha küçük olur."
+
+#. Status above the Send, Post on GitHub and Save buttons while they are off for a moment.
+#, fuzzy
+msgctxt "report.waiting"
+msgid "Reading the app state. The buttons work once all of it is shown."
+msgstr "Uygulama durumu okunuyor. Hepsi gösterilince düğmeler çalışır."
+
+#. Message after the player closed a report while it was being saved.
+#, fuzzy
+msgctxt "report.closedUnsaved"
+msgid "Couldn’t save the report you closed: {error}"
+msgstr "Kapattığın rapor kaydedilemedi: {error}"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.sent"
+msgid "The report you closed arrived, with the code {code}."
+msgstr "Kapattığın rapor {code} koduyla ulaştı."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.unconfirmed"
+msgid "Couldn’t confirm that the report you closed arrived."
+msgstr "Kapattığın raporun ulaştığı doğrulanamadı."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.earlier"
+msgid "The report you closed already arrived, with the code {code}, but maybe without your last changes."
+msgstr "Kapattığın rapor {code} koduyla zaten ulaşmıştı, ama belki son değişikliklerin olmadan."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.refused"
+msgid "TennoWorth couldn’t accept the report you closed."
+msgstr "TennoWorth kapattığın raporu kabul edemedi."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.busy"
+msgid "TennoWorth can’t take more reports right now, so the report you closed did not arrive."
+msgstr "TennoWorth şu anda daha fazla rapor alamıyor, bu yüzden kapattığın rapor ulaşmadı."
+
+#. After a failed send, with the saved file’s path.
+#, fuzzy
+msgctxt "report.failed.saved"
+msgid "A copy is saved at {path}."
+msgstr "Bir kopyası şuraya kaydedildi: {path}."
+
+#. Title rail after sending the report.
+#, fuzzy
+msgctxt "report.done.sent"
+msgid "Sent"
+msgstr "Gönderildi"
+
+#. Text after sending the report.
+#, fuzzy
+msgctxt "report.sentThanks"
+msgid "Thank you. Your report reached TennoWorth’s maintainer. It is not public."
+msgstr "Teşekkürler. Raporun TennoWorth’ün sorumlusuna ulaştı. Herkese açık değil."
+
+#. After a report was sent without its picture.
+#, fuzzy
+msgctxt "report.sentNoPicture"
+msgid "The picture did not fit and was not sent."
+msgstr "Resim sığmadı ve gönderilmedi."
+
+#. Follows “The picture did not fit and was not sent.”, with the saved file’s path.
+#, fuzzy
+msgctxt "report.sentCopy"
+msgid "The whole report, picture included, is saved at {path}."
+msgstr "Resim dahil raporun tamamı şuraya kaydedildi: {path}."
+
+#. Label before the short code of a sent report.
+#, fuzzy
+msgctxt "report.sentCode"
+msgid "Report code"
+msgstr "Rapor kodu"
+
+#. Text under the report code.
+#, fuzzy
+msgctxt "report.sentHow"
+msgid "Quote this code on Discord to ask about your report or have it deleted."
+msgstr "Raporunu sormak veya sildirmek için bu kodu Discord’da belirt."
 
 #. Fine print while no type is chosen.
 #, fuzzy
@@ -15503,6 +15662,18 @@ msgstr "Issue formu tarayıcında açıldı; başlık, bilgiler ve notun dolduru
 msgctxt "report.step.openedAdd"
 msgid "Issue #{number} opened in your browser."
 msgstr "Issue #{number} tarayıcında açıldı."
+
+#. Step 1 after posting, when the browser could not be opened. The link field is under the steps.
+#, fuzzy
+msgctxt "report.step.link"
+msgid "Open the link below in your browser."
+msgstr "Aşağıdaki bağlantıyı tarayıcında aç."
+
+#. Follows the step above. Copying the link replaces the picture or the text on the clipboard. {button} is the name of a button below the steps.
+#, fuzzy
+msgctxt "report.step.linkCopy"
+msgid "If you copy it, press {button} before you paste on GitHub."
+msgstr "Bağlantıyı kopyalarsan GitHub’da yapıştırmadan önce {button} düğmesine bas."
 
 #. Step 2 after posting.
 #, fuzzy
@@ -15663,8 +15834,8 @@ msgstr "Yeni rapor paylaşmak yerine onu aç ve yorum ekle."
 #. Website: fine print in the report sheet.
 #, fuzzy
 msgctxt "report.site.public"
-msgid "Opens GitHub · Reports are public · You need a GitHub account; a new anonymous one is fine."
-msgstr "GitHub'ı açar · Raporlar herkese açıktır · Bir GitHub hesabın olmalı; yeni ve anonim bir hesap da olur."
+msgid "Post on GitHub is public and needs a GitHub account; a new anonymous one is fine."
+msgstr "GitHub’da paylaşmak herkese açıktır ve bir GitHub hesabı gerektirir; yeni ve anonim bir hesap da olur."
 
 #. Website button: copy the report text, for Discord.
 #, fuzzy
@@ -15828,6 +15999,12 @@ msgstr "TennoWorth hesabı ya da envanter yüklemesi yoktur: site yalnızca herk
 msgctxt "faq.local.a2"
 msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with."
 msgstr "Web sitesi analitiği yok. İsteğe bağlı masaüstü kullanım paylaşımı sen etkinleştirene kadar kapalıdır; fiyat paylaşımı da öyle - bu, platin karşılığı yaptığın takasların ögesini ve fiyatını gönderir, kiminle takas yaptığını asla göndermez."
+
+#. FAQ answer. Keep the tags and the technical names in <code>.
+#, fuzzy
+msgctxt "faq.local.sent"
+msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own."
+msgstr "Bir rapor yalnızca sen gönderdiğinde, paylaştığında veya kopyaladığında çıkar. Gönder, onu teknik olarak okuyabilecek olan Cloudflare üzerinden TennoWorth’ün sorumlusuna iletir ve asla herkese açık yapmaz. İncelemede gördüklerini içerir; bunların arasında sahip olduğun eşyalar da olabilir."
 
 #. Question.
 #, fuzzy

@@ -309,6 +309,10 @@ export async function installPreview() {
       const stem = `${String(args?.date)}-report`;
       return Promise.resolve({ folder, picture: args?.pngBase64 ? `${folder}/${stem}.png` : null, text: `${folder}/${stem}.txt` });
     }
+    if (cmd === 'send_report') {
+      (globalThis as Record<string, unknown>).__previewSentReport = args?.report;
+      return Promise.resolve({ status: 204, pictureLeftOut: false });
+    }
     if (cmd === 'open_reports') {
       return Promise.resolve({ generated: '2026-12-20T12:00:00Z', items: { arcane_energize: [{ number: 812, opened: '2026-12-18' }] } });
     }

@@ -995,7 +995,8 @@ the inversion is the light bar itself and hover is `--rail-hover` instead.
 ### Point and report
 
 Send feedback (the sidebar foot and the More menu) lets the player show what
-is wrong instead of describing it, and posts it as a public GitHub issue.
+is wrong instead of describing it, and sends it privately to the maintainer or
+posts it as a public GitHub issue.
 
 - **Point.** The window is frozen as a picture of TennoWorth's own webview
   (never the desktop or the game), taken as reporting starts, and marking
@@ -1008,7 +1009,10 @@ is wrong instead of describing it, and posts it as a public GitHub issue.
   number square, never amber: a mark is not a caution. A bar at the top says
   what to do, counts the marks and offers Review report, which also works with
   no marks (the picture is then the whole window). When the picture cannot be
-  taken, reporting goes straight to the review, whose notice says so.
+  taken, reporting goes straight to the review, whose notice says so. On Linux
+  the marking screen and the drawer cover the window and never its transparent
+  margin, and the picture and the window size leave that margin out
+  (`windowRect` in `report.ts`).
 - **From a row.** A right-click on any table row opens a menu (the shared
   menu shape: `--panel-2`, ink outline, offset shadow) with "This price looks
   wrong" for a priced item and "Report this row…"; either marks that row and
@@ -1023,11 +1027,36 @@ is wrong instead of describing it, and posts it as a public GitHub issue.
   app state in place, between the facts and the note, so choosing it never drops
   the marks or what was typed: a checkbox for the snapshot, another for recent
   problems when there are some, and a disclosure with exactly what goes.
-  A post or save pressed while it is still being read waits for it. The crop takes in at
+  While ticked app state is still being read (1.5 seconds at most), Send, Post on
+  GitHub… and Save the report are held and a status line above them says why, so
+  nothing leaves that the review has not shown. The crop takes in at
   least 560px and no wider than 2.4:1, so one cell keeps its row around it.
-  The footer's fine print says the issue and the picture are public; Save the
-  report sits before the primary Post on GitHub…, both off until a type is
-  chosen.
+  Last comes an optional Discord name for a reply, with help text saying it goes
+  only with Send and is deleted after 90 days. The footer's fine print says who
+  can read a sent report and for how long, then that Post on GitHub is public.
+  Save the report and Post on GitHub… sit before the primary Send, all off
+  until a type is chosen.
+- **Send.** The button reads Sending… and the fields are inert while the report
+  is on its way. Success replaces the review with a Sent rail, the report code
+  (the first eight characters of its reference, in mono) and Open Discord. When
+  the picture did not fit, it says so and names the saved copy. A failure keeps
+  everything in place: one `.err` alert says whether the report was refused,
+  could not be taken now or could not be confirmed, and where the copy was
+  saved; the button becomes Send again, and Post on GitHub… stays beside it.
+  With a picture and no answer, the alert also suggests No picture, and a
+  toggle for it stands left of the actions, because in a short window the
+  picture's own choice is scrolled away. When a
+  report already arrived but perhaps without the last changes, it gives that
+  report's code and Send again sends this version as a new one. A report closed
+  while it is on its way still gets its answer in a toast: what the inbox said,
+  the code when it arrived, and the saved copy. A save that fails after closing
+  is said the same way. Quitting while a report is on its way saves it in the
+  reports folder first, with a line saying that it may not have arrived.
+  Closing cancels a Post, and never a Save. These toasts
+  are about something no longer on screen, so only a plain success fades, none
+  replaces another, and they stand below the header, clear of each view's own
+  corner. While a dialog is open it holds them: under the review's title rail,
+  or in the corner while marking.
 - **Names private by default.** Anything marked `data-report-private` is
   blacked out in the picture (a solid `--fg` fill) and its facts read
   "hidden (player name)", unticked and disabled: every other player's name
@@ -1052,16 +1081,21 @@ is wrong instead of describing it, and posts it as a public GitHub issue.
   whose comment box a link cannot fill, so the note and figures go on the
   clipboard as text and the picture is a second paste, with Copy picture beside
   it. Save the report alone is for
-  players without a GitHub account and offers Open Discord. A browser that
-  cannot open shows the link as text, as Send feedback always did.
+  players without a GitHub account and offers Open Discord. When the browser
+  cannot open, step 1 points to the link shown as text below, says which button
+  restores the clipboard after copying it, and Open it again reads Try again.
+  The steps never say the form opened unless it did.
 
 - **On the site.** The hosted landing has no window picture: the page is
   public. A right-click on a market row, or a long press on a phone, opens a
   `dialog.cryptobox` report sheet for that row: the same type choice, the
-  row's figures as ticked facts, "Already reported?" from the same-origin
-  `open-reports.json`, a note, then Cancel, Copy report (for Discord) and
-  the primary Post on GitHub… link, which opens the prefilled form marked
-  Website. The footer says how to reach it ("Wrong price? Right-click or
+  row's figures and the page's own facts as ticked facts, "Already reported?"
+  from the same-origin `open-reports.json`, a note and the optional Discord
+  name, then Cancel, Copy report (for Discord), the Post on GitHub… link, which
+  opens the prefilled form marked Website, and the primary Send, which never
+  carries a picture and fails and succeeds as it does in the app, except that the
+  sheet cannot be closed while a report is on its way: a page has no folder to
+  save the note in. The footer says how to reach it ("Wrong price? Right-click or
   long-press its row."). `site-report.spec.ts` covers both themes from
   320px.
 

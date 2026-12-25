@@ -68,6 +68,7 @@ const COMMANDS: &[&str] = &[
     "capture_report_picture",
     "copy_report_picture",
     "save_report",
+    "send_report",
     "show_saved_reports",
     "open_reports",
     "recheck_watch_offer",

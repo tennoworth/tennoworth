@@ -119,12 +119,35 @@ export interface OpenIssue { number: number; opened: string }
 /** Open "price looks wrong" issues by item slug, as the site publishes them. */
 export interface OpenReports { generated: string; items: Record<string, OpenIssue[]> }
 
+/** A reviewed report as the private inbox takes it (docs/feedback-inbox.md). */
+export interface PrivateReport {
+  v: 1;
+  /** Made once per report and kept across resends, so sending again never duplicates it. */
+  ref: string;
+  kind: 'wrong' | 'broke' | 'confusing' | 'idea';
+  surface: 'desktop' | 'website';
+  version: string;
+  os: string | null;
+  item: string | null;
+  text: string;
+  contact: string | null;
+  picture: string | null;
+}
+
+export interface SendAnswer {
+  status: number;
+  /** The inbox had no room for the picture, so `status` answers the report without it. */
+  pictureLeftOut: boolean;
+}
+
 export interface ReportCapability {
   /** A PNG of this window as it looks now. */
   captureReportPicture(): Promise<ArrayBuffer>;
   /** Puts a reviewed PNG on the clipboard, for pasting into the GitHub issue. */
   copyReportPicture(pngBase64: string): Promise<void>;
   saveReport(report: { date: string; subject: string; text: string; pngBase64: string | null }): Promise<SavedReport>;
+  /** Sends to the maintainer's private inbox. Rejects when no answer came. */
+  sendReport(report: PrivateReport): Promise<SendAnswer>;
   showSavedReports(): Promise<void>;
   /** Open price reports by item; empty when the list cannot be read. */
   openReports(): Promise<OpenReports>;

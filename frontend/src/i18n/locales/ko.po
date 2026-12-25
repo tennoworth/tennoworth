@@ -15321,26 +15321,26 @@ msgstr "마지막 취소"
 #. Checkbox label under the picture.
 #, fuzzy
 msgctxt "report.blackout"
-msgid "Other players' names are blacked out. This picture will be public."
-msgstr "다른 플레이어 이름은 가려집니다. 이 이미지는 공개됩니다."
+msgid "Other players' names are blacked out."
+msgstr "다른 플레이어 이름은 가려집니다."
 
 #. Shown in place of the picture when No picture is chosen.
 #, fuzzy
 msgctxt "report.noPicture"
-msgid "Only the facts below and your note are posted."
-msgstr "아래 정보와 메모만 게시됩니다."
+msgid "Only the facts below and your note are sent."
+msgstr "아래 정보와 메모만 전송됩니다."
 
 #. Notice when the window picture failed.
 #, fuzzy
 msgctxt "report.pictureFailed"
-msgid "Couldn’t take a picture of the window. The report can still be posted with the facts and your note."
-msgstr "창을 캡처하지 못했습니다. 정보와 메모만으로도 보고를 게시할 수 있습니다."
+msgid "Couldn’t take a picture of the window. The report can still be sent with the facts and your note."
+msgstr "창을 캡처하지 못했습니다. 정보와 메모만으로도 보고를 보낼 수 있습니다."
 
 #. Accessible description of the picture preview.
 #, fuzzy
 msgctxt "report.pictureAlt"
-msgid "The picture that will be posted"
-msgstr "게시될 이미지"
+msgid "The picture that will be sent"
+msgstr "보낼 이미지"
 
 #. Label above the list of facts.
 #, fuzzy
@@ -15447,8 +15447,167 @@ msgstr "보고 저장"
 #. Fine print under the send buttons.
 #, fuzzy
 msgctxt "report.public"
-msgid "Public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
-msgstr "공개: 누구나 이슈를 읽고 위 이미지를 그대로 볼 수 있습니다. GitHub 계정이 필요하며, 새 익명 계정이어도 괜찮습니다. warframe.market 이름과 게임 계정은 포함되지 않습니다."
+msgid "Post on GitHub is public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
+msgstr "GitHub에 게시하면 공개됩니다. 누구나 이슈를 읽고 위 이미지를 그대로 볼 수 있습니다. GitHub 계정이 필요하며, 새 익명 계정이어도 괜찮습니다. warframe.market 이름과 게임 계정은 포함되지 않습니다."
+
+#. Fine print under the send buttons: who can read a report sent with Send, and for how long.
+#, fuzzy
+msgctxt "report.private"
+msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "보내기는 공개되지 않습니다. 보고는 TennoWorth 관리자에게 전달되며, 관리자는 묻지 않고 작성한 글이나 이미지를 공개 이슈에 옮기지 않습니다. Cloudflare가 전송을 맡으며 기술적으로 내용을 읽을 수 있습니다. 이미지와 Discord 이름은 90일 뒤, 나머지는 1년 뒤에 삭제되며, 서버 백업에는 더 오래 남을 수 있습니다."
+
+#. Label of the optional field for a name to reply to.
+#, fuzzy
+msgctxt "report.contact"
+msgid "Discord name"
+msgstr "Discord 이름"
+
+#. Hint after the Discord name label.
+#, fuzzy
+msgctxt "report.contactHint"
+msgid "optional, for a reply"
+msgstr "선택 사항, 답변용"
+
+#. Text under the Discord name field. Send is the button that sends the report privately.
+#, fuzzy
+msgctxt "report.contactHelp"
+msgid "Goes only with Send, never to GitHub, and is deleted after 90 days."
+msgstr "보내기를 누를 때만 전달되고 GitHub에는 보내지 않으며, 90일 뒤에 삭제됩니다."
+
+#. Primary button: send the report privately to the maintainer.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.send"
+msgid "Send"
+msgstr "보내기"
+
+#. The Send button while the report is on its way.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sending"
+msgid "Sending…"
+msgstr "보내는 중…"
+
+#. The Send button after a failed send.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sendAgain"
+msgid "Send again"
+msgstr "다시 보내기"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.unconfirmed"
+msgid "Couldn’t confirm that the report arrived. Your report is still here, and sending it again never makes a copy. You can also post it on GitHub."
+msgstr "보고가 도착했는지 확인하지 못했습니다. 보고는 여기에 그대로 있으며, 다시 보내도 중복되지 않습니다. GitHub에 게시할 수도 있습니다."
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.busy"
+msgid "TennoWorth can’t take more reports right now. Your report is still here: send it again later, or post it on GitHub."
+msgstr "TennoWorth가 지금은 보고를 더 받을 수 없습니다. 보고는 여기에 그대로 있습니다. 나중에 다시 보내거나 GitHub에 게시하세요."
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.refused"
+msgid "TennoWorth couldn’t accept this report. Try a shorter note or no picture, or post it on GitHub."
+msgstr "TennoWorth가 이 보고를 받지 못했습니다. 메모를 줄이거나 이미지 없이 시도하거나 GitHub에 게시하세요."
+
+#. Error after sending a report the player changed since an earlier try. Send again is the button.
+#, fuzzy
+msgctxt "report.failed.earlier"
+msgid "This report already arrived, with the code {code}, but maybe without your last changes. Send again sends this version as a new report."
+msgstr "이 보고는 이미 도착했지만(코드 {code}) 마지막 변경 사항이 빠졌을 수 있습니다. 다시 보내기를 누르면 이 버전을 새 보고로 보냅니다."
+
+#. Follows the error after a failed send with a picture. No picture is a button in the report.
+#, fuzzy
+msgctxt "report.failed.slow"
+msgid "If your connection is slow, No picture makes the report much smaller."
+msgstr "연결이 느리다면 이미지 없이 보낼 때 보고가 훨씬 작아집니다."
+
+#. Status above the Send, Post on GitHub and Save buttons while they are off for a moment.
+#, fuzzy
+msgctxt "report.waiting"
+msgid "Reading the app state. The buttons work once all of it is shown."
+msgstr "앱 상태를 읽는 중입니다. 모두 표시되면 버튼을 사용할 수 있습니다."
+
+#. Message after the player closed a report while it was being saved.
+#, fuzzy
+msgctxt "report.closedUnsaved"
+msgid "Couldn’t save the report you closed: {error}"
+msgstr "닫은 보고를 저장하지 못했습니다: {error}"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.sent"
+msgid "The report you closed arrived, with the code {code}."
+msgstr "닫은 보고가 도착했습니다(코드 {code})."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.unconfirmed"
+msgid "Couldn’t confirm that the report you closed arrived."
+msgstr "닫은 보고가 도착했는지 확인하지 못했습니다."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.earlier"
+msgid "The report you closed already arrived, with the code {code}, but maybe without your last changes."
+msgstr "닫은 보고는 이미 도착했지만(코드 {code}) 마지막 변경 사항이 빠졌을 수 있습니다."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.refused"
+msgid "TennoWorth couldn’t accept the report you closed."
+msgstr "TennoWorth가 닫은 보고를 받지 못했습니다."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.busy"
+msgid "TennoWorth can’t take more reports right now, so the report you closed did not arrive."
+msgstr "TennoWorth가 지금은 보고를 더 받을 수 없어 닫은 보고가 도착하지 않았습니다."
+
+#. After a failed send, with the saved file’s path.
+#, fuzzy
+msgctxt "report.failed.saved"
+msgid "A copy is saved at {path}."
+msgstr "사본이 {path}에 저장되었습니다."
+
+#. Title rail after sending the report.
+#, fuzzy
+msgctxt "report.done.sent"
+msgid "Sent"
+msgstr "보냄"
+
+#. Text after sending the report.
+#, fuzzy
+msgctxt "report.sentThanks"
+msgid "Thank you. Your report reached TennoWorth’s maintainer. It is not public."
+msgstr "감사합니다. 보고가 TennoWorth 관리자에게 도착했습니다. 공개되지 않습니다."
+
+#. After a report was sent without its picture.
+#, fuzzy
+msgctxt "report.sentNoPicture"
+msgid "The picture did not fit and was not sent."
+msgstr "이미지는 용량이 맞지 않아 보내지 않았습니다."
+
+#. Follows “The picture did not fit and was not sent.”, with the saved file’s path.
+#, fuzzy
+msgctxt "report.sentCopy"
+msgid "The whole report, picture included, is saved at {path}."
+msgstr "이미지를 포함한 전체 보고가 {path}에 저장되었습니다."
+
+#. Label before the short code of a sent report.
+#, fuzzy
+msgctxt "report.sentCode"
+msgid "Report code"
+msgstr "보고 코드"
+
+#. Text under the report code.
+#, fuzzy
+msgctxt "report.sentHow"
+msgid "Quote this code on Discord to ask about your report or have it deleted."
+msgstr "보고에 대해 묻거나 삭제를 요청하려면 Discord에서 이 코드를 알려 주세요."
 
 #. Fine print while no type is chosen.
 #, fuzzy
@@ -15503,6 +15662,18 @@ msgstr "브라우저에서 이슈 양식이 열렸고 제목, 정보, 메모가 
 msgctxt "report.step.openedAdd"
 msgid "Issue #{number} opened in your browser."
 msgstr "브라우저에서 이슈 #{number}을(를) 열었습니다."
+
+#. Step 1 after posting, when the browser could not be opened. The link field is under the steps.
+#, fuzzy
+msgctxt "report.step.link"
+msgid "Open the link below in your browser."
+msgstr "아래 링크를 브라우저에서 여세요."
+
+#. Follows the step above. Copying the link replaces the picture or the text on the clipboard. {button} is the name of a button below the steps.
+#, fuzzy
+msgctxt "report.step.linkCopy"
+msgid "If you copy it, press {button} before you paste on GitHub."
+msgstr "링크를 복사했다면 GitHub에 붙여넣기 전에 {button} 버튼을 누르세요."
 
 #. Step 2 after posting.
 #, fuzzy
@@ -15663,8 +15834,8 @@ msgstr "새 보고를 올리는 대신 열어서 댓글을 추가하세요."
 #. Website: fine print in the report sheet.
 #, fuzzy
 msgctxt "report.site.public"
-msgid "Opens GitHub · Reports are public · You need a GitHub account; a new anonymous one is fine."
-msgstr "GitHub를 엽니다 · 보고는 공개됩니다 · GitHub 계정이 필요하며, 새 익명 계정이어도 괜찮습니다."
+msgid "Post on GitHub is public and needs a GitHub account; a new anonymous one is fine."
+msgstr "GitHub에 게시하면 공개되며 GitHub 계정이 필요합니다. 새 익명 계정이어도 괜찮습니다."
 
 #. Website button: copy the report text, for Discord.
 #, fuzzy
@@ -15828,6 +15999,12 @@ msgstr "TennoWorth 계정도, 인벤토리 업로드도 없습니다. 사이트�
 msgctxt "faq.local.a2"
 msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with."
 msgstr "웹사이트 분석 도구는 없습니다. 선택 사항인 데스크톱 사용 현황 공유는 직접 켜기 전까지 꺼져 있으며, 가격 공유도 마찬가지입니다. 가격 공유는 플래티넘 거래의 아이템과 가격만 보내고, 거래 상대는 절대 보내지 않습니다."
+
+#. FAQ answer. Keep the tags and the technical names in <code>.
+#, fuzzy
+msgctxt "faq.local.sent"
+msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own."
+msgstr "보고는 직접 보내거나 게시하거나 복사할 때만 나갑니다. 보내기를 누르면 Cloudflare를 거쳐 TennoWorth 관리자에게 전달되며 공개되지 않습니다. Cloudflare는 기술적으로 내용을 읽을 수 있습니다. 검토 화면에 표시된 내용이 담기며, 보유한 아이템이 포함될 수 있습니다."
 
 #. Question.
 #, fuzzy

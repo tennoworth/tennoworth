@@ -265,10 +265,10 @@ DE public data  ── drop tables + world state ►      └── optional WFM
   two desktop opt-ins, both off by default: a daily
   [installation count](docs/usage-counting.md) and anonymous
   [price reports](docs/price-reports.md) of your platinum trades. A private
-  [feedback inbox](docs/feedback-inbox.md) for reports you choose to send and a
-  [problem-code counter](docs/diagnostics-counts.md) for
-  players who opt in are being prepared; nothing in the app or site uses either
-  yet.
+  [feedback inbox](docs/feedback-inbox.md) takes the reports you choose to
+  send from the app or the site. A
+  [problem-code counter](docs/diagnostics-counts.md) for players who opt in is
+  being prepared; nothing in the app or site uses it yet.
 - The desktop scan extracts the session values needed to request inventory
   from Digital Extremes. The resulting inventory, snapshots, settings, watches,
   ledger, protected selling plan, notification history, and pending listing

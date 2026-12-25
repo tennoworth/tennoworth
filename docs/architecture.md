@@ -52,7 +52,7 @@ rust/
       diagnostics/           local problem history and crash records: fixed codes, never sent automatically
       notifications/         notification delivery and clock-driven reminders
       clipboard.rs           the process-lifetime clipboard owner
-      report.rs              a report's window picture, its clipboard copy and saved files, the open-reports list
+      report.rs              a report's window picture, the private send, its clipboard copy and saved files, the open-reports list
       announcements.rs       the curated feed and its notifications
       browser.rs             opening links in the host browser (outside an AppImage's libraries)
     persistence/             schema, record types, table operations, key storage
@@ -370,6 +370,12 @@ Every 15 minutes `tennoworth-pipeline open-reports` writes
 (`{generated, items: {slug: [{number, opened}]}}`, newest first, five at most;
 never titles, which anyone can write). The report flows read it for "Already
 reported?"; no client asks GitHub.
+Send in the report flows posts to `/api/feedback/report`: the desktop from
+Rust (`send_report`), the site to its own origin without a picture. One random
+reference per report is kept across resends, so 409 (already kept) counts as
+sent. 422 means a valid report whose picture cannot be kept: the desktop sends
+the same reference once more without it. Nothing else is resent without the
+player. Development builds send only to `TENNOWORTH_FEEDBACK_URL`, when set.
 Freshness is attached to the evidence actually fetched. Unavailable, malformed,
 unchanged, and authoritative-empty inputs are distinct outcomes.
 

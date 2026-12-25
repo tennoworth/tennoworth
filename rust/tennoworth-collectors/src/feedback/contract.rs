@@ -4,7 +4,7 @@ use base64::Engine as _;
 use serde::Deserialize;
 
 pub const CONTRACT_VERSION: u32 = 1;
-/// GitHub's own limit on an issue body, so a report can still become an issue.
+/// Room for a long note and the whole app state.
 pub const MAX_TEXT_BYTES: usize = 64 * 1024;
 /// Enough for a readable picture of the app window; the client shrinks more.
 pub const MAX_PICTURE_BYTES: usize = 3 * 512 * 1024;

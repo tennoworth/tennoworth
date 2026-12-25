@@ -1,6 +1,7 @@
 // Point-and-report: what a player marked, what the app knew about it, and the
-// GitHub issue that carries both. Reports go to the public tracker.
-import type { OpenIssue, OpenReports } from '../../contracts/desktop';
+// report that carries both: sent privately to the maintainer, or posted to the
+// public tracker.
+import type { OpenIssue, OpenReports, PrivateReport } from '../../contracts/desktop';
 import { signatureText } from '../feedback/feedback';
 
 export type ReportType = 'wrong' | 'broke' | 'confusing' | 'idea';
@@ -40,12 +41,30 @@ const MAX_REGIONS = 4000;
 const MAX_TEXT = 80;
 
 const clean = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
-const short = (text: string) => (text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT - 1)}…` : text);
+const short = (text: string) => (text.length > MAX_TEXT ? `${cut(text, MAX_TEXT - 1)}…` : text);
 
-function visibleRect(el: Element, viewport: { w: number; h: number }): Rect | null {
+/** The start of a text, never ending in half an emoji. */
+function cut(text: string, max: number): string {
+  const start = text.slice(0, max);
+  return start.length < text.length && /[\uD800-\uDBFF]$/.test(start) ? start.slice(0, -1) : start;
+}
+/** Half an emoji, which a paste can leave behind, refuses the whole report. */
+const wellFormed = (text: string) => text.replace(/\p{Surrogate}/gu, '\uFFFD');
+
+/** TennoWorth's window inside the page: on Linux the page also holds a
+ *  transparent margin around the window. */
+export function windowRect(): Rect {
+  const app = document.documentElement.hasAttribute('data-window-inset') ? document.getElementById('app') : null;
+  if (!app) return { x: 0, y: 0, w: innerWidth, h: innerHeight };
+  const r = app.getBoundingClientRect();
+  return { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+}
+
+/** What of an element shows in the window, measured from the window's corner. */
+function visibleRect(el: Element, frame: Rect): Rect | null {
   const r = el.getBoundingClientRect();
-  let x0 = Math.max(0, r.left), y0 = Math.max(0, r.top);
-  let x1 = Math.min(viewport.w, r.right), y1 = Math.min(viewport.h, r.bottom);
+  let x0 = Math.max(frame.x, r.left), y0 = Math.max(frame.y, r.top);
+  let x1 = Math.min(frame.x + frame.w, r.right), y1 = Math.min(frame.y + frame.h, r.bottom);
   // A row scrolled out of its pane is not on screen, whatever its box says.
   for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
     const style = getComputedStyle(a);
@@ -57,7 +76,7 @@ function visibleRect(el: Element, viewport: { w: number; h: number }): Rect | nu
   if (x1 - x0 < 4 || y1 - y0 < 4) return null;
   const style = getComputedStyle(el);
   if (style.visibility === 'hidden' || style.display === 'none' || Number(style.opacity) === 0) return null;
-  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  return { x: x0 - frame.x, y: y0 - frame.y, w: x1 - x0, h: y1 - y0 };
 }
 
 const isMarked = (el: Element | null | undefined) => !!el?.closest('[data-report-private]');
@@ -131,11 +150,11 @@ function heading(el: Element): string {
   return h && !isPrivate(h) ? short(readText(h)) : '';
 }
 
-export function collectRegions(root: Element, viewport: { w: number; h: number }, skip?: Element | null): Region[] {
+export function collectRegions(root: Element, frame: Rect, skip?: Element | null): Region[] {
   const out: Region[] = [];
   const push = (el: Element, region: Omit<Region, keyof Rect | 'element'>) => {
     if (out.length >= MAX_REGIONS || (skip && skip.contains(el))) return;
-    const rect = visibleRect(el, viewport);
+    const rect = visibleRect(el, frame);
     if (rect) out.push({ ...rect, ...region, element: el });
   };
   for (const row of Array.from(root.querySelectorAll<HTMLTableRowElement>('tbody tr'))) {
@@ -176,7 +195,7 @@ export function pointableRoot(doc: Document, skip?: Element | null): Element {
 
 /** Rectangles of other players' names on screen, blacked out in the picture by default.
  *  A private column header hides its whole column. */
-export function privateRects(root: Element, viewport: { w: number; h: number }): Rect[] {
+export function privateRects(root: Element, frame: Rect): Rect[] {
   const hidden = new Set<Element>(root.querySelectorAll('[data-report-private]'));
   for (const th of Array.from(root.querySelectorAll<HTMLTableCellElement>('thead th[data-report-private]'))) {
     const table = th.closest('table');
@@ -184,7 +203,7 @@ export function privateRects(root: Element, viewport: { w: number; h: number }):
       for (const cell of Array.from(row.cells)) if (headerOf(cell) === th) hidden.add(cell);
     }
   }
-  return Array.from(hidden).flatMap((el) => visibleRect(el, viewport) ?? []);
+  return Array.from(hidden).flatMap((el) => visibleRect(el, frame) ?? []);
 }
 
 const area = (r: Rect) => r.w * r.h;
@@ -280,7 +299,7 @@ function linkWith(fields: IssueFields, groups: FactGroup[]): string {
     case 'wrong':
       params.set('template', 'wrong-number.yml');
       params.set('title', title);
-      params.set('item', fields.item ? `${fields.item.name} (${fields.item.slug})` : fields.subject || fields.note.trim().split('\n')[0].slice(0, 120) || 'Not marked');
+      params.set('item', fields.item ? `${fields.item.name} (${fields.item.slug})` : fields.subject || cut(fields.note.trim().split('\n')[0], 120) || 'Not marked');
       if (facts) params.set('shown', facts);
       if (note) params.set('expected', note);
       break;
@@ -311,6 +330,15 @@ function linkWith(fields: IssueFields, groups: FactGroup[]): string {
 /** The issue form link with as much as fits. `trimmed` says facts or the note
  *  were cut, `stateLeftOut` that only the problem codes of the app state went. */
 export function issueLink(fields: IssueFields): { url: string; trimmed: boolean; stateLeftOut: boolean } {
+  try {
+    return fittedLink({ ...fields, note: wellFormed(fields.note) });
+  } catch {
+    // The empty form still opens, and the finish screen offers the whole report.
+    return { url: `${REPO}/issues/new/choose`, trimmed: true, stateLeftOut: !!fields.diagnostics };
+  }
+}
+
+function fittedLink(fields: IssueFields): { url: string; trimmed: boolean; stateLeftOut: boolean } {
   const full = linkWith(fields, fields.groups);
   if (full.length <= MAX_LINK) return { url: full, trimmed: false, stateLeftOut: false };
   if (!fields.diagnostics) return { ...trimmedLink(fields), stateLeftOut: false };
@@ -328,8 +356,8 @@ function trimmedLink(fields: IssueFields): { url: string; trimmed: boolean } {
   const noteBudget = MAX_LINK / 2;
   if (encodeURIComponent(fields.note).length > noteBudget) {
     let n = fields.note.length;
-    while (n > 0 && encodeURIComponent(fields.note.slice(0, n)).length > noteBudget) n = Math.floor(n * 0.9);
-    const shorter = { ...fields, note: fields.note.slice(0, n) };
+    while (n > 0 && encodeURIComponent(cut(fields.note, n)).length > noteBudget) n = Math.floor(n * 0.9);
+    const shorter = { ...fields, note: cut(fields.note, n) };
     const url = linkWith(shorter, shorter.groups);
     return url.length <= MAX_LINK ? { url, trimmed: true } : trimmedLink(shorter);
   }
@@ -347,9 +375,9 @@ function trimmedLink(fields: IssueFields): { url: string; trimmed: boolean } {
   let lo = 0, hi = fields.note.length;
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2);
-    if (linkWith({ ...fields, note: fields.note.slice(0, mid) }, []).length <= MAX_LINK) lo = mid; else hi = mid - 1;
+    if (linkWith({ ...fields, note: cut(fields.note, mid) }, []).length <= MAX_LINK) lo = mid; else hi = mid - 1;
   }
-  return { url: linkWith({ ...fields, note: fields.note.slice(0, lo) }, []), trimmed: true };
+  return { url: linkWith({ ...fields, note: cut(fields.note, lo) }, []), trimmed: true };
 }
 
 export function issueUrl(number: number): string {
@@ -358,11 +386,11 @@ export function issueUrl(number: number): string {
 
 /** The report as GitHub markdown, for pasting into an issue: a link cannot fill in a comment. */
 export function commentText(fields: IssueFields): string {
-  return [fields.note.trim(), factsMarkdown(fields.groups), fields.diagnostics?.text.trim(), `${fields.surface} ${fields.version}${fields.os ? ` · ${fields.os}` : ''}`].filter(Boolean).join('\n\n');
+  return wellFormed([fields.note.trim(), factsMarkdown(fields.groups), fields.diagnostics?.text.trim(), `${fields.surface} ${fields.version}${fields.os ? ` · ${fields.os}` : ''}`].filter(Boolean).join('\n\n'));
 }
 
-/** The report as plain text, for the saved file and for Discord. */
-export function reportText(fields: IssueFields, link: string): string {
+/** The report as plain text, for the inbox, the saved file and Discord. */
+export function reportText(fields: IssueFields, link?: string): string {
   const about = fields.type === 'wrong' && fields.item ? `${fields.item.name} (${fields.item.slug})` : fields.subject;
   const lines = [`${TITLES[fields.type]}${about ? `: ${about}` : ''}`, ''];
   if (fields.note.trim()) lines.push(fields.note.trim(), '');
@@ -371,10 +399,45 @@ export function reportText(fields: IssueFields, link: string): string {
     lines.push(g.title, ...facts.map((f) => `  ${f.key}: ${f.value}`), '');
   }
   if (fields.diagnostics) lines.push(fields.diagnostics.text.trim(), '');
-  lines.push(`${fields.surface} ${fields.version}${fields.os ? ` · ${fields.os}` : ''}`, '', `Post it on GitHub: ${link}`);
-  return lines.join('\n');
+  lines.push(`${fields.surface} ${fields.version}${fields.os ? ` · ${fields.os}` : ''}`);
+  if (link) lines.push('', `Post it on GitHub: ${link}`);
+  return wellFormed(lines.join('\n'));
 }
 
+/** The Discord name a player may leave for a reply, at most what the inbox keeps. */
+export const MAX_CONTACT = 64;
+
+export function newReportRef(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** What a player quotes to ask about a report or have it deleted. */
+export const reportCode = (ref: string) => ref.slice(0, 8);
+
+export function privateReport(fields: IssueFields, options: { ref: string; surface: PrivateReport['surface']; contact: string; picture: string | null }): PrivateReport {
+  return {
+    v: 1, ref: options.ref, kind: fields.type, surface: options.surface,
+    version: cut(fields.version, 64), os: fields.os === null ? null : cut(fields.os, 64),
+    item: fields.item?.slug ?? null, text: reportText(fields),
+    contact: cut(wellFormed(options.contact).trim(), MAX_CONTACT) || null, picture: options.picture,
+  };
+}
+
+export type SendOutcome = 'sent' | 'earlier' | 'refused' | 'busy' | 'unconfirmed';
+
+/** What an answer from the inbox means for the player; null when none came.
+ *  `changed`: a different version of the report went before under this reference. */
+export function sendOutcome(status: number | null, changed: boolean): SendOutcome {
+  if (status === 204) return 'sent';
+  // 409: kept by an earlier press whose answer never arrived, and fixed since.
+  if (status === 409) return changed ? 'earlier' : 'sent';
+  if (status === 400 || status === 413 || status === 422) return 'refused';
+  if (status === 429) return 'busy';
+  return 'unconfirmed';
+}
+
+/** No answer, or one that says the upload took too long. */
+export const mayBeSlow = (status: number | null) => status === null || status === 408 || status === 504 || status === 524;
 
 /** Open reports about the marked items, each issue once. */
 export function alreadyReported(open: OpenReports | null, items: (ReportItem | undefined)[]): (OpenIssue & { item: ReportItem })[] {

@@ -10,6 +10,7 @@ import { createSellWorkspace } from '../selling/sell-workspace.svelte';
 import StatusStrip from './StatusStrip.svelte';
 import FeedbackDialog from '../../features/feedback/FeedbackDialog.svelte';
 import PointAndReport from '../../features/report/PointAndReport.svelte';
+  import { windowRect } from '../../features/report/report';
 import PendingBatchBanner from '../selling/PendingBatchBanner.svelte';
 import BaroView from '../baro/BaroView.svelte';
 import MarketAnnouncement from '../../features/announcements/MarketAnnouncement.svelte';
@@ -547,6 +548,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     captureReportPicture: () => transport.captureReportPicture(),
     copyReportPicture: (png: string) => transport.copyReportPicture(png),
     saveReport: (report: Parameters<typeof transport.saveReport>[0]) => transport.saveReport(report),
+    sendReport: (report: Parameters<typeof transport.sendReport>[0]) => transport.sendReport(report),
     showSavedReports: () => transport.showSavedReports(),
     openReports: () => transport.openReports(),
     copyText: (text: string) => transport.copyText(text),
@@ -590,13 +592,14 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   }
   function captureFeedbackState() {
     const wfmSession: WfmSession = !listing.wfmStatus ? 'unknown' : listing.wfmStatus.unlocked ? 'unlocked' : listing.wfmStatus.logged_in ? 'locked' : 'logged_out';
+    const size = windowRect();
     const state = {
       capturedAt: new Date().toISOString(), build: APP_COMMIT, appVersion: desktopAppVersion, platform: desktopPlatform,
       view: showWorkspace ? effectiveView : 'landing', phase: inventory.phase,
       scanning: inventory.pullingInventory, scanError: inventory.errorFailure ?? inventory.pullFailure,
       autoScan: autoScan.status, wfmSession, wfmError: wfmAuthFailure,
       marketLoaded: !!inventory.market, marketError: inventory.marketFailure,
-      theme: document.documentElement.dataset.mode ?? 'unknown', width: window.innerWidth, height: window.innerHeight,
+      theme: document.documentElement.dataset.mode ?? 'unknown', width: size.w, height: size.h,
       gamingMode: session.gamingMode, webview: webviewMajor(navigator.userAgent),
     };
     return state;

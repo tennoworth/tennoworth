@@ -15321,26 +15321,26 @@ msgstr "最後を取り消す"
 #. Checkbox label under the picture.
 #, fuzzy
 msgctxt "report.blackout"
-msgid "Other players' names are blacked out. This picture will be public."
-msgstr "他のプレイヤー名は黒塗りされます。この画像は公開されます。"
+msgid "Other players' names are blacked out."
+msgstr "他のプレイヤー名は黒塗りされます。"
 
 #. Shown in place of the picture when No picture is chosen.
 #, fuzzy
 msgctxt "report.noPicture"
-msgid "Only the facts below and your note are posted."
-msgstr "下の情報とメモだけが投稿されます。"
+msgid "Only the facts below and your note are sent."
+msgstr "下の情報とメモだけが送信されます。"
 
 #. Notice when the window picture failed.
 #, fuzzy
 msgctxt "report.pictureFailed"
-msgid "Couldn’t take a picture of the window. The report can still be posted with the facts and your note."
-msgstr "ウィンドウを撮影できませんでした。情報とメモだけでも報告を投稿できます。"
+msgid "Couldn’t take a picture of the window. The report can still be sent with the facts and your note."
+msgstr "ウィンドウを撮影できませんでした。情報とメモだけでも報告を送信できます。"
 
 #. Accessible description of the picture preview.
 #, fuzzy
 msgctxt "report.pictureAlt"
-msgid "The picture that will be posted"
-msgstr "投稿される画像"
+msgid "The picture that will be sent"
+msgstr "送信される画像"
 
 #. Label above the list of facts.
 #, fuzzy
@@ -15447,8 +15447,167 @@ msgstr "報告を保存"
 #. Fine print under the send buttons.
 #, fuzzy
 msgctxt "report.public"
-msgid "Public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
-msgstr "公開：誰でも Issue を読めて、上の画像もそのまま見られます。GitHub アカウントが必要です（新しい匿名アカウントで構いません）。warframe.market の名前とゲームアカウントは含まれません。"
+msgid "Post on GitHub is public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
+msgstr "GitHub への投稿は公開されます：誰でも Issue を読めて、上の画像もそのまま見られます。GitHub アカウントが必要です（新しい匿名アカウントで構いません）。warframe.market の名前とゲームアカウントは含まれません。"
+
+#. Fine print under the send buttons: who can read a report sent with Send, and for how long.
+#, fuzzy
+msgctxt "report.private"
+msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "「送信」は公開されません。報告は TennoWorth の管理者に届きます。管理者が、あなたに確認せずに文章や画像を公開の Issue に転載することはありません。Cloudflare が中継するため、技術的には内容を読める立場にあります。画像と Discord 名は 90 日後、残りは 1 年後に削除されます。サーバーのバックアップにはより長く残ることがあります。"
+
+#. Label of the optional field for a name to reply to.
+#, fuzzy
+msgctxt "report.contact"
+msgid "Discord name"
+msgstr "Discord 名"
+
+#. Hint after the Discord name label.
+#, fuzzy
+msgctxt "report.contactHint"
+msgid "optional, for a reply"
+msgstr "任意、返信用"
+
+#. Text under the Discord name field. Send is the button that sends the report privately.
+#, fuzzy
+msgctxt "report.contactHelp"
+msgid "Goes only with Send, never to GitHub, and is deleted after 90 days."
+msgstr "「送信」のときだけ送られ、GitHub には送られません。90 日後に削除されます。"
+
+#. Primary button: send the report privately to the maintainer.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.send"
+msgid "Send"
+msgstr "送信"
+
+#. The Send button while the report is on its way.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sending"
+msgid "Sending…"
+msgstr "送信中…"
+
+#. The Send button after a failed send.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sendAgain"
+msgid "Send again"
+msgstr "もう一度送信"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.unconfirmed"
+msgid "Couldn’t confirm that the report arrived. Your report is still here, and sending it again never makes a copy. You can also post it on GitHub."
+msgstr "報告が届いたか確認できませんでした。報告はここに残っており、もう一度送っても重複しません。GitHub に投稿することもできます。"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.busy"
+msgid "TennoWorth can’t take more reports right now. Your report is still here: send it again later, or post it on GitHub."
+msgstr "TennoWorth は現在これ以上報告を受け取れません。報告はここに残っています。後でもう一度送信するか、GitHub に投稿してください。"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.refused"
+msgid "TennoWorth couldn’t accept this report. Try a shorter note or no picture, or post it on GitHub."
+msgstr "TennoWorth はこの報告を受け付けられませんでした。メモを短くするか画像なしで試すか、GitHub に投稿してください。"
+
+#. Error after sending a report the player changed since an earlier try. Send again is the button.
+#, fuzzy
+msgctxt "report.failed.earlier"
+msgid "This report already arrived, with the code {code}, but maybe without your last changes. Send again sends this version as a new report."
+msgstr "この報告はすでに届いています（コード {code}）。ただし、最後の変更は含まれていない可能性があります。「もう一度送信」で、この版を新しい報告として送ります。"
+
+#. Follows the error after a failed send with a picture. No picture is a button in the report.
+#, fuzzy
+msgctxt "report.failed.slow"
+msgid "If your connection is slow, No picture makes the report much smaller."
+msgstr "接続が遅い場合、画像なしにすると報告がずっと小さくなります。"
+
+#. Status above the Send, Post on GitHub and Save buttons while they are off for a moment.
+#, fuzzy
+msgctxt "report.waiting"
+msgid "Reading the app state. The buttons work once all of it is shown."
+msgstr "アプリの状態を読み取っています。すべて表示されるとボタンが使えます。"
+
+#. Message after the player closed a report while it was being saved.
+#, fuzzy
+msgctxt "report.closedUnsaved"
+msgid "Couldn’t save the report you closed: {error}"
+msgstr "閉じた報告を保存できませんでした：{error}"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.sent"
+msgid "The report you closed arrived, with the code {code}."
+msgstr "閉じた報告が届きました（コード {code}）。"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.unconfirmed"
+msgid "Couldn’t confirm that the report you closed arrived."
+msgstr "閉じた報告が届いたか確認できませんでした。"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.earlier"
+msgid "The report you closed already arrived, with the code {code}, but maybe without your last changes."
+msgstr "閉じた報告はすでに届いています（コード {code}）。ただし、最後の変更は含まれていない可能性があります。"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.refused"
+msgid "TennoWorth couldn’t accept the report you closed."
+msgstr "TennoWorth は閉じた報告を受け付けられませんでした。"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.busy"
+msgid "TennoWorth can’t take more reports right now, so the report you closed did not arrive."
+msgstr "TennoWorth は現在これ以上報告を受け取れないため、閉じた報告は届いていません。"
+
+#. After a failed send, with the saved file’s path.
+#, fuzzy
+msgctxt "report.failed.saved"
+msgid "A copy is saved at {path}."
+msgstr "コピーを {path} に保存しました。"
+
+#. Title rail after sending the report.
+#, fuzzy
+msgctxt "report.done.sent"
+msgid "Sent"
+msgstr "送信しました"
+
+#. Text after sending the report.
+#, fuzzy
+msgctxt "report.sentThanks"
+msgid "Thank you. Your report reached TennoWorth’s maintainer. It is not public."
+msgstr "ありがとうございます。報告が TennoWorth の管理者に届きました。公開はされません。"
+
+#. After a report was sent without its picture.
+#, fuzzy
+msgctxt "report.sentNoPicture"
+msgid "The picture did not fit and was not sent."
+msgstr "画像は収まらなかったため、送信されませんでした。"
+
+#. Follows “The picture did not fit and was not sent.”, with the saved file’s path.
+#, fuzzy
+msgctxt "report.sentCopy"
+msgid "The whole report, picture included, is saved at {path}."
+msgstr "画像を含む報告全体を {path} に保存しました。"
+
+#. Label before the short code of a sent report.
+#, fuzzy
+msgctxt "report.sentCode"
+msgid "Report code"
+msgstr "報告コード"
+
+#. Text under the report code.
+#, fuzzy
+msgctxt "report.sentHow"
+msgid "Quote this code on Discord to ask about your report or have it deleted."
+msgstr "報告について問い合わせたり削除を依頼したりするときは、Discord でこのコードを伝えてください。"
 
 #. Fine print while no type is chosen.
 #, fuzzy
@@ -15503,6 +15662,18 @@ msgstr "ブラウザで Issue のフォームを開き、タイトル・情報�
 msgctxt "report.step.openedAdd"
 msgid "Issue #{number} opened in your browser."
 msgstr "ブラウザで Issue #{number} を開きました。"
+
+#. Step 1 after posting, when the browser could not be opened. The link field is under the steps.
+#, fuzzy
+msgctxt "report.step.link"
+msgid "Open the link below in your browser."
+msgstr "下のリンクをブラウザーで開いてください。"
+
+#. Follows the step above. Copying the link replaces the picture or the text on the clipboard. {button} is the name of a button below the steps.
+#, fuzzy
+msgctxt "report.step.linkCopy"
+msgid "If you copy it, press {button} before you paste on GitHub."
+msgstr "リンクをコピーした場合は、GitHub に貼り付ける前に「{button}」を押してください。"
 
 #. Step 2 after posting.
 #, fuzzy
@@ -15663,8 +15834,8 @@ msgstr "新しく投稿する代わりに、開いてコメントを追加して
 #. Website: fine print in the report sheet.
 #, fuzzy
 msgctxt "report.site.public"
-msgid "Opens GitHub · Reports are public · You need a GitHub account; a new anonymous one is fine."
-msgstr "GitHub を開きます · 報告は公開されます · GitHub アカウントが必要です（新しい匿名アカウントで構いません）。"
+msgid "Post on GitHub is public and needs a GitHub account; a new anonymous one is fine."
+msgstr "GitHub への投稿は公開され、GitHub アカウントが必要です（新しい匿名アカウントで構いません）。"
 
 #. Website button: copy the report text, for Discord.
 #, fuzzy
@@ -15828,6 +15999,12 @@ msgstr "TennoWorth のアカウントはなく、インベントリのアップ�
 msgctxt "faq.local.a2"
 msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with."
 msgstr "ウェブサイトのアクセス解析はありません。任意のデスクトップ利用状況の共有は有効にするまでオフで、価格の共有も同様です。価格の共有では、プラチナで行った取引のアイテムと価格を送りますが、取引相手は送りません。"
+
+#. FAQ answer. Keep the tags and the technical names in <code>.
+#, fuzzy
+msgctxt "faq.local.sent"
+msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own."
+msgstr "報告は、あなたが送信、投稿、コピーしたときだけ外に出ます。「送信」では Cloudflare を経由して TennoWorth の管理者に届き、公開されることはありません。Cloudflare は技術的には内容を読める立場にあります。内容は確認画面に表示されたもので、所持アイテムが含まれることもあります。"
 
 #. Question.
 #, fuzzy

@@ -67,6 +67,7 @@ permissions = [
   "allow-capture-report-picture",
   "allow-copy-report-picture",
   "allow-save-report",
+  "allow-send-report",
   "allow-show-saved-reports",
   "allow-open-reports",
   "allow-recheck-watch-offer",

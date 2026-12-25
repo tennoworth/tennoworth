@@ -33,6 +33,7 @@
         <summary data-shell>{t('faq.local.q')}</summary>
         <p data-shell><Rich text={t('faq.local.a1')} /></p>
         <p data-shell><Rich text={t('faq.local.a2')} /></p>
+        <p data-shell><Rich text={t('faq.local.sent')} /></p>
       </details>
       <details data-shell>
         <summary data-shell>{t('faq.verify.q')}</summary>
@@ -47,6 +48,7 @@
         <summary data-shell>{t('faq.data.q')}</summary>
         <p data-shell><Rich text={t('faq.data.a1')} /></p>
         <p data-shell><Rich text={t('faq.data.a2')} /></p>
+        <p data-shell><Rich text={t('faq.local.sent')} /></p>
       </details>
     </div>
     <div data-shell class="qcol">

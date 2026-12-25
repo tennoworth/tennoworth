@@ -15321,26 +15321,26 @@ msgstr "復原上一次"
 #. Checkbox label under the picture.
 #, fuzzy
 msgctxt "report.blackout"
-msgid "Other players' names are blacked out. This picture will be public."
-msgstr "其他玩家的名稱已塗黑。此圖片將公開。"
+msgid "Other players' names are blacked out."
+msgstr "其他玩家的名稱已塗黑。"
 
 #. Shown in place of the picture when No picture is chosen.
 #, fuzzy
 msgctxt "report.noPicture"
-msgid "Only the facts below and your note are posted."
-msgstr "只會發布下方的資訊和你的備註。"
+msgid "Only the facts below and your note are sent."
+msgstr "只會傳送下方的資訊和你的備註。"
 
 #. Notice when the window picture failed.
 #, fuzzy
 msgctxt "report.pictureFailed"
-msgid "Couldn’t take a picture of the window. The report can still be posted with the facts and your note."
-msgstr "無法拍攝視窗畫面。仍可只用資訊和備註發布回報。"
+msgid "Couldn’t take a picture of the window. The report can still be sent with the facts and your note."
+msgstr "無法拍攝視窗畫面。仍可只用資訊和備註傳送回報。"
 
 #. Accessible description of the picture preview.
 #, fuzzy
 msgctxt "report.pictureAlt"
-msgid "The picture that will be posted"
-msgstr "將要發布的圖片"
+msgid "The picture that will be sent"
+msgstr "將要傳送的圖片"
 
 #. Label above the list of facts.
 #, fuzzy
@@ -15447,8 +15447,167 @@ msgstr "儲存回報"
 #. Fine print under the send buttons.
 #, fuzzy
 msgctxt "report.public"
-msgid "Public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
-msgstr "公開：任何人都能閱讀該 issue，並原樣看到上方的圖片。你需要 GitHub 帳號，新的匿名帳號也可以。不會包含你的 warframe.market 名稱和遊戲帳號。"
+msgid "Post on GitHub is public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
+msgstr "發布到 GitHub 是公開的：任何人都能閱讀該 issue，並原樣看到上方的圖片。你需要 GitHub 帳號，新的匿名帳號也可以。不會包含你的 warframe.market 名稱和遊戲帳號。"
+
+#. Fine print under the send buttons: who can read a report sent with Send, and for how long.
+#, fuzzy
+msgctxt "report.private"
+msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "「傳送」不會公開：回報會送到 TennoWorth 的維護者；未經你同意，維護者絕不會把你的文字或圖片複製到公開的 issue。Cloudflare 負責傳輸，技術上可以讀取內容。圖片和你的 Discord 名稱會在 90 天後刪除，其餘內容在一年後刪除；伺服器備份可能會保留更久。"
+
+#. Label of the optional field for a name to reply to.
+#, fuzzy
+msgctxt "report.contact"
+msgid "Discord name"
+msgstr "Discord 名稱"
+
+#. Hint after the Discord name label.
+#, fuzzy
+msgctxt "report.contactHint"
+msgid "optional, for a reply"
+msgstr "選填，用於回覆"
+
+#. Text under the Discord name field. Send is the button that sends the report privately.
+#, fuzzy
+msgctxt "report.contactHelp"
+msgid "Goes only with Send, never to GitHub, and is deleted after 90 days."
+msgstr "僅隨「傳送」提交，絕不會送到 GitHub，並在 90 天後刪除。"
+
+#. Primary button: send the report privately to the maintainer.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.send"
+msgid "Send"
+msgstr "傳送"
+
+#. The Send button while the report is on its way.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sending"
+msgid "Sending…"
+msgstr "正在傳送…"
+
+#. The Send button after a failed send.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sendAgain"
+msgid "Send again"
+msgstr "重新傳送"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.unconfirmed"
+msgid "Couldn’t confirm that the report arrived. Your report is still here, and sending it again never makes a copy. You can also post it on GitHub."
+msgstr "無法確認回報是否送達。回報仍在這裡，重新傳送絕不會產生副本。你也可以將它發布到 GitHub。"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.busy"
+msgid "TennoWorth can’t take more reports right now. Your report is still here: send it again later, or post it on GitHub."
+msgstr "TennoWorth 目前無法接收更多回報。你的回報仍在這裡：請稍後重新傳送，或發布到 GitHub。"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.refused"
+msgid "TennoWorth couldn’t accept this report. Try a shorter note or no picture, or post it on GitHub."
+msgstr "TennoWorth 無法接受此回報。請縮短備註或不附圖片再試，或發布到 GitHub。"
+
+#. Error after sending a report the player changed since an earlier try. Send again is the button.
+#, fuzzy
+msgctxt "report.failed.earlier"
+msgid "This report already arrived, with the code {code}, but maybe without your last changes. Send again sends this version as a new report."
+msgstr "此回報已送達，代碼為 {code}，但可能不含你最後的變更。「重新傳送」會將此版本作為新回報傳送。"
+
+#. Follows the error after a failed send with a picture. No picture is a button in the report.
+#, fuzzy
+msgctxt "report.failed.slow"
+msgid "If your connection is slow, No picture makes the report much smaller."
+msgstr "如果網路較慢，不附圖片會讓回報小很多。"
+
+#. Status above the Send, Post on GitHub and Save buttons while they are off for a moment.
+#, fuzzy
+msgctxt "report.waiting"
+msgid "Reading the app state. The buttons work once all of it is shown."
+msgstr "正在讀取應用程式狀態。全部顯示後按鈕即可使用。"
+
+#. Message after the player closed a report while it was being saved.
+#, fuzzy
+msgctxt "report.closedUnsaved"
+msgid "Couldn’t save the report you closed: {error}"
+msgstr "無法儲存你關閉的回報：{error}"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.sent"
+msgid "The report you closed arrived, with the code {code}."
+msgstr "你關閉的回報已送達，代碼為 {code}。"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.unconfirmed"
+msgid "Couldn’t confirm that the report you closed arrived."
+msgstr "無法確認你關閉的回報是否送達。"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.earlier"
+msgid "The report you closed already arrived, with the code {code}, but maybe without your last changes."
+msgstr "你關閉的回報先前已送達，代碼為 {code}，但可能不含你最後的變更。"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.refused"
+msgid "TennoWorth couldn’t accept the report you closed."
+msgstr "TennoWorth 無法接受你關閉的回報。"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.busy"
+msgid "TennoWorth can’t take more reports right now, so the report you closed did not arrive."
+msgstr "TennoWorth 目前無法接收更多回報，因此你關閉的回報未送達。"
+
+#. After a failed send, with the saved file’s path.
+#, fuzzy
+msgctxt "report.failed.saved"
+msgid "A copy is saved at {path}."
+msgstr "副本已儲存到 {path}。"
+
+#. Title rail after sending the report.
+#, fuzzy
+msgctxt "report.done.sent"
+msgid "Sent"
+msgstr "已傳送"
+
+#. Text after sending the report.
+#, fuzzy
+msgctxt "report.sentThanks"
+msgid "Thank you. Your report reached TennoWorth’s maintainer. It is not public."
+msgstr "謝謝。你的回報已送達 TennoWorth 的維護者，不會公開。"
+
+#. After a report was sent without its picture.
+#, fuzzy
+msgctxt "report.sentNoPicture"
+msgid "The picture did not fit and was not sent."
+msgstr "圖片放不下，未傳送。"
+
+#. Follows “The picture did not fit and was not sent.”, with the saved file’s path.
+#, fuzzy
+msgctxt "report.sentCopy"
+msgid "The whole report, picture included, is saved at {path}."
+msgstr "包含圖片的完整回報已儲存到 {path}。"
+
+#. Label before the short code of a sent report.
+#, fuzzy
+msgctxt "report.sentCode"
+msgid "Report code"
+msgstr "回報代碼"
+
+#. Text under the report code.
+#, fuzzy
+msgctxt "report.sentHow"
+msgid "Quote this code on Discord to ask about your report or have it deleted."
+msgstr "在 Discord 上提供此代碼，即可詢問你的回報或要求將其刪除。"
 
 #. Fine print while no type is chosen.
 #, fuzzy
@@ -15503,6 +15662,18 @@ msgstr "已在瀏覽器中開啟 issue 表單，標題、資訊和備註都已�
 msgctxt "report.step.openedAdd"
 msgid "Issue #{number} opened in your browser."
 msgstr "已在瀏覽器中開啟 issue #{number}。"
+
+#. Step 1 after posting, when the browser could not be opened. The link field is under the steps.
+#, fuzzy
+msgctxt "report.step.link"
+msgid "Open the link below in your browser."
+msgstr "在瀏覽器中開啟下方的連結。"
+
+#. Follows the step above. Copying the link replaces the picture or the text on the clipboard. {button} is the name of a button below the steps.
+#, fuzzy
+msgctxt "report.step.linkCopy"
+msgid "If you copy it, press {button} before you paste on GitHub."
+msgstr "如果你複製了連結，請先按「{button}」，再到 GitHub 上貼上。"
 
 #. Step 2 after posting.
 #, fuzzy
@@ -15663,8 +15834,8 @@ msgstr "開啟它並新增留言，而不是發布新回報。"
 #. Website: fine print in the report sheet.
 #, fuzzy
 msgctxt "report.site.public"
-msgid "Opens GitHub · Reports are public · You need a GitHub account; a new anonymous one is fine."
-msgstr "將開啟 GitHub · 回報是公開的 · 你需要 GitHub 帳號，新的匿名帳號也可以。"
+msgid "Post on GitHub is public and needs a GitHub account; a new anonymous one is fine."
+msgstr "發布到 GitHub 是公開的，並且需要 GitHub 帳號，新的匿名帳號也可以。"
 
 #. Website button: copy the report text, for Discord.
 #, fuzzy
@@ -15828,6 +15999,12 @@ msgstr "沒有 TennoWorth 帳號，也不上傳庫存：網站只下載公開的
 msgctxt "faq.local.a2"
 msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with."
 msgstr "沒有網站分析。選用的桌面版使用狀況分享在你啟用前都是關閉的；價格分享也一樣，它會傳送你以白金進行的交易的物品與價格，但絕不會傳送你的交易對象。"
+
+#. FAQ answer. Keep the tags and the technical names in <code>.
+#, fuzzy
+msgctxt "faq.local.sent"
+msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own."
+msgstr "只有當你自己傳送、發布或複製時，回報才會離開。「傳送」會透過 Cloudflare 將回報送到 TennoWorth 的維護者，絕不會公開；Cloudflare 技術上可以讀取內容。回報包含預覽中顯示的內容，其中可能包括你擁有的物品。"
 
 #. Question.
 #, fuzzy

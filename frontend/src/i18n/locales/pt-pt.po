@@ -15321,26 +15321,26 @@ msgstr "Anular o último"
 #. Checkbox label under the picture.
 #, fuzzy
 msgctxt "report.blackout"
-msgid "Other players' names are blacked out. This picture will be public."
-msgstr "Os nomes de outros jogadores ficam ocultos. Esta imagem será pública."
+msgid "Other players' names are blacked out."
+msgstr "Os nomes de outros jogadores ficam ocultos."
 
 #. Shown in place of the picture when No picture is chosen.
 #, fuzzy
 msgctxt "report.noPicture"
-msgid "Only the facts below and your note are posted."
-msgstr "Só os dados abaixo e a sua nota são publicados."
+msgid "Only the facts below and your note are sent."
+msgstr "Só os dados abaixo e a sua nota são enviados."
 
 #. Notice when the window picture failed.
 #, fuzzy
 msgctxt "report.pictureFailed"
-msgid "Couldn’t take a picture of the window. The report can still be posted with the facts and your note."
-msgstr "Não foi possível captar a janela. Pode publicar o relatório na mesma com os dados e a sua nota."
+msgid "Couldn’t take a picture of the window. The report can still be sent with the facts and your note."
+msgstr "Não foi possível captar a janela. Pode enviar o relatório na mesma com os dados e a sua nota."
 
 #. Accessible description of the picture preview.
 #, fuzzy
 msgctxt "report.pictureAlt"
-msgid "The picture that will be posted"
-msgstr "A imagem que será publicada"
+msgid "The picture that will be sent"
+msgstr "A imagem que será enviada"
 
 #. Label above the list of facts.
 #, fuzzy
@@ -15447,8 +15447,167 @@ msgstr "Guardar o relatório"
 #. Fine print under the send buttons.
 #, fuzzy
 msgctxt "report.public"
-msgid "Public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
-msgstr "Público: qualquer pessoa pode ler a issue e ver a imagem acima tal como está. Precisa de uma conta GitHub; uma nova e anónima serve. O seu nome no warframe.market e a sua conta do jogo nunca são incluídos."
+msgid "Post on GitHub is public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
+msgstr "Publicar no GitHub é público: qualquer pessoa pode ler a issue e ver a imagem acima tal como está. Precisa de uma conta GitHub; uma nova e anónima serve. O seu nome no warframe.market e a sua conta do jogo nunca são incluídos."
+
+#. Fine print under the send buttons: who can read a report sent with Send, and for how long.
+#, fuzzy
+msgctxt "report.private"
+msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "Enviar não é público: o relatório vai para o responsável pelo TennoWorth, que nunca copia as suas palavras ou a sua imagem para uma issue pública sem lhe perguntar. A Cloudflare transporta-o e tecnicamente poderia lê-lo. As imagens e o seu nome do Discord são apagados ao fim de 90 dias, e o resto ao fim de um ano; as cópias de segurança do servidor podem guardá-los durante mais tempo."
+
+#. Label of the optional field for a name to reply to.
+#, fuzzy
+msgctxt "report.contact"
+msgid "Discord name"
+msgstr "Nome do Discord"
+
+#. Hint after the Discord name label.
+#, fuzzy
+msgctxt "report.contactHint"
+msgid "optional, for a reply"
+msgstr "opcional, para uma resposta"
+
+#. Text under the Discord name field. Send is the button that sends the report privately.
+#, fuzzy
+msgctxt "report.contactHelp"
+msgid "Goes only with Send, never to GitHub, and is deleted after 90 days."
+msgstr "Só segue com Enviar, nunca para o GitHub, e é apagado ao fim de 90 dias."
+
+#. Primary button: send the report privately to the maintainer.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.send"
+msgid "Send"
+msgstr "Enviar"
+
+#. The Send button while the report is on its way.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sending"
+msgid "Sending…"
+msgstr "A enviar…"
+
+#. The Send button after a failed send.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sendAgain"
+msgid "Send again"
+msgstr "Enviar de novo"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.unconfirmed"
+msgid "Couldn’t confirm that the report arrived. Your report is still here, and sending it again never makes a copy. You can also post it on GitHub."
+msgstr "Não foi possível confirmar que o relatório chegou. Continua aqui, e enviá-lo de novo nunca cria uma cópia. Também o pode publicar no GitHub."
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.busy"
+msgid "TennoWorth can’t take more reports right now. Your report is still here: send it again later, or post it on GitHub."
+msgstr "O TennoWorth não pode receber mais relatórios neste momento. O seu continua aqui: envie-o mais tarde ou publique-o no GitHub."
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.refused"
+msgid "TennoWorth couldn’t accept this report. Try a shorter note or no picture, or post it on GitHub."
+msgstr "O TennoWorth não conseguiu aceitar este relatório. Experimente uma nota mais curta ou sem imagem, ou publique-o no GitHub."
+
+#. Error after sending a report the player changed since an earlier try. Send again is the button.
+#, fuzzy
+msgctxt "report.failed.earlier"
+msgid "This report already arrived, with the code {code}, but maybe without your last changes. Send again sends this version as a new report."
+msgstr "Este relatório já chegou, com o código {code}, mas talvez sem as suas últimas alterações. Enviar de novo manda esta versão como um novo relatório."
+
+#. Follows the error after a failed send with a picture. No picture is a button in the report.
+#, fuzzy
+msgctxt "report.failed.slow"
+msgid "If your connection is slow, No picture makes the report much smaller."
+msgstr "Se a sua ligação for lenta, o relatório fica bem mais pequeno sem imagem."
+
+#. Status above the Send, Post on GitHub and Save buttons while they are off for a moment.
+#, fuzzy
+msgctxt "report.waiting"
+msgid "Reading the app state. The buttons work once all of it is shown."
+msgstr "A ler o estado da aplicação. Os botões funcionam quando tudo estiver visível."
+
+#. Message after the player closed a report while it was being saved.
+#, fuzzy
+msgctxt "report.closedUnsaved"
+msgid "Couldn’t save the report you closed: {error}"
+msgstr "Não foi possível guardar o relatório que fechou: {error}"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.sent"
+msgid "The report you closed arrived, with the code {code}."
+msgstr "O relatório que fechou chegou, com o código {code}."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.unconfirmed"
+msgid "Couldn’t confirm that the report you closed arrived."
+msgstr "Não foi possível confirmar que o relatório que fechou chegou."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.earlier"
+msgid "The report you closed already arrived, with the code {code}, but maybe without your last changes."
+msgstr "O relatório que fechou já tinha chegado, com o código {code}, mas talvez sem as suas últimas alterações."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.refused"
+msgid "TennoWorth couldn’t accept the report you closed."
+msgstr "O TennoWorth não conseguiu aceitar o relatório que fechou."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.busy"
+msgid "TennoWorth can’t take more reports right now, so the report you closed did not arrive."
+msgstr "O TennoWorth não pode receber mais relatórios neste momento, por isso o relatório que fechou não chegou."
+
+#. After a failed send, with the saved file’s path.
+#, fuzzy
+msgctxt "report.failed.saved"
+msgid "A copy is saved at {path}."
+msgstr "Há uma cópia guardada em {path}."
+
+#. Title rail after sending the report.
+#, fuzzy
+msgctxt "report.done.sent"
+msgid "Sent"
+msgstr "Enviado"
+
+#. Text after sending the report.
+#, fuzzy
+msgctxt "report.sentThanks"
+msgid "Thank you. Your report reached TennoWorth’s maintainer. It is not public."
+msgstr "Obrigado. O seu relatório chegou ao responsável pelo TennoWorth. Não é público."
+
+#. After a report was sent without its picture.
+#, fuzzy
+msgctxt "report.sentNoPicture"
+msgid "The picture did not fit and was not sent."
+msgstr "A imagem não coube e não foi enviada."
+
+#. Follows “The picture did not fit and was not sent.”, with the saved file’s path.
+#, fuzzy
+msgctxt "report.sentCopy"
+msgid "The whole report, picture included, is saved at {path}."
+msgstr "O relatório completo, com a imagem, está guardado em {path}."
+
+#. Label before the short code of a sent report.
+#, fuzzy
+msgctxt "report.sentCode"
+msgid "Report code"
+msgstr "Código do relatório"
+
+#. Text under the report code.
+#, fuzzy
+msgctxt "report.sentHow"
+msgid "Quote this code on Discord to ask about your report or have it deleted."
+msgstr "Indique este código no Discord para perguntar pelo seu relatório ou pedir que seja apagado."
 
 #. Fine print while no type is chosen.
 #, fuzzy
@@ -15503,6 +15662,18 @@ msgstr "O formulário da issue abriu no seu navegador com o título, os dados e 
 msgctxt "report.step.openedAdd"
 msgid "Issue #{number} opened in your browser."
 msgstr "A issue #{number} abriu no seu navegador."
+
+#. Step 1 after posting, when the browser could not be opened. The link field is under the steps.
+#, fuzzy
+msgctxt "report.step.link"
+msgid "Open the link below in your browser."
+msgstr "Abra a ligação abaixo no seu navegador."
+
+#. Follows the step above. Copying the link replaces the picture or the text on the clipboard. {button} is the name of a button below the steps.
+#, fuzzy
+msgctxt "report.step.linkCopy"
+msgid "If you copy it, press {button} before you paste on GitHub."
+msgstr "Se a copiar, prima {button} antes de colar no GitHub."
 
 #. Step 2 after posting.
 #, fuzzy
@@ -15663,8 +15834,8 @@ msgstr "Abra-o e acrescente um comentário em vez de publicar um relatório novo
 #. Website: fine print in the report sheet.
 #, fuzzy
 msgctxt "report.site.public"
-msgid "Opens GitHub · Reports are public · You need a GitHub account; a new anonymous one is fine."
-msgstr "Abre o GitHub · Os relatórios são públicos · Precisa de uma conta GitHub; uma nova e anónima serve."
+msgid "Post on GitHub is public and needs a GitHub account; a new anonymous one is fine."
+msgstr "Publicar no GitHub é público e precisa de uma conta GitHub; uma nova e anónima serve."
 
 #. Website button: copy the report text, for Discord.
 #, fuzzy
@@ -15828,6 +15999,12 @@ msgstr "Não há contas do TennoWorth nem envio de inventário: o site só desca
 msgctxt "faq.local.a2"
 msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with."
 msgstr "Sem estatísticas de utilização no site. A partilha opcional de utilização da aplicação para computador está desativada até a ativar, tal como a partilha de preços, que envia o item e o preço das trocas que faz por Platina e nunca com quem trocou."
+
+#. FAQ answer. Keep the tags and the technical names in <code>.
+#, fuzzy
+msgctxt "faq.local.sent"
+msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own."
+msgstr "Um relatório só sai quando o envia, publica ou copia. Enviar leva-o ao responsável pelo TennoWorth através da Cloudflare, que tecnicamente poderia lê-lo, e nunca o torna público. Contém o que a revisão lhe mostrou, o que pode incluir itens que possui."
 
 #. Question.
 #, fuzzy
