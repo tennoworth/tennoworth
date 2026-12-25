@@ -37,6 +37,9 @@
   li + li { border-top: 1px var(--rule) var(--hairline); }
   time { font: 600 var(--text-control)/1.6 var(--font-mono); }
   b { font-weight: 500; }
+  b:has(+ .tag) { margin-inline-end: var(--s2); }
+  .tag { margin-inline-start: 0; }
+  .tag + .tag { margin-inline-start: var(--s2); }
   small { display: block; font-size: var(--text-control); color: var(--muted); overflow-wrap: anywhere; }
   p { margin: 0; padding: var(--s3) var(--inset); color: var(--muted); }
   .line { margin-top: auto; }

@@ -23,7 +23,7 @@ pub const BOARD_MIN_PRICE: f64 = 20.0;
 /// four weeks later 49% of the time and higher 22% when they were near their
 /// 90-day high and past this mark; for any item it was 36% and 28%.
 pub const BOARD_MIN_RISE_PCT: f64 = 10.0;
-pub const BOARD_ROWS: usize = 12;
+pub const BOARD_ROWS: usize = 14;
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct BoardAnswer {

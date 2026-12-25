@@ -209,7 +209,7 @@
   .disc-body h4 { margin: var(--s2) 0 0; font-size: var(--text-caption); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
   /* The summary's one-line exp must be allowed to ellipsize on narrow
      viewports rather than push the +/- marker off the rail. */
-  .disc > summary .exp { white-space: nowrap; }
+  .disc > summary .exp { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .snippet-row { display: flex; gap: var(--s2); align-items: stretch; }
   .snippet-row > :global(.copybtn) { min-height: var(--ctl-xs); }
   .snippet-row:not(.inline) > :global(.copybtn) { align-self: flex-start; }

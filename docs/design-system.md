@@ -678,7 +678,8 @@ stock), a table on the left and the chosen item's price story on the right.
 Picking a row, or moving through the names with the arrow keys, changes the
 story. Below 48rem the story opens inside the table, under the row that was
 tapped, and nothing is open until then. Search results replace the list and
-open the same way; choosing a tab clears the search. A list without rows has
+open the same way; choosing a tab clears the search. Lists stop at 14 rows, about the
+height of the story beside them, and a list's note sits on the panel's foot. A list without rows has
 no tab.
 
 The story runs in one order: name, price beside its usual price, the advice in

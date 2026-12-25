@@ -165,7 +165,7 @@ test.describe('hosted responsive layout', () => {
     await page.goto('/');
     await expect(page.getByTestId('market-desk')).toBeVisible();
     await page.getByRole('textbox', { name: 'Search items' }).fill('prime');
-    await expect(page.getByText(/^Item · 12 of \d+ matches$/)).toBeVisible();
+    await expect(page.getByText(/^Item · 14 of \d+ matches$/)).toBeVisible();
     await assertDocumentFits(page);
     await assertReadableTableLabels(page);
 

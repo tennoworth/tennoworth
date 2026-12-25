@@ -5,16 +5,16 @@ import { readFileSync } from 'node:fs';
 // over real items.
 const market = JSON.parse(readFileSync(new URL('../../public/market.json', import.meta.url), 'utf8'));
 market.updated_at = new Date(Date.now() - 3_600_000).toISOString();
-const busy = Object.keys(market.items).filter(slug => slug.endsWith('_prime_set') && market.items[slug].vol > 50).slice(0, 14);
-const list = busy.slice(0, 12);
+const busy = Object.keys(market.items).filter(slug => slug.endsWith('_prime_set') && market.items[slug].vol > 50).slice(0, 16);
+const list = busy.slice(0, 14);
 market.sell_board = {
-  answers: { ...Object.fromEntries(list.map(slug => [slug, { act: 'sell_now', basis: 'price' }])), [busy[12]]: { act: 'wait', basis: 'price' } },
-  sell_now: list, wait: [busy[12]],
+  answers: { ...Object.fromEntries(list.map(slug => [slug, { act: 'sell_now', basis: 'price' }])), [busy[14]]: { act: 'wait', basis: 'price' } },
+  sell_now: list, wait: [busy[14]],
 };
 async function open(page: Page) {
   await page.route(/\/market(-home)?\.json/, route => route.fulfill({ json: market }));
   await page.goto('/');
-  await expect(page.locator('.desk tbody tr.item')).toHaveCount(12);
+  await expect(page.locator('.desk tbody tr.item')).toHaveCount(14);
 }
 const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
 

@@ -35,7 +35,7 @@
   }
   onDestroy(() => clearTimeout(urlTimer));
 
-  const TOP = 12;
+  const TOP = 14;
   const PAGE = 50;
   const LISTS = {
     sell: { title: 'Sell now', about: 'What the app would tell an owner to sell today: 20p or more, at least 100 trades in 48 hours, most platinum traded first.' },
@@ -247,9 +247,13 @@
   .item.on td:first-child { box-shadow: inset 4px 0 0 var(--fg); }
   .pick { all: unset; cursor: pointer; font: inherit; color: inherit; white-space: normal; }
   .pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .item .tag { margin-left: var(--s1); }
+  /* The gap belongs to the name, so a tag that wraps lines up with it. */
+  .pick:has(+ .tag) { margin-inline-end: var(--s1); }
+  .item .tag { margin-inline-start: 0; }
+  .item .tag + .tag { margin-inline-start: var(--s1); }
   .line { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: var(--rail); padding: var(--s2) var(--inset); border-top: 1px var(--rule) var(--hairline); font-size: var(--text-caption); }
   .line .btn { flex: none; }
+  .list > .line:last-child { margin-top: auto; }
   @media (max-width: 48rem) {
     .split { grid-template-columns: minmax(0, 1fr); }
     .list { border-right: 0; }

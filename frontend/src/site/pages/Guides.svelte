@@ -18,10 +18,11 @@
 </section>
 
 <style>
-  section { scroll-margin-top: var(--s3); }
-  ul { list-style: none; margin: 0; padding: 0; }
+  section { display: flex; flex-direction: column; scroll-margin-top: var(--s3); }
+  ul { flex: 1; display: grid; list-style: none; margin: 0; padding: 0; }
   li + li { border-top: 1px var(--rule) var(--hairline); }
-  li a { display: block; border: 0; padding: var(--s3) var(--inset); color: var(--fg); font: 500 var(--text-body)/1.4 var(--font-body); text-decoration: none; }
+  li { display: grid; }
+  li a { display: grid; align-content: center; border: 0; padding: var(--s3) var(--inset); color: var(--fg); font: 500 var(--text-body)/1.4 var(--font-body); text-decoration: none; }
   li a:hover { background: var(--hover); }
   li a:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
   small { display: block; font: 400 var(--text-control)/1.4 var(--font-body); color: var(--muted); }

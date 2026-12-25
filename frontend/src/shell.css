@@ -972,7 +972,7 @@
   .faq h2[data-shell] { padding: var(--s3) 0 var(--s2); margin: 0; }
   /* Landing: two columns of questions under the one head. Row heights follow
      the tallest open answer in that row - acceptable for a FAQ. */
-  main.landing .faq[data-shell] { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s5); margin-top: calc(var(--s5) - var(--stack)); }
+  main.landing .faq[data-shell] { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--s5); margin-top: 0; }
   main.landing .faq > h2[data-shell], main.landing .faq > .trust-lede[data-shell] { grid-column: 1 / -1; }
   @media (max-width: 720px) { main.landing .faq[data-shell] { grid-template-columns: 1fr; } }
   /* Questions: Trust & safety and Using TennoWorth as two labelled columns. */
