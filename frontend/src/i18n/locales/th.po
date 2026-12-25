@@ -1229,11 +1229,11 @@ msgctxt "sell.closeFilters"
 msgid "Close filters"
 msgstr "ปิดตัวกรอง"
 
-#. Filter: minimum average price.
+#. Filter: minimum price a copy would sell for.
 #, fuzzy
-msgctxt "sell.minAvgPrice"
-msgid "Min avg price"
-msgstr "ราคาเฉลี่ยขั้นต่ำ"
+msgctxt "sell.minPrice"
+msgid "Min price"
+msgstr "ราคาต่ำสุด"
 
 #. Filter: minimum copies owned.
 #, fuzzy
@@ -1408,9 +1408,10 @@ msgstr "ลบตัวกรองนี้"
 
 #. Filter chip.
 #, fuzzy
+#| msgid "min avg ≥ {price}p"
 msgctxt "sell.chipMinPrice"
-msgid "min avg ≥ {price}p"
-msgstr "เฉลี่ยขั้นต่ำ ≥ {price}p"
+msgid "price ≥ {price}p"
+msgstr "ราคา ≥ {price}p"
 
 #. Filter chip.
 #, fuzzy
@@ -1501,9 +1502,10 @@ msgstr "ไม่เคยอัปเดต"
 
 #. Empty state heading.
 #, fuzzy
+#| msgid "{count} sellable items are under {price}p average."
 msgctxt "sell.emptyPriceTitle"
-msgid "{count} sellable items are under {price}p average."
-msgstr "ไอเทมที่ขายได้ {count} รายการมีราคาเฉลี่ยต่ำกว่า {price}p"
+msgid "{count} sellable items would sell for under {price}p."
+msgstr "ไอเทมที่ขายได้ {count} รายการน่าจะขายได้ต่ำกว่า {price}p"
 
 #. Empty state.
 #, fuzzy
@@ -1809,9 +1811,10 @@ msgstr "ค่าเริ่มต้น"
 
 #. Preset explanation.
 #, fuzzy
+#| msgid "averaging 5p or more, best first · items you keep are dimmed"
 msgctxt "sell.preset.default.hint"
-msgid "averaging 5p or more, best first · items you keep are dimmed"
-msgstr "เฉลี่ย 5p ขึ้นไป ดีที่สุดก่อน · ไอเทมที่คุณเก็บไว้จะเป็นสีจาง"
+msgid "selling for 5p or more, best first · items you keep are dimmed"
+msgstr "ขายได้ 5p ขึ้นไป ดีที่สุดก่อน · ไอเทมที่คุณเก็บไว้จะเป็นสีจาง"
 
 #. Preset button: duplicate mods and arcanes.
 #. Max 12 characters.
@@ -2057,9 +2060,10 @@ msgstr "ราคาขายต่ำสุดตอนนี้: รายก�
 
 #. Column guide: how to read Low ask.
 #, fuzzy
+#| msgid "what you can realistically clear at right now"
 msgctxt "table.help.low_sell.dir"
-msgid "what you can realistically clear at right now"
-msgstr "ราคาที่คุณขายออกได้จริงตอนนี้"
+msgid "the price to match to sell first"
+msgstr "ราคาที่ต้องตั้งให้เท่ากันเพื่อขายได้ก่อน"
 
 #. Column guide: Top buy.
 #, fuzzy
@@ -2101,14 +2105,15 @@ msgstr "> 1 = ผู้ซื้อมากกว่าผู้ขาย"
 #, fuzzy
 #| msgid "Sellable copies × the 48 h average trade price. Optimistic - selling many copies usually clears below the average."
 msgctxt "table.help.potential_plat"
-msgid "Sellable copies × the Avg price (the 48 h average, or the 90-day median for an item with no trade in 48 h). Optimistic - selling many copies usually clears below the average."
-msgstr "จำนวนชิ้นที่ขายได้ × ราคาเทรดเฉลี่ย 48 ชม. (ไอเทมที่ไม่มีเทรดใน 48 ชม. ใช้ค่ามัธยฐาน 90 วัน) เป็นตัวเลขในแง่ดี การขายหลายชิ้นมักได้ต่ำกว่าค่าเฉลี่ย"
+msgid "Sellable copies × the clearing price, what each copy would likely sell for: the lowest ask, corrected when a lone listing is far from the usual price, or the recent median when nobody is selling. Selling many copies takes time and can push the price down."
+msgstr "จำนวนที่ขายได้ × ราคาที่น่าจะขายได้ต่อชิ้น: ราคาขายต่ำสุด โดยปรับแก้เมื่อประกาศเดี่ยวห่างจากราคาปกติมาก หรือค่ามัธยฐานล่าสุดเมื่อไม่มีใครขาย การขายหลายชิ้นต้องใช้เวลาและอาจทำให้ราคาลดลง"
 
 #. Column guide: how to read Stack value.
 #, fuzzy
+#| msgid "upper bound, not realistic"
 msgctxt "table.help.potential_plat.dir"
-msgid "upper bound, not realistic"
-msgstr "เพดานบน ไม่ใช่ตัวเลขจริง"
+msgid "what the copies would likely bring, not what buyers offer now"
+msgstr "จำนวนที่น่าจะได้จากการขาย ไม่ใช่ราคาที่ผู้ซื้อเสนอตอนนี้"
 
 #. Column guide: Raw value.
 #, fuzzy
@@ -2751,6 +2756,12 @@ msgstr "คุ้ม"
 msgctxt "table.dealTitle"
 msgid "Listing's plat value is at or below 100 ducats - Baro is the better outlet for this row."
 msgstr "มูลค่าแพลทินัมของรายการขายเท่ากับหรือต่ำกว่า 100 Ducat ขายให้ Baro คุ้มกว่าสำหรับแถวนี้"
+
+#. Tooltip of the @ price in the Stack value column.
+#, fuzzy
+msgctxt "table.clearingTitle"
+msgid "Clearing price: what each copy would likely sell for"
+msgstr "ราคาที่น่าจะขายได้ต่อชิ้น"
 
 #. Tooltip of the @ price.
 #, fuzzy
@@ -3517,9 +3528,10 @@ msgstr "{count, plural, one {<b>{count}</b> ไอเทม} other {<b>{count}</
 
 #. Footer total. Keep <b> around the number.
 #, fuzzy
+#| msgid "<b>{total}</b> plat total"
 msgctxt "review.platTotal"
-msgid "<b>{total}</b> plat total"
-msgstr "รวม <b>{total}</b> แพลทินัม"
+msgid "<b>{total}</b> plat at these prices"
+msgstr "<b>{total}</b> แพลทินัมตามราคาเหล่านี้"
 
 #. Footer warning.
 #, fuzzy
@@ -4731,6 +4743,12 @@ msgctxt "sets.col.value"
 msgid "Plat"
 msgstr "Plat"
 
+#. Tooltip of the Plat column header.
+#, fuzzy
+msgctxt "sets.valueHelp"
+msgid "At clearing prices, as in Sell: what the sets and parts would likely sell for. A + is the gain over selling the parts you own."
+msgstr "คิดตามราคาที่น่าจะขายได้ เหมือนในหน้าขาย: เซ็ตและชิ้นส่วนน่าจะขายได้เท่าไร เครื่องหมาย + คือกำไรที่มากกว่าการขายชิ้นส่วนที่คุณมี"
+
 #. Column header: how many of what the row sells traded in 48 hours.
 #. Max 12 characters.
 #, fuzzy
@@ -4844,9 +4862,10 @@ msgstr "ปริมาณเซ็ตดี"
 
 #. Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.
 #, fuzzy
+#| msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
 msgctxt "sets.buy"
-msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
-msgstr "ซื้อ {parts} ที่ราคาขายปัจจุบันรวม <bad>{cost}p</bad> แล้วลงขายเซ็ตที่ราคาขายต่ำสุดตอนนี้ <good>{ask}p</good>"
+msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then sell the set for about <good>{ask}p</good>."
+msgstr "ซื้อ {parts} ที่ราคาขายปัจจุบันรวม <bad>{cost}p</bad> แล้วขายเซ็ตที่ราวๆ <good>{ask}p</good>"
 
 #. Explanation. Keep <good> around the gain.
 #, fuzzy
@@ -17223,10 +17242,11 @@ msgctxt "gaming.list"
 msgid "List"
 msgstr ""
 
-#. Price per copy.
-msgctxt "gaming.each"
-msgid "{price}p each"
-msgstr ""
+#. Beside a pick: the price per copy its listing starts at.
+#, fuzzy
+msgctxt "gaming.listsAt"
+msgid "lists at {price}p each"
+msgstr "ลงขายชิ้นละ {price}p"
 
 #. Empty state title.
 msgctxt "gaming.noPicksTitle"

@@ -520,6 +520,31 @@ describe('unknown values', () => {
     expect(cell(none.container, 'raw_value').querySelector('[title="No sell orders in this snapshot"]')).not.toBeNull();
   });
 
+  // Stack value is copies at the clearing price, so with no price at all it
+  // is missing, and with nothing to sell it is a real 0.
+  it('keeps a real zero stack value apart from an item with no price', () => {
+    const { container, unmount } = render(ResultsTable, { results: [{ ...ROW, sellable: 0, potential_plat: 0 }], deltas: new Map(), visibleColumns: columns });
+    expect(cell(container, 'potential_plat').querySelector('.missing')).toBeNull();
+    expect(cell(container, 'potential_plat').textContent).toMatch(/\b0\b/);
+    unmount();
+    const none = render(ResultsTable, { results: [{ ...ROW, low_sell: 0, low5_avg: 0, avg_price: 0, clearing_price: 1, potential_plat: 0 }], deltas: new Map(), visibleColumns: columns });
+    expect(cell(none.container, 'potential_plat').querySelector('.missing')).not.toBeNull();
+  });
+
+  // The price each copy is valued at shows only where it is not the Low ask
+  // beside it, so the row explains itself.
+  it('shows the price a stack is valued at when it is not the low ask', () => {
+    const at = (row: Partial<SellRow>) => {
+      const { container, unmount } = render(ResultsTable, { results: [{ ...ROW, ...row }], deltas: new Map(), visibleColumns: columns });
+      const text = cell(container, 'potential_plat').querySelector('.ask-avg')?.textContent ?? null;
+      unmount();
+      return text;
+    };
+    expect(at({ low_sell: 1, clearing_price: 38, potential_plat: 76 })).toBe('@38');
+    expect(at({ low_sell: 10, clearing_price: 10, potential_plat: 20 })).toBeNull();
+    expect(at({ low_sell: 1, clearing_price: 38, sellable: 0, potential_plat: 0 })).toBeNull();
+  });
+
   it('gives a missing ducat value its reason', () => {
     const { container, unmount } = render(ResultsTable, { results: [{ ...ROW, ducats: null, plat_per_100d: null }], deltas: new Map(), visibleColumns: ['name', 'ducats', 'plat_per_100d'] });
     for (const key of ['ducats', 'plat_per_100d']) expect(cell(container, key).querySelector('[title="Baro Ki’Teer does not take this item for ducats"]'), key).not.toBeNull();

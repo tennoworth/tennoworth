@@ -386,13 +386,14 @@ export type HandoffCandidate = {
  */
 owned?: unknown, score?: unknown,
 /**
- * The entry's `avg` as `Number(avg)`.
+ * The entry's price fields, as the desktop's scorer reads them.
  */
-avg: number | null, };
+item: ScoringMarketEntry, };
 
 export type HandoffPick = { at: number, owned: number, score: number,
 /**
- * `owned` x `avg`, rounded as `Math.round` does; `null` when `avg` is `NaN`.
+ * The desktop's stack value for `owned` copies, rounded as `Math.round`
+ * does; `null` when the entry has no price.
  */
 potential: number | null, };
 
@@ -1154,7 +1155,12 @@ export type SellFilterRow = { name: string, count: JsNumber, type: string | null
 /**
  * `null` is no individual copy at all, which always shows.
  */
-kept_lvl: JsNumber | null, leveled: JsNumber, subtype: string | null, avg: JsNumber, low_sell: JsNumber, top_buy: JsNumber, ratio: JsNumber, vol: JsNumber, median_90d: JsNumber, low5_avg: JsNumber, ducats: JsNumber | null,
+kept_lvl: JsNumber | null, leveled: JsNumber, subtype: string | null, avg: JsNumber, low_sell: JsNumber, top_buy: JsNumber, ratio: JsNumber, vol: JsNumber,
+/**
+ * With `median_90d` and `thin_median`, what the clearing price checks the
+ * ask against. Absent reads as no figure.
+ */
+median_now?: JsNumber, median_90d: JsNumber, thin_median?: JsNumber, low5_avg: JsNumber, ducats: JsNumber | null,
 /**
  * Indices into the request's `tags`.
  */

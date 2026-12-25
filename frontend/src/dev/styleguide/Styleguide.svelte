@@ -57,7 +57,7 @@
   const sellRow = (name: string, slug: string, owned: number, low: number, vol: number, score: number, advice: Partial<SellRow> = {}): SellRow => ({
     key: slug, slug, subtype: null, name, owned, sellable: owned, leveled: 0, type: 'Upgrades', kept_lvl: null,
     ducats: null, plat_per_100d: null, avg_price: low + 1, low_sell: low, clearing_price: low, low5_avg: low, top_buy: low - 2,
-    volume_48h: vol, ratio: 1, potential_plat: owned * (low + 1), raw_value: owned * low, sell_score: score,
+    volume_48h: vol, ratio: 1, potential_plat: owned * low, raw_value: owned * low, sell_score: score,
     patience: false, crowded: false, timing: 'neutral', medians_7d: [low, low + 1, low], median_90d: low, delta_90d_pct: 0, tags: [],
     is_augment: false, vault_status: 'available', ...advice,
   });

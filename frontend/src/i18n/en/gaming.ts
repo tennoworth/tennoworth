@@ -25,7 +25,7 @@ export const GAMING = {
   'gaming.sellSummary': m('{count, plural, one {# pick} other {# picks}} · {value}p', 'Sell now heading line. {value} is platinum.'),
   'gaming.listAll': m('List all picks', 'Button and X legend.', 24),
   'gaming.list': m('List', 'Row action.', 12),
-  'gaming.each': m('{price}p each', 'Price per copy.'),
+  'gaming.listsAt': m('lists at {price}p each', 'Beside a pick: the price per copy its listing starts at.'),
   'gaming.noPicksTitle': m('Nothing worth selling right now', 'Empty state title.'),
   'gaming.noPicksBody': m('Scan again after a few missions; new drops and price moves bring new picks.', 'Empty state.'),
   'gaming.calculating': m('Working out what sells…', 'Loading state.'),

@@ -27,9 +27,10 @@ pub struct SetReco {
     pub kind: SetRecoKind,
     pub set_slug: String,
     pub set_name: String,
+    /// What one set would sell for: its clearing price, as Sell values it.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub set_low_sell: Option<f64>,
+    pub set_price: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub set_top_buy: Option<f64>,
@@ -37,12 +38,15 @@ pub struct SetReco {
     #[ts(optional)]
     pub set_vol: Option<f64>,
     pub parts: Vec<SetRecoPart>,
+    /// What the owned parts would sell for on their own, at their clearing
+    /// prices.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub parts_low_sell: Option<f64>,
+    pub parts_price: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub missing: Option<Vec<MissingSetPart>>,
+    /// What buying the missing parts costs: their lowest asks.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub missing_cost: Option<f64>,
@@ -75,8 +79,9 @@ pub struct SetReco {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub sell_vol: Option<f64>,
-    /// What the row is worth: the uplift over the owned parts for a set to
-    /// complete, otherwise what its sets and spares sell for.
+    /// What the row is worth at clearing prices: the uplift over the owned
+    /// parts for a set to complete, otherwise what its sets and spares sell
+    /// for.
     pub net_plat: f64,
 }
 /// Copies of one part a Set picks row lists as parts.
@@ -85,7 +90,8 @@ pub struct SpareCopies {
     pub slug: String,
     pub name: String,
     pub count: f64,
-    pub low_sell: f64,
+    /// What one copy would sell for: its clearing price.
+    pub price: f64,
 }
 /// A set is the better sale only when it beats its parts by at least this
 /// much plat and this share of the parts' total, whichever is more: a few plat
@@ -428,7 +434,7 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
             (0.0, 0.0, 0.0, 0.0, 0.0);
         let mut missing = Vec::new();
         let mut rows = Vec::new();
-        let mut vols = Vec::new();
+        let mut books = Vec::new();
         for p in parts {
             let part_slug = name(p, "slug");
             let part_name = name(p, "component_name");
@@ -443,12 +449,13 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
             let required = field(p, "quantity").floor().max(1.0);
             let part_entry = entry(&r.market, &part_slug);
             let low_sell = field(part_entry, "low_sell");
-            vols.push(field(part_entry, "vol"));
+            let value = price(&r.market, &part_slug).unwrap_or(0.0);
+            books.push((field(part_entry, "vol"), value));
             let owned_for_set = cnt.min(required);
             let shortfall = (required - cnt).max(0.0);
             required_units += required;
             owned_units += owned_for_set;
-            parts_sum += owned_for_set * low_sell;
+            parts_sum += owned_for_set * value;
             rows.push(SetRecoPart {
                 slug: part_slug.clone(),
                 name: part_name.clone(),
@@ -458,7 +465,7 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
             });
             if cnt > required {
                 extra_copies += cnt - required;
-                extras_plat += (cnt - required) * low_sell;
+                extras_plat += (cnt - required) * value;
             }
             if shortfall > 0.0 {
                 missing.push(MissingSetPart {
@@ -473,18 +480,19 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
             continue;
         }
         let set_entry = entry(&r.market, slug);
-        let set_price = field(set_entry, "low_sell");
+        let set_ask = field(set_entry, "low_sell");
+        let set_price = price(&r.market, slug).unwrap_or(0.0);
         let set_buy = field(set_entry, "top_buy");
         let vol = field(set_entry, "vol");
         let mut reco = SetReco {
             kind: SetRecoKind::Extras,
             set_slug: slug.clone(),
             set_name: name(info, "name"),
-            set_low_sell: None,
+            set_price: None,
             set_top_buy: None,
             set_vol: None,
             parts: rows,
-            parts_low_sell: None,
+            parts_price: None,
             missing: None,
             missing_cost: None,
             instant_uplift: None,
@@ -501,14 +509,14 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
             let spares: Vec<(SpareCopies, f64)> = reco
                 .parts
                 .iter()
-                .zip(&vols)
+                .zip(&books)
                 .filter(|(p, _)| p.count > keep(p))
-                .map(|(p, vol)| {
+                .map(|(p, (vol, value))| {
                     let spare = SpareCopies {
                         slug: p.slug.clone(),
                         name: p.name.clone(),
                         count: p.count - keep(p),
-                        low_sell: p.low_sell,
+                        price: *value,
                     };
                     (spare, *vol)
                 })
@@ -516,7 +524,7 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
             let slowest = spares.iter().map(|(_, vol)| *vol).reduce(f64::min);
             let spares: Vec<SpareCopies> = spares.into_iter().map(|(spare, _)| spare).collect();
             let copies: f64 = spares.iter().map(|s| s.count).sum();
-            let plat: f64 = spares.iter().map(|s| s.count * s.low_sell).sum();
+            let plat: f64 = spares.iter().map(|s| s.count * s.price).sum();
             (spares, copies, plat, slowest)
         };
         if owned_units == required_units {
@@ -532,7 +540,7 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
                 .map(|p| (p.count / p.required).floor())
                 .fold(f64::INFINITY, f64::min);
             let wins = sells_as_set(
-                set_price,
+                set_ask,
                 vol,
                 reco.parts.iter().map(|p| (p.required, Some(p.low_sell))),
             );
@@ -542,7 +550,7 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
             };
             let (spares, copies, plat, slowest) = listed(&reco, &keep);
             reco.kind = SetRecoKind::CompleteWithExtras;
-            reco.set_low_sell = Some(set_price);
+            reco.set_price = Some(set_price);
             reco.set_vol = Some(vol);
             reco.sets = Some(whole);
             reco.set_wins = wins;
@@ -557,7 +565,7 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
             }
             reco.spares = Some(spares);
         } else if required_units - owned_units <= 2.0
-            && set_price > 0.0
+            && set_ask > 0.0
             && missing.iter().all(|p| p.low_sell > 0.0)
         {
             let cost: f64 = missing.iter().map(|p| p.quantity * p.low_sell).sum();
@@ -566,10 +574,10 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
                 continue;
             }
             reco.kind = SetRecoKind::NearComplete;
-            reco.set_low_sell = Some(set_price);
+            reco.set_price = Some(set_price);
             reco.set_top_buy = (set_buy != 0.0).then_some(set_buy);
             reco.set_vol = Some(vol);
-            reco.parts_low_sell = Some(parts_sum);
+            reco.parts_price = Some(parts_sum);
             reco.missing = Some(missing);
             reco.missing_cost = Some(cost);
             reco.instant_uplift = (set_buy > 0.0).then_some(set_buy - cost - parts_sum);
@@ -740,6 +748,43 @@ mod complete_set_tests {
                 );
             }
         }
+    }
+
+    /// What a row is worth is the clearing price Sell values the same copies
+    /// at. What buying the missing part costs stays its lowest ask, and the
+    /// set-or-parts answer stays on asks.
+    #[test]
+    fn a_row_is_worth_what_its_copies_would_clear_at() {
+        let market = |items: Value| {
+            json!({"items": items, "set_to_parts": {"x_set": {"name": "X Prime", "parts": [
+                {"slug": "a", "component_name": "A", "quantity": 1},
+                {"slug": "b", "component_name": "B", "quantity": 1},
+            ]}}})
+        };
+        let row = |owned: Value, items: Value| {
+            let request: PlannerRequest =
+                serde_json::from_value(json!({"owned": owned, "market": market(items)})).unwrap();
+            set_recos(&request).remove(0)
+        };
+        let held = |a: f64, b: f64| json!([{"slug": "a", "name": "A", "count": a}, {"slug": "b", "name": "B", "count": b}]);
+        // The 1p ask on A is a lone undercut of a 30p part, and B has no ask.
+        let undercut = json!({
+            "a": {"low_sell": 1, "median_now": 30, "vol": 50},
+            "b": {"low_sell": 0, "median_now": 0, "median_90d": 12, "avg": 12, "vol": 0},
+            "x_set": {"low_sell": 80, "vol": 50},
+        });
+        let parts = row(held(3.0, 2.0), undercut);
+        assert_eq!(parts.set_wins, None, "B has no ask to compare");
+        assert_eq!(parts.net_plat, 3.0 * 30.0 + 2.0 * 12.0);
+        let near = json!({
+            "a": {"low_sell": 1, "median_now": 30, "vol": 50},
+            "b": {"low_sell": 10, "median_now": 40, "vol": 50},
+            "x_set": {"low_sell": 300, "median_now": 100, "vol": 2, "top_buy": 90},
+        });
+        let complete = row(held(1.0, 0.0), near);
+        assert_eq!(complete.missing_cost, Some(10.0), "bought at the ask");
+        assert_eq!(complete.net_plat, 150.0 - 10.0 - 30.0);
+        assert_eq!(complete.instant_uplift, Some(90.0 - 10.0 - 30.0));
     }
 
     #[test]

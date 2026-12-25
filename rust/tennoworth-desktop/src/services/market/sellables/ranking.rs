@@ -72,7 +72,6 @@ pub fn rank_sellables(
             score: score.sell_score,
             patience: score.patience,
             timing: entry.timing(),
-            avg: entry.avg,
         });
     }
 
@@ -284,7 +283,7 @@ pub fn top_picks(
     cap: usize,
 ) -> Vec<SellableRow> {
     let floor = f64::from(sell_filter::DEFAULT_MIN_PRICE);
-    let shown: Vec<&SellableRow> = rows.iter().filter(|r| r.avg >= floor).collect();
+    let shown: Vec<&SellableRow> = rows.iter().filter(|r| r.price >= floor).collect();
     let slugs: Vec<String> = shown.iter().map(|r| r.slug.clone()).collect();
     let advice = advise_slugs(
         &slugs,
@@ -384,11 +383,10 @@ pub(crate) mod tests {
                 name: name.clone(),
                 slug: name,
                 sellable_qty: case["sellable"].as_i64().unwrap(),
-                price: 10.0,
+                price: case["price"].as_f64().unwrap_or(10.0),
                 score: case["score"].as_f64().unwrap(),
                 patience: case["patience"].as_bool().unwrap(),
                 timing: serde_json::from_value(case["timing"].clone()).unwrap_or(Timing::Neutral),
-                avg: case["avg"].as_f64().unwrap_or(f64::INFINITY),
             }
         };
         let mut lists: Vec<_> = floor["cases"]
@@ -466,7 +464,6 @@ pub(crate) mod tests {
             score,
             patience: false,
             timing,
-            avg: 10.0,
         };
         let dip = |slug: &str| row(slug, 50.0, Timing::Hold);
         let rows = [
@@ -644,7 +641,6 @@ pub(crate) mod tests {
             score,
             patience: false,
             timing: Timing::Neutral,
-            avg: 40.0,
         };
         let rows = [row("primed_flow", 50.0), row("reprint_prime_set", 30.0)];
         let picked = |source: &AdviceSource| -> Vec<String> {
@@ -691,7 +687,6 @@ pub(crate) mod tests {
                 score: 50.0,
                 patience: false,
                 timing: market.items["dip_mod"].timing(),
-                avg: 110.0,
             };
             top_picks(&[row], &dates_only(json!({})), 0, sell_priority::MAX_PICKS).len()
         };

@@ -1229,11 +1229,11 @@ msgctxt "sell.closeFilters"
 msgid "Close filters"
 msgstr "Fermer les filtres"
 
-#. Filter: minimum average price.
+#. Filter: minimum price a copy would sell for.
 #, fuzzy
-msgctxt "sell.minAvgPrice"
-msgid "Min avg price"
-msgstr "Prix moyen min."
+msgctxt "sell.minPrice"
+msgid "Min price"
+msgstr "Prix min."
 
 #. Filter: minimum copies owned.
 #, fuzzy
@@ -1408,9 +1408,10 @@ msgstr "Retirer ce filtre"
 
 #. Filter chip.
 #, fuzzy
+#| msgid "min avg ≥ {price}p"
 msgctxt "sell.chipMinPrice"
-msgid "min avg ≥ {price}p"
-msgstr "moy. min ≥ {price}p"
+msgid "price ≥ {price}p"
+msgstr "prix ≥ {price}p"
 
 #. Filter chip.
 #, fuzzy
@@ -1501,9 +1502,10 @@ msgstr "jamais mis à jour"
 
 #. Empty state heading.
 #, fuzzy
+#| msgid "{count} sellable items are under {price}p average."
 msgctxt "sell.emptyPriceTitle"
-msgid "{count} sellable items are under {price}p average."
-msgstr "{count} objets vendables ont une moyenne inférieure à {price}p."
+msgid "{count} sellable items would sell for under {price}p."
+msgstr "{count} objets vendables se vendraient à moins de {price}p."
 
 #. Empty state.
 #, fuzzy
@@ -1809,9 +1811,10 @@ msgstr "Par défaut"
 
 #. Preset explanation.
 #, fuzzy
+#| msgid "averaging 5p or more, best first · items you keep are dimmed"
 msgctxt "sell.preset.default.hint"
-msgid "averaging 5p or more, best first · items you keep are dimmed"
-msgstr "moyenne de 5p ou plus, meilleurs en premier · les objets gardés sont estompés"
+msgid "selling for 5p or more, best first · items you keep are dimmed"
+msgstr "se vendent 5p ou plus, meilleurs en premier · les objets gardés sont estompés"
 
 #. Preset button: duplicate mods and arcanes.
 #. Max 12 characters.
@@ -2057,9 +2060,10 @@ msgstr "Prix demandé le plus bas : l’annonce de vente la moins chère des jou
 
 #. Column guide: how to read Low ask.
 #, fuzzy
+#| msgid "what you can realistically clear at right now"
 msgctxt "table.help.low_sell.dir"
-msgid "what you can realistically clear at right now"
-msgstr "le prix auquel vous pouvez réellement vendre maintenant"
+msgid "the price to match to sell first"
+msgstr "le prix à égaler pour vendre en premier"
 
 #. Column guide: Top buy.
 #, fuzzy
@@ -2101,14 +2105,15 @@ msgstr "> 1 = plus d’acheteurs que de vendeurs"
 #, fuzzy
 #| msgid "Sellable copies × the 48 h average trade price. Optimistic - selling many copies usually clears below the average."
 msgctxt "table.help.potential_plat"
-msgid "Sellable copies × the Avg price (the 48 h average, or the 90-day median for an item with no trade in 48 h). Optimistic - selling many copies usually clears below the average."
-msgstr "Exemplaires vendables × le prix moyen des échanges sur 48 h (la médiane sur 90 jours sans échange en 48 h). Optimiste - vendre beaucoup d’exemplaires se fait en général sous la moyenne."
+msgid "Sellable copies × the clearing price, what each copy would likely sell for: the lowest ask, corrected when a lone listing is far from the usual price, or the recent median when nobody is selling. Selling many copies takes time and can push the price down."
+msgstr "Exemplaires vendables × le prix d’écoulement, ce que chaque exemplaire devrait rapporter : le prix demandé le plus bas, corrigé quand une annonce isolée s’écarte du prix habituel, ou la médiane récente quand personne ne vend. Vendre beaucoup d’exemplaires prend du temps et peut faire baisser le prix."
 
 #. Column guide: how to read Stack value.
 #, fuzzy
+#| msgid "upper bound, not realistic"
 msgctxt "table.help.potential_plat.dir"
-msgid "upper bound, not realistic"
-msgstr "limite haute, peu réaliste"
+msgid "what the copies would likely bring, not what buyers offer now"
+msgstr "ce que les exemplaires devraient rapporter, pas ce que les acheteurs offrent maintenant"
 
 #. Column guide: Raw value.
 #, fuzzy
@@ -2751,6 +2756,12 @@ msgstr "promo"
 msgctxt "table.dealTitle"
 msgid "Listing's plat value is at or below 100 ducats - Baro is the better outlet for this row."
 msgstr "La valeur en platine de l’annonce est inférieure ou égale à 100 Ducats - Baro est le meilleur débouché pour cette ligne."
+
+#. Tooltip of the @ price in the Stack value column.
+#, fuzzy
+msgctxt "table.clearingTitle"
+msgid "Clearing price: what each copy would likely sell for"
+msgstr "Prix d’écoulement : ce que chaque exemplaire devrait rapporter"
 
 #. Tooltip of the @ price.
 #, fuzzy
@@ -3517,9 +3528,10 @@ msgstr "{count, plural, one {<b>{count}</b> objet} other {<b>{count}</b> objets}
 
 #. Footer total. Keep <b> around the number.
 #, fuzzy
+#| msgid "<b>{total}</b> plat total"
 msgctxt "review.platTotal"
-msgid "<b>{total}</b> plat total"
-msgstr "<b>{total}</b> platine au total"
+msgid "<b>{total}</b> plat at these prices"
+msgstr "<b>{total}</b> platine à ces prix"
 
 #. Footer warning.
 #, fuzzy
@@ -4731,6 +4743,12 @@ msgctxt "sets.col.value"
 msgid "Plat"
 msgstr "Plat"
 
+#. Tooltip of the Plat column header.
+#, fuzzy
+msgctxt "sets.valueHelp"
+msgid "At clearing prices, as in Sell: what the sets and parts would likely sell for. A + is the gain over selling the parts you own."
+msgstr "Aux prix d’écoulement, comme dans Vendre : ce que les sets et les pièces devraient rapporter. Un + est le gain par rapport à la vente de vos pièces."
+
 #. Column header: how many of what the row sells traded in 48 hours.
 #. Max 12 characters.
 #, fuzzy
@@ -4844,9 +4862,10 @@ msgstr "Volume de sets sain."
 
 #. Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.
 #, fuzzy
+#| msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
 msgctxt "sets.buy"
-msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
-msgstr "Achetez {parts} aux prix demandés actuels pour <bad>{cost}p</bad>, puis publiez le set au prix demandé le plus bas actuel, <good>{ask}p</good>."
+msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then sell the set for about <good>{ask}p</good>."
+msgstr "Achetez {parts} aux prix demandés actuels pour <bad>{cost}p</bad>, puis vendez le set pour environ <good>{ask}p</good>."
 
 #. Explanation. Keep <good> around the gain.
 #, fuzzy
@@ -17223,10 +17242,11 @@ msgctxt "gaming.list"
 msgid "List"
 msgstr ""
 
-#. Price per copy.
-msgctxt "gaming.each"
-msgid "{price}p each"
-msgstr ""
+#. Beside a pick: the price per copy its listing starts at.
+#, fuzzy
+msgctxt "gaming.listsAt"
+msgid "lists at {price}p each"
+msgstr "mis en vente à {price}p pièce"
 
 #. Empty state title.
 msgctxt "gaming.noPicksTitle"

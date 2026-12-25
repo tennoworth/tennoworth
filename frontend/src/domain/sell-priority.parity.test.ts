@@ -31,7 +31,7 @@ describe('sell-priority rules the views share with the native side', () => {
     for (const list of pickFloor.lists) {
       // Top picks come from Sell's table, which the default preset's price floor narrows first.
       const rows = list.rows
-        .filter(r => r.avg === undefined || r.avg >= PRESETS.default.minPrice)
+        .filter(r => r.price === undefined || r.price >= PRESETS.default.minPrice)
         .map(r => answered({ ...r, sell_score: r.score }));
       expect(selectPicks(rows, { cap: pickFloor.max_picks }).map(r => r.name), list.name).toEqual(list.picks);
     }

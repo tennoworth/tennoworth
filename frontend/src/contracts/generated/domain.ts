@@ -324,7 +324,20 @@ waiting?: boolean, };
 
 export type SetPart = { slug: string, component_name: string, };
 
-export type SetReco = { kind: SetRecoKind, set_slug: string, set_name: string, set_low_sell?: number, set_top_buy?: number, set_vol?: number, parts: Array<SetRecoPart>, parts_low_sell?: number, missing?: Array<MissingSetPart>, missing_cost?: number, instant_uplift?: number, extras?: number, extras_plat?: number,
+export type SetReco = { kind: SetRecoKind, set_slug: string, set_name: string,
+/**
+ * What one set would sell for: its clearing price, as Sell values it.
+ */
+set_price?: number, set_top_buy?: number, set_vol?: number, parts: Array<SetRecoPart>,
+/**
+ * What the owned parts would sell for on their own, at their clearing
+ * prices.
+ */
+parts_price?: number, missing?: Array<MissingSetPart>,
+/**
+ * What buying the missing parts costs: their lowest asks.
+ */
+missing_cost?: number, instant_uplift?: number, extras?: number, extras_plat?: number,
 /**
  * Whole sets the owned parts make, on a row whose parts make one.
  */
@@ -346,8 +359,9 @@ spares?: Array<SpareCopies>,
  */
 sell_vol?: number,
 /**
- * What the row is worth: the uplift over the owned parts for a set to
- * complete, otherwise what its sets and spares sell for.
+ * What the row is worth at clearing prices: the uplift over the owned
+ * parts for a set to complete, otherwise what its sets and spares sell
+ * for.
  */
 net_plat: number, };
 
@@ -355,7 +369,11 @@ export type SetRecoKind = "near-complete" | "complete-with-extras" | "extras";
 
 export type SetRecoPart = { slug: string, name: string, count: number, required: number, low_sell: number, };
 
-export type SpareCopies = { slug: string, name: string, count: number, low_sell: number, };
+export type SpareCopies = { slug: string, name: string, count: number,
+/**
+ * What one copy would sell for: its clearing price.
+ */
+price: number, };
 
 export type Timing = "hold" | "drop" | "peak" | "neutral";
 

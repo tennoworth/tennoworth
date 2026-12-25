@@ -224,6 +224,18 @@ pub fn clearing_price(m: &PricedEntry) -> f64 {
     low_sell
 }
 
+/// What one copy of an item is worth to the player: the price it would clear
+/// at ([`clearing_price`]), or `None` when the snapshot has no figure for it at
+/// all. Every page, the tray and the digest value an item with this. An
+/// average, a live ask or the player's own price rule is a different figure
+/// and is named where it shows.
+pub fn sale_value(m: &PricedEntry) -> Option<f64> {
+    [m.low_sell, m.median_now, m.median_90d, m.avg]
+        .into_iter()
+        .any(|figure| truthy(figure) > 0.0)
+        .then(|| clearing_price(m))
+}
+
 /// The neutral sell score for one owned row. `score_row_weighted` applies the
 /// bounded usage multiplier used by product ranking. `owned` is the sellable
 /// quantity (post-reserve). A row with no market entry is the caller's to
@@ -271,9 +283,9 @@ mod tests {
             );
         }
         let on_sells_table = |row: &&serde_json::Value| {
-            row["avg"]
+            row["price"]
                 .as_f64()
-                .is_none_or(|avg| avg >= f64::from(crate::sell_filter::DEFAULT_MIN_PRICE))
+                .is_none_or(|price| price >= f64::from(crate::sell_filter::DEFAULT_MIN_PRICE))
         };
         for list in floor["lists"].as_array().unwrap() {
             let rows: Vec<_> = list["rows"]
@@ -315,6 +327,14 @@ mod tests {
             thin_median,
             ..PricedEntry::default()
         }
+    }
+
+    #[test]
+    fn an_item_with_no_figure_has_no_value_rather_than_the_1p_floor() {
+        assert_eq!(sale_value(&PricedEntry::default()), None);
+        assert_eq!(sale_value(&m(0.0, 0.0, f64::NAN, 0.0, 0.0)), None);
+        assert_eq!(sale_value(&m(0.0, 0.0, 12.0, 0.0, 12.0)), Some(12.0));
+        assert_eq!(sale_value(&m(50.0, 1.0, 60.0, 38.0, 40.0)), Some(38.0));
     }
 
     #[test]

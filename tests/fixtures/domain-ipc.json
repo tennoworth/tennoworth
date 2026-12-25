@@ -205,7 +205,7 @@
         "patience": false,
         "ducats": null,
         "plat_per_100d": null,
-        "potential_plat": 100,
+        "potential_plat": 200,
         "raw_value": 110,
         "medians_7d": [
           10,
@@ -1053,10 +1053,23 @@
           }
         ],
         "extras": 4,
-        "extras_plat": 0,
-        "spares": [{"slug": "a", "name": "a", "count": 3, "low_sell": 0}, {"slug": "b", "name": "b", "count": 1, "low_sell": 0}],
+        "extras_plat": 14,
+        "spares": [
+          {
+            "slug": "a",
+            "name": "a",
+            "count": 3,
+            "price": 0
+          },
+          {
+            "slug": "b",
+            "name": "b",
+            "count": 1,
+            "price": 14
+          }
+        ],
         "sell_vol": 0,
-        "net_plat": 0
+        "net_plat": 14
       }
     ]
   },

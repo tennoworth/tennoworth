@@ -84,7 +84,7 @@ export const REVIEW = {
   'review.keepEditing': m('Keep editing', 'Button.'),
   'review.discard': m('Discard', 'Button.'),
   'review.items': m('{count, plural, one {<b>{count}</b> item} other {<b>{count}</b> items}}', 'Footer total. Keep <b> around the number.'),
-  'review.platTotal': m('<b>{total}</b> plat total', 'Footer total. Keep <b> around the number.'),
+  'review.platTotal': m('<b>{total}</b> plat at these prices', 'Footer total. Keep <b> around the number.'),
   'review.batchCap': m('Batch cap is {max} - deselect some.', 'Footer warning.'),
   'review.cancel': m('Cancel', 'Button.'),
   'review.send': m('{count, plural, one {Send # listing} other {Send # listings}}', 'Main button.'),

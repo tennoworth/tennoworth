@@ -1229,11 +1229,11 @@ msgctxt "sell.closeFilters"
 msgid "Close filters"
 msgstr "필터 닫기"
 
-#. Filter: minimum average price.
+#. Filter: minimum price a copy would sell for.
 #, fuzzy
-msgctxt "sell.minAvgPrice"
-msgid "Min avg price"
-msgstr "최소 평균가"
+msgctxt "sell.minPrice"
+msgid "Min price"
+msgstr "최저 가격"
 
 #. Filter: minimum copies owned.
 #, fuzzy
@@ -1408,9 +1408,10 @@ msgstr "이 필터 제거"
 
 #. Filter chip.
 #, fuzzy
+#| msgid "min avg ≥ {price}p"
 msgctxt "sell.chipMinPrice"
-msgid "min avg ≥ {price}p"
-msgstr "평균가 ≥ {price}p"
+msgid "price ≥ {price}p"
+msgstr "가격 ≥ {price}p"
 
 #. Filter chip.
 #, fuzzy
@@ -1501,9 +1502,10 @@ msgstr "갱신된 적 없음"
 
 #. Empty state heading.
 #, fuzzy
+#| msgid "{count} sellable items are under {price}p average."
 msgctxt "sell.emptyPriceTitle"
-msgid "{count} sellable items are under {price}p average."
-msgstr "판매 가능한 아이템 {count}개의 평균가가 {price}p 미만입니다."
+msgid "{count} sellable items would sell for under {price}p."
+msgstr "판매 가능한 아이템 {count}개는 {price}p 미만에 팔릴 것으로 보입니다."
 
 #. Empty state.
 #, fuzzy
@@ -1809,9 +1811,10 @@ msgstr "기본"
 
 #. Preset explanation.
 #, fuzzy
+#| msgid "averaging 5p or more, best first · items you keep are dimmed"
 msgctxt "sell.preset.default.hint"
-msgid "averaging 5p or more, best first · items you keep are dimmed"
-msgstr "평균 5p 이상, 높은 순 · 보관하는 아이템은 흐리게 표시"
+msgid "selling for 5p or more, best first · items you keep are dimmed"
+msgstr "5p 이상에 팔리는 아이템, 높은 순 · 보관하는 아이템은 흐리게 표시"
 
 #. Preset button: duplicate mods and arcanes.
 #. Max 12 characters.
@@ -2057,9 +2060,10 @@ msgstr "현재 최저 판매가: 게임 중 / 온라인 플레이어의 가장 �
 
 #. Column guide: how to read Low ask.
 #, fuzzy
+#| msgid "what you can realistically clear at right now"
 msgctxt "table.help.low_sell.dir"
-msgid "what you can realistically clear at right now"
-msgstr "지금 현실적으로 팔 수 있는 가격"
+msgid "the price to match to sell first"
+msgstr "먼저 팔려면 맞춰야 하는 가격"
 
 #. Column guide: Top buy.
 #, fuzzy
@@ -2101,14 +2105,15 @@ msgstr "> 1 = 구매자가 판매자보다 많음"
 #, fuzzy
 #| msgid "Sellable copies × the 48 h average trade price. Optimistic - selling many copies usually clears below the average."
 msgctxt "table.help.potential_plat"
-msgid "Sellable copies × the Avg price (the 48 h average, or the 90-day median for an item with no trade in 48 h). Optimistic - selling many copies usually clears below the average."
-msgstr "판매 가능 수량 × 48시간 평균 거래가입니다(48시간 거래가 없는 아이템은 90일 중앙값). 낙관적인 값이며, 여러 개를 팔면 대개 평균보다 낮게 팔립니다."
+msgid "Sellable copies × the clearing price, what each copy would likely sell for: the lowest ask, corrected when a lone listing is far from the usual price, or the recent median when nobody is selling. Selling many copies takes time and can push the price down."
+msgstr "판매 가능 수량 × 예상 판매가(한 개가 팔릴 만한 가격)입니다. 최저 판매가를 쓰되, 단독 매물이 평소 가격과 크게 다르면 보정하고, 파는 사람이 없으면 최근 중앙값을 씁니다. 많은 수량을 팔려면 시간이 걸리고 가격이 내려갈 수 있습니다."
 
 #. Column guide: how to read Stack value.
 #, fuzzy
+#| msgid "upper bound, not realistic"
 msgctxt "table.help.potential_plat.dir"
-msgid "upper bound, not realistic"
-msgstr "상한값이며 현실적이지 않음"
+msgid "what the copies would likely bring, not what buyers offer now"
+msgstr "팔면 받을 만한 금액이며, 구매자가 지금 제시하는 금액이 아닙니다"
 
 #. Column guide: Raw value.
 #, fuzzy
@@ -2751,6 +2756,12 @@ msgstr "이득"
 msgctxt "table.dealTitle"
 msgid "Listing's plat value is at or below 100 ducats - Baro is the better outlet for this row."
 msgstr "등록 가치가 두캇 100당 플래티넘 기준 이하입니다. 이 행은 바로에게 넘기는 편이 낫습니다."
+
+#. Tooltip of the @ price in the Stack value column.
+#, fuzzy
+msgctxt "table.clearingTitle"
+msgid "Clearing price: what each copy would likely sell for"
+msgstr "예상 판매가: 한 개가 팔릴 만한 가격"
 
 #. Tooltip of the @ price.
 #, fuzzy
@@ -3517,9 +3528,10 @@ msgstr "{count, plural, one {아이템 <b>{count}</b>개} other {아이템 <b>{c
 
 #. Footer total. Keep <b> around the number.
 #, fuzzy
+#| msgid "<b>{total}</b> plat total"
 msgctxt "review.platTotal"
-msgid "<b>{total}</b> plat total"
-msgstr "합계 <b>{total}</b> 플래티넘"
+msgid "<b>{total}</b> plat at these prices"
+msgstr "이 가격으로 총 <b>{total}</b> 플래티넘"
 
 #. Footer warning.
 #, fuzzy
@@ -4731,6 +4743,12 @@ msgctxt "sets.col.value"
 msgid "Plat"
 msgstr "Plat"
 
+#. Tooltip of the Plat column header.
+#, fuzzy
+msgctxt "sets.valueHelp"
+msgid "At clearing prices, as in Sell: what the sets and parts would likely sell for. A + is the gain over selling the parts you own."
+msgstr "판매 화면과 같은 예상 판매가 기준으로, 세트와 부품이 팔릴 만한 금액입니다. +는 가진 부품을 파는 것보다 더 버는 금액입니다."
+
 #. Column header: how many of what the row sells traded in 48 hours.
 #. Max 12 characters.
 #, fuzzy
@@ -4844,9 +4862,10 @@ msgstr "세트 거래량 양호."
 
 #. Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.
 #, fuzzy
+#| msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
 msgctxt "sets.buy"
-msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
-msgstr "{parts}을(를) 현재 판매가 <bad>{cost}p</bad>에 사서, 세트를 현재 최저 판매가 <good>{ask}p</good>에 등록하세요."
+msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then sell the set for about <good>{ask}p</good>."
+msgstr "{parts}을(를) 현재 판매가 <bad>{cost}p</bad>에 사서, 세트를 약 <good>{ask}p</good>에 파세요."
 
 #. Explanation. Keep <good> around the gain.
 #, fuzzy
@@ -17223,10 +17242,11 @@ msgctxt "gaming.list"
 msgid "List"
 msgstr ""
 
-#. Price per copy.
-msgctxt "gaming.each"
-msgid "{price}p each"
-msgstr ""
+#. Beside a pick: the price per copy its listing starts at.
+#, fuzzy
+msgctxt "gaming.listsAt"
+msgid "lists at {price}p each"
+msgstr "개당 {price}p에 등록"
 
 #. Empty state title.
 msgctxt "gaming.noPicksTitle"

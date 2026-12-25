@@ -259,7 +259,8 @@ describe('handoffSample', () => {
   it('renders the published picks in order with their native score and the stack value', () => {
     const rows = handoffSample({ ...m, handoff_sample: picks }, idx);
     expect(rows.map((r) => [r.slug, r.owned, r.score])).toEqual(picks.map((p) => [p.slug, p.owned, p.score]));
-    for (const r of rows) expect(r.potential).toBe(Math.round(r.owned * m.items[r.slug].avg));
+    // Each at its clearing price: no ask on any of them, so the recent median, not the average.
+    expect(rows.map((r) => r.potential)).toEqual(picks.map((p) => p.owned * m.items[p.slug].median_now));
     expect(rows[0]).toMatchObject({ name: 'Rare Thing', vault: m.vault_status.rare_thing });
   });
 
@@ -279,7 +280,7 @@ describe('handoffSample', () => {
   });
 
   it('rounds the stack value half up, as Math.round does', () => {
-    const market = { ...m, items: { ...m.items, rare_thing: { ...m.items.rare_thing, avg: 2.25 } }, handoff_sample: [{ slug: 'rare_thing', owned: 2, score: 5 }] };
+    const market = { ...m, items: { ...m.items, rare_thing: { ...m.items.rare_thing, avg: 9, low_sell: 2.25, median_now: 0, median_90d: 0 } }, handoff_sample: [{ slug: 'rare_thing', owned: 2, score: 5 }] };
     expect(handoffSample(market, idx)[0].potential).toBe(5);
   });
 

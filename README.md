@@ -28,8 +28,9 @@ set-completion plays, relic expected value, Riven context, and listing health.
 ### Decide what to sell
 
 - Ranks owned items by priority, based on price, likely sell-through, and a
-  bounded DE usage signal. The displayed stack value is still the ordinary,
-  unweighted value of the sellable copies.
+  bounded DE usage signal. The displayed stack value is what the sellable
+  copies would likely sell for, the same value every page uses, without that
+  weighting.
 - Separates low asks, top buys, 48-hour volume, 7- and 90-day movement, vault
   state, ducat value, owned count, and reserved copies instead of collapsing
   them into one unexplained number.

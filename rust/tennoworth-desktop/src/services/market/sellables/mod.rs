@@ -66,8 +66,6 @@ pub struct SellableRow {
     pub patience: bool,
     /// Where the price sits in its 90-day channel; see `MarketEntry::timing`.
     pub timing: market_domain::scoring::Timing,
-    /// The snapshot's average price, which Sell's default price floor reads.
-    pub avg: f64,
 }
 
 /// The post-scan summary payload: how many items are worth listing and
@@ -92,8 +90,6 @@ struct MarketEntry {
     median_90d: f64,
     #[serde(default)]
     thin_median: f64,
-    #[serde(default)]
-    low5_avg: f64,
     #[serde(default)]
     top_buy: f64,
     #[serde(default)]
@@ -282,7 +278,6 @@ mod tests {
             median_now,
             median_90d,
             thin_median,
-            low5_avg,
             top_buy,
             donch_top_90d,
             donch_bot_90d,
@@ -299,7 +294,6 @@ mod tests {
             ("median_now", median_now),
             ("median_90d", median_90d),
             ("thin_median", thin_median),
-            ("low5_avg", low5_avg),
             ("top_buy", top_buy),
             ("donch_top_90d", donch_top_90d),
             ("donch_bot_90d", donch_bot_90d),
@@ -313,7 +307,7 @@ mod tests {
         assert!(ranked.is_some(), "MarketEntry does not read `ranked`");
         assert_eq!(
             names("item").len(),
-            15,
+            14,
             "the contract names an item field MarketEntry does not read"
         );
 
@@ -1308,7 +1302,6 @@ mod tests {
             score,
             patience: false,
             timing: market_domain::scoring::Timing::Neutral,
-            avg: price,
         }
     }
 

@@ -4,7 +4,7 @@ import type { Snippet } from 'svelte';
 import type { InventoryController } from '../inventory/controller.svelte';
 import type { DomainResult } from './domain-result.svelte';
 import type { SetReco, Verdict } from '../../contracts/generated/domain';
-import { wfmItemUrl } from '../../ui/format';
+import { plat, wfmItemUrl } from '../../ui/format';
 import BuildVsBuy from './BuildVsBuy.svelte';
 import ItemArt from '../../ui/ItemArt.svelte';
 import Rich from '../../ui/Rich.svelte';
@@ -66,7 +66,7 @@ import { NOTE_LABEL, setAdvice } from './advice';
                compare down a column; the verb is a plain "Do" column, not a button. -->
           <div data-shell class="scroll" {@attach fitTable}>
           <table data-shell class="tw set-table">
-            <thead data-shell><tr data-shell><th data-shell class="l set-name">{t('sets.col.set')}</th><th data-shell class="l verb">{t('sets.col.do')}</th><th data-shell>{t('sets.col.value')}</th><th data-shell>{t('sets.col.volume')}</th><th data-shell class="l reco-detail">{t('sets.col.detail')}</th></tr></thead>
+            <thead data-shell><tr data-shell><th data-shell class="l set-name">{t('sets.col.set')}</th><th data-shell class="l verb">{t('sets.col.do')}</th><th data-shell title={t('sets.valueHelp')}>{t('sets.col.value')}</th><th data-shell>{t('sets.col.volume')}</th><th data-shell class="l reco-detail">{t('sets.col.detail')}</th></tr></thead>
             <tbody data-shell>
           {#each setRecos as r, i (r.set_slug)}
             {const av = $derived(setAdvice(adviceMap.get(r.set_slug), inventory.market?.items?.[r.set_slug]))}
@@ -98,7 +98,7 @@ import { NOTE_LABEL, setAdvice } from './advice';
                 {/if}
               </td>
               <td data-shell class="l verb">{t(r.kind === 'near-complete' ? 'sets.completeSet' : sellsSets(r) ? 'sets.sellSets' : r.kind === 'complete-with-extras' ? 'sets.listParts' : 'sets.listSpares')}</td>
-              <td data-shell class="price">{r.kind === 'near-complete' ? '+' : ''}{r.net_plat}<span data-shell class="unit">p</span></td>
+              <td data-shell class="price">{r.kind === 'near-complete' ? '+' : ''}{plat(r.net_plat)}<span data-shell class="unit">p</span></td>
               <td data-shell>
                 {#if r.set_vol !== undefined && (r.kind === 'near-complete' || sellsSets(r))}
                   {#if r.set_vol < 1}
@@ -114,23 +114,23 @@ import { NOTE_LABEL, setAdvice } from './advice';
               <td data-shell class="l reco-detail">
                 {#if r.kind === 'near-complete'}
                   {const ownedCount = $derived(r.parts.reduce((n, p) => n + Math.min(p.count, p.required), 0))}
-                  <Rich text={t('sets.buy', { parts: (r.missing ?? []).map((m) => `${m.quantity > 1 ? `${m.quantity}× ` : ''}${m.name}`).join(' + '), cost: r.missing_cost ?? '', ask: r.set_low_sell ?? '' })} />
-                  <span data-shell><Rich text={t('sets.uplift', { count: ownedCount, uplift: r.net_plat, parts: r.parts_low_sell ?? '' })} /></span>
+                  <Rich text={t('sets.buy', { parts: (r.missing ?? []).map((m) => `${m.quantity > 1 ? `${m.quantity}× ` : ''}${m.name}`).join(' + '), cost: plat(r.missing_cost), ask: plat(r.set_price) })} />
+                  <span data-shell><Rich text={t('sets.uplift', { count: ownedCount, uplift: plat(r.net_plat), parts: plat(r.parts_price) })} /></span>
                   {#if r.set_top_buy !== undefined && r.instant_uplift !== undefined}
-                    <Rich text={t(r.instant_uplift >= 0 ? 'sets.instantGain' : 'sets.instantLoss', { bid: r.set_top_buy, amount: Math.abs(r.instant_uplift) })} />
+                    <Rich text={t(r.instant_uplift >= 0 ? 'sets.instantGain' : 'sets.instantLoss', { bid: r.set_top_buy, amount: plat(Math.abs(r.instant_uplift)) })} />
                   {/if}
                 {:else if r.kind === 'complete-with-extras'}
                   {#if sellsSets(r)}
-                    <Rich text={t('sets.sellWhole', { count: r.sets ?? 0, ask: r.set_low_sell ?? '' })} />
-                    {#if r.spares?.length}<Rich text={t('sets.sparesBeside', { plat: r.extras_plat ?? '', parts: spareList(r) })} />{/if}
+                    <Rich text={t('sets.sellWhole', { count: r.sets ?? 0, ask: plat(r.set_price) })} />
+                    {#if r.spares?.length}<Rich text={t('sets.sparesBeside', { plat: plat(r.extras_plat), parts: spareList(r) })} />{/if}
                   {:else if r.set_wins === false}
-                    <Rich text={t('sets.partsBeatSet', { plat: r.net_plat, parts: spareList(r) })} />
+                    <Rich text={t('sets.partsBeatSet', { plat: plat(r.net_plat), parts: spareList(r) })} />
                   {:else}
                     <!-- No set price, so no verdict: the parts are what can be listed. -->
-                    <Rich text={t('sets.noSetPrice', { plat: r.net_plat, parts: spareList(r) })} />
+                    <Rich text={t('sets.noSetPrice', { plat: plat(r.net_plat), parts: spareList(r) })} />
                   {/if}
                 {:else}
-                  <Rich text={t('sets.duplicateParts', { count: r.extras ?? 0, plat: r.extras_plat ?? '' })} />
+                  <Rich text={t('sets.duplicateParts', { count: r.extras ?? 0, plat: plat(r.extras_plat) })} />
                 {/if}
                 <!-- The third option the spread above cannot express: buy only
                      what you lack and foundry the rest. Only for sets you are

@@ -26,14 +26,15 @@ const props = {
 
 // The review lists at the platinum floor after the player's rule, not at the
 // rounded clearing price: 3p clearing, 5p listed.
-it('quotes each pick at the price its listing starts at', () => {
+it('shows what each pick is worth and, apart from it, the price its listing starts at', () => {
   render(GamingSell, { props: {
     results: [row], market: { items: {} } as unknown as Market, priceRule: { basis: 'lowest-ask', offset: 0 }, bulkSlugs: null,
     ready: true, pending: false, hasInventory: true, canList: true, blockReason: null, actionLabel: null, tradeAllowance: null, adviceError: null, adviceRetrying: false, historyNote: null as 'loading' | 'missing' | null, calculationError: null, marketLoadError: null, marketReloading: false, onreloadmarket: vi.fn(),
     onlist: vi.fn(), oncheck: vi.fn(), onretry: vi.fn(),
   } });
-  expect(screen.getByText('2 × 5p each')).toBeTruthy();
-  expect(screen.getByRole('button', { name: /Cheap Mod/ }).textContent).toContain('10p');
+  expect(screen.getByText('×2 · lists at 5p each')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Cheap Mod/ }).textContent).toContain('6p');
+  expect(screen.getByText(/1 pick · 6p/)).toBeTruthy();
 });
 
 // A pick's listing replaces its live order, so it is priced for the copies
@@ -43,7 +44,7 @@ it('quotes a pick with listed copies at the price its review starts at', () => {
   const arcane = { ...row, slug: 'arcane', name: 'Arcane', sellable: 1, owned: 3, clearing_price: 30 };
   const market = { items: { arcane: { price_basis: 'unit', median_90d: 33.4, vol: 40 } } } as unknown as Market;
   render(GamingSell, { props: { ...props, results: [arcane], market, priceRule: { basis: 'median-90d' as const, offset: 0 }, bulkSlugs: new Set(['arcane']), liveListed: () => 2 } });
-  expect(screen.getByText('1 × 33p each')).toBeTruthy();
+  expect(screen.getByText('×1 · lists at 33p each')).toBeTruthy();
 });
 
 // Without the advisor, picks include rows it would hold; the pad layout says

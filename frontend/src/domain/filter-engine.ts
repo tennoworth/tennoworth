@@ -80,6 +80,7 @@ function join(owned: Map<string, OwnedRecord>, market: Market | null | undefined
       kept_lvl: rec.kept_lvl === null ? null : jsNumber(rec.kept_lvl), leveled: jsNumber(rec.leveled ?? 0),
       subtype: rec.subtype ?? null, avg: jsNumber(m.avg), low_sell: jsNumber(m.low_sell), top_buy: jsNumber(m.top_buy),
       ratio: jsNumber(m.ratio), vol: jsNumber(m.vol), median_90d: jsNumber(m.median_90d),
+      ...(m.median_now ? { median_now: jsNumber(m.median_now) } : {}), ...(m.thin_median ? { thin_median: jsNumber(m.thin_median) } : {}),
       low5_avg: jsNumber(m.low5_avg), ducats: m.ducats == null ? null : jsNumber(m.ducats), tags: (m.tags ?? []).map(intern),
       vault: market?.vault_status?.[rec.slug] ?? null, advice: advice?.get(rec.slug)?.advice ?? null,
       cause: advice?.get(rec.slug)?.cause,

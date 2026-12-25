@@ -46,6 +46,12 @@ These bind every crate here, including callers:
   evening digest and the send check all read it. The desktop gathers its
   inputs through `MarketData::held_rows` and `protection::holdings_input`;
   never add a second "free copies" count beside it.
+- **What an item is worth has one owner: `math::sell_priority::sale_value`**, the
+  clearing price, or `None` with no figure at all. Scoring, the Sell filter's
+  stack value and price floor, the planners, the hand-off sample, the overlay's
+  cached reward price, the tray and the digest read it. The set-or-parts verdict
+  and what missing parts cost stay on live asks, and a listing's price is the
+  player's rule.
 - **Every ranking gets its advice from `sellables::AdviceSource`**: the tray and
   the evening digest directly, Sell, Set picks, Trade Session and Gaming Mode
   through the `sell_advice` command. It pairs the snapshot with the year of

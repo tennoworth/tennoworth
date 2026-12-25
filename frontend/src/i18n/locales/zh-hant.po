@@ -1229,11 +1229,11 @@ msgctxt "sell.closeFilters"
 msgid "Close filters"
 msgstr "關閉篩選"
 
-#. Filter: minimum average price.
+#. Filter: minimum price a copy would sell for.
 #, fuzzy
-msgctxt "sell.minAvgPrice"
-msgid "Min avg price"
-msgstr "最低均價"
+msgctxt "sell.minPrice"
+msgid "Min price"
+msgstr "最低價格"
 
 #. Filter: minimum copies owned.
 #, fuzzy
@@ -1408,9 +1408,10 @@ msgstr "移除此篩選"
 
 #. Filter chip.
 #, fuzzy
+#| msgid "min avg ≥ {price}p"
 msgctxt "sell.chipMinPrice"
-msgid "min avg ≥ {price}p"
-msgstr "最低均價 ≥ {price}p"
+msgid "price ≥ {price}p"
+msgstr "價格 ≥ {price}p"
 
 #. Filter chip.
 #, fuzzy
@@ -1501,9 +1502,10 @@ msgstr "從未更新"
 
 #. Empty state heading.
 #, fuzzy
+#| msgid "{count} sellable items are under {price}p average."
 msgctxt "sell.emptyPriceTitle"
-msgid "{count} sellable items are under {price}p average."
-msgstr "有 {count} 個可出售物品的均價低於 {price}p。"
+msgid "{count} sellable items would sell for under {price}p."
+msgstr "有 {count} 個可出售物品預計只能賣到 {price}p 以下。"
 
 #. Empty state.
 #, fuzzy
@@ -1809,9 +1811,10 @@ msgstr "預設"
 
 #. Preset explanation.
 #, fuzzy
+#| msgid "averaging 5p or more, best first · items you keep are dimmed"
 msgctxt "sell.preset.default.hint"
-msgid "averaging 5p or more, best first · items you keep are dimmed"
-msgstr "均價 5p 以上，最好的排前面 · 你保留的物品會變暗"
+msgid "selling for 5p or more, best first · items you keep are dimmed"
+msgstr "能賣 5p 以上，最好的排前面 · 你保留的物品會變暗"
 
 #. Preset button: duplicate mods and arcanes.
 #. Max 12 characters.
@@ -2057,9 +2060,10 @@ msgstr "目前最低賣價：遊戲中／線上玩家最便宜的出售單。"
 
 #. Column guide: how to read Low ask.
 #, fuzzy
+#| msgid "what you can realistically clear at right now"
 msgctxt "table.help.low_sell.dir"
-msgid "what you can realistically clear at right now"
-msgstr "你現在實際能賣出的價格"
+msgid "the price to match to sell first"
+msgstr "想最先賣出就要符合的價格"
 
 #. Column guide: Top buy.
 #, fuzzy
@@ -2101,14 +2105,15 @@ msgstr "> 1 = 買家多於賣家"
 #, fuzzy
 #| msgid "Sellable copies × the 48 h average trade price. Optimistic - selling many copies usually clears below the average."
 msgctxt "table.help.potential_plat"
-msgid "Sellable copies × the Avg price (the 48 h average, or the 90-day median for an item with no trade in 48 h). Optimistic - selling many copies usually clears below the average."
-msgstr "可出售副本數 × 48 小時平均成交價（48 小時內無成交的物品為 90 天中位數）。偏樂觀——大量出售通常會低於均價成交。"
+msgid "Sellable copies × the clearing price, what each copy would likely sell for: the lowest ask, corrected when a lone listing is far from the usual price, or the recent median when nobody is selling. Selling many copies takes time and can push the price down."
+msgstr "可出售數量 × 預計成交價，即每件大概能賣出的價格：取最低賣價；若孤立賣單與平常價格相差過大則修正；無人出售時取近期中位數。大量出售需要時間，也可能壓低價格。"
 
 #. Column guide: how to read Stack value.
 #, fuzzy
+#| msgid "upper bound, not realistic"
 msgctxt "table.help.potential_plat.dir"
-msgid "upper bound, not realistic"
-msgstr "上限值，不切實際"
+msgid "what the copies would likely bring, not what buyers offer now"
+msgstr "這些物品大概能賣得的金額，而非買家目前的出價"
 
 #. Column guide: Raw value.
 #, fuzzy
@@ -2751,6 +2756,12 @@ msgstr "划算"
 msgctxt "table.dealTitle"
 msgid "Listing's plat value is at or below 100 ducats - Baro is the better outlet for this row."
 msgstr "此上架的白金價值不超過 100 杜卡德金幣——這列交給 Baro 更划算。"
+
+#. Tooltip of the @ price in the Stack value column.
+#, fuzzy
+msgctxt "table.clearingTitle"
+msgid "Clearing price: what each copy would likely sell for"
+msgstr "預計成交價：每件大概能賣出的價格"
 
 #. Tooltip of the @ price.
 #, fuzzy
@@ -3517,9 +3528,10 @@ msgstr "{count, plural, one {<b>{count}</b> 個物品} other {<b>{count}</b> 個
 
 #. Footer total. Keep <b> around the number.
 #, fuzzy
+#| msgid "<b>{total}</b> plat total"
 msgctxt "review.platTotal"
-msgid "<b>{total}</b> plat total"
-msgstr "總計 <b>{total}</b> 白金"
+msgid "<b>{total}</b> plat at these prices"
+msgstr "按這些價格共 <b>{total}</b> 白金"
 
 #. Footer warning.
 #, fuzzy
@@ -4731,6 +4743,12 @@ msgctxt "sets.col.value"
 msgid "Plat"
 msgstr "Plat"
 
+#. Tooltip of the Plat column header.
+#, fuzzy
+msgctxt "sets.valueHelp"
+msgid "At clearing prices, as in Sell: what the sets and parts would likely sell for. A + is the gain over selling the parts you own."
+msgstr "按預計成交價計算，與出售頁相同：整套和部件大概能賣出的金額。+ 表示比直接賣出你已有的部件多賺的部分。"
+
 #. Column header: how many of what the row sells traded in 48 hours.
 #. Max 12 characters.
 #, fuzzy
@@ -4844,9 +4862,10 @@ msgstr "套裝成交量健康。"
 
 #. Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.
 #, fuzzy
+#| msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
 msgctxt "sets.buy"
-msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
-msgstr "以目前賣價購買 {parts}，花費 <bad>{cost}p</bad>，再以目前最低賣價 <good>{ask}p</good> 上架整套。"
+msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then sell the set for about <good>{ask}p</good>."
+msgstr "以目前賣價購買 {parts}，花費 <bad>{cost}p</bad>，再以約 <good>{ask}p</good> 賣出整套。"
 
 #. Explanation. Keep <good> around the gain.
 #, fuzzy
@@ -17223,10 +17242,11 @@ msgctxt "gaming.list"
 msgid "List"
 msgstr ""
 
-#. Price per copy.
-msgctxt "gaming.each"
-msgid "{price}p each"
-msgstr ""
+#. Beside a pick: the price per copy its listing starts at.
+#, fuzzy
+msgctxt "gaming.listsAt"
+msgid "lists at {price}p each"
+msgstr "每件以 {price}p 上架"
 
 #. Empty state title.
 msgctxt "gaming.noPicksTitle"

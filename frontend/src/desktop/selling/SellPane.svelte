@@ -336,7 +336,7 @@
     </div>
     <div class="cell">
       <span class="k">{t(unavailableCount ? 'sell.knownEstimatedValue' : estimatedGuidance ? 'sell.estimatedValue' : 'sell.stackValue')}</span>
-      <span class="v">{#if calculationPending}<Missing mark="…" reason={t('sell.calculatingTotal')} />{:else if !calculationReady}{t('sell.unavailable')}{:else if quantitiesUnknown}<Missing reason={t('table.sellUnknown')} />{:else}{totalPotential.toLocaleString(formatLocale(), { maximumFractionDigits: 0 })}<span class="unit">p</span>{/if}</span>
+      <span class="v" title={t('table.help.potential_plat')}>{#if calculationPending}<Missing mark="…" reason={t('sell.calculatingTotal')} />{:else if !calculationReady}{t('sell.unavailable')}{:else if quantitiesUnknown}<Missing reason={t('table.sellUnknown')} />{:else}{totalPotential.toLocaleString(formatLocale(), { maximumFractionDigits: 0 })}<span class="unit">p</span>{/if}</span>
       {#if calculationReady && !quantitiesUnknown && fmtDelta(potentialDelta)}<span class={['d', { up: (potentialDelta ?? 0) > 0, down: (potentialDelta ?? 0) < 0 }]}>{fmtDelta(potentialDelta, 'p')}</span>{/if}
     </div>
     {#if ordersSummary}
@@ -547,7 +547,7 @@
       </div>
       <div class="filters">
         <label>
-          {t('sell.minAvgPrice')}
+          {t('sell.minPrice')}
           <input type="number" bind:value={minPrice} min="0" step="1" style="width:60px" />
           <span class="muted">p</span>
         </label>

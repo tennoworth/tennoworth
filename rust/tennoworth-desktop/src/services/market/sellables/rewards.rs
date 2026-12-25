@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use crate::persistence::Db;
+use market_domain::math::sell_priority;
 
 use super::{MarketData, OverlayCatalogItem, OverlayMarketFacts};
 
@@ -96,9 +97,7 @@ impl MarketData {
                 ducats: None,
             };
         };
-        let cached_platinum = [entry.low5_avg, entry.low_sell, entry.avg]
-            .into_iter()
-            .find(|value| value.is_finite() && *value > 0.0)
+        let cached_platinum = sell_priority::sale_value(&entry.priced())
             .map(|value| value.round().clamp(1.0, u32::MAX as f64) as u32);
         OverlayMarketFacts {
             cached_platinum,
@@ -190,6 +189,23 @@ mod localized_catalog_tests {
         assert_eq!(names(&japanese[2..]), vec![("フォーマ設計図", None)]);
         // Thai has no names, so it reads English only.
         assert_eq!(market.overlay_catalog(Some("th")), english);
+    }
+
+    /// The reward screen, the Relics view and Sell quote one price for a part.
+    #[test]
+    fn a_cached_reward_price_is_the_value_sell_gives_the_part() {
+        let market: MarketData = serde_json::from_value(serde_json::json!({"items": {
+            "steady": {"low_sell": 30, "low5_avg": 44, "avg": 39, "median_now": 38, "vol": 20},
+            "undercut": {"low_sell": 1, "low5_avg": 20, "avg": 39, "median_now": 38, "vol": 20},
+            "quiet": {"avg": 12, "median_90d": 12},
+            "unpriced": {"vol": 0},
+        }}))
+        .unwrap();
+        let price = |slug| market.overlay_market_facts(Some(slug)).cached_platinum;
+        assert_eq!(price("steady"), Some(30));
+        assert_eq!(price("undercut"), Some(38));
+        assert_eq!(price("quiet"), Some(12));
+        assert_eq!(price("unpriced"), None);
     }
 
     #[test]

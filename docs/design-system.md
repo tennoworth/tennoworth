@@ -487,13 +487,24 @@ Missing is not zero. A value the app does not know is `ui/Missing.svelte`: a
 muted `-` whose tooltip and screen reader text give the reason ("No sell
 orders in this snapshot", "Unknown until the copies you can sell are known"),
 and `…` while it calculates; the sidebar's not-yet-known counts use the same
-`-`. In the Sell table a missing Low ask or Top buy, a Raw value with no
-price at all (nothing sellable at a known price is a real 0), and a
+`-`. In the Sell table a missing Low ask or Top buy, a Stack value or Raw
+value with no price at all (nothing sellable at a known price is a real 0), and a
 Priority, Stack value or Raw value whose copies no allocation places, sort
 last in either direction (`market_domain::sell_filter`), so a sorted
 column never leads with dashes. Totals built from unknown parts are unknown,
 never a sum that treats them as 0; a check that found nothing says so in
 words ("No visible buy order takes your …") instead of printing sums of zero.
+
+An item is worth one thing on every page: its clearing price, what a copy
+would likely sell for (`market_domain::math::sell_priority::sale_value`). Stack
+value and its total, the change since the last scan, Set picks, Trade Session,
+relic values, Gaming Mode's picks, the tray and the digest all state that value.
+A different figure says what it is: a listing review totals "at these prices", a
+Gaming Mode pick "lists at" the player's price rule beside its value, a set row's
+Low ask compares asks, and the Watches search says "Avg". Stack value shows the
+price it used as `@38` when that is not the Low ask in the row. Avg and Raw value
+are optional columns that no preset turns on, and the Min price filter reads the
+clearing price, not the average.
 
 A stand-in is not the figure it stands in for. An item with no trade in the
 last 48 hours has no 48-hour average, so its Avg is the 90-day median
@@ -1326,6 +1337,9 @@ persists (`layout`).
   Watches, Ledger, Setup. LB and RB step through them; Menu opens Setup. The
   selected section's tab is the rail's inversion; a hovered tab takes
   `--rail-hover`.
+- A pick in Sell now leads with what its copies are worth, the Stack value Sell
+  shows; the line under it gives the count and the price the listing starts at
+  ("×4 · lists at 8p each"), which follows the player's price rule.
 - Orders never opens a sign-in dialog, which would hold the pad on a section
   the player is stepping through. A locked session is opened quietly once per
   session; if that fails, the section says so and offers Unlock (the default

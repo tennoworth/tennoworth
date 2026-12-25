@@ -2,6 +2,17 @@
 import { describe, it, expect } from 'vitest';
 import { PRESETS, presetFilterValues, presetStillMatches } from './presets.js';
 
+// Stack value is the one value of a row. Avg (past sales) and Raw value (the
+// cheapest asks) are for whoever adds them from the column menu.
+it('shows Stack value and leaves Avg and Raw value to the column menu, in every preset', () => {
+  for (const [name, preset] of Object.entries(PRESETS)) {
+    if (!preset.columns) continue;
+    expect(preset.columns, name).not.toContain('avg_price');
+    expect(preset.columns, name).not.toContain('raw_value');
+  }
+  expect(PRESETS.default.columns).toContain('potential_plat');
+});
+
 describe('presetFilterValues', () => {
   it('mirrors the named preset, with activeTags as a fresh Set', () => {
     const v = presetFilterValues('sets');
