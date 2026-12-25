@@ -224,7 +224,15 @@ from Rust) and `http_status`; both are set where the error is produced and read
 by diagnostics/feedback, never recovered by matching message text. Controllers
 that show a display string keep the typed detail beside it (`errorDetail`).
 
-An auth-gated surface that fetches on mount (MyOrdersPanel) must route a
+The shell owns the one orders controller (`desktop/orders/controller.svelte.ts`);
+My orders, Gaming Mode's Orders, Sell's receipts and the fix counts all read
+it, so a view never fetches orders of its own. Off screen it loads quietly: on
+a session change, after a send, and when the holdings read changes. A quiet
+load never opens a sign-in, never reports to `onchanged` (that would start
+another holdings read) and keeps the rows on failure. An answer older than a
+change made here is asked for again, never committed.
+
+An auth-gated surface that fetches on mount (My orders) must route a
 `needs_login` / `needs_unlock` rejection to the auth dialogs via an
 `onauthrequired` prop and refetch when the session unlocks (`sessionEpoch`)
 - never render `humanError(e)` for those codes. That routing is what opens

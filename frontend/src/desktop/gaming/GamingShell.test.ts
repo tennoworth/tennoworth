@@ -35,7 +35,7 @@ const props = {
     updateOverlaySettings: () => new Promise<never>(() => {}),
     overlayStatus: () => new Promise<never>(() => {}),
   },
-  ordersInput: {} as never,
+  orders: { phase: 'idle', orders: [], health: [], healthSummary: {}, counts: {} } as never,
   onlist: vi.fn(), onscan: vi.fn(), onauth: vi.fn(), onsignout: vi.fn(), ondesktop: vi.fn(),
 };
 

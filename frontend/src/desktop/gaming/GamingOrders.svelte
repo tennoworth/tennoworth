@@ -1,12 +1,11 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { t } from '../../i18n/i18n.svelte';
-  import { createOrdersController, type OrdersInput } from '../orders/controller.svelte';
-  import { useDesktopServices } from '../shell/desktop-context';
+  import type { OrdersController } from '../orders/controller.svelte';
   import { busy } from '../../ui/keyboard-actions';
 
-  let { input, active, wfmStatus, unlocking = false, onconnect, onsignin }: {
-    input: Omit<OrdersInput, 'active'>;
+  let { controller, active, wfmStatus, unlocking = false, onconnect, onsignin }: {
+    controller: OrdersController;
     active: boolean;
     /** The quiet attempt is running: Unlock joins it, Sign in again waits. */
     unlocking?: boolean;
@@ -14,38 +13,25 @@
     onconnect: () => void;
     onsignin: () => void;
   } = $props();
-  // Getters, so the controller follows the live props rather than a copy.
   // The shell's onauthrequired tries the saved sign-in without a dialog,
   // which would hold the pad on a section it is only stepping through; when
   // that fails the section offers Unlock and Sign in again itself.
-  const controller = untrack(() => createOrdersController({
-    get transport() { return input.transport; },
-    get onauthrequired() { return input.onauthrequired; },
-    get asked() { return input.asked; },
-    get market() { return input.market; },
-    get sessionEpoch() { return input.sessionEpoch; },
-    get onsummary() { return input.onsummary; },
-    get healthPrefs() { return input.healthPrefs; },
-    get onchanged() { return input.onchanged; },
-    get onkeeprules() { return input.onkeeprules; },
-    get active() { return active; },
-  }, useDesktopServices()));
 
   // Fixes need live prices; read them once per load rather than on request,
   // because a pad has no spare button for it.
-  let checkedFor: unknown = null;
+  let checkedFor = 0;
   $effect(() => {
-    const orders = controller.orders;
-    if (controller.phase !== 'done' || !orders.length || !active) return;
+    const load = controller.viewLoads;
+    if (controller.phase !== 'done' || !controller.orders.length || !active) return;
     untrack(() => {
-      if (checkedFor === orders) return;
-      checkedFor = orders;
+      if (checkedFor === load) return;
+      checkedFor = load;
       void controller.checkLive();
     });
   });
 
   // Only what one press fixes counts as needing a fix; advice is to check.
-  let fixable = $derived(controller.health.filter((issue) => controller.canFix(issue) || !!controller.keepRulesFor(issue)).length);
+  let fixable = $derived(new Set(controller.health.filter((issue) => controller.canFix(issue) || !!controller.keepRulesFor(issue)).map((issue) => issue.id)).size);
   let issueIds = $derived(new Set(controller.health.map((issue) => issue.id)));
   // The pad starts on the first fix it can apply, so A does something.
   let padDefault = $derived(Math.max(0, controller.health.findIndex((issue) => controller.canFix(issue) || !!controller.keepRulesFor(issue))));
@@ -58,7 +44,7 @@
   <header class="gm-head">
     <h2 id="gm-orders-title">{t('gaming.orders')}</h2>
     {#if controller.phase === 'done'}
-      <p class="muted" role="status">{t('gaming.ordersCount', { count: controller.orders.length })} · {fixable ? t('gaming.ordersIssues', { count: fixable }) : controller.health.length ? t('gaming.ordersToCheck', { count: controller.health.length }) : t('gaming.ordersFine')}{#if controller.uncheckedText} · {controller.uncheckedText}{/if}</p>
+      <p class="muted" role="status">{t('gaming.ordersCount', { count: controller.orders.length })} · {fixable ? t('gaming.ordersIssues', { count: fixable }) : controller.counts.issues ? t('gaming.ordersToCheck', { count: controller.counts.issues }) : t('gaming.ordersFine')}{#if controller.uncheckedText} · {controller.uncheckedText}{/if}</p>
       {#if controller.healthSummary.overpriced + controller.healthSummary.underbid > 0}<button type="button" class="gm-action" disabled={controller.fixAllBusy} onclick={secondary}><kbd class="gm-key">X</kbd>{t('gaming.fixAll')}</button>{/if}
     {/if}
   </header>

@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, screen, waitFor } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import GamingOrders from './GamingOrders.svelte';
+import OrdersViewHarness from '../../dev/testing/OrdersViewHarness.svelte';
 import type { DesktopCapabilities } from '../../contracts/desktop';
 import type { Market } from '../../contracts/data';
 import type { OrderQuantity, OwnOrder, QuantityKind } from '../../contracts/generated/desktop';
@@ -22,7 +23,7 @@ const listing = (id: string, name: string): OwnOrder => ({ id, item_id: id, slug
 it('shows an unfixable kept-copies listing as a row with nothing to press', async () => {
   desktop({ barrel: verdict('kept', 0), stock: verdict('kept', 2) });
   const transport = { fetchOrders: vi.fn().mockResolvedValue([listing('barrel', 'Barrel'), listing('stock', 'Stock')]), updateOrder: vi.fn() } as unknown as DesktopCapabilities;
-  render(GamingOrders, { props: {
+  render(OrdersViewHarness, { props: { view: GamingOrders,
     input: { transport, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market },
     active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(), onsignin: vi.fn(),
   } });
@@ -41,13 +42,15 @@ it('shows an unfixable kept-copies listing as a row with nothing to press', asyn
 it('lists every issue of one listing as its own row', async () => {
   desktop({ barrel: verdict('over_listed', 1) }, [{ slug: 'barrel', rank: 0, subtype: null, low_sell: 10, top_buy: null, sells: [10, 11, 12], buys: [] }]);
   const transport = { fetchOrders: vi.fn().mockResolvedValue([listing('barrel', 'Barrel')]), updateOrder: vi.fn() } as unknown as DesktopCapabilities;
-  render(GamingOrders, { props: {
+  render(OrdersViewHarness, { props: { view: GamingOrders,
     input: { transport, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market },
     active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(), onsignin: vi.fn(),
   } });
   await screen.findByText(/other listings take the same copies/);
   await screen.findByRole('button', { name: /Barrel/ });
   expect(screen.getAllByText('Barrel')).toHaveLength(2);
+  // Two rows to act on or read, but one listing that needs a fix.
+  expect(screen.getByRole('status').textContent).toContain('1 needs a fix');
 });
 
 // With nothing to lower to, keeping fewer is the fix the pad can reach.
@@ -55,7 +58,7 @@ it('offers the keep rules on a kept-copies listing with nothing to lower to', as
   desktop({ barrel: verdict('kept', 0) });
   const transport = { fetchOrders: vi.fn().mockResolvedValue([listing('barrel', 'Barrel')]), updateOrder: vi.fn() } as unknown as DesktopCapabilities;
   const onkeeprules = vi.fn();
-  render(GamingOrders, { props: {
+  render(OrdersViewHarness, { props: { view: GamingOrders,
     input: { transport, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market, onkeeprules },
     active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(), onsignin: vi.fn(),
   } });
@@ -72,7 +75,7 @@ it('offers the keep rules on a kept-copies listing with nothing to lower to', as
 it('shows a verdict the app cannot vouch for as a row with nothing to press', async () => {
   desktop({ barrel: { ...verdict('excess', 1), certain: false } });
   const transport = { fetchOrders: vi.fn().mockResolvedValue([listing('barrel', 'Barrel')]), updateOrder: vi.fn(), applyQuantityFix: vi.fn() } as unknown as DesktopCapabilities;
-  render(GamingOrders, { props: {
+  render(OrdersViewHarness, { props: { view: GamingOrders,
     input: { transport, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market },
     active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(), onsignin: vi.fn(),
   } });
@@ -89,7 +92,7 @@ it('keeps the loaded orders when a refresh fails', async () => {
   const fetchOrders = vi.fn().mockResolvedValueOnce([listing('barrel', 'Barrel')]).mockRejectedValue(new Error('network down'));
   const transport = { fetchOrders, updateOrder: vi.fn() } as unknown as DesktopCapabilities;
   const market = { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market;
-  const view = render(GamingOrders, { props: {
+  const view = render(OrdersViewHarness, { props: { view: GamingOrders,
     input: { transport, market, sessionEpoch: 0 },
     active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(), onsignin: vi.fn(),
   } });
@@ -111,7 +114,7 @@ it.each([true, false])('tries the saved sign-in once without a dialog, and offer
     await view.rerender({ input: { transport, market, onauthrequired, sessionEpoch: 1 }, wfmStatus: { logged_in: true, unlocked: true } });
   });
   const transport = { fetchOrders, updateOrder: vi.fn() } as unknown as DesktopCapabilities;
-  const view = render(GamingOrders, { props: {
+  const view = render(OrdersViewHarness, { props: { view: GamingOrders,
     input: { transport, market, onauthrequired, sessionEpoch: 0 },
     active: true, wfmStatus: { logged_in: true, unlocked: false }, onconnect, onsignin,
   } });
@@ -134,7 +137,7 @@ it('trusts the fetch over a stale status, and offers Sign in once the saved sign
   const fetchOrders = vi.fn().mockRejectedValue(new DesktopCmdError('needs_unlock', 'Opening your saved warframe.market sign-in.'));
   const transport = { fetchOrders, updateOrder: vi.fn() } as unknown as DesktopCapabilities;
   const market = { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market;
-  const view = render(GamingOrders, { props: {
+  const view = render(OrdersViewHarness, { props: { view: GamingOrders,
     input: { transport, market, onauthrequired: vi.fn() },
     active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(), onsignin: vi.fn(),
   } });
@@ -151,7 +154,7 @@ it('marks Unlock busy while the quiet attempt runs, and holds Sign in again', as
   const transport = { fetchOrders, updateOrder: vi.fn() } as unknown as DesktopCapabilities;
   const market = { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market;
   const onsignin = vi.fn();
-  const view = render(GamingOrders, { props: {
+  const view = render(OrdersViewHarness, { props: { view: GamingOrders,
     input: { transport, market, onauthrequired: vi.fn() },
     active: true, wfmStatus: { logged_in: true, unlocked: false }, unlocking: true, onconnect: vi.fn(), onsignin,
   } });

@@ -20,6 +20,9 @@ export class ListingController {
   resumeUnresolved = $state(false);
   durabilityError = $state<string | null>(null);
   sessionEpoch = $state(0);
+  /** Bumped with the session when the account may be another one: a sign-in,
+   *  an unlock or a sign-out, but not a resumed batch. */
+  accountEpoch = $state(0);
   listingOpen = $state(false);
   reviewRowsOverride = $state<ListingCandidate[] | null>(null);
   /** The request a Trade Session batch under review was planned from. */
@@ -103,6 +106,7 @@ export class ListingController {
   }
   handleWfmUnlocked(next: string | null) {
     this.sessionEpoch += 1;
+    this.accountEpoch += 1;
     if (next === 'list') this.listingOpen = true;
   }
   async handleWfmLogout() {
@@ -119,6 +123,7 @@ export class ListingController {
     this.ordersSummary = null;
     this.listingOpen = false;
     this.sessionEpoch += 1;
+    this.accountEpoch += 1;
   }
   async openListingFlow(overrideRow: ListingCandidate | ListingCandidate[] | null = null, sessionRequest: SessionRequest | null = null) {
     this.reviewRowsOverride = Array.isArray(overrideRow) ? overrideRow : overrideRow ? [overrideRow] : null;

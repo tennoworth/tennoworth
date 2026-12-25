@@ -267,7 +267,7 @@
     const h = Math.floor(left / 3_600_000), m = Math.floor(left / 60_000) % 60;
     return h ? t('sell.resetHoursMinutes', { h, m }) : t('sell.resetMinutes', { m });
   }
-  const listedReceipt = (p: SellRow) => receipts?.forRow(p.slug, p.subtype);
+  const listedReceipt = (p: SellRow) => receipts?.forRow(p.slug, p.subtype, p.rank);
   const clock = (at: number) => new Date(at).toLocaleTimeString(formatLocale(), { hour: '2-digit', minute: '2-digit' });
 
   // Row B "active filter" chips - the Filters popover's state surfaced as
@@ -765,7 +765,7 @@
   picks={calculationReady && results.length > 0 && allPicks.length > 0 ? picks : null}
   picksPending={calculationPending}
   pickReceipt={(p) => isSnoozed(p) || !!listedReceipt(p)}
-  listedFor={(r) => receipts?.listedFor(r.slug, r.subtype) || null}
+  listedFor={(r) => receipts?.listedFor(r.slug, r.subtype, r.rank) || null}
   {picksHead} {picksCut} {picksCutRow} pickActions={pickActionsCell} pickReason={pickReasonCell} {picksEmpty}
   empty={emptyState} />
 

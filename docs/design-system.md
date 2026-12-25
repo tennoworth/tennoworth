@@ -269,7 +269,10 @@ own buttons, inside the 1200px minimum, and the narrow stacked strip
 remains for the hosted preview and small browser windows. A cell never shrinks below its content and paints over
 its neighbour. Orders to
 fix and Baro's countdown are sidebar badges beside the views they open; the
-strip keeps them only on the first-run landing, which has no sidebar. The
+strip keeps them only on the first-run landing, which has no sidebar. Orders to
+fix counts listings, once each whatever is wrong with them, and so do Sell's
+Needs fixing, the Issues filter and Gaming Mode; an interrupted batch adds a
+"!" of its own, never to that count. The
 strip's activity cell is the one place scans, listing sends, visibility
 changes and live checks report: an ink square while busy, then the result,
 which stays until something replaces it. An older result never replaces work
@@ -517,7 +520,10 @@ changes paused until a refresh succeeds.
 
 What a click did shows where it was made. A listed pick becomes a receipt in
 its own row (listed, hidden or visible, Make visible, My orders), and Own
-shows what this session listed. Hiding a pick leaves an Undo receipt in its
+shows the copies listed at that rank and variant. Both say what the account's
+orders say: the send vouches for a receipt only until the next read of the
+orders, and a listing that is sold, edited or deleted anywhere changes or
+drops its receipt. Hiding a pick leaves an Undo receipt in its
 slot until the pick set changes. A scan that lands while the table is on
 screen updates values in place and keeps the row order; the count bar offers
 Re-sort, and sorting or filtering applies the new order. Nothing animates in. Empty inventory is not

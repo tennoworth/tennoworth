@@ -15,13 +15,13 @@
   import type { SellRow } from '../../contracts/selling';
   import type { Market, OverlaySettings, OverlayStatus, TradeAllowance } from '../../contracts/data';
   import type { PriceRule } from '../../domain/price-rule';
-  import type { OrdersInput } from '../orders/controller.svelte';
+  import type { OrdersController } from '../orders/controller.svelte';
   import type { AutoScanController } from '../inventory/auto-scan.svelte';
 
   /** Sections whose rows name an item, so View opens its details. */
   const WITH_DETAILS: Section[] = ['sell', 'watches', 'ledger'];
 
-  let { ordersIssues, market, priceRule, bulkSlugs, liveListed, results, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, oncheck, adviceError, adviceRetrying, calculationError, marketLoadError, marketReloading, onreloadmarket, onretry, tradeAllowance, scanning, scanText, wfmStatus, ordersUnlocking = false, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop }: {
+  let { ordersIssues, market, priceRule, bulkSlugs, liveListed, results, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, oncheck, adviceError, adviceRetrying, calculationError, marketLoadError, marketReloading, onreloadmarket, onretry, tradeAllowance, scanning, scanText, wfmStatus, ordersUnlocking = false, autoScan, overlayPort, orders: ordersController, section = $bindable('sell'), onlist, onscan, onauth, onsignout, ondesktop }: {
     results: SellRow[];
     ready: boolean;
     pending: boolean;
@@ -54,7 +54,9 @@
       updateOverlaySettings(settings: OverlaySettings): Promise<OverlaySettings>;
       overlayStatus(): Promise<OverlayStatus>;
     };
-    ordersInput: Omit<OrdersInput, 'active'>;
+    orders: OrdersController;
+    /** The section on screen. */
+    section?: Section;
     /** The saved sign-in is being opened quietly for Orders. */
     ordersUnlocking?: boolean;
     onlist: (rows?: SellRow | SellRow[]) => void;
@@ -64,7 +66,6 @@
     ondesktop: () => void;
   } = $props();
 
-  let section = $state<Section>('sell');
   let root = $state<HTMLElement>();
   let sell = $state<{ secondary(): void }>();
   let rewards = $state<{ secondary(): void }>();
@@ -152,7 +153,7 @@
   <main class="gm-body">
     <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {results} {market} {priceRule} {bulkSlugs} {liveListed} {ready} {pending} {hasInventory} {restoring} {canList} {blockReason} {actionLabel} {tradeAllowance} {adviceError} {adviceRetrying} {calculationError} {marketLoadError} {marketReloading} {onreloadmarket} {onlist} {oncheck} {onretry} /></div>
     <div class="gm-pane" hidden={section !== 'rewards'}><GamingRewards bind:this={rewards} settings={overlay} status={overlayStatus} onenable={() => void setOverlay(true)} /></div>
-    <div class="gm-pane" hidden={section !== 'orders'}><GamingOrders bind:this={orders} input={ordersInput} active={section === 'orders'} {wfmStatus} unlocking={ordersUnlocking} onconnect={connect} onsignin={() => onauth('needs_login')} /></div>
+    <div class="gm-pane" hidden={section !== 'orders'}><GamingOrders bind:this={orders} controller={ordersController} active={section === 'orders'} {wfmStatus} unlocking={ordersUnlocking} onconnect={connect} onsignin={() => onauth('needs_login')} /></div>
     <div class="gm-pane" hidden={section !== 'watches'}><GamingWatches bind:this={watches} active={section === 'watches'} oncount={(count) => (watchCount = count)} /></div>
     <div class="gm-pane" hidden={section !== 'ledger'}><GamingLedger {market} active={section === 'ledger'} /></div>
     <div class="gm-pane" hidden={section !== 'setup'}>
