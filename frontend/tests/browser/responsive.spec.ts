@@ -437,16 +437,29 @@ test.describe('desktop responsive layout', () => {
     expect((await axi.boundingBox())!.x).toBeCloseTo(before.x, 0);
   });
 
-  test('the status strip keeps its height when a view adds the live-order count', async ({ page }) => {
-    // My orders adds "· N live" to the WFM cell, which narrows the scan cell;
+  test('the status strip keeps its height when the live-order count arrives', async ({ page }) => {
+    // The first read of the orders adds "· N live" to the WFM cell, which narrows the scan cell;
     // an unbounded scan name wrapped further and moved everything below.
     await page.setViewportSize({ width: 1440, height: 800 });
+    await page.addInitScript(() => {
+      let runtime: any;
+      const answered = new Promise<void>(resolve => { (window as any).answerOrders = resolve; });
+      Object.defineProperty(window, '__TAURI__', {
+        configurable: true,
+        get: () => runtime,
+        set(value) {
+          runtime = value;
+          const invoke = value.core.invoke;
+          value.core.invoke = async (command: string, args: unknown) => { if (command === 'fetch_orders') await answered; return invoke(command, args); };
+        },
+      });
+    });
     await page.goto('/?preview-desktop&sample');
     const strip = page.locator('header.statusbar');
     await expect(strip).toContainText('Sample inventory');
     await expect(strip).not.toContainText('live');
     const before = (await strip.boundingBox())!.height;
-    await page.locator('.sidebar').getByRole('button', { name: /^My orders/ }).click();
+    await page.evaluate(() => (window as any).answerOrders());
     await expect(strip).toContainText('live');
     expect((await strip.boundingBox())!.height).toBe(before);
     await strip.getByRole('button', { name: /^Refresh/ }).click();

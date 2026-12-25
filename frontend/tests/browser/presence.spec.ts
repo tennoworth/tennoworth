@@ -152,6 +152,7 @@ for (const theme of ['light', 'dark'] as const) {
               const invoke = value.core.invoke;
               value.core.invoke = (command: string, args: unknown) => command === 'wfm_auth_status'
                 ? Promise.resolve({ logged_in: true, unlocked: false })
+                : command === 'fetch_orders' ? Promise.reject({ code: 'needs_unlock', message: 'Unlock required' })
                 : invoke(command, args);
             },
           });
@@ -171,11 +172,13 @@ for (const theme of ['light', 'dark'] as const) {
         const header = (await strip.boundingBox())!;
         const account = (await cell.boundingBox())!;
         const action = (await control.boundingBox())!;
+        // The live-order count, when there is room for it, ends the cell.
+        const last = await cell.evaluate(node => Math.max(...[...node.children].map(child => child.getBoundingClientRect().right)));
         const padding = await cell.evaluate(node => parseFloat(getComputedStyle(node).paddingRight));
         // The strip reserves its right end for the window's own buttons.
         const edge = header.x + header.width - await strip.evaluate(node => parseFloat(getComputedStyle(node).paddingRight));
         expect(account.x + account.width, `account cell at ${width}px`).toBeCloseTo(edge, 0);
-        expect(action.x + action.width, `account controls at ${width}px`).toBeCloseTo(edge - padding, 0);
+        expect(last, `account controls at ${width}px`).toBeCloseTo(edge - padding, 0);
         expect(action.x).toBeGreaterThanOrEqual(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
         if ([1502, 1233, 320].includes(width)) {
