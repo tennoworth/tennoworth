@@ -921,7 +921,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         applyPreset={(name) => filters.applyPreset(name)} setReserveCopies={(value) => void changeKeep(typeof value === 'number' ? value : value.currentTarget as HTMLInputElement)} toggleFiltersOpen={(event) => filters.toggleFiltersOpen(event)}
         dismissSellOnboarding={() => filters.dismissSellOnboarding()} dismissKeepCopiesNudge={() => filters.dismissKeepCopiesNudge()}
         openListingFlow={(rows) => { if (calculationsReady && !estimatedGuidance) listing.openListingFlow((Array.isArray(rows) ? rows : rows ? [rows] : listableRows).map(forReview)); }}
-        {estimatedGuidance} oncheckListings={checkListingRequirements} canList={listingQuantitiesKnown} listBlock={listingBlockReason ? { reason: listingBlockReason, account: listingAction === 'listings' && !listing.wfmStatus?.unlocked ? (listing.wfmStatus?.logged_in ? 'locked' : 'signed-out') : null } : null} wfmState={!listing.wfmStatus ? null : listing.wfmStatus.unlocked ? 'unlocked' : listing.wfmStatus.logged_in ? 'locked' : 'signed-out'} {listingActionLabel} unavailableCount={unknownSlugs.size}
+        onkeep={openKeepEditor} {estimatedGuidance} oncheckListings={checkListingRequirements} canList={listingQuantitiesKnown} listBlock={listingBlockReason ? { reason: listingBlockReason, account: listingAction === 'listings' && !listing.wfmStatus?.unlocked ? (listing.wfmStatus?.logged_in ? 'locked' : 'signed-out') : null } : null} wfmState={!listing.wfmStatus ? null : listing.wfmStatus.unlocked ? 'unlocked' : listing.wfmStatus.logged_in ? 'locked' : 'signed-out'} {listingActionLabel} unavailableCount={unknownSlugs.size}
         {pendingBanner}
         calculationPending={calculationPending || (hasInventory && !inventory.market && !inventory.marketLoadError)} {calculationError} calculationErrorShown={guidanceUnavailable} onretryCalculation={() => workspace.calculationEpoch += 1}
       />
@@ -956,7 +956,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('baro')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'baro')}>
-      <BaroView {inventory} {baroSurfaceAge} {keepSection} {guidanceUnavailable} {voidTrader} {ducatStats} {baroState} {guidanceOwned} {guidanceAvailability} {unknownSlugs} onducats={() => { filters.setView('sell'); filters.applyPreset('ducats'); }} />
+      <BaroView {inventory} {baroSurfaceAge} {keepSection} {guidanceUnavailable} {voidTrader} {ducatStats} {baroState} {guidanceOwned} {guidanceAvailability} {unknownSlugs} onkeep={openKeepEditor} onducats={() => { filters.setView('sell'); filters.applyPreset('ducats'); filters.minOwned = 1; }} />
     </div>
     {/if}
     {#if visited.has('routines')}

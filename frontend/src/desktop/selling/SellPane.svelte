@@ -58,6 +58,8 @@
     toggleFiltersOpen(event: Event): void;
     dismissSellOnboarding(): void; dismissKeepCopiesNudge(): void;
     openListingFlow(rows?: ListingCandidate | ListingCandidate[]): void;
+    /** Opens the Keep editor. */
+    onkeep?: () => void;
     pendingBanner: Snippet;
     // The keep-rules strip: rendered under the view title, after stale-data notices.
     keep?: Snippet;
@@ -110,7 +112,7 @@
 
     applyPreset, setReserveCopies, toggleFiltersOpen, 
     dismissSellOnboarding, dismissKeepCopiesNudge,
-    openListingFlow, receipts, onmakevisible, onopenorders,
+    openListingFlow, onkeep, receipts, onmakevisible, onopenorders,
     pendingBanner, keep, estimatedGuidance = false, canList = true, listBlock = null, wfmState = null, unavailableCount = 0, listingActionLabel, oncheckListings, calculationPending = false, picksPending = calculationPending, calculationError = null, onretryCalculation, calculationErrorShown = false,
   tradeAllowance = null, bulkSlugs = null, liveListed = () => 0, listedCopies, priceRule = null, market = null,
   }: Props = $props();
@@ -742,6 +744,12 @@
         <p class="muted">{t('sell.emptyDucatsBody')}</p>
       </div>
       <button onclick={() => relaxFilters({ kind: 'ducats' })}>{t('sell.backToDefault')}</button>
+    {:else if emptyReason.kind === 'reserved'}
+      <div>
+        <strong>{t('sell.emptyReservedTitle', { count: emptyReason.excluded ?? 0 })}</strong>
+        <p class="muted">{t('sell.emptyReservedBody')}</p>
+      </div>
+      {#if onkeep}<button onclick={onkeep}>{t('keep.change')}</button>{/if}
     {:else if emptyReason.kind === 'tag' && activePreset === 'sets'}
       <div>
         <strong>{t('sell.emptySetsTitle')}</strong>

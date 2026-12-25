@@ -34,6 +34,9 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
   // row native could not estimate): their priority and values are unknown.
   let quantityUnknownKeys = $derived(new Set([...inventory.resolved.owned.keys()].filter(key => !holdings?.[key] || unknownKeys.has(key))));
   // Allocation ids (see allocationId) whose quantity could not be placed.
+  // The scan's rows whose copies are placed, held or not: what a rule can be
+  // said to hide. A row nobody placed is unknown, never kept.
+  let knownOwned = $derived(new Map([...inventory.resolved.owned].filter(([key]) => !quantityUnknownKeys.has(key))));
   let unknownSlugs = $derived(new Set([...unknownKeys].map(key => allocationId(inventory.resolved.owned.get(key)!))));
   let guidanceUnavailable = $derived(listableKeys.length > 0 && unknownKeys.size === listableKeys.length);
   // The gate's rules live in features/selling/eligibility so they can be tested
@@ -67,7 +70,8 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
   // Complete sets are judged on the copies that may be sold. A set that sells
   // better than its parts becomes a row of its own and takes its copies from
   // its parts; one that does not shows only in the Sets view. Spares mode is
-  // about spare copies of items, so sets stay out of it.
+  // about spare copies of items and Baro takes parts, not sets, so sets stay
+  // out of both and leave their parts' copies free.
   const completeResult = new DomainResult<CompleteSet[]>(() => []);
   let completeSets = $derived(completeResult.value.filter(set => !set.parts.some(part => unknownSlugs.has(part.slug))));
   // Compared by value, so a recount of the same sets does not ask the advisor again.
@@ -77,8 +81,9 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
   let preset = $derived(filters.activePreset ? PRESETS[filters.activePreset] : null);
   // Scoring sees only the sets that win, so opening the Sets view (which adds
   // the losing ones, with nothing to sell) does not rescore the inventory.
-  let scoredSets = $derived(withSets(preset?.sparesOnly ? [] : completeSets, availableOwned, guidanceAvailability, false));
-  let guidedSets = $derived(withSets(preset?.sparesOnly ? [] : completeSets, availableOwned, guidanceAvailability, showLosingSets));
+  let offeredSets = $derived(preset?.sparesOnly || preset?.ducatsOnly ? [] : completeSets);
+  let scoredSets = $derived(withSets(offeredSets, availableOwned, guidanceAvailability, false));
+  let guidedSets = $derived(withSets(offeredSets, availableOwned, guidanceAvailability, showLosingSets));
   let sellOwned = $derived(new Map([...guidanceOwned, ...guidedSets.sets]));
 
   let results = $state<SellRow[]>([]);
@@ -134,7 +139,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
   // Whether complete sets are known (or will not come): scoring and advice
   // both wait for them, since a set row needs both and a run before them
   // would be repeated a moment later.
-  let setsSettled = $derived(completeResult.phase === 'done' || completeResult.phase === 'error' || !!preset?.sparesOnly || guidanceUnavailable || !setInput(calcInputs));
+  let setsSettled = $derived(completeResult.phase === 'done' || completeResult.phase === 'error' || !!preset?.sparesOnly || !!preset?.ducatsOnly || guidanceUnavailable || !setInput(calcInputs));
   const advisorResult = new DomainResult<Map<string, Verdict>>(() => new Map());
   let historyState = $state<HistoryState>('current');
   let historyEpoch = $state(0);
@@ -275,7 +280,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
   // the user can see what categories exist in their inventory.
   let availableTags = $derived.by(() => {
     if (!inventory.resolved.owned.size || !inventory.market) return [];
-    return computeAvailableTags(new Map([...inventory.resolved.owned, ...guidedSets.sets]), inventory.market, filterState, adviceMap);
+    return computeAvailableTags(new Map([...inventory.resolved.owned, ...guidedSets.sets]), inventory.market, filterState, adviceMap, guidedSets.availability, quantityUnknownKeys);
   });
 
   // Auto-derived options for the type dropdown: every category that has at
@@ -327,7 +332,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
   });
 
   let emptyReason = $derived.by(() =>
-    currentFacts.phase !== 'done' || (filterState.adviceOnly && advisorResult.phase !== 'done') ? null : computeEmptyReason(inventory.resolved.owned, inventory.market, filterState, results.length, filters.activePreset, adviceMap)
+    currentFacts.phase !== 'done' || (filterState.adviceOnly && advisorResult.phase !== 'done') ? null : computeEmptyReason(inventory.resolved.owned, inventory.market, filterState, results.length, filters.activePreset, adviceMap, guidedSets.availability, quantityUnknownKeys)
   );
 
 
@@ -337,14 +342,20 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
     return { ...b, location: baroLocation(b.location) };
   });
 
-  const ducatResult = new DomainResult<import('../../contracts/generated/domain').BaroValue | null>(() => null);
+  // What Baro would take: the copies free to scrap, which the Ducats preset
+  // shows too, and whether rules or listings hold the rest.
+  const ducatResult = new DomainResult<{ count: number; total: number; heldBack: boolean } | null>(() => null);
   $effect(() => {
-    if (getView() !== 'baro') { ducatResult.clear(); return; }
-    const owned = inventory.resolved.owned;
+    if (getView() !== 'baro' || !knownOwned.size) { ducatResult.clear(); return; }
+    const owned = knownOwned;
+    const free = availableOwned;
     const market = inventory.market;
-    return ducatResult.start(() => services.baroValue([], market, owned));
+    return ducatResult.start(async () => {
+      const [value, all] = await Promise.all([services.baroValue([], market, free), services.baroValue([], market, owned)]);
+      return { count: value.fodderItems ?? 0, total: value.fodderDucats ?? 0, heldBack: (all.fodderItems ?? 0) > (value.fodderItems ?? 0) };
+    });
   });
-  let ducatStats = $derived(ducatResult.value ? { count: ducatResult.value.fodderItems ?? 0, total: ducatResult.value.fodderDucats ?? 0 } : null);
+  let ducatStats = $derived(ducatResult.value);
 
   let showBaroCard = $derived(voidTrader != null);
 

@@ -1638,6 +1638,18 @@ msgctxt "sell.emptyDucatsBody"
 msgid "Ducats are Baro Ki'Teer's currency - only prime parts and blueprints carry them."
 msgstr "杜卡德金币是 Baro Ki'Teer 的货币——只有 Prime 部件和蓝图才有。"
 
+#. Empty state heading in the Ducats preset.
+#, fuzzy
+msgctxt "sell.emptyReservedTitle"
+msgid "{count, plural, one {Nothing free to scrap: # ducat item is held back.} other {Nothing free to scrap: # ducat items are held back.}}"
+msgstr "{count, plural, one {没有可兑换的：# 件杜卡德物品被保留。} other {没有可兑换的：# 件杜卡德物品被保留。}}"
+
+#. Empty state.
+#, fuzzy
+msgctxt "sell.emptyReservedBody"
+msgid "Your keep rules hold every copy, or they are already listed."
+msgstr "你的保留规则留住了所有副本，或它们已上架。"
+
 #. Empty state heading.
 #, fuzzy
 msgctxt "sell.emptySetsTitle"
@@ -13729,11 +13741,30 @@ msgctxt "baro.scheduleAge"
 msgid "⚠ schedule data {age} - may be a rotation behind"
 msgstr "⚠ 日程数据 {age}——可能落后一轮"
 
-#. Summary; d = ducats.
+#. Summary; d = ducats. Copies the keep rules hold or that are listed are not counted.
 #, fuzzy
+#| msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
 msgctxt "baro.youHold"
-msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
-msgstr "{count, plural, one {你在 <b>#</b> 件可换杜卡德的物品上共持有 <b>{ducats}d</b>。} other {你在 <b>#</b> 件可换杜卡德的物品上共持有 <b>{ducats}d</b>。}}"
+msgid "{count, plural, one {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning item.} other {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning items.}}"
+msgstr "{count, plural, one {你有 <b>#</b> 件可兑换物品，共 <b>{ducats}d</b>。} other {你有 <b>#</b> 件可兑换物品，共 <b>{ducats}d</b>。}}"
+
+#. Summary when no copy is free.
+#, fuzzy
+msgctxt "baro.allHeld"
+msgid "Every ducat-earning copy you own is held by your keep rules or already listed, so there is nothing to scrap."
+msgstr "你所有可换杜卡德的副本都被保留规则留住或已上架，没有可兑换的。"
+
+#. Summary when the inventory has no ducat items.
+#, fuzzy
+msgctxt "baro.noneHeld"
+msgid "You own nothing that earns ducats."
+msgstr "你没有可换杜卡德的物品。"
+
+#. In place of the summary without an inventory.
+#, fuzzy
+msgctxt "baro.noScan"
+msgid "Scan the game to see how many ducats your parts are worth."
+msgstr "扫描游戏以查看你的部件值多少杜卡德。"
 
 #. Advice. Ducats is the preset name; translate it as the preset is.
 #, fuzzy

@@ -131,10 +131,12 @@ function rowSet(
           ducats: optional(fact.ducats), plat_per_100d: optional(fact.plat_per_100d), delta_90d_pct: optional(fact.delta_90d_pct),
         };
       }
-      if (availability) rows[i]!.allocation = jsNumber(availability.get(key) ?? 0);
-      if (unknown?.has(key)) rows[i]!.quantity_unknown = true;
     });
   }
+  joined.forEach(({ key }, i) => {
+    if (availability) rows[i]!.allocation = jsNumber(availability.get(key) ?? 0);
+    if (unknown?.has(key)) rows[i]!.quantity_unknown = true;
+  });
   const set: Held = { module, inputs, joined, id: call({ op: 'sell_rows_put', input: { tags, rows } }) };
   held.unshift(set);
   // A set from an earlier module instance went with it.
@@ -246,8 +248,10 @@ export function computeAvailableTags(
   market: Market | null | undefined,
   filters: FilterState,
   advice?: Map<string, Verdict>,
+  availability?: ReadonlyMap<string, number>,
+  unknown?: ReadonlySet<string>,
 ): Array<[string, number]> {
-  const { joined, id } = rowSet(owned, market, advice);
+  const { joined, id } = rowSet(owned, market, advice, undefined, availability, unknown);
   if (joined.length === 0) return [];
   const available = call({ op: 'sell_tags', input: { rows: id, filters: filtersFor(filters) } });
   rememberTagGroups(available);
@@ -264,8 +268,10 @@ export function computeEmptyReason(
   resultsLength: number,
   activePreset: PresetName | null,
   advice?: Map<string, Verdict>,
+  availability?: ReadonlyMap<string, number>,
+  unknown?: ReadonlySet<string>,
 ): EmptyReason | null {
   if (resultsLength > 0 || !owned.size) return null;
-  const reason = call({ op: 'sell_empty_reason', input: { rows: rowSet(owned, market, advice).id, filters: filtersFor(filters) } });
+  const reason = call({ op: 'sell_empty_reason', input: { rows: rowSet(owned, market, advice, undefined, availability, unknown).id, filters: filtersFor(filters) } });
   return reason.kind === 'no-market' ? reason : { ...reason, preset: activePreset };
 }

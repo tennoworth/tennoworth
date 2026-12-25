@@ -85,6 +85,8 @@ export function createPreviousScan(input: PreviousScanInput, services: Pick<Desk
   const changed = $derived(input.previousOwned ? changedItems(input.owned, input.previousOwned) : null);
   const advised = $derived(input.filterState.adviceOnly);
   const spares = $derived(input.filterState.sparesOnly);
+  // The views the current scan offers no sets in (sell-workspace).
+  const setless = $derived(spares || input.filterState.ducatsOnly);
   const placed = $derived.by(() => {
     const { previousOwned, holdings, previousHoldings } = input;
     // Advice is asked for the items held now, so it cannot pick rows from a
@@ -102,9 +104,10 @@ export function createPreviousScan(input: PreviousScanInput, services: Pick<Desk
     const { previousOwned, market } = input;
     const copies = placed;
     const sparesOnly = spares;
+    const partsOnly = setless;
     if (!previousOwned || !market || !copies) { untrack(() => result.clear()); return; }
     return untrack(() => result.start(async () => {
-      const complete: CompleteSet[] = !sparesOnly && market.set_to_parts && copies.sellable.size ? await services.completeSets(copies.sellable, market) : [];
+      const complete: CompleteSet[] = !partsOnly && market.set_to_parts && copies.sellable.size ? await services.completeSets(copies.sellable, market) : [];
       const split = withSets(complete.filter(set => !set.parts.some(part => copies.unknownItems.has(part.slug))), copies.sellable, copies.copies, false);
       const [rows, sets] = await Promise.all([
         services.scoreInventoryNative(previousOwned, market, 0, sparesOnly, split.availability),
