@@ -1,5 +1,7 @@
 <script lang="ts">
   import { fitTable } from '../../ui/table-fit';
+import { untrack } from 'svelte';
+import { call } from '../../domain/native';
 import type { DomainResult } from '../selling/domain-result.svelte';
 import type { RelicPlanEntry } from '../../contracts/generated/domain';
 import { plat, wfmItemUrl } from '../../ui/format';
@@ -14,7 +16,7 @@ import type { RelicDecision } from '../../contracts/generated/domain';
 import type { CrackAnyway } from './crack-anyway.svelte';
 import type { RelicOrder } from './relic-order.svelte';
 import { roving } from '../../ui/keyboard-actions';
-  let { relicShowAll = $bindable(false), relicResult, relicSurfaceAge, relicPlan, onretry, crackAnyway, order }: {
+  let { relicShowAll = $bindable(false), relicResult, relicSurfaceAge, relicPlan, onretry, crackAnyway, order, shown = true }: {
     relicShowAll?: boolean;
     relicResult: DomainResult<RelicPlanEntry[]>;
     relicSurfaceAge: string | null;
@@ -24,6 +26,8 @@ import { roving } from '../../ui/keyboard-actions';
     crackAnyway?: CrackAnyway;
     /** What the player ranks by; without it, one solo crack. */
     order?: RelicOrder;
+    /** Whether the player is on this view, which stays mounted when they leave it. */
+    shown?: boolean;
   } = $props();
 const RELIC_PREVIEW = 6;
 // Every figure is a SOLO crack; a squad of four changes the maths.
@@ -48,9 +52,18 @@ function valueTitle(p: RelicPlanEntry): string {
   return rung ? t('relic.refineAll', { rung: rungName(rung.refinement), threshold: REFINE_WORTH_IT, traces: (rung.traces * p.owned).toLocaleString(formatLocale()) }) : t('relic.crackAll');
 }
 let byStack = $derived(order?.by === 'stack');
-// The plan arrives ranked per crack. Overruling a decision changes what its
-// row is worth but not its place, so the row stays under the pointer.
-let ranked = $derived(byStack ? [...relicPlan].sort((a, b) => a.stack_rank - b.stack_rank) : relicPlan);
+// Overruling a decision changes what its row is worth at once, but its place
+// only when the player next opens the view or presses an order, so the row
+// stays under the button they pressed.
+let placedAs = $state.raw<ReadonlySet<string>>(new Set());
+$effect.pre(() => {
+  void shown; void order?.by;
+  placedAs = untrack(() => new Set(crackAnyway?.slugs));
+});
+// The plan arrives ranked per crack.
+let ranked = $derived(byStack
+  ? call({ op: 'rank_relic_stacks', input: relicPlan.map((p) => ({ stack_value: p.stack_value, epp_owned: p.epp_owned, crack_anyway: overrulable(p) && placedAs.has(p.relic_slug) })) }).map((i) => relicPlan[i]!)
+  : relicPlan);
 let relicVisible = $derived(relicShowAll ? ranked : ranked.slice(0, RELIC_PREVIEW));
 let expectedTotal = $derived(relicPlan.reduce((n, p) => n + advisedValue(p), 0));
 function rung(decision: RelicDecision | null | undefined, refinement: string) {

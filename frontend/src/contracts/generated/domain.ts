@@ -182,11 +182,7 @@ export type RelicPlanEntry = { relic_slug: string, relic_name: string, owned: nu
  * it says to sell, the refined crack less its traces where it says to
  * refine, otherwise the plain crack.
  */
-stack_value: number,
-/**
- * The relic's place by `stack_value`, 0 first.
- */
-stack_rank: number, sell_now: number, moving_count: number, total_rewards: number, rewards: Array<RelicPlanReward>, decision?: RelicDecision, };
+stack_value: number, sell_now: number, moving_count: number, total_rewards: number, rewards: Array<RelicPlanReward>, decision?: RelicDecision, };
 
 export type RelicPlanReward = { slug: string, name: string, rarity: string, chance: number, low_sell: number, vol_48h: number, };
 

@@ -950,7 +950,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {#if visited.has('relics')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'relics')}>
       {#if marketBlocked}{@render marketGate(t('relic.title'))}
-      {:else}<RelicPlannerView bind:relicShowAll {relicResult} {relicSurfaceAge} {relicPlan} {crackAnyway} order={relicOrder} onretry={() => workspace.calculationEpoch += 1} />{/if}
+      {:else}<RelicPlannerView shown={effectiveView === 'relics'} bind:relicShowAll {relicResult} {relicSurfaceAge} {relicPlan} {crackAnyway} order={relicOrder} onretry={() => workspace.calculationEpoch += 1} />{/if}
     </div>
     {/if}
     {#if visited.has('rivens')}

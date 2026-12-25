@@ -78,8 +78,6 @@ pub struct RelicPlanEntry {
     /// it says to sell, the refined crack less its traces where it says to
     /// refine, otherwise the plain crack.
     pub stack_value: f64,
-    /// The relic's place by `stack_value`, 0 first.
-    pub stack_rank: usize,
     pub sell_now: f64,
     pub moving_count: usize,
     pub total_rewards: usize,
@@ -195,6 +193,31 @@ fn advised_value(epp: f64, decision: Option<&RelicDecision>) -> f64 {
         _ => epp,
     }
 }
+/// An owned relic as the whole-stack order counts it.
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct RelicStack {
+    pub stack_value: f64,
+    pub epp_owned: f64,
+    /// The player cracks it unrefined whatever the advice, so it counts as
+    /// the plain crack.
+    pub crack_anyway: bool,
+}
+/// The stacks from most to least valuable, as positions in `stacks`.
+pub fn rank_relic_stacks(stacks: &[RelicStack]) -> Vec<usize> {
+    let mut order: Vec<(usize, f64)> = stacks
+        .iter()
+        .map(|s| {
+            if s.crack_anyway {
+                s.epp_owned
+            } else {
+                s.stack_value
+            }
+        })
+        .enumerate()
+        .collect();
+    order.sort_by(|a, b| b.1.total_cmp(&a.1));
+    order.into_iter().map(|(at, _)| at).collect()
+}
 pub fn relic_plan(r: &PlannerRequest) -> Vec<RelicPlanEntry> {
     let mut out = Vec::new();
     for rec in &r.owned {
@@ -254,18 +277,12 @@ pub fn relic_plan(r: &PlannerRequest) -> Vec<RelicPlanEntry> {
             epp,
             epp_owned: epp * rec.count,
             stack_value: advised_value(epp, decision.as_ref()) * rec.count,
-            stack_rank: 0,
             sell_now,
             moving_count,
             total_rewards: table.len(),
             rewards,
             decision,
         });
-    }
-    let mut by_stack: Vec<&mut RelicPlanEntry> = out.iter_mut().collect();
-    by_stack.sort_by(|a, b| b.stack_value.total_cmp(&a.stack_value));
-    for (rank, entry) in by_stack.into_iter().enumerate() {
-        entry.stack_rank = rank;
     }
     out.sort_by(|a, b| b.epp.total_cmp(&a.epp));
     cap(out, r.limit.unwrap_or(3))
@@ -337,21 +354,30 @@ mod tests {
             }))
             .unwrap(),
         );
-        let mut rows: Vec<_> = plan
-            .iter()
-            .map(|p| (p.stack_rank, p.relic_slug.as_str(), p.stack_value.round()))
-            .collect();
-        rows.sort_by_key(|row| row.0);
+        let ranked = |overruled: &str| {
+            let stacks: Vec<_> = plan
+                .iter()
+                .map(|p| RelicStack {
+                    stack_value: p.stack_value,
+                    epp_owned: p.epp_owned,
+                    crack_anyway: p.relic_slug == overruled,
+                })
+                .collect();
+            rank_relic_stacks(&stacks)
+                .into_iter()
+                .filter_map(|at| plan.get(at))
+                .map(|p| (p.relic_slug.as_str(), p.stack_value.round()))
+                .collect::<Vec<_>>()
+        };
         // Ten radiant cracks at 30p, less 100 traces each at 0.15p, beat ten
         // sales at 12p and ten plain cracks at 11p.
         assert_eq!(
-            rows,
-            [
-                (0, "refines", 150.0),
-                (1, "sells", 120.0),
-                (2, "cracks", 110.0)
-            ]
+            ranked(""),
+            [("refines", 150.0), ("sells", 120.0), ("cracks", 110.0)]
         );
+        // Overruled, the refine is ten plain cracks at 10p.
+        let order: Vec<_> = ranked("refines").iter().map(|row| row.0).collect();
+        assert_eq!(order, ["sells", "cracks", "refines"]);
         // The order the plan comes in stays one solo, unrefined crack.
         let sent: Vec<_> = plan.iter().map(|p| p.relic_slug.as_str()).collect();
         assert_eq!(sent, ["cracks", "refines", "sells"]);
