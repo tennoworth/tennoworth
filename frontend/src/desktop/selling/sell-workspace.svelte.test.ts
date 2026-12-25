@@ -145,6 +145,20 @@ describe('sell workspace', () => {
     services.setRecos.mockResolvedValue([]);
     ws().calculationEpoch += 1;
     await vi.waitFor(() => { flushSync(); expect(ws().noSets).toBe('none'); });
+    // The check for held parts failing says nothing about what is owned.
+    services.setRecos.mockImplementation((async (owned: Map<string, OwnedRecord>) => { if ([...owned.values()].some((row) => row.count > 0)) throw new Error('planner offline'); return []; }) as never);
+    ws().calculationEpoch += 1;
+    await vi.waitFor(() => { flushSync(); expect(ws().noSets).toBe('unknown'); expect(ws().heldSetsError).toBe('planner offline'); });
+  });
+
+  it('does not call a set left out for an unknown part too few parts', async () => {
+    const { ws, services, stop } = workspace('sets', { snapshot_id: 1, items: {}, unknown: 1, unchecked: 0,
+      rows: { 'ash_prime_blueprint|': holding(1), 'ash_prime_chassis|': { ...holding(null), estimated: null } } });
+    cleanup = stop;
+    services.setRecos.mockImplementation((async () => [{ set_slug: 'ash_prime_set' }]) as never);
+    await vi.waitFor(() => { flushSync(); expect(ws().setResult.value).toHaveLength(1); });
+    expect(ws().setRecos).toEqual([]);
+    expect(ws().noSets).toBe('unknown');
   });
 
   // A goal whose recipe stopped resolving leaves every row estimated but none

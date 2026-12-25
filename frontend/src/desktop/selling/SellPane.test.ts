@@ -69,8 +69,13 @@ describe('SellPane', () => {
     expect(screen.queryByText(/Nothing owned is a pick today/)).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Back to Default' }));
     expect(applyPreset).toHaveBeenCalledWith('default');
+    await rerender({ results: waiting, noPicks: 'min-owned', applyPreset });
+    expect(screen.getByText(/puts Min owned back to 1/)).toBeTruthy();
     await rerender({ results: waiting, noPicks: 'held', onkeep });
-    expect(screen.getByText('Nothing you own is free to sell.')).toBeTruthy();
+    // Cheaper items may still be free in the table below, so it claims no more
+    // than the items worth listing.
+    expect(screen.getByText('Nothing worth listing is free to sell.')).toBeTruthy();
+    expect(screen.queryByText(/hold every copy/)).toBeNull();
     await fireEvent.click(screen.getByRole('button', { name: 'Change what I keep' }));
     expect(onkeep).toHaveBeenCalled();
     await rerender({ results: waiting, noPicks: 'unknown', oncheckListings, listingActionLabel: 'Scan game' });

@@ -145,3 +145,28 @@ it.each([['loading', /still loading/], ['missing', /unavailable/]] as const)('sa
   render(GamingSell, { props: { ...props, historyNote } });
   expect(screen.getByText(/^Price history is/).textContent).toMatch(text);
 });
+
+// No picks has four causes, and only one of them is about what is owned.
+it('says why there are no picks and offers what the pad can do about it', async () => {
+  const ondefaultview = vi.fn(), onkeep = vi.fn();
+  const empty = { ...props, results: [], ondefaultview, onkeep };
+  const { rerender } = render(GamingSell, { props: { ...empty, noPicks: 'view' as const } });
+  expect(screen.getByText('No picks in this view.')).toBeTruthy();
+  const back = screen.getByRole('button', { name: 'Back to Default' });
+  expect(back.hasAttribute('data-pad-default')).toBe(true);
+  await fireEvent.click(back);
+  expect(ondefaultview).toHaveBeenCalledOnce();
+  await rerender({ ...empty, noPicks: 'min-owned' });
+  expect(screen.getByText(/puts Min owned back to 1/)).toBeTruthy();
+  await rerender({ ...empty, noPicks: 'held' });
+  expect(screen.getByText('Nothing worth listing is free to sell.')).toBeTruthy();
+  await fireEvent.click(screen.getByRole('button', { name: 'Change what I keep' }));
+  expect(onkeep).toHaveBeenCalledOnce();
+  // The notice above carries the check, so this one only explains.
+  await rerender({ ...empty, noPicks: 'unknown' });
+  expect(screen.getByText('Picks wait for your quantities.')).toBeTruthy();
+  expect(screen.queryByRole('button')).toBeNull();
+  await rerender({ ...empty, noPicks: 'none' });
+  expect(screen.queryByText('Picks wait for your quantities.')).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
+});

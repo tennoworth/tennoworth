@@ -21,9 +21,10 @@ import { allocationId, lookup } from '../../domain/market';
 import { selectPicks } from '../../domain/sell-priority';
 
 /** Why no Top pick shows: the view's filters hide those the Default preset
- *  has, rules and listings hold every copy, the copies are not known, or
+ *  has (`min-owned` when Min owned is among them, which that preset leaves
+ *  alone), rules and listings hold every item worth listing, the copies are not known, or
  *  nothing owned is worth a pick. */
-export type NoPicks = 'view' | 'held' | 'unknown' | 'none';
+export type NoPicks = 'view' | 'min-owned' | 'held' | 'unknown' | 'none';
 
 const DEFAULT_VIEW: FilterState = { ...presetFilterValues('default'), minOwned: 1, vaultOnly: false, ducatsOnly: false, minVol: 0, minMedian: 0, typesAny: [], sparesOnly: false, adviceOnly: false };
 
@@ -259,7 +260,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
     if (!inventory.market || selectPicks(results).length) return null;
     const facts = guidedSets.sets.size ? new Map([...defaultFacts.value, ...setFacts.value]) : defaultFacts.value;
     const rows = computeFilteredResults(sellOwned, inventory.market, DEFAULT_VIEW, facts, adviceMap, guidedSets.availability, undefined, undefined, quantityUnknownKeys);
-    if (selectPicks(rows).length) return 'view';
+    if (selectPicks(rows).length) return filters.minOwned > 1 ? 'min-owned' : 'view';
     const known = rows.filter(row => !row.quantity_unknown);
     if (rows.length && !known.length) return 'unknown';
     return known.length && known.every(row => row.sellable === 0) ? 'held' : 'none';
@@ -457,10 +458,13 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
     get completeSets() { return completeSets; },
     get completeResult() { return completeResult; },
     get noPicks() { return noPicks; },
+    get heldSetsError() { return heldSets.error; },
     /** Why Set picks is empty; null until that is known. */
     get noSets(): 'scan' | 'unknown' | 'held' | 'none' | null {
       if (!inventory.resolved.owned.size) return 'scan';
-      if (!knownOwned.size) return 'unknown';
+      // A part whose copies are not known took its set off the list, or the
+      // check for held parts failed: neither says the player owns too little.
+      if (!knownOwned.size || setResult.value.length || heldSets.phase === 'error') return 'unknown';
       if (heldSets.phase === 'loading') return null;
       return heldSets.value ? 'held' : 'none';
     },

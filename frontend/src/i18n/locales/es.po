@@ -765,11 +765,24 @@ msgctxt "sell.noPicksViewBody"
 msgid "These filters hide your picks. The Default preset shows them."
 msgstr "Estos filtros ocultan tus recomendaciones. El preajuste Estándar las muestra."
 
-#. Card heading when keep rules or listings hold every copy.
+#. Card heading when keep rules or listings hold every item worth listing; cheaper items may still be free.
 #, fuzzy
+#| msgid "Nothing you own is free to sell."
 msgctxt "sell.noPicksHeldTitle"
-msgid "Nothing you own is free to sell."
-msgstr "Nada de lo que tienes está libre para vender."
+msgid "Nothing worth listing is free to sell."
+msgstr "Nada que valga la pena listar está libre para vender."
+
+#. Card text.
+#, fuzzy
+msgctxt "sell.noPicksHeldBody"
+msgid "Your keep rules hold the items worth listing, or they are already listed."
+msgstr "Tus reglas de conservar retienen lo que vale la pena listar, o ya está listado."
+
+#. Card text beside the Back to Default button. Min owned is the filter name; translate both as they are.
+#, fuzzy
+msgctxt "sell.noPicksMinOwnedBody"
+msgid "These filters hide your picks. Back to Default shows them and puts Min owned back to 1."
+msgstr "Estos filtros ocultan tus recomendaciones. Volver a Estándar las muestra y devuelve Mín. en posesión a 1."
 
 #. Card heading while the copies that can be sold are unknown.
 #, fuzzy

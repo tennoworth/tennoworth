@@ -739,7 +739,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 {/snippet}
 
 {#if gamingLayout}
-<GamingShell noPicks={workspace.noPicks ?? 'none'} onkeep={openKeepEditor} ondefaultview={() => { filters.applyPreset('default'); filters.minOwned = 1; }}
+<GamingShell noPicks={workspace.noPicks ?? 'none'} onkeep={openKeepEditor} ondefaultview={() => { if (workspace.noPicks === 'min-owned') filters.minOwned = 1; filters.applyPreset('default'); }}
   ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} priceRule={pricing.rule} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} {results} ready={calculationsReady && !calculationError && !workspace.picksPending} pending={!guidanceUnavailable && (workspace.picksPending || (hasInventory && !inventory.market && !inventory.marketLoadError))} {hasInventory} {restoring} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} adviceError={filterState.adviceOnly ? null : advisorResult.error} adviceRetrying={advisorResult.phase === 'loading'} historyNote={workspace.historyNote} calculationError={guidanceUnavailable ? null : calculationError} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} onreloadmarket={() => void inventory.reloadMarket()} onretry={() => workspace.calculationEpoch += 1} {tradeAllowance}
   scanning={inventory.pullingInventory} scanText={inventory.lastUpdated ? t('gaming.scannedAgo', { age: inventoryFreshness }) : restoring ? t('shell.loadingScan') : t('gaming.notScanned')}
   wfmStatus={listing.wfmStatus} {ordersUnlocking} {autoScan} overlayPort={transport}
@@ -943,7 +943,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {#if visited.has('sets')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'sets')}>
       <SetPicksView marketNotice={marketBlocked ? marketNotice : undefined} empty={workspace.noSets} onkeep={openKeepEditor} onscan={() => void inventory.pullInventory()} {inventory} {setSurfaceAge} {keepSection} {guidanceUnavailable} {setResult} setRecos={[...setPicks.recos]} toList={setPicks.toList} {adviceMap} onretry={() => workspace.calculationEpoch += 1}
-        picks={setPicks.picks} picksPending={workspace.picksPending || defaultFacts.phase === 'loading' || !setPicks.settled} picksError={defaultFacts.error ?? setPicks.error}
+        picks={setPicks.picks} picksPending={workspace.picksPending || defaultFacts.phase === 'loading' || !setPicks.settled} picksError={defaultFacts.error ?? setPicks.error ?? workspace.heldSetsError}
         canList={listingQuantitiesKnown} blockReason={listingBlockReason} checkLabel={listingActionLabel} oncheck={checkListingRequirements} onlist={(rows) => { if (listingQuantitiesKnown) void listing.openListingFlow(rows.map(forReview)); }} />
     </div>
     {/if}

@@ -93,7 +93,7 @@ import type { ListingCandidate } from '../../contracts/listing';
       </section>
       {@render keepSection()}
       {#if marketNotice}{@render marketNotice()}
-      {:else if guidanceUnavailable || (empty === 'unknown' && !setRecos.length)}<p class="muted">{t('sets.waiting')}</p>
+      {:else if guidanceUnavailable || (empty === 'unknown' && !setRecos.length && !error)}<p class="muted">{t('sets.waiting')}</p>
       {:else if setResult.phase === 'loading' || (picksPending && setRecos.length > 0)}
         <div class="ui-notice" role="status">{t('sets.calculating')}</div>
       {:else if error}

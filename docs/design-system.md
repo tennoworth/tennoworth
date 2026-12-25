@@ -872,11 +872,12 @@ pick, no deal and not in the bulk list, and the name's List lists one alone.
 The button says when it also puts Min owned back to 1. With nothing free, both say the rules or listings hold the copies
 and offer Change what I keep. An empty view never blames the player for what something else hides. Hidden
 by the keep rules or a listing (Set picks, Ducats, the no-picks card) offers
-Change what I keep; hidden by the view's own filters offers Back to Default;
+Change what I keep; hidden by the view's own filters offers Back to Default, and says so when that
+also puts Min owned back to 1;
 could not load says so with its retry (Set picks and Trade Session show the
 market's own); only then may it say the player has too little. A batch with no
 data has no "0 listings" line, and My orders' filter counts are a dash until
-the listings are read, as is Issues until something checked them. Imported backups can show protected estimates,
+the listings are read, as is Issues until something checked the ones to sell. Imported backups can show protected estimates,
 with a Scan game action before posting. A blocked review explains why and keeps
 price/quantity edits while the user rechecks requirements. Failed allocation
 offers Recheck protection; a review tied to an older scan offers Close review

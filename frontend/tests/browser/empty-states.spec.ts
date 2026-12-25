@@ -16,7 +16,7 @@ test('views emptied by the keep rules say so and lead to them', async ({ page })
   await expect(dialog.getByLabel('Copies of every item')).toHaveValue('9');
   await page.keyboard.press('Escape');
   await nav(page, /^Sell/);
-  await expect(page.getByText('Nothing you own is free to sell.')).toBeVisible();
+  await expect(page.getByText('Nothing worth listing is free to sell.')).toBeVisible();
 });
 
 test('a failed load is not an empty batch or an account without listings', async ({ page }) => {

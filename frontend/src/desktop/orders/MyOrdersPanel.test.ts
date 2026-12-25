@@ -497,3 +497,13 @@ it('shows no filter count until the listings are read', async () => {
   await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await waitFor(() => expect(filters()).toEqual(['All 0', 'Sell 0', 'Buy 0', 'Hidden 0', 'Issues 0']));
 });
+
+// Only listings to sell are checked, so an account that only buys has none to
+// wait for.
+it('counts 0 issues for an account with only buy orders', async () => {
+  ledger();
+  const transport = { fetchOrders: vi.fn().mockResolvedValue(ordersRead([{ ...ORDERS[0], side: 'buy' }])) } as unknown as DesktopCapabilities;
+  renderPanel({ transport, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Buy 1' })).toBeTruthy());
+  expect(screen.getByRole('button', { name: 'Issues 0' })).toBeTruthy();
+});

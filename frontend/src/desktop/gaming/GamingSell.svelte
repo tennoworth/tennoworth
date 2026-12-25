@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import { selectPicks } from '../../domain/sell-priority';
   import { pickReason } from '../selling/pick-reason';
@@ -73,13 +74,22 @@
     else noticeAction?.focus();
   }
 
+  // The picks take the place of the button that brought them back, so the
+  // cursor goes to the best of them, not to whichever lies nearest.
+  let section = $state<HTMLElement>();
+  async function backToDefault() {
+    ondefaultview?.();
+    await tick();
+    section?.querySelector<HTMLElement>('[data-pad-default]:not([disabled])')?.focus({ preventScroll: true });
+  }
+
   export function secondary() {
     if (!canList) oncheck();
     else if (ready && picks.length) onlist(picks);
   }
 </script>
 
-<section class="gm-section" aria-labelledby="gm-sell-title">
+<section class="gm-section" aria-labelledby="gm-sell-title" bind:this={section}>
   <header class="gm-head">
     <h2 id="gm-sell-title">{t('gaming.sell')}</h2>
     {#if ready && picks.length}
@@ -120,10 +130,10 @@
   {:else if !ready}
     {#if pending}<div class="gm-empty"><p>{t('gaming.calculating')}</p></div>{/if}
   {:else if picks.length === 0}
-    {#if noPicks === 'view'}
-      <div class="gm-empty"><strong>{t('sell.noPicksViewTitle')}</strong><p>{t('sell.noPicksViewBody')}</p>{#if ondefaultview}<button type="button" class="gm-action primary" data-pad-default onclick={ondefaultview}>{t('sell.backToDefault')}</button>{/if}</div>
+    {#if noPicks === 'view' || noPicks === 'min-owned'}
+      <div class="gm-empty"><strong>{t('sell.noPicksViewTitle')}</strong><p>{t(noPicks === 'view' ? 'sell.noPicksViewBody' : 'sell.noPicksMinOwnedBody')}</p>{#if ondefaultview}<button type="button" class="gm-action primary" data-pad-default onclick={backToDefault}>{t('sell.backToDefault')}</button>{/if}</div>
     {:else if noPicks === 'held'}
-      <div class="gm-empty"><strong>{t('sell.noPicksHeldTitle')}</strong><p>{t('sell.emptyReservedBody')}</p>{#if onkeep}<button type="button" class="gm-action primary" data-pad-default onclick={onkeep}>{t('keep.change')}</button>{/if}</div>
+      <div class="gm-empty"><strong>{t('sell.noPicksHeldTitle')}</strong><p>{t('sell.noPicksHeldBody')}</p>{#if onkeep}<button type="button" class="gm-action primary" data-pad-default onclick={onkeep}>{t('keep.change')}</button>{/if}</div>
     {:else if noPicks === 'unknown'}
       <div class="gm-empty"><strong>{t('sell.noPicksUnknownTitle')}</strong><p>{t('sell.noPicksUnknownBody')}</p></div>
     {:else}
