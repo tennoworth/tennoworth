@@ -8260,6 +8260,18 @@ msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "Impossibile caricare il registro: {error}"
 
+#. Error above the trade history, which still shows.
+#, fuzzy
+msgctxt "ledger.totalsFailed"
+msgid "Couldn't add up your totals: {error}"
+msgstr "Impossibile calcolare i tuoi totali: {error}"
+
+#. Tooltip of the dash shown in place of a total.
+#, fuzzy
+msgctxt "ledger.totalsUnknown"
+msgid "Unknown: your totals could not be added up"
+msgstr "Sconosciuto: non è stato possibile calcolare i tuoi totali"
+
 #. Status while the trade record loads.
 #, fuzzy
 msgctxt "ledger.loading"

@@ -8260,6 +8260,18 @@ msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "取引記録を読み込めませんでした：{error}"
 
+#. Error above the trade history, which still shows.
+#, fuzzy
+msgctxt "ledger.totalsFailed"
+msgid "Couldn't add up your totals: {error}"
+msgstr "合計を計算できませんでした：{error}"
+
+#. Tooltip of the dash shown in place of a total.
+#, fuzzy
+msgctxt "ledger.totalsUnknown"
+msgid "Unknown: your totals could not be added up"
+msgstr "不明：合計を計算できませんでした"
+
 #. Status while the trade record loads.
 #, fuzzy
 msgctxt "ledger.loading"

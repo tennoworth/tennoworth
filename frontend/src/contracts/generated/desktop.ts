@@ -314,6 +314,22 @@ reserves: { [key in string]: number },
  */
 goal: string | null, };
 
+export type LedgerSummary = { all_time: LedgerTotals, last_7_days: LedgerTotals, weeks: Array<WeekTotal>,
+/**
+ * Unranked, as [`sold_by_item`] leaves them.
+ */
+sold: Array<SoldItemTotal>, };
+
+export type LedgerTotals = { sales: number, purchases: number,
+/**
+ * Plat received on sales.
+ */
+platIn: number,
+/**
+ * Plat spent on purchases.
+ */
+platOut: number, net: number, };
+
 export type Listing = {
 /**
  * The market's order id, which [`Holdings::orders`] keys its verdicts
@@ -581,6 +597,15 @@ hidden: boolean,
  */
 cap: number, };
 
+export type SoldItemTotal = { name: string, qty: number,
+/**
+ * Plat attributed to this item: whole-trade plat when it was the only
+ * item given, else split evenly by quantity across the given items (a
+ * complete set counting as one) - an honest approximation, labelled as
+ * such in the UI.
+ */
+plat: number, trades: number, };
+
 export type TradeWindow = { given: { [key in string]: TradedCopies },
 /**
  * Copies given in sales whose listing the next scan settles: the app
@@ -640,6 +665,16 @@ satisfied: boolean,
  * Condition met AND not notified within [`REARM_AFTER_SECS`] → notify.
  */
 fire: boolean, };
+
+export type WeekTotal = {
+/**
+ * Local midnight on the Monday that starts the week, in ms.
+ */
+start: number, plat: number, sales: number,
+/**
+ * The current week, still running: a short bar is not a drop.
+ */
+partial: boolean, };
 
 export type WithinDeadline = { eligible: number, sold: number, };
 

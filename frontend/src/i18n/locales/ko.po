@@ -8260,6 +8260,18 @@ msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "거래 장부를 불러오지 못했습니다: {error}"
 
+#. Error above the trade history, which still shows.
+#, fuzzy
+msgctxt "ledger.totalsFailed"
+msgid "Couldn't add up your totals: {error}"
+msgstr "합계를 계산하지 못했습니다: {error}"
+
+#. Tooltip of the dash shown in place of a total.
+#, fuzzy
+msgctxt "ledger.totalsUnknown"
+msgid "Unknown: your totals could not be added up"
+msgstr "알 수 없음: 합계를 계산하지 못했습니다"
+
 #. Status while the trade record loads.
 #, fuzzy
 msgctxt "ledger.loading"

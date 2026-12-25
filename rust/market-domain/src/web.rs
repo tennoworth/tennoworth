@@ -328,10 +328,6 @@ web_operations! {
         ledger::since(&input)
     ),
     #[cfg(feature = "desktop-views")]
-    SoldByItem: ledger::LedgerLinesRequest => Vec<ledger::SoldItemTotal> = |input: ledger::LedgerLinesRequest| Ok::<_, String>(
-        ledger::sold_by_item(&input)
-    ),
-    #[cfg(feature = "desktop-views")]
     LedgerSets: ledger::LedgerSetsRequest => Vec<ledger::LedgerSet> = |input: ledger::LedgerSetsRequest| Ok::<_, String>(
         ledger::ledger_sets(&input)
     ),
@@ -346,10 +342,6 @@ web_operations! {
     #[cfg(feature = "desktop-views")]
     TopSellers: ledger::TopSellersRequest => ledger::TopSellers = |input: ledger::TopSellersRequest| Ok::<_, String>(
         ledger::top_sellers(&input)
-    ),
-    #[cfg(feature = "desktop-views")]
-    WeeklySales: ledger::WeeklySalesRequest => Vec<ledger::WeekTotal> = |input: ledger::WeeklySalesRequest| Ok::<_, String>(
-        ledger::weekly_sales(&input)
     ),
     #[cfg(feature = "desktop-views")]
     MedianWeek: Vec<ledger::WeekPlat> => Option<f64> = |input: Vec<ledger::WeekPlat>| Ok::<_, String>(

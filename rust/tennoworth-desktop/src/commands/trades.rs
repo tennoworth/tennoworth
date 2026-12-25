@@ -119,10 +119,40 @@ pub struct TradeSessionState {
     pub supported_slugs: Option<Vec<String>>,
 }
 
+/// Newest first; every stored trade without a `limit`.
 #[tauri::command]
-pub fn list_trades(db: State<'_, Db>, limit: Option<i64>) -> Result<Vec<TradeRow>, CmdError> {
-    db.list_trades(limit.unwrap_or(200).clamp(1, 2000))
+pub async fn list_trades(app: AppHandle, limit: Option<i64>) -> Result<Vec<TradeRow>, CmdError> {
+    tauri::async_runtime::spawn_blocking(move || newest_trades(&app.state::<Db>(), limit))
+        .await
+        .map_err(|e| CmdError::internal(format!("list trades: {e}")))?
+}
+
+fn newest_trades(db: &Db, limit: Option<i64>) -> Result<Vec<TradeRow>, CmdError> {
+    db.list_trades(limit.map_or(i64::MAX, |n| n.max(1)))
         .map_err(|e| CmdError::internal(format!("list trades: {e}")))
+}
+
+/// The Ledger's figures over every stored trade. `bounds` are the page's local
+/// weeks (`market_domain::ledger::WeeklySalesRequest`).
+#[tauri::command]
+pub async fn ledger_summary(
+    app: AppHandle,
+    bounds: Vec<f64>,
+) -> Result<market_domain::ledger::LedgerSummary, CmdError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let market = crate::services::market::sellables::MarketData::load(
+            &app.state::<crate::services::market::cache::MarketCache>(),
+        );
+        crate::services::trading::ledger::summary(
+            &app.state::<Db>(),
+            market.ledger_sets(),
+            bounds,
+            crate::services::unix_now(),
+        )
+        .map_err(|e| CmdError::internal(format!("ledger summary: {e}")))
+    })
+    .await
+    .map_err(|e| CmdError::internal(format!("ledger summary: {e}")))?
 }
 
 /// The trade itself never changes; `reading: null` goes back to it as the game
@@ -252,6 +282,14 @@ mod tests {
         ))
         .unwrap();
         (db, market)
+    }
+
+    #[test]
+    fn the_trade_list_is_whole_unless_a_limit_is_asked_for() {
+        let db = crate::services::trading::ledger::tests::stored(2_001);
+        assert_eq!(newest_trades(&db, None).unwrap().len(), 2_001);
+        assert_eq!(newest_trades(&db, Some(50)).unwrap()[0].id, 2_001);
+        assert_eq!(newest_trades(&db, Some(50)).unwrap().len(), 50);
     }
 
     #[test]

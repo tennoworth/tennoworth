@@ -20,6 +20,7 @@ fn desktop_bindings_match_rust() {
     types.add::<super::listing::OwnOrder>();
     types.add::<crate::services::trading::verdicts::OrderVerdicts>();
     types.add::<crate::services::trading::outcomes::ListingOutcomes>();
+    types.add::<market_domain::ledger::LedgerSummary>();
     types.add::<crate::contracts::notification::NotificationContent>();
     types.add::<crate::services::announcements::AnnouncementFeed>();
     types.add::<crate::shell::app_icon::AppIconOutcome>();

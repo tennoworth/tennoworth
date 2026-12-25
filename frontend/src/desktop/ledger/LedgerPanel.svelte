@@ -2,15 +2,15 @@
   import { busy, focusLater } from '../../ui/keyboard-actions';
   import { fitTable } from '../../ui/table-fit';
   import { useDesktopServices } from '../shell/desktop-context';
-  const { desktopEelogStatus, desktopListTrades, desktopSetTradeReading, desktopListingOutcomes, desktopSetListingOutcomes, desktopSetAutoClose, listenForTauriEvent } = useDesktopServices();
+  const { desktopEelogStatus, desktopListTrades, desktopLedgerSummary, desktopSetTradeReading, desktopListingOutcomes, desktopSetListingOutcomes, desktopSetAutoClose, listenForTauriEvent } = useDesktopServices();
   import { onMount, onDestroy } from 'svelte';
 
 import { LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT } from '../../contracts/events';
-import { type EeLogStatus, type ListingOutcomes, type TradeDetected, type TradeRow } from '../../contracts/desktop';
+import { type EeLogStatus, type LedgerSummary, type ListingOutcomes, type TradeDetected, type TradeRow } from '../../contracts/desktop';
 import type { Market } from '../../contracts/data';
-import type { TradeReading } from '../../contracts/generated/web';
+import type { LedgerTotals, TradeReading } from '../../contracts/generated/web';
 
-  import { totals, since, soldByItem, describeItems, itemSegments, ledgerSets, ledgerShares, tradeLines, topSellers, weeklySales, medianWeek } from '../../domain/ledger';
+  import { describeItems, itemSegments, ledgerSets, ledgerShares, tradeLines, rankSellers, topSellers, weekBounds, medianWeek } from '../../domain/ledger';
   import { outcomeRows, outcomeHeadline } from './outcomes';
   import { formatLocale, t as tr } from '../../i18n/i18n.svelte';
   import Rich from '../../ui/Rich.svelte';
@@ -18,6 +18,7 @@ import type { TradeReading } from '../../contracts/generated/web';
   import Toast from '../../ui/Toast.svelte';
   import Pager from '../../ui/Pager.svelte';
   import Meter from '../../ui/Meter.svelte';
+  import Missing from '../../ui/Missing.svelte';
   import LoadingRows from '../../ui/LoadingRows.svelte';
   import RetryNotice from '../../ui/RetryNotice.svelte';
   import { pageWindow } from '../../ui/paging';
@@ -32,7 +33,11 @@ import type { TradeReading } from '../../contracts/generated/web';
   let { market = null }: Props = $props();
   let sets = $derived(ledgerSets(market));
 
-  let trades = $state<TradeRow[]>([]);
+  let trades = $state.raw<TradeRow[]>([]);
+  /** Null until read, and when the read failed: the history stays readable, and
+   *  its totals are unknown rather than zero. */
+  let summary = $state.raw<LedgerSummary | null>(null);
+  let summaryError = $state<string | null>(null);
   let status = $state<EeLogStatus | null>(null);
   let loadError = $state<string | null>(null);
   // Until the first answer the record is unknown, not empty.
@@ -69,15 +74,18 @@ import type { TradeReading } from '../../contracts/generated/web';
   async function load(): Promise<void> {
     const generation = ++loadGeneration;
     try {
-      const [rows, st, listed] = await Promise.all([
-        desktopListTrades(500),
+      const [rows, st, figures, listed] = await Promise.all([
+        desktopListTrades(),
         desktopEelogStatus(),
+        desktopLedgerSummary(weekBounds(12, Date.now())).then((read) => ({ read, error: null }), (e: unknown) => ({ read: null, error: humanError(e) })),
         desktopListingOutcomes().catch(() => null),
       ]);
       if (disposed || generation !== loadGeneration) return;
       trades = rows;
       loaded = true;
       status = st;
+      summary = figures.read;
+      summaryError = figures.error;
       outcomes = listed;
       autoClose = st.auto_close;
       loadError = null;
@@ -85,6 +93,12 @@ import type { TradeReading } from '../../contracts/generated/web';
       if (disposed || generation !== loadGeneration) return;
       loadError = humanError(e);
     }
+  }
+
+  async function retryTotals(): Promise<void> {
+    await load();
+    // The notice left with its button, so focus goes to the view.
+    if (!summaryError) focusLater(undefined, { ifDropped: true });
   }
 
   onMount(() => {
@@ -150,13 +164,10 @@ import type { TradeReading } from '../../contracts/generated/web';
 
   let outcomeTable = $derived(outcomes ? outcomeRows(outcomes) : []);
 
-  const nowSecs = () => Math.floor(Date.now() / 1000);
-  let all = $derived(totals(trades));
-  let week = $derived(totals(since(trades, 7, nowSecs())));
-  let weeks = $derived(weeklySales(trades, 12, Date.now()));
+  let weeks = $derived(summary?.weeks ?? []);
   let weekMedian = $derived(medianWeek(weeks));
   let weekMax = $derived(Math.max(1, ...weeks.map((w) => w.plat)));
-  let sellers = $derived(topSellers(soldByItem(trades, sets), 8));
+  let sellers = $derived(topSellers(rankSellers(summary?.sold ?? []), 8));
   let sellerMax = $derived(Math.max(1, sellers.top[0]?.plat ?? 0));
   const weekLabel = (ms: number) => new Date(ms).toLocaleDateString(formatLocale(), { month: 'short', day: 'numeric' });
   const weekTitle = (w: (typeof weeks)[number]) =>
@@ -245,6 +256,7 @@ import type { TradeReading } from '../../contracts/generated/web';
     if (t.kind === 'purchase') return `−${plat(t.plat)}p`;
     return '-';
   }
+  const soldBought = (t: LedgerTotals) => tr('ledger.soldBought', { sold: t.sales, bought: t.purchases });
   const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${plat(Math.abs(n))}p`;
 </script>
 
@@ -257,9 +269,10 @@ import type { TradeReading } from '../../contracts/generated/web';
     <div class="vh-end">
       {#if !loadError && trades.length}
         <div class="ui-totals" role="group" aria-label={tr('ledger.summary')}>
-          <div class="cell" title={tr('ledger.soldBought', { sold: all.sales, bought: all.purchases })}><span class="k">{tr('ledger.netAllTime')}</span><span class={['v', { good: all.net > 0 }]}>{signed(all.net)}</span></div>
-          <div class="cell" title={tr('ledger.soldBought', { sold: week.sales, bought: week.purchases })}><span class="k">{tr('ledger.last7')}</span><span class={['v', { good: week.net > 0 }]}>{signed(week.net)}</span></div>
-          <div class="cell" title={tr('ledger.inOutTitle')}><span class="k">{tr('ledger.inOut')}</span><span class="v">{plat(all.platIn)}p / {plat(all.platOut)}p</span></div>
+          {#each [['ledger.netAllTime', summary?.all_time], ['ledger.last7', summary?.last_7_days]] as const as [label, sum] (label)}
+            <div class="cell" title={sum && soldBought(sum)}><span class="k">{tr(label)}</span><span class={['v', { good: sum && sum.net > 0 }]}>{#if sum}{signed(sum.net)}{:else}<Missing reason={tr('ledger.totalsUnknown')} />{/if}</span></div>
+          {/each}
+          <div class="cell" title={tr('ledger.inOutTitle')}><span class="k">{tr('ledger.inOut')}</span><span class="v">{#if summary}{plat(summary.all_time.platIn)}p / {plat(summary.all_time.platOut)}p{:else}<Missing reason={tr('ledger.totalsUnknown')} />{/if}</span></div>
         </div>
       {/if}
       <button class="btn ghost" onclick={load}>{tr('ledger.refresh')}</button>
@@ -293,7 +306,9 @@ import type { TradeReading } from '../../contracts/generated/web';
   <!-- Answers "is selling working?" without opening anything. Bars start at
        zero on one scale; the running week is dimmed so a partial week does
        not read as a drop. The table view carries the exact values. -->
-  {#if !loadError && trades.length}
+  {#if !loadError && trades.length && summaryError}
+    <RetryNotice message={tr('ledger.totalsFailed', { error: summaryError })} onretry={retryTotals} />
+  {:else if !loadError && trades.length}
     <div class="dash">
       <section class="wrap tw" aria-labelledby="ledger-weeks-title">
         <div class="rail"><h3 id="ledger-weeks-title">{tr('ledger.byWeek')}</h3><span class="exp">{weeks.length === 1 ? tr('ledger.thisWeek') : tr('ledger.lastWeeks', { count: weeks.length })}</span></div>
@@ -350,7 +365,7 @@ import type { TradeReading } from '../../contracts/generated/web';
   {/if}
 
   <section class="wrap tw" aria-labelledby="ledger-history-title">
-    <div class="rail"><h3 id="ledger-history-title">{tr('ledger.history')}</h3>{#if loaded && !loadError}<span class="exp">{tr('ledger.confirmed', { count: trades.length })}{#if trades.length}{` · ${tr('ledger.soldBought', { sold: all.sales, bought: all.purchases })}`}{/if}</span>{/if}</div>
+    <div class="rail"><h3 id="ledger-history-title">{tr('ledger.history')}</h3>{#if loaded && !loadError}<span class="exp">{tr('ledger.confirmed', { count: trades.length })}{#if trades.length && summary}{` · ${soldBought(summary.all_time)}`}{/if}</span>{/if}</div>
   <!-- Open, as meters: it answers "did listing through TennoWorth work?" at a
        glance. Never announced; an empty or disabled record stays one line. -->
   {#if outcomes && !loadError}

@@ -334,13 +334,9 @@ fn orders_with_log(
     }
 }
 
-/// One side of a trade with each complete set in `sets` read as one line.
-pub(crate) fn side_lines(
-    items: &[TradeItem],
-    sets: &[LedgerSet],
-    side: ItemDirection,
-) -> Vec<LedgerLine> {
-    let items: Vec<LedgerItem> = items
+/// The items as the ledger rules read them.
+pub(super) fn ledger_items(items: &[TradeItem]) -> Vec<LedgerItem> {
+    items
         .iter()
         .filter_map(|item| {
             let direction = match item.direction.as_str() {
@@ -354,8 +350,16 @@ pub(crate) fn side_lines(
                 direction,
             })
         })
-        .collect();
-    trade_lines(&items, sets)
+        .collect()
+}
+
+/// One side of a trade with each complete set in `sets` read as one line.
+pub(crate) fn side_lines(
+    items: &[TradeItem],
+    sets: &[LedgerSet],
+    side: ItemDirection,
+) -> Vec<LedgerLine> {
+    trade_lines(&ledger_items(items), sets)
         .into_iter()
         .filter(|line| match line {
             LedgerLine::Item { direction, .. } | LedgerLine::Set { direction, .. } => {

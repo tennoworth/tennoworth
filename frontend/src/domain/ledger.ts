@@ -5,7 +5,8 @@
 
 import type { TradeRow } from '../contracts/desktop';
 import type { Market } from '../contracts/data';
-import type { ItemShare, LedgerLine, LedgerSet, LedgerTotals, SoldItemTotal, TradeReading, WeekTotal } from '../contracts/generated/web';
+import type { SoldItemTotal, WeekTotal } from '../contracts/generated/desktop';
+import type { ItemShare, LedgerLine, LedgerSet, LedgerTotals, TradeReading } from '../contracts/generated/web';
 import { call } from './native';
 
 // The trade store's rows go as they are: they carry every field the rules
@@ -43,10 +44,9 @@ export function ledgerShares(trade: Readable, sets: LedgerSet[]): ItemShare[] {
   return call({ op: 'ledger_shares', input: { trade, sets } });
 }
 
-/** Realised plat per item across SALES, largest first; a set sold whole is one item. */
-export function soldByItem(trades: TradeRow[], sets: LedgerSet[] = []): SoldItemTotal[] {
-  return call({ op: 'sold_by_item', input: { trades, sets } })
-    .sort((a, b) => b.plat - a.plat || a.name.localeCompare(b.name));
+/** Largest first. */
+export function rankSellers(rows: SoldItemTotal[]): SoldItemTotal[] {
+  return [...rows].sort((a, b) => b.plat - a.plat || a.name.localeCompare(b.name));
 }
 
 /** The first `count` sellers, and what the rest add up to as one "Other" row,
@@ -63,12 +63,11 @@ function weekStart(ms: number): number {
   return d.getTime();
 }
 
-/** Plat realised from sales in each of the last `weeks` local weeks, oldest
- *  first, ending with the current week; weeks before the first recorded trade
- *  are left out (market_domain::ledger::weekly_sales). The boundaries step by
- *  calendar date in the local zone, so a daylight-saving change does not shift
- *  a sale into the wrong week. */
-export function weeklySales(trades: TradeRow[], weeks: number, nowMs: number): WeekTotal[] {
+/** The local boundaries of the last `weeks` weeks in epoch ms, ascending, then
+ *  the end of the current one: what `ledger_summary` buckets sales into. They
+ *  step by calendar date in the local zone, so a daylight-saving change does
+ *  not shift a sale into the wrong week. */
+export function weekBounds(weeks: number, nowMs: number): number[] {
   const current = weekStart(nowMs);
   const bounds: number[] = [];
   for (let back = weeks - 1; back >= -1; back--) {
@@ -76,7 +75,7 @@ export function weeklySales(trades: TradeRow[], weeks: number, nowMs: number): W
     d.setDate(d.getDate() - 7 * back);
     bounds.push(d.getTime());
   }
-  return call({ op: 'weekly_sales', input: { trades, bounds } });
+  return bounds;
 }
 
 /** Median plat of the finished weeks; null when there are none. */

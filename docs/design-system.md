@@ -1574,6 +1574,9 @@ Other row. The game trades a prime set as its parts, so a side of a trade
 holding every part of a set reads as the set: the history names it, with the
 parts it covers after it in `--muted` text, and top sellers counts it as one
 item. Without the market snapshot, trades show the parts the log named.
+Every figure covers the whole record, and the history pages back to the first
+trade. When the totals fail while the trades load, the history stays, each
+total is a `Missing` dash, and a RetryNotice takes the charts' place.
 Each history row ends in a quiet ✎ that opens an edit row under it, on
 `--panel-2` in body type. It changes how the trade counts, never what the game
 logged: plat per item for a sale of several items (whole plat, with a live

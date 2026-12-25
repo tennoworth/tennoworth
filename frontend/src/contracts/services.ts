@@ -1,4 +1,4 @@
-import type { DesktopWfmStatus, LiveTopQuery, LiveTop, RivenAuction, RivenStatFilter, Watch, NewWatch, WatchOutcome, TradeRow, EeLogStatus, NotificationEntry, NotificationPreferences, ListingOutcomes } from './desktop';
+import type { DesktopWfmStatus, LiveTopQuery, LiveTop, RivenAuction, RivenStatFilter, Watch, NewWatch, WatchOutcome, TradeRow, EeLogStatus, NotificationEntry, NotificationPreferences, LedgerSummary, ListingOutcomes } from './desktop';
 import type { UpdateNotesServices, UpdateProgress, UpdateStatus } from './update';
 import type { EncryptedBlob } from './encrypted-snapshot';
 import type { BaroStock, Inventory, Market, OwnedRecord } from './data';
@@ -42,7 +42,10 @@ export interface DesktopServices extends UpdateNotesServices {
   desktopDeleteWatch(id: number): Promise<Watch[]>;
   desktopListWatches(): Promise<Watch[]>;
   desktopEelogStatus(): Promise<EeLogStatus>;
+  /** Newest first; every stored trade without a limit. */
   desktopListTrades(limit?: number): Promise<TradeRow[]>;
+  /** The Ledger's figures over every stored trade; `bounds` are local weeks (`weekBounds`). */
+  desktopLedgerSummary(bounds: number[]): Promise<LedgerSummary>;
   desktopOrderVerdicts(): Promise<import('./generated/desktop').OrderVerdicts>;
   /** Null goes back to the trade as the game logged it. */
   desktopSetTradeReading(id: number, reading: TradeReading | null): Promise<void>;
