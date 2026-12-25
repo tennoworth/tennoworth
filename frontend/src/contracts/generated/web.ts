@@ -274,15 +274,19 @@ export type DriftInput = { id: string, slug: string, name: string, platinum: num
  */
 type?: OrderSide | null, m?: DriftMarket | null,
 /**
- * Raw snapshot entry, rank and bulk flag to resolve `m` from.
+ * Raw snapshot entry and rank to resolve `m` from.
  */
-item?: unknown, rank?: number, bulk?: boolean, };
+item?: unknown, rank?: number,
+/**
+ * Items per trade; `platinum` is one copy's share of the lot.
+ */
+per_trade?: number | null, };
 
 export type DriftKind = "overpriced" | "underpriced";
 
-export type DriftMarket = { vol?: number | null, low_sell?: number | null, avg?: number | null, median_now?: number | null, median_90d?: number | null, thin_median?: number | null, };
+export type DriftMarket = { vol?: number | null, low_sell?: number | null, avg?: number | null, median_now?: number | null, median_90d?: number | null, thin_median?: number | null, low5_avg?: number | null, low20_avg?: number | null, };
 
-export type DriftRequest = { orders: Array<DriftInput>,
+export type DriftRequest = { orders: Array<DriftInput>, prefs: HealthPrefs,
 /**
  * Defaults to [`DRIFT_LIMIT`].
  */
@@ -312,7 +316,7 @@ delta_pct: number, kind: DriftKind,
  */
 thin: boolean,
 /**
- * The clearing price sits under `MIN_PLATINUM`, so the suggestion is
+ * The rule's figure sits under `MIN_PLATINUM`, so the suggestion is
  * that minimum rather than the market.
  */
 floored: boolean, };
