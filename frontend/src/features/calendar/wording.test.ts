@@ -6,20 +6,20 @@ afterEach(() => i18n.use('en'));
 
 describe('eventWords', () => {
   it('words Baro, with or without a known relay', () => {
-    expect(eventWords({ kind: 'baro', where: 'Pluto Relay' })).toMatchObject({ title: 'Baro Ki’Teer at Pluto Relay', short: 'Baro · Pluto Relay' });
-    expect(eventWords({ kind: 'baro', where: null }).title).toBe('Baro Ki’Teer at a relay');
+    expect(eventWords({ kind: 'baro', where: 'Pluto Relay', stock: 0 })).toMatchObject({ title: 'Baro Ki’Teer at Pluto Relay', short: 'Baro · Pluto Relay' });
+    expect(eventWords({ kind: 'baro', where: null, stock: 0 }).title).toBe('Baro Ki’Teer at a relay');
     expect(eventWords({ kind: 'baro-estimate' }).short).toBe('Baro (est.)');
   });
 
   it('lists names the way the English calendar always did', () => {
-    expect(eventWords({ kind: 'resurgence', names: ['Protea Prime', 'Ivara Prime'] }).title).toBe('Prime Resurgence: Protea Prime and Ivara Prime');
+    expect(eventWords({ kind: 'resurgence', names: ['Protea Prime', 'Ivara Prime'], packs: null }).title).toBe('Prime Resurgence: Protea Prime and Ivara Prime');
     expect(eventWords({ kind: 'vault', names: ['Cedo Prime', 'Lavos Prime'] }).title).toBe('Cedo Prime and Lavos Prime may be vaulted');
   });
 
   it('names three rewards and says when there are more', () => {
-    expect(eventWords({ kind: 'event', title: 'Heat Fissure', rewards: ['Kuva', 'Ayatan Sculpture', 'Riven Mod', 'Forma'] }).detail)
+    expect(eventWords({ kind: 'event', title: 'Heat Fissure', rewards: ['Kuva', 'Ayatan Sculpture', 'Riven Mod', 'Forma'], count: 4, credits: 0, coverage: 'complete' }).detail)
       .toBe('In-game event. Rewards include Kuva, Ayatan Sculpture and Riven Mod and more.');
-    expect(eventWords({ kind: 'event', title: 'Heat Fissure', rewards: [] }).detail).toBe('In-game event.');
+    expect(eventWords({ kind: 'event', title: 'Heat Fissure', rewards: [], count: 4, credits: 0, coverage: 'complete' }).detail).toBe('In-game event.');
   });
 
   it('words alerts by their rewards, boosters by what they raise, and Nightwave by its phase', () => {

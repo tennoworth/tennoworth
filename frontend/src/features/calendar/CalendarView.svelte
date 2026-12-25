@@ -13,7 +13,7 @@
   import CalendarLanes from './CalendarLanes.svelte';
   import { t } from '../../i18n/i18n.svelte';
   import LoadingRows from '../../ui/LoadingRows.svelte';
-  import { HIDDEN_BY_DEFAULT, KINDS, OPEN_ROUTINES, kindLabel, kindsFor } from './kinds';
+  import { hiddenByDefault, KINDS, OPEN_ROUTINES, kindLabel, kindsFor } from './kinds';
 
   type View = 'board' | 'month' | 'lanes';
   let { market, owned = null, now, loadAnnouncements, store, surface, heading = 'h2', extra = [], onopenroutines, marketNotice }: {
@@ -33,14 +33,18 @@
   } = $props();
   setContext(OPEN_ROUTINES, () => onopenroutines?.());
 
+  const SAVED_VERSION = 2;
   const VIEWS: View[] = ['board', 'month', 'lanes'];
   function restore(): { view: View; hidden: EventKind[] } {
     try {
       const value = JSON.parse(store?.getSetting('calendar') ?? 'null');
       const view = VIEWS.includes(value?.view as View) ? value.view as View : 'board';
-      const hidden = Array.isArray(value?.hidden) ? value.hidden.filter((k: unknown): k is EventKind => KINDS.includes(k as EventKind)) : HIDDEN_BY_DEFAULT;
+      const hidden: EventKind[] = Array.isArray(value?.hidden) ? value.hidden.filter((k: unknown): k is EventKind => KINDS.includes(k as EventKind)) : hiddenByDefault(surface);
+      // The desktop hid Darvo by default while Baro and Routines listed him, so
+      // a choice saved then holds the default, not the player's wish.
+      if (surface === 'desktop' && value?.version !== SAVED_VERSION) return { view, hidden: hidden.filter(k => k !== 'deal') };
       return { view, hidden };
-    } catch { return { view: 'board', hidden: HIDDEN_BY_DEFAULT }; }
+    } catch { return { view: 'board', hidden: hiddenByDefault(surface) }; }
   }
   const saved = untrack(restore);
   let view = $state<View>(saved.view);
@@ -49,7 +53,7 @@
   let feedSettled = $state(untrack(() => !loadAnnouncements));
 
   function persist() {
-    void store?.setSetting('calendar', JSON.stringify({ view, hidden })).catch(() => { /* The choice still applies until reload. */ });
+    void store?.setSetting('calendar', JSON.stringify(surface === 'desktop' ? { view, hidden, version: SAVED_VERSION } : { view, hidden })).catch(() => { /* The choice still applies until reload. */ });
   }
   function choose(next: View) { view = next; persist(); }
   function toggle(kind: EventKind, on: boolean) {

@@ -17186,23 +17186,17 @@ msgctxt "cal.noAdvice"
 msgid "No advice until DE confirms it."
 msgstr "Порад немає, доки DE не підтвердить."
 
-#. Panel heading on the selling view.
+#. Button on Baro and Routines.
+#, fuzzy
+msgctxt "cal.open"
+msgid "Open calendar"
+msgstr "Відкрити календар"
+
+#. Beside the Open calendar button on Baro and Routines.
 #, fuzzy
 msgctxt "feed.title"
 msgid "What’s coming"
 msgstr "Що попереду"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.baro"
-msgid "Baro Ki’Teer"
-msgstr "Baro Ki’Teer"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.baroAt"
-msgid "Baro Ki’Teer · {where}"
-msgstr "Baro Ki’Teer · {where}"
 
 #. How many items Baro brings.
 #, fuzzy
@@ -17216,7 +17210,7 @@ msgctxt "feed.baroNoStock"
 msgid "manifest not published yet"
 msgstr "список товарів ще не опубліковано"
 
-#. Row title.
+#. Event title when the sets on sale are unknown.
 #, fuzzy
 msgctxt "feed.vault"
 msgid "Prime Vault rotation"
@@ -17227,18 +17221,6 @@ msgstr "Ротація Сховища Prime"
 msgctxt "feed.packs"
 msgid "{count, plural, one {# pack} other {# packs}}"
 msgstr "{count, plural, one {# набір} few {# набори} many {# наборів} other {# набору}}"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.deal"
-msgid "Darvo · {item}"
-msgstr "Darvo · {item}"
-
-#. Darvo’s discount and price.
-#, fuzzy
-msgctxt "feed.dealPrice"
-msgid "{discount}% off - {price}p"
-msgstr "знижка {discount}% - {price}p"
 
 #. Event rewards.
 #, fuzzy
@@ -17303,18 +17285,6 @@ msgstr "скануйте, щоб перевірити"
 msgctxt "feed.atLeast"
 msgid "affects at least {count} you hold"
 msgstr "стосується щонайменше {count} ваших"
-
-#. Items you hold.
-#, fuzzy
-msgctxt "feed.affects"
-msgid "affects {count} you hold"
-msgstr "стосується {count} ваших"
-
-#. Touches nothing you hold.
-#, fuzzy
-msgctxt "feed.none"
-msgid "none you hold"
-msgstr "не стосується ваших"
 
 #. We cannot say what it touches.
 #, fuzzy

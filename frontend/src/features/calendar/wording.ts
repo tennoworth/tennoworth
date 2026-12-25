@@ -1,6 +1,5 @@
 // An event's title, short label and description, in the reader's language.
 import type { CalendarEvent, CalendarText } from '../../domain/calendar-events';
-import type { FeedText } from '../../domain/calendar-feed';
 import type { MessageKey } from '../../i18n/en';
 import { t } from '../../i18n/i18n.svelte';
 import { listNames } from '../../ui/format';
@@ -23,6 +22,7 @@ export function eventWords(text: CalendarText): EventWords {
     case 'baro-estimate':
       return { title: t('cal.baroEst.title'), short: t('cal.baroEst.short'), detail: t('cal.baroEst.detail') };
     case 'resurgence': {
+      if (!text.names.length) return { title: t('feed.vault'), short: t('feed.vault'), detail: '' };
       const names = listNames(text.names);
       return { title: t('cal.resurgence.title', { names }), short: t('cal.resurgence.short', { names }), detail: t('cal.resurgence.detail', { names }) };
     }
@@ -87,28 +87,34 @@ export function eventWords(text: CalendarText): EventWords {
 
 export const wordsOf = (event: CalendarEvent): EventWords => eventWords(event.text);
 
-/** A trader-calendar row's title and its detail after the dot, if any. */
-export function feedWords(text: FeedText): { title: string; detail: string | null } {
+/** What the source says an event brings: Baro's stock, a rotation's packs, an
+ *  event's rewards and how much of them could be read. */
+export function factsOf({ text }: CalendarEvent): string | null {
   switch (text.kind) {
-    case 'baro':
-      return {
-        title: text.where ? t('feed.baroAt', { where: text.where }) : t('feed.baro'),
-        detail: text.stock ? t('feed.baroStock', { count: text.stock }) : t('feed.baroNoStock'),
-      };
-    case 'vault':
-      return { title: t('feed.vault'), detail: t('feed.packs', { count: text.packs }) };
-    case 'deal':
-      return {
-        title: t('feed.deal', { item: text.item }),
-        detail: text.discount !== null && text.price !== null ? t('feed.dealPrice', { discount: text.discount, price: text.price }) : null,
-      };
+    case 'baro': return text.stock ? t('feed.baroStock', { count: text.stock }) : t('feed.baroNoStock');
+    case 'resurgence': return text.packs === null ? null : t('feed.packs', { count: text.packs });
     case 'event': {
-      if (text.coverage === 'unknown') return { title: text.title, detail: t('feed.rewardsUnknown') };
+      if (text.coverage === 'unknown') return t('feed.rewardsUnknown');
       const parts: string[] = [];
-      if (text.rewards > 0) parts.push(t('feed.rewards', { count: text.rewards }));
+      if (text.count > 0) parts.push(t('feed.rewards', { count: text.count }));
       if (text.credits > 0) parts.push(t('feed.credits', { credits: text.credits }));
       if (text.coverage === 'partial') parts.push(t('feed.partial'));
-      return { title: text.title, detail: parts.join(' · ') || null };
+      return parts.join(' · ') || null;
     }
+    default: return null;
+  }
+}
+
+/** What an event touches in the inventory, in a tile's few words and in full.
+ *  "Nothing you hold" is said only in full, and only when it is known. */
+export function reachWords(event: CalendarEvent): { held: boolean; short: string | null; full: string } | null {
+  const count = event.affects?.length ?? 0;
+  switch (event.reach) {
+    case 'hits': return { held: true, short: t('cal.youHold', { count }), full: t('cal.youHoldStop', { count }) };
+    case 'partial-hits': return { held: true, short: t('feed.atLeast', { count }), full: t('feed.atLeast', { count }) };
+    case 'none': return { held: false, short: null, full: t('cal.noneHeld') };
+    case 'scan': return { held: false, short: t('feed.scan'), full: t('feed.reachInventory') };
+    case 'unknown': return { held: false, short: t('feed.reachUnknown'), full: t(event.kind === 'event' ? 'feed.reachRewards' : 'feed.reachUnknown') };
+    default: return null;
   }
 }

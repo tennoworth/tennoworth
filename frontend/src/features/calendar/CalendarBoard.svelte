@@ -4,8 +4,8 @@
   import { eventEnd, eventKey, type CalendarEvent } from '../../domain/calendar-events';
   import { t } from '../../i18n/i18n.svelte';
   import EventDetail from './EventDetail.svelte';
-  import { DAY, countdown, utcDay, utcPart, utcTime, weekStart } from './time';
-  import { wordsOf } from './wording';
+  import { DAY, countdown, remaining, utcDay, utcPart, utcTime, weekStart } from './time';
+  import { reachWords, wordsOf } from './wording';
 
   // Without the market its dates are unknown, so an empty board must not say
   // the market holds nothing.
@@ -14,8 +14,9 @@
 
   // Only a confirmed date earns the countdown. An event under way counts down
   // to its end, which is when a deadline like a Ducat change bites. A routine
-  // reset is always under a day away, so it never takes Next up from the market.
-  const next = $derived(events.filter(e => !e.estimate && e.kind !== 'routine' && eventKey(e, now) > now).sort((a, b) => eventKey(a, now) - eventKey(b, now))[0] ?? null);
+  // reset and Darvo's daily deal are always about a day away, so they never
+  // take Next up from the market.
+  const next = $derived(events.filter(e => !e.estimate && e.kind !== 'routine' && e.kind !== 'deal' && eventKey(e, now) > now).sort((a, b) => eventKey(a, now) - eventKey(b, now))[0] ?? null);
   const nextAt = $derived(next ? eventKey(next, now) : 0);
   const columns = $derived.by(() => {
     const thisWeek = weekStart(now) + 7 * DAY;
@@ -48,13 +49,15 @@
         {#each column.events as event (event.id)}
           {const ongoing = $derived(event.from <= now)}
           {const date = $derived(eventKey(event, now))}
+          {const left = $derived(remaining(event, now))}
+          {const reach = $derived(surface === 'desktop' ? reachWords(event) : null)}
           <div class={['tile', { estimate: event.estimate }]} data-kind={event.kind}>
             <button type="button" class="tile-head" aria-expanded={open === event.id} onclick={() => { open = open === event.id ? null : event.id; }}>
               <span class="date" aria-hidden="true"><span class="m">{ongoing ? t('cal.until') : utcPart(date, 'month')}</span><b>{new Date(date).getUTCDate()}</b><span class="m">{utcPart(date, 'weekday')}</span></span>
               <span class="what">
                 <strong>{wordsOf(event).title}{#if event.estimate}<span class="tag">{t('cal.est')}</span>{/if}</strong>
-                <span class="meta">{t(ongoing ? 'cal.onNow' : 'cal.at', { day: utcDay(date), time: utcTime(date) })}</span>
-                {#if surface === 'desktop' && event.affects?.length}<span class="held">{t('cal.youHold', { count: event.affects.length })}</span>{/if}
+                <span class="meta">{t(ongoing ? 'cal.onNow' : 'cal.at', { day: utcDay(date), time: utcTime(date) })}{#if left}{' · '}{left}{/if}</span>
+                {#if reach?.short}<span class={reach.held ? 'held' : 'reach'}>{reach.short}</span>{/if}
               </span>
             </button>
             {#if open === event.id}<div class="tile-body"><EventDetail {event} {surface} /></div>{/if}
@@ -74,6 +77,7 @@
   .count { display: grid; gap: var(--s1); font: 600 var(--text-metric-lg)/1 var(--font-mono); white-space: nowrap; }
   .count .cap { font: 600 var(--text-caption)/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
   .held { font-size: var(--text-caption); font-weight: 600; }
+  .reach { font-size: var(--text-caption); color: var(--muted); }
   .next-what { display: grid; gap: var(--s1); flex: 1 1 18rem; min-width: 0; }
   .next-what span { color: var(--muted); font-size: var(--text-control); }
   .columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4); align-items: start; }

@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
+import type { Market } from '../../contracts/data';
 import type { StateStore } from '../../contracts/state-store';
 import RoutinesPanel from './RoutinesPanel.svelte';
 import { RoutineController } from './controller.svelte';
@@ -20,7 +21,7 @@ function store(): StateStore {
 const NOW = Date.parse('2026-09-14T12:00:00Z');
 
 function renderMonthly(state: StateStore = store()) {
-  render(RoutinesPanel, { props: { routine: new RoutineController(state, NOW), market: null, owned: new Map(), now: NOW } });
+  render(RoutinesPanel, { props: { routine: new RoutineController(state, NOW), market: null, onopencalendar: () => {}, now: NOW } });
   return fireEvent.click(screen.getByRole('button', { name: 'Monthly' }));
 }
 
@@ -49,9 +50,18 @@ function dragAt(type: string, clientY: number): MouseEvent {
 }
 
 describe('RoutinesPanel', () => {
+  it('links to Calendar for what is coming instead of listing it', async () => {
+    const onopencalendar = vi.fn();
+    const market = { baro: { activation: '2099-01-01T00:00:00Z', expiry: '2099-01-03T00:00:00Z', location: 'Pluto Relay' }, de: { deals: [{ item: 'Lex', expiry: '2099-01-01T00:00:00Z' }] } } as unknown as Market;
+    render(RoutinesPanel, { props: { routine: new RoutineController(store(), NOW), market, now: NOW, onopencalendar } });
+    expect(screen.queryByText(/Darvo/)).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Open calendar' }));
+    expect(onopencalendar).toHaveBeenCalledOnce();
+  });
+
   it('shows selectable daily tasks by default and persists completion', async () => {
     const state = store();
-    render(RoutinesPanel, { props: { routine: new RoutineController(state, NOW), market: null, owned: new Map(), now: NOW } });
+    render(RoutinesPanel, { props: { routine: new RoutineController(state, NOW), market: null, onopencalendar: () => {}, now: NOW } });
     const tribute = screen.getByRole('checkbox', { name: /Claim the Daily Tribute/ }) as HTMLInputElement;
     expect(tribute.checked).toBe(false);
     expect(screen.getByText('0 of 5 complete')).toBeTruthy();
@@ -62,7 +72,7 @@ describe('RoutinesPanel', () => {
 
   it('adds a game activity to the weekly list and takes it out of the picker', async () => {
     const state = store();
-    render(RoutinesPanel, { props: { routine: new RoutineController(state, NOW), market: null, owned: new Map(), now: NOW } });
+    render(RoutinesPanel, { props: { routine: new RoutineController(state, NOW), market: null, onopencalendar: () => {}, now: NOW } });
     await fireEvent.click(screen.getByRole('button', { name: 'Weekly' }));
     await fireEvent.click(screen.getByRole('button', { name: 'Add The Icebind' }));
     expect(await screen.findByRole('checkbox', { name: /The Icebind/ })).toBeTruthy();
@@ -72,7 +82,7 @@ describe('RoutinesPanel', () => {
   });
 
   it('removes a daily item, offers it again, and keeps focus on the next remove', async () => {
-    render(RoutinesPanel, { props: { routine: new RoutineController(store(), NOW), market: null, owned: new Map(), now: NOW } });
+    render(RoutinesPanel, { props: { routine: new RoutineController(store(), NOW), market: null, onopencalendar: () => {}, now: NOW } });
     await fireEvent.click(screen.getByRole('button', { name: 'Remove Claim the Daily Tribute' }));
     await waitFor(() => expect(screen.queryByRole('checkbox', { name: /Claim the Daily Tribute/ })).toBeNull());
     expect(screen.getByRole('button', { name: 'Add Claim the Daily Tribute' })).toBeTruthy();
@@ -81,7 +91,7 @@ describe('RoutinesPanel', () => {
   });
 
   it('adds a custom item and stops offering adds at the cap', async () => {
-    render(RoutinesPanel, { props: { routine: new RoutineController(store(), NOW), market: null, owned: new Map(), now: NOW } });
+    render(RoutinesPanel, { props: { routine: new RoutineController(store(), NOW), market: null, onopencalendar: () => {}, now: NOW } });
     const field = screen.getByLabelText('Add your own item') as HTMLInputElement;
     for (let i = 1; i <= 15; i += 1) {
       await fireEvent.input(field, { target: { value: `Errand ${i}` } });
@@ -96,7 +106,7 @@ describe('RoutinesPanel', () => {
 
   it('moves a daily item with up and down and keeps focus on it', async () => {
     const state = store();
-    render(RoutinesPanel, { props: { routine: new RoutineController(state, NOW), market: null, owned: new Map(), now: NOW } });
+    render(RoutinesPanel, { props: { routine: new RoutineController(state, NOW), market: null, onopencalendar: () => {}, now: NOW } });
     expect((screen.getByRole('button', { name: 'Move Claim the Daily Tribute up' }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole('button', { name: 'Move Complete the Sortie down' }) as HTMLButtonElement).disabled).toBe(true);
     await fireEvent.click(screen.getByRole('button', { name: 'Move Complete the Sortie up' }));
@@ -106,7 +116,7 @@ describe('RoutinesPanel', () => {
   });
 
   it('drags a weekly item to the top', async () => {
-    render(RoutinesPanel, { props: { routine: new RoutineController(store(), NOW), market: null, owned: new Map(), now: NOW } });
+    render(RoutinesPanel, { props: { routine: new RoutineController(store(), NOW), market: null, onopencalendar: () => {}, now: NOW } });
     await fireEvent.click(screen.getByRole('button', { name: 'Weekly' }));
     const rows = [...document.querySelectorAll<HTMLElement>('.checklist-items li')];
     const handles = [...document.querySelectorAll<HTMLElement>('[data-drag-handle]')];
@@ -117,7 +127,7 @@ describe('RoutinesPanel', () => {
   });
 
   it('keeps the keyboard in the field after an add, and on the limit note once the list is full', async () => {
-    render(RoutinesPanel, { props: { routine: new RoutineController(store(), NOW), market: null, owned: new Map(), now: NOW } });
+    render(RoutinesPanel, { props: { routine: new RoutineController(store(), NOW), market: null, onopencalendar: () => {}, now: NOW } });
     const field = screen.getByLabelText('Add your own item') as HTMLInputElement;
     for (let i = 1; i <= 15; i += 1) {
       field.focus();
@@ -129,7 +139,7 @@ describe('RoutinesPanel', () => {
   });
 
   it('opens an edit in its field, saves on Enter and cancels on Escape', async () => {
-    render(RoutinesPanel, { props: { routine: new RoutineController(store(), NOW), market: null, owned: new Map(), now: NOW } });
+    render(RoutinesPanel, { props: { routine: new RoutineController(store(), NOW), market: null, onopencalendar: () => {}, now: NOW } });
     await fireEvent.click(screen.getByRole('button', { name: 'Edit Keep the Foundry busy' }));
     const field = screen.getByLabelText('Item text') as HTMLInputElement;
     await waitFor(() => expect(document.activeElement).toBe(field));
@@ -154,13 +164,13 @@ describe('RoutinesPanel', () => {
   });
 
   it('marks a ticked item as completed in the page language, as text', async () => {
-    render(RoutinesPanel, { props: { routine: new RoutineController(store(), NOW), market: null, owned: new Map(), now: NOW } });
+    render(RoutinesPanel, { props: { routine: new RoutineController(store(), NOW), market: null, onopencalendar: () => {}, now: NOW } });
     await fireEvent.click(screen.getAllByRole('checkbox')[0]);
     expect(document.querySelector('.checklist-items li.done')?.textContent).toContain('Completed');
   });
 
   it('edits a built-in daily item into the player\'s own item and returns focus to it', async () => {
-    render(RoutinesPanel, { props: { routine: new RoutineController(store(), NOW), market: null, owned: new Map(), now: NOW } });
+    render(RoutinesPanel, { props: { routine: new RoutineController(store(), NOW), market: null, onopencalendar: () => {}, now: NOW } });
     await fireEvent.click(screen.getByRole('button', { name: 'Edit Keep the Foundry busy' }));
     await fireEvent.input(screen.getByLabelText('Item text'), { target: { value: 'Build Forma every day' } });
     await fireEvent.click(screen.getByRole('button', { name: 'Save item' }));

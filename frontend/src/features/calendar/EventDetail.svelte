@@ -4,10 +4,13 @@
   import { OPEN_ROUTINES } from './kinds';
   import { t } from '../../i18n/i18n.svelte';
   import { utcDay, utcTime, localTime } from './time';
-  import { wordsOf } from './wording';
+  import { factsOf, reachWords, wordsOf } from './wording';
 
   let { event, surface }: { event: CalendarEvent; surface: 'desktop' | 'hosted' } = $props();
   const openRoutines = getContext<(() => void) | undefined>(OPEN_ROUTINES);
+  const detail = $derived(wordsOf(event).detail);
+  const facts = $derived(factsOf(event));
+  const reach = $derived(reachWords(event));
 </script>
 
 <div class={['detail', { estimate: event.estimate }]} data-kind={event.kind}>
@@ -15,9 +18,12 @@
     {#if event.to === null}{utcDay(event.from)}, {utcTime(event.from)} UTC <span>{t('cal.yourTime', { time: localTime(event.from) })}</span>
     {:else}{utcDay(event.from)} {utcTime(event.from)} → {utcDay(event.to)} {utcTime(event.to)} UTC{/if}
   </p>
-  <p>{wordsOf(event).detail}</p>
-  {#if surface === 'desktop' && event.affects}
-    <p class="affects">{event.affects.length ? t('cal.youHoldStop', { count: event.affects.length }) : t('cal.noneHeld')}</p>
+  {#if detail}<p>{detail}</p>{/if}
+  {#if facts || event.stale}
+    <p class="facts">{facts}{#if event.stale}<span class="stale">{facts ? ' · ' : ''}{event.stale.days === null ? t('feed.ageUnknown') : t('feed.ageDays', { n: event.stale.days })}</span>{/if}</p>
+  {/if}
+  {#if surface === 'desktop' && reach}
+    <p class={{ affects: reach.held || event.reach === 'none' }}>{reach.full}</p>
   {/if}
   <p class="source">
     <span class="who">{t(`cal.source.${event.source}`)}</span>
@@ -32,6 +38,8 @@
   .detail p { margin: 0; overflow-wrap: anywhere; }
   .when { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--muted); }
   .when span { font-family: var(--font-body); }
+  .facts { color: var(--muted); }
+  .stale { color: var(--warn); }
   .affects { color: var(--fg); font-weight: 600; }
   .source { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); align-items: center; font-size: var(--text-caption); color: var(--muted); }
   .who { font: 600 var(--text-caption)/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--fg); border: 1px solid var(--border); padding: var(--s1); }

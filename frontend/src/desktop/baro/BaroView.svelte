@@ -7,8 +7,8 @@ import { humanWindow } from '../../ui/format';
 import { formatLocale, t } from '../../i18n/i18n.svelte';
 import Rich from '../../ui/Rich.svelte';
 import BaroBoard from './BaroBoard.svelte';
-import TraderCalendar from '../../features/calendar/TraderCalendar.svelte';
-  let { inventory, baroSurfaceAge, keepSection, guidanceUnavailable, voidTrader, ducatStats, baroState, guidanceOwned, guidanceAvailability, unknownSlugs, onducats, minOwned = 1, onkeep }: {
+import CalendarLink from '../../features/calendar/CalendarLink.svelte';
+  let { inventory, baroSurfaceAge, keepSection, guidanceUnavailable, voidTrader, ducatStats, baroState, guidanceOwned, guidanceAvailability, unknownSlugs, onducats, minOwned = 1, onkeep, onopencalendar }: {
     inventory: InventoryController;
     baroSurfaceAge: string | null;
     keepSection: Snippet;
@@ -24,6 +24,7 @@ import TraderCalendar from '../../features/calendar/TraderCalendar.svelte';
     minOwned?: number;
     /** Opens the Keep editor. */
     onkeep: () => void;
+    onopencalendar: () => void;
   } = $props();
 
 </script>
@@ -81,10 +82,5 @@ import TraderCalendar from '../../features/calendar/TraderCalendar.svelte';
         </section>
       {/if}
 
-      <!-- Vault rotations and Darvo, from the same worldState poll. An
-           unvaulting is the most expensive surprise in prime trading and it is
-           announced days ahead. -->
-      <section data-shell class="baro-calendar">
-        <TraderCalendar market={inventory.market} owned={inventory.resolved.owned} />
-      </section>
+      <CalendarLink onopen={onopencalendar} />
 

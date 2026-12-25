@@ -22,7 +22,7 @@ describe('calendarEvents', () => {
   it('marks Baro projections as estimates and keeps the confirmed visit', () => {
     const events = calendarEvents(market({ baro: { activation: '2026-10-16T13:00:00Z', expiry: '2026-10-18T13:00:00Z', location: 'Pluto Relay' } }), null, NOW);
     expect(events.map(e => [e.text, e.estimate, new Date(e.from).toISOString()])).toEqual([
-      [{ kind: 'baro', where: 'Pluto Relay' }, false, '2026-10-16T13:00:00.000Z'],
+      [{ kind: 'baro', where: 'Pluto Relay', stock: 0 }, false, '2026-10-16T13:00:00.000Z'],
       [{ kind: 'baro-estimate' }, true, '2026-10-30T13:00:00.000Z'],
       [{ kind: 'baro-estimate' }, true, '2026-11-13T13:00:00.000Z'],
     ]);
@@ -31,7 +31,7 @@ describe('calendarEvents', () => {
   it('lists a rotation once even when it is both current and in the history', () => {
     const events = calendarEvents(market({ calendar: { resurgence: [rotation], resurgence_current: rotation } }), null, NOW);
     expect(events).toHaveLength(1);
-    expect(events[0].text).toEqual({ kind: 'resurgence', names: ['Protea Prime', 'Ivara Prime'] });
+    expect(events[0].text).toEqual({ kind: 'resurgence', names: ['Protea Prime', 'Ivara Prime'], packs: null });
     // Under way, so it is filed under the date it ends.
     expect(new Date(eventKey(events[0], NOW)).toISOString()).toBe('2026-10-29T18:00:00.000Z');
   });
@@ -74,7 +74,7 @@ describe('calendarEvents', () => {
     const goal = (id: string, title: string, rewards: string[]) => ({ id, source: 'goal' as const, title, starts_at: '2026-10-07T16:00:00Z', ends_at: '2026-10-21T16:00:00Z', completeness: 'complete' as const,
       groups: [{ kind: 'final' as const, rewards: rewards.map(name => ({ unique: `/Lotus/${name}`, name, quantity: 1 })) }] });
     const events = calendarEvents(market({ event_rewards: { goals: { a: goal('a', 'Heat Fissure', ['Kuva', 'Ayatan Sculpture', 'Riven Mod', 'Forma']), b: goal('b', '', ['Kuva']) } } }), null, NOW);
-    expect(events.map(e => [e.kind, e.text])).toEqual([['event', { kind: 'event', title: 'Heat Fissure', rewards: ['Kuva', 'Ayatan Sculpture', 'Riven Mod', 'Forma'] }]]);
+    expect(events.map(e => [e.kind, e.text])).toEqual([['event', { kind: 'event', title: 'Heat Fissure', rewards: ['Kuva', 'Ayatan Sculpture', 'Riven Mod', 'Forma'], count: 4, credits: 0, coverage: 'complete' }]]);
   });
 
   it('shows curated official dates with their source, as moments when they have no end', () => {

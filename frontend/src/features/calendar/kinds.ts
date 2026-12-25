@@ -12,5 +12,6 @@ export const OPEN_ROUTINES = Symbol('open-routines');
 
 export const kindLabel = (kind: EventKind): string => t(`cal.kind.${kind}`);
 
-/** Darvo changes daily and never touches tradeable items, so it starts hidden. */
-export const HIDDEN_BY_DEFAULT: EventKind[] = ['deal'];
+/** Darvo changes daily and never touches tradeable items, so the site starts
+ *  without him. The desktop shows him: Calendar is the only place it does. */
+export const hiddenByDefault = (surface: 'desktop' | 'hosted'): EventKind[] => (surface === 'desktop' ? [] : ['deal']);

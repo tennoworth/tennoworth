@@ -102,8 +102,14 @@ describe('CalendarView with routines', () => {
     await fireEvent.click(tile);
     expect(screen.getByText('Still open: Archon Hunt, Review Nightwave acts, Maroo’s Ayatan Treasure Hunt and 1 more.')).toBeTruthy();
     expect(screen.getByText('Your routines')).toBeTruthy();
+    expect(tile.textContent).toContain('in 6d');
     await fireEvent.click(screen.getByRole('button', { name: 'Open routines' }));
     expect(onopenroutines).toHaveBeenCalledOnce();
+  });
+
+  it('counts the last hour before a reset in minutes', () => {
+    render(CalendarView, { props: { market, now: Date.parse('2026-10-13T23:44:00Z'), surface: 'desktop', extra: resets } });
+    expect(screen.getByRole('button', { name: /Daily reset/ }).textContent).toContain('0h 16m');
   });
 
   it('hides routines with their checkbox and never offers them on the hosted site', async () => {
@@ -113,5 +119,101 @@ describe('CalendarView with routines', () => {
     cleanup();
     render(CalendarView, { props: { market, now: NOW, surface: 'hosted' } });
     expect(screen.queryByRole('checkbox', { name: 'My routines' })).toBeNull();
+  });
+});
+
+// Calendar is the one place that lists what is coming, so every fact the lists
+// on Baro and Routines carried has to be here.
+describe('CalendarView on the desktop', () => {
+  const at = '2026-10-12T00:00:00Z';
+  const goal = (id: string, completeness: 'complete' | 'partial' | 'unknown', slug: string) => ({
+    id, source: 'goal' as const, title: `Goal ${id}`, starts_at: '2026-10-14T16:00:00Z', ends_at: '2026-10-21T16:00:00Z', completeness,
+    groups: completeness === 'unknown' ? [] : [{ kind: 'final' as const, credits: 50000, rewards: [{ unique: '/a', name: 'Primed Fury', slug, quantity: 1 }, { unique: '/b', name: 'Forma', quantity: 1 }] }],
+  });
+  const pack = (name: string) => `/Lotus/Types/StoreItems/Packages/MegaPrimeVault/MPV${name}PrimeSinglePack`;
+  const full = {
+    ...market,
+    baro: { ...market.baro!, inventory: [{ item: 'Primed Fury', slug: 'primed_fury', ducats: 350 }, { item: 'Ki’Teer Sekhara', ducats: 200 }], inventory_for: '2026-10-16T13:00:00Z' },
+    calendar: { ...market.calendar, primes: { protea_prime_set: { name: 'Protea Prime', vaulted: true }, epitaph_prime_set: { name: 'Epitaph Prime', vaulted: true } } },
+    de: { ...market.de, vault_rotation: [{ activation: '2026-10-01T18:00:00Z', expiry: '2026-10-29T18:00:00Z', items: [pack('Protea'), pack('Epitaph'), pack('Other')] }] },
+    event_rewards: { goals: { sure: goal('sure', 'complete', 'primed_fury'), part: goal('part', 'partial', 'primed_fury'), blank: goal('blank', 'unknown', '') } },
+    surface_provenance: { 'world.goals': { disposition: 'published_fresh', attempted_at: at, data_fetched_at: at } },
+  } as unknown as Market;
+  const holding = (...slugs: string[]) => new Map(slugs.map((slug) => [`${slug}|`, { slug, count: 1, name: '', type: '', subtype: null, kept_lvl: null, leveled: 0 }]));
+  const board = (props: Record<string, unknown> = {}) => render(CalendarView, { props: { market: full, owned: holding('primed_fury', 'epitaph_prime_set'), now: NOW, surface: 'desktop', ...props } });
+  const open = async (name: RegExp) => {
+    const head = screen.getByRole('button', { name });
+    await fireEvent.click(head);
+    return head.parentElement!.textContent!.replace(/\s+/g, ' ');
+  };
+
+  it('says what Baro brings and which of it you hold', async () => {
+    board();
+    const baro = await open(/Baro Ki’Teer at Pluto Relay/);
+    expect(baro).toContain('in 3d');
+    expect(baro).toContain('2 items');
+    expect(baro).toContain('You hold 1 affected item');
+  });
+
+  it('says when his stock is not published, and does not call it unaffecting', async () => {
+    board({ market: { ...full, baro: market.baro } });
+    const baro = await open(/Baro Ki’Teer at Pluto Relay/);
+    expect(baro).toContain('manifest not published yet');
+    expect(baro).toContain('reach unknown');
+    expect(baro).not.toContain('Nothing you hold is affected');
+  });
+
+  it('counts the weapons in a rotation, not only its Warframes', async () => {
+    board();
+    const rotation = await open(/Prime Resurgence: Protea Prime/);
+    expect(rotation).toContain('3 packs');
+    expect(rotation).toContain('You hold 1 affected item');
+  });
+
+  it('lists a rotation only DE has announced', () => {
+    board({ market: { ...full, calendar: { primes: full.calendar!.primes } } });
+    expect(screen.getByRole('button', { name: /Prime Resurgence: Protea Prime and Epitaph Prime/ })).toBeTruthy();
+  });
+
+  it('separates sure, partial and unknown event rewards', async () => {
+    board();
+    const sure = await open(/Goal sure/);
+    expect(sure).toContain('2 item rewards · 50,000 credits');
+    expect(sure).toContain('You hold 1 affected item');
+    const part = await open(/Goal part/);
+    expect(part).toContain('partial coverage');
+    expect(part).toContain('affects at least 1 you hold');
+    const blank = await open(/Goal blank/);
+    expect(blank).toContain('fixed rewards unknown');
+    expect(blank).toContain('reach unknown');
+    expect(blank).not.toContain('Nothing you hold is affected');
+  });
+
+  it('asks for a scan when there is no inventory', () => {
+    board({ owned: null });
+    expect(screen.getByRole('button', { name: /Goal sure/ }).textContent).toContain('scan to check');
+  });
+
+  it('says how old the reward data is once it is stale', async () => {
+    const old = { 'world.goals': { ...full.surface_provenance!['world.goals'], data_fetched_at: '2026-09-22T00:00:00Z' } };
+    board({ market: { ...full, surface_provenance: old } });
+    expect(await open(/Goal sure/)).toContain('reward data 21d old');
+  });
+
+  it('shows Darvo, without letting his daily deal take Next up', () => {
+    board();
+    expect(screen.getByRole('button', { name: /Darvo: Tenno Sword Shield/ }).textContent).toContain('6h left');
+    expect(within(screen.getByRole('region', { name: 'Next up' })).queryByText(/Darvo/)).toBeNull();
+  });
+
+  it('brings Darvo back for a choice saved while he was hidden by default, once', async () => {
+    const settings = store({ calendar: '{"view":"board","hidden":["deal","baro"]}' });
+    board({ store: settings });
+    expect(screen.getByRole('button', { name: /Darvo/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Baro Ki’Teer at/ })).toBeNull();
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'Darvo deals' }));
+    cleanup();
+    board({ store: settings });
+    expect(screen.queryByRole('button', { name: /Darvo/ })).toBeNull();
   });
 });

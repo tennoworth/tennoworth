@@ -1,22 +1,22 @@
 <script lang="ts">
   import { roving } from '../../ui/keyboard-actions';
   import { onMount, tick, untrack } from 'svelte';
-  import type { Market, OwnedRecord } from '../../contracts/data';
+  import type { Market } from '../../contracts/data';
   import { baroLocation, humanWindow } from '../../ui/format';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
-  import TraderCalendar from '../../features/calendar/TraderCalendar.svelte';
+  import CalendarLink from '../../features/calendar/CalendarLink.svelte';
   import { MAX_GOALS, MAX_GOAL_LENGTH, MAX_TASKS, nextRoutinePeriod, type RoutineController, type RoutineCadence, type RoutineTask } from './controller.svelte';
 
   let {
     routine,
     market,
-    owned,
     now = Date.now(),
+    onopencalendar,
   }: {
     routine: RoutineController;
     market: Market | null;
-    owned: Map<string, OwnedRecord>;
     now?: number;
+    onopencalendar: () => void;
   } = $props();
 
   let baro = $derived(market?.baro ? { ...market.baro, location: baroLocation(market.baro.location) } : null);
@@ -340,9 +340,7 @@
   </div>
 </section>
 
-<section class="baro-calendar">
-  <TraderCalendar {market} {owned} {now} />
-</section>
+<CalendarLink onopen={onopencalendar} />
 
 <details class="wrap tw routine-advice">
   <summary>{t('routine.notes')}</summary>

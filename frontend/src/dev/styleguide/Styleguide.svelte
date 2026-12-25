@@ -35,6 +35,7 @@
   import AppIconSetting from '../../desktop/settings/AppIconSetting.svelte';
   import { shimmer } from '../../ui/shimmer';
   import { AppIconController } from '../../desktop/settings/app-icon.svelte';
+  import CalendarLink from '../../features/calendar/CalendarLink.svelte';
   import CalendarView from '../../features/calendar/CalendarView.svelte';
   import type { CalendarEvent } from '../../domain/calendar-events';
   import PresenceSettings from '../../desktop/presence/PresenceSettings.svelte';
@@ -110,15 +111,18 @@
   const calendarAt = (days: number) => new Date(Math.floor(calendarNow / 3_600_000) * 3_600_000 + days * 86_400_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
   const calendarSample = {
     updated_at: calendarAt(0), platform: 'pc', item_count: 0, catalog_count: 0, catalog: {}, items: {},
-    baro: { activation: calendarAt(3), expiry: calendarAt(5), location: 'Sample Relay' },
+    baro: { activation: calendarAt(3), expiry: calendarAt(5), location: 'Sample Relay', inventory: [{ item: 'Sample Mod', slug: 'sample_mod', ducats: 300, credits: 100000 }, { item: 'Sample Ornament', ducats: 100, credits: 50000 }], inventory_for: calendarAt(3) },
     calendar: { resurgence_current: { from: calendarAt(-12), to: calendarAt(16), frames: ['sample_prime_set', 'example_prime_set'] } },
-    event_rewards: { goals: { sample: { id: 'sample', source: 'goal' as const, title: 'Sample Operation', starts_at: calendarAt(-6), ends_at: calendarAt(8), completeness: 'complete' as const, groups: [] } } },
+    event_rewards: { goals: { sample: { id: 'sample', source: 'goal' as const, title: 'Sample Operation', starts_at: calendarAt(-6), ends_at: calendarAt(8), completeness: 'partial' as const, groups: [{ kind: 'final' as const, credits: 50000, rewards: [{ unique: '/sample', name: 'Sample Mod', slug: 'sample_mod', quantity: 1 }, { unique: '/other', name: 'Unmatched Reward', quantity: 1 }] }] } } },
+    surface_provenance: { 'world.goals': { disposition: 'merged_partial' as const, attempted_at: calendarAt(0), data_fetched_at: calendarAt(-9) } },
     de: {
       alerts: [{ id: 'sample-alert', activation: calendarAt(-1), expiry: calendarAt(2), credits: 10000, rewards: [{ item: 'Sample Resource', count: 50000 }] }],
       boosters: [{ activation: calendarAt(1), expiry: calendarAt(4), upgrade: 'GAMEPLAY_PICKUP_AMOUNT', operation: 'MULTIPLY', value: 2 }],
+      deals: [{ item: 'Sample Store Item', expiry: calendarAt(1), discount: 40, sale_price: 114 }],
       nightwave: [{ activation: calendarAt(-40), expiry: calendarAt(60), intermission: false }],
     },
   };
+  const calendarOwned = new Map(['sample_mod', 'sample_prime_set'].map((slug) => [slug, { slug, count: 1, name: slug, type: '', subtype: null, kept_lvl: null, leveled: 0 }]));
   const calendarRoutines: CalendarEvent[] = [{
     id: 'sample-routine-weekly', kind: 'routine', from: Date.parse(calendarAt(3)), to: null, estimate: false, source: 'routine',
     text: { kind: 'routine', cadence: 'weekly', open: ['Archon Hunt', 'Review Nightwave acts'], total: 3 },
@@ -332,7 +336,7 @@
   {#if dataState === 'rails'}<section class="wrap tw ui-reading" aria-labelledby="rails-title"><div class="rail"><h3 id="rails-title">Controls on a rail</h3><span class="grow"></span><button class="btn xs" onclick={() => message = 'Rail action selected. No account request was made.'}>Rail action</button></div><div class="body"><p>Hover the rail action: a control on a rail takes the rail's own tint and text, never the paper hover or the ink inversion, and Tab gives it a ring in the rail's text colour. Every rail surface is named once in app.css.</p></div></section>
     <section class="wrap tw ui-reading" aria-label="Gaming Mode tabs"><div class="rail" onclickcapture={(event) => { (event.target as HTMLElement).closest('button')?.focus(); }}><GamingTabs section="sell" onshow={() => undefined} /></div><div class="body"><p>Gaming Mode's sections: Sell now is selected, the rail's inversion as in every single-choice group. Click another tab to put the controller cursor on it: a thick outline and the cursor square, never a fill, so where you are never looks like what is chosen. The same cursor marks every pad-focused row and action.</p></div></section>{/if}
   {#if dataState === 'app-icon'}<section class="wrap tw ui-reading" aria-labelledby="app-icon-title"><div class="rail"><h3 id="app-icon-title">App icon setting</h3></div><AppIconSetting appIcon={sampleAppIcon} /></section>{/if}
-  {#if dataState === 'calendar'}<CalendarView market={calendarSample} now={calendarNow} surface="desktop" loadAnnouncements={async () => calendarFeed} extra={calendarRoutines} onopenroutines={() => {}} />{/if}
+  {#if dataState === 'calendar'}<CalendarView market={calendarSample} owned={calendarOwned} now={calendarNow} surface="desktop" loadAnnouncements={async () => calendarFeed} extra={calendarRoutines} onopenroutines={() => {}} /><CalendarLink onopen={() => {}} />{/if}
   {#if dataState === 'presence'}<section class="wrap tw ui-reading" aria-labelledby="presence-title"><div class="rail"><h3 id="presence-title">Trade presence</h3></div><p class="presence-marks"><span><PresenceMark kind="ingame" />Online in game</span><span><PresenceMark kind="online" />Online</span><span><PresenceMark kind="invisible" />Invisible</span><span><PresenceMark kind="act" />Needs action</span></p><PresenceSettings presence={samplePresence} /></section>{/if}
   {#if dataState === 'frame'}
     <section class="ui-panel public-prose" aria-label="Public selling guide reference">

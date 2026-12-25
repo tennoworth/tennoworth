@@ -17186,23 +17186,17 @@ msgctxt "cal.noAdvice"
 msgid "No advice until DE confirms it."
 msgstr "DE가 확정하기 전까지 조언은 없습니다."
 
-#. Panel heading on the selling view.
+#. Button on Baro and Routines.
+#, fuzzy
+msgctxt "cal.open"
+msgid "Open calendar"
+msgstr "캘린더 열기"
+
+#. Beside the Open calendar button on Baro and Routines.
 #, fuzzy
 msgctxt "feed.title"
 msgid "What’s coming"
 msgstr "다가오는 일정"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.baro"
-msgid "Baro Ki’Teer"
-msgstr "바로 키티어"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.baroAt"
-msgid "Baro Ki’Teer · {where}"
-msgstr "바로 키티어 · {where}"
 
 #. How many items Baro brings.
 #, fuzzy
@@ -17216,7 +17210,7 @@ msgctxt "feed.baroNoStock"
 msgid "manifest not published yet"
 msgstr "판매 목록 미공개"
 
-#. Row title.
+#. Event title when the sets on sale are unknown.
 #, fuzzy
 msgctxt "feed.vault"
 msgid "Prime Vault rotation"
@@ -17227,18 +17221,6 @@ msgstr "Prime Vault 로테이션"
 msgctxt "feed.packs"
 msgid "{count, plural, one {# pack} other {# packs}}"
 msgstr "{count, plural, other {팩 #개}}"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.deal"
-msgid "Darvo · {item}"
-msgstr "Darvo · {item}"
-
-#. Darvo’s discount and price.
-#, fuzzy
-msgctxt "feed.dealPrice"
-msgid "{discount}% off - {price}p"
-msgstr "{discount}% 할인 - {price}p"
 
 #. Event rewards.
 #, fuzzy
@@ -17303,18 +17285,6 @@ msgstr "스캔해서 확인"
 msgctxt "feed.atLeast"
 msgid "affects at least {count} you hold"
 msgstr "보유 아이템 최소 {count}개에 영향"
-
-#. Items you hold.
-#, fuzzy
-msgctxt "feed.affects"
-msgid "affects {count} you hold"
-msgstr "보유 아이템 {count}개에 영향"
-
-#. Touches nothing you hold.
-#, fuzzy
-msgctxt "feed.none"
-msgid "none you hold"
-msgstr "보유 아이템 영향 없음"
 
 #. We cannot say what it touches.
 #, fuzzy

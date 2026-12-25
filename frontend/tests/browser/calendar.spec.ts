@@ -55,3 +55,21 @@ test('the desktop preview lists the calendar beside Routines', async ({ page }) 
   await page.getByRole('button', { name: 'Calendar', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Calendar' }).getByRole('region', { name: 'Next up' })).toBeVisible();
 });
+
+test('What is coming is listed only in Calendar, and Baro and Routines link to it', async ({ page }) => {
+  await page.clock.install({ time: taken });
+  await page.goto('/?preview-desktop&sample');
+  const nav = (name: RegExp) => page.locator('.sidebar').getByRole('button', { name });
+  for (const view of [/^Baro/, /^Routines/]) {
+    await nav(view).click();
+    const pane = page.locator('.view-pane:not([hidden])');
+    await expect(pane.getByText('What’s coming')).toHaveCount(1);
+    await expect(pane.getByText(/Darvo|Prime Vault rotation/)).toHaveCount(0);
+    const link = pane.getByRole('button', { name: 'Open calendar' });
+    await link.focus();
+    await page.keyboard.press('Enter');
+    await expect(nav(/^Calendar$/)).toHaveAttribute('aria-current', 'page');
+    // A view opened from the keyboard takes the focus to its heading.
+    await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('calendar-title');
+  }
+});

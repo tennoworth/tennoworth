@@ -1271,8 +1271,13 @@ estimated vaulting, our curated notices and, when switched on, Darvo deals. On d
 shows the player's routines: each list's next reset (daily, weekly, monthly
 goals, from the Routines view's own reset maths) with what is still open, and
 an Open routines action; a list with nothing open adds nothing, and the hosted
-site never offers the kind. A routine reset is always under a day away, so it
-never takes Next up from the market. A `.ui-segmented`
+site never offers the kind. A routine reset and Darvo's daily deal are always
+about a day away, so they never take Next up from the market.
+
+Calendar is the only place that lists what is coming. Baro and Routines end
+their live content with one muted "What's coming" beside an Open calendar button
+(`CalendarLink.svelte`) and never copy a date; Routines keeps its own reset and
+Baro clocks. A `.ui-segmented`
 choice offers three views of the same events, remembered per device:
 
 - **Board** (default) leads with Next up: the soonest confirmed moment and a
@@ -1299,9 +1304,18 @@ estimated date is dashed and tagged "est.", never gets a countdown, and says
 there is no advice until DE confirms it. Every event names its source (DE
 worldState, Estimate, TennoWorth notice or Your routines, with a link for
 notices). Times are
-UTC, with the reader's own time beside single moments. On desktop an event
-says how many held items it touches. Filters are labelled checkboxes; Darvo
-starts hidden because it changes daily and never touches tradeable items.
+UTC, with the reader's own time beside single moments; a Board tile adds how
+long is left ("in 3d", "18h left"). An event's detail says what the source lists:
+how many items Baro brings or that his manifest is not out, a rotation's packs,
+an event's rewards and credits, and in amber how old that reward data is once it
+is stale. On desktop an event says how many held items it touches, weapons in a
+Prime Resurgence included, on its tile and in its detail. "Nothing you hold is
+affected" is said only when the whole list could be read: otherwise the tile says
+"affects at least N", "scan to check" or "reach unknown" and the detail says why.
+Filters are labelled checkboxes. Darvo changes daily and never touches tradeable
+items, so he starts hidden on the site; the desktop shows him, since no other
+view does, and shows him once more to a player whose choice was saved while he
+was hidden by default.
 Select Calendar in the living styleguide's Data state control.
 
 ## Notification history

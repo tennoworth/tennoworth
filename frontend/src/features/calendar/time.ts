@@ -1,5 +1,6 @@
 // Event times are shown in UTC, as DE announces them, with the reader's own
 // time beside it where a single moment matters.
+import { eventKey, type CalendarEvent } from '../../domain/calendar-events';
 import { formatLocale, t } from '../../i18n/i18n.svelte';
 
 export const DAY = 86_400_000;
@@ -39,4 +40,18 @@ export function countdown(ms: number): string {
 /** One part of a UTC date, for date tiles: splitting a formatted date breaks in other languages. */
 export function utcPart(ms: number, part: 'month' | 'weekday'): string {
   return new Date(ms).toLocaleDateString(formatLocale() ?? 'en-GB', { [part]: 'short', timeZone: 'UTC' });
+}
+
+/** "in 3d", "18h left": how long until an event starts, or ends once under
+ *  way. An estimated date gets none, since it would read as a promise. */
+export function remaining(event: CalendarEvent, now: number): string | null {
+  if (event.estimate) return null;
+  const starts = event.from > now;
+  if (!starts && event.to === null) return null;
+  const ms = eventKey(event, now) - now;
+  if (ms < 3_600_000) return ms > 0 ? countdown(ms) : null;
+  const hours = Math.round(ms / 3_600_000);
+  const days = Math.round(hours / 24);
+  if (starts) return hours >= 24 ? t('feed.inDays', { n: days }) : t('feed.inHours', { n: hours });
+  return hours >= 24 ? t('feed.daysLeft', { n: days }) : t('feed.hoursLeft', { n: hours });
 }

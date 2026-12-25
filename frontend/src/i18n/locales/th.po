@@ -17186,23 +17186,17 @@ msgctxt "cal.noAdvice"
 msgid "No advice until DE confirms it."
 msgstr "ไม่มีคำแนะนำจนกว่า DE จะยืนยัน"
 
-#. Panel heading on the selling view.
+#. Button on Baro and Routines.
+#, fuzzy
+msgctxt "cal.open"
+msgid "Open calendar"
+msgstr "เปิดปฏิทิน"
+
+#. Beside the Open calendar button on Baro and Routines.
 #, fuzzy
 msgctxt "feed.title"
 msgid "What’s coming"
 msgstr "สิ่งที่กำลังจะมา"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.baro"
-msgid "Baro Ki’Teer"
-msgstr "Baro Ki’Teer"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.baroAt"
-msgid "Baro Ki’Teer · {where}"
-msgstr "Baro Ki’Teer · {where}"
 
 #. How many items Baro brings.
 #, fuzzy
@@ -17216,7 +17210,7 @@ msgctxt "feed.baroNoStock"
 msgid "manifest not published yet"
 msgstr "ยังไม่ประกาศรายการสินค้า"
 
-#. Row title.
+#. Event title when the sets on sale are unknown.
 #, fuzzy
 msgctxt "feed.vault"
 msgid "Prime Vault rotation"
@@ -17227,18 +17221,6 @@ msgstr "การหมุนเวียน Prime Vault"
 msgctxt "feed.packs"
 msgid "{count, plural, one {# pack} other {# packs}}"
 msgstr "{count, plural, other {# แพ็ก}}"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.deal"
-msgid "Darvo · {item}"
-msgstr "Darvo · {item}"
-
-#. Darvo’s discount and price.
-#, fuzzy
-msgctxt "feed.dealPrice"
-msgid "{discount}% off - {price}p"
-msgstr "ลด {discount}% - {price}p"
 
 #. Event rewards.
 #, fuzzy
@@ -17303,18 +17285,6 @@ msgstr "สแกนเพื่อตรวจ"
 msgctxt "feed.atLeast"
 msgid "affects at least {count} you hold"
 msgstr "กระทบของที่คุณมีอย่างน้อย {count}"
-
-#. Items you hold.
-#, fuzzy
-msgctxt "feed.affects"
-msgid "affects {count} you hold"
-msgstr "กระทบของที่คุณมี {count}"
-
-#. Touches nothing you hold.
-#, fuzzy
-msgctxt "feed.none"
-msgid "none you hold"
-msgstr "ไม่กระทบของที่คุณมี"
 
 #. We cannot say what it touches.
 #, fuzzy
