@@ -524,8 +524,12 @@ screen. A view that fetches on arrival (My orders) refreshes when it returns
 with the last rows in view, and a failed refresh keeps them readable with
 changes paused until a refresh succeeds.
 
-What a click did shows where it was made. A listed pick becomes a receipt in
-its own row (listed, hidden or visible, Make visible, My orders), and Own
+What a click did shows where it was made. While copies of it are left to sell, a
+listed pick becomes a receipt in its own row: Make visible takes List's place
+beside the item, and the reason cell leads with the state tag (listed, hidden
+or visible) and ends in My orders. Both wrap rather than clip. A send that
+lists every free copy leaves no pick and so no receipt; the hidden listings
+line (below) then carries the next step. Own
 shows the copies listed at that rank and variant. Both say what the account's
 orders say, from the read the free copies come from: the send vouches for a
 receipt only until the next read of the orders, and a listing that is sold,
@@ -538,6 +542,20 @@ screen updates values in place and keeps the row order; the count bar offers
 Re-sort, and sorting or filtering applies the new order. Nothing animates in. Empty inventory is not
 a failed request. Missing data is not zero. Estimates must be labeled as such,
 and background refresh must not silently replace user edits.
+
+A hidden listing cannot sell, so Sell says so in one line above the keep strip:
+"3 listings are hidden from buyers · Primed Flow, …", Make visible and Keep
+hidden. It is a `.ui-notice.action-banner` at control size with plain buttons,
+so Top picks stays the loudest thing on the page, and Gaming Mode's Sell now
+shows it as a `.gm-notice` above the picks without moving the cursor. It names
+what Make visible will show, up to three listings; past three it names two,
+counts the rest and links to My orders on its Hidden filter. It counts every
+hidden sell listing on the account except those hidden on purpose: Keep hidden,
+or hiding a listing in My orders or Gaming Mode's Orders, is remembered
+(`kept-hidden-listings`) until more of that listing is sent. It reads the orders
+already on hand and says nothing while they are unknown (locked, signed out,
+unread). When some could not be shown it keeps those, turns bad-toned and gives
+the reason, and Make visible tries again. `hidden-listings.spec.ts` covers it.
 
 Retained inventory displays its original absolute timestamp alongside a live
 relative age. Identify saved and imported snapshots explicitly. A failed refresh

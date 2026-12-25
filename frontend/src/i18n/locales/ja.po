@@ -1173,6 +1173,37 @@ msgctxt "sell.makeVisibleLabel"
 msgid "Make {item} visible to buyers"
 msgstr "{item} を購入者に公開する"
 
+#. Screen reader name of the line that says some listings are hidden.
+#, fuzzy
+msgctxt "sell.hiddenListings"
+msgid "Hidden listings"
+msgstr "非公開の出品"
+
+#. Line in Sell. The names follow after " · ".
+#, fuzzy
+msgctxt "sell.hiddenFromBuyers"
+msgid "{count, plural, one {# listing is hidden from buyers} other {# listings are hidden from buyers}}"
+msgstr "{count, plural, other {# 件の出品が購入者に非公開です}}"
+
+#. After the hidden listings line when showing them failed; error is a technical message.
+#, fuzzy
+msgctxt "sell.hiddenFailed"
+msgid "Could not make visible: {error}"
+msgstr "公開できませんでした：{error}"
+
+#. Button beside Make visible: leave these listings hidden and stop mentioning them.
+#. Max 18 characters.
+#, fuzzy
+msgctxt "sell.keepHidden"
+msgid "Keep hidden"
+msgstr "非公開のまま"
+
+#. Tooltip on Keep hidden.
+#, fuzzy
+msgctxt "sell.keepHiddenTitle"
+msgid "Leaves them hidden and stops mentioning them here. My orders still shows them."
+msgstr "非公開のままにし、ここには表示しなくなります。「自分の注文」では引き続き確認できます。"
+
 #. Button: list one pick on warframe.market.
 #. Max 8 characters.
 #, fuzzy

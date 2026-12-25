@@ -54,6 +54,8 @@ import type { DesktopServices } from '../../contracts/services';
     /** Fired after every fetch the player's view asked for and every change
      *  made here, so the parent re-reads native holdings for the Keep status. */
     onchanged?: () => void;
+    /** The player hid these listings here, so they are hidden on purpose. */
+    onhidden?: (ids: string[]) => void;
     /** Opens the Keep editor, for a listing that sells kept copies: keeping
      *  fewer is the other way to fix it. Absent while the keep rules cannot
      *  be edited to any effect (a crafting goal that does not resolve). */
@@ -329,6 +331,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     markBusy(o.id, true);
     try {
       assertOrderOk(await input.transport.updateOrder(o.id, { visible: !o.visible }));
+      if (o.visible) input.onhidden?.([o.id]);
       confirmChange(o.id, { visible: !o.visible });
       toastQueue.resolve(`${o.id}:visibility`);
     } catch (e) {
@@ -402,7 +405,9 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
       // count comes from the per-order results rather than ids.length - and only a
       // confirmed row may have its local state changed, or a failed row renders as
       // done while the live listing is untouched.
-      const ok = confirmVisibility(resp?.results ?? [], visible).size;
+      const results = resp?.results ?? [];
+      if (!visible) input.onhidden?.(results.flatMap((r) => (r.status === 'ok' && r.order_id ? [r.order_id] : [])));
+      const ok = confirmVisibility(results, visible).size;
       pushToast(
         t(visible ? 'orders.madeVisible' : 'orders.madeHidden', { count: ok }),
         'success',

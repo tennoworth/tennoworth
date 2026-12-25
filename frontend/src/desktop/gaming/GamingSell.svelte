@@ -6,9 +6,13 @@
   import type { Market, TradeAllowance } from '../../contracts/data';
   import type { PriceRule } from '../../domain/price-rule';
   import { listingPrice } from '../selling/listing-price';
+  import type { HiddenListings } from '../orders/hidden-listings.svelte';
+  import { hiddenNames } from '../selling/hidden-names';
   import { busy } from '../../ui/keyboard-actions';
 
-  let { results, market, priceRule, bulkSlugs, liveListed = () => 0, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, tradeAllowance, adviceError, adviceRetrying, historyNote, calculationError, marketLoadError, marketReloading, onreloadmarket, onlist, oncheck, onretry }: {
+  let { hidden, results, market, priceRule, bulkSlugs, liveListed = () => 0, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, tradeAllowance, adviceError, adviceRetrying, historyNote, calculationError, marketLoadError, marketReloading, onreloadmarket, onlist, oncheck, onretry }: {
+    /** Listings buyers cannot see yet, which the player has not kept hidden. */
+    hidden?: HiddenListings;
     results: SellRow[];
     market: Market | null;
     priceRule: PriceRule;
@@ -101,6 +105,13 @@
     <div class="gm-notice" data-tone="bad" role="alert">
       <p>{marketLoadError}</p>
       <button type="button" class="gm-action" {@attach busy(() => marketReloading)} onclick={onreloadmarket}>{marketReloading ? t('sell.reloadingMarket') : t('sell.reloadMarket')}</button>
+    </div>
+  {/if}
+  {#if hidden?.waiting.length}
+    <div class="gm-notice" role="group" aria-label={t('sell.hiddenListings')} data-tone={hidden.problem === null ? undefined : 'bad'}>
+      <p>{t('sell.hiddenFromBuyers', { count: hidden.waiting.length })} <span class="muted">· {hiddenNames(hidden.waiting).text}</span>{#if hidden.problem !== null}{' '}<span role="alert">{t('sell.hiddenFailed', { error: hidden.problem })}</span>{/if}</p>
+      <button type="button" class="gm-action" {@attach busy(() => hidden.busy)} onclick={() => void hidden.makeVisible()}>{t(hidden.busy ? 'review.makingVisible' : 'sell.makeVisible')}</button>
+      <button type="button" class="gm-action" {@attach busy(() => hidden.busy)} onclick={() => hidden.keep(hidden.waiting.map((o) => o.id))}>{t('sell.keepHidden')}</button>
     </div>
   {/if}
   {#if !hasInventory && restoring}

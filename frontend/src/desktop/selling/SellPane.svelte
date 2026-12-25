@@ -18,6 +18,8 @@
   import type { SellRow, TableSort } from '../../contracts/selling';
   import { pickReason } from './pick-reason';
   import type { ListingReceipt, ListingReceipts } from './receipts.svelte';
+  import type { HiddenListings } from '../orders/hidden-listings.svelte';
+  import HiddenListingsNotice from './HiddenListingsNotice.svelte';
   import { untrack } from 'svelte';
   import { busy, focusLater, roving } from '../../ui/keyboard-actions';
   import { TAG_GROUPS, tagGroup, topTags, type TagGroup } from '../../domain/tag-groups';
@@ -52,7 +54,11 @@
     keepCopiesNudgeDismissed: boolean;
     /** What this session listed, so a listed pick says so in its own row. */
     receipts?: ListingReceipts;
-    onmakevisible?: (receipt: ListingReceipt) => void;
+    onmakevisible?: (receipt: ListingReceipt) => Promise<void>;
+    /** Listings buyers cannot see yet, which the player has not kept hidden. */
+    hidden?: HiddenListings;
+    /** Opens My orders on the hidden listings. */
+    onopenhidden?: () => void;
     onopenorders?: () => void;
     applyPreset(name: PresetName): void; setReserveCopies(value: number | Event): void;
     toggleFiltersOpen(event: Event): void;
@@ -110,7 +116,7 @@
 
     applyPreset, setReserveCopies, toggleFiltersOpen, 
     dismissSellOnboarding, dismissKeepCopiesNudge,
-    openListingFlow, receipts, onmakevisible, onopenorders,
+    openListingFlow, receipts, onmakevisible, onopenorders, hidden, onopenhidden = () => {},
     pendingBanner, keep, estimatedGuidance = false, canList = true, listBlock = null, wfmState = null, unavailableCount = 0, listingActionLabel, oncheckListings, calculationPending = false, picksPending = calculationPending, calculationError = null, onretryCalculation, calculationErrorShown = false,
   tradeAllowance = null, bulkSlugs = null, liveListed = () => 0, listedCopies, priceRule = null, market = null,
   }: Props = $props();
@@ -239,6 +245,12 @@
     shown.delete(key);
     receiptKeys = shown;
     focusLater(pickControl(key, 'pick-list'));
+  }
+  // Once shown, its button is gone; focus stays in the row, on My orders.
+  async function showListed(p: SellRow, listed: ListingReceipt) {
+    await onmakevisible?.(listed);
+    const key = p.key ?? p.slug;
+    focusLater(() => [...document.querySelectorAll<HTMLElement>('.rs.receipt [data-pick]')].find((el) => el.dataset.pick === key), { ifDropped: true });
   }
   const isSnoozed = (p: SellRow) => snoozedPicks.has(p.key ?? p.slug);
   // Trades: each pick's count under the lot rule, and where today's trades run
@@ -405,6 +417,8 @@
   </p>
 {/if}
 
+{#if hidden}<HiddenListingsNotice {hidden} onopenorders={onopenhidden} />{/if}
+
 {@render keep?.()}
 
 {#if calculationReady && !picksPending && results.length > 0 && allPicks.length === 0}
@@ -461,8 +475,8 @@
     <div class="rs receipt">{t('sell.hiddenForSession')}</div>
   {:else if listed}
     <div class="rs receipt">
-      <Rich text={t(listed.action === 'updated' ? 'sell.updatedReceipt' : 'sell.listedReceipt', { quantity: listed.quantity, price: listed.platinum, time: clock(listed.at) })} />
-      {#if onopenorders}· <button type="button" class="link" data-opens-view data-pick={p.key ?? p.slug} onclick={onopenorders}>{t('sell.myOrdersLink')}</button>{/if}
+      <span class="tag" title={t(listed.visible === false ? 'sell.listedHiddenTitle' : listed.visible ? 'sell.listedVisibleTitle' : 'sell.listedUpdatedTitle')}>{t('sell.listedTag', { state: t(listed.visible === false ? 'sell.listedHidden' : listed.visible ? 'sell.listedVisible' : 'sell.listedUpdated') })}</span>
+      <span><Rich text={t(listed.action === 'updated' ? 'sell.updatedReceipt' : 'sell.listedReceipt', { quantity: listed.quantity, price: listed.platinum, time: clock(listed.at) })} />{#if onopenorders}{' · '}<button type="button" class="link" data-opens-view data-pick={p.key ?? p.slug} onclick={onopenorders}>{t('sell.myOrdersLink')}</button>{/if}</span>
     </div>
   {:else}
   {const [lo, hi] = $derived(pickTradeRange(p))}
@@ -488,8 +502,7 @@
     <span class="pick-actions"><button type="button" class="pick-list" data-pick={p.key ?? p.slug} onclick={() => undoSnooze(p.key ?? p.slug)} aria-label={t('sell.undoHiding', { item: p.name })}>{t('sell.undo')}</button></span>
   {:else if listed}
     <span class="pick-actions">
-      <span class="tag" title={t(listed.visible === false ? 'sell.listedHiddenTitle' : listed.visible ? 'sell.listedVisibleTitle' : 'sell.listedUpdatedTitle')}>{t('sell.listedTag', { state: t(listed.visible === false ? 'sell.listedHidden' : listed.visible ? 'sell.listedVisible' : 'sell.listedUpdated') })}</span>
-      {#if listed.visible === false && listed.orderId && onmakevisible}<button type="button" class="pick-list" data-pick={p.key ?? p.slug} onclick={() => onmakevisible(listed)} aria-label={t('sell.makeVisibleLabel', { item: p.name })}>{t('sell.makeVisible')}</button>{/if}
+      {#if listed.visible === false && listed.orderId && onmakevisible}<button type="button" class="pick-list" data-pick={p.key ?? p.slug} onclick={() => void showListed(p, listed)} aria-label={t('sell.makeVisibleLabel', { item: p.name })}>{t('sell.makeVisible')}</button>{/if}
     </span>
   {:else}
   <span class="pick-actions">
@@ -1057,14 +1070,15 @@
   .picks-all-snoozed { margin: 0; }
   /* Reasons wrap while the adjacent actions retain their own space. */
   .rs { display: flex; align-items: center; gap: var(--s2); min-height: var(--row); font-size: var(--text-control); color: var(--muted); }
+  .rs.receipt { flex-wrap: wrap; row-gap: var(--s1); padding-block: var(--s1); }
   .rs .t { flex: 1 1 0; min-width: 0; white-space: normal; }
   /* A pick near its 90-day high reads in Sell now's green, as the table's
      "near high" chip does. */
   .rs.peak .t { color: var(--good); }
   /* Only the number is data; the unit reads as prose. */
   .rs > .tag { flex-shrink: 0; margin-inline-start: 0; }
-  .pick-actions { display: inline-flex; align-items: center; gap: var(--s1); flex-shrink: 0; }
-  .pick-list { font-size: var(--text-caption); height: var(--ctl-xs); padding: 0 var(--s2); }
+  .pick-actions { display: inline-flex; align-items: center; gap: var(--s1); max-width: 100%; }
+  .pick-list { font-size: var(--text-caption); line-height: var(--leading-control); min-height: var(--ctl-xs); padding: 0 var(--s2); white-space: normal; }
   .pick-snooze {
     background: transparent;
     border: none;

@@ -927,3 +927,25 @@ it('reports Fix all failures once, with their count and names', async () => {
     expect(c.toasts.some((toast) => toast.kind === 'error')).toBe(id === 'one');
   }
 });
+
+it('reports what the player hid here, and only what was hidden', async () => {
+  const onhidden = vi.fn();
+  let c!: ReturnType<typeof createOrdersController>;
+  const rows = [order, { ...order, id: 'two' }];
+  const transport = {
+    fetchOrders: vi.fn().mockResolvedValue(ordersRead(rows)),
+    updateOrder: vi.fn().mockResolvedValue({ status: 'ok' }),
+    bulkVisibility: vi.fn().mockResolvedValue({ results: [{ slug: '', status: 'ok', order_id: 'two' }, { slug: '', status: 'error', order_id: 'one' }] }),
+  } as unknown as DesktopCapabilities;
+  const stop = controllerTestRoot(() => {
+    c = createOrdersController({ transport, onhidden }, { desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts: vi.fn().mockResolvedValue(unchecked) });
+  });
+  cleanups.push(() => { c.dispose(); stop(); });
+  flushSync();
+  await settle();
+  await c.toggleVisible(c.orders[0]);
+  await c.toggleVisible(c.orders[0]);
+  expect(onhidden.mock.calls).toEqual([[['one']]]);
+  await c.bulkSetVisible(false);
+  expect(onhidden.mock.calls.slice(1)).toEqual([[['two']]]);
+});

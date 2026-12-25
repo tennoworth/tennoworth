@@ -243,6 +243,11 @@ change made here is never committed. Orders the app cannot decode arrive as
 for again after `PROTECTION_RETRY_MS`, the time native lets a failed read
 stand; do not add a faster retry above the transport's own.
 
+Sell's hidden listings line (`orders/hidden-listings.svelte.ts`) reads the same
+orders. Anything that hides a listing because the player asked reports it
+through the controller's `onhidden`, or the line would bring it up as an
+oversight.
+
 An auth-gated surface that fetches on mount (My orders) must route a
 `needs_login` / `needs_unlock` rejection to the auth dialogs via an
 `onauthrequired` prop and refetch when the session unlocks (`sessionEpoch`)
