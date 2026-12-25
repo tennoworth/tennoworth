@@ -18,7 +18,7 @@ const winner: CompleteSet = {
 };
 
 function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id: 1, items: Object.fromEntries(winner.parts.map((part) => [part.slug, allocation])),
-  rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false }, advise: () => Promise<AdviceAnswer> = async () => ({ verdicts: {}, history: 'current' })) {
+  rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false }, advise: () => Promise<AdviceAnswer> = async () => ({ verdicts: {}, history: 'current' }), preset: string | null = null) {
   const owned = new Map(winner.parts.map((part) => [`${part.slug}|`, record(part.slug)]));
   const market = { updated_at: '2026-12-01T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
     items: { ash_prime_blueprint: { low_sell: 20, vol: 30 }, ash_prime_chassis: { low_sell: 20, vol: 30 }, ash_prime_set: { low_sell: 60, vol: 40 } },
@@ -36,7 +36,7 @@ function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id
   const stop = $effect.root(() => {
     ws = createSellWorkspace({
       inventory: { resolved: { owned }, market, nativeSnapshotId: 1, pullingInventory: false, previousOwned: null } as never,
-      filters: { activePreset: null, reserveCopies: 0, minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: Infinity, activeTags: new Set(), columnChoice: {}, columnKey: '' } as never,
+      filters: { activePreset: preset, reserveCopies: 0, minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: Infinity, activeTags: new Set(), columnChoice: {}, columnKey: '' } as never,
       protection: { state, error: null, matchesInventory: () => true } as never,
       listing: { wfmStatus: { unlocked: true } } as never,
       services: services as never,
@@ -51,6 +51,23 @@ let cleanup: (() => void) | null = null;
 afterEach(() => { cleanup?.(); cleanup = null; });
 
 describe('sell workspace', () => {
+  // The set takes both parts' copies, so there is one thing to sell: the
+  // sidebar and Sell's "of all" count it, as the rows in view do. A preset
+  // that shows no sets must not change that whole-inventory count.
+  it.each([null, 'spares'])('counts a set the parts make among everything sellable (preset %s)', async (preset) => {
+    const { ws, services, stop } = workspace('sell', undefined, undefined, preset);
+    cleanup = stop;
+    services.scoreInventoryNative.mockImplementation((async (owned: Map<string, OwnedRecord>, _m: unknown, _r: unknown, _s: unknown, available: Map<string, number>) =>
+      new Map([...owned.keys()].map((key) => [key, { key, sellable: available.get(key) ?? 0, clearing_price: 20, sell_score: 20, patience: false, timing: 'neutral', medians_7d: [], demand: { usage: null } }]))) as never);
+    ws().calculationEpoch += 1;
+    await vi.waitFor(() => {
+      flushSync();
+      expect(ws().calculationsReady).toBe(true);
+      expect(ws().sellableCount).toBe(1);
+    });
+    if (!preset) await vi.waitFor(() => { flushSync(); expect(ws().results.filter((row) => row.sellable > 0).map((row) => row.slug)).toEqual(['ash_prime_set']); });
+  });
+
   // Trade Session shares each part between its set and itself, so it reads
   // the parts' copies from before Sell's winning sets take them.
   it('hands Trade Session the parts of a set Sell sells as a set', async () => {
@@ -264,7 +281,7 @@ describe('sell workspace since the last scan', () => {
     const shares = (counts: Record<string, number>) => Object.fromEntries(Object.entries(counts).map(([slug, count]) => [`${slug}|`, free(count)]));
     const slugs = [...new Set([...Object.keys(now), ...Object.keys(before), 'ash_prime_set'])];
     const market = { updated_at: '2026-12-01T00:00:00Z', platform: 'pc', item_count: 1, catalog_count: 0, catalog: {}, calendar: { primes: [] },
-      items: Object.fromEntries(slugs.map(slug => [slug, { low_sell: 10, avg: 10, vol: 30, median_90d: 10 }])), set_to_parts: { ash_prime_set: { name: 'Ash Prime', parts: [] } } } as unknown as Market;
+      items: Object.fromEntries(slugs.map(slug => [slug, { low_sell: 10, avg: 14, vol: 30, median_90d: 10 }])), set_to_parts: { ash_prime_set: { name: 'Ash Prime', parts: [] } } } as unknown as Market;
     const services = {
       // Native scoring caps each row at the availability it is handed, and
       // offers every copy past the reserve when it is handed none.

@@ -205,6 +205,11 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
     if (!run) { untrack(() => spareFacts.clear()); return; }
     return untrack(() => spareFacts.start(() => scoreInventoryNative(run.owned, run.market, run.reserve, run.sparesOnly, run.available)));
   });
+  // Everything there is to sell, whatever the preset or filters show: a set
+  // that sells better counts once and the parts it uses up do not.
+  let everySet = $derived(withSets(completeSets, availableOwned, guidanceAvailability, false));
+  let sellableCount = $derived([...[...defaultFacts.value.values()].filter(row => row.sellable > 0).map(row => row.key), ...everySet.sets.keys()]
+    .filter(key => (everySet.availability.get(key) ?? 0) > 0).length);
   let currentFacts = $derived(sparesOnly ? spareFacts : defaultFacts);
   // Trade Session lets a set compete with its own parts, so it scores the
   // parts on their copies from before Sell's winning sets take them: Sell's
@@ -414,6 +419,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
     get availableTags() { return availableTags; },
     get availableTypes() { return availableTypes; },
     get totalPotential() { return totalPotential; },
+    get sellableCount() { return sellableCount; },
     get prevSummary() { return prevSummary; },
     get sinceScan() { return sinceScan; },
     get emptyReason() { return emptyReason; },
