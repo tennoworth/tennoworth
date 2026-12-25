@@ -711,12 +711,12 @@ mod tests {
         std::fs::write(cache_path(&dir, &HISTORY), body("2026-09-03T00:00:00Z", 7)).unwrap();
         assert_eq!(
             *cache.price_history(&market).unwrap(),
-            serde_json::json!({"start": "2026-09-01", "items": {"x_prime_barrel": {"median": [7, null]}}})
+            serde_json::json!({"start": "2026-09-01", "items": {"x_prime_barrel": {"median": [7.0, null]}}})
         );
         std::fs::write(cache_path(&dir, &HISTORY), body("2026-09-04T00:00:00Z", 12)).unwrap();
         assert_eq!(
             cache.price_history(&market).unwrap()["items"]["x_prime_barrel"]["median"][0],
-            12
+            12.0
         );
         std::fs::write(cache_path(&dir, &HISTORY), r#"{"items":{}}"#).unwrap();
         assert!(
