@@ -3387,6 +3387,18 @@ msgctxt "review.listedNote"
 msgid "{listed} already listed · the listing becomes {quantity}"
 msgstr "уже виставлено: {listed} · лот стане {quantity}"
 
+#. Under an item name, while the quantity leaves those copies out.
+#, fuzzy
+msgctxt "review.breaksSet"
+msgid "{count, plural, one {# copy belongs to a set that sells better whole. Listing it breaks the set.} other {# copies belong to a set that sells better whole. Listing them breaks the set.}}"
+msgstr "{count, plural, one {# копія входить до набору, який вигідніше продати цілим. Продаж окремо розіб’є набір.} few {# копії входять до набору, який вигідніше продати цілим. Продаж окремо розіб’є набір.} many {# копій входять до набору, який вигідніше продати цілим. Продаж окремо розіб’є набір.} other {# копії входить до набору, який вигідніше продати цілим. Продаж окремо розіб’є набір.}}"
+
+#. The same line as a caution, once the quantity includes those copies.
+#, fuzzy
+msgctxt "review.takesSet"
+msgid "{count, plural, one {This quantity takes # copy from a set that sells better whole. Listing it breaks the set.} other {This quantity takes # copies from a set that sells better whole. Listing them breaks the set.}}"
+msgstr "{count, plural, one {Ця кількість забирає # копію з набору, який вигідніше продати цілим. Продаж окремо розіб’є набір.} few {Ця кількість забирає # копії з набору, який вигідніше продати цілим. Продаж окремо розіб’є набір.} many {Ця кількість забирає # копій з набору, який вигідніше продати цілим. Продаж окремо розіб’є набір.} other {Ця кількість забирає # копії з набору, який вигідніше продати цілим. Продаж окремо розіб’є набір.}}"
+
 #. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
 #, fuzzy
 msgctxt "review.lotNote"

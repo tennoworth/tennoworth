@@ -3387,6 +3387,18 @@ msgctxt "review.listedNote"
 msgid "{listed} already listed · the listing becomes {quantity}"
 msgstr "już wystawione: {listed} · oferta zmieni się na {quantity}"
 
+#. Under an item name, while the quantity leaves those copies out.
+#, fuzzy
+msgctxt "review.breaksSet"
+msgid "{count, plural, one {# copy belongs to a set that sells better whole. Listing it breaks the set.} other {# copies belong to a set that sells better whole. Listing them breaks the set.}}"
+msgstr "{count, plural, one {# sztuka tworzy zestaw, który lepiej sprzedać w całości. Wystawienie jej rozbija zestaw.} few {# sztuki tworzą zestaw, który lepiej sprzedać w całości. Wystawienie ich rozbija zestaw.} many {# sztuk tworzy zestaw, który lepiej sprzedać w całości. Wystawienie ich rozbija zestaw.} other {# sztuki tworzy zestaw, który lepiej sprzedać w całości. Wystawienie ich rozbija zestaw.}}"
+
+#. The same line as a caution, once the quantity includes those copies.
+#, fuzzy
+msgctxt "review.takesSet"
+msgid "{count, plural, one {This quantity takes # copy from a set that sells better whole. Listing it breaks the set.} other {This quantity takes # copies from a set that sells better whole. Listing them breaks the set.}}"
+msgstr "{count, plural, one {Ta ilość zabiera # sztukę z zestawu, który lepiej sprzedać w całości. Wystawienie jej rozbija zestaw.} few {Ta ilość zabiera # sztuki z zestawu, który lepiej sprzedać w całości. Wystawienie ich rozbija zestaw.} many {Ta ilość zabiera # sztuk z zestawu, który lepiej sprzedać w całości. Wystawienie ich rozbija zestaw.} other {Ta ilość zabiera # sztuki z zestawu, który lepiej sprzedać w całości. Wystawienie ich rozbija zestaw.}}"
+
 #. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
 #, fuzzy
 msgctxt "review.lotNote"

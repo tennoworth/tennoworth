@@ -3387,6 +3387,18 @@ msgctxt "review.listedNote"
 msgid "{listed} already listed · the listing becomes {quantity}"
 msgstr "ลงขายแล้ว {listed} · รายการจะเป็น {quantity}"
 
+#. Under an item name, while the quantity leaves those copies out.
+#, fuzzy
+msgctxt "review.breaksSet"
+msgid "{count, plural, one {# copy belongs to a set that sells better whole. Listing it breaks the set.} other {# copies belong to a set that sells better whole. Listing them breaks the set.}}"
+msgstr "{count, plural, one {# ชิ้นอยู่ในเซ็ตที่ขายทั้งชุดดีกว่า หากลงขายเซ็ตจะไม่ครบ} other {# ชิ้นอยู่ในเซ็ตที่ขายทั้งชุดดีกว่า หากลงขายเซ็ตจะไม่ครบ}}"
+
+#. The same line as a caution, once the quantity includes those copies.
+#, fuzzy
+msgctxt "review.takesSet"
+msgid "{count, plural, one {This quantity takes # copy from a set that sells better whole. Listing it breaks the set.} other {This quantity takes # copies from a set that sells better whole. Listing them breaks the set.}}"
+msgstr "{count, plural, one {จำนวนนี้ดึง # ชิ้นจากเซ็ตที่ขายทั้งชุดดีกว่า หากลงขายเซ็ตจะไม่ครบ} other {จำนวนนี้ดึง # ชิ้นจากเซ็ตที่ขายทั้งชุดดีกว่า หากลงขายเซ็ตจะไม่ครบ}}"
+
 #. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
 #, fuzzy
 msgctxt "review.lotNote"

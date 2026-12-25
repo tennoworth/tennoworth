@@ -56,6 +56,8 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     /** The quantity the row opened with, before any edit. */
     planned: number;
     session?: SessionConstraint;
+    /** Copies that make a set which sells better whole. */
+    breaks_set: number;
     /** The Advice column says to wait on this item. */
     held: boolean;
     /** The copies a session send may list now, once they fell below the
@@ -202,6 +204,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         market: r.market,
         owned: r.owned,
         sellable,
+        breaks_set: r.breaks_set ?? 0,
         leveled: r.leveled ?? 0,
         // The scan row's rank: 0 for unranked copies, or the rank of a ranked
         // row's copies. The review never changes it, so the price it opened
