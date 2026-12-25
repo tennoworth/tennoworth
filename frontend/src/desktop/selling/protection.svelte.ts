@@ -2,7 +2,7 @@ import type { Market, OwnedRecord } from '../../contracts/data';
 import { call } from '../../domain/native';
 import type { DesktopServices } from '../../contracts/services';
 import { t } from '../../i18n/i18n.svelte';
-import type { Allocation, ProtectionPlan, ProtectionState, ProtectionInventory } from '../../contracts/protection';
+import type { Allocation, KeepSettings, ProtectionPlan, ProtectionState, ProtectionInventory } from '../../contracts/protection';
 import { humanError } from '../../contracts/errors';
 import { type AccessStatus, ALLOWANCE_CHANGED_EVENT, INVENTORY_CHANGED_EVENT, TRADE_DETECTED_EVENT, WFM_ACCESS_EVENT } from '../../contracts/generated/desktop';
 
@@ -67,7 +67,7 @@ export function pendingListableKeys(owned: ReadonlyMap<string, OwnedRecord>, mar
 }
 
 export class ProtectionController {
-  constructor(private port: Pick<DesktopServices, 'desktopProtectionState' | 'desktopSaveProtectionPlan'>) {}
+  constructor(private port: Pick<DesktopServices, 'desktopProtectionState' | 'desktopKeepSettings' | 'desktopSaveProtectionPlan'>) {}
   state = $state<ProtectionState | null>(null);
   savedPlan = $state<ProtectionPlan | null>(null);
   loading = $state(false);
@@ -157,18 +157,27 @@ export class ProtectionController {
     } finally { if (request === this.request && !this.disposed) this.loading = false; }
   }
 
-  async save(plan: ProtectionPlan): Promise<boolean> {
+  /** The saved settings the Keep editor opens on, or null when the store does
+   *  not answer. */
+  async readSettings(): Promise<KeepSettings | null> {
+    try { return await this.port.desktopKeepSettings(); }
+    catch (error) { console.warn('Keep settings unreadable:', error); return null; }
+  }
+
+  /** Saves the Keep editor's rules and its copies of every item together (null
+   *  leaves that part as stored). Returns why nothing was saved, or null once
+   *  it was, even if the quantities cannot be read again afterwards. */
+  async save(plan: ProtectionPlan | null, keepCopies: number | null): Promise<string | null> {
     this.saving = true;
-    this.error = null;
     try {
-      await this.port.desktopSaveProtectionPlan(plan);
-      this.savedPlan = plan;
+      await this.port.desktopSaveProtectionPlan(plan, keepCopies);
+      if (plan) this.savedPlan = plan;
       // Invalidate old availability before the refresh; the saved protection
       // already governs native submission even if reading orders now fails.
       this.state = null;
       await this.refresh();
-      return this.error == null;
-    } catch (error) { this.error = humanError(error); return false; }
+      return null;
+    } catch (error) { return humanError(error) || t('keep.saveFailed'); }
     finally { this.saving = false; }
   }
 

@@ -119,9 +119,9 @@ test('a listing that sells kept copies is flagged with what fits', async ({ page
   await page.locator('.sidebar').getByRole('button', { name: /^(Sell|Opportunities)/ }).click();
   await page.getByRole('button', { name: 'Change what I keep', exact: true }).first().click();
   const editor = page.locator('dialog[open]');
-  await editor.getByLabel('Copies of every item · applies immediately', { exact: true }).fill('2');
-  await editor.getByLabel('Copies of every item · applies immediately', { exact: true }).press('Tab');
-  await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await editor.getByLabel('Copies of every item', { exact: true }).fill('2');
+  await editor.getByRole('button', { name: 'Save keep rules', exact: true }).click();
+  await expect(editor).toHaveCount(0);
   await page.locator('.sidebar').getByRole('button', { name: /^My orders/ }).click();
   const health = page.getByRole('region', { name: 'My WFM listings' });
   await expect(health.getByText('1 selling kept copies')).toBeVisible();

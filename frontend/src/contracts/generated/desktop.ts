@@ -314,6 +314,8 @@ reserves: { [key in string]: number },
  */
 goal: string | null, };
 
+export type KeepSettings = { plan: ProtectionPlan | null, keep_copies: number | null, };
+
 export type Listing = {
 /**
  * The market's order id, which [`Holdings::orders`] keys its verdicts
@@ -506,6 +508,8 @@ saved: boolean,
  * Oldest first.
  */
 entries: Array<ProblemEntry>, };
+
+export type ProtectionPlan = { reserves: { [key in string]: number }, goal: string | null, };
 
 export type QuantityKind = "not_owned" | "excess" | "kept" | "over_listed" | "rank_short";
 

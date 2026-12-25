@@ -3609,11 +3609,17 @@ msgctxt "review.backToReview"
 msgid "Back to review"
 msgstr "確認に戻る"
 
-#. Option and summary: no set chosen to keep parts for.
+#. Summary: no set chosen to keep parts for.
 #, fuzzy
 msgctxt "keep.noGoal"
 msgid "No saved crafting goal"
 msgstr "保存済みのクラフト目標なし"
+
+#. Option: choose no set to keep parts for.
+#, fuzzy
+msgctxt "keep.goalNone"
+msgid "No crafting goal"
+msgstr "クラフト目標なし"
 
 #. Option: a saved set whose parts are unknown.
 #, fuzzy
@@ -3657,11 +3663,11 @@ msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "保持ルールを保存できませんでした。もう一度お試しください。"
 
-#. Error.
+#. Error, when a quantity was typed but no item chosen.
 #, fuzzy
-msgctxt "keep.quantityRange"
-msgid "Choose an item and a whole quantity from 0 to 1000000."
-msgstr "アイテムを選び、0〜1000000の整数で数量を指定してください。"
+msgctxt "keep.chooseItemFor"
+msgid "Choose the item to keep extra copies of, or clear the quantity."
+msgstr "追加で保持するアイテムを選ぶか、数量を消してください。"
 
 #. Error.
 #, fuzzy
@@ -3910,9 +3916,10 @@ msgstr "一度選べば、インベントリ全体に適用されます。"
 
 #. Field label.
 #, fuzzy
+#| msgid "Copies of every item · applies immediately"
 msgctxt "keep.copiesOfEvery"
-msgid "Copies of every item · applies immediately"
-msgstr "全アイテムの保持数 · すぐに適用"
+msgid "Copies of every item"
+msgstr "全アイテムの保持数"
 
 #. Field note.
 #, fuzzy
@@ -3920,11 +3927,25 @@ msgctxt "keep.leveledNote"
 msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
 msgstr "レベル済みのものは自動的に除外されます。個別ルールやクラフトに必要な分で、この最低数より多く保持できます。"
 
-#. Warning.
+#. Error in the keep editor, beside Try again.
 #, fuzzy
+msgctxt "keep.readFailed"
+msgid "Your saved keep settings could not be read."
+msgstr "保存済みの保持設定を読み込めませんでした。"
+
+#. Warning in the keep editor, above a checkbox that replaces them.
+#, fuzzy
+#| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
-msgstr "保存済みの個別ルールを読み込めませんでした。保存すると置き換わるため、保持したいアイテムとクラフト目標をすべて入力し直してください。"
+msgid "Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them."
+msgstr "保存済みの個別ルールとクラフト目標を読み取れません。置き換えるまで出品は保留されます。置き換えない限り、保存してもそのまま残ります。"
+
+#. Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.
+#, fuzzy
+#| msgid "Replace my saved rules with the ones entered here"
+msgctxt "keep.replaceSaved"
+msgid "Replace my saved item rules and crafting goal"
+msgstr "保存済みの個別ルールとクラフト目標を置き換える"
 
 #. Field label.
 #, fuzzy

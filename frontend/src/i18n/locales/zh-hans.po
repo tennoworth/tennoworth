@@ -3609,11 +3609,17 @@ msgctxt "review.backToReview"
 msgid "Back to review"
 msgstr "返回核对"
 
-#. Option and summary: no set chosen to keep parts for.
+#. Summary: no set chosen to keep parts for.
 #, fuzzy
 msgctxt "keep.noGoal"
 msgid "No saved crafting goal"
 msgstr "没有保存的制作目标"
+
+#. Option: choose no set to keep parts for.
+#, fuzzy
+msgctxt "keep.goalNone"
+msgid "No crafting goal"
+msgstr "无制作目标"
 
 #. Option: a saved set whose parts are unknown.
 #, fuzzy
@@ -3657,11 +3663,11 @@ msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "无法保存份数规则。请重试。"
 
-#. Error.
+#. Error, when a quantity was typed but no item chosen.
 #, fuzzy
-msgctxt "keep.quantityRange"
-msgid "Choose an item and a whole quantity from 0 to 1000000."
-msgstr "请选择一件物品，并输入 0 到 1000000 之间的整数数量。"
+msgctxt "keep.chooseItemFor"
+msgid "Choose the item to keep extra copies of, or clear the quantity."
+msgstr "请选择要额外保留的物品，或清空数量。"
 
 #. Error.
 #, fuzzy
@@ -3910,9 +3916,10 @@ msgstr "选择一次，应用于整个仓库。"
 
 #. Field label.
 #, fuzzy
+#| msgid "Copies of every item · applies immediately"
 msgctxt "keep.copiesOfEvery"
-msgid "Copies of every item · applies immediately"
-msgstr "每件物品的份数 · 立即生效"
+msgid "Copies of every item"
+msgstr "每件物品的份数"
 
 #. Field note.
 #, fuzzy
@@ -3920,11 +3927,25 @@ msgctxt "keep.leveledNote"
 msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
 msgstr "已升级的副本会被自动排除。额外的物品规则和制作需求可以保留多于此最低值的份数。"
 
-#. Warning.
+#. Error in the keep editor, beside Try again.
 #, fuzzy
+msgctxt "keep.readFailed"
+msgid "Your saved keep settings could not be read."
+msgstr "无法读取你已保存的保留设置。"
+
+#. Warning in the keep editor, above a checkbox that replaces them.
+#, fuzzy
+#| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
-msgstr "无法载入已保存的物品规则。保存会替换它们；请重新输入你想保留的每件物品和制作目标。"
+msgid "Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them."
+msgstr "无法读取你已保存的物品规则和制作目标，替换之前将暂停上架。除非你替换它们，否则保存不会改动它们。"
+
+#. Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.
+#, fuzzy
+#| msgid "Replace my saved rules with the ones entered here"
+msgctxt "keep.replaceSaved"
+msgid "Replace my saved item rules and crafting goal"
+msgstr "替换我已保存的物品规则和制作目标"
 
 #. Field label.
 #, fuzzy

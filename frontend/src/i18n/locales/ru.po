@@ -3609,11 +3609,17 @@ msgctxt "review.backToReview"
 msgid "Back to review"
 msgstr "Назад к проверке"
 
-#. Option and summary: no set chosen to keep parts for.
+#. Summary: no set chosen to keep parts for.
 #, fuzzy
 msgctxt "keep.noGoal"
 msgid "No saved crafting goal"
 msgstr "Нет сохранённой цели крафта"
+
+#. Option: choose no set to keep parts for.
+#, fuzzy
+msgctxt "keep.goalNone"
+msgid "No crafting goal"
+msgstr "Без цели крафта"
 
 #. Option: a saved set whose parts are unknown.
 #, fuzzy
@@ -3657,11 +3663,11 @@ msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "Не удалось сохранить правило копий. Попробуйте ещё раз."
 
-#. Error.
+#. Error, when a quantity was typed but no item chosen.
 #, fuzzy
-msgctxt "keep.quantityRange"
-msgid "Choose an item and a whole quantity from 0 to 1000000."
-msgstr "Выберите предмет и целое количество от 0 до 1000000."
+msgctxt "keep.chooseItemFor"
+msgid "Choose the item to keep extra copies of, or clear the quantity."
+msgstr "Выберите предмет, дополнительные копии которого нужно оставить, или очистите количество."
 
 #. Error.
 #, fuzzy
@@ -3910,9 +3916,10 @@ msgstr "Выберите один раз - применится ко всему 
 
 #. Field label.
 #, fuzzy
+#| msgid "Copies of every item · applies immediately"
 msgctxt "keep.copiesOfEvery"
-msgid "Copies of every item · applies immediately"
-msgstr "Копий каждого предмета · применяется сразу"
+msgid "Copies of every item"
+msgstr "Копий каждого предмета"
 
 #. Field note.
 #, fuzzy
@@ -3920,11 +3927,25 @@ msgctxt "keep.leveledNote"
 msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
 msgstr "Прокачанные копии исключаются автоматически. Доп. правила для предметов и нужды крафта могут оставить больше этого минимума."
 
-#. Warning.
+#. Error in the keep editor, beside Try again.
 #, fuzzy
+msgctxt "keep.readFailed"
+msgid "Your saved keep settings could not be read."
+msgstr "Не удалось прочитать сохранённые настройки того, что оставить."
+
+#. Warning in the keep editor, above a checkbox that replaces them.
+#, fuzzy
+#| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
-msgstr "Не удалось загрузить сохранённые правила предметов. Сохранение заменит их; заново укажите все предметы и цели крафта, которые хотите оставить."
+msgid "Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them."
+msgstr "Сохранённые правила предметов и цель крафта не читаются, и выставление ждёт, пока вы их не замените. Сохранение оставит их без изменений, если вы их не замените."
+
+#. Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.
+#, fuzzy
+#| msgid "Replace my saved rules with the ones entered here"
+msgctxt "keep.replaceSaved"
+msgid "Replace my saved item rules and crafting goal"
+msgstr "Заменить мои сохранённые правила предметов и цель крафта"
 
 #. Field label.
 #, fuzzy

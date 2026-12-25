@@ -580,7 +580,26 @@ failure notices and ordinary “no picks” messaging while calculations are blo
 Keep settings appear as a one-line “What I’m keeping” strip under each view’s
 title and stale-data notices (Sell, Trade Session, Set picks, Baro); failures
 surface as notices above it rather than by expanding it. The editor is a
-keyboard-contained dialog, and the complete quantity table is opt-in. Show actual
+keyboard-contained dialog, and the complete quantity table is opt-in. The
+editor has one save model: nothing applies until Save keep rules, which stores
+the copies of every item, the crafting goal and the item rules together or not
+at all, and Cancel or Escape discards all of them. An item and quantity filled
+in but not yet added with Set quantity are saved too; an unfinished or invalid
+one keeps the dialog open with the reason under its field and focus on it.
+Choosing an item that already has a rule fills in its quantity, and choosing
+another item first adds the one filled in to the list below, or stays on it
+with the reason when it is invalid. A saved goal that stopped resolving does
+not block the other rules, and neither does a rule for an item the market data
+dropped, which stays listed with its Remove; only a newly chosen goal or rule
+must resolve. The editor opens on the stored settings themselves, not on the
+quantities, so it is complete while warframe.market is slow or unreachable, and
+one unreadable setting never hides the other. If the store does not answer it
+shows only a retry and Cancel. A stored count that cannot be read shows as
+blank, never 0, until the player enters one. Item rules and a crafting goal that
+cannot be read give way to a bad-toned notice that names both; saving leaves
+them alone, and only its checkbox shows empty fields to replace them. Check them
+in `?preview-desktop&sample=protection-count-unreadable` and
+`sample=protection-rules-unreadable`. Show actual
 saved minimum-copy settings, automatic leveled exclusions, and crafting/item
 rules. Never advertise a last-copy default that is not enabled. Missing data stays
 unavailable; scan-only quantities are estimates before existing listings.
