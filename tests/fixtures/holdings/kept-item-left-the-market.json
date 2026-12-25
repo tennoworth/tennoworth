@@ -1,0 +1,126 @@
+{
+  "name": "a rule for an item the market data dropped waits without a conflict",
+  "input": {
+    "recipes": {},
+    "orders": [],
+    "items": {
+      "barrel": {}
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {
+        "barrel": 1,
+        "retired_part": 2,
+        "retired_spare": 3
+      },
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "barrel|",
+        "slug": "barrel",
+        "count": 2
+      },
+      {
+        "key": "retired_spare|",
+        "slug": "retired_spare",
+        "count": 1
+      }
+    ],
+    "evidence": {
+      "kind": "watched"
+    }
+  },
+  "expect": {
+    "kept_listings": [],
+    "items": {
+      "barrel": {
+        "owned": 2,
+        "protected": 1,
+        "estimated": 1,
+        "listed": 0,
+        "available": 1
+      },
+      "retired_part": {
+        "owned": 0,
+        "protected": 2,
+        "estimated": 0,
+        "listed": 0,
+        "available": 0
+      },
+      "retired_spare": {
+        "owned": 1,
+        "protected": 3,
+        "estimated": null,
+        "listed": 0,
+        "available": null
+      }
+    },
+    "rows": {
+      "barrel|": {
+        "identity": "listable",
+        "free": 1,
+        "own_listed": 0,
+        "estimated": 1
+      },
+      "retired_spare|": {
+        "identity": "not_in_market",
+        "free": 0,
+        "own_listed": 0,
+        "estimated": 0
+      }
+    },
+    "protectable": [
+      "barrel"
+    ],
+    "conflicts": false,
+    "may_conflict": false,
+    "issues": [
+      {
+        "kind": "not_on_market",
+        "slug": "retired_part",
+        "count": 2
+      },
+      {
+        "kind": "not_on_market",
+        "slug": "retired_spare",
+        "count": 3
+      }
+    ],
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "barrel",
+            "quantity": 1
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "barrel",
+            "quantity": 2
+          }
+        ],
+        "ok": false
+      },
+      {
+        "send": [
+          {
+            "slug": "retired_spare",
+            "quantity": 1
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {
+    "barrel|": 1
+  }
+}

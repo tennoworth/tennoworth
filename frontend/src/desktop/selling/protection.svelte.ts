@@ -201,16 +201,15 @@ export class ProtectionController {
 
   /** Saves the Keep editor's rules and its copies of every item together (null
    *  leaves that part as stored). Returns why nothing was saved, or null once
-   *  it was, even if the quantities cannot be read again afterwards. */
+   *  it was: the quantities are read again behind it, and until they answer
+   *  nothing is offered. */
   async save(plan: ProtectionPlan | null, keepCopies: number | null): Promise<string | null> {
     this.saving = true;
     try {
       await this.port.desktopSaveProtectionPlan(plan, keepCopies);
       if (plan) this.savedPlan = plan;
-      // Invalidate old availability before the refresh; the saved protection
-      // already governs native submission even if reading orders now fails.
       this.state = null;
-      await this.refresh();
+      void this.refresh();
       return null;
     } catch (error) { return humanError(error) || t('keep.saveFailed'); }
     finally { this.saving = false; }

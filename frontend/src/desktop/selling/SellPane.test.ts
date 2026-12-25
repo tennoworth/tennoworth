@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { screen, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
+import { screen, fireEvent, waitFor, within, cleanup } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import SellPane from './SellPane.svelte';
 import { createRawSnippet, type ComponentProps } from 'svelte';
@@ -35,7 +35,7 @@ function renderPane(props: Partial<ComponentProps<typeof SellPane>> = {}) {
     activePreset: null, reserveCopies: 0, filtersOpen: false,
     sellOnboardingDismissed: true, keepCopiesNudgeDismissed: true,
 
-    applyPreset: vi.fn(), setReserveCopies: vi.fn(), toggleFiltersOpen: vi.fn(),
+    applyPreset: vi.fn(), toggleFiltersOpen: vi.fn(),
     dismissSellOnboarding: vi.fn(), dismissKeepCopiesNudge: vi.fn(),
     openListingFlow: vi.fn(), pendingBanner: createRawSnippet(() => ({ render: () => '<span></span>' })),
     ...props,
@@ -46,6 +46,27 @@ function renderPane(props: Partial<ComponentProps<typeof SellPane>> = {}) {
 afterEach(cleanup);
 
 describe('SellPane', () => {
+  // What to keep is set in the Keep editor alone; Filters and the suggestion
+  // lead there, and no filter chip clears a keep rule.
+  it('leads from Filters and the keep suggestion to the Keep editor', async () => {
+    const onkeep = vi.fn();
+    const { container, rerender } = renderPane({ onkeep, filtersOpen: true, reserveCopies: 2 });
+    const filters = container.querySelector<HTMLElement>('.filter-disclosure')!;
+    expect(filters.textContent).not.toContain('Keep copies');
+    expect(screen.queryByText(/keep 2 copies/)).toBeNull();
+    await fireEvent.click(within(filters).getByRole('button', { name: 'Change what I keep' }));
+    expect(onkeep).toHaveBeenCalledTimes(1);
+    const card = () => container.querySelector<HTMLElement>('.keep-nudge');
+    await rerender({ keepCopiesNudgeDismissed: false });
+    expect(card()).toBeNull();
+    // Unread is not 0, so it is no reason to suggest keeping copies.
+    await rerender({ reserveCopies: null });
+    expect(card()).toBeNull();
+    await rerender({ reserveCopies: 0 });
+    await fireEvent.click(within(card()!).getByRole('button', { name: 'Change what I keep' }));
+    expect(onkeep).toHaveBeenCalledTimes(2);
+  });
+
   // A failed price snapshot offers Reload market, busy while the reload runs.
   it('reloads a market that failed to load, and ignores a press while the reload runs', async () => {
     const onreloadmarket = vi.fn();
@@ -76,7 +97,7 @@ describe('SellPane', () => {
     // than the items worth listing.
     expect(screen.getByText('Nothing worth listing is free to sell.')).toBeTruthy();
     expect(screen.queryByText(/hold every copy/)).toBeNull();
-    await fireEvent.click(screen.getByRole('button', { name: 'Change what I keep' }));
+    await fireEvent.click(within(screen.getByText('Nothing worth listing is free to sell.').closest<HTMLElement>('.card')!).getByRole('button', { name: 'Change what I keep' }));
     expect(onkeep).toHaveBeenCalled();
     await rerender({ results: waiting, noPicks: 'unknown', oncheckListings, listingActionLabel: 'Scan game' });
     expect(screen.getByText('Picks wait for your quantities.')).toBeTruthy();

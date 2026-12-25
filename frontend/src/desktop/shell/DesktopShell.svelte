@@ -38,7 +38,7 @@ import type { ItemResult, PlanResponse, TradeAllowance } from '../../contracts/d
   import CrashNotice from './CrashNotice.svelte';
   import { TauriTransport, parseScanPayload } from '../../adapters/desktop';
   import { useDesktopServices } from './desktop-context';
-  const { desktopAccessStatus, desktopWfmStatus, desktopWfmLogout, listenForTauriEvent, desktopProtectionState, desktopSaveProtectionPlan, desktopKeepSettings, desktopSetKeepCopies, normalizeInventoryNative } = useDesktopServices();
+  const { desktopAccessStatus, desktopWfmStatus, desktopWfmLogout, listenForTauriEvent, desktopProtectionState, desktopSaveProtectionPlan, desktopKeepSettings, normalizeInventoryNative } = useDesktopServices();
   import { ProtectionController } from '../selling/protection.svelte';
   import ProtectedPlan from '../selling/ProtectedPlan.svelte';
   import { captureDiagnostics, webviewMajor, type WfmSession } from '../../features/feedback/feedback';
@@ -138,7 +138,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let { store, theme, keepCopies }: { store: StateStore; theme: ThemeController; keepCopies: number | null } = $props();
   const updates = untrack(() => new UpdateController(notesServices, store));
   onMount(() => updates.start());
-  const filters = untrack(() => new FilterController(store, keepCopies, desktopSetKeepCopies));
+  const filters = untrack(() => new FilterController(store, keepCopies));
   const prompts = untrack(() => new PromptSession(store, PROMPT_ORDER));
   const routines = untrack(() => new RoutineController(store));
   const sidebar = untrack(() => new SidebarLayout(store));
@@ -169,36 +169,16 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   }
   const hideTip = () => { tip = null; };
   const inventory = untrack(() => new InventoryController(store, transport, { loadMarket, loadCatalogs, normalizeInventory: normalizeInventoryNative }));
-  let keepError = $state<string | null>(null);
-  // The Keep editor saves the copies of every item with its rules; the Sell
-  // filters and every view then read the same count.
+  // The Keep editor is the one place that saves what the player keeps; every
+  // view's strip then reads the same count.
   const protection = new ProtectionController({ desktopProtectionState, desktopKeepSettings, desktopSaveProtectionPlan: async (plan, copies) => {
     await desktopSaveProtectionPlan(plan, copies);
     if (copies !== null) filters.keepSaved(copies);
-    keepError = null;
   } }, {
     // Each holdings read brings the orders it was counted with, so what may be
     // listed and what is listed come from one answer.
     begin: () => orders.begin(), adopt: (read, began) => orders.adopt(read, began), refresh: () => orders.refresh(),
   });
-  // The Sell filters' keep-copies input and the filter chip save here, so each
-  // rechecks the allocation and explains a refusal the same way: on the input
-  // that was typed in, cleared by the next keystroke, or in the keep panel for
-  // the chip, cleared by the next save.
-  async function changeKeep(source: number | HTMLInputElement): Promise<void> {
-    const failure = await filters.setReserveCopies(typeof source === 'number' ? source : source.value);
-    const reason = failure === null ? '' : failure.kind === 'range' ? t('keep.wholeQuantity') : failure.message || t('keep.saveFailed');
-    keepError = typeof source === 'number' && reason ? reason : null;
-    if (typeof source !== 'number') {
-      source.value = String(filters.reserveCopies);
-      source.setCustomValidity(reason);
-      if (reason) {
-        source.reportValidity();
-        source.addEventListener('input', () => source.setCustomValidity(''), { once: true });
-      }
-    }
-    if (failure === null) await protection.refresh();
-  }
   const listing = new ListingController({ getPendingPlan: () => transport.getPendingPlan(), resumePendingPlan: resumeBatch, discardPendingPlan: () => transport.discardPendingPlan(), status: desktopWfmStatus, logout: desktopWfmLogout }, (code, next) => wfmAuthDialogsRef?.open(code, next));
   const activity = new ActivityLog();
   const workspace = createSellWorkspace({ inventory, filters, protection, listing, services: notesServices, getView: () => effectiveView, getNow: () => session.displayNow });
@@ -954,7 +934,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         columnsCustomized={filters.columnKey in filters.columnChoice} oncolumnschange={(columns) => filters.setColumns(columns)}
         activePreset={filters.activePreset} reserveCopies={filters.reserveCopies} filtersOpen={filters.filtersOpen}
         sellOnboardingDismissed={filters.sellOnboardingDismissed} keepCopiesNudgeDismissed={filters.keepCopiesNudgeDismissed}
-        applyPreset={(name) => filters.applyPreset(name)} setReserveCopies={(value) => void changeKeep(typeof value === 'number' ? value : value.currentTarget as HTMLInputElement)} toggleFiltersOpen={(event) => filters.toggleFiltersOpen(event)}
+        applyPreset={(name) => filters.applyPreset(name)} toggleFiltersOpen={(event) => filters.toggleFiltersOpen(event)}
         dismissSellOnboarding={() => filters.dismissSellOnboarding()} dismissKeepCopiesNudge={() => filters.dismissKeepCopiesNudge()}
         openListingFlow={(rows) => { if (calculationsReady && !estimatedGuidance) listing.openListingFlow((Array.isArray(rows) ? rows : rows ? [rows] : listableRows).map(forReview)); }}
         onkeep={openKeepEditor} {estimatedGuidance} oncheckListings={checkListingRequirements} canList={listingQuantitiesKnown} listBlock={listingBlockReason ? { reason: listingBlockReason, account: listingAction === 'listings' && !listing.wfmStatus?.unlocked ? (listing.wfmStatus?.logged_in ? 'locked' : 'signed-out') : null } : null} wfmState={!listing.wfmStatus ? null : listing.wfmStatus.unlocked ? 'unlocked' : listing.wfmStatus.logged_in ? 'locked' : 'signed-out'} {listingActionLabel} unavailableCount={unknownSlugs.size}
@@ -1096,7 +1076,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
 {#snippet keepSection()}
   <ProtectedPlan controller={protection} owned={inventory.resolved.owned} market={inventory.market} onconnect={connectForListings} account={!listing.wfmStatus || listing.wfmStatus.unlocked ? null : listing.wfmStatus.logged_in ? 'locked' : 'signed-out'}
-    reserveCopies={filters.keepUnread ? null : filters.reserveCopies} {keepError}
+    reserveCopies={filters.reserveCopies}
     unavailableCount={unknownSlugs.size} unavailable={guidanceUnavailable} scanning={inventory.pullingInventory} onscan={() => inventory.pullInventory()} />
   <!-- Only while the listings are what is unchecked: with an unresolved goal
        the goal notice above says what to do, and this would contradict it. -->

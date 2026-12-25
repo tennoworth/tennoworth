@@ -533,11 +533,12 @@ msgctxt "format.loadout.other"
 msgid "another loadout"
 msgstr ""
 
-#. "Keep copies" is a setting: how many copies of each item the player keeps instead of selling.
+#. “What I’m keeping” names the strip and editor of the keep rules (keep.title).
 #, fuzzy
+#| msgid "{count, plural, one {# copy held back by the Keep copies reserve - not counted as sellable.} other {# copies held back by the Keep copies reserve - not counted as sellable.}}"
 msgctxt "format.keptNote"
-msgid "{count, plural, one {# copy held back by the Keep copies reserve - not counted as sellable.} other {# copies held back by the Keep copies reserve - not counted as sellable.}}"
-msgstr "{count, plural, one {# копия удержана резервом «Оставлять копии» - не считается доступной для продажи.} few {# копии удержаны резервом «Оставлять копии» - не считаются доступными для продажи.} many {# копий удержано резервом «Оставлять копии» - не считаются доступными для продажи.} other {# копии удержано резервом «Оставлять копии» - не считаются доступными для продажи.}}"
+msgid "{count, plural, one {# copy held back by “What I’m keeping” - not counted as sellable.} other {# copies held back by “What I’m keeping” - not counted as sellable.}}"
+msgstr "{count, plural, one {# копия удержана резервом «Что я оставляю» - не считается доступной для продажи.} few {# копии удержаны резервом «Что я оставляю» - не считаются доступными для продажи.} many {# копий удержано резервом «Что я оставляю» - не считаются доступными для продажи.} other {# копии удержано резервом «Что я оставляю» - не считаются доступными для продажи.}}"
 
 #. Sell view heading.
 #, fuzzy
@@ -699,11 +700,12 @@ msgctxt "sell.keepNudgeTitle"
 msgid "Keep copies on by default."
 msgstr "Оставляйте копии по умолчанию."
 
-#. Suggestion card. "Keep copies" and "Filters" are control names.
+#. Suggestion card, above a button that opens the keep editor.
 #, fuzzy
+#| msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy - set <code>Keep copies</code> to 1 in Filters."
 msgctxt "sell.keepNudgeBody"
-msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy - set <code>Keep copies</code> to 1 in Filters."
-msgstr "Удерживайте одну копию каждого предмета, чтобы покупка по заниженной цене не забрала последнюю, - установите <code>Оставлять копии</code> на 1 в фильтрах."
+msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy."
+msgstr "Удерживайте одну копию каждого предмета, чтобы покупка по заниженной цене не забрала последнюю."
 
 #. Error banner; error is a technical message.
 #, fuzzy
@@ -1335,21 +1337,16 @@ msgstr "Мин. в наличии"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Hides items you own fewer copies of than this. Set to 2 to keep one of each for yourself."
 msgctxt "sell.minOwnedTitle"
-msgid "Hides items you own fewer copies of than this. Set to 2 to keep one of each for yourself."
-msgstr "Скрывает предметы, копий которых у вас меньше этого числа. Поставьте 2, чтобы оставить по одной себе."
+msgid "Hides items you own fewer copies of than this. It holds no copies back from selling."
+msgstr "Скрывает предметы, копий которых у вас меньше этого числа. Не удерживает копии от продажи."
 
-#. Filter: copies of each item held back from selling.
+#. Tooltip in Filters, on the button that opens the keep editor.
 #, fuzzy
-msgctxt "sell.keepCopies"
-msgid "Keep copies"
-msgstr "Оставлять копии"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "sell.keepCopiesTitle"
-msgid "Copies of each item to hold back from selling. Set to 1 to never list your last copy. Unlike Min owned (which only hides rows from this table), this changes what's actually listable."
-msgstr "Сколько копий каждого предмета не продавать. Поставьте 1, чтобы никогда не выставлять последнюю копию. В отличие от «Мин. в наличии» (он только скрывает строки в этой таблице), это меняет то, что реально можно выставить."
+msgctxt "sell.keepFromFilters"
+msgid "Copies to hold back from selling. Filters only hide rows from this table."
+msgstr "Копии, которые не нужно продавать. Фильтры лишь скрывают строки этой таблицы."
 
 #. Filter: item type.
 #, fuzzy
@@ -1509,12 +1506,6 @@ msgstr "сред. ≥ {price}p"
 msgctxt "sell.chipMinOwned"
 msgid "min owned ≥ {count}"
 msgstr "в наличии ≥ {count}"
-
-#. Filter chip.
-#, fuzzy
-msgctxt "sell.chipKeep"
-msgid "{count, plural, one {keep # copy} other {keep # copies}}"
-msgstr "{count, plural, one {оставить # копию} few {оставить # копии} many {оставить # копий} other {оставить # копии}}"
 
 #. Filter chip.
 #, fuzzy
@@ -2130,9 +2121,10 @@ msgstr "Название на warframe.market. Нажмите, чтобы отк
 
 #. Column guide: Own.
 #, fuzzy
+#| msgid "How many copies you own in your inventory. When the \"Keep copies\" reserve is set above 0, the sellable count (owned minus the reserve) shows alongside it. Leveled copies (any XP) can’t be traded in-game at all, so they’re held back the same way - shown as \"leveled\" rather than \"kept\"."
 msgctxt "table.help.owned"
-msgid "How many copies you own in your inventory. When the \"Keep copies\" reserve is set above 0, the sellable count (owned minus the reserve) shows alongside it. Leveled copies (any XP) can’t be traded in-game at all, so they’re held back the same way - shown as \"leveled\" rather than \"kept\"."
-msgstr "Сколько копий есть в вашем инвентаре. Если резерв «Оставлять копии» больше 0, рядом показывается число на продажу (имеющиеся минус резерв). Прокачанные копии (с любым опытом) вообще нельзя передать в игре, поэтому они удерживаются так же - с пометкой «прокачано», а не «оставлено»."
+msgid "How many copies you own in your inventory. When “What I’m keeping” holds copies back, the sellable count (owned minus those) shows alongside it. Leveled copies (any XP) can’t be traded in-game at all, so they’re held back the same way - shown as \"leveled\" rather than \"kept\"."
+msgstr "Сколько копий есть в вашем инвентаре. Если резерв «Что я оставляю» больше 0, рядом показывается число на продажу (имеющиеся минус резерв). Прокачанные копии (с любым опытом) вообще нельзя передать в игре, поэтому они удерживаются так же - с пометкой «прокачано», а не «оставлено»."
 
 #. Column guide: Δ.
 #, fuzzy
@@ -2706,7 +2698,7 @@ msgctxt "table.leveled"
 msgid "{count} leveled"
 msgstr "прокач. {count}"
 
-#. Own column: copies held back by the Keep copies setting.
+#. Own column: copies held back by the keep rules.
 #. Max 10 characters.
 #, fuzzy
 msgctxt "table.kept"
@@ -3873,12 +3865,6 @@ msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "Не удалось сохранить правило копий. Попробуйте ещё раз."
 
-#. Error, when a quantity was typed but no item chosen.
-#, fuzzy
-msgctxt "keep.chooseItemFor"
-msgid "Choose the item to keep extra copies of, or clear the quantity."
-msgstr "Выберите предмет, дополнительные копии которого нужно оставить, или очистите количество."
-
 #. Error.
 #, fuzzy
 msgctxt "keep.wholeQuantity"
@@ -4150,6 +4136,12 @@ msgctxt "keep.notLoaded"
 msgid "Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them."
 msgstr "Сохранённые правила предметов и цель крафта не читаются, и выставление ждёт, пока вы их не замените. Сохранение оставит их без изменений, если вы их не замените."
 
+#. Error under the Copies of every item field in the keep editor, while it is blank.
+#, fuzzy
+msgctxt "keep.countUnread"
+msgid "Your saved number of copies cannot be read, and listing waits until you set it again."
+msgstr "Не удаётся прочитать сохранённое число копий; выставление ждёт, пока вы не зададите его снова."
+
 #. Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.
 #, fuzzy
 #| msgid "Replace my saved rules with the ones entered here"
@@ -4187,17 +4179,35 @@ msgctxt "keep.extraCopies"
 msgid "Extra copies"
 msgstr "Доп. копии"
 
-#. Button.
+#. Screen reader name of the quantity field on an item rule.
 #, fuzzy
-msgctxt "keep.setQuantity"
-msgid "Set quantity"
-msgstr "Задать количество"
+msgctxt "keep.extraCopiesOf"
+msgid "Extra copies of {item}"
+msgstr "Доп. копии: {item}"
 
-#. Button.
+#. Screen reader name of the list of items kept.
+#, fuzzy
+msgctxt "keep.itemRules"
+msgid "Item rules"
+msgstr "Правила предметов"
+
+#. Button on an item rule.
+#, fuzzy
+msgctxt "keep.removeRule"
+msgid "Remove"
+msgstr "Убрать"
+
+#. Screen reader name of the Remove button on an item rule.
 #, fuzzy
 msgctxt "keep.remove"
 msgid "Remove {item}"
 msgstr "Убрать: {item}"
+
+#. Note on an item rule whose item left the market data.
+#, fuzzy
+msgctxt "keep.offMarket"
+msgid "Not on the market now, so there is nothing to list. The rule stays saved."
+msgstr "Сейчас нет на рынке, поэтому выставлять нечего. Правило остаётся сохранённым."
 
 #. Button while busy.
 #, fuzzy

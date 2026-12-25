@@ -1,6 +1,5 @@
 import type { SettingsStore } from '../../contracts/state-store';
 import { PRESETS, presetFilterValues, type PresetName } from '../../domain/presets';
-import { keepCopies } from '../../domain/limits';
 const VALID_VIEWS: ReadonlySet<View> = new Set(['sell', 'session', 'sets', 'relics', 'rivens', 'baro', 'routines', 'calendar', 'meta', 'orders', 'watches', 'ledger', 'notifications', 'install', 'settings']);
 export type View = 'sell' | 'session' | 'sets' | 'relics' | 'rivens' | 'baro' | 'routines' | 'calendar' | 'meta' | 'orders' | 'watches' | 'ledger' | 'notifications' | 'install' | 'settings';
 /** A malformed or hand-edited value falls back to the presets' own columns. */
@@ -15,15 +14,11 @@ export function parseColumnChoice(raw: string | null): Record<string, string[]> 
     return {};
   }
 }
-/** Why a keep-copies change was not saved: out of range before the round trip,
- *  or the native refusal (busy with a listing, a failed write). */
-export type KeepFailure = { kind: 'range' } | { kind: 'refused'; message: string };
 export class FilterController {
   /** `reserveCopies` is the native count, read before mount; null when the
    *  stored one cannot be read. */
-  constructor(private store: SettingsStore, reserveCopies: number | null, private saveKeep: (count: number) => Promise<number>) {
-    this.reserveCopies = reserveCopies ?? 0;
-    this.keepUnread = reserveCopies === null;
+  constructor(private store: SettingsStore, reserveCopies: number | null) {
+    this.reserveCopies = reserveCopies;
     this.filtersOpen = (() => this.store.getSetting('filters-open') === '1')();
     this.view = (() => {
       const saved = this.store.getSetting('view') as View | null;
@@ -37,11 +32,9 @@ export class FilterController {
   /** Counts preset presses, so pressing the active preset again restores its sort. */
   presetPresses = $state(0);
   minOwned = $state(1);
-  reserveCopies = $state(
-    0
-  );
-  /** The stored count cannot be read, so 0 stands in for it until one is saved. */
-  keepUnread = $state(false);
+  /** Copies kept of every item, which only the Keep editor changes; null
+   *  while the stored count cannot be read. */
+  reserveCopies = $state<number | null>(null);
   typeFilter = $state('all');
   hideAtLvl = $state(5);
   activeTags = $state<Set<string>>(new Set());
@@ -62,22 +55,9 @@ export class FilterController {
     this.columnChoice = next;
     void this.store.setSetting('sell-columns', JSON.stringify(next));
   }
-  /** Saves the keep-copies count on its own (raw input text or a number). A
-   *  refused change leaves the stored and shown count alone. */
-  async setReserveCopies(raw: string | number): Promise<KeepFailure | null> {
-    const n = keepCopies(raw);
-    if (n === null) return { kind: 'range' };
-    try {
-      this.keepSaved(await this.saveKeep(n));
-      return null;
-    } catch (error) {
-      return { kind: 'refused', message: error instanceof Error ? error.message : String(error) };
-    }
-  }
   /** The count native now stores. */
   keepSaved(count: number): void {
     this.reserveCopies = count;
-    this.keepUnread = false;
   }
   toggleFiltersOpen(e: Event): void {
     const isOpen = (e.currentTarget as HTMLDetailsElement).open;

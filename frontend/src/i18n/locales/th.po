@@ -533,11 +533,12 @@ msgctxt "format.loadout.other"
 msgid "another loadout"
 msgstr ""
 
-#. "Keep copies" is a setting: how many copies of each item the player keeps instead of selling.
+#. “What I’m keeping” names the strip and editor of the keep rules (keep.title).
 #, fuzzy
+#| msgid "{count, plural, one {# copy held back by the Keep copies reserve - not counted as sellable.} other {# copies held back by the Keep copies reserve - not counted as sellable.}}"
 msgctxt "format.keptNote"
-msgid "{count, plural, one {# copy held back by the Keep copies reserve - not counted as sellable.} other {# copies held back by the Keep copies reserve - not counted as sellable.}}"
-msgstr "{count, plural, other {กันไว้ # ชิ้นตามการตั้งค่า Keep copies ไม่นับเป็นของที่ขายได้}}"
+msgid "{count, plural, one {# copy held back by “What I’m keeping” - not counted as sellable.} other {# copies held back by “What I’m keeping” - not counted as sellable.}}"
+msgstr "{count, plural, other {กันไว้ # ชิ้นตามการตั้งค่า “สิ่งที่ฉันเก็บไว้” ไม่นับเป็นของที่ขายได้}}"
 
 #. Sell view heading.
 #, fuzzy
@@ -699,11 +700,12 @@ msgctxt "sell.keepNudgeTitle"
 msgid "Keep copies on by default."
 msgstr "เปิด Keep copies เป็นค่าเริ่มต้น"
 
-#. Suggestion card. "Keep copies" and "Filters" are control names.
+#. Suggestion card, above a button that opens the keep editor.
 #, fuzzy
+#| msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy - set <code>Keep copies</code> to 1 in Filters."
 msgctxt "sell.keepNudgeBody"
-msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy - set <code>Keep copies</code> to 1 in Filters."
-msgstr "กันไว้หนึ่งชิ้นของทุกไอเทม เพื่อไม่ให้การตัดราคาต่ำกวาดชิ้นสุดท้ายของคุณไป ตั้ง <code>Keep copies</code> เป็น 1 ในตัวกรอง"
+msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy."
+msgstr "กันไว้หนึ่งชิ้นของทุกไอเทม เพื่อไม่ให้การตัดราคาต่ำกวาดชิ้นสุดท้ายของคุณไป"
 
 #. Error banner; error is a technical message.
 #, fuzzy
@@ -1335,21 +1337,16 @@ msgstr "มีขั้นต่ำ"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Hides items you own fewer copies of than this. Set to 2 to keep one of each for yourself."
 msgctxt "sell.minOwnedTitle"
-msgid "Hides items you own fewer copies of than this. Set to 2 to keep one of each for yourself."
-msgstr "ซ่อนไอเทมที่คุณมีน้อยกว่าจำนวนนี้ ตั้งเป็น 2 เพื่อเก็บไว้ใช้เองอย่างละชิ้น"
+msgid "Hides items you own fewer copies of than this. It holds no copies back from selling."
+msgstr "ซ่อนไอเทมที่คุณมีน้อยกว่าจำนวนนี้ ไม่ได้กันชิ้นใดไว้จากการขาย"
 
-#. Filter: copies of each item held back from selling.
+#. Tooltip in Filters, on the button that opens the keep editor.
 #, fuzzy
-msgctxt "sell.keepCopies"
-msgid "Keep copies"
-msgstr "เก็บไว้"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "sell.keepCopiesTitle"
-msgid "Copies of each item to hold back from selling. Set to 1 to never list your last copy. Unlike Min owned (which only hides rows from this table), this changes what's actually listable."
-msgstr "จำนวนชิ้นของแต่ละไอเทมที่กันไว้ไม่ขาย ตั้งเป็น 1 เพื่อไม่ให้ลงขายชิ้นสุดท้าย ต่างจาก มีขั้นต่ำ (ซึ่งแค่ซ่อนแถวในตารางนี้) ค่านี้เปลี่ยนสิ่งที่ลงขายได้จริง"
+msgctxt "sell.keepFromFilters"
+msgid "Copies to hold back from selling. Filters only hide rows from this table."
+msgstr "จำนวนที่กันไว้ไม่ขาย ตัวกรองเพียงซ่อนแถวในตารางนี้"
 
 #. Filter: item type.
 #, fuzzy
@@ -1509,12 +1506,6 @@ msgstr "เฉลี่ยขั้นต่ำ ≥ {price}p"
 msgctxt "sell.chipMinOwned"
 msgid "min owned ≥ {count}"
 msgstr "มีขั้นต่ำ ≥ {count}"
-
-#. Filter chip.
-#, fuzzy
-msgctxt "sell.chipKeep"
-msgid "{count, plural, one {keep # copy} other {keep # copies}}"
-msgstr "{count, plural, other {เก็บไว้ # ชิ้น}}"
 
 #. Filter chip.
 #, fuzzy
@@ -2130,9 +2121,10 @@ msgstr "ชื่อที่แสดงบน warframe.market คลิกเ�
 
 #. Column guide: Own.
 #, fuzzy
+#| msgid "How many copies you own in your inventory. When the \"Keep copies\" reserve is set above 0, the sellable count (owned minus the reserve) shows alongside it. Leveled copies (any XP) can’t be traded in-game at all, so they’re held back the same way - shown as \"leveled\" rather than \"kept\"."
 msgctxt "table.help.owned"
-msgid "How many copies you own in your inventory. When the \"Keep copies\" reserve is set above 0, the sellable count (owned minus the reserve) shows alongside it. Leveled copies (any XP) can’t be traded in-game at all, so they’re held back the same way - shown as \"leveled\" rather than \"kept\"."
-msgstr "จำนวนชิ้นที่คุณมีในคลัง เมื่อตั้งการกันไว้ \"Keep copies\" มากกว่า 0 จะแสดงจำนวนที่ขายได้ (จำนวนที่มีลบด้วยที่กันไว้) ไว้ข้างกัน ชิ้นที่อัปเลเวลแล้ว (มี XP ใด ๆ) เทรดในเกมไม่ได้เลย จึงถูกกันไว้แบบเดียวกัน โดยแสดงเป็น \"อัปแล้ว\" แทน \"กันไว้\""
+msgid "How many copies you own in your inventory. When “What I’m keeping” holds copies back, the sellable count (owned minus those) shows alongside it. Leveled copies (any XP) can’t be traded in-game at all, so they’re held back the same way - shown as \"leveled\" rather than \"kept\"."
+msgstr "จำนวนชิ้นที่คุณมีในคลัง เมื่อตั้งการกันไว้ “สิ่งที่ฉันเก็บไว้” มากกว่า 0 จะแสดงจำนวนที่ขายได้ (จำนวนที่มีลบด้วยที่กันไว้) ไว้ข้างกัน ชิ้นที่อัปเลเวลแล้ว (มี XP ใด ๆ) เทรดในเกมไม่ได้เลย จึงถูกกันไว้แบบเดียวกัน โดยแสดงเป็น \"อัปแล้ว\" แทน \"กันไว้\""
 
 #. Column guide: Δ.
 #, fuzzy
@@ -2706,7 +2698,7 @@ msgctxt "table.leveled"
 msgid "{count} leveled"
 msgstr "อัปแล้ว {count}"
 
-#. Own column: copies held back by the Keep copies setting.
+#. Own column: copies held back by the keep rules.
 #. Max 10 characters.
 #, fuzzy
 msgctxt "table.kept"
@@ -3873,12 +3865,6 @@ msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "บันทึกกฎการเก็บไม่ได้ ลองอีกครั้ง"
 
-#. Error, when a quantity was typed but no item chosen.
-#, fuzzy
-msgctxt "keep.chooseItemFor"
-msgid "Choose the item to keep extra copies of, or clear the quantity."
-msgstr "เลือกไอเทมที่จะเก็บเพิ่ม หรือล้างจำนวน"
-
 #. Error.
 #, fuzzy
 msgctxt "keep.wholeQuantity"
@@ -4150,6 +4136,12 @@ msgctxt "keep.notLoaded"
 msgid "Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them."
 msgstr "อ่านกฎไอเทมและเป้าหมายการสร้างที่บันทึกไว้ไม่ได้ และการลงขายจะรอจนกว่าจะแทนที่ การบันทึกจะคงไว้ตามเดิม เว้นแต่คุณแทนที่"
 
+#. Error under the Copies of every item field in the keep editor, while it is blank.
+#, fuzzy
+msgctxt "keep.countUnread"
+msgid "Your saved number of copies cannot be read, and listing waits until you set it again."
+msgstr "อ่านจำนวนที่เก็บซึ่งบันทึกไว้ไม่ได้ การลงขายจะรอจนกว่าคุณจะตั้งใหม่"
+
 #. Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.
 #, fuzzy
 #| msgid "Replace my saved rules with the ones entered here"
@@ -4187,17 +4179,35 @@ msgctxt "keep.extraCopies"
 msgid "Extra copies"
 msgstr "จำนวนที่เก็บเพิ่ม"
 
-#. Button.
+#. Screen reader name of the quantity field on an item rule.
 #, fuzzy
-msgctxt "keep.setQuantity"
-msgid "Set quantity"
-msgstr "ตั้งจำนวน"
+msgctxt "keep.extraCopiesOf"
+msgid "Extra copies of {item}"
+msgstr "จำนวนที่เก็บเพิ่มของ {item}"
 
-#. Button.
+#. Screen reader name of the list of items kept.
+#, fuzzy
+msgctxt "keep.itemRules"
+msgid "Item rules"
+msgstr "กฎไอเทม"
+
+#. Button on an item rule.
+#, fuzzy
+msgctxt "keep.removeRule"
+msgid "Remove"
+msgstr "ลบ"
+
+#. Screen reader name of the Remove button on an item rule.
 #, fuzzy
 msgctxt "keep.remove"
 msgid "Remove {item}"
 msgstr "ลบ {item}"
+
+#. Note on an item rule whose item left the market data.
+#, fuzzy
+msgctxt "keep.offMarket"
+msgid "Not on the market now, so there is nothing to list. The rule stays saved."
+msgstr "ตอนนี้ไม่มีในตลาด จึงไม่มีอะไรให้ลงขาย กฎยังคงบันทึกไว้"
 
 #. Button while busy.
 #, fuzzy

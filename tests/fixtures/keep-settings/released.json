@@ -1,0 +1,23 @@
+{
+  "note": "The rows desktop 0.10.117 stored for these keep rules, written by its own save. retired_part has left the market data since.",
+  "rows": {
+    "reserve-copies": "2",
+    "protected-selling-plan-v1": "{\"reserves\":{\"akbolto_prime_barrel\":1,\"primed_flow\":3,\"retired_part\":4,\"summoner’s_wrath\":2},\"goal\":\"akbolto_prime_set\"}"
+  },
+  "market": {
+    "items": { "akbolto_prime_barrel": {}, "akbolto_prime_receiver": {}, "primed_flow": {}, "summoner’s_wrath": {} },
+    "set_to_parts": {
+      "akbolto_prime_set": { "name": "Akbolto Prime", "parts": [
+        { "slug": "akbolto_prime_barrel", "component_name": "Barrel", "quantity": 2 },
+        { "slug": "akbolto_prime_receiver", "component_name": "Receiver", "quantity": 2 }
+      ] }
+    }
+  },
+  "settings": {
+    "plan": {
+      "reserves": { "akbolto_prime_barrel": 1, "primed_flow": 3, "retired_part": 4, "summoner’s_wrath": 2 },
+      "goal": "akbolto_prime_set"
+    },
+    "keep_copies": 2
+  }
+}

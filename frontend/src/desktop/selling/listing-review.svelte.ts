@@ -174,7 +174,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       // does. A row listed on its own, or chosen against that advice, starts
       // ticked.
       const held = r.row_advice?.act === 'wait';
-      // Cap using sellable (owned minus the "Keep copies" reserve), not raw
+      // Cap using sellable (owned minus the copies kept), not raw
       // owned - this is the last line of defense against listing a copy the
       // user asked to hold back. Copies on the row's own open order count
       // again, read with sellable from one orders read (own_listed); a Trade

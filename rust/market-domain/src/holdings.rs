@@ -277,13 +277,18 @@ impl Allocation {
 /// what is owned is its order's verdict, so the Keep status says what My
 /// orders and the trade check say: sure where the verdict is certain, one to
 /// check where it has a kind it cannot vouch for, nothing where it has none.
+/// An item the market does not know cannot be listed, so keeping more of it
+/// than is held is nothing to review.
 fn conflicts(
     items: &BTreeMap<String, Allocation>,
+    known: impl Fn(&str) -> bool,
     ranked: &BTreeMap<String, BTreeMap<u32, Allocation>>,
     orders: &BTreeMap<String, OrderQuantity>,
 ) -> (bool, bool) {
     let keeps_over = items
-        .values()
+        .iter()
+        .filter(|(slug, _)| known(slug))
+        .map(|(_, row)| row)
         .chain(ranked.values().flat_map(BTreeMap::values))
         .any(|row| row.protected > row.owned);
     let judged = || orders.values().filter(|order| order.kind.is_some());
@@ -345,6 +350,13 @@ pub enum Issue {
         slug: String,
         count: u32,
     },
+    /// A rule for an item the market data dropped. Nothing of it can be
+    /// listed, so there is nothing to review; the rule holds again when the
+    /// item returns.
+    NotOnMarket {
+        slug: String,
+        count: u32,
+    },
 }
 
 impl Issue {
@@ -361,6 +373,9 @@ impl Issue {
             } => format!("{slug} rank {rank}: copies in use exceed the current inventory."),
             Self::MissingProtected { slug, count } => {
                 format!("{slug}: {count} kept copies are not present in the confirmed inventory.")
+            }
+            Self::NotOnMarket { slug, count } => {
+                format!("{slug}: not on the market now. Your rule to keep {count} stays saved.")
             }
         }
     }
@@ -689,7 +704,7 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
             row.estimated = None;
             row.available = None;
         }
-        if row.protected > row.owned {
+        if known(slug) && row.protected > row.owned {
             issues.push(Issue::OverOwned {
                 slug: slug.to_owned(),
                 rank: None,
@@ -704,10 +719,12 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
             if count == 0 || items.contains_key(slug) {
                 continue;
             }
-            issues.push(Issue::MissingProtected {
-                slug: slug.clone(),
-                count,
-            });
+            if known(slug) {
+                issues.push(Issue::MissingProtected {
+                    slug: slug.clone(),
+                    count,
+                });
+            }
             items.insert(
                 slug.clone(),
                 Allocation {
@@ -722,6 +739,15 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
                         .and(listed.as_ref().map(|_| 0)),
                 },
             );
+        }
+    }
+
+    for (slug, &count) in &input.keep.reserves {
+        if count > 0 && !known(slug) {
+            issues.push(Issue::NotOnMarket {
+                slug: slug.clone(),
+                count,
+            });
         }
     }
 
@@ -803,7 +829,7 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
         .as_ref()
         .map(|_| verdict::orders(input, &kept_listings, latest))
         .unwrap_or_default();
-    let (conflicts, may_conflict) = conflicts(&items, &ranked, &orders);
+    let (conflicts, may_conflict) = conflicts(&items, known, &ranked, &orders);
     let listings_unchecked = input.orders.as_ref().is_some_and(|own| !own.is_empty())
         && (matches!(input.evidence, Evidence::None(_)) || orders.is_empty());
     let listings_checked = verdict::checked(input, &orders, latest);

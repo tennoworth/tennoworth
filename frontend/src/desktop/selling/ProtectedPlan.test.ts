@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import ProtectedPlan from './ProtectedPlan.svelte';
 import { ProtectionController } from './protection.svelte';
 import type { Allocation, ProtectionState } from '../../contracts/protection';
+import { ipcAnswer } from '../../dev/testing/test-utils';
+import released from '../../../../tests/fixtures/keep-settings/released.json';
 
 afterEach(cleanup);
 
@@ -12,7 +14,7 @@ const allocation = (owned: number, inUse: number, listed: number): Allocation =>
 function mount(state: ProtectionState) {
   const controller = { state, savedPlan: state.plan, loading: false, saving: false, error: null, refresh: async () => {}, save: async () => null } as unknown as ProtectionController;
   return render(ProtectedPlan, { props: {
-    controller, owned: new Map(), market: null, onconnect() {}, reserveCopies: 0, keepError: null,
+    controller, owned: new Map(), market: null, onconnect() {}, reserveCopies: 0,
     unavailableCount: 0, unavailable: false, onscan() {},
   } });
 }
@@ -83,7 +85,7 @@ describe('ProtectedPlan choices and details', () => {
     items: { barrel: allocation(2, 0, 0), murkray: allocation(4, 0, 0) }, ranked: { arcane_energize: { 5: allocation(2, 1, 1) } }, protectable: ['barrel', 'murkray'] };
   const open = (props: Record<string, unknown> = {}) => {
     const controller = { state, savedPlan: state.plan, loading: false, saving: false, error: null, editRequests: 0, readSettings: async () => ({ plan: state.plan, keep_copies: 0 }), refresh: async () => {}, save: async () => null } as unknown as ProtectionController;
-    return render(ProtectedPlan, { props: { controller, owned, market: null, onconnect() {}, reserveCopies: 0, keepError: null, unavailableCount: 0, unavailable: false, onscan() {}, ...props } });
+    return render(ProtectedPlan, { props: { controller, owned, market: null, onconnect() {}, reserveCopies: 0, unavailableCount: 0, unavailable: false, onscan() {}, ...props } });
   };
 
   it('offers the items native can keep, a fish by its name', async () => {
@@ -100,38 +102,112 @@ describe('ProtectedPlan choices and details', () => {
   // quantities or shows less than what is stored.
   describe('saved settings', () => {
     type Settings = { plan: { reserves: Record<string, number>; goal: string | null } | null; keep_copies: number | null };
-    async function editor(read: () => Promise<Settings>) {
+    async function editor(read: () => Promise<Settings>, market: Record<string, unknown> = { items: { barrel: {}, murkray: {} } }) {
       HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
       HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
       const save = vi.fn(async () => {});
       // The quantities never arrive: warframe.market is slow or unreachable.
       const controller = new ProtectionController({ desktopProtectionState: () => new Promise(() => {}), desktopKeepSettings: read, desktopSaveProtectionPlan: save });
-      const view = open({ controller, reserveCopies: 0, market: { items: { barrel: {}, murkray: {} } } });
+      const view = open({ controller, reserveCopies: 0, market });
       const press = async (name: string) => fireEvent.click(await view.findByRole('button', { name }));
       const pick = async (name: string) => {
         await fireEvent.click(await view.findByRole('combobox', { name: 'Item to keep' }));
         await fireEvent.click(await view.findByRole('option', { name }));
       };
       await press('Change what I keep');
-      return { view, save, press, pick };
+      await view.findByRole('button', { name: 'Cancel' });
+      const extra = (name: string) => view.getByRole('spinbutton', { name: `Extra copies of ${name}` }) as HTMLInputElement;
+      return { view, save, press, pick, extra, controller };
     }
 
-    it('shows the saved rule of a chosen item while the quantities are still being read', async () => {
-      const { view, save, press, pick } = await editor(async () => ({ plan: { reserves: { barrel: 10 }, goal: null }, keep_copies: 1 }));
-      await pick('Barrel');
-      expect((view.getByLabelText('Extra copies') as HTMLInputElement).value).toBe('10');
-      expect((view.getByLabelText('Copies of every item') as HTMLInputElement).value).toBe('1');
-      await press('Save keep rules');
-      expect(save).toHaveBeenLastCalledWith({ reserves: { barrel: 10 }, goal: null }, null);
+    // tests/fixtures/keep-settings holds rows the released app wrote; Rust
+    // reads the same file, so these are the settings those rows open as.
+    describe('from the released app', () => {
+      const open = () => editor(async () => ipcAnswer(released.settings), { ...released.market, items: { ...released.market.items, barrel: {} } });
+
+      it('saves them back unchanged', async () => {
+        const { save, press } = await open();
+        await press('Save keep rules');
+        expect(save).toHaveBeenLastCalledWith(released.settings.plan, null);
+      });
+
+      it('changes only what the player edits', async () => {
+        const { save, press, pick, extra, view } = await open();
+        await pick('Barrel');
+        await fireEvent.input(extra('Primed Flow'), { target: { value: '7' } });
+        await fireEvent.input(view.getByLabelText('Copies of every item'), { target: { value: '3' } });
+        await press('Save keep rules');
+        expect(save).toHaveBeenLastCalledWith({ ...released.settings.plan, reserves: { ...released.settings.plan.reserves, barrel: 1, primed_flow: 7 } }, 3);
+      });
     });
 
-    it('shows and removes a rule for an item the market data dropped', async () => {
+    it('adds a chosen item at once, and only points to one that has a rule', async () => {
+      const { view, save, press, pick, extra } = await editor(async () => ({ plan: { reserves: { barrel: 10 }, goal: null }, keep_copies: 1 }));
+      await pick('Barrel');
+      expect(extra('Barrel').value).toBe('10');
+      await vi.waitFor(() => expect(document.activeElement).toBe(extra('Barrel')));
+      await pick('Murkray');
+      expect(extra('Murkray').value).toBe('1');
+      await vi.waitFor(() => expect(document.activeElement).toBe(extra('Murkray')));
+      expect((view.getByLabelText('Copies of every item') as HTMLInputElement).value).toBe('1');
+      expect(view.queryByRole('button', { name: 'Set quantity' })).toBeNull();
+      await press('Save keep rules');
+      expect(save).toHaveBeenLastCalledWith({ reserves: { barrel: 10, murkray: 1 }, goal: null }, null);
+    });
+
+    it('saves nothing while any rule has no whole quantity', async () => {
+      const { view, save, press, extra } = await editor(async () => ({ plan: { reserves: { barrel: 10, murkray: 2 }, goal: null }, keep_copies: 1 }));
+      for (const bad of ['', '1.5', '-1', '1000001']) {
+        await fireEvent.input(extra('Murkray'), { target: { value: bad } });
+        await press('Save keep rules');
+        expect(extra('Murkray').getAttribute('aria-invalid'), bad).toBe('true');
+        expect(extra('Barrel').getAttribute('aria-invalid')).toBeNull();
+        expect(document.activeElement).toBe(extra('Murkray'));
+        expect(view.getByRole('alert').textContent).toBe('Choose a whole quantity from 0 to 1000000.');
+      }
+      expect(save).not.toHaveBeenCalled();
+    });
+
+    // An older build's count can be past today's limit; it goes back as it is.
+    it('keeps a rule for an item the market data dropped, and says why nothing of it is listed', async () => {
+      const { view, save, press } = await editor(async () => ({ plan: { reserves: { barrel: 1, retired_part: 2000000 }, goal: null }, keep_copies: 1 }));
+      const row = (await view.findByRole('button', { name: 'Remove Retired Part' })).closest('li')!;
+      expect(row.textContent).toContain('Retired Part ×2000000');
+      expect(row.textContent).toContain('Not on the market now');
+      expect(row.querySelector('input')).toBeNull();
+      expect(view.getByRole('button', { name: 'Remove Barrel' }).closest('li')!.textContent).not.toContain('Not on the market');
+      await press('Save keep rules');
+      expect(save).toHaveBeenLastCalledWith({ reserves: { barrel: 1, retired_part: 2000000 }, goal: null }, null);
+    });
+
+    it('removes a rule, and the cursor goes to the item picker after the last one', async () => {
       const { view, save, press } = await editor(async () => ({ plan: { reserves: { retired_part: 5 }, goal: null }, keep_copies: 1 }));
-      await view.findByText('Retired Part ×5');
       await press('Remove Retired Part');
       await vi.waitFor(() => expect(document.activeElement).toBe(view.getByRole('combobox', { name: 'Item to keep' })));
       await press('Save keep rules');
       expect(save).toHaveBeenLastCalledWith({ reserves: {}, goal: null }, null);
+    });
+
+    it('shows a refused save where the player is looking', async () => {
+      const scrolled = vi.fn();
+      HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) { scrolled(this.id); };
+      const { view, save, press } = await editor(async () => ({ plan: { reserves: {}, goal: null }, keep_copies: 1 }));
+      save.mockRejectedValueOnce(new Error('Wait for the current listing operation.'));
+      await press('Save keep rules');
+      expect((await view.findByRole('alert')).textContent).toBe('Wait for the current listing operation.');
+      await vi.waitFor(() => expect(scrolled).toHaveBeenCalledWith('keep-error'));
+    });
+
+    // The quantities fail for the same reason, and the strip says so too.
+    it.each([
+      ['the rules', { plan: null, keep_copies: 0 }, 'Your saved item rules and crafting goal cannot be read'],
+      ['the count', { plan: { reserves: {}, goal: null }, keep_copies: null }, 'Your saved number of copies cannot be read'],
+    ])('says once that %s cannot be read', async (_, settings, message) => {
+      const { view, controller } = await editor(async () => settings);
+      controller.error = 'Protected plan could not be read. Review protection before selling.';
+      await view.findByText(new RegExp(message));
+      const dialog = view.container.querySelector('dialog')!;
+      expect(dialog.querySelectorAll('[data-tone="bad"]')).toHaveLength(1);
     });
 
     it('leaves rules that cannot be read alone unless told to replace them and the goal', async () => {
@@ -157,7 +233,7 @@ describe('ProtectedPlan choices and details', () => {
       expect(view.queryByRole('button', { name: 'Save keep rules' })).toBeNull();
       answer = { plan: { reserves: { barrel: 3 }, goal: null }, keep_copies: 0 };
       await press('Try again');
-      await view.findByText('Barrel ×3');
+      expect((await view.findByRole('spinbutton', { name: 'Extra copies of Barrel' }) as HTMLInputElement).value).toBe('3');
       expect(view.queryByRole('alert')).toBeNull();
     });
   });
@@ -178,7 +254,7 @@ describe('ProtectedPlan with an unresolved goal', () => {
   const open = (over: Partial<ProtectionState> = {}) => {
     const next = { ...state, ...over };
     const controller = { state: next, savedPlan: next.plan, loading: false, saving: false, error: null, editRequests: 0, readSettings: async () => ({ plan: next.plan, keep_copies: 0 }), refresh: async () => {}, save: async () => null } as unknown as ProtectionController;
-    return render(ProtectedPlan, { props: { controller, owned: new Map(), market, onconnect() {}, reserveCopies: 0, keepError: null, unavailableCount: 0, unavailable: false, onscan() {} } });
+    return render(ProtectedPlan, { props: { controller, owned: new Map(), market, onconnect() {}, reserveCopies: 0, unavailableCount: 0, unavailable: false, onscan() {} } });
   };
 
   it('labels the saved goal unresolved even while the market still lists its set', async () => {

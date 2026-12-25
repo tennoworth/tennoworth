@@ -19,8 +19,8 @@ use crate::shell::tray::{post_scan_surfaces, TrayState};
 
 // A minimal DE inventory: four distinct tradeable-category paths (so
 // extract_items -> item_count == 4), three of which resolve to WFM slugs with
-// market stats (so the drop flips to the sell view and the reserve input
-// renders). Kept in sync with the categories snapshot::extract_items walks.
+// market stats (so the drop flips to the sell view and its Filters
+// render). Kept in sync with the categories snapshot::extract_items walks.
 const PROBE_FIXTURE: &str = r#"{
   "RawUpgrades": [
     { "ItemType": "/Lotus/Upgrades/Mods/Shotgun/DualStat/AcceleratedBlastMod", "ItemCount": 3 },
@@ -188,20 +188,28 @@ const PROBE_JS: &str = r#"(function(){
       return 'IMPORTED:' + v;
     });
   }
-  // Drive the REAL reserve input if the sell view rendered; else fall back to
-  // the raw command so the scenario still records evidence.
+  // The way a player sets what to keep: Filters opens the Keep editor, and
+  // Save stores the count.
   function setReserve(){
-    try {
-      var el = document.querySelector('[data-testid="reserve-copies"]');
-      if (el) {
-        var setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-        setter.call(el, '4');
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.dispatchEvent(new Event('change', { bubbles: true }));
-        return delay(300).then(function(){ return 'UI'; });
-      }
-    } catch(e){ return Promise.resolve('UI_ERR:'+(e && e.message || e)); }
-    return invk('set_keep_copies', { count: 4 }).then(function(){ return 'INVOKE'; });
+    var button = function(root, text){ return Array.from(root.querySelectorAll('button')).find(function(b){ return b.textContent.trim() === text; }); };
+    var filters = document.querySelector('.filter-disclosure');
+    if (filters) filters.open = true;
+    var open = filters && button(filters, 'Change what I keep');
+    if (!open) return Promise.reject(new Error('Filters does not lead to the Keep editor'));
+    open.click();
+    return delay(500).then(function(){
+      var editor = document.querySelector('dialog.keep-dialog[open]');
+      var field = editor && editor.querySelector('input[type=number]');
+      if (!field) throw new Error('The Keep editor did not open from Filters');
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(field, '4');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      button(editor, 'Save keep rules').click();
+      return delay(500).then(function(){
+        if (editor.open) throw new Error('The Keep editor did not save');
+        filters.open = false;
+        return 'UI';
+      });
+    });
   }
   function run(){
     try {
@@ -417,9 +425,9 @@ const PROBE_JS: &str = r#"(function(){
     })
     // The labels the rebuild actually pushed + stored payload.
     .then(function(){ return invk('tray_state').then(function(v){ R.trayState = v; }); })
-    // Set reserve via the REAL input (now rendered) -> set_keep_copies.
+    // Set the copies of every item through the Keep editor.
     .then(function(){ return setReserve().then(function(via){ R.reserveSetVia = via; }); })
-    .then(function(){ return invk('get_keep_copies').then(function(v){ R.reserveAfterSet = v; }); })
+    .then(function(){ return invk('get_keep_copies').then(function(v){ R.reserveAfterSet = v; if (v !== 4) throw new Error('The Keep editor did not store the copies of every item'); }); })
     // WFM listing session: the full lock-state machine, hermetic (no WFM network -
     // TENNOWORTH_JWT_PATH/TENNOWORTH_PENDING_PATH point at scratch, and every plan
     // item fails validation before any HTTP).

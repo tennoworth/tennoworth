@@ -249,7 +249,7 @@ unresolved: number | null, };
 
 export type Identity = "listable" | "set" | "relic" | "not_in_market" | "unpriced_rank" | "unpriced_variant";
 
-export type Issue = { "kind": "goal", message: string, } | { "kind": "orders", message: string, } | { "kind": "no_scan" } | { "kind": "over_owned", slug: string, rank: number | null, } | { "kind": "missing_protected", slug: string, count: number, };
+export type Issue = { "kind": "goal", message: string, } | { "kind": "orders", message: string, } | { "kind": "no_scan" } | { "kind": "over_owned", slug: string, rank: number | null, } | { "kind": "missing_protected", slug: string, count: number, } | { "kind": "not_on_market", slug: string, count: number, };
 
 export type ItemFacts = {
 /**

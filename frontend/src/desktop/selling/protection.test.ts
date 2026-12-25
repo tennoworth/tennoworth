@@ -108,7 +108,27 @@ it('a save reports a refusal, and a stored one succeeds even when the reread fai
   expect(await c.save(plan, 2)).toBeNull();
   expect(port.desktopSaveProtectionPlan).toHaveBeenLastCalledWith(plan, 2);
   expect(c.savedPlan).toEqual(plan);
-  expect(c.error).toBe('offline');
+  await vi.waitFor(() => expect(c.error).toBe('offline'));
+});
+
+// Reading the orders can take minutes while warframe.market is slow, and the
+// rules are stored already. Until quantities counted under them arrive,
+// nothing may be offered: neither what was shown nor an older read's answer.
+it('a save does not wait for the quantities, and offers nothing until they answer', async () => {
+  const answers: Array<(state: unknown) => void> = [];
+  const port = { desktopProtectionState: vi.fn().mockResolvedValueOnce(allocation(1)).mockImplementation(() => new Promise(resolve => answers.push(resolve))), desktopKeepSettings: vi.fn(), desktopSaveProtectionPlan: vi.fn().mockResolvedValue(undefined) };
+  const c = new ProtectionController(port);
+  await c.setInventory(inventory(1), 1);
+  void c.refresh();
+  await vi.waitFor(() => expect(answers).toHaveLength(1));
+  expect(await c.save({ reserves: { part: 1 }, goal: null }, null)).toBeNull();
+  expect([c.saving, c.loading, c.state]).toEqual([false, true, null]);
+  answers[0]!(allocation(1));
+  await vi.waitFor(() => expect(answers).toHaveLength(2));
+  expect(c.state).toBeNull();
+  answers[1]!(allocation(1));
+  await vi.waitFor(() => expect(c.state).not.toBeNull());
+  expect(c.loading).toBe(false);
 });
 
 async function started(hidden: boolean) {

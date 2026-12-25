@@ -296,7 +296,6 @@ pub(crate) fn run(publish_access_changes: fn(tauri::AppHandle)) {
             crate::commands::settings::save_protection_plan,
             crate::commands::settings::get_keep_copies,
             crate::commands::settings::get_keep_settings,
-            crate::commands::settings::set_keep_copies,
             crate::commands::settings::list_snapshots,
             crate::commands::market::cached_market,
             crate::commands::market::get_announcements,

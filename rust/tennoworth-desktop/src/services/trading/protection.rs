@@ -30,9 +30,8 @@ pub fn app_orders(app: &tauri::AppHandle) -> Option<Vec<Listing>> {
     signed_in_orders(&session)
 }
 
-/// The global "keep N copies" row. Only [`reserve_copies`] reads it, and only
-/// [`set_reserve_copies`] and [`save_keep_rules`] write it; the generic
-/// settings commands refuse it.
+/// The global "keep N copies" row. Only [`parse_reserve`] reads it and only
+/// [`save_keep_rules`] writes it; the generic settings commands refuse it.
 pub(crate) const RESERVE_COPIES: &str = "reserve-copies";
 
 /// The global keep-copies reserve: 0 when unset. This setting is what stops a
@@ -63,11 +62,6 @@ fn parse_reserve(stored: Option<String>) -> Result<u32, String> {
     Ok(digits
         .parse::<u32>()
         .map_or(MAX_PROTECTED, |n| n.min(MAX_PROTECTED)))
-}
-
-pub(crate) fn set_reserve_copies(db: &Db, count: u32) -> Result<(), String> {
-    db.set_setting(RESERVE_COPIES, &reserve_row(count)?)
-        .map_err(|e| e.to_string())
 }
 
 fn reserve_row(count: u32) -> Result<String, String> {
@@ -933,7 +927,7 @@ mod tests {
     #[test]
     fn the_scan_before_is_shared_out_by_the_same_listings_and_keep_rules() {
         let db = Db::open(std::path::Path::new(":memory:")).unwrap();
-        set_reserve_copies(&db, 1).unwrap();
+        keep_every(&db, 1).unwrap();
         let market: MarketData = serde_json::from_value(serde_json::json!({
             "items": { "part": {}, "gone": {} },
             "path_to_info": { "/Lotus/Part": { "name": "Part", "slug": "part" } }
@@ -1240,6 +1234,65 @@ mod tests {
         assert_eq!(stored(), (plan("barrel", 1), Ok(4)));
     }
 
+    /// Saves the copies kept of every item alone, as the Keep editor does when
+    /// nothing else changed.
+    fn keep_every(db: &Db, count: u32) -> Result<(), String> {
+        let market = serde_json::from_value(serde_json::json!({ "items": {} })).unwrap();
+        save_keep_rules(db, &market, None, Some(count))
+    }
+
+    /// Settings saved by the released app open in the Keep editor and save
+    /// again without losing or loosening a rule, one whose item left the
+    /// market data included.
+    #[test]
+    fn settings_from_the_released_app_survive_the_keep_editor() {
+        #[derive(Deserialize)]
+        struct Released {
+            rows: BTreeMap<String, String>,
+            market: serde_json::Value,
+            settings: Settings,
+        }
+        #[derive(Deserialize)]
+        struct Settings {
+            plan: ProtectionPlan,
+            keep_copies: u32,
+        }
+        let released: Released = serde_json::from_str(include_str!(
+            "../../../../../tests/fixtures/keep-settings/released.json"
+        ))
+        .unwrap();
+        let market: MarketData = serde_json::from_value(released.market).unwrap();
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        for (key, raw) in &released.rows {
+            db.set_setting(key, raw).unwrap();
+        }
+        let rows = || -> BTreeMap<String, String> {
+            [KEY, RESERVE_COPIES]
+                .into_iter()
+                .map(|key| (key.into(), db.get_setting(key).unwrap().unwrap()))
+                .collect()
+        };
+        let read = keep_settings(&db).unwrap();
+        assert_eq!(read.plan.as_ref(), Some(&released.settings.plan));
+        assert_eq!(read.keep_copies, Some(released.settings.keep_copies));
+        assert_eq!(rows(), released.rows, "reading changes nothing");
+
+        // Save without an edit: the plan goes back as it was read.
+        save_keep_rules(&db, &market, read.plan.as_ref(), None).unwrap();
+        assert_eq!(rows(), released.rows);
+
+        // One edit moves that value alone.
+        save_keep_rules(&db, &market, read.plan.as_ref(), Some(3)).unwrap();
+        let mut edited = released.rows.clone();
+        edited.insert(RESERVE_COPIES.into(), "3".into());
+        assert_eq!(rows(), edited);
+        let mut plan = released.settings.plan;
+        plan.reserves.insert("akbolto_prime_receiver".into(), 1);
+        save_keep_rules(&db, &market, Some(&plan), None).unwrap();
+        assert_eq!(ProtectionPlan::load(&db).unwrap(), plan);
+        assert_eq!(reserve_copies(&db), Ok(3));
+    }
+
     /// A set the player is building loses a part in the market data. The saved
     /// goal goes on being kept, so it must not stop the player from keeping
     /// more of everything else.
@@ -1343,12 +1396,12 @@ mod tests {
             assert!(reserve_copies(&db).is_err(), "{raw:?}");
             assert!(ProtectionPlan::default().active(&db).is_err(), "{raw:?}");
         }
-        assert!(set_reserve_copies(&db, MAX_PROTECTED + 1).is_err());
+        assert!(keep_every(&db, MAX_PROTECTED + 1).is_err());
         assert!(
             reserve_copies(&db).is_err(),
             "a refused write leaves the row alone"
         );
-        set_reserve_copies(&db, 4).unwrap();
+        keep_every(&db, 4).unwrap();
         assert_eq!(reserve_copies(&db), Ok(4));
     }
 

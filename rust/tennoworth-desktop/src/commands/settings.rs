@@ -116,25 +116,6 @@ pub fn get_keep_copies(db: State<'_, Db>) -> Result<u32, String> {
     crate::services::trading::protection::reserve_copies(&db)
 }
 
-#[tauri::command]
-pub fn set_keep_copies(
-    app: AppHandle,
-    session: State<'_, Arc<WfmSession>>,
-    count: u32,
-) -> Result<u32, CmdError> {
-    let _guard = session.begin_plan().ok_or_else(|| {
-        CmdError::of(
-            "busy",
-            "Wait for the current listing operation before changing protection.",
-        )
-    })?;
-    let db = app.state::<Db>();
-    crate::services::trading::protection::set_reserve_copies(&db, count)
-        .map_err(CmdError::internal)?;
-    crate::shell::tray::rebuild_tray(&app);
-    Ok(count)
-}
-
 /// The only rows the generic commands reach: the webview's own settings and its
 /// reload-restore snapshot. Every other row has a typed owner, and a generic
 /// write would skip that owner's validation or consent - turning listing

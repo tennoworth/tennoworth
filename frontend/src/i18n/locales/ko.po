@@ -533,11 +533,12 @@ msgctxt "format.loadout.other"
 msgid "another loadout"
 msgstr ""
 
-#. "Keep copies" is a setting: how many copies of each item the player keeps instead of selling.
+#. “What I’m keeping” names the strip and editor of the keep rules (keep.title).
 #, fuzzy
+#| msgid "{count, plural, one {# copy held back by the Keep copies reserve - not counted as sellable.} other {# copies held back by the Keep copies reserve - not counted as sellable.}}"
 msgctxt "format.keptNote"
-msgid "{count, plural, one {# copy held back by the Keep copies reserve - not counted as sellable.} other {# copies held back by the Keep copies reserve - not counted as sellable.}}"
-msgstr "{count, plural, other {보관 수량 설정으로 #개를 남겨 둡니다. 판매 가능 수량에 포함되지 않습니다.}}"
+msgid "{count, plural, one {# copy held back by “What I’m keeping” - not counted as sellable.} other {# copies held back by “What I’m keeping” - not counted as sellable.}}"
+msgstr "{count, plural, other {“보관할 아이템” 설정으로 #개를 남겨 둡니다. 판매 가능 수량에 포함되지 않습니다.}}"
 
 #. Sell view heading.
 #, fuzzy
@@ -699,11 +700,12 @@ msgctxt "sell.keepNudgeTitle"
 msgid "Keep copies on by default."
 msgstr "보관 수량을 기본으로 켜 두세요."
 
-#. Suggestion card. "Keep copies" and "Filters" are control names.
+#. Suggestion card, above a button that opens the keep editor.
 #, fuzzy
+#| msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy - set <code>Keep copies</code> to 1 in Filters."
 msgctxt "sell.keepNudgeBody"
-msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy - set <code>Keep copies</code> to 1 in Filters."
-msgstr "모든 아이템을 한 개씩 남겨 두면 헐값 구매에 마지막 하나까지 팔려 나가는 일을 막을 수 있습니다. 필터에서 <code>Keep copies</code> 값을 1로 설정하세요."
+msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy."
+msgstr "모든 아이템을 한 개씩 남겨 두면 헐값 구매에 마지막 하나까지 팔려 나가는 일을 막을 수 있습니다."
 
 #. Error banner; error is a technical message.
 #, fuzzy
@@ -1335,21 +1337,16 @@ msgstr "최소 보유"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Hides items you own fewer copies of than this. Set to 2 to keep one of each for yourself."
 msgctxt "sell.minOwnedTitle"
-msgid "Hides items you own fewer copies of than this. Set to 2 to keep one of each for yourself."
-msgstr "보유 수량이 이 값보다 적은 아이템을 숨깁니다. 2로 설정하면 하나씩은 남겨 둘 수 있습니다."
+msgid "Hides items you own fewer copies of than this. It holds no copies back from selling."
+msgstr "보유 수량이 이 값보다 적은 아이템을 숨깁니다. 판매에서 제외해 두지는 않습니다."
 
-#. Filter: copies of each item held back from selling.
+#. Tooltip in Filters, on the button that opens the keep editor.
 #, fuzzy
-msgctxt "sell.keepCopies"
-msgid "Keep copies"
-msgstr "보관 수량"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "sell.keepCopiesTitle"
-msgid "Copies of each item to hold back from selling. Set to 1 to never list your last copy. Unlike Min owned (which only hides rows from this table), this changes what's actually listable."
-msgstr "판매하지 않고 남겨 둘 아이템별 수량입니다. 1로 설정하면 마지막 하나는 절대 등록하지 않습니다. 최소 보유(이 표에서 행만 숨김)와 달리 실제로 등록할 수 있는 수량이 바뀝니다."
+msgctxt "sell.keepFromFilters"
+msgid "Copies to hold back from selling. Filters only hide rows from this table."
+msgstr "판매하지 않고 남겨 둘 수량입니다. 필터는 이 표의 행만 숨깁니다."
 
 #. Filter: item type.
 #, fuzzy
@@ -1509,12 +1506,6 @@ msgstr "평균가 ≥ {price}p"
 msgctxt "sell.chipMinOwned"
 msgid "min owned ≥ {count}"
 msgstr "보유 ≥ {count}"
-
-#. Filter chip.
-#, fuzzy
-msgctxt "sell.chipKeep"
-msgid "{count, plural, one {keep # copy} other {keep # copies}}"
-msgstr "{count, plural, other {#개 보관}}"
 
 #. Filter chip.
 #, fuzzy
@@ -2130,9 +2121,10 @@ msgstr "warframe.market에 표시되는 이름입니다. 클릭하면 해당 페
 
 #. Column guide: Own.
 #, fuzzy
+#| msgid "How many copies you own in your inventory. When the \"Keep copies\" reserve is set above 0, the sellable count (owned minus the reserve) shows alongside it. Leveled copies (any XP) can’t be traded in-game at all, so they’re held back the same way - shown as \"leveled\" rather than \"kept\"."
 msgctxt "table.help.owned"
-msgid "How many copies you own in your inventory. When the \"Keep copies\" reserve is set above 0, the sellable count (owned minus the reserve) shows alongside it. Leveled copies (any XP) can’t be traded in-game at all, so they’re held back the same way - shown as \"leveled\" rather than \"kept\"."
-msgstr "소지품에 있는 보유 수량입니다. 보관 수량을 0보다 크게 설정하면 판매 가능 수량(보유 수량 - 보관 수량)이 함께 표시됩니다. 강화한 사본(경험치가 조금이라도 있는 경우)은 게임 내에서 거래할 수 없으므로 같은 방식으로 제외되며, “보관” 대신 “강화됨”으로 표시됩니다."
+msgid "How many copies you own in your inventory. When “What I’m keeping” holds copies back, the sellable count (owned minus those) shows alongside it. Leveled copies (any XP) can’t be traded in-game at all, so they’re held back the same way - shown as \"leveled\" rather than \"kept\"."
+msgstr "소지품에 있는 보유 수량입니다. “보관할 아이템”에서 0보다 크게 설정하면 판매 가능 수량(보유 수량 - 보관 수량)이 함께 표시됩니다. 강화한 사본(경험치가 조금이라도 있는 경우)은 게임 내에서 거래할 수 없으므로 같은 방식으로 제외되며, “보관” 대신 “강화됨”으로 표시됩니다."
 
 #. Column guide: Δ.
 #, fuzzy
@@ -2706,7 +2698,7 @@ msgctxt "table.leveled"
 msgid "{count} leveled"
 msgstr "{count}개 강화됨"
 
-#. Own column: copies held back by the Keep copies setting.
+#. Own column: copies held back by the keep rules.
 #. Max 10 characters.
 #, fuzzy
 msgctxt "table.kept"
@@ -3873,12 +3865,6 @@ msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "보관 규칙을 저장하지 못했습니다. 다시 시도하세요."
 
-#. Error, when a quantity was typed but no item chosen.
-#, fuzzy
-msgctxt "keep.chooseItemFor"
-msgid "Choose the item to keep extra copies of, or clear the quantity."
-msgstr "추가로 보관할 아이템을 고르거나 수량을 지우세요."
-
 #. Error.
 #, fuzzy
 msgctxt "keep.wholeQuantity"
@@ -4150,6 +4136,12 @@ msgctxt "keep.notLoaded"
 msgid "Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them."
 msgstr "저장된 아이템 규칙과 제작 목표를 읽을 수 없어, 교체할 때까지 판매 등록이 대기합니다. 교체하지 않는 한 저장해도 그대로 유지됩니다."
 
+#. Error under the Copies of every item field in the keep editor, while it is blank.
+#, fuzzy
+msgctxt "keep.countUnread"
+msgid "Your saved number of copies cannot be read, and listing waits until you set it again."
+msgstr "저장된 보관 수량을 읽을 수 없습니다. 다시 설정할 때까지 판매 등록이 보류됩니다."
+
 #. Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.
 #, fuzzy
 #| msgid "Replace my saved rules with the ones entered here"
@@ -4187,17 +4179,35 @@ msgctxt "keep.extraCopies"
 msgid "Extra copies"
 msgstr "추가 수량"
 
-#. Button.
+#. Screen reader name of the quantity field on an item rule.
 #, fuzzy
-msgctxt "keep.setQuantity"
-msgid "Set quantity"
-msgstr "수량 설정"
+msgctxt "keep.extraCopiesOf"
+msgid "Extra copies of {item}"
+msgstr "{item} 추가 수량"
 
-#. Button.
+#. Screen reader name of the list of items kept.
+#, fuzzy
+msgctxt "keep.itemRules"
+msgid "Item rules"
+msgstr "아이템 규칙"
+
+#. Button on an item rule.
+#, fuzzy
+msgctxt "keep.removeRule"
+msgid "Remove"
+msgstr "제거"
+
+#. Screen reader name of the Remove button on an item rule.
 #, fuzzy
 msgctxt "keep.remove"
 msgid "Remove {item}"
 msgstr "{item} 제거"
+
+#. Note on an item rule whose item left the market data.
+#, fuzzy
+msgctxt "keep.offMarket"
+msgid "Not on the market now, so there is nothing to list. The rule stays saved."
+msgstr "지금은 마켓에 없어 등록할 것이 없습니다. 규칙은 그대로 저장됩니다."
 
 #. Button while busy.
 #, fuzzy

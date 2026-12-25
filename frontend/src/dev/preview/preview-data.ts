@@ -69,7 +69,9 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
   let countUnreadable = scenario === 'protection-count-unreadable';
   // `protection-rules-unreadable`: the same for the stored item rules and goal.
   let rulesUnreadable = scenario === 'protection-rules-unreadable';
-  let protectionPlan: ProtectionPlan = { reserves: countUnreadable ? { primed_flow: 2 } : {}, goal: scenario === 'goal-unresolved' ? retiredGoal : null };
+  // `protection-item-dropped`: a saved rule names an item the market data no
+  // longer has.
+  let protectionPlan: ProtectionPlan = { reserves: countUnreadable ? { primed_flow: 2 } : scenario === 'protection-item-dropped' ? { primed_flow: 1, retired_prime_barrel: 4 } : {}, goal: scenario === 'goal-unresolved' ? retiredGoal : null };
   const sampleRecipe = { akbolto_prime_barrel: 2, akbolto_prime_blueprint: 1, akbolto_prime_link: 1, akbolto_prime_receiver: 2 };
   // `orders-unowned` lists an Akbolto Prime Set: the scan holds its parts,
   // never the assembled set, and the parts make one.
@@ -402,7 +404,6 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     if (command === 'get_setting') return settings.get(String(args?.key)) ?? null;
     if (command === 'set_setting') { settings.set(String(args?.key), String(args?.value)); return null; }
     if (command === 'get_keep_copies') return Number(settings.get('reserve-copies') ?? 0);
-    if (command === 'set_keep_copies') { countUnreadable = false; settings.set('reserve-copies', String(args?.count)); return Number(args?.count); }
     if (command in responses) {
       if (scenario === 'loading') await new Promise(resolve => setTimeout(resolve, 1500));
       if (scenario === 'error' && ['fetch_orders', 'list_watches', 'list_trades', 'riven_comps', 'trade_session_state'].includes(command)) {
