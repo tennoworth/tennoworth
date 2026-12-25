@@ -1202,9 +1202,9 @@ test('riven bands draw the median inside their min-max range on one shared scale
   expect(high.x).toBeGreaterThan(low.x);
 });
 
-for (const lang of ['en', 'es', 'ru', 'uk', 'pseudo']) {
+for (const lang of ['en', 'es', 'ru', 'uk', 'ja', 'ko', 'zh-hans', 'zh-hant', 'pseudo']) {
   test(`Rivens headers show whole words: ${lang}`, async ({ page }) => {
-    for (const width of [1920, 1360, 1200, 960]) {
+    for (const width of [1920, 1360, 1200, 1080, 960]) {
       await page.setViewportSize({ width, height: 880 });
       await page.goto(`/?preview-desktop&sample&lang=${lang}`);
       // By place, since the name is translated.
@@ -1230,6 +1230,7 @@ for (const lang of ['en', 'es', 'ru', 'uk', 'pseudo']) {
           ? [`${th.textContent} ${Math.round(label.width)} in ${Math.round(cell.width)}`] : [];
       }));
       expect(cut, `${lang} at ${width}px`).toEqual([]);
+      expect(await overflowingTables(page), `${lang} at ${width}px`).toEqual([]);
     }
   });
 }
