@@ -240,7 +240,8 @@ ink pair; Close still hides to the
 tray. Anything in the strip that is not a control drags the window, and a
 double-click maximizes; its menus do not. On the first-run page the strip is
 the window's top edge too, full width and unframed, with the reading column
-below it. On Windows the platform resizes from outside the window, draws the
+below it. That page scrolls as a whole, and the strip stays in place above it,
+so the window can always be moved and closed. On Windows the platform resizes from outside the window, draws the
 outline and (Windows 11) rounds the corners. Linux draws none of that for a
 frameless window, so there the window is transparent and, unless maximized,
 the page sits inset in it: a drop shadow (`--shadow-window`) in the margin
@@ -257,7 +258,7 @@ and the Alt+Space system menu are not offered. Below 900px (the browser
 preview only) the buttons take a row of their own above the stacked strip.
 The desktop window opens 880px tall, so every view in the sidebar and its foot
 show without scrolling, and shrinks to the screen's usable height on a shorter
-screen. Only the workspace scrolls: the page itself never does, so content
+screen. In the shell only the workspace scrolls: the page itself never does, so content
 inside the workspace is positioned against it, never against the page.
 The desktop window's minimum width is 1200px: the widest view, Sell, fits
 beside the full sidebar from 1360px and beside the icon rail from 1200px,
