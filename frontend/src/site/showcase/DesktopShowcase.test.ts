@@ -32,13 +32,13 @@ describe('DesktopShowcase', () => {
     expect(container.querySelector('#panel-install pre.snippet code')?.textContent).toContain('SHA256SUMS.minisig');
   });
 
-  it('marks the same median-priced rows the search results just marked', () => {
-    const row = (slug: string, avg: number, vol: number) => ({
-      slug, name: slug, avg, vol, deltaPct: null, median90: avg, lowSell: avg, topBuy: 0, ratio: 0, ducats: null,
-      owned: 1, score: 10, potential: avg,
-    });
-    const { container } = render(DesktopShowcase, { props: { rows: [row('quiet', 40, 0), row('busy', 12, 30)] } });
-    expect([...container.querySelectorAll('.handoff-table .median-avg')].map((m) => m.textContent)).toEqual(['40p*, 90-day median: no trade in the last 48 hours']);
-    expect(container.textContent).toContain('* 90-day median: no trade in the last 48 hours');
+  it('multiplies the sample copies, and drops the table without a snapshot', () => {
+    const row = { slug: 'busy', name: 'Busy', avg: 12, vol: 30, deltaPct: null, median90: 12, lowSell: 12, topBuy: 0, ratio: 0, ducats: null, price: 40, quiet: false, low90: null, high90: null, maxed: null, owned: 3 };
+    const { unmount } = render(DesktopShowcase, { props: { rows: [row] } });
+    expect(screen.getByRole('row', { name: 'Busy 3 40p 120p' })).toBeTruthy();
+    unmount();
+    render(DesktopShowcase);
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Look around the app' })).toBeTruthy();
   });
 });

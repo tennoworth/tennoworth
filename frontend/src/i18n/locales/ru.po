@@ -14623,30 +14623,6 @@ msgctxt "market.col.demandHelp"
 msgid "Live buyers ÷ live sellers - > 1 means buyers outnumber sellers"
 msgstr "Покупатели онлайн ÷ продавцы онлайн - > 1 значит, покупателей больше, чем продавцов"
 
-#. Text before a link. Keep the trailing space.
-#, fuzzy
-msgctxt "market.handoffBefore"
-msgid "Own · Priority · Stack value fill in when the "
-msgstr "Столбцы «Есть», «Приоритет» и «Стоимость стека» заполнятся, когда "
-
-#. Link text.
-#, fuzzy
-msgctxt "market.desktopApp"
-msgid "desktop app"
-msgstr "приложение для ПК"
-
-#. Text after the link. Keep the leading space.
-#, fuzzy
-msgctxt "market.handoffAfter"
-msgid " scans your inventory - free, Windows + Linux, no login."
-msgstr " отсканирует ваш инвентарь - бесплатно, Windows + Linux, без входа."
-
-#. Link.
-#, fuzzy
-msgctxt "market.seeCompleted"
-msgid "↓ see the completed row"
-msgstr "↓ см. заполненную строку"
-
 #. Note.
 #, fuzzy
 msgctxt "market.fillOnScan"
@@ -14794,12 +14770,6 @@ msgstr "Показать лучшие {count}"
 msgctxt "market.allItems"
 msgid "All {count} items"
 msgstr "Все предметы ({count})"
-
-#. Link.
-#, fuzzy
-msgctxt "market.ducatMath"
-msgid "Ducat math for what you own →"
-msgstr "Расчёт дукатов для ваших предметов →"
 
 #. Screen reader name.
 #, fuzzy

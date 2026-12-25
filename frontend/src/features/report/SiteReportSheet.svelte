@@ -65,7 +65,8 @@
     if (pointer && target?.closest('a[href]')) return null;
     const selection = getSelection();
     if (selection?.toString().trim() && selection.containsNode(tr, true)) return null;
-    return tr;
+    // The price story opened under a row belongs to that row.
+    return tr.cells.length === 1 && !tr.dataset.reportItem ? tr.previousElementSibling as HTMLTableRowElement | null ?? tr : tr;
   }
 
   /** Right-click on a market row. */

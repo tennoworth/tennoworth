@@ -329,6 +329,9 @@ pub struct Snapshot {
     /// The homepage's three scored sample rows - see `pipeline::handoff`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub handoff_sample: Vec<crate::pipeline::handoff::HandoffPick>,
+    /// What the desktop would advise for each item, and the homepage's lists.
+    #[serde(skip_serializing_if = "market_domain::board::SellBoard::is_empty")]
+    pub sell_board: market_domain::board::SellBoard,
 }
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
@@ -467,6 +470,7 @@ pub fn assemble_snapshot(
         event_rewards: EventRewardsSurface::default(),
         reward_names: Default::default(),
         handoff_sample: Vec::new(),
+        sell_board: Default::default(),
     }
 }
 

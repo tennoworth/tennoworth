@@ -14623,30 +14623,6 @@ msgctxt "market.col.demandHelp"
 msgid "Live buyers ÷ live sellers - > 1 means buyers outnumber sellers"
 msgstr "Canlı alıcılar ÷ canlı satıcılar - > 1, alıcıların satıcılardan fazla olduğu anlamına gelir"
 
-#. Text before a link. Keep the trailing space.
-#, fuzzy
-msgctxt "market.handoffBefore"
-msgid "Own · Priority · Stack value fill in when the "
-msgstr "Sahip · Öncelik · Yığın değeri sütunları, "
-
-#. Link text.
-#, fuzzy
-msgctxt "market.desktopApp"
-msgid "desktop app"
-msgstr "masaüstü uygulaması"
-
-#. Text after the link. Keep the leading space.
-#, fuzzy
-msgctxt "market.handoffAfter"
-msgid " scans your inventory - free, Windows + Linux, no login."
-msgstr " Envanterini taradığında dolar - ücretsiz, Windows + Linux, giriş gerekmez."
-
-#. Link.
-#, fuzzy
-msgctxt "market.seeCompleted"
-msgid "↓ see the completed row"
-msgstr "↓ tamamlanmış satırı gör"
-
 #. Note.
 #, fuzzy
 msgctxt "market.fillOnScan"
@@ -14794,12 +14770,6 @@ msgstr "İlk {count} tanesini göster"
 msgctxt "market.allItems"
 msgid "All {count} items"
 msgstr "Tüm {count} öge"
-
-#. Link.
-#, fuzzy
-msgctxt "market.ducatMath"
-msgid "Ducat math for what you own →"
-msgstr "Sahip olduklarının Ducat hesabı →"
 
 #. Screen reader name.
 #, fuzzy

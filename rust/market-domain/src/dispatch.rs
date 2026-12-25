@@ -214,6 +214,7 @@ mod tests {
         let mut types = crate::bindings::TypeScript::default();
         types.add::<DomainRequest>();
         types.add::<DomainResponse>();
+        types.add::<crate::board::SellBoard>();
         let expected = types.finish().expect("unique domain types");
         let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../frontend/src/contracts/generated/domain.ts");

@@ -456,7 +456,9 @@ controllers guard response generations, clear obsolete evidence, expose pending
 or failed calculations, and preserve local editing state. UI filtering stays
 synchronous over native facts. There is no TypeScript sell score: the Sell
 table shows score_inventory's facts, and the homepage's hand-off sample is
-scored by the pipeline (`handoff_sample`).
+scored by the pipeline (`handoff_sample`). The homepage's advice is the
+pipeline's too (`sell_board`, from `market_domain::board`): it needs the year
+of history, which the site downloads only when a visitor asks for a year.
 
 Snapshot tier selection has one native owner in `market_domain::tiers`: which
 ranked tier or priced subtype an owned row reads, legacy bulk-book

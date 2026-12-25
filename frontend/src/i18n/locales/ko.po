@@ -14623,30 +14623,6 @@ msgctxt "market.col.demandHelp"
 msgid "Live buyers ÷ live sellers - > 1 means buyers outnumber sellers"
 msgstr "실시간 구매자 ÷ 실시간 판매자 - 1보다 크면 구매자가 더 많음"
 
-#. Text before a link. Keep the trailing space.
-#, fuzzy
-msgctxt "market.handoffBefore"
-msgid "Own · Priority · Stack value fill in when the "
-msgstr "보유 · 우선순위 · 총 가치는 "
-
-#. Link text.
-#, fuzzy
-msgctxt "market.desktopApp"
-msgid "desktop app"
-msgstr "데스크톱 앱"
-
-#. Text after the link. Keep the leading space.
-#, fuzzy
-msgctxt "market.handoffAfter"
-msgid " scans your inventory - free, Windows + Linux, no login."
-msgstr "이 소지품을 스캔하면 채워집니다. 무료, Windows + Linux, 로그인 불필요."
-
-#. Link.
-#, fuzzy
-msgctxt "market.seeCompleted"
-msgid "↓ see the completed row"
-msgstr "↓ 채워진 행 보기"
-
 #. Note.
 #, fuzzy
 msgctxt "market.fillOnScan"
@@ -14794,12 +14770,6 @@ msgstr "상위 {count}개 보기"
 msgctxt "market.allItems"
 msgid "All {count} items"
 msgstr "아이템 {count}개 전체"
-
-#. Link.
-#, fuzzy
-msgctxt "market.ducatMath"
-msgid "Ducat math for what you own →"
-msgstr "보유 아이템 두캇 계산 →"
 
 #. Screen reader name.
 #, fuzzy

@@ -1,5 +1,7 @@
 // Derived from Rust wire contracts. Run the binding export test to update.
 
+export type Act = "sell_now" | "wait";
+
 export type Advice = "sell_now" | "hold" | "neutral";
 
 export type AdvisorRequest = { slugs: Array<string>, market: unknown, history: unknown, now_ms: number, };
@@ -19,6 +21,19 @@ export type BaroStock = { item: string, slug?: string, unique?: string, ducats?:
 export type BaroValue = { rows: Array<BaroRow>, best: Array<BaroPick>, moreTradeable: number, fodderDucats: number | null, fodderItems: number | null, cheapFodder: number | null, };
 
 export type BaroVerdict = "flip" | "hold" | "thin" | "skip" | "unpriced";
+
+export type Basis = "calendar" | "price";
+
+export type BoardAnswer = {
+/**
+ * Null when the row says why it gives no order: a reprint whose price is
+ * holding, or a price falling on heavy selling.
+ */
+act: Act | null, basis: Basis,
+/**
+ * The calendar's reason; absent when the price position decided.
+ */
+cause?: Cause, };
 
 export type BuildPath = { kind: BuildPathKind, plat: number, credits: number, seconds: number, unverified: Array<RecipeIngredient>, savingVsSet: number, platKnown: boolean, recipesKnown: boolean, };
 
@@ -197,6 +212,16 @@ export type ScrapCandidate = { slug: string, name: string, spare: number, ducats
  * Null is an unpriced part: it sorts before finite ratios and crosses JSON without infinity.
  */
 ducatsPerPlat: number | null, totalDucats: number, totalPlat: number, };
+
+export type SellBoard = {
+/**
+ * Every item the Sell table would say something about.
+ */
+answers: { [key in string]: BoardAnswer },
+/**
+ * Slugs, the most platinum changing hands first.
+ */
+sell_now: Array<string>, wait: Array<string>, };
 
 export type SessionCandidate = { key: string, slug: string, name: string, owned: number, sellable: number, leveled: number, subtype?: string, type: string, hold: boolean, bulk: boolean, supported?: boolean, market: unknown, components?: { [key in string]: number },
 /**

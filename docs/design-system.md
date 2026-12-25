@@ -583,6 +583,7 @@ them, and no section waits for the reader to scroll to it.
 
 | Moment | What moves | Length |
 |---|---|---|
+| A visitor picks an item or a range on the market desk | Its chart draws from the first day to the last | 260 ms |
 | A choice changes (sidebar, `.ui-segmented`, tab lists) | The ink block stretches to the new place, front edge first; between wrapped rows it slides without stretching | 240 ms |
 | A view opens for the first time this session | The title decodes, rails draw, panels unroll; trend lines and bars draw with them | about 0.5 s |
 | A view opens again | A short fade | 130 ms |
@@ -651,7 +652,7 @@ hosted and first-run pages) show their top ten with an in-place Show all; a
 search lifts the limit, and the dedicated desktop view shows everything.
 
 The site's strip names its links in the order the landing runs (Desktop app,
-Calendar, FAQ). Below 35rem it keeps two rows: the brand beside the market's
+Guides, Questions). Below 35rem it keeps two rows: the brand beside the market's
 age, then Baro's countdown beside one Menu ▾ holding the links; the tagline
 gives way there. Below 23rem, where the brand and the age no longer share a
 row, it takes three: the brand beside Menu, the age, then Baro. The menu is a
@@ -662,23 +663,50 @@ writes the snapshot time as the desktop app does ("2026-12-15 09:29 UTC").
 
 Market search ranks a name holding the query as a whole word first, then one
 starting a word, then a match inside a word, each by volume, so "prime" lists
-Prime sets and parts before Primed mods. It shows the best twelve under a
-header that counts every match ("12 of N matches"); Browse all pages through
+Prime sets and parts before Primed mods. It shows the best twelve
+(14 on the hosted desk) under a header that counts every match ("12 of N
+matches"); Browse all pages through
 them 50 at a time, the header then counting every match. Enter in the field moves to the first result, and opens a
-lone match only when it has a page on this site. Its columns follow the
+lone match only when it has a page on this site; on the hosted desk, Enter
+opens the first result's price story instead. Its columns follow the
 movers' order (Item, Avg, Δ, Trend, then the book), and number columns size to
 their content so no figure is cut.
 
 The hosted landing opens on one statement in the reading face
-(`--text-statement`; no hero, image or display numerals), then search, the
-Rising and Falling movers as twin titled panels, and Vaulted beside Baro's top
-five. One desktop panel follows: the app's surfaces as tabs whose Sell tab is
-the visitor's own rows completed by the app, with the comparison and downloads
-beside them. Meta Drift and Riven dispositions are tabs of one Market context
-panel. FAQ and Trust & safety are one Questions panel with Trust answers in
-their own column; `#faq` and `#trust` both land there. Community usage is one
-line while counts are unavailable. A failed market load says so with Retry
-rather than substituting the install pitch.
+(`--text-statement`; no hero, image or display numerals), then a large search
+field, then the market desk, which is the page. The desk is one panel: tabs
+for its lists (Sell now, Better to wait, Rising, Falling, Vaulted, Baro's
+stock), a table on the left and the chosen item's price story on the right.
+Picking a row, or moving through the names with the arrow keys, changes the
+story. Below 48rem the story opens inside the table, under the row that was
+tapped, and nothing is open until then. Search results replace the list and
+open the same way; choosing a tab clears the search. Lists stop at 14 rows, about the
+height of the story beside them, and a list's note sits on the panel's foot. A list without rows has
+no tab.
+
+The story runs in one order: name, price beside its usual price, the advice in
+a sentence, the week or year against the 90-day median, the 90-day range, the
+book, the set against its parts, and one filled action that leaves for
+warframe.market. The advice and both advice lists are the desktop's own answer,
+published in the snapshot (`sell_board`); a snapshot without them shows neither
+rather than advice of the site's own. Once the prices are stale their age stands
+beside the advice, and after a week the advice is withdrawn: its reasons are
+dated. A mod or arcane is tagged unranked, and its story
+names the full-rank price when there is one, because every figure and the advice are for an unranked copy. Only "Sell now" is green: a rise is not a
+verdict. An untraded item shows its 90-day median, marked, and no change.
+
+Below the desk, each once and short: the desktop app (one claim, two download
+buttons, the ban question, a sample inventory at real prices, and Install &
+verify folded), Coming up beside Selling guides, and three questions with All
+questions. Coming up lists the next three dates that move prices; Baro's
+countdown stays in the strip, with the page's one general warning about old
+prices.
+Meta drift, Riven dispositions, the full calendar and Community usage fold into
+one More market data row that opens one panel at a time under it. A link to a
+folded section (`#calendar`, `#community-usage`, `#trust`) opens it, however
+often it is followed. Community usage is one line while counts are unavailable.
+A failed market load says so with Retry and leaves the app, guides and
+questions in place.
 
 Settings and FAQ use a bounded 64rem reading width. Every other view, Set
 picks, Relics and Routines included, uses the workspace width, so the right
@@ -1170,8 +1198,8 @@ These extend the existing review/continuity patterns without a new palette.
 
 ## Calendar
 
-The Calendar is a desktop view and a section of the hosted landing (`#calendar`,
-linked from the status strip). It shows dated things that move prices: official
+The Calendar is a desktop view and a folded section of the hosted landing
+(`#calendar`, opened from Coming up or More market data). It shows dated things that move prices: official
 DE announcements entered in the dashboard (devstreams, updates, Prime Access),
 DE's in-game events (operations, alerts and game-wide boosters, under one
 filter), the Nightwave season, Baro visits, Prime Resurgence rotations,
@@ -1502,13 +1530,13 @@ and a newer switch settles the running decode first (`decodeChange` in
 
 ### Landing strip tagline
 
-The landing strips' tagline beside the brand (hosted site and desktop first
-run) takes only the room the status cells leave and truncates with an
+The strips' tagline beside the brand (the site's guide pages and desktop first
+run; the landing's statement stands in for it) takes only the room the status cells leave and truncates with an
 ellipsis, an exception to "truncation needs an accessible full value". It
 repeats the page's statement, so nothing is lost. Sized by its full text, it
 used to wrap the site links onto a second row as soon as the market age
 loaded, dropping the page 40px after every load. Verified on the hosted
-landing in both themes from 320 to 1440px.
+pages in both themes from 320 to 1440px.
 
 Checked table rows use a restrained selected fill and a leading ink mark.
 Hover has its own selected fill, and keyboard focus adds an inset outline.

@@ -158,6 +158,14 @@ export function vaultedTop(
   });
 }
 
+/** The rows of a list the pipeline published as slugs, in its order. */
+export function boardRows(market: Market, index: BrowseIndex, slugs: string[]): BrowseRow[] {
+  return slugs.flatMap((slug) => {
+    const entry = market.items[slug];
+    return entry ? [toRow(index, slug, entry, market.vault_status?.[slug])] : [];
+  });
+}
+
 export interface BaroStockRow { name: string; ducats: number | null; price: number | null; perDucat: number | null; slug: string | null }
 
 /** All of Baro's stock in the Baro board's order (market_domain::baro::stock_rank:
