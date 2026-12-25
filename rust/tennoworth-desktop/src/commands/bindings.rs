@@ -72,6 +72,10 @@ fn desktop_bindings_match_rust() {
             crate::services::notifications::reminders::MARKET_EVENT,
         ),
         (
+            "HISTORY_REFRESHED_EVENT",
+            crate::services::notifications::reminders::HISTORY_EVENT,
+        ),
+        (
             "ANNOUNCEMENTS_CHANGED_EVENT",
             crate::services::announcements::EVENT,
         ),

@@ -186,7 +186,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   const listing = new ListingController({ getPendingPlan: () => transport.getPendingPlan(), resumePendingPlan: () => transport.resumePendingPlan(), discardPendingPlan: () => transport.discardPendingPlan(), status: desktopWfmStatus, logout: desktopWfmLogout }, (code, next) => wfmAuthDialogsRef?.open(code, next));
   const activity = new ActivityLog();
   const receipts = new ListingReceipts();
-  const workspace = createSellWorkspace({ inventory, filters, protection, listing, transport, services: notesServices, getView: () => effectiveView, getNow: () => session.displayNow });
+  const workspace = createSellWorkspace({ inventory, filters, protection, listing, services: notesServices, getView: () => effectiveView, getNow: () => session.displayNow });
   let allocationMatches = $derived(workspace.allocationMatches);
   let unknownSlugs = $derived(workspace.unknownSlugs);
   let guidanceUnavailable = $derived(workspace.guidanceUnavailable);
@@ -371,7 +371,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     reset?.();
   }
 
-  const session = createDesktopSession({ inventory, listing, transport, store: untrack(() => store), services: notesServices });
+  const session = createDesktopSession({ inventory, listing, transport, store: untrack(() => store), services: notesServices, onHistoryRefreshed: () => workspace.reloadHistory() });
 
   let relicShowAll = $state(false);
   let relicPlan = $derived(relicResult.value);
@@ -684,7 +684,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
 {#if gamingLayout}
 <GamingShell
-  ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} priceRule={pricing.rule} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} {results} ready={calculationsReady && !calculationError} pending={!guidanceUnavailable && (calculationPending || (hasInventory && !inventory.market && !inventory.marketLoadError))} {hasInventory} {restoring} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} adviceError={filterState.adviceOnly ? null : advisorResult.error} adviceRetrying={advisorResult.phase === 'loading'} calculationError={guidanceUnavailable ? null : calculationError} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} onreloadmarket={() => void inventory.reloadMarket()} onretry={() => workspace.calculationEpoch += 1} {tradeAllowance}
+  ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} priceRule={pricing.rule} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} {results} ready={calculationsReady && !calculationError && !workspace.picksPending} pending={!guidanceUnavailable && (workspace.picksPending || (hasInventory && !inventory.market && !inventory.marketLoadError))} {hasInventory} {restoring} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} adviceError={filterState.adviceOnly ? null : advisorResult.error} adviceRetrying={advisorResult.phase === 'loading'} historyNote={workspace.historyNote} calculationError={guidanceUnavailable ? null : calculationError} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} onreloadmarket={() => void inventory.reloadMarket()} onretry={() => workspace.calculationEpoch += 1} {tradeAllowance}
   scanning={inventory.pullingInventory} scanText={inventory.lastUpdated ? t('gaming.scannedAgo', { age: inventoryFreshness }) : restoring ? t('shell.loadingScan') : t('gaming.notScanned')}
   wfmStatus={listing.wfmStatus} {ordersUnlocking} {autoScan} overlayPort={transport}
   ordersInput={{ get transport() { return transport; }, get market() { return inventory.market; }, get sessionEpoch() { return listing.sessionEpoch; }, onauthrequired: (code) => void quietUnlockForOrders(code), asked: ordersAsked, onsummary: (s) => (listing.ordersSummary = s), get healthPrefs() { return pricing.healthPrefs; }, onchanged: refreshHoldings, get onkeeprules() { return keepRulesAction; } }}
@@ -841,6 +841,10 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
       <div class="ui-notice" data-tone="bad" role="status">{t('shell.adviceUnavailable', { error: advisorResult.error })} <button class="btn" {@attach busy(() => advisorResult.phase === 'loading')} onclick={() => workspace.calculationEpoch += 1}>{advisorResult.phase === 'loading' ? t('shell.retryingCalculations') : t('shell.retryCalculations')}</button></div>
     {/if}
 
+    {#if hasInventory && workspace.historyNote && ['sell', 'sets', 'session'].includes(effectiveView)}
+      <div class="ui-notice" role="status">{t(workspace.historyNote === 'loading' ? 'shell.historyLoading' : 'shell.historyMissing')}</div>
+    {/if}
+
     <!-- Each view stays mounted once visited and is hidden while another is
          on screen, so a search, a page, a scroll position or a half-written
          draft is still there on return. -->
@@ -857,7 +861,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
         bind:tableView={workspace.tableView} bind:sort={workspace.sort}
         resolved={inventory.resolved} allocation={allocationMatches ? protection.state : null} {results} deltas={inventory.deltas} {totalPotential}
         prevSummary={listingsUnknown ? null : prevSummary} {sinceScan} ordersSummary={listingsUnknown ? null : listing.ordersSummary}
-        {marketFreshness} {marketStaleness} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} onreloadmarket={() => void inventory.reloadMarket()}
+        picksPending={workspace.picksPending || (hasInventory && !inventory.market && !inventory.marketLoadError)} {marketFreshness} {marketStaleness} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} onreloadmarket={() => void inventory.reloadMarket()}
         {listableRows} {availableTags} {availableTypes}
         {visibleColumns} {presetSort} {emptyReason}
         columnsCustomized={filters.columnKey in filters.columnChoice} oncolumnschange={(columns) => filters.setColumns(columns)}

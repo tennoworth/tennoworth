@@ -26,6 +26,7 @@ permissions = [
   "allow-community-riven-prices",
   "allow-wfm-access-status",
   "allow-evaluate-domain",
+  "allow-sell-advice",
   "allow-scan-inventory",
   "allow-import-snapshot",
   "allow-encrypt-snapshot",

@@ -1,1 +1,1 @@
-{"event":"notifications-changed","market_event":"market-refreshed","categories":["trades","watches","baro","calendar","digest","announcements"]}
+{"event":"notifications-changed","market_event":"market-refreshed","history_event":"history-refreshed","categories":["trades","watches","baro","calendar","digest","announcements"]}

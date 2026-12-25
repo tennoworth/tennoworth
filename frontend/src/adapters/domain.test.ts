@@ -33,19 +33,15 @@ describe('native domain transport', () => {
     invoke.mockResolvedValue({ operation: 'trade_session', result: { rows: [{ key: 'unexpected' }] } });
     await expect(evaluateTradeSession({ candidates: [], mode: 'fast', budget: 1, target: null })).rejects.toThrow('unknown item');
   });
-  it('sends only requested history medians from a public-sized archive', async () => {
+  // Native reads the snapshot and the price history itself, so the tray, the
+  // digest and Sell cannot be answered from different inputs.
+  it('asks for advice by the snapshot on screen, sending neither prices nor history', async () => {
     const invoke = invokeMock();
-    invoke.mockResolvedValue({ operation: 'advisor', result: {} });
-    const median = Array.from({ length: 365 }, () => 20);
-    const items = Object.fromEntries(Array.from({ length: 4_000 }, (_, i) => [`item_${i}`, { median, volume: median, subtype: null }]));
-    await evaluateAdvisor({ slugs: ['item_1', 'item_1'], now_ms: 0,
-      market: { items: { item_1: { median_now: 20 }, unrelated: { median_now: 50 } }, usage: { unrelated: 'large' }, calendar: {}, set_to_parts: {} },
-      history: { start: '2025-01-01', items } });
-    const input = invoke.mock.calls[0][1].request.input;
-    expect(input.slugs).toEqual(['item_1']);
-    expect(input.history).toEqual({ start: '2025-01-01', items: { item_1: { median } } });
-    expect(input.market).toEqual({ items: { item_1: { median_now: 20 } }, calendar: {}, set_to_parts: {} });
-    expect(JSON.stringify(input).length).toBeLessThan(2_000);
+    invoke.mockResolvedValue({ verdicts: {}, history: 'current' });
+    await expect(evaluateAdvisor({ slugs: ['item_1', 'item_1', 'item_2'], snapshot: '2026-12-01T00:00:00Z' })).resolves.toEqual({ verdicts: {}, history: 'current' });
+    expect(invoke.mock.calls).toEqual([['sell_advice', { slugs: ['item_1', 'item_2'], snapshot: '2026-12-01T00:00:00Z' }]]);
+    invoke.mockRejectedValue({ code: 'snapshot_changed', message: 'The market prices changed. Try again.' });
+    await expect(evaluateAdvisor({ slugs: [], snapshot: 'x' })).rejects.toBeInstanceOf(DesktopCmdError);
   });
 
 });

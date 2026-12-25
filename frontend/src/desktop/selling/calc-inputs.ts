@@ -1,4 +1,3 @@
-import type { History } from '../../domain/history';
 import type { Market, OwnedRecord } from '../../contracts/data';
 
 /**
@@ -25,7 +24,6 @@ export interface CalcInputs {
   available: ReadonlyMap<string, number>;
   sparesOnly: boolean;
   /** Loaded on demand; advice degrades to calendar-only rules without it. */
-  advisorHistory: History | null;
   /** The complete sets the owned parts make, which Sell can offer as rows. */
   setSlugs: readonly string[];
 }
@@ -88,7 +86,6 @@ export function scoreInput(inputs: CalcInputs, kind: ScoreKind): ScoreRun | null
 export interface AdvisorRun {
   slugs: string[];
   market: Market;
-  history: History | null;
 }
 
 /** Advice additionally needs a calendar to reason about; without one it cannot
@@ -102,7 +99,6 @@ export function advisorInput(inputs: CalcInputs): AdvisorRun | null {
     // set the calendar says to hold must not head the picks.
     slugs: [...[...inputs.owned.values()].map((row) => row.slug), ...inputs.setSlugs],
     market,
-    history: inputs.advisorHistory,
   };
 }
 

@@ -59,7 +59,7 @@ it('says a set without a price has nothing to compare, not that its parts win', 
 it('gives a set the answer its Sell row gives, for a dip, a peak and a calendar override', () => {
   const at = (name: string) => {
     const c = timing.cases.find(x => x.name === name)!;
-    return { entry: { avg: c.price, median_now: c.price, low_sell: c.low_sell, top_buy: c.top_buy, vol: c.vol, vol_28d: c.vol_28d, donch_top_90d: c.top, donch_bot_90d: c.bot, buys: 1, sells: 1, ratio: 1 }, timing: c.expected as ScoredInventoryFact['timing'] };
+    return { entry: { avg: c.price, median_now: c.price, median_90d: c.median, low_sell: c.low_sell, top_buy: c.top_buy, vol: c.vol, vol_28d: c.vol_28d, donch_top_90d: c.top, donch_bot_90d: c.bot, buys: 1, sells: 1, ratio: 1 }, timing: c.expected as ScoredInventoryFact['timing'] };
   };
   const vaulted: Verdict = { advice: 'hold', cause: { kind: 'post_vault', days: 21 }, reasons: ['vaulted 21 d ago - the post-vault ramp typically runs for months'] };
   const sellRow = (case_: ReturnType<typeof at>, verdict?: Verdict) => {
@@ -87,6 +87,12 @@ it('gives a set the answer its Sell row gives, for a dip, a peak and a calendar 
   const peak = at('peak on heavy volume stays a peak');
   expect(dip.timing).toBe('hold');
   expect(peak.timing).toBe('peak');
+  // A note names what it is about: a price falling on heavy selling is no reprint.
+  const drop = at('flooded dip');
+  const reprint: Verdict = { advice: 'neutral', cause: { kind: 'reprint', until: '2027-01-08' }, reasons: ['Prime Resurgence is reprinting it until 2027-01-08'] };
+  expect(sellRow(drop)?.act).toBeNull();
+  expect(setPicksTag(drop)).toBe('falling');
+  expect(setPicksTag(drop, reprint)).toBe('reprint');
   const cases: [ReturnType<typeof at>, Verdict | undefined, string][] = [[dip, undefined, 'Wait'], [peak, undefined, 'Sell now'], [peak, vaulted, 'Wait']];
   for (const [case_, verdict, expected] of cases) {
     const sell = sellRow(case_, verdict);

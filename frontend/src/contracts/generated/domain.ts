@@ -2,6 +2,8 @@
 
 export type Advice = "sell_now" | "hold" | "neutral";
 
+export type AdviceAnswer = { verdicts: { [key in string]: Verdict }, history: HistoryState, };
+
 export type AdvisorRequest = { slugs: Array<string>, market: unknown, history: unknown, now_ms: number, };
 
 export type BaroPick = { name: string, platPerDucat: number, };
@@ -44,7 +46,7 @@ export type DemandRead = { usage: UsageEntry | null, inherited: boolean, liquidi
 
 export type DomainRequest = { "operation": "normalize_inventory", "input": InventoryRequest } | { "operation": "score_inventory", "input": ScoreInventoryRequest } | { "operation": "trade_session", "input": SessionRequest } | { "operation": "advisor", "input": AdvisorRequest } | { "operation": "history", "input": HistoryRequest } | { "operation": "relic_plan", "input": PlannerRequest } | { "operation": "set_recos", "input": PlannerRequest } | { "operation": "complete_sets", "input": PlannerRequest } | { "operation": "ducat_plan", "input": DucatRequest } | { "operation": "baro_value", "input": BaroRequest } | { "operation": "build_plan", "input": BuildRequest };
 
-export type DomainResponse = { "operation": "normalize_inventory", "result": NormalizedInventory } | { "operation": "score_inventory", "result": Array<ScoredInventoryFact> } | { "operation": "trade_session", "result": SessionPlan } | { "operation": "advisor", "result": { [key in string]: Verdict } } | { "operation": "history", "result": HistoryAnalysis } | { "operation": "relic_plan", "result": Array<RelicPlanEntry> } | { "operation": "set_recos", "result": Array<SetReco> } | { "operation": "complete_sets", "result": Array<CompleteSet> } | { "operation": "ducat_plan", "result": DucatResult } | { "operation": "baro_value", "result": BaroValue } | { "operation": "build_plan", "result": BuildResult };
+export type DomainResponse = { "operation": "normalize_inventory", "result": NormalizedInventory } | { "operation": "score_inventory", "result": Array<ScoredInventoryFact> } | { "operation": "trade_session", "result": SessionPlan } | { "operation": "advisor", "result": AdviceAnswer } | { "operation": "history", "result": HistoryAnalysis } | { "operation": "relic_plan", "result": Array<RelicPlanEntry> } | { "operation": "set_recos", "result": Array<SetReco> } | { "operation": "complete_sets", "result": Array<CompleteSet> } | { "operation": "ducat_plan", "result": DucatResult } | { "operation": "baro_value", "result": BaroValue } | { "operation": "build_plan", "result": BuildResult };
 
 export type DucatPlan = { picks: Array<ScrapCandidate>, ducats: number, platGivenUp: number, short: number, heldBack: Array<ScrapCandidate>, };
 
@@ -63,6 +65,8 @@ export type HistoryAnalysis = { points: Array<[number, number]>, stats: YearStat
 export type HistoryRequest = { series: HistorySeries, min_days: number | null, buckets: number | null, };
 
 export type HistorySeries = { median: Array<number | null>, volume: Array<number>, subtype: string | null, };
+
+export type HistoryState = "current" | "loading" | "missing";
 
 export type InventoryMarket = { catalog: { [key in string]: string }, path_to_info: { [key in string]: InventoryPathInfo },
 /**

@@ -7,7 +7,7 @@ use crate::{
     },
     persistence::Db,
     services::market::cache::{self as market, MarketCache},
-    services::market::sellables::{self, MarketData},
+    services::market::sellables::{self, AdviceSource, MarketData},
     services::notifications::{self, Candidate},
 };
 use market_domain::{
@@ -17,10 +17,13 @@ use market_domain::{
 };
 use serde_json::Value;
 use std::collections::BTreeSet;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 pub const MARKET_EVENT: &str = "market-refreshed";
+pub const HISTORY_EVENT: &str = "history-refreshed";
+const REFRESH_EVERY: Duration = Duration::from_secs(15 * 60);
 const DAY: i64 = 86400;
 fn string<'a>(v: &'a Value, key: &str) -> &'a str {
     v.get(key).and_then(Value::as_str).unwrap_or("")
@@ -362,13 +365,14 @@ fn calendar_candidate(
 }
 
 pub fn digest(
-    market: &Value,
+    source: &AdviceSource,
     rows: &[sellables::SellableRow],
     inventory_at: &str,
     now: i64,
     local_day: &str,
     local_hour: u32,
 ) -> Option<Candidate> {
+    let market = &source.market;
     if local_hour < 18
         || rows.is_empty()
         || !fresh(string(market, "updated_at"), now)
@@ -376,7 +380,7 @@ pub fn digest(
     {
         return None;
     }
-    let picks = sellables::top_picks(rows, market, now, sell_priority::MAX_PICKS);
+    let picks = sellables::top_picks(rows, source, now, sell_priority::MAX_PICKS);
     if picks.is_empty() {
         return None;
     }
@@ -404,7 +408,7 @@ pub fn digest(
 fn evaluate(app: &AppHandle) {
     let db = app.state::<Db>();
     let cache = app.state::<MarketCache>();
-    let Some(raw) = MarketData::raw(&cache) else {
+    let Some(source) = AdviceSource::load(&cache) else {
         return;
     };
     let market = MarketData::load(&cache);
@@ -433,12 +437,17 @@ fn evaluate(app: &AppHandle) {
         .filter(|rec| rec.count > 0.0)
         .map(|rec| rec.slug.clone())
         .collect();
-    for candidate in scheduled(&raw, &held, owned.as_deref(), now) {
+    for candidate in scheduled(&source.market, &held, owned.as_deref(), now) {
         notifications::send(app, candidate);
+    }
+    // The digest names a day's picks once, so it waits for the prices that rank
+    // them; the next check is a minute away.
+    if !cache.history_answered() {
+        return;
     }
     let local = jiff::ZonedDateTime::now();
     if let Some(candidate) = digest(
-        &raw,
+        &source,
         &sellables::rank_sellables(
             &db,
             &market,
@@ -455,6 +464,31 @@ fn evaluate(app: &AppHandle) {
         tracing::warn!("notification cleanup failed: {e}");
     }
 }
+/// Keep the price history current. The first advice of a run waits for its
+/// first answer, and that answer is news to the page even when nothing was
+/// downloaded: it stops saying the history is loading.
+fn watch_history(app: AppHandle, on_refresh: Arc<impl Fn(&AppHandle) + Send + Sync + 'static>) {
+    if let Err(e) = std::thread::Builder::new()
+        .name("price-history".into())
+        .spawn(move || {
+            let mut first = true;
+            loop {
+                let history = app.state::<MarketCache>().refresh_history();
+                if history.updated {
+                    on_refresh(&app);
+                }
+                if history.updated || first {
+                    let _ = app.emit(HISTORY_EVENT, ());
+                }
+                first = false;
+                std::thread::sleep(REFRESH_EVERY);
+            }
+        })
+    {
+        tracing::error!("price history refresh could not start: {e}");
+    }
+}
+
 /// Start the reminder loop.
 ///
 /// `on_market_refresh` is the presentation work a refreshed market implies -
@@ -462,13 +496,15 @@ fn evaluate(app: &AppHandle) {
 /// replaced. It is injected by the composition root rather than called here
 /// because the tray is the shell's, and a service that names the shell layer
 /// cannot be used without it.
-pub fn start(app: AppHandle, on_market_refresh: impl Fn(&AppHandle) + Send + 'static) {
+pub fn start(app: AppHandle, on_market_refresh: impl Fn(&AppHandle) + Send + Sync + 'static) {
+    let on_market_refresh = Arc::new(on_market_refresh);
+    watch_history(app.clone(), Arc::clone(&on_market_refresh));
     if let Err(e) = std::thread::Builder::new()
         .name("notification-reminders".into())
         .spawn(move || {
             let mut refreshed: Option<Instant> = None;
             loop {
-                if refreshed.is_none_or(|t| t.elapsed() >= Duration::from_secs(15 * 60)) {
+                if refreshed.is_none_or(|t| t.elapsed() >= REFRESH_EVERY) {
                     let announcements =
                         market::refresh_announcements(&app.state::<MarketCache>().dir());
                     if announcements.updated {
@@ -477,7 +513,7 @@ pub fn start(app: AppHandle, on_market_refresh: impl Fn(&AppHandle) + Send + 'st
                         }
                         let _ = app.emit(crate::services::announcements::EVENT, ());
                     }
-                    let result = market::refresh(&app.state::<MarketCache>().dir());
+                    let result = app.state::<MarketCache>().refresh_market();
                     if result.updated {
                         on_market_refresh(&app);
                         let _ = app.emit(MARKET_EVENT, ());
@@ -603,7 +639,7 @@ mod tests {
             })
             .collect();
         let notice = digest(
-            &fixture["market"],
+            &sellables::dates_only(fixture["market"].clone()),
             &rows,
             fixture["inventory_at"].as_str().unwrap(),
             stamp(fixture["now"].as_str().unwrap()).unwrap(),
@@ -741,7 +777,7 @@ mod tests {
     #[test]
     fn digest_requires_fresh_inventory_prices_and_local_evening() {
         let now = stamp(START).unwrap();
-        let m = json!({"updated_at": START});
+        let m = sellables::dates_only(json!({"updated_at": START}));
         let rows = vec![sellables::SellableRow {
             name: "Part".into(),
             slug: "part".into(),
@@ -764,7 +800,7 @@ mod tests {
     #[test]
     fn digest_names_only_what_top_picks_would() {
         let now = stamp(START).unwrap();
-        let m = json!({"updated_at": START});
+        let m = sellables::dates_only(json!({"updated_at": START}));
         let row = |name: &str, score: f64, patience: bool, hold: bool| sellables::SellableRow {
             timing: if hold {
                 market_domain::scoring::Timing::Hold
@@ -794,10 +830,10 @@ mod tests {
     #[test]
     fn digest_follows_the_calendar_advice_as_top_picks_do() {
         let now = stamp(START).unwrap();
-        let m = json!({"updated_at": START, "calendar": {"primes": {
+        let m = sellables::dates_only(json!({"updated_at": START, "calendar": {"primes": {
             "held_set": {"vaulted": false, "est_vault_date": "2026-09-14"},
             "new_set": {"released": "2026-09-01"},
-        }}});
+        }}}));
         let row = |slug: &str, score: f64| sellables::SellableRow {
             name: slug.into(),
             slug: slug.into(),

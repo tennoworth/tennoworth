@@ -4,9 +4,12 @@
 //! copy) and the webview's `historyProblem` (frontend/src/domain/history.ts).
 //! The cases are tests/fixtures/history/cases.json, which both languages read.
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use jiff::civil::Date;
+use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{json, Value};
 use ts_rs::TS;
 
 use crate::stamp;
@@ -68,11 +71,62 @@ pub fn history_problem(doc: &Value) -> Option<&'static str> {
 /// A fetched `history.json`'s `generated_at`, when the body is a document
 /// the readers accept.
 pub fn validated_history_stamp(body: &str) -> Option<String> {
-    let doc: Value = serde_json::from_str(body).ok()?;
-    if history_problem(&doc).is_some() {
+    let doc = read::<IgnoredAny>(body)?;
+    doc.generated_at?.as_str().map(str::to_string)
+}
+
+/// The document's own fields, with each item's series read as `T`. The file is
+/// ~10 MB and holds three million numbers, which as a [`Value`] take 240 MB,
+/// so a reader names the part it wants.
+#[derive(Deserialize)]
+struct Document<T> {
+    start: Option<Value>,
+    days: Option<Value>,
+    generated_at: Option<Value>,
+    through: Option<Value>,
+    missing_days: Option<Value>,
+    items: Option<BTreeMap<String, T>>,
+}
+
+/// `None` for a body that is not a history document the readers accept.
+fn read<T: DeserializeOwned>(body: &str) -> Option<Document<T>> {
+    // A struct can also be read from an array, which is no document.
+    if !body.trim_start().starts_with('{') {
         return None;
     }
-    doc.get("generated_at")?.as_str().map(str::to_string)
+    let doc: Document<T> = serde_json::from_str(body).ok()?;
+    let outline = json!({
+        "start": doc.start, "days": doc.days, "generated_at": doc.generated_at,
+        "through": doc.through, "missing_days": doc.missing_days,
+        "items": doc.items.is_some().then(|| json!({})),
+    });
+    history_problem(&outline).is_none().then_some(doc)
+}
+
+/// The start date and daily medians of the items `market`'s prime calendar
+/// dates, in the shape the advisor reads: it looks at no other item's history.
+/// `None` for a body that is not a history document.
+pub fn dated_medians(body: &str, market: &Value) -> Option<Value> {
+    #[derive(Deserialize)]
+    struct Series {
+        median: Vec<Option<f64>>,
+    }
+    let doc = read::<Series>(body)?;
+    let mut items = doc.items?;
+    let dated: BTreeSet<String> = crate::advisor::dated_slugs(market, items.keys());
+    items.retain(|slug, _| dated.contains(slug));
+    let medians: serde_json::Map<String, Value> = items
+        .into_iter()
+        .map(|(slug, series)| (slug, json!({ "median": series.median })))
+        .collect();
+    // The window ends on the last day held, so a file that does not name that
+    // day still says how old it is.
+    let through = doc.through.filter(|day| !day.is_null()).or_else(|| {
+        let start = Date::strptime("%Y-%m-%d", doc.start.as_ref()?.as_str()?).ok()?;
+        let end = start + stamp::days(doc.days.as_ref()?.as_f64()? as i64 - 1);
+        Some(end.to_string().into())
+    });
+    Some(json!({ "start": doc.start, "through": through, "items": medians }))
 }
 
 /// The fields of a snapshot item that say how WFM tiers it.

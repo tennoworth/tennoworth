@@ -181,10 +181,16 @@ mod tests {
                 .unwrap()
                 .iter()
                 .filter(|case| {
+                    let expected = if operation == "advisor" {
+                        let dated = !case["request"]["history"].is_null();
+                        json!({ "verdicts": case["expected"], "history": if dated { "current" } else { "missing" } })
+                    } else {
+                        case["expected"].clone()
+                    };
                     assert_answers(
                         operation,
                         &case["request"],
-                        &case["expected"],
+                        &expected,
                         &case["name"],
                     )
                 })

@@ -141,7 +141,7 @@ async function refuseAdvice(page: Page) {
     w.__release = () => { for (const fail of held.splice(0)) fail(); };
     type Invoke = (cmd: string, args?: { request?: { operation?: string } }) => Promise<unknown>;
     const refuses = (cmd: string, args?: { request?: { operation?: string } }) =>
-      w.__refuseAdvice && cmd === 'evaluate_domain' && args?.request?.operation === 'advisor';
+      w.__refuseAdvice && cmd === 'sell_advice';
     const refusing = (invoke: Invoke): Invoke => (cmd, args) => {
       if (!refuses(cmd, args)) return invoke(cmd, args);
       w.__refused += 1;

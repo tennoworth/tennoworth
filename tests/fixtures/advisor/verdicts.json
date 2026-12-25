@@ -36,6 +36,7 @@
       },
       "history": {
         "start": "2026-01-01",
+        "through": "2026-08-20",
         "days": 30,
         "items": {
           "example_prime_part": {
@@ -210,6 +211,7 @@
       },
       "history": {
         "start": "2026-01-01",
+        "through": "2026-08-20",
         "days": 200,
         "items": {
           "example_prime_part": {
@@ -276,6 +278,7 @@
       },
       "history": {
         "start": "2026-01-01",
+        "through": "2026-08-20",
         "days": 200,
         "items": {
           "example_prime_part": {
@@ -342,6 +345,7 @@
       },
       "history": {
         "start": "2026-01-01",
+        "through": "2026-08-20",
         "days": 200,
         "items": {
           "example_prime_part": {
@@ -408,6 +412,7 @@
       },
       "history": {
         "start": "2026-01-01",
+        "through": "2026-08-20",
         "days": 200,
         "items": {
           "example_prime_part": {
@@ -589,6 +594,7 @@
       },
       "history": {
         "start": "2026-01-01",
+        "through": "2026-08-20",
         "days": 30,
         "items": {
           "example_prime_part": {
@@ -661,6 +667,7 @@
       },
       "history": {
         "start": "2026-01-01",
+        "through": "2026-08-20",
         "days": 30,
         "items": {
           "example_prime_part": {
@@ -727,6 +734,7 @@
       },
       "history": {
         "start": "2026-01-01",
+        "through": "2026-08-20",
         "days": 200,
         "items": {
           "example_prime_part": {
@@ -868,6 +876,7 @@
       },
       "history": {
         "start": "2026-01-01",
+        "through": "2026-08-20",
         "days": 30,
         "items": {
           "weapon_prime_part": {
@@ -975,6 +984,7 @@
       },
       "history": {
         "start": "2026-01-01",
+        "through": "2026-08-20",
         "days": 30,
         "items": {
           "weapon_prime_part": {
@@ -1081,6 +1091,7 @@
       },
       "history": {
         "start": "2026-01-01",
+        "through": "2026-08-20",
         "days": 30,
         "items": {
           "weapon_prime_part": {

@@ -28,3 +28,15 @@ for (const theme of ['light', 'dark'] as const) {
     }
   });
 }
+
+test('Sell gives picks without a price history and says what they rest on', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample=no-history');
+  await expect(page.locator('table.picks-table:not(.pending)')).toBeVisible();
+  await expect(page.getByText('Price history is unavailable')).toBeVisible();
+  await page.goto('/?preview-desktop&sample=no-history&gaming');
+  await expect(page.locator('.gm-row').first()).toBeVisible();
+  await expect(page.getByText('Price history is unavailable')).toBeVisible();
+  await page.goto('/?preview-desktop&sample');
+  await expect(page.locator('table.picks-table:not(.pending)')).toBeVisible();
+  await expect(page.getByText('Price history is')).toHaveCount(0);
+});
