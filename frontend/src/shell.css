@@ -830,6 +830,9 @@
   table.tw.set-table th.l[data-shell] { width: auto; min-width: 0; }
   .set-table .rank[data-shell] { display: inline-block; min-width: 1.25rem; color: var(--muted); font-family: var(--font-mono); }
   table.tw.set-table .set-name[data-shell] { width: 30%; min-width: 13rem; }
+  /* A tag that wraps starts under the set's name, past its rank and picture. */
+  html[data-density="visual"] .set-table td.set-name[data-shell] { padding-inline-start: calc(var(--inset) + 2 * var(--s6)); text-indent: calc(-2 * var(--s6)); }
+  html[data-density="visual"] .set-table td.set-name > *[data-shell] { text-indent: 0; }
   .set-table td.set-name a[data-shell] { font-weight: 600; margin-right: var(--s2); }
   .set-table td.set-name .kind[data-shell], .set-table td.set-name .tag[data-shell] { margin-right: var(--s1); }
   .set-table td.verb[data-shell] { font-weight: 600; white-space: nowrap; }
@@ -837,6 +840,8 @@
   table.tw.set-table .reco-detail[data-shell] { width: 50%; min-width: 20rem; }
   .set-table td.reco-detail[data-shell] { color: var(--muted); }
   .kind[data-shell] {
+    display: inline-block;
+    white-space: nowrap;
     font-size: var(--text-caption);
     letter-spacing: 0.05em;
     text-transform: uppercase;

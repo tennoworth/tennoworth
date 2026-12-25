@@ -411,14 +411,14 @@
     cursor: pointer;
     font: inherit;
   }
+  .scroll tbody tr:last-child > td { border-bottom: 0; }
   button.linkish:hover:not(:disabled) { color: var(--accent, var(--fg)); }
   button.linkish:disabled { cursor: default; text-decoration: none; color: var(--muted); }
   .scroll {
     overflow: auto;
     min-height: 5rem;
-    margin: var(--s3) 0;
+    margin: var(--s3) 0 0;
     border-top: 1px solid var(--border);
-    border-bottom: 1px solid var(--border);
   }
   table {
     width: 100%;
@@ -514,7 +514,7 @@
     .scroll {
       flex: 1 1 7rem;
       min-height: 5rem;
-      margin: var(--s2) 0;
+      margin: var(--s2) 0 0;
     }
     footer { padding: var(--s2) var(--s3); }
   }
