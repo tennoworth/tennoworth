@@ -6,13 +6,13 @@
       "request": {
         "sets": [{ "slug": "example_set", "parts": { "barrel": 2, "blueprint": 1, "receiver": 1 }, "takes_copies": true }],
         "parts": [
-          { "slug": "barrel", "owned": 5, "available": 5, "low_sell": 12 },
-          { "slug": "receiver", "owned": 2, "available": 2, "low_sell": 14 },
-          { "slug": "blueprint", "owned": 2, "available": 2, "low_sell": 18 }
+          { "slug": "barrel", "owned": 5, "available": 5, "market": { "low_sell": 12 } },
+          { "slug": "receiver", "owned": 2, "available": 2, "market": { "low_sell": 14 } },
+          { "slug": "blueprint", "owned": 2, "available": 2, "market": { "low_sell": 18 } }
         ]
       },
       "result": {
-        "sets": [{ "slug": "example_set", "owned": 2, "copies": 2, "parts_low_sell": 56 }],
+        "sets": [{ "slug": "example_set", "owned": 2, "copies": 2, "parts_price": 56 }],
         "available": { "barrel": 1, "blueprint": 0, "receiver": 0 },
         "in_sets": { "barrel": 4, "blueprint": 2, "receiver": 2 }
       }
@@ -22,12 +22,12 @@
       "request": {
         "sets": [{ "slug": "x_set", "parts": { "a": 1, "b": 2 }, "takes_copies": true }],
         "parts": [
-          { "slug": "a", "owned": 3, "available": 1, "low_sell": 10 },
-          { "slug": "b", "owned": 6, "available": 6, "low_sell": 5 }
+          { "slug": "a", "owned": 3, "available": 1, "market": { "low_sell": 10 } },
+          { "slug": "b", "owned": 6, "available": 6, "market": { "low_sell": 5 } }
         ]
       },
       "result": {
-        "sets": [{ "slug": "x_set", "owned": 3, "copies": 1, "parts_low_sell": 20 }],
+        "sets": [{ "slug": "x_set", "owned": 3, "copies": 1, "parts_price": 20 }],
         "available": { "a": 0, "b": 4 },
         "in_sets": { "a": 1, "b": 2 }
       }
@@ -47,8 +47,8 @@
       },
       "result": {
         "sets": [
-          { "slug": "a_set", "owned": 1, "copies": 1, "parts_low_sell": null },
-          { "slug": "b_set", "owned": 1, "copies": 0, "parts_low_sell": null }
+          { "slug": "a_set", "owned": 1, "copies": 1, "parts_price": null },
+          { "slug": "b_set", "owned": 1, "copies": 0, "parts_price": null }
         ],
         "available": { "a": 0, "b": 1, "shared": 0 },
         "in_sets": { "a": 1, "shared": 1 }
@@ -58,10 +58,10 @@
       "name": "a set that does not take copies leaves its parts free",
       "request": {
         "sets": [{ "slug": "x_set", "parts": { "a": 1 }, "takes_copies": false }],
-        "parts": [{ "slug": "a", "owned": 2, "available": 2, "low_sell": 7 }]
+        "parts": [{ "slug": "a", "owned": 2, "available": 2, "market": { "low_sell": 7 } }]
       },
       "result": {
-        "sets": [{ "slug": "x_set", "owned": 2, "copies": 0, "parts_low_sell": 7 }],
+        "sets": [{ "slug": "x_set", "owned": 2, "copies": 0, "parts_price": 7 }],
         "available": { "a": 2 },
         "in_sets": {}
       }
@@ -70,10 +70,10 @@
       "name": "a whole set owned but not enough copies free to sell one",
       "request": {
         "sets": [{ "slug": "x_set", "parts": { "a": 2 }, "takes_copies": true }],
-        "parts": [{ "slug": "a", "owned": 3, "available": 1, "low_sell": 0 }]
+        "parts": [{ "slug": "a", "owned": 3, "available": 1, "market": { "low_sell": 0 } }]
       },
       "result": {
-        "sets": [{ "slug": "x_set", "owned": 1, "copies": 0, "parts_low_sell": null }],
+        "sets": [{ "slug": "x_set", "owned": 1, "copies": 0, "parts_price": null }],
         "available": { "a": 1 },
         "in_sets": {}
       }

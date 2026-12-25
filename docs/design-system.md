@@ -498,10 +498,16 @@ words ("No visible buy order takes your …") instead of printing sums of zero.
 An item is worth one thing on every page: its clearing price, what a copy
 would likely sell for (`market_domain::math::sell_priority::sale_value`). Stack
 value and its total, the change since the last scan, Set picks, Trade Session,
-relic values, Gaming Mode's picks, the tray and the digest all state that value.
+relic values, the relic overlay, Gaming Mode's picks, the tray and the digest all
+state that value. The overlay's live refresh replaces the snapshot's lowest ask
+and runs the same rule again, so a 1p listing neither prices a 38p part nor takes
+its BEST. Set or parts is decided on it too: the muted figure under a set row's
+Low ask is what its parts would sell for, not what they ask.
 A different figure says what it is: a listing review totals "at these prices", a
-Gaming Mode pick "lists at" the player's price rule beside its value, a set row's
-Low ask compares asks, and the Watches search says "Avg". Stack value shows the
+Gaming Mode pick "lists at" the player's price rule beside its value, and the
+Watches search says "Avg". Trade Session plans listings, which are whole
+platinum, so it rounds each copy's value up: two copies at 22.5p are 45p in Sell
+and 46p in a session. Stack value shows the
 price it used as `@38` when that is not the Low ask in the row. Avg and Raw value
 are optional columns that no preset turns on, and the Min price filter reads the
 clearing price, not the average.
@@ -963,8 +969,8 @@ of a column. Three marks on a header cell define its column, and
   its left, from the header to the last row. Mark groups, never every column:
   Sell is item | holdings | priority | market | advice and value.
 - A complete prime set the owned parts make is a Sell row of its own, tagged
-  `set`, with its parts named in a muted line under the name and their
-  combined ask under the set's low ask. Its Advice cell carries the verdict -
+  `set`, with its parts named in a muted line under the name and what they
+  would sell for together under the set's low ask. Its Advice cell carries the verdict -
   `set` (good) or `parts` (neutral) with the gap on a muted second line,
   since a gap inside the tag would not fit the column - and the reason in its
   tooltip. A set that loses is listed only in the Sets view, with nothing to

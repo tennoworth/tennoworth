@@ -23,13 +23,13 @@ owned: number,
  */
 copies: number,
 /**
- * What one set's worth of parts asks for together; null when a part
- * has no ask.
+ * What one set's worth of parts would sell for together; null when a
+ * part has no price.
  */
-parts_low_sell: number | null,
+parts_price: number | null,
 /**
- * [`sells_as_set`] on the set's and its parts' asks, when the request
- * gave the set's.
+ * [`sells_as_set`] on the set and its parts, when the request gave the
+ * set's market figures.
  */
 set_wins?: boolean, };
 
@@ -795,9 +795,9 @@ export type PartStock = { slug: string, owned: number,
  */
 available: number,
 /**
- * The part's lowest ask, for what a set's parts ask together.
+ * The part's market figures, for what a set's parts sell for together.
  */
-low_sell?: number, };
+market?: unknown, };
 
 export type PhaseRequest = {
 /**
@@ -1469,10 +1469,10 @@ parts: { [key in string]: number },
  */
 takes_copies: boolean,
 /**
- * The set's lowest ask and 48h volume, for its set-or-parts answer
+ * The set's market figures, for its set-or-parts answer
  * ([`AllocatedSet::set_wins`]).
  */
-set_low_sell?: number, set_vol?: number, };
+market?: unknown, };
 
 export type SetVerdict = { wins: boolean,
 /**

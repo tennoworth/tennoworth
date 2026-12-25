@@ -1,4 +1,5 @@
 use crate::math::sell_priority::{sale_value, PricedEntry};
+use crate::scoring::ScoringMarketEntry;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;

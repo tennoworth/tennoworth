@@ -1139,7 +1139,29 @@ mod tests {
             value(json!({"avg": 15, "low_sell": 200, "thin_median": 15, "vol": 2})),
             67.5
         );
+        // Counterweight: 21 asks up to 1,000p and no sale in 48 hours.
+        assert_eq!(
+            value(
+                json!({"avg": 22.5, "low_sell": 1000, "median_now": 1000, "median_90d": 22.5, "vol": 0})
+            ),
+            101.25
+        );
         assert_eq!(value(json!({"avg": 0, "low_sell": 0})), 0.0);
+    }
+
+    /// Lith A6: 30 sales near 3p under one 50p ask. The 5p floor reads the
+    /// price, so a price that followed the ask let the row through.
+    #[test]
+    fn a_lone_high_ask_does_not_lift_a_cheap_item_over_the_price_floor() {
+        let relic = |low_sell: f64| {
+            row(json!({
+                "avg": 3, "low_sell": low_sell, "median_now": 3, "median_90d": 3, "vol": 30,
+            }))
+        };
+        let floor = filters(json!({"min_price": DEFAULT_MIN_PRICE}));
+        let none: Vec<usize> = vec![];
+        assert_eq!(indices(&[relic(50.0)], &floor), none);
+        assert_eq!(indices(&[relic(3.0)], &floor), none);
     }
 
     #[test]

@@ -40,7 +40,15 @@ export type CompleteSet = { set_slug: string, set_name: string,
 /**
  * Whole sets the owned parts make.
  */
-copies: number, parts: Array<SetRecoPart>, set_low_sell: number, set_vol: number, parts_low_sell: number, set_wins: boolean, };
+copies: number, parts: Array<SetRecoPart>,
+/**
+ * What the set would sell for: its clearing price.
+ */
+set_price: number, set_vol: number,
+/**
+ * What one set's worth of the parts would sell for together.
+ */
+parts_price: number, set_wins: boolean, };
 
 export type DemandRead = { usage: UsageEntry | null, inherited: boolean, liquidity: Liquidity, band: MasteryBand | null, };
 

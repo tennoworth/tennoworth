@@ -529,8 +529,7 @@ fn reserve_set_copies(
                 slug: candidate.slug.clone(),
                 parts: candidate.components.clone()?,
                 takes_copies: true,
-                set_low_sell: None,
-                set_vol: None,
+                market: None,
             })
         })
         .collect();
@@ -545,7 +544,7 @@ fn reserve_set_copies(
                 slug: slug.clone(),
                 owned: *copies,
                 available: *copies,
-                low_sell: None,
+                market: None,
             })
             .collect(),
     });

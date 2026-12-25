@@ -129,7 +129,7 @@ export function splitByTrades<T>(rows: T[], trades: (row: T) => number, remainin
 }
 
 /** Each set's owned count, parts reference (what one set's worth of its
- *  parts asks) and whether it sells better than its parts, by the rule Sell
+ *  parts would sell for) and whether it sells better than its parts, by the rule Sell
  *  and Set picks answer with (planners::allocate_sets, sells_as_set). The
  *  verdict reads the cached snapshot as theirs do, so a live check on one
  *  part cannot turn the set's answer around here alone. The copies a set may
@@ -138,8 +138,8 @@ export function splitByTrades<T>(rows: T[], trades: (row: T) => number, remainin
 export function sessionSetReferences(parts: readonly SessionCandidate[], recipes: Record<string, Record<string, number>>, items: Record<string, MarketItemEntry | undefined>): AllocatedSet[] {
   return call({ op: 'allocate_sets', input: {
     sets: Object.entries(recipes).map(([slug, components]) => ({ slug, parts: components, takes_copies: true,
-      set_low_sell: items[slug]?.low_sell ?? undefined, set_vol: items[slug]?.vol ?? undefined })),
-    parts: parts.filter((part) => !part.subtype).map((part) => ({ slug: part.slug, owned: part.owned, available: part.sellable, low_sell: items[part.slug]?.low_sell ?? undefined })),
+      market: items[slug] })),
+    parts: parts.filter((part) => !part.subtype).map((part) => ({ slug: part.slug, owned: part.owned, available: part.sellable, market: items[part.slug] })),
   } }).sets;
 }
 

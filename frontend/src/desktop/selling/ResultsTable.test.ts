@@ -286,7 +286,7 @@ describe('the ducat Deal badge', () => {
 describe('set rows', () => {
   const setRow: SellRow = {
     ...ROW, slug: 'x_prime_set', name: 'X Prime Set', owned: 1, sellable: 1, low_sell: 63, advice: null,
-    set: { parts: 'Barrel, Blueprint, Receiver', partsLowSell: 42, gap: 21, setWins: true, setVol: 42 },
+    set: { parts: 'Barrel, Blueprint, Receiver', partsPrice: 42, gap: 21, setWins: true, setVol: 42 },
   };
   const part: SellRow = { ...ROW, slug: 'x_prime_barrel', name: 'X Prime Barrel', owned: 1, sellable: 0, advice: null, in_sets: 1 };
 
@@ -307,7 +307,7 @@ describe('set rows', () => {
     const tag = getByText('parts');
     expect(tag.classList.contains('set-wins')).toBe(false);
     expect(getByText('+12p')).toBeTruthy();
-    expect(tag.getAttribute('title')).toBe('Its parts ask 12p more than the set: sell the parts.');
+    expect(tag.getAttribute('title')).toBe('Its parts would sell for 12p more than the set: sell the parts.');
   });
 });
 
@@ -450,7 +450,7 @@ describe('one answer per row', () => {
   });
 
   it('shows a set row its answer beside the name, since its Advice cell holds set or parts', () => {
-    const a = advice({ row_advice: { act: 'wait', basis: 'price', overruled: false }, set: { parts: 'Barrel, Blueprint', partsLowSell: 42, gap: 21, setWins: true, setVol: 42 } });
+    const a = advice({ row_advice: { act: 'wait', basis: 'price', overruled: false }, set: { parts: 'Barrel, Blueprint', partsPrice: 42, gap: 21, setWins: true, setVol: 42 } });
     expect(a.text).toMatch(/^set/i);
     expect(a.nameTags.map((tag) => tag?.replace(/:.*/, ''))).toEqual(['Wait', 'set']);
   });

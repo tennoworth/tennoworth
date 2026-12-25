@@ -363,7 +363,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
                     <small>{from != null && Number(from.toFixed(2)) !== row.platinum ? t('session.listedCut', { listed: row.listed, from: Number(from.toFixed(2)), to: row.platinum }) : t('session.listedNote', { listed: row.listed })}</small>
                   {/if}
                   {#if row.components}
-                    {const reference = $derived(setReferences.find(set => set.slug === row.slug)?.parts_low_sell ?? null)}
+                    {const reference = $derived(setReferences.find(set => set.slug === row.slug)?.parts_price ?? null)}
                     {const prefix = $derived(row.name.replace(/ Set$/, ' '))}
                     <small>{t('session.perSet', { parts: Object.entries(row.components).map(([slug, count]) => {
                       const name = parts.find(part => part.slug === slug)?.name ?? slug;

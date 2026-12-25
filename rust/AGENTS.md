@@ -48,10 +48,10 @@ These bind every crate here, including callers:
   never add a second "free copies" count beside it.
 - **What an item is worth has one owner: `math::sell_priority::sale_value`**, the
   clearing price, or `None` with no figure at all. Scoring, the Sell filter's
-  stack value and price floor, the planners, the hand-off sample, the overlay's
-  cached reward price, the tray and the digest read it. The set-or-parts verdict
-  and what missing parts cost stay on live asks, and a listing's price is the
-  player's rule.
+  stack value and price floor, the planners, the set-or-parts verdict, the
+  hand-off sample, the overlay's cached and live reward prices, the tray and the
+  digest read it. What missing parts cost stays on live asks, because the player
+  pays those, and a listing's price is the player's rule.
 - **A price is judged against one median: `math::sell_priority::reference_median`.**
   `clearing_price`, the live check's troll skip (`tiers::snapshot_evidence`) and,
   through the clearing price, the send's wrong-item refusal all follow it. Never

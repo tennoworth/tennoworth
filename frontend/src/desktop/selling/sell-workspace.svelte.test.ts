@@ -13,7 +13,7 @@ const holding = (free: number | null) => ({ slug: '', rank: null, identity: 'lis
 // A set that sells better than its parts: Sell lists the set and takes its
 // parts' copies for it.
 const winner: CompleteSet = {
-  set_slug: 'ash_prime_set', set_name: 'Ash Prime', copies: 1, set_low_sell: 60, set_vol: 40, parts_low_sell: 40, set_wins: true,
+  set_slug: 'ash_prime_set', set_name: 'Ash Prime', copies: 1, set_price: 60, set_vol: 40, parts_price: 40, set_wins: true,
   parts: [{ slug: 'ash_prime_blueprint', name: 'Blueprint', count: 1, required: 1, low_sell: 20 }, { slug: 'ash_prime_chassis', name: 'Chassis', count: 1, required: 1, low_sell: 20 }],
 };
 
