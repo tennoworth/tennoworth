@@ -123,7 +123,7 @@ pub struct SetPickAnswer {
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct SetPicks {
-    /// Most valuable first.
+    /// Most valuable first, the rows that wait after the rest.
     pub rows: Vec<SetPickAnswer>,
     /// What the rows say to list now, together: no set to complete, nothing
     /// that waits.
@@ -192,7 +192,8 @@ fn set_pick(r: &SetPickRequest) -> SetPickAnswer {
 
 pub fn set_picks(requests: &[SetPickRequest]) -> SetPicks {
     let mut rows: Vec<SetPickAnswer> = requests.iter().map(set_pick).collect();
-    rows.sort_by(|a, b| b.plat.total_cmp(&a.plat));
+    let waiting = |row: &SetPickAnswer| row.action == SetPickAction::Wait;
+    rows.sort_by(|a, b| waiting(a).cmp(&waiting(b)).then(b.plat.total_cmp(&a.plat)));
     let to_list = rows
         .iter()
         .filter(|row| !matches!(row.action, SetPickAction::CompleteSet | SetPickAction::Wait))
@@ -947,6 +948,14 @@ mod complete_set_tests {
         assert_eq!(read(whole(None, wait, wait)), (SellSets, 120.0, 0.0, 120.0));
         // Waiting on everything shows its worth and adds nothing to list.
         assert_eq!(read(whole(wait, wait, wait)), (Wait, 150.0, 30.0, 0.0));
+        // However much it is worth, it stands after what there is to list now.
+        let picks = set_picks(&[whole(wait, wait, wait), whole(wait, wait, None)]);
+        let order: Vec<_> = picks
+            .rows
+            .iter()
+            .map(|row| (row.action, row.plat))
+            .collect();
+        assert_eq!(order, [(ListSpares, 20.0), (Wait, 150.0)]);
     }
 
     #[test]

@@ -1472,7 +1472,7 @@ set_act: Act | null, parts: Array<SetPickPart>, };
 
 export type SetPicks = {
 /**
- * Most valuable first.
+ * Most valuable first, the rows that wait after the rest.
  */
 rows: Array<SetPickAnswer>,
 /**
