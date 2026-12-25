@@ -138,7 +138,7 @@ pub struct MarketCache {
     /// A newer snapshot than the file holds, when writing it failed.
     unsaved: std::sync::Mutex<Option<Arc<str>>>,
     handed: std::sync::Mutex<VecDeque<Handed>>,
-    page_advice: std::sync::Mutex<Option<(String, Option<FileStamp>, Arc<AdviceSource>)>>,
+    page_advice: std::sync::Mutex<Option<PageAdvice>>,
     history_check: HistoryCheck,
     price_history: std::sync::Mutex<Option<HeldHistory>>,
 }
@@ -155,6 +155,8 @@ type Handed = (String, Arc<str>);
 /// The page takes a snapshot only when it is newer than the one it shows, so
 /// it is always on one of the last two.
 const HANDED: usize = 2;
+/// The page's snapshot, the history file and the advice inputs read from both.
+type PageAdvice = (String, Option<FileStamp>, Arc<AdviceSource>);
 type SnapshotStamp = (Option<FileStamp>, Option<Arc<str>>);
 
 /// The first history download of this run, for an answer that would rather
