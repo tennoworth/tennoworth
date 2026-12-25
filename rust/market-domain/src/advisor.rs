@@ -601,6 +601,25 @@ fn part_to_set(market: &Value) -> BTreeMap<String, String> {
     }
     mapping
 }
+/// The slugs among `slugs` the prime calendar can give a verdict on: price
+/// history is read for these alone, which is about a fifth of the items traded.
+pub fn dated_slugs<'a>(
+    market: &Value,
+    slugs: impl IntoIterator<Item = &'a String>,
+) -> BTreeSet<String> {
+    let mapping = part_to_set(market);
+    let primes = market.get("calendar").and_then(|c| c.get("primes"));
+    slugs
+        .into_iter()
+        .filter(|slug| {
+            mapping
+                .get(*slug)
+                .and_then(|set| primes?.get(set))
+                .is_some_and(Value::is_object)
+        })
+        .cloned()
+        .collect()
+}
 pub fn advise_owned(request: AdvisorRequest) -> BTreeMap<String, Verdict> {
     advise_slugs(
         &request.slugs,
@@ -792,6 +811,24 @@ mod tests {
             validate_advisor_request(&request).unwrap();
             let actual = serde_json::to_value(advise_owned(request)).unwrap();
             assert_eq!(actual, case["expected"], "{}", case["name"]);
+        }
+    }
+    // Every item the advisor answers for is dated, so leaving out the history of
+    // the rest cannot change a verdict.
+    #[test]
+    fn the_dated_slugs_are_the_ones_with_a_verdict() {
+        let cases: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/advisor/verdicts.json"
+        ))
+        .unwrap();
+        for case in cases.as_array().unwrap() {
+            let mut request: AdvisorRequest =
+                serde_json::from_value(case["request"].clone()).unwrap();
+            request.slugs.push("plain_mod".into());
+            let dated = dated_slugs(&request.market, &request.slugs);
+            let answered: BTreeSet<String> = advise_owned(request).into_keys().collect();
+            assert!(dated.is_superset(&answered), "{}", case["name"]);
+            assert!(!dated.contains("plain_mod"), "{}", case["name"]);
         }
     }
     #[test]

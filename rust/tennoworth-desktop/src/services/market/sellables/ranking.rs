@@ -9,8 +9,10 @@ use market_domain::planners::{
 };
 use market_domain::sell_filter;
 use serde_json::{json, Value};
+use std::sync::Arc;
 
 use crate::persistence::Db;
+use crate::services::market::cache::MarketCache;
 
 use super::{MarketData, ScanNotification, SellableRow};
 
@@ -182,23 +184,45 @@ impl MarketData {
     }
 }
 
+/// What the calendar advisor answers from: the raw snapshot, and the price
+/// history Sell loads too. Loaded together, so no native list can rank on
+/// calendar dates alone while Sell reads the history. Without a cached history
+/// both fall back to the dates.
+pub struct AdviceSource {
+    pub market: Value,
+    pub history: Option<Arc<Value>>,
+}
+
+impl AdviceSource {
+    /// `None` when there is no usable snapshot.
+    pub fn load(cache: &MarketCache) -> Option<Self> {
+        let market = MarketData::raw(cache)?;
+        let history = cache.price_history(&market);
+        Some(Self { market, history })
+    }
+}
+
 /// What Top picks name from `rows`, at most `cap`: the calendar advisor's
 /// sell-now rows first, then best score, leaving out a row under the default
 /// preset's price floor, a slow book, a long-tail score and a row Sell's
 /// Advice column says to wait on (`sell_filter::row_advice`, the answer the
 /// table shows). The tray and the evening digest both list these, so neither
 /// can offer a row Sell's Top picks leave out.
-/// Sell asks the advisor by default, so this does too; `market` is the raw
-/// snapshot the advisor reads its calendar from.
-pub fn top_picks(rows: &[SellableRow], market: &Value, now: i64, cap: usize) -> Vec<SellableRow> {
+/// Sell asks the advisor by default, so this does too.
+pub fn top_picks(
+    rows: &[SellableRow],
+    source: &AdviceSource,
+    now: i64,
+    cap: usize,
+) -> Vec<SellableRow> {
     let floor = f64::from(sell_filter::DEFAULT_MIN_PRICE);
     let shown: Vec<&SellableRow> = rows.iter().filter(|r| r.avg >= floor).collect();
     let slugs: Vec<String> = shown.iter().map(|r| r.slug.clone()).collect();
     let advice = advise_slugs(
         &slugs,
         AdvisorInput {
-            market,
-            history: None,
+            market: &source.market,
+            history: source.history.as_deref(),
             now_ms: now as f64 * 1000.0,
         },
     );
@@ -255,9 +279,17 @@ pub(crate) mod tests {
     /// A fixture list's name, its rows and the names it picks, in order.
     pub(crate) type PickList = (String, Vec<SellableRow>, Vec<String>);
 
+    /// A source with no price history.
+    pub(crate) fn dates_only(market: Value) -> AdviceSource {
+        AdviceSource {
+            market,
+            history: None,
+        }
+    }
+
     /// `pick-floor.json`'s lists as sellable rows, with a calendar that gives
     /// each row the advice the fixture names, and the moment it applies at.
-    pub(crate) fn pick_lists() -> (Value, i64, Vec<PickList>) {
+    pub(crate) fn pick_lists() -> (AdviceSource, i64, Vec<PickList>) {
         let floor: Value = serde_json::from_str(include_str!(
             "../../../../../../tests/fixtures/sell-priority/pick-floor.json"
         ))
@@ -325,14 +357,18 @@ pub(crate) mod tests {
                     .collect(),
             ));
         }
-        (json!({"calendar": {"primes": primes}}), now, lists)
+        (
+            dates_only(json!({"calendar": {"primes": primes}})),
+            now,
+            lists,
+        )
     }
 
     #[test]
     fn top_picks_name_what_the_pick_fixture_does() {
-        let (market, now, lists) = pick_lists();
+        let (source, now, lists) = pick_lists();
         for (name, rows, picks) in lists {
-            let picked: Vec<_> = top_picks(&rows, &market, now, sell_priority::MAX_PICKS)
+            let picked: Vec<_> = top_picks(&rows, &source, now, sell_priority::MAX_PICKS)
                 .into_iter()
                 .map(|r| r.name)
                 .collect();
@@ -345,7 +381,7 @@ pub(crate) mod tests {
         let now = market_domain::stamp::parse_rfc3339("2026-09-04T13:00:00Z")
             .unwrap()
             .as_second();
-        let market = json!({"calendar": {
+        let source = dates_only(json!({"calendar": {
             "primes": {
                 "fresh_prime_set": {"released": "2026-09-01"},
                 "reprint_prime_set": {"vaulted": true, "vault_date": "2024-01-01"},
@@ -353,7 +389,7 @@ pub(crate) mod tests {
                 "held_prime_set": {"vaulted": false, "est_vault_date": "2026-09-14"},
             },
             "resurgence_current": {"from": "2026-09-01", "to": "2026-09-20", "frames": ["reprint_prime_set", "high_reprint_prime_set"]},
-        }});
+        }}));
         let row = |slug: &str, score: f64, timing: Timing| SellableRow {
             name: slug.to_owned(),
             slug: slug.to_owned(),
@@ -372,7 +408,7 @@ pub(crate) mod tests {
             dip("plain_mod"),
             row("high_reprint_prime_set", 30.0, Timing::Peak),
         ];
-        let picked: Vec<_> = top_picks(&rows, &market, now, sell_priority::MAX_PICKS)
+        let picked: Vec<_> = top_picks(&rows, &source, now, sell_priority::MAX_PICKS)
             .into_iter()
             .map(|r| r.name)
             .collect();
@@ -387,6 +423,49 @@ pub(crate) mod tests {
                 "reprint_prime_set"
             ]
         );
+    }
+
+    // A Resurgence reprint sells now only once its price falls, which only the
+    // history shows. Sell reads it, so the tray and the digest must rank with it.
+    #[test]
+    fn top_picks_read_the_price_history_sell_reads() {
+        let now = market_domain::stamp::parse_rfc3339("2026-09-10T13:00:00Z")
+            .unwrap()
+            .as_second();
+        let market = json!({"calendar": {
+            "primes": {"reprint_prime_set": {"vaulted": true, "vault_date": "2024-01-01"}},
+            "resurgence_current": {"from": "2026-09-01", "to": "2026-09-20", "frames": ["reprint_prime_set"]},
+        }});
+        let row = |slug: &str, score: f64| SellableRow {
+            name: slug.to_owned(),
+            slug: slug.to_owned(),
+            sellable_qty: 1,
+            price: 40.0,
+            score,
+            patience: false,
+            timing: Timing::Neutral,
+            avg: 40.0,
+        };
+        let rows = [row("primed_flow", 50.0), row("reprint_prime_set", 30.0)];
+        let picked = |source: &AdviceSource| -> Vec<String> {
+            top_picks(&rows, source, now, sell_priority::MAX_PICKS)
+                .into_iter()
+                .map(|r| r.name)
+                .collect()
+        };
+        assert_eq!(
+            picked(&dates_only(market.clone())),
+            ["primed_flow", "reprint_prime_set"]
+        );
+        let falling: Vec<f64> = [vec![60.0; 345], vec![40.0; 20]].concat();
+        let source = AdviceSource {
+            market,
+            history: Some(Arc::new(json!({
+                "start": "2025-09-10",
+                "items": {"reprint_prime_set": {"median": falling}},
+            }))),
+        };
+        assert_eq!(picked(&source), ["reprint_prime_set", "primed_flow"]);
     }
 
     // A snapshot without a 48h median: Sell reads the 90-day median in its
@@ -414,7 +493,7 @@ pub(crate) mod tests {
             avg: 110.0,
         };
         assert_eq!(
-            top_picks(&[row], &json!({}), 0, sell_priority::MAX_PICKS).len(),
+            top_picks(&[row], &dates_only(json!({})), 0, sell_priority::MAX_PICKS).len(),
             1
         );
     }

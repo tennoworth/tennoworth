@@ -33,18 +33,20 @@ describe('native domain transport', () => {
     invoke.mockResolvedValue({ operation: 'trade_session', result: { rows: [{ key: 'unexpected' }] } });
     await expect(evaluateTradeSession({ candidates: [], mode: 'fast', budget: 1, target: null })).rejects.toThrow('unknown item');
   });
-  it('sends only requested history medians from a public-sized archive', async () => {
+  // Only items the prime calendar dates are judged on their history, and a
+  // year of prices each for the rest was most of the request.
+  it('sends only the history of the owned items the calendar dates', async () => {
     const invoke = invokeMock();
     invoke.mockResolvedValue({ operation: 'advisor', result: {} });
     const median = Array.from({ length: 365 }, () => 20);
     const items = Object.fromEntries(Array.from({ length: 4_000 }, (_, i) => [`item_${i}`, { median, volume: median, subtype: null }]));
-    await evaluateAdvisor({ slugs: ['item_1', 'item_1'], now_ms: 0,
-      market: { items: { item_1: { median_now: 20 }, unrelated: { median_now: 50 } }, usage: { unrelated: 'large' }, calendar: {}, set_to_parts: {} },
+    await evaluateAdvisor({ slugs: ['item_1', 'item_1', 'item_2'], now_ms: 0,
+      market: { items: { item_1: { median_now: 20 }, unrelated: { median_now: 50 } }, usage: { unrelated: 'large' }, calendar: { primes: { item_set: {} } }, set_to_parts: { item_set: { parts: [{ slug: 'item_1' }] } } },
       history: { start: '2025-01-01', items } });
     const input = invoke.mock.calls[0][1].request.input;
-    expect(input.slugs).toEqual(['item_1']);
+    expect(input.slugs).toEqual(['item_1', 'item_2']);
     expect(input.history).toEqual({ start: '2025-01-01', items: { item_1: { median } } });
-    expect(input.market).toEqual({ items: { item_1: { median_now: 20 } }, calendar: {}, set_to_parts: {} });
+    expect(input.market).toEqual({ items: { item_1: { median_now: 20 } }, calendar: { primes: { item_set: {} } }, set_to_parts: { item_set: { parts: [{ slug: 'item_1' }] } } });
     expect(JSON.stringify(input).length).toBeLessThan(2_000);
   });
 

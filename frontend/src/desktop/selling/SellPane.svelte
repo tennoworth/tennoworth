@@ -62,6 +62,8 @@
     // The keep-rules strip: rendered under the view title, after stale-data notices.
     keep?: Snippet;
     calculationPending?: boolean;
+    /** Top picks are still being ranked, though the table may be ready. */
+    picksPending?: boolean;
     calculationError?: string | null;
     calculationErrorShown?: boolean;
     estimatedGuidance?: boolean;
@@ -107,7 +109,7 @@
     applyPreset, setReserveCopies, toggleFiltersOpen, 
     dismissSellOnboarding, dismissKeepCopiesNudge,
     openListingFlow, receipts, onmakevisible, onopenorders,
-    pendingBanner, keep, estimatedGuidance = false, canList = true, listBlock = null, wfmState = null, unavailableCount = 0, listingActionLabel, oncheckListings, calculationPending = false, calculationError = null, onretryCalculation, calculationErrorShown = false,
+    pendingBanner, keep, estimatedGuidance = false, canList = true, listBlock = null, wfmState = null, unavailableCount = 0, listingActionLabel, oncheckListings, calculationPending = false, picksPending = calculationPending, calculationError = null, onretryCalculation, calculationErrorShown = false,
   tradeAllowance = null, bulkSlugs = null, liveListed = () => 0, priceRule = null, market = null,
   }: Props = $props();
 
@@ -403,7 +405,7 @@
 
 {@render keep?.()}
 
-{#if calculationReady && results.length > 0 && allPicks.length === 0}
+{#if calculationReady && !picksPending && results.length > 0 && allPicks.length === 0}
   <div class="card empty">
     <div>
       <strong>{t('sell.noPicksTitle')}</strong>
@@ -762,8 +764,8 @@
 <ResultsTable {allocation} quantityStatus {estimatedGuidance} results={tableRows} {deltas} {visibleColumns} {presetSort} bind:sort {columnsCustomized} {oncolumnschange}
   onfiltered={(rows, active) => (tableView = { rows, active: active || changesOnly })}
   scope={scopeRow} filters={filtersControl} categories={categoriesRow} narrow={narrowChips} cta={listCta}
-  picks={calculationReady && results.length > 0 && allPicks.length > 0 ? picks : null}
-  picksPending={calculationPending}
+  picks={calculationReady && !picksPending && results.length > 0 && allPicks.length > 0 ? picks : null}
+  {picksPending}
   pickReceipt={(p) => isSnoozed(p) || !!listedReceipt(p)}
   listedFor={(r) => receipts?.listedFor(r.slug, r.subtype) || null}
   {picksHead} {picksCut} {picksCutRow} pickActions={pickActionsCell} pickReason={pickReasonCell} {picksEmpty}

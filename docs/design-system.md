@@ -450,7 +450,12 @@ the Sell layout with placeholder rows and the strip says the scan is loading;
 the first-run page appears only once the saved scan is known to be absent.
 Placeholders are static hairline bars at the final row height (no shimmer),
 and Top Picks holds its place while sale values calculate, so the table below
-does not drop when they arrive. Nav entries that depend on prices stay in
+does not drop when they arrive. It also waits for the first prime calendar
+advice, so the picks do not reorder once read, and that advice waits up to two
+seconds for the year of price history. Past that, or when there is none, the
+picks show on the calendar and 90-day prices alone, a plain notice above the
+view says so, and they rank once more when the history lands. Check it in
+`?preview-desktop&sample=no-history`. Nav entries that depend on prices stay in
 place while the market snapshot loads. The hosted landing holds a screen of
 placeholder rows under its loading notice, and the sections that follow the
 market (Community usage, Questions) wait for it, so a refresh never shows them

@@ -7,7 +7,7 @@ use crate::{
     },
     persistence::Db,
     services::market::cache::{self as market, MarketCache},
-    services::market::sellables::{self, MarketData},
+    services::market::sellables::{self, AdviceSource, MarketData},
     services::notifications::{self, Candidate},
 };
 use market_domain::{
@@ -21,6 +21,7 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 pub const MARKET_EVENT: &str = "market-refreshed";
+pub const HISTORY_EVENT: &str = "history-refreshed";
 const DAY: i64 = 86400;
 fn string<'a>(v: &'a Value, key: &str) -> &'a str {
     v.get(key).and_then(Value::as_str).unwrap_or("")
@@ -362,13 +363,14 @@ fn calendar_candidate(
 }
 
 pub fn digest(
-    market: &Value,
+    source: &AdviceSource,
     rows: &[sellables::SellableRow],
     inventory_at: &str,
     now: i64,
     local_day: &str,
     local_hour: u32,
 ) -> Option<Candidate> {
+    let market = &source.market;
     if local_hour < 18
         || rows.is_empty()
         || !fresh(string(market, "updated_at"), now)
@@ -376,7 +378,7 @@ pub fn digest(
     {
         return None;
     }
-    let picks = sellables::top_picks(rows, market, now, sell_priority::MAX_PICKS);
+    let picks = sellables::top_picks(rows, source, now, sell_priority::MAX_PICKS);
     if picks.is_empty() {
         return None;
     }
@@ -404,7 +406,7 @@ pub fn digest(
 fn evaluate(app: &AppHandle) {
     let db = app.state::<Db>();
     let cache = app.state::<MarketCache>();
-    let Some(raw) = MarketData::raw(&cache) else {
+    let Some(source) = AdviceSource::load(&cache) else {
         return;
     };
     let market = MarketData::load(&cache);
@@ -433,12 +435,12 @@ fn evaluate(app: &AppHandle) {
         .filter(|rec| rec.count > 0.0)
         .map(|rec| rec.slug.clone())
         .collect();
-    for candidate in scheduled(&raw, &held, owned.as_deref(), now) {
+    for candidate in scheduled(&source.market, &held, owned.as_deref(), now) {
         notifications::send(app, candidate);
     }
     let local = jiff::ZonedDateTime::now();
     if let Some(candidate) = digest(
-        &raw,
+        &source,
         &sellables::rank_sellables(
             &db,
             &market,
@@ -481,6 +483,11 @@ pub fn start(app: AppHandle, on_market_refresh: impl Fn(&AppHandle) + Send + 'st
                     if result.updated {
                         on_market_refresh(&app);
                         let _ = app.emit(MARKET_EVENT, ());
+                    }
+                    let history = market::refresh_history(&app.state::<MarketCache>().dir());
+                    if history.updated {
+                        on_market_refresh(&app);
+                        let _ = app.emit(HISTORY_EVENT, ());
                     }
                     refreshed = Some(Instant::now());
                 }
@@ -603,7 +610,7 @@ mod tests {
             })
             .collect();
         let notice = digest(
-            &fixture["market"],
+            &sellables::dates_only(fixture["market"].clone()),
             &rows,
             fixture["inventory_at"].as_str().unwrap(),
             stamp(fixture["now"].as_str().unwrap()).unwrap(),
@@ -741,7 +748,7 @@ mod tests {
     #[test]
     fn digest_requires_fresh_inventory_prices_and_local_evening() {
         let now = stamp(START).unwrap();
-        let m = json!({"updated_at": START});
+        let m = sellables::dates_only(json!({"updated_at": START}));
         let rows = vec![sellables::SellableRow {
             name: "Part".into(),
             slug: "part".into(),
@@ -764,7 +771,7 @@ mod tests {
     #[test]
     fn digest_names_only_what_top_picks_would() {
         let now = stamp(START).unwrap();
-        let m = json!({"updated_at": START});
+        let m = sellables::dates_only(json!({"updated_at": START}));
         let row = |name: &str, score: f64, patience: bool, hold: bool| sellables::SellableRow {
             timing: if hold {
                 market_domain::scoring::Timing::Hold
@@ -794,10 +801,10 @@ mod tests {
     #[test]
     fn digest_follows_the_calendar_advice_as_top_picks_do() {
         let now = stamp(START).unwrap();
-        let m = json!({"updated_at": START, "calendar": {"primes": {
+        let m = sellables::dates_only(json!({"updated_at": START, "calendar": {"primes": {
             "held_set": {"vaulted": false, "est_vault_date": "2026-09-14"},
             "new_set": {"released": "2026-09-01"},
-        }}});
+        }}}));
         let row = |slug: &str, score: f64| sellables::SellableRow {
             name: slug.into(),
             slug: slug.into(),

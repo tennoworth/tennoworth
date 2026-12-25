@@ -46,6 +46,12 @@ These bind every crate here, including callers:
   evening digest and the send check all read it. The desktop gathers its
   inputs through `MarketData::held_rows` and `protection::holdings_input`;
   never add a second "free copies" count beside it.
+- **Every ranking asks the advisor with the price history.** Without it about
+  one prime verdict in eight differs. The tray and the evening digest load it
+  with the snapshot through `sellables::AdviceSource`, Sell through
+  `price-history.svelte.ts`; never call the advisor for a list with only the
+  calendar. Read `history.json` through `market_domain::history`, which names
+  the part it wants: the whole file as a JSON value takes 240 MB.
 - **Whether a listing exceeds what is owned has one owner: the order verdict**
   (`market_domain::holdings::verdict`, gathered by
   `services::trading::verdicts::Judge`). My orders, Gaming Orders, the trade

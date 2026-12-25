@@ -6021,7 +6021,7 @@ msgstr "Der Preisverlauf lädt noch. Bis er da ist, stützt sich der Rat auf den
 #, fuzzy
 msgctxt "shell.historyMissing"
 msgid "Price history is unavailable, so advice uses only the prime calendar and 90-day prices. It is used as soon as it can be downloaded."
-msgstr "Der Preisverlauf ist nicht verfügbar. Der Rat stützt sich daher nur auf den Prime-Kalender und die 90-Tage-Preise. Er wird verwendet, sobald er heruntergeladen werden kann."
+msgstr "Der Preisverlauf ist nicht verfügbar. Der Rat stützt sich daher nur auf den Prime-Kalender und die 90-Tage-Preise. Der Verlauf wird genutzt, sobald er sich herunterladen lässt."
 
 #. Warning; error is technical. The prime calendar advice is what the Advice column bases Sell now and Wait on for primes.
 #, fuzzy

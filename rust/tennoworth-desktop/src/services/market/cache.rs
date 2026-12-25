@@ -86,8 +86,9 @@ pub const MARKET: ArtifactSpec = ArtifactSpec {
 };
 
 /// The year-long daily price history (relics.run-derived, built on the box -
-/// see wfm-scrape/src/pipeline/history.rs). ~1 MB gzipped; fetched on demand, not at
-/// boot, and there is no bundled floor: absent = the 1y surfaces simply hide.
+/// see wfm-scrape/src/pipeline/history.rs). ~1 MB gzipped. No bundled floor: until the
+/// first download the advisor answers from the prime calendar alone and the 1y
+/// surfaces hide.
 pub const HISTORY: ArtifactSpec = ArtifactSpec {
     cache_file: "history.json",
     etag_file: "history.etag",
@@ -133,6 +134,14 @@ pub struct MarketCache {
     dir: PathBuf,
     announcements: std::sync::Mutex<Option<String>>,
     parsed: std::sync::Mutex<Option<(Option<FileStamp>, Arc<MarketData>)>>,
+    price_history: std::sync::Mutex<Option<HeldHistory>>,
+}
+
+/// The advisor's share of the cached history, with what it was read from.
+struct HeldHistory {
+    file: Option<FileStamp>,
+    market: Option<String>,
+    history: Option<Arc<serde_json::Value>>,
 }
 
 /// Size and modification time of the cached `market.json`. A refresh replaces
@@ -145,6 +154,7 @@ impl MarketCache {
             dir,
             announcements: std::sync::Mutex::new(None),
             parsed: std::sync::Mutex::new(None),
+            price_history: std::sync::Mutex::new(None),
         }
     }
 
@@ -155,9 +165,7 @@ impl MarketCache {
         &self,
         parse: impl FnOnce(Option<String>) -> MarketData,
     ) -> Arc<MarketData> {
-        let stamp = std::fs::metadata(cache_path(&self.dir, &MARKET))
-            .and_then(|meta| Ok((meta.len(), meta.modified()?)))
-            .ok();
+        let stamp = file_stamp(&self.dir, &MARKET);
         let mut parsed = crate::poison::guard(&self.parsed);
         if let Some((at, market)) = parsed.as_ref() {
             if *at == stamp {
@@ -190,6 +198,31 @@ impl MarketCache {
         read_valid_cache(&self.dir, &HISTORY)
     }
 
+    /// The daily medians of the items `market`'s prime calendar dates, the only
+    /// ones the advisor reads. `None` when no usable history is cached.
+    pub fn price_history(&self, market: &serde_json::Value) -> Option<Arc<serde_json::Value>> {
+        let file = file_stamp(&self.dir, &HISTORY);
+        let snapshot = market
+            .get(MARKET.stamp_key)
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned);
+        let mut held = crate::poison::guard(&self.price_history);
+        if let Some(h) = held.as_ref() {
+            if h.file == file && h.market == snapshot {
+                return h.history.clone();
+            }
+        }
+        let history = read_cache(&self.dir, &HISTORY)
+            .and_then(|body| market_domain::history::dated_medians(&body, market))
+            .map(Arc::new);
+        *held = Some(HeldHistory {
+            file,
+            market: snapshot,
+            history: history.clone(),
+        });
+        history
+    }
+
     pub fn cached_announcements(&self) -> Option<String> {
         crate::poison::guard(&self.announcements)
             .clone()
@@ -218,6 +251,11 @@ impl MarketCache {
 
 fn cache_path(dir: &Path, spec: &ArtifactSpec) -> PathBuf {
     dir.join(spec.cache_file)
+}
+fn file_stamp(dir: &Path, spec: &ArtifactSpec) -> Option<FileStamp> {
+    std::fs::metadata(cache_path(dir, spec))
+        .and_then(|meta| Ok((meta.len(), meta.modified()?)))
+        .ok()
 }
 fn etag_path(dir: &Path, spec: &ArtifactSpec) -> PathBuf {
     dir.join(spec.etag_file)
@@ -656,6 +694,39 @@ mod tests {
     const BODY: &str = r#"{"updated_at":"2026-07-20T10:00:00Z","platform":"pc","items":{"a":{}}}"#;
 
     #[test]
+    fn the_price_history_holds_dated_items_and_follows_the_file() {
+        let dir = temp_dir();
+        let cache = MarketCache::new(dir.clone());
+        let market = serde_json::json!({"updated_at": "2026-09-10T00:00:00Z",
+            "set_to_parts": {"x_prime_set": {"parts": [{"slug": "x_prime_barrel"}]}},
+            "calendar": {"primes": {"x_prime_set": {"vaulted": false}}}});
+        assert!(cache.price_history(&market).is_none(), "nothing cached yet");
+        let body = |generated: &str, price: u32| {
+            serde_json::json!({"generated_at": generated, "start": "2026-09-01", "days": 2, "items": {
+                "x_prime_barrel": {"median": [price, null], "volume": [3, 0]},
+                "primed_flow": {"median": [40, 41], "volume": [9, 9]},
+            }})
+            .to_string()
+        };
+        std::fs::write(cache_path(&dir, &HISTORY), body("2026-09-03T00:00:00Z", 7)).unwrap();
+        assert_eq!(
+            *cache.price_history(&market).unwrap(),
+            serde_json::json!({"start": "2026-09-01", "items": {"x_prime_barrel": {"median": [7, null]}}})
+        );
+        std::fs::write(cache_path(&dir, &HISTORY), body("2026-09-04T00:00:00Z", 12)).unwrap();
+        assert_eq!(
+            cache.price_history(&market).unwrap()["items"]["x_prime_barrel"]["median"][0],
+            12
+        );
+        std::fs::write(cache_path(&dir, &HISTORY), r#"{"items":{}}"#).unwrap();
+        assert!(
+            cache.price_history(&market).is_none(),
+            "a body Sell refuses is no history here either"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn announcements_refuse_invalid_siblings_and_keep_the_last_valid_cache() {
         let dir = temp_dir();
         let body = include_str!("../../../../../frontend/public/announcements.json");
@@ -1022,11 +1093,7 @@ mod tests {
         handle.join().unwrap();
         assert!(!r.updated);
         assert_eq!(read_cache(&dir, &HISTORY).as_deref(), Some(good));
-        let cache = MarketCache {
-            dir: dir.clone(),
-            announcements: std::sync::Mutex::new(None),
-            parsed: std::sync::Mutex::new(None),
-        };
+        let cache = MarketCache::new(dir.clone());
         assert_eq!(cache.cached_history().as_deref(), Some(good));
         write_atomic(&cache_path(&dir, &HISTORY), refused.as_bytes()).unwrap();
         assert_eq!(

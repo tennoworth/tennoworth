@@ -118,6 +118,17 @@ pub struct SetAdviceQuery {
     pub market: Option<crate::scoring::ScoringMarketEntry>,
 }
 
+/// Which of the owned slugs the calendar advisor reads price history for.
+#[cfg(feature = "desktop-views")]
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct DatedSlugsQuery {
+    pub slugs: Vec<String>,
+    /// The snapshot's `items` (only its keys are read), `set_to_parts` and
+    /// `calendar`.
+    #[ts(type = "unknown")]
+    pub market: serde_json::Value,
+}
+
 /// Sell row sets held between calls. A filter change re-runs the table, the
 /// chip counts and the previous scan's summary; re-sending their rows each time
 /// spent most of a keystroke reading the same inventory again. The page puts a
@@ -288,6 +299,10 @@ web_operations! {
     #[cfg(feature = "desktop-views")]
     SetAdvice: SetAdviceQuery => Option<sell_filter::RowAdvice> = |input: SetAdviceQuery| Ok::<_, String>(
         sell_filter::set_advice(input.verdict.as_ref(), input.market.as_ref())
+    ),
+    #[cfg(feature = "desktop-views")]
+    DatedSlugs: DatedSlugsQuery => std::collections::BTreeSet<String> = |input: DatedSlugsQuery| Ok::<_, String>(
+        advisor::dated_slugs(&input.market, &input.slugs)
     ),
     #[cfg(feature = "desktop-views")]
     SellTags: SellRowsQuery => Vec<sell_filter::AvailableTag> = |input: SellRowsQuery|

@@ -207,7 +207,7 @@ export class TauriTransport implements DesktopCapabilities {
 
   // Cached copy first (instant), then the conditional refresh; a refreshed
   // body wins. Both are Rust-side; the webview never fetches third-party.
-  async loadHistory(): Promise<History | null> {
+  async loadHistory(onCached?: (history: History) => void): Promise<History | null> {
     const usable = (raw: string, from: string): History | null => {
       const h: unknown = JSON.parse(raw);
       const problem = historyProblem(h);
@@ -217,16 +217,22 @@ export class TauriTransport implements DesktopCapabilities {
       console.warn(`history.json from the ${from} rejected: ${problem}`);
       return null;
     };
-    let best: History | null = null;
+    const cached = async (): Promise<History | null> => {
+      try {
+        const raw = await resolveInvoke()<string | null>('cached_history');
+        return raw ? usable(raw, 'cache') : null;
+      } catch {
+        return null; // corrupt/absent cache → refresh decides
+      }
+    };
+    let best = await cached();
+    if (best) onCached?.(best);
     try {
-      const raw = await resolveInvoke()<string | null>('cached_history');
-      if (raw) best = usable(raw, 'cache');
-    } catch {
-      // corrupt/absent cache → refresh decides
-    }
-    try {
-      const r = await resolveInvoke()<{ updated: boolean; body: string | null }>('refresh_history');
+      const r = await resolveInvoke()<{ updated: boolean; updated_at?: string | null; body: string | null }>('refresh_history');
       if (r.updated && r.body) best = usable(r.body, 'refresh') ?? best;
+      // The app refreshes the file itself too, so the copy this refresh found
+      // current can be newer than the one read above.
+      else if (r.updated_at && r.updated_at !== best?.generated_at) best = await cached() ?? best;
     } catch {
       // IPC fault: keep whatever the cache gave us
     }

@@ -137,6 +137,28 @@ describe('TauriTransport op → invoke mapping', () => {
     await expect(new TauriTransport().refreshMarket()).resolves.toEqual({ updated: false, updatedAt: '2026-07-21T10:00:00Z', etag: 'x', market: undefined });
   });
 
+  it('loadHistory() offers the cached copy before the refresh answers', async () => {
+    const cached = '{"generated_at":"2026-08-16T06:00:00Z","start":"2025-08-16","days":365,"items":{}}';
+    let finish!: (r: unknown) => void;
+    installTauri(vi.fn(async (cmd: string) => cmd === 'cached_history' ? cached : new Promise((resolve) => { finish = resolve; })));
+    const early = vi.fn();
+    const loaded = new TauriTransport().loadHistory(early);
+    await vi.waitFor(() => expect(early).toHaveBeenCalledWith(expect.objectContaining({ generated_at: '2026-08-16T06:00:00Z' })));
+    await vi.waitFor(() => expect(finish).toBeDefined());
+    finish({ updated: false, updated_at: '2026-08-16T06:00:00Z', body: null });
+    await expect(loaded).resolves.toMatchObject({ generated_at: '2026-08-16T06:00:00Z' });
+  });
+
+  // The app's own background refresh can store a newer copy between the two
+  // calls; the refresh then answers "not updated" with that copy's stamp.
+  it('loadHistory() reads the cache again when it moved on meanwhile', async () => {
+    const fresh = '{"generated_at":"2026-08-17T06:00:00Z","start":"2025-08-17","days":365,"items":{}}';
+    let reads = 0;
+    installTauri(vi.fn(async (cmd: string) => cmd === 'cached_history' ? (reads++ ? fresh : null) : { updated: false, updated_at: '2026-08-17T06:00:00Z', body: null }));
+    await expect(new TauriTransport().loadHistory()).resolves.toMatchObject({ generated_at: '2026-08-17T06:00:00Z' });
+    expect(reads).toBe(2);
+  });
+
   it('loadHistory() prefers a refreshed body over the cache and survives IPC faults', async () => {
     const cached = '{"generated_at":"2026-08-16T06:00:00Z","start":"2025-08-16","days":365,"items":{}}';
     const fresh = '{"generated_at":"2026-08-17T06:00:00Z","start":"2025-08-17","days":365,"items":{}}';

@@ -118,17 +118,26 @@ pub fn top_sellables(
 
 /// The cached history.json body (year-long daily medians derived from relics.run),
 /// or null when never fetched.
+///
+/// Off the main thread: the file is ~10 MB, and the SPA asks at startup, before
+/// it ranks anything.
 #[tauri::command]
-pub fn cached_history(cache: State<'_, MarketCache>) -> Option<String> {
-    cache.cached_history()
+pub async fn cached_history(app: AppHandle) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || app.try_state::<MarketCache>()?.cached_history())
+        .await
+        .ok()
+        .flatten()
 }
 
-/// Conditionally refresh history.json from tennoworth.app on demand (the SPA
-/// asks when a 1-year surface is opened, not at boot: it is ~1 MB gzipped).
+/// Conditionally refresh history.json from tennoworth.app (~1 MB gzipped, new
+/// once a day). The tray ranks with it, so a new one rebuilds the menu.
 #[tauri::command]
-pub async fn refresh_history(cache: State<'_, MarketCache>) -> Result<RefreshResult, CmdError> {
+pub async fn refresh_history(
+    app: AppHandle,
+    cache: State<'_, MarketCache>,
+) -> Result<RefreshResult, CmdError> {
     let dir = cache.dir();
-    tauri::async_runtime::spawn_blocking(move || market::refresh_history(&dir))
+    let result = tauri::async_runtime::spawn_blocking(move || market::refresh_history(&dir))
         .await
         .map_err(|e| {
             CmdError::diagnostic(
@@ -137,7 +146,11 @@ pub async fn refresh_history(cache: State<'_, MarketCache>) -> Result<RefreshRes
                 ErrorCategory::UnclassifiedError,
                 None,
             )
-        })
+        })?;
+    if result.updated {
+        rebuild_tray(&app);
+    }
+    Ok(result)
 }
 
 /// Progress event for [`live_top_prices`]: `{ request_id, done, total }` after

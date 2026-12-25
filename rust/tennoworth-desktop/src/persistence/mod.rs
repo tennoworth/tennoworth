@@ -1491,7 +1491,8 @@ mod tests {
             market.session_caps(&db, None, &Default::default()).unwrap()["test_part"].cap,
             3
         );
-        let prices = serde_json::json!({"updated_at":stamp});
+        let prices =
+            crate::services::market::sellables::dates_only(serde_json::json!({"updated_at":stamp}));
         assert!(crate::services::notifications::reminders::digest(
             &prices,
             &rows,
