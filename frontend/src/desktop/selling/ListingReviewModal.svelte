@@ -161,7 +161,7 @@
                 {const live = $derived(controller.liveFor(row))}
                 {const verdict = $derived(controller.verdicts[i])}
                 {const v = $derived(verdict?.live)}
-                {const off = $derived(controller.priceOffText(i))}
+                {const off = $derived(controller.cautionText(i))}
                 {const byRule = $derived(!!controller.ownRule && !row.session)}
                 {const why = $derived(controller.refusals[i] ?? {})}
                 <!-- A ranked item's rank follows its name, so two rows of one item at different ranks name their controls apart. -->
@@ -244,7 +244,7 @@
                         {const read = $derived(verdict?.ask)}
                         <button class="linkish" onclick={() => controller.useLive(i)} disabled={!row.include}
                           title={[t('review.onlineAsks', { asks: live.sells.join(', '), price: verdict?.live_price ?? live.low_sell }), read?.ignored != null ? t('review.ignoredAsk', { ask: read.ignored }) : '',
-                            verdict?.live_price != null && verdict.live_price < (controller.review.bounds[i]?.min_price ?? 0) ? t('review.liveUnderReference', { ask: row.reference_low_sell, min: controller.review.bounds[i]?.min_price ?? 0 }) : ''].filter(Boolean).join(' ')}>{read?.ask ?? live.low_sell}p</button>{#if read?.ignored != null}<span class="muted skipped" aria-hidden="true">*</span>{/if}
+                            verdict?.live_price != null && verdict.live_price < (controller.review.bounds[i]?.min_price ?? 0) ? t('review.liveUnderReference', { ask: controller.review.bounds[i]?.reference ?? 0, min: controller.review.bounds[i]?.min_price ?? 0 }) : ''].filter(Boolean).join(' ')}>{read?.ask ?? live.low_sell}p</button>{#if read?.ignored != null}<span class="muted skipped" aria-hidden="true">*</span>{/if}
                       {:else}<span class="muted" title={t('review.noSellers')}>{t('review.noAsk')}</span>{/if}
                       <span class="muted"> / </span>
                       {#if live.top_buy != null}

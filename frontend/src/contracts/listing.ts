@@ -20,6 +20,11 @@ export interface ListingCandidate {
   /** Where those copies are equipped. */
   used_by?: import('./generated/domain').UsedBy | null;
   low_sell: number;
+  /** The average of the five cheapest asks; absent when the snapshot has none. */
+  low5_avg?: number;
+  /** The asks in that book, at the row's own rank or size; absent when the
+   *  snapshot does not say. */
+  sells?: number;
   avg_price: number;
   /** The 48h volume of the entry `avg_price` comes from (its rank or size):
    *  0 means that average is the 90-day median. */

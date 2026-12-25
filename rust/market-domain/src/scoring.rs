@@ -583,7 +583,7 @@ mod tests {
             let priced = PricedEntry {
                 vol: f("vol"),
                 low_sell: f("low_sell"),
-                avg: 0.0,
+                avg: f("avg"),
                 median_now: 0.0,
                 median_90d: f("median_90d"),
                 thin_median: 0.0,

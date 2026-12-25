@@ -10,7 +10,9 @@ this file covers what the core does with it.
   invariant in ../AGENTS.md). `MAX_PLATINUM` is the WFM UI cap because maxed
   arcanes legitimately trade at 1500-2500p; an earlier 999 cap silently blocked
   them. The slug-mismatch guard refuses a sell priced more than 3× below the
-  reference `low_sell`, and a buy priced more than 3× above it.
+  item's reference (`reference_low_sell` on the wire: the clearing price, or the
+  five-ask average when lower in a book of five asks or more), and a buy priced
+  more than 3× above it.
 - Reviewed batches are journaled to `~/.config/wfminv/pending_plan.json`
   before the first POST, through `orders/pending.rs`; the recovery semantics
   (uncertain marker per item, journal cleanup order, refusals, reconciling

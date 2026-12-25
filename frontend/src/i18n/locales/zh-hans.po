@@ -2125,10 +2125,9 @@ msgstr "没有在售卖单时，改用 可出售 × 均价"
 
 #. Column guide: Priority. Keep the formula as written.
 #, fuzzy
-#| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
-msgstr "优先级排序，不是每日预期白金。Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price；之后 DE 使用率施加 0.75×–1.25× 的有界权重。缺失或无效的使用率视为中性。成交价是最低的在线卖单，若该卖单是孤立的恶意压价，则抬到 90 天中位数，这样一个 1p 卖单不会拖垮一行。48 小时内少于 3 笔交易的物品保留优先级并带“滞销”标签，但不进入首选。"
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
+msgstr "优先级排序，不是每日预期白金。Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price；之后 DE 使用率施加 0.75×–1.25× 的有界权重。缺失或无效的使用率视为中性。成交价是最低的在线卖单，并与该物品近期的实际售价对照：低于其三分之一的卖单改用该售价，高于 1.5× 的卖单以此为上限，这样单个恶意低价或离谱高价的卖单不会影响一行。48 小时内少于 3 笔交易的物品保留优先级并带“滞销”标签，但不进入首选。"
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -3338,6 +3337,24 @@ msgctxt "review.priceOffSuggested"
 msgid "More than {pct}% off the suggested price ({price}p) - double-check before sending"
 msgstr "与建议价格（{price}p）相差超过 {pct}%——发送前请再确认"
 
+#. Tooltip on a price that sits far below the cheapest seller.
+#, fuzzy
+msgctxt "review.underAsk"
+msgid "Your price ({price}p) is well under the lowest ask ({ask}p): you may be able to ask for more."
+msgstr "你的价格（{price}p）远低于最低卖价（{ask}p）：或许可以卖得更高。"
+
+#. Tooltip on a price that sits far below the cheapest seller; the average lets the player judge whether that ask is realistic.
+#, fuzzy
+msgctxt "review.underAskSold"
+msgid "Your price ({price}p) is well under the lowest ask ({ask}p), while the item sold for {sold}p on average in the last 48h: you may be able to ask for more."
+msgstr "你的价格（{price}p）远低于最低卖价（{ask}p），而过去 48 小时平均售出 {sold}p：或许可以卖得更高。"
+
+#. The same tooltip for an item with no trade in the last 48 hours.
+#, fuzzy
+msgctxt "review.underAskSoldMedian"
+msgid "Your price ({price}p) is well under the lowest ask ({ask}p), while its 90-day median sale is {sold}p: you may be able to ask for more."
+msgstr "你的价格（{price}p）远低于最低卖价（{ask}p），而 90 天售价中位数为 {sold}p：或许可以卖得更高。"
+
 #. Why Send is off, on the price field.
 #, fuzzy
 msgctxt "review.refuse.price"
@@ -3347,8 +3364,8 @@ msgstr "价格必须是 {min}p 到 {max}p 之间的整数。"
 #. Why Send is off, on the price field.
 #, fuzzy
 msgctxt "review.refuse.underReference"
-msgid "Far under the snapshot's lowest ask ({ask}p), so the send refuses it as a likely wrong item. {min}p or more passes."
-msgstr "远低于快照最低卖价（{ask}p），发送会将其视为可能选错的物品而拒绝。{min}p 或以上即可通过。"
+msgid "Far under what this item goes for in the snapshot ({ask}p), so the send refuses it as a likely wrong item. {min}p or more passes."
+msgstr "远低于快照中该物品的价格（{ask}p），发送会将其视为可能选错的物品而拒绝。{min}p 或以上即可通过。"
 
 #. Why Send is off, on the price field; {lot} is units per trade.
 #, fuzzy
@@ -3420,8 +3437,8 @@ msgstr "无"
 #. Tooltip sentence after the online asks, when the live price is too far under the snapshot.
 #, fuzzy
 msgctxt "review.liveUnderReference"
-msgid "The send refuses that price: it is under a third of the snapshot's lowest ask ({ask}p), which is how a wrong item looks. Check the item, or leave the row out. {min}p or more passes."
-msgstr "发送会拒绝该价格：它低于快照最低卖价（{ask}p）的三分之一，这通常意味着物品选错了。请检查物品，或不包含此行。{min}p 或以上即可通过。"
+msgid "The send refuses that price: it is under a third of what this item goes for in the snapshot ({ask}p), which is how a wrong item looks. Check the item, or leave the row out. {min}p or more passes."
+msgstr "发送会拒绝该价格：它低于快照中该物品的价格（{ask}p）的三分之一，这通常意味着物品选错了。请检查物品，或不包含此行。{min}p 或以上即可通过。"
 
 #. Tooltip.
 #, fuzzy

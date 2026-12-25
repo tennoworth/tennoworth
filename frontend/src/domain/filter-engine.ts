@@ -171,6 +171,7 @@ function buildRow({ key, rec, m, variant }: Joined, market: Market | null | unde
     // fantasy ask can't become the suggested price.
     clearing_price: row_price,
     low5_avg: m.low5_avg || 0,
+    sells: m.sells,
     top_buy: m.top_buy,
     volume_48h: m.vol,
     ratio: m.ratio,
