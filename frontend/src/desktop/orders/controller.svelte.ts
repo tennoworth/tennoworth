@@ -173,10 +173,13 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     }
     commit(read, began);
     if (ends) {
+      // The view on screen said the load failed; these orders are its load.
+      const recovered = phase === 'error' && (input.active ?? true);
       delegated = false;
       phase = 'done';
       error = null;
-      if (awaited) { asking = false; viewLoads += 1; }
+      if (awaited) asking = false;
+      if (awaited || recovered) viewLoads += 1;
     }
     loadVerdicts();
   }
