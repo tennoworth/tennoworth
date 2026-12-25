@@ -432,6 +432,15 @@ describe('RivensPanel offer check', () => {
     expect(offer.text()).toContain('No recent player prices for Sellable rolls');
   });
 
+  it('does not hold a weak roll to the price of a good one', async () => {
+    const weak = { ...PLAYERS, verdict: 'weak', contributors: 12, p25: 20, median: 30, p75: 45 };
+    const offer = await check(RAW_RIVENS[0]!, [weak]);
+    await offer.type('30');
+    expect(offer.text()).toContain('Close to what players report for Weak rolls');
+    expect(offer.text()).not.toContain('small sample');
+    expect(offer.text()).toContain('Against DE’s range for the whole weapon: Below the median');
+  });
+
   it('names a players’ price too old to judge by', async () => {
     const offer = await check(sellable, [{ ...PLAYERS, week: '2026-W40' }]);
     await offer.type('160');

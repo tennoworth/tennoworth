@@ -12264,6 +12264,12 @@ msgctxt "offer.verdict.outlier"
 msgid "above anything DE recorded this week"
 msgstr "이번 주 DE 기록보다 모두 높음"
 
+#. The weak roll verdict inside a sentence, as in “Weak rolls”, beside Sellable and Almost.
+#, fuzzy
+msgctxt "offer.roll.weakName"
+msgid "Weak"
+msgstr "약함"
+
 #. The answer of the offer check, without a full stop; verdict is a roll verdict such as Sellable.
 #, fuzzy
 msgctxt "offer.roll.below"

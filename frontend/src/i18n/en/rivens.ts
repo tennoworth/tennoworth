@@ -135,6 +135,7 @@ export const RIVENS = {
   'offer.verdict.fair': m('about right for this weapon', 'Offer verdict.'),
   'offer.verdict.above': m('above this weapon’s market', 'Offer verdict.'),
   'offer.verdict.outlier': m('above anything DE recorded this week', 'Offer verdict.'),
+  'offer.roll.weakName': m('Weak', 'The weak roll verdict inside a sentence, as in “Weak rolls”, beside Sellable and Almost.'),
   'offer.roll.below': m('Below what most players report for {verdict} rolls', 'The answer of the offer check, without a full stop; verdict is a roll verdict such as Sellable.'),
   'offer.roll.fair': m('Close to what players report for {verdict} rolls', 'The answer of the offer check, without a full stop.'),
   'offer.roll.above': m('Above what most players report for {verdict} rolls', 'The answer of the offer check, without a full stop.'),

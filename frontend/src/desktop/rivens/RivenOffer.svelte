@@ -21,7 +21,7 @@
     'no-data': 'offer.caveat.no-data', desirability: 'offer.caveat.desirability',
     spliced: 'offer.caveat.spliced', rare: 'offer.caveat.rare',
   } as const satisfies Record<Exclude<AppraisalCaveat, 'band' | 'skewed'>, MessageKey>;
-  const VERDICT = { sellable: 'riven.roll.sellable', almost: 'riven.roll.almost', weak: 'riven.roll.weak' } as const;
+  const VERDICT = { sellable: 'riven.roll.sellable', almost: 'riven.roll.almost', weak: 'offer.roll.weakName' } as const;
 
   const PLAYERS_READ = { below: 'offer.roll.below', fair: 'offer.roll.fair', above: 'offer.roll.above' } as const;
 
