@@ -154,6 +154,7 @@ export const SELL = {
   'sell.listTitleView': m('Stage the {count} best-scoring rows in your current view (at most 50), in the order shown - the in-table name filter and badge chips are applied; relics and rows with no spare copy are excluded. Sorting changes only the order. Review each row in the modal before sending.', 'Tooltip on List on WFM.'),
   'sell.listTitleTop': m('Stage the {count} best-scoring rows (at most 50), in the order shown - relics and rows with no spare copy are excluded. Sorting changes only the order. Review each row in the modal before sending.', 'Tooltip on List on WFM.'),
   'sell.stillCalculating': m('Sale values are still calculating.', 'Beside List on WFM.'),
+  'sell.onlySetParts': m('These parts make sets that sell better whole. List one from its row.', 'Beside List on WFM in the Ducats preset, when every part belongs to a complete set worth more than its parts; each row has its own List button.'),
   'sell.nothingToList': m('Nothing in this view can be listed.', 'Beside List on WFM.'),
   'sell.rowsToReview': m('{count, plural, one {# row to review} other {# rows to review}}', 'Beside List on WFM.'),
   'sell.checkListings': m('Check WFM listings', 'Button: check the player\'s listings on warframe.market.'),

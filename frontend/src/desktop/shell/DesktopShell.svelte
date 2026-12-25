@@ -959,7 +959,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('baro')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'baro')}>
-      <BaroView {inventory} {baroSurfaceAge} {keepSection} {guidanceUnavailable} {voidTrader} {ducatStats} {baroState} {guidanceOwned} {guidanceAvailability} {unknownSlugs} onkeep={openKeepEditor} onducats={() => { filters.setView('sell'); filters.applyPreset('ducats'); filters.minOwned = 1; }} />
+      <BaroView {inventory} {baroSurfaceAge} {keepSection} {guidanceUnavailable} {voidTrader} {ducatStats} {baroState} {guidanceOwned} {guidanceAvailability} {unknownSlugs} onkeep={openKeepEditor} minOwned={filters.minOwned} onducats={() => { filters.setView('sell'); filters.applyPreset('ducats'); filters.minOwned = 1; }} />
     </div>
     {/if}
     {#if visited.has('routines')}

@@ -23,6 +23,8 @@ export interface PickCandidate {
   /** The row's Advice answer (sell_filter::row_advice): a Wait is no pick,
    *  and the calendar's Sell now leads. */
   row_advice?: RowAdvice | null;
+  /** Copies that make a set which sells better whole: the set is the pick. */
+  breaks_set?: number;
 }
 
 /** The Top picks of `rows`: the calendar's Sell now rows first, then best
@@ -34,7 +36,7 @@ export function selectPicks<T extends PickCandidate>(rows: T[], { cap }: { cap?:
   const picked = call({ op: 'select_picks', input: {
     rows: rows.map(r => ({
       sellable: num(r.sellable), patience: r.patience, score: num(r.sell_score),
-      hold: r.row_advice?.act === 'wait',
+      hold: r.row_advice?.act === 'wait' || !!r.breaks_set,
       advice: r.row_advice?.act === 'sell_now' && r.row_advice.basis === 'calendar' ? 'sell_now' : undefined,
     })),
     ...(cap === undefined ? {} : { cap }),

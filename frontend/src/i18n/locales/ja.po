@@ -1493,6 +1493,12 @@ msgctxt "sell.stillCalculating"
 msgid "Sale values are still calculating."
 msgstr "売却額を計算中です。"
 
+#. Beside List on WFM in the Ducats preset, when every part belongs to a complete set worth more than its parts; each row has its own List button.
+#, fuzzy
+msgctxt "sell.onlySetParts"
+msgid "These parts make sets that sell better whole. List one from its row."
+msgstr "これらはセットで売るほうが有利なパーツです。単品は各行から出品できます。"
+
 #. Beside List on WFM.
 #, fuzzy
 msgctxt "sell.nothingToList"
@@ -2415,6 +2421,13 @@ msgstr ""
 msgctxt "table.set.closeTitle"
 msgid "The set asks only {plat}p more than its parts, or sold {vol} times in 48 hours: not enough to be worth selling as a set."
 msgstr ""
+
+#. Under a part name in the Ducats preset: how many of its copies belong to a complete set worth more than its parts.
+#, fuzzy
+#| msgid "{count, plural, one {# makes a set that sells better whole} other {# make a set that sells better whole}}"
+msgctxt "table.breaksSet"
+msgid "{count, plural, one {# belongs to a set that sells better whole} other {# belong to a set that sells better whole}}"
+msgstr "{count, plural, one {# 個はセットで売るほうが有利です} other {# 個はセットで売るほうが有利です}}"
 
 #. Tag on a part a set row is selling.
 #. Max 10 characters.
@@ -13819,6 +13832,18 @@ msgstr "⚠ スケジュールのデータ {age}。1回分遅れている可能�
 msgctxt "baro.youHold"
 msgid "{count, plural, one {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning item.} other {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning items.}}"
 msgstr "{count, plural, one {引き換え可能な <b>#</b> 個で <b>{ducats}d</b> になります。} other {引き換え可能な <b>#</b> 個で <b>{ducats}d</b> になります。}}"
+
+#. After the summary: ducat copies the player would rather sell as a complete set. Keep <b>.
+#, fuzzy
+msgctxt "baro.inSets"
+msgid "{count, plural, one {<b>#</b> of them is part of a set that sells better whole.} other {<b>#</b> of them are parts of sets that sell better whole.}}"
+msgstr "{count, plural, one {うち <b>#</b> 個はセットで売るほうが有利です。} other {うち <b>#</b> 個はセットで売るほうが有利です。}}"
+
+#. Beside Open Ducats preset, when the Min owned filter would hide some of the counted parts. Min owned is the filter name; translate it as the filter is.
+#, fuzzy
+msgctxt "baro.resetsMinOwned"
+msgid "Also sets Min owned back to 1."
+msgstr "最低所持数も 1 に戻します。"
 
 #. Summary when no copy is free.
 #, fuzzy

@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { createSellWorkspace } from './sell-workspace.svelte';
+import { selectPicks } from '../../domain/sell-priority';
 import { reviewRow } from './listing-review.svelte';
 import type { CompleteSet, ScoredInventoryFact } from '../../contracts/generated/domain';
 import type { Market, OwnedRecord } from '../../contracts/data';
+import { HIDE_RANKED_OFF } from '../../domain/presets';
 import { allocationId } from '../../domain/market';
 import type { AdviceAnswer, HistoryState } from '../../contracts/generated/domain';
 
@@ -18,10 +20,10 @@ const winner: CompleteSet = {
 };
 
 function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id: 1, items: Object.fromEntries(winner.parts.map((part) => [part.slug, allocation])),
-  rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false }, advise: () => Promise<AdviceAnswer> = async () => ({ verdicts: {}, history: 'current' })) {
+  rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false }, advise: () => Promise<AdviceAnswer> = async () => ({ verdicts: {}, history: 'current' }), activePreset: string | null = null) {
   const owned = new Map(winner.parts.map((part) => [`${part.slug}|`, record(part.slug)]));
   const market = { updated_at: '2026-12-01T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
-    items: { ash_prime_blueprint: { low_sell: 20, vol: 30 }, ash_prime_chassis: { low_sell: 20, vol: 30 }, ash_prime_set: { low_sell: 60, vol: 40 } },
+    items: { ash_prime_blueprint: { avg: 20, low_sell: 20, vol: 30, ducats: 45 }, ash_prime_chassis: { avg: 20, low_sell: 20, vol: 30, ducats: 45 }, ash_prime_set: { low_sell: 60, vol: 40 } },
     calendar: { primes: [] },
     set_to_parts: { ash_prime_set: { name: 'Ash Prime', parts: winner.parts.map((part) => ({ slug: part.slug, component_name: part.name, quantity: 1 })) } } } as unknown as Market;
   const services = {
@@ -36,7 +38,7 @@ function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id
   const stop = $effect.root(() => {
     ws = createSellWorkspace({
       inventory: { resolved: { owned }, market, nativeSnapshotId: 1, pullingInventory: false, previousOwned: null } as never,
-      filters: { activePreset: null, reserveCopies: 0, minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: Infinity, activeTags: new Set(), columnChoice: {}, columnKey: '' } as never,
+      filters: { activePreset, reserveCopies: 0, minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: HIDE_RANKED_OFF, activeTags: new Set(), columnChoice: {}, columnKey: '' } as never,
       protection: { state, error: null, matchesInventory: () => true } as never,
       listing: { wfmStatus: { unlocked: true } } as never,
       services: services as never,
@@ -95,7 +97,33 @@ describe('sell workspace', () => {
       const copies = [...owned.values()].reduce((sum, row) => sum + row.count, 0);
       return { fodderItems: copies, fodderDucats: copies * 45 };
     }) as never);
-    await vi.waitFor(() => { flushSync(); expect(ws().ducatStats).toEqual({ count: 1, total: 45, heldBack: true }); });
+    await vi.waitFor(() => { flushSync(); expect(ws().ducatStats).toEqual({ count: 1, total: 45, heldBack: true, inSets: 0 }); });
+  });
+
+  // Baro takes parts, so parts of a set that sells better whole are counted,
+  // but the player is told before scrapping one breaks the set.
+  it('says how many of the ducat copies make a set that sells better whole', async () => {
+    const { ws, services, stop } = workspace('baro', { snapshot_id: 1, items: {}, unknown: 0, unchecked: 0,
+      rows: { 'ash_prime_blueprint|': holding(1), 'ash_prime_chassis|': holding(1) } });
+    cleanup = stop;
+    services.baroValue.mockImplementation((async (_stock: unknown, _market: unknown, owned: Map<string, OwnedRecord>) => {
+      const copies = [...owned.values()].reduce((sum, row) => sum + row.count, 0);
+      return { fodderItems: copies, fodderDucats: copies * 45 };
+    }) as never);
+    await vi.waitFor(() => { flushSync(); expect(ws().ducatStats).toEqual({ count: 2, total: 90, heldBack: false, inSets: 2 }); });
+  });
+
+  it('marks those parts in the Ducats preset and leaves them out of its picks and batch', async () => {
+    const { ws, services, stop } = workspace('sell', undefined, undefined, 'ducats');
+    cleanup = stop;
+    services.scoreInventoryNative.mockImplementation((async (owned: Map<string, OwnedRecord>) => new Map([...owned.keys()].map((key) => [key, {
+      key, sellable: 1, clearing_price: 20, sell_score: 60, patience: false, ducats: 45, plat_per_100d: 44, potential_plat: 20, raw_value: 20,
+      medians_7d: [], median_90d: null, delta_90d_pct: null, timing: 'neutral', demand: { usage: null, inherited: false, liquidity: 'sells-today', band: null },
+    }]))) as never);
+    ws().calculationEpoch += 1;
+    await vi.waitFor(() => { flushSync(); expect(ws().calculationsReady).toBe(true); expect(ws().results.map((row) => [row.slug, row.sellable, row.breaks_set])).toEqual([['ash_prime_blueprint', 1, 1], ['ash_prime_chassis', 1, 1]]); });
+    expect(selectPicks(ws().results)).toEqual([]);
+    expect(ws().listableRows).toEqual([]);
   });
 
   it('says nothing about ducats while no copy is placed', async () => {
@@ -250,7 +278,7 @@ describe('sell workspace over native holdings', () => {
     cleanup = $effect.root(() => {
       ws = createSellWorkspace({
         inventory: { resolved: { owned }, market, nativeSnapshotId: c.input.scan === 'missing' ? null : 1, pullingInventory: false, previousOwned: null } as never,
-        filters: { activePreset: null, reserveCopies: c.input.keep.reserve_copies, minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: Infinity, activeTags: new Set(), columnChoice: {}, columnKey: '' } as never,
+        filters: { activePreset: null, reserveCopies: c.input.keep.reserve_copies, minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: HIDE_RANKED_OFF, activeTags: new Set(), columnChoice: {}, columnKey: '' } as never,
         protection: { state, error: null, matchesInventory: () => true } as never,
         listing: { wfmStatus: { unlocked: true } } as never,
         services: services as never,
@@ -318,7 +346,7 @@ describe('sell workspace since the last scan', () => {
     cleanup = $effect.root(() => {
       ws = createSellWorkspace({
         inventory: { resolved: { owned }, market, nativeSnapshotId: 2, pullingInventory: false, previousOwned: rows(before), deltas: new Map() } as never,
-        filters: { activePreset: preset, reserveCopies: COPIES.kept, minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: Infinity, activeTags: new Set(), columnChoice: {}, columnKey: '' } as never,
+        filters: { activePreset: preset, reserveCopies: COPIES.kept, minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: HIDE_RANKED_OFF, activeTags: new Set(), columnChoice: {}, columnKey: '' } as never,
         protection: { state: { snapshot_id: 2, items: {}, rows: shares(now), previous: { ...shares(before), ...previous }, unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false }, error: null, matchesInventory: () => true } as never,
         listing: { wfmStatus: { unlocked: true } } as never, services: services as never,
         getView: () => 'sell' as never, getNow: () => Date.parse('2026-12-01T00:00:00Z'),
