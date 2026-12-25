@@ -1203,7 +1203,7 @@ test('riven bands draw the median inside their min-max range on one shared scale
 });
 
 for (const lang of ['en', 'es', 'ru', 'uk', 'pseudo']) {
-  test(`Rivens headers show their whole label: ${lang}`, async ({ page }) => {
+  test(`Rivens headers show whole words: ${lang}`, async ({ page }) => {
     for (const width of [1920, 1360, 1200, 960]) {
       await page.setViewportSize({ width, height: 880 });
       await page.goto(`/?preview-desktop&sample&lang=${lang}`);
@@ -1218,7 +1218,13 @@ for (const lang of ['en', 'es', 'ru', 'uk', 'pseudo']) {
         const label = text.getBoundingClientRect(), cell = th.getBoundingClientRect(), style = getComputedStyle(th);
         // Tracking adds a blank after the last letter; it is not the label.
         const tracking = parseFloat(style.letterSpacing) || 0;
-        return label.left < cell.left + parseFloat(style.paddingLeft) - 0.5
+        // A word on two lines has two boxes at different heights.
+        const node = th.firstChild!, words = [...th.textContent!.matchAll(/\S+/g)];
+        const split = words.some(word => {
+          text.setStart(node, word.index); text.setEnd(node, word.index + word[0].length);
+          return new Set([...text.getClientRects()].map(r => Math.round(r.top))).size > 1;
+        });
+        return split || label.left < cell.left + parseFloat(style.paddingLeft) - 0.5
           || label.right - tracking > cell.right - parseFloat(style.paddingRight) + 0.5
           || th.scrollHeight > th.clientHeight + 1
           ? [`${th.textContent} ${Math.round(label.width)} in ${Math.round(cell.width)}`] : [];
