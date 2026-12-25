@@ -34,7 +34,7 @@ fn liquid(entry: &ItemEntry) -> bool {
 /// Today's median against the 90-day baseline, in percent.
 fn delta_pct(entry: &ItemEntry) -> Option<f64> {
     (entry.median_90d > 0.0)
-        .then(|| (entry.median_now - entry.median_90d) / entry.median_90d * 100.0)
+        .then_some((entry.median_now - entry.median_90d) / entry.median_90d * 100.0)
 }
 
 /// Best first by `key`, ties by slug so a rebuild picks the same rows.
