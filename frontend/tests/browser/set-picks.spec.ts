@@ -44,3 +44,23 @@ test('signed out, listing waits for the check the header offers', async ({ page 
   await expect(row.getByRole('button', { name: /^List spares/ })).toBeDisabled();
   await expect(page.locator('.view-header:visible').getByRole('button', { name: /Sign in/ })).toBeVisible();
 });
+
+// Four spare Stocks worth more than most rows, near their 90-day low.
+test('a row that waits stands after every row to list, with a quiet figure', async ({ page }) => {
+  await page.route('**/market.json', async route => {
+    const market = await (await route.fetch()).json();
+    Object.assign(market.items.baza_prime_stock, DIP, { avg: 40, low_sell: 40, low5_avg: 40, median_now: 40, median_90d: 90, donch_top_90d: 120, donch_bot_90d: 40 });
+    delete market.calendar.primes.baza_prime_set;
+    await route.fulfill({ json: market });
+  });
+  await page.goto('/?preview-desktop&sample=large');
+  await page.locator('.sidebar').getByRole('button', { name: /^Set picks/ }).click();
+  const rows = page.locator('.set-table tbody tr');
+  await expect(rows.filter({ hasText: 'Baza Prime' }).locator('.verb')).toContainText('Wait');
+  const does = await rows.locator('.verb').allInnerTexts();
+  const firstWait = does.findIndex((text) => text.includes('Wait'));
+  expect(firstWait).toBeGreaterThan(0);
+  expect(does.slice(firstWait).every((text) => text.includes('Wait'))).toBe(true);
+  const ink = (hasText: string) => rows.filter({ hasText }).locator('.price').first().evaluate((cell) => getComputedStyle(cell).color);
+  expect(await ink('Baza Prime')).not.toBe(await ink('Akvasto Prime'));
+});
