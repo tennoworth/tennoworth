@@ -105,7 +105,7 @@ pub struct SetPickPart {
 #[derive(Debug, Clone, Deserialize, TS)]
 pub struct SetPickRequest {
     pub reco: SetReco,
-    /// Sell's answer on the set, for a row that sells sets.
+    /// Sell's answer on the set, for a row that sells or completes sets.
     pub set_act: Option<Act>,
     pub parts: Vec<SetPickPart>,
 }
@@ -114,6 +114,8 @@ pub struct SetPickRequest {
 pub struct SetPickAnswer {
     pub set_slug: String,
     pub action: SetPickAction,
+    /// Sell says to wait on all the row lists, or on the set it completes.
+    pub waits: bool,
     /// What the row says to list is worth; everything it holds when it says
     /// to wait; the gain of completing a set.
     pub plat: f64,
@@ -181,6 +183,8 @@ fn set_pick(r: &SetPickRequest) -> SetPickAnswer {
     SetPickAnswer {
         set_slug: r.reco.set_slug.clone(),
         action,
+        waits: action == SetPickAction::Wait
+            || (action == SetPickAction::CompleteSet && waits(&r.set_act)),
         plat: if action == SetPickAction::CompleteSet {
             r.reco.net_plat
         } else {
@@ -192,8 +196,7 @@ fn set_pick(r: &SetPickRequest) -> SetPickAnswer {
 
 pub fn set_picks(requests: &[SetPickRequest]) -> SetPicks {
     let mut rows: Vec<SetPickAnswer> = requests.iter().map(set_pick).collect();
-    let waiting = |row: &SetPickAnswer| row.action == SetPickAction::Wait;
-    rows.sort_by(|a, b| waiting(a).cmp(&waiting(b)).then(b.plat.total_cmp(&a.plat)));
+    rows.sort_by(|a, b| a.waits.cmp(&b.waits).then(b.plat.total_cmp(&a.plat)));
     let to_list = rows
         .iter()
         .filter(|row| !matches!(row.action, SetPickAction::CompleteSet | SetPickAction::Wait))
@@ -956,6 +959,26 @@ mod complete_set_tests {
             .map(|row| (row.action, row.plat))
             .collect();
         assert_eq!(order, [(ListSpares, 20.0), (Wait, 150.0)]);
+        // So does a set to complete that Sell says to wait on.
+        let complete = |act| {
+            let reco = json!({ "kind": "near-complete", "set_slug": "y_set", "set_name": "Y", "parts": [], "net_plat": 80.0 });
+            SetPickRequest {
+                reco: serde_json::from_value(reco).unwrap(),
+                set_act: act,
+                parts: Vec::new(),
+            }
+        };
+        let order = |act| {
+            let picks = set_picks(&[complete(act), whole(wait, wait, None)]);
+            let rows: Vec<_> = picks
+                .rows
+                .iter()
+                .map(|row| (row.action, row.waits))
+                .collect();
+            rows
+        };
+        assert_eq!(order(None), [(CompleteSet, false), (ListSpares, false)]);
+        assert_eq!(order(wait), [(ListSpares, false), (CompleteSet, true)]);
     }
 
     #[test]
