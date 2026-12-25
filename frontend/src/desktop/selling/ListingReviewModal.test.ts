@@ -52,6 +52,19 @@ describe('ListingReviewModal', () => {
     ));
   });
 
+  it('says a row Sell waits on is left out only while it is', async () => {
+    const wait = { act: 'wait' as const, basis: 'calendar' as const, overruled: false };
+    openModal({ rows: [{ ...rows[0], row_advice: wait }, { ...rows[1], row_advice: wait, chosen: true }] });
+    expect(screen.getAllByText('Advice: wait. Left out unless you tick it.')).toHaveLength(1);
+    expect(screen.getAllByText('Advice: wait. Ticked, so it will be listed.')).toHaveLength(1);
+    await fireEvent.click(screen.getByLabelText('Include Accelerated Blast'));
+    expect(screen.queryByText(/Left out unless/)).toBeNull();
+    // Listed on its own, a row starts ticked too.
+    cleanup();
+    openModal({ rows: [{ ...rows[0], row_advice: wait }] });
+    expect(screen.getByText('Advice: wait. Ticked, so it will be listed.')).toBeTruthy();
+  });
+
   // A bulk listing goes out in the lot the Sell pane counted its trades with,
   // not one the order planner picks unseen: 9 copies, 3 a trade.
   it('shows and sends a bulk row in the lot its quantity divides into', async () => {

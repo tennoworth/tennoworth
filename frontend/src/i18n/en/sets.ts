@@ -40,6 +40,7 @@ export const SETS = {
   'sets.instantGain': m('Selling instantly to the {bid}p top bid would be <good>+{amount}p</good> versus those parts.', 'Explanation. Keep <good>.'),
   'sets.instantLoss': m('Selling instantly to the {bid}p top bid would be <bad>−{amount}p</bad> versus those parts.', 'Explanation. Keep <bad>.'),
   'sets.sellWhole': m('{count, plural, one {The full set asks <b>{ask}p</b>, enough over its parts to be worth selling whole.} other {The # full sets ask <b>{ask}p</b> each, enough over their parts to be worth selling whole.}}', 'Explanation. Keep <b>.'),
+  'sets.wholeWaits': m('{count, plural, one {The full set (<b>{ask}p</b>) sells better whole, so it waits.} other {The # full sets (<b>{ask}p</b> each) sell better whole, so they wait.}}', 'Explanation when the advice is to wait on the set: its parts are not offered singly either. Keep <b>.'),
   'sets.sparesBeside': m('Spares beside them, <b>{plat}p</b>: {parts}.', 'Explanation after the full sets; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.'),
   'sets.partsBeatSet': m("The set doesn't beat its parts. The parts, <b>{plat}p</b>: {parts}.", 'Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.'),
   'sets.noSetPrice': m('No set price to compare. The parts, <b>{plat}p</b>: {parts}.', 'Explanation when the market has no price for the whole set; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.'),

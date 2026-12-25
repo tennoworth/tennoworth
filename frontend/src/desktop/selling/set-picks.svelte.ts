@@ -21,6 +21,11 @@ export interface SetPick {
   rows: ListingCandidate[];
   /** Those of them Sell says to wait on, with Sell's reason. */
   waits: { slug: string; name: string; why: string }[];
+  /** What the row is worth: what it says to list, everything when it says to
+   *  wait, or the gain of completing a set. */
+  plat: number;
+  /** The parts' share of that. */
+  partsPlat: number;
 }
 
 export interface SetPicksInput {
@@ -29,6 +34,8 @@ export interface SetPicksInput {
   readonly market: Market | null;
   readonly recos: readonly SetReco[];
   readonly completeSets: readonly CompleteSet[];
+  readonly setsPhase: DomainResult<unknown>['phase'];
+  readonly setsError: string | null;
   /** Each row's copies that may be sold, and the same by row key. */
   readonly sellable: ReadonlyMap<string, OwnedRecord>;
   readonly copies: ReadonlyMap<string, number>;
@@ -63,7 +70,7 @@ export function createSetPicks(input: SetPicksInput, services: Pick<DesktopServi
     const rows = computeResults(new Map([...owned, ...shares.sets]), input.market, EVERY_ROW, new Map([...input.facts, ...setFacts.value]), input.advice, shares.availability);
     return new Map(rows.map((row) => [row.slug, shares.info.has(row.slug) ? { ...row, set: shares.info.get(row.slug)! } : row]));
   });
-  function pick(reco: SetReco): SetPick {
+  function join(reco: SetReco) {
     const set = reco.kind === 'complete-with-extras' && reco.set_wins === true ? sellRows.get(reco.set_slug) : undefined;
     // The copies already on a part's own order stay on it: a send replaces it.
     const parts = (reco.spares ?? []).flatMap((spare) => {
@@ -72,21 +79,36 @@ export function createSetPicks(input: SetPicksInput, services: Pick<DesktopServi
     });
     const rows: (SellRow & { proposed_quantity?: number })[] = set ? [set, ...parts] : parts;
     const names = new Map([[reco.set_slug, reco.set_name], ...(reco.spares ?? []).map((spare): [string, string] => [spare.slug, spare.name])]);
-    const action = call({ op: 'set_pick_action', input: {
-      kind: reco.kind, set_wins: reco.set_wins ?? null, set_act: set?.row_advice?.act ?? null, part_acts: parts.map((row) => row.row_advice?.act ?? null),
-    } });
     return {
-      action,
-      // Listing against Wait is the player's own choice of these rows.
-      rows: action === 'wait' ? rows.map((row) => ({ ...row, chosen: true })) : rows,
+      reco, rows, set, parts,
       waits: rows.flatMap((row) => row.row_advice?.act === 'wait' ? [{ slug: row.slug, name: names.get(row.slug) ?? row.name, why: rowAdvice(row)?.why ?? '' }] : []),
     };
   }
-  let picks = $derived(new Map(input.active ? input.recos.map((reco) => [reco.set_slug, pick(reco)]) : []));
+  // Native decides each row's instruction, what it is worth and its place.
+  let answer = $derived.by(() => {
+    const joined = new Map((input.active ? input.recos : []).map((reco) => [reco.set_slug, join(reco)]));
+    const { rows, to_list } = call({ op: 'set_picks', input: [...joined.values()].map(({ reco, set, parts }) => ({
+      reco, set_act: set?.row_advice?.act ?? null,
+      parts: parts.map((row) => ({ slug: row.slug, count: Math.min(reco.spares!.find((spare) => spare.slug === row.slug)!.count, row.sellable), act: row.row_advice?.act ?? null })),
+    })) });
+    const picks = new Map(rows.map(({ set_slug, action, plat, parts_plat }): [string, SetPick] => {
+      const { rows: listed, waits } = joined.get(set_slug)!;
+      // Listing against Wait is the player's own choice of these rows.
+      return [set_slug, { action, plat, partsPlat: parts_plat, waits, rows: action === 'wait' ? listed.map((row) => ({ ...row, chosen: true })) : listed }];
+    }));
+    return { picks, toList: to_list, recos: rows.map(({ set_slug }) => joined.get(set_slug)!.reco) };
+  });
+  // The rows and Sell's sets are two calculations over the same copies; a set
+  // that beats its parts has nothing to list until Sell has its row.
+  let unmatched = $derived(input.recos.some((reco) => reco.set_wins === true && !shares.sets.has(`${reco.set_slug}|`)));
   return {
-    get picks(): ReadonlyMap<string, SetPick> { return picks; },
+    get picks(): ReadonlyMap<string, SetPick> { return answer.picks; },
+    /** The rows, most valuable first. */
+    get recos(): readonly SetReco[] { return input.active ? answer.recos : input.recos; },
+    /** What the rows say to list now, together. */
+    get toList() { return answer.toList; },
     /** The sets' own scores are in, or there are none to wait for. */
-    get settled() { return setFacts.phase === 'error' || [...shares.sets.keys()].every((key) => setFacts.value.has(key)); },
-    get error() { return setFacts.error; },
+    get settled() { return !(unmatched && (input.setsPhase === 'idle' || input.setsPhase === 'loading')) && (setFacts.phase === 'error' || [...shares.sets.keys()].every((key) => setFacts.value.has(key))); },
+    get error() { return setFacts.error ?? (unmatched ? input.setsError : null); },
   };
 }

@@ -15,7 +15,7 @@ afterEach(cleanup);
 
 // The listing side of the view, for the tests that are not about it.
 const act = { canList: true, checkLabel: 'Check WFM listings', oncheck: () => {}, onlist: () => {} };
-const doing = (recos: SetReco[], action: SetPick['action'] = 'complete_set') => new Map<string, SetPick>(recos.map(r => [r.set_slug, { action, rows: [], waits: [] }]));
+const doing = (recos: SetReco[], action: SetPick['action'] = 'complete_set') => new Map<string, SetPick>(recos.map(r => [r.set_slug, { action, rows: [], waits: [], plat: r.net_plat, partsPlat: r.net_plat }]));
 
 const reco = (slug: string): SetReco => ({ kind: 'near-complete', set_slug: slug, set_name: slug, parts: [{ slug: `${slug}_a`, name: 'A', count: 1, required: 1, low_sell: 5 }], missing: [{ slug: `${slug}_b`, name: 'B', quantity: 1, low_sell: 9 } as never], missing_cost: 9, net_plat: 10 });
 
@@ -123,7 +123,7 @@ const show = (pick: SetPick, more: Partial<ComponentProps<typeof SetPicksView>> 
 
 it('names the spare parts, says which copy stays back, and opens the review with them', async () => {
   const rows = [part('neuroptics', 'Ivara Prime Neuroptics Blueprint')];
-  const { onlist, row } = show({ action: 'list_spares', rows, waits: [] });
+  const { onlist, row } = show({ action: 'list_spares', rows, waits: [], plat: 45, partsPlat: 45 });
   expect(row.textContent).toContain('3 spare copies, 45p: Neuroptics Blueprint ×3.');
   expect(row.textContent).toContain('1 copy stays back for the set.');
   await fireEvent.click(screen.getByRole('button', { name: 'List spares: Ivara Prime' }));
@@ -132,7 +132,7 @@ it('names the spare parts, says which copy stays back, and opens the review with
 
 it('says Wait with the reason Sell gives, and still lets the player list', async () => {
   const rows = [part('neuroptics', 'Ivara Prime Neuroptics Blueprint', { chosen: true })];
-  const { onlist, row } = show({ action: 'wait', rows, waits: [{ slug: 'neuroptics', name: 'Ivara Prime Neuroptics Blueprint', why: 'dip near 90-day low' }] });
+  const { onlist, row } = show({ action: 'wait', rows, waits: [{ slug: 'neuroptics', name: 'Ivara Prime Neuroptics Blueprint', why: 'dip near 90-day low' }], plat: 45, partsPlat: 45 });
   expect(row.querySelector('.verb')?.textContent).toContain('Wait');
   expect(row.textContent).not.toContain('List spares');
   expect(row.textContent).toContain('Advice: wait on Neuroptics Blueprint (dip near 90-day low).');
@@ -142,8 +142,20 @@ it('says Wait with the reason Sell gives, and still lets the player list', async
   expect(onlist).toHaveBeenCalledWith(rows);
 });
 
+it('shows the value of what it says to list, not of a set and a spare that wait', () => {
+  const whole: SetReco = { kind: 'complete-with-extras', set_slug: 'ivara_prime_set', set_name: 'Ivara Prime', net_plat: 135, sets: 2, set_wins: true, set_low_sell: 55, extras: 2, extras_plat: 25, sell_vol: 20, parts: [],
+    spares: [{ slug: 'neuroptics', name: 'Ivara Prime Neuroptics Blueprint', count: 1, low_sell: 10 }, { slug: 'chassis', name: 'Ivara Prime Chassis Blueprint', count: 1, low_sell: 15 }] };
+  const { row } = show({ action: 'list_spares', rows: [part('neuroptics', 'Ivara Prime Neuroptics Blueprint')], plat: 10, partsPlat: 10,
+    waits: [{ slug: 'ivara_prime_set', name: 'Ivara Prime', why: 'vaulted 5 d ago' }, { slug: 'chassis', name: 'Ivara Prime Chassis Blueprint', why: 'dip near 90-day low' }] }, { setRecos: [whole], toList: 10 });
+  expect(row.querySelector('.price')?.textContent).toBe('10p');
+  expect(row.textContent).not.toContain('worth selling whole');
+  expect(row.textContent).toContain('The 2 full sets (55p each) sell better whole, so they wait.');
+  expect(row.textContent).toContain('10p: Neuroptics Blueprint.');
+  expect(screen.getByText('To list').parentElement?.textContent).toMatch(/10\s*p/);
+});
+
 it('holds posting until listings are checked and offers the check', async () => {
-  const { onlist, oncheck } = show({ action: 'list_spares', rows: [part('neuroptics', 'Ivara Prime Neuroptics Blueprint')], waits: [] }, { canList: false, blockReason: 'Sign in first.', checkLabel: 'Sign in' });
+  const { onlist, oncheck } = show({ action: 'list_spares', rows: [part('neuroptics', 'Ivara Prime Neuroptics Blueprint')], waits: [], plat: 45, partsPlat: 45 }, { canList: false, blockReason: 'Sign in first.', checkLabel: 'Sign in' });
   const list = screen.getByRole('button', { name: 'List spares: Ivara Prime' });
   expect((list as HTMLButtonElement).disabled).toBe(true);
   expect(list.title).toBe('Sign in first.');

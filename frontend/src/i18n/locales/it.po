@@ -3265,6 +3265,12 @@ msgctxt "review.col.subtotal"
 msgid "Subtotal"
 msgstr "Subtotale"
 
+#. The same note while the row is ticked.
+#, fuzzy
+msgctxt "review.adviceHoldTicked"
+msgid "Advice: wait. Ticked, so it will be listed."
+msgstr "Consiglio: aspetta. Spuntato, quindi verrà messo in vendita."
+
 #. Note under an item name: the Advice column says to wait on this item, so its row starts unticked. "Wait" is the Advice column's verdict.
 #, fuzzy
 #| msgid "Advice: hold. Left out unless you tick it."
@@ -4940,6 +4946,12 @@ msgstr "Vendere subito all’offerta d’acquisto più alta di {bid}p darebbe <b
 msgctxt "sets.sellWhole"
 msgid "{count, plural, one {The full set asks <b>{ask}p</b>, enough over its parts to be worth selling whole.} other {The # full sets ask <b>{ask}p</b> each, enough over their parts to be worth selling whole.}}"
 msgstr "{count, plural, one {Il set completo è chiesto a <b>{ask}p</b>, abbastanza sopra i suoi pezzi da venderlo intero.} other {I # set completi sono chiesti a <b>{ask}p</b> ciascuno, abbastanza sopra i loro pezzi da venderli interi.}}"
+
+#. Explanation when the advice is to wait on the set: its parts are not offered singly either. Keep <b>.
+#, fuzzy
+msgctxt "sets.wholeWaits"
+msgid "{count, plural, one {The full set (<b>{ask}p</b>) sells better whole, so it waits.} other {The # full sets (<b>{ask}p</b> each) sell better whole, so they wait.}}"
+msgstr "{count, plural, one {Il set completo (<b>{ask}p</b>) si vende meglio intero, quindi aspetta.} other {I # set completi (<b>{ask}p</b> ciascuno) si vendono meglio interi, quindi aspettano.}}"
 
 #. Explanation after the full sets; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy

@@ -455,6 +455,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
     get listableRows() { return listableRows; },
     get setRecos() { return setRecos; },
     get completeSets() { return completeSets; },
+    get completeResult() { return completeResult; },
     get noPicks() { return noPicks; },
     /** Why Set picks is empty; null until that is known. */
     get noSets(): 'scan' | 'unknown' | 'held' | 'none' | null {

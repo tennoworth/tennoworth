@@ -227,8 +227,8 @@ web_operations! {
         planners::allocate_sets(&input)
     ),
     #[cfg(feature = "desktop-views")]
-    SetPickAction: planners::SetPickRequest => planners::SetPickAction = |input: planners::SetPickRequest| Ok::<_, String>(
-        planners::set_pick_action(&input)
+    SetPicks: Vec<planners::SetPickRequest> => planners::SetPicks = |input: Vec<planners::SetPickRequest>| Ok::<_, String>(
+        planners::set_picks(&input)
     ),
     YearViews: YearViewsRequest => Vec<YearView> = |input: YearViewsRequest| Ok::<_, String>(advisor::year_views(&input)),
     #[cfg(feature = "desktop-views")]

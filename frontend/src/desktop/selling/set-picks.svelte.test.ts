@@ -19,7 +19,7 @@ async function pickOf(reco: Partial<SetReco>, { complete = [], timing = {}, advi
   let picks!: ReturnType<typeof createSetPicks>;
   const stop = $effect.root(() => {
     picks = createSetPicks({
-      active: true, epoch: 0, market, recos: [full], completeSets: complete, sellable, copies: new Map([['a|', 5], ['b|', 3]]),
+      active: true, epoch: 0, market, recos: [full], completeSets: complete, setsPhase: 'done', setsError: null, sellable, copies: new Map([['a|', 5], ['b|', 3]]),
       facts: new Map([['a|', fact('a|', 5, timing.a)], ['b|', fact('b|', 3, timing.b)]]), advice, listedFor: (row: SellRow) => listed[row.slug] ?? 0,
     }, { scoreInventoryNative: async (owned) => new Map([...owned.keys()].map((key) => [key, fact(key, 2, timing.set)])) });
   });
@@ -63,4 +63,54 @@ it('leaves the spares to list while Sell waits on the set', async () => {
   const pick = await pickOf({ kind: 'complete-with-extras', set_wins: true, sets: 2, spares: [spare('a', 1)] }, { complete: [sets], advice: new Map([['x_set', hold]]) });
   expect(pick.action).toBe('list_spares');
   expect(pick.waits.map((w) => w.why)).toEqual(['vaulted 5 d ago']);
+});
+
+// The figure beside "List spares" is what the button lists: a set Sell waits
+// on, and a spare it waits on, are not platinum to list now.
+it('values a row by what it says to list', async () => {
+  const hold: Verdict = { advice: 'hold', cause: { kind: 'post_vault', days: 5 }, reasons: ['vaulted'] };
+  const whole = { kind: 'complete-with-extras' as const, set_wins: true, sets: 2, set_low_sell: 60, net_plat: 140, spares: [spare('a', 1), spare('b', 1)] };
+  const all = await pickOf(whole, { complete: [sets] });
+  expect([all.plat, all.partsPlat]).toEqual([140, 20]);
+  const later = await pickOf(whole, { complete: [sets], advice: new Map([['x_set', hold]]) });
+  expect([later.action, later.plat, later.partsPlat]).toEqual(['list_spares', 20, 20]);
+  const one = await pickOf(whole, { complete: [sets], advice: new Map([['x_set', hold]]), timing: { b: 'hold' } });
+  expect([one.action, one.plat, one.partsPlat]).toEqual(['list_spares', 10, 10]);
+  // Waiting on everything keeps the whole value: what List anyway would list.
+  const none = await pickOf(whole, { complete: [sets], advice: new Map([['x_set', hold]]), timing: { a: 'hold', b: 'hold' } });
+  expect([none.action, none.plat, none.partsPlat]).toEqual(['wait', 140, 20]);
+});
+
+// Set picks' rows and Sell's sets come from two calculations.
+it('says a set that beats its parts is not ready, or failed, while Sell has no row for it', () => {
+  const reco = { kind: 'complete-with-extras', set_wins: true, sets: 2, set_low_sell: 60, set_slug: 'x_set', set_name: 'X Prime', parts, net_plat: 120, spares: [] } as SetReco;
+  const read = (setsPhase: 'loading' | 'error', setsError: string | null) => {
+    let picks!: ReturnType<typeof createSetPicks>;
+    const stop = $effect.root(() => {
+      picks = createSetPicks({ active: true, epoch: 0, market, recos: [reco], completeSets: [], setsPhase, setsError, sellable: new Map([['a|', rec('a', 5)], ['b|', rec('b', 3)]]), copies: new Map([['a|', 5], ['b|', 3]]),
+        facts: new Map(), advice: new Map(), listedFor: () => 0 }, { scoreInventoryNative: async () => new Map() });
+    });
+    flushSync();
+    const state = [picks.settled, picks.error];
+    stop();
+    return state;
+  };
+  expect(read('loading', null)).toEqual([false, null]);
+  expect(read('error', 'planner offline')).toEqual([true, 'planner offline']);
+});
+
+it('ranks the rows by that value and totals what there is to list', async () => {
+  const hold: Verdict = { advice: 'hold', cause: { kind: 'post_vault', days: 5 }, reasons: ['vaulted'] };
+  const waiting = { kind: 'complete-with-extras', set_slug: 'x_set', set_name: 'X Prime', parts, set_wins: true, sets: 2, set_low_sell: 60, net_plat: 130, spares: [spare('a', 1)] } as SetReco;
+  const other = { kind: 'extras', set_slug: 'y_set', set_name: 'Y Prime', parts: [], net_plat: 30, spares: [spare('b', 3)] } as unknown as SetReco;
+  let picks!: ReturnType<typeof createSetPicks>;
+  const stop = $effect.root(() => {
+    picks = createSetPicks({ active: true, epoch: 0, market, recos: [waiting, other], completeSets: [sets], setsPhase: 'done', setsError: null, sellable: new Map([['a|', rec('a', 5)], ['b|', rec('b', 5)]]), copies: new Map([['a|', 5], ['b|', 5]]),
+      facts: new Map([['a|', fact('a|', 5)], ['b|', fact('b|', 5)]]), advice: new Map([['x_set', hold]]), listedFor: () => 0 }, { scoreInventoryNative: async (owned) => new Map([...owned.keys()].map((key) => [key, fact(key, 2)])) });
+  });
+  flushSync();
+  await vi.waitFor(() => expect(picks.settled).toBe(true));
+  expect(picks.recos.map((r) => r.set_slug)).toEqual(['y_set', 'x_set']);
+  expect(picks.toList).toBe(40);
+  stop();
 });

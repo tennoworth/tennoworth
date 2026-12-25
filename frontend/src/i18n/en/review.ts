@@ -34,6 +34,7 @@ export const REVIEW = {
   'review.col.live': m('Live ask / bid', 'Column header.', 14),
   'review.col.liveTitle': m('Live lowest online ask / highest online bid for this exact rank or refinement (after “Check live prices”). Click a value to use it.', 'Tooltip of the Live ask / bid header.'),
   'review.col.subtotal': m('Subtotal', 'Column header.', 10),
+  'review.adviceHoldTicked': m('Advice: wait. Ticked, so it will be listed.', 'The same note while the row is ticked.'),
   'review.adviceHold': m('Advice: wait. Left out unless you tick it.', 'Note under an item name: the Advice column says to wait on this item, so its row starts unticked. "Wait" is the Advice column\'s verdict.'),
   'review.includeItem': m('Include {item}', 'Screen reader name of a row checkbox.'),
   'review.quantityFor': m('Quantity for {item}', 'Screen reader name.'),

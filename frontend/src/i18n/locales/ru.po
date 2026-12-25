@@ -3265,6 +3265,12 @@ msgctxt "review.col.subtotal"
 msgid "Subtotal"
 msgstr "Сумма"
 
+#. The same note while the row is ticked.
+#, fuzzy
+msgctxt "review.adviceHoldTicked"
+msgid "Advice: wait. Ticked, so it will be listed."
+msgstr "Совет: ждать. Отмечено, поэтому будет выставлено."
+
 #. Note under an item name: the Advice column says to wait on this item, so its row starts unticked. "Wait" is the Advice column's verdict.
 #, fuzzy
 #| msgid "Advice: hold. Left out unless you tick it."
@@ -4940,6 +4946,12 @@ msgstr "Мгновенная продажа по лучшей цене поку�
 msgctxt "sets.sellWhole"
 msgid "{count, plural, one {The full set asks <b>{ask}p</b>, enough over its parts to be worth selling whole.} other {The # full sets ask <b>{ask}p</b> each, enough over their parts to be worth selling whole.}}"
 msgstr "{count, plural, one {# полный набор стоит <b>{ask}p</b>: заметно дороже частей, выгоднее продать целиком.} few {# полных набора стоят по <b>{ask}p</b>: заметно дороже частей, выгоднее продать целиком.} many {# полных наборов стоят по <b>{ask}p</b>: заметно дороже частей, выгоднее продать целиком.} other {# полного набора стоят по <b>{ask}p</b>: заметно дороже частей, выгоднее продать целиком.}}"
+
+#. Explanation when the advice is to wait on the set: its parts are not offered singly either. Keep <b>.
+#, fuzzy
+msgctxt "sets.wholeWaits"
+msgid "{count, plural, one {The full set (<b>{ask}p</b>) sells better whole, so it waits.} other {The # full sets (<b>{ask}p</b> each) sell better whole, so they wait.}}"
+msgstr "{count, plural, one {# полный набор (<b>{ask}p</b>) выгоднее продать целиком, поэтому он ждёт.} few {# полных набора (по <b>{ask}p</b>) выгоднее продать целиком, поэтому они ждут.} many {# полных наборов (по <b>{ask}p</b>) выгоднее продать целиком, поэтому они ждут.} other {# полного набора (по <b>{ask}p</b>) выгоднее продать целиком, поэтому они ждут.}}"
 
 #. Explanation after the full sets; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
