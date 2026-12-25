@@ -23,13 +23,13 @@ owned: number,
  */
 copies: number,
 /**
- * What one set's worth of parts asks for together; null when a part
- * has no ask.
+ * What one set's worth of parts would sell for together; null when a
+ * part has no price.
  */
-parts_low_sell: number | null,
+parts_price: number | null,
 /**
- * [`sells_as_set`] on the set's and its parts' asks, when the request
- * gave the set's.
+ * [`sells_as_set`] on the set and its parts, when the request gave the
+ * set's market figures.
  */
 set_wins?: boolean, };
 
@@ -396,13 +396,14 @@ export type HandoffCandidate = {
  */
 owned?: unknown, score?: unknown,
 /**
- * The entry's `avg` as `Number(avg)`.
+ * The entry's price fields, as the desktop's scorer reads them.
  */
-avg: number | null, };
+item: ScoringMarketEntry, };
 
 export type HandoffPick = { at: number, owned: number, score: number,
 /**
- * `owned` x `avg`, rounded as `Math.round` does; `null` when `avg` is `NaN`.
+ * The desktop's stack value for `owned` copies, rounded as `Math.round`
+ * does; `null` when the entry has no price.
  */
 potential: number | null, };
 
@@ -806,9 +807,9 @@ export type PartStock = { slug: string, owned: number,
  */
 available: number,
 /**
- * The part's lowest ask, for what a set's parts ask together.
+ * The part's market figures, for what a set's parts sell for together.
  */
-low_sell?: number, };
+market?: unknown, };
 
 export type PhaseRequest = {
 /**
@@ -1209,7 +1210,12 @@ export type SellFilterRow = { name: string, count: JsNumber, type: string | null
 /**
  * `null` is no individual copy at all, which always shows.
  */
-kept_lvl: JsNumber | null, leveled: JsNumber, subtype: string | null, avg: JsNumber, low_sell: JsNumber, top_buy: JsNumber, ratio: JsNumber, vol: JsNumber, median_90d: JsNumber, low5_avg: JsNumber, ducats: JsNumber | null,
+kept_lvl: JsNumber | null, leveled: JsNumber, subtype: string | null, avg: JsNumber, low_sell: JsNumber, top_buy: JsNumber, ratio: JsNumber, vol: JsNumber,
+/**
+ * With `median_90d` and `thin_median`, what the clearing price checks the
+ * ask against. Absent reads as no figure.
+ */
+median_now?: JsNumber, median_90d: JsNumber, thin_median?: JsNumber, low5_avg: JsNumber, ducats: JsNumber | null,
 /**
  * Indices into the request's `tags`.
  */
@@ -1543,7 +1549,20 @@ export type SetRecipe = { name: string, parts: Array<SetRecipePart>, };
 
 export type SetRecipePart = { slug: string, component_name: string, quantity?: number, };
 
-export type SetReco = { kind: SetRecoKind, set_slug: string, set_name: string, set_low_sell?: number, set_top_buy?: number, set_vol?: number, parts: Array<SetRecoPart>, parts_low_sell?: number, missing?: Array<MissingSetPart>, missing_cost?: number, instant_uplift?: number, extras?: number, extras_plat?: number,
+export type SetReco = { kind: SetRecoKind, set_slug: string, set_name: string,
+/**
+ * What one set would sell for: its clearing price, as Sell values it.
+ */
+set_price?: number, set_top_buy?: number, set_vol?: number, parts: Array<SetRecoPart>,
+/**
+ * What the owned parts would sell for on their own, at their clearing
+ * prices.
+ */
+parts_price?: number, missing?: Array<MissingSetPart>,
+/**
+ * What buying the missing parts costs: their lowest asks.
+ */
+missing_cost?: number, instant_uplift?: number, extras?: number, extras_plat?: number,
 /**
  * Whole sets the owned parts make, on a row whose parts make one.
  */
@@ -1565,8 +1584,9 @@ spares?: Array<SpareCopies>,
  */
 sell_vol?: number,
 /**
- * What the row is worth: the uplift over the owned parts for a set to
- * complete, otherwise what its sets and spares sell for.
+ * What the row is worth at clearing prices: the uplift over the owned
+ * parts for a set to complete, otherwise what its sets and spares sell
+ * for.
  */
 net_plat: number, };
 
@@ -1585,10 +1605,10 @@ parts: { [key in string]: number },
  */
 takes_copies: boolean,
 /**
- * The set's lowest ask and 48h volume, for its set-or-parts answer
+ * The set's market figures, for its set-or-parts answer
  * ([`AllocatedSet::set_wins`]).
  */
-set_low_sell?: number, set_vol?: number, };
+market?: unknown, };
 
 export type SetVerdict = { wins: boolean,
 /**
@@ -1610,7 +1630,11 @@ export type SetVsPartsRequest = { set_price: number, parts_total: number, set_vo
 
 export type SnapshotTiers = { subtypes: Array<string>, ranked: unknown, };
 
-export type SpareCopies = { slug: string, name: string, count: number, low_sell: number, };
+export type SpareCopies = { slug: string, name: string, count: number,
+/**
+ * What one copy would sell for: its clearing price.
+ */
+price: number, };
 
 export type SpliceChoice = { recipe: SpliceRecipe,
 /**

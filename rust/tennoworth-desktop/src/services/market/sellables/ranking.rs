@@ -72,7 +72,6 @@ pub fn rank_sellables(
             score: score.sell_score,
             patience: score.patience,
             timing: entry.timing(),
-            avg: entry.avg,
         });
     }
 
@@ -125,7 +124,11 @@ impl MarketData {
                 let entry = self.items.get(slug)?;
                 Some((
                     slug.to_owned(),
-                    json!({"low_sell": entry.low_sell, "vol": entry.vol}),
+                    json!({
+                        "low_sell": entry.low_sell, "vol": entry.vol, "avg": entry.avg,
+                        "median_now": entry.median_now, "median_90d": entry.median_90d,
+                        "thin_median": entry.thin_median,
+                    }),
                 ))
             })
             .collect();
@@ -153,8 +156,7 @@ impl MarketData {
                         .map(|p| (p.slug.clone(), p.required))
                         .collect(),
                     takes_copies: set.set_wins,
-                    set_low_sell: None,
-                    set_vol: None,
+                    market: None,
                 })
                 .collect(),
             parts: copies
@@ -163,7 +165,7 @@ impl MarketData {
                     slug: slug.clone(),
                     owned: f64::from(*count),
                     available: f64::from(*count),
-                    low_sell: None,
+                    market: None,
                 })
                 .collect(),
         });
@@ -284,7 +286,7 @@ pub fn top_picks(
     cap: usize,
 ) -> Vec<SellableRow> {
     let floor = f64::from(sell_filter::DEFAULT_MIN_PRICE);
-    let shown: Vec<&SellableRow> = rows.iter().filter(|r| r.avg >= floor).collect();
+    let shown: Vec<&SellableRow> = rows.iter().filter(|r| r.price >= floor).collect();
     let slugs: Vec<String> = shown.iter().map(|r| r.slug.clone()).collect();
     let advice = advise_slugs(
         &slugs,
@@ -384,11 +386,10 @@ pub(crate) mod tests {
                 name: name.clone(),
                 slug: name,
                 sellable_qty: case["sellable"].as_i64().unwrap(),
-                price: 10.0,
+                price: case["price"].as_f64().unwrap_or(10.0),
                 score: case["score"].as_f64().unwrap(),
                 patience: case["patience"].as_bool().unwrap(),
                 timing: serde_json::from_value(case["timing"].clone()).unwrap_or(Timing::Neutral),
-                avg: case["avg"].as_f64().unwrap_or(f64::INFINITY),
             }
         };
         let mut lists: Vec<_> = floor["cases"]
@@ -466,7 +467,6 @@ pub(crate) mod tests {
             score,
             patience: false,
             timing,
-            avg: 10.0,
         };
         let dip = |slug: &str| row(slug, 50.0, Timing::Hold);
         let rows = [
@@ -644,7 +644,6 @@ pub(crate) mod tests {
             score,
             patience: false,
             timing: Timing::Neutral,
-            avg: 40.0,
         };
         let rows = [row("primed_flow", 50.0), row("reprint_prime_set", 30.0)];
         let picked = |source: &AdviceSource| -> Vec<String> {
@@ -691,12 +690,41 @@ pub(crate) mod tests {
                 score: 50.0,
                 patience: false,
                 timing: market.items["dip_mod"].timing(),
-                avg: 110.0,
             };
             top_picks(&[row], &dates_only(json!({})), 0, sell_priority::MAX_PICKS).len()
         };
         assert_eq!(picks(json!({"median_now": 110, "median_90d": 150})), 0);
         assert_eq!(picks(json!({"median_90d": 110})), 1);
+    }
+
+    /// Lith A6: 30 sales near 3p under one 50p ask. Priced at the ask it was a
+    /// tray and digest line; at what it sells for it is under Sell's 5p floor.
+    /// Six copies, so that the score alone would make it a pick.
+    #[test]
+    fn a_lone_high_ask_makes_no_pick_of_a_cheap_item() {
+        let picks = |low_sell: f64, usual: f64| {
+            let mut market = MarketData::bundled();
+            let entry = serde_json::from_value(json!({
+                "low_sell": low_sell, "avg": usual, "median_now": usual,
+                "median_90d": usual, "vol": 30,
+            }))
+            .unwrap();
+            market.items.insert("accelerated_blast".to_owned(), entry);
+            let db = Db::open_in_memory().unwrap();
+            let held = [crate::persistence::SnapshotItem {
+                slug: "/Lotus/Upgrades/Mods/Shotgun/DualStat/AcceleratedBlastMod".into(),
+                count: 6,
+                leveled: 0,
+            }];
+            db.insert_snapshot("memory", Some("1970-01-01T00:01:40Z"), None, &held)
+                .unwrap();
+            let rows = rank_sellables(&db, &market, None);
+            assert_eq!(rows.len(), 1);
+            assert!(rows[0].score >= sell_priority::MIN_PICK_SCORE);
+            top_picks(&rows, &dates_only(json!({})), 0, sell_priority::MAX_PICKS).len()
+        };
+        assert_eq!(picks(50.0, 3.0), 0);
+        assert_eq!(picks(50.0, 40.0), 1);
     }
 
     fn set_market(set_low_sell: f64) -> MarketData {
@@ -730,6 +758,14 @@ pub(crate) mod tests {
             ])
         );
         assert_eq!(names.get("x_set").map(String::as_str), Some("X Set"));
+
+        // One 9p ask on a set that sells for 100p does not break it up.
+        let mut undercut = set_market(9.0);
+        undercut.items.get_mut("x_set").unwrap().median_now = 100.0;
+        assert_eq!(
+            undercut.fold_sets(copies.clone(), &mut BTreeMap::new())["x_set"],
+            2
+        );
 
         let mut names = BTreeMap::new();
         assert_eq!(

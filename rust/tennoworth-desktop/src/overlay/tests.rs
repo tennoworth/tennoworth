@@ -555,6 +555,82 @@ fn best_marks_use_live_over_cached_and_keep_ties() {
     assert!(slots.iter().all(|slot| slot.best_ducats));
 }
 
+/// The cached price is what a part would sell for, and a live refresh must not
+/// swap it for the lowest listing: one 1p ask on a 38p part took its BEST and
+/// gave it to a 10p part.
+#[test]
+fn a_lone_live_troll_ask_neither_prices_a_reward_nor_takes_its_best_mark() {
+    let market: crate::services::market::sellables::MarketData =
+        serde_json::from_value(serde_json::json!({"items": {
+            "good": {"low_sell": 38, "avg": 38, "median_now": 38, "median_90d": 38, "vol": 20},
+            "poor": {"low_sell": 10, "avg": 10, "median_now": 10, "median_90d": 10, "vol": 20},
+        }}))
+        .unwrap();
+    let slot = |index: usize, slug: &str| RelicOverlaySlot {
+        index,
+        box_: OverlayBox {
+            x: 0.5 * index as f64,
+            y: 0.0,
+            width: 0.5,
+            height: 1.0,
+        },
+        raw_text: slug.into(),
+        name: Some(slug.into()),
+        slug: Some(slug.into()),
+        confidence: 1.0,
+        cached_platinum: market.overlay_market_facts(Some(slug)).cached_platinum,
+        live_platinum: None,
+        ducats: None,
+        owned: None,
+        best_platinum: false,
+        best_ducats: false,
+    };
+    let refreshed = |asks: [&[f64]; 3]| {
+        let live: Vec<wfm_trading::market::live_top::LiveTop> = ["good", "poor", "unlisted"]
+            .iter()
+            .zip(asks)
+            .map(|(slug, sells)| {
+                serde_json::from_value(serde_json::json!({
+                    "slug": slug, "sells": sells, "buys": [], "low_sell": sells.first(), "top_buy": null,
+                }))
+                .unwrap()
+            })
+            .collect();
+        let mut slots = vec![slot(0, "good"), slot(1, "poor"), slot(2, "unlisted")];
+        apply_live_asks(&mut slots, &live, |slug, asks| {
+            market.overlay_live_value(slug, asks)
+        });
+        slots
+            .iter()
+            .map(|slot| (slot.live_platinum, slot.best_platinum))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        refreshed([&[1.0], &[10.0], &[]]),
+        [(Some(38), true), (Some(10), false), (None, false)]
+    );
+    assert_eq!(
+        refreshed([&[30.0], &[500.0], &[]]),
+        [(Some(30), true), (Some(15), false), (None, false)],
+        "a fair ask is followed and a fantasy one is not"
+    );
+    assert_eq!(
+        refreshed([&[], &[], &[7.0]]),
+        [(None, true), (None, false), (Some(7), false)],
+        "with no snapshot entry the ask is all there is"
+    );
+    // The reply holds up to five asks, and the next seller is the real price.
+    assert_eq!(
+        refreshed([&[1.0, 20.0, 21.0], &[10.0], &[]]),
+        [(Some(20), true), (Some(10), false), (None, false)]
+    );
+    assert_eq!(
+        refreshed([&[10.0, 10.0, 11.0, 11.0, 12.0], &[12.0], &[]]),
+        [(Some(10), false), (Some(12), true), (None, false)],
+        "a book that has fallen as a whole is followed down"
+    );
+}
+
 #[test]
 fn low_confidence_matches_never_receive_a_recommendation() {
     let mut slots = vec![

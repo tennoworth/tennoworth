@@ -8,6 +8,7 @@
   // is the question, and his shelf order answers a different one.
   import { ducatBasket, stockIsCurrent } from '../../domain/baro-board';
   import type { BaroValue, BaroVerdict } from '../../contracts/generated/domain';
+  import ColumnGuide from '../selling/ColumnGuide.svelte';
   import { DomainResult } from '../selling/domain-result.svelte';
   import type { DucatPlan, ScrapCandidate } from '../../contracts/generated/domain';
   import { useDesktopServices } from '../shell/desktop-context';
@@ -118,6 +119,10 @@
         <span class="stale">{t('baro.stale')}</span>
       {/if}
     </p>
+    <ColumnGuide entries={[
+      { key: 'now', label: t('baro.col.now'), text: t('baro.col.nowHint') },
+      { key: 'per100', label: t('table.col.plat_per_100d'), text: t('baro.col.per100Hint') },
+    ]} />
   </header>
   {/if}
 
@@ -152,9 +157,9 @@
           <th scope="col">{t('baro.col.item')}</th>
           <th scope="col" class="num" data-group>{t('baro.col.ducats')}</th>
           <th scope="col" class="num">{t('baro.col.credits')}</th>
-          <th scope="col" class="num" data-group>{t('baro.col.now')}</th>
+          <th scope="col" class="num" data-group title={t('baro.col.nowHint')}>{t('baro.col.now')}</th>
           <th scope="col" class="num">{t('baro.col.baseline')}</th>
-          <th scope="col" class="num" data-group>{t('table.col.plat_per_100d')}</th>
+          <th scope="col" class="num" data-group title={t('baro.col.per100Hint')}>{t('table.col.plat_per_100d')}</th>
           <th scope="col" data-group data-key>{t('baro.col.verdict')}</th>
         </tr>
       </thead>
@@ -232,6 +237,7 @@
     flex-direction: column;
     gap: var(--s3);
   }
+  .board-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
   .sub,
   .gap {
     margin: 0;

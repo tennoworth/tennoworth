@@ -259,7 +259,8 @@ describe('handoffSample', () => {
   it('renders the published picks in order with their native score and the stack value', () => {
     const rows = handoffSample({ ...m, handoff_sample: picks }, idx);
     expect(rows.map((r) => [r.slug, r.owned, r.score])).toEqual(picks.map((p) => [p.slug, p.owned, p.score]));
-    for (const r of rows) expect(r.potential).toBe(Math.round(r.owned * m.items[r.slug].avg));
+    // Each at its clearing price: no ask on any of them, so the recent median, not the average.
+    expect(rows.map((r) => r.potential)).toEqual(picks.map((p) => p.owned * m.items[p.slug].median_now));
     expect(rows[0]).toMatchObject({ name: 'Rare Thing', vault: m.vault_status.rare_thing });
   });
 
@@ -279,7 +280,7 @@ describe('handoffSample', () => {
   });
 
   it('rounds the stack value half up, as Math.round does', () => {
-    const market = { ...m, items: { ...m.items, rare_thing: { ...m.items.rare_thing, avg: 2.25 } }, handoff_sample: [{ slug: 'rare_thing', owned: 2, score: 5 }] };
+    const market = { ...m, items: { ...m.items, rare_thing: { ...m.items.rare_thing, avg: 9, low_sell: 2.25, median_now: 0, median_90d: 0 } }, handoff_sample: [{ slug: 'rare_thing', owned: 2, score: 5 }] };
     expect(handoffSample(market, idx)[0].potential).toBe(5);
   });
 
@@ -294,9 +295,9 @@ describe('declaredMarket', () => {
   it('sends the stock list its declared keys, with only the item fields a planner reads', () => {
     const market = {
       catalog: { 'primed fury': 'fury' }, recipes: {},
-      items: { fury: { low5_avg: 142, medians_7d: [1, 2, 3], name: 'Primed Fury' } },
+      items: { fury: { low_sell: 142, medians_7d: [1, 2, 3], name: 'Primed Fury' } },
     } as unknown as Market;
-    expect(declaredMarket('baro_stock_rank', market)).toEqual({ catalog: { 'primed fury': 'fury' }, items: { fury: { low5_avg: 142 } } });
+    expect(declaredMarket('baro_stock_rank', market)).toEqual({ catalog: { 'primed fury': 'fury' }, items: { fury: { low_sell: 142 } } });
   });
 });
 
@@ -304,7 +305,7 @@ describe('baroStockList', () => {
   it("lists Baro's stock in the board's order, not by ducats", () => {
     const market = {
       catalog: { 'primed fury': 'fury', 'prisma skana': 'skana' },
-      items: { fury: { low5_avg: 142, avg: 140 }, skana: { low5_avg: 72, avg: 70 } },
+      items: { fury: { low_sell: 142, low5_avg: 150, avg: 140 }, skana: { low_sell: 72, avg: 70 } },
       baro: { inventory: [
         { item: 'Prisma Skana', ducats: 400 },
         { item: 'Cosmetic', ducats: 500 },

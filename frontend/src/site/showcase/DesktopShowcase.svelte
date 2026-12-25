@@ -115,7 +115,7 @@
             <th data-drop="1">Vol 48h</th>
             <th data-drop="3" class="you y1" title="How many you own - read from your inventory by the scan">Own</th>
             <th class="you" title="Priority from price × likely sell-through × bounded DE usage; not expected plat/day">Priority</th>
-            <th class="you" title="Sellable copies × the Avg price (the 48 h average, or the 90-day median for an item with no trade in 48 h)">Stack value</th>
+            <th class="you" title="Sellable copies × the clearing price: what each would likely sell for, from the lowest ask and the recent median">Stack value</th>
             <th data-drop="3" class="you"></th>
           </tr></thead>
           <tbody>
@@ -139,7 +139,7 @@
                 <td>{r.vol.toLocaleString()}</td>
                 <td class="you y1">{r.owned}</td>
                 <td class="you score">{r.score.toLocaleString()}</td>
-                <td class="you">{r.potential.toLocaleString()}<span class="unit">p</span></td>
+                <td class="you">{#if r.potential == null}-{:else}{r.potential.toLocaleString()}<span class="unit">p</span>{/if}</td>
                 <td class="you act"><span class="btn xs" aria-hidden="true">List</span></td>
               </tr>
             {/each}
@@ -149,7 +149,7 @@
         {#if rows.some((r) => avgIsMedian(r.avg, r.vol))}<div class="line median-note"><span class="exp"><span aria-hidden="true">*</span> {t('market.medianAvg')}</span></div>{/if}
       {/if}
       <div class="line">
-        <span class="exp">Priority ranks what to list from price, likely sell-through, and a bounded DE usage weight - it is not expected plat/day. Stack value remains the unweighted value of the copies you can sell. Owned counts here are sample values; the desktop app scans the running game and fills these. Nothing is uploaded; no WFM login until you list.</span>
+        <span class="exp">Priority ranks what to list from price, likely sell-through, and a bounded DE usage weight - it is not expected plat/day. Stack value is what the copies you can sell would likely bring at the clearing price. Owned counts here are sample values; the desktop app scans the running game and fills these. Nothing is uploaded; no WFM login until you list.</span>
       </div>
 {/snippet}
 

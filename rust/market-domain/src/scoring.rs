@@ -35,6 +35,19 @@ pub struct ScoringMarketEntry {
     pub vol_28d: Option<f64>,
 }
 
+impl ScoringMarketEntry {
+    pub fn priced(&self) -> PricedEntry {
+        PricedEntry {
+            vol: self.vol.unwrap_or(0.0),
+            low_sell: self.low_sell.unwrap_or(0.0),
+            avg: self.avg.unwrap_or(0.0),
+            median_now: self.median_now.unwrap_or(0.0),
+            median_90d: self.median_90d.unwrap_or(0.0),
+            thin_median: self.thin_median.unwrap_or(0.0),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 pub struct UsageSetPart {
     pub slug: String,
@@ -373,14 +386,7 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
         }) else {
             continue;
         };
-        let priced = PricedEntry {
-            vol: m.vol.unwrap_or(0.0),
-            low_sell: m.low_sell.unwrap_or(0.0),
-            avg: m.avg.unwrap_or(0.0),
-            median_now: m.median_now.unwrap_or(0.0),
-            median_90d: m.median_90d.unwrap_or(0.0),
-            thin_median: m.thin_median.unwrap_or(0.0),
-        };
+        let priced = m.priced();
         // Ranked copies keep the ones in use instead of the keep-copy reserve,
         // which protects unranked copies. Given each row's share of native
         // holdings, the reserve is already in it, applied once per item: a
@@ -455,7 +461,7 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
             plat_per_100d: ducats
                 .filter(|d| *d > 0.0 && clearing_price > 0.0)
                 .map(|d| clearing_price * 100.0 / d),
-            potential_plat: sellable * priced.avg,
+            potential_plat: sellable * sell_priority::sale_value(&priced).unwrap_or(0.0),
             raw_value: sellable * m.low5_avg.filter(|v| *v > 0.0).unwrap_or(priced.avg),
             medians_7d: m.medians_7d.iter().copied().filter(|v| *v > 0.0).collect(),
             median_90d,

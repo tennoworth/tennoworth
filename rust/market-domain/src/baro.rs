@@ -1,7 +1,7 @@
 //! Baro stock decisions and inventory yield use the same snapshot on every surface.
 use crate::js::{self, JsNumber};
 use crate::math::sell_priority::LIQUID_VOL;
-use crate::planners::{validate_owned, PlannerOwned};
+use crate::planners::{entry_value, validate_owned, PlannerOwned};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
@@ -80,14 +80,6 @@ fn number(entry: &Value, field: &str) -> Option<f64> {
 fn positive(entry: &Value, field: &str) -> Option<f64> {
     number(entry, field).filter(|n| *n > 0.0)
 }
-fn current_price(entry: &Value) -> Option<f64> {
-    price_of(number(entry, "low5_avg"), number(entry, "low_sell"))
-}
-/// The board's price: the five cheapest asks' mean, else the lowest ask.
-fn price_of(low5_avg: Option<f64>, low_sell: Option<f64>) -> Option<f64> {
-    let usable = |v: Option<f64>| v.filter(|n| n.is_finite() && *n > 0.0);
-    usable(low5_avg).or_else(|| usable(low_sell))
-}
 fn entry<'a>(market: &'a Value, slug: &str) -> &'a Value {
     market
         .get("items")
@@ -139,7 +131,7 @@ pub fn stock_rank(request: &StockRankRequest) -> Vec<RankedStock> {
         .enumerate()
         .map(|(index, stock)| {
             let slug = stock_slug(&request.market, stock);
-            let price = current_price(entry(&request.market, &slug));
+            let price = entry_value(entry(&request.market, &slug));
             RankedStock {
                 index,
                 plat_per_ducat: plat_per_ducat(price, stock.ducats),
@@ -183,7 +175,7 @@ pub fn baro_value(request: &BaroRequest) -> Result<BaroValue, String> {
         .map(|stock| {
             let slug = stock_slug(&request.market, stock);
             let item = entry(&request.market, &slug);
-            let price = current_price(item);
+            let price = entry_value(item);
             let baseline = positive(item, "median_90d");
             let vol = number(item, "vol");
             let plat_per_ducat = plat_per_ducat(price, stock.ducats);
@@ -243,7 +235,7 @@ pub fn baro_value(request: &BaroRequest) -> Result<BaroValue, String> {
             if let Some(value) = positive(item, "ducats") {
                 ducats += value * rec.count;
                 count += rec.count;
-                if current_price(item).is_some_and(|p| p < 4.0) {
+                if entry_value(item).is_some_and(|p| p < 4.0) {
                     cheap += rec.count;
                 }
             }
@@ -442,10 +434,10 @@ mod tests {
                 {"item":"Primed Fury","slug":"fury","ducats":350}
             ]),
             json!({
-                "fury":{"low5_avg":142,"low_sell":5,"median_90d":128,"vol":41},
+                "fury":{"low_sell":142,"median_90d":128,"vol":41},
                 "reload":{"low_sell":96,"median_90d":104,"vol":22},
-                "skana":{"low5_avg":72,"median_90d":75,"vol":3},
-                "angstrum":{"low5_avg":44,"median_90d":47,"vol":30}
+                "skana":{"low_sell":72,"median_90d":75,"vol":3},
+                "angstrum":{"low_sell":44,"median_90d":47,"vol":30}
             }),
             Value::Null,
         );
@@ -478,6 +470,47 @@ mod tests {
         assert_eq!(result.more_tradeable, 2);
         assert_eq!(result.rows[4].price, None);
     }
+    /// Sands of Inaros on 24 December: one 50p ask over a 15p quarter with no
+    /// sale. Baro said 50p where Sell said 22.5p.
+    #[test]
+    fn stock_and_spares_are_priced_as_every_other_page_prices_them() {
+        let items = json!({
+            "sands":{"low_sell":50,"low5_avg":50,"avg":15,"median_now":12,"median_90d":15,"vol":0},
+            "slip":{"low_sell":23,"low5_avg":31.6,"avg":28.6,"median_now":30,"median_90d":32,"vol":17},
+            "part":{"ducats":45,"low_sell":9,"low5_avg":9,"avg":2,"median_now":2,"median_90d":2,"vol":0}
+        });
+        let result = value(
+            json!([
+                {"item":"Primed Slip Magazine","slug":"slip","ducats":280},
+                {"item":"Sands Of Inaros","slug":"sands","ducats":100}
+            ]),
+            items.clone(),
+            json!([{"slug":"part","name":"Part","count":3}]),
+        );
+        let prices: Vec<_> = result
+            .rows
+            .iter()
+            .map(|r| (r.stock.item.as_str(), r.price))
+            .collect();
+        assert_eq!(
+            prices,
+            [
+                ("Sands Of Inaros", Some(22.5)),
+                ("Primed Slip Magazine", Some(23.0))
+            ]
+        );
+        for slug in ["sands", "slip", "part"] {
+            let entry: crate::scoring::ScoringMarketEntry =
+                serde_json::from_value(items[slug].clone()).unwrap();
+            assert_eq!(
+                entry_value(&items[slug]),
+                crate::math::sell_priority::sale_value(&entry.priced()),
+                "{slug}"
+            );
+        }
+        // One 9p ask over 2p sales is a 3p part, so it is ducat fodder.
+        assert_eq!(result.cheap_fodder, Some(3.0));
+    }
     #[test]
     fn the_browser_lists_stock_in_the_board_order() {
         let stock = json!([
@@ -489,11 +522,11 @@ mod tests {
             {"item":"Primed Shred","ducats":350}
         ]);
         let items = json!({
-            "shred":{"low5_avg":70,"vol":20},
-            "fury":{"low5_avg":142,"low_sell":5,"vol":41},
+            "shred":{"low_sell":70,"vol":20},
+            "fury":{"low5_avg":150,"low_sell":142,"vol":41},
             "reload":{"low_sell":96,"vol":22},
-            "skana":{"low5_avg":72,"vol":3},
-            "angstrum":{"low5_avg":44,"vol":30}
+            "skana":{"low_sell":72,"vol":3},
+            "angstrum":{"low_sell":44,"vol":30}
         });
         let request: BaroRequest = serde_json::from_value(json!({
             "stock": stock, "market": {"items": items, "catalog": {"primed shred": "shred"}}, "owned": null
@@ -527,7 +560,6 @@ mod tests {
         let fury = &ranked[0];
         assert_eq!(fury.price, Some(142.0));
         assert!((fury.plat_per_ducat.unwrap() - 142.0 / 350.0).abs() < 1e-12);
-        // Reload Speed has no low5_avg, so the lowest ask prices it.
         assert_eq!(ranked[1].price, Some(96.0));
         assert_eq!(ranked.last().map(|r| r.price), Some(None));
         // Ducats alone would have put the 400-ducat Prismas first.
@@ -561,7 +593,7 @@ mod tests {
         let result = value(
             json!([{"item":"Part","slug":"part","ducats":400}]),
             json!({
-                "part":{"ducats":45,"low5_avg":3,"low_sell":1,"vol":30},
+                "part":{"ducats":45,"low5_avg":5,"low_sell":3,"avg":3,"median_90d":3,"vol":30},
                 "valuable":{"ducats":100,"low_sell":30},
                 "unknown":{"ducats":15},
                 "relic":{"ducats":100,"low_sell":1}
@@ -581,15 +613,9 @@ mod tests {
     }
     #[test]
     fn invalid_prices_do_not_become_zero_and_unsafe_totals_are_refused() {
-        assert_eq!(
-            current_price(&json!({"low5_avg":"invalid","low_sell":null})),
-            None
-        );
-        assert_eq!(
-            current_price(&json!({"low5_avg":0,"low_sell":30})),
-            Some(30.0)
-        );
-        assert_eq!(current_price(&json!({"low5_avg":-2,"low_sell":0})), None);
+        assert_eq!(entry_value(&json!({"avg":"invalid","low_sell":null})), None);
+        assert_eq!(entry_value(&json!({"avg":0,"low_sell":30})), Some(30.0));
+        assert_eq!(entry_value(&json!({"low5_avg":50,"low_sell":0})), None);
         let request: BaroRequest = serde_json::from_value(json!({"stock":[],"market":{"items":{"part":{"ducats":100}}},"owned":[{"slug":"part","name":"Part","count":9_007_199_254_740_991_u64}]})).unwrap();
         assert!(baro_value(&request).is_err());
     }

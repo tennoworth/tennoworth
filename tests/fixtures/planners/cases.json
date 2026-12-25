@@ -247,10 +247,10 @@
           }
         ],
         "extras": 4,
-        "extras_plat": 0,
-        "spares": [{"slug": "a", "name": "a", "count": 3, "low_sell": 0}, {"slug": "b", "name": "b", "count": 1, "low_sell": 0}],
+        "extras_plat": 14,
+        "spares": [{"slug": "a", "name": "a", "count": 3, "price": 0}, {"slug": "b", "name": "b", "count": 1, "price": 14}],
         "sell_vol": 0,
-        "net_plat": 0
+        "net_plat": 14
       }
     ]
   },
@@ -1376,10 +1376,10 @@
           }
         ],
         "extras": 4,
-        "extras_plat": 44,
-        "spares": [{"slug": "a", "name": "a", "count": 1, "low_sell": 44}, {"slug": "c", "name": "c", "count": 3, "low_sell": 0}],
+        "extras_plat": 55.5,
+        "spares": [{"slug": "a", "name": "a", "count": 1, "price": 16.5}, {"slug": "c", "name": "c", "count": 3, "price": 13}],
         "sell_vol": 2,
-        "net_plat": 44
+        "net_plat": 55.5
       },
       {
         "kind": "extras",
@@ -1416,10 +1416,10 @@
           }
         ],
         "extras": 4,
-        "extras_plat": 44,
-        "spares": [{"slug": "a", "name": "a", "count": 1, "low_sell": 44}, {"slug": "c", "name": "c", "count": 3, "low_sell": 0}],
+        "extras_plat": 55.5,
+        "spares": [{"slug": "a", "name": "a", "count": 1, "price": 16.5}, {"slug": "c", "name": "c", "count": 3, "price": 13}],
         "sell_vol": 2,
-        "net_plat": 44
+        "net_plat": 55.5
       }
     ]
   },
@@ -4124,10 +4124,10 @@
           }
         ],
         "extras": 5,
-        "extras_plat": 0,
-        "spares": [{"slug": "c", "name": "c", "count": 3, "low_sell": 0}, {"slug": "d", "name": "d", "count": 2, "low_sell": 0}],
+        "extras_plat": 87,
+        "spares": [{"slug": "c", "name": "c", "count": 3, "price": 15}, {"slug": "d", "name": "d", "count": 2, "price": 21}],
         "sell_vol": 4,
-        "net_plat": 0
+        "net_plat": 87
       }
     ]
   },
@@ -5366,10 +5366,10 @@
           }
         ],
         "extras": 9,
-        "extras_plat": 288,
-        "spares": [{"slug": "a", "name": "a", "count": 4, "low_sell": 58}, {"slug": "b", "name": "b", "count": 1, "low_sell": 0}, {"slug": "d", "name": "d", "count": 4, "low_sell": 14}],
+        "extras_plat": 177,
+        "spares": [{"slug": "a", "name": "a", "count": 4, "price": 28.5}, {"slug": "b", "name": "b", "count": 1, "price": 7}, {"slug": "d", "name": "d", "count": 4, "price": 14}],
         "sell_vol": 0,
-        "net_plat": 288
+        "net_plat": 177
       },
       {
         "kind": "extras",
@@ -5406,10 +5406,10 @@
           }
         ],
         "extras": 9,
-        "extras_plat": 288,
-        "spares": [{"slug": "a", "name": "a", "count": 4, "low_sell": 58}, {"slug": "b", "name": "b", "count": 1, "low_sell": 0}, {"slug": "d", "name": "d", "count": 4, "low_sell": 14}],
+        "extras_plat": 177,
+        "spares": [{"slug": "a", "name": "a", "count": 4, "price": 28.5}, {"slug": "b", "name": "b", "count": 1, "price": 7}, {"slug": "d", "name": "d", "count": 4, "price": 14}],
         "sell_vol": 0,
-        "net_plat": 288
+        "net_plat": 177
       }
     ]
   },
@@ -6615,10 +6615,10 @@
           }
         ],
         "extras": 3,
-        "extras_plat": 74,
-        "spares": [{"slug": "c", "name": "c", "count": 1, "low_sell": 56}, {"slug": "d", "name": "d", "count": 2, "low_sell": 9}],
+        "extras_plat": 7.5,
+        "spares": [{"slug": "c", "name": "c", "count": 1, "price": 1.5}, {"slug": "d", "name": "d", "count": 2, "price": 3}],
         "sell_vol": 2,
-        "net_plat": 74
+        "net_plat": 7.5
       }
     ]
   },
@@ -7998,10 +7998,10 @@
           }
         ],
         "extras": 3,
-        "extras_plat": 58,
-        "spares": [{"slug": "a", "name": "a", "count": 1, "low_sell": 2}, {"slug": "c", "name": "c", "count": 2, "low_sell": 28}],
+        "extras_plat": 60,
+        "spares": [{"slug": "a", "name": "a", "count": 1, "price": 9}, {"slug": "c", "name": "c", "count": 2, "price": 25.5}],
         "sell_vol": 8,
-        "net_plat": 58
+        "net_plat": 60
       },
       {
         "kind": "extras",
@@ -8038,10 +8038,10 @@
           }
         ],
         "extras": 3,
-        "extras_plat": 58,
-        "spares": [{"slug": "a", "name": "a", "count": 1, "low_sell": 2}, {"slug": "c", "name": "c", "count": 2, "low_sell": 28}],
+        "extras_plat": 60,
+        "spares": [{"slug": "a", "name": "a", "count": 1, "price": 9}, {"slug": "c", "name": "c", "count": 2, "price": 25.5}],
         "sell_vol": 8,
-        "net_plat": 58
+        "net_plat": 60
       }
     ]
   },
@@ -9417,10 +9417,10 @@
           }
         ],
         "extras": 3,
-        "extras_plat": 131,
-        "spares": [{"slug": "b", "name": "b", "count": 2, "low_sell": 50}, {"slug": "c", "name": "c", "count": 1, "low_sell": 31}],
+        "extras_plat": 82,
+        "spares": [{"slug": "b", "name": "b", "count": 2, "price": 25.5}, {"slug": "c", "name": "c", "count": 1, "price": 31}],
         "sell_vol": 5,
-        "net_plat": 131
+        "net_plat": 82
       }
     ]
   },
@@ -11159,10 +11159,10 @@
         "kind": "near-complete",
         "set_slug": "t",
         "set_name": "T",
-        "set_low_sell": 100,
+        "set_price": 100,
         "set_top_buy": 85,
         "set_vol": 0,
-        "parts_low_sell": 5,
+        "parts_price": 5,
         "parts": [
           {
             "slug": "a",
@@ -11201,10 +11201,10 @@
         "kind": "near-complete",
         "set_slug": "s",
         "set_name": "S",
-        "set_low_sell": 100,
+        "set_price": 100,
         "set_top_buy": 85,
         "set_vol": 0,
-        "parts_low_sell": 5,
+        "parts_price": 5,
         "parts": [
           {
             "slug": "a",
@@ -11714,47 +11714,34 @@
       }
     }
   },
-{
-  "name": "protected ducat quantity is already reserved",
-  "operation": "ducat",
-  "input": {
-    "owned": [
-      {
-        "slug": "a",
-        "name": "A",
-        "count": 1,
-        "subtype": null
-      }
-    ],
-    "market": {
-      "items": {
-        "a": {
-          "low_sell": 5,
-          "median_now": 5,
-          "vol": 30,
-          "ducats": 45
+  {
+    "name": "protected ducat quantity is already reserved",
+    "operation": "ducat",
+    "input": {
+      "owned": [
+        {
+          "slug": "a",
+          "name": "A",
+          "count": 1,
+          "subtype": null
         }
-      }
+      ],
+      "market": {
+        "items": {
+          "a": {
+            "low_sell": 5,
+            "median_now": 5,
+            "vol": 30,
+            "ducats": 45
+          }
+        }
+      },
+      "target": 45,
+      "keepAbove": 15,
+      "quantitiesAreAvailable": true
     },
-    "target": 45,
-    "keepAbove": 15,
-    "quantitiesAreAvailable": true
-  },
-  "expected": {
-    "candidates": [
-      {
-        "slug": "a",
-        "name": "A",
-        "spare": 1,
-        "ducats": 45,
-        "plat": 5,
-        "ducatsPerPlat": 9,
-        "totalDucats": 45,
-        "totalPlat": 5
-      }
-    ],
-    "plan": {
-      "picks": [
+    "expected": {
+      "candidates": [
         {
           "slug": "a",
           "name": "A",
@@ -11766,11 +11753,24 @@
           "totalPlat": 5
         }
       ],
-      "ducats": 45,
-      "platGivenUp": 5,
-      "short": 0,
-      "heldBack": []
+      "plan": {
+        "picks": [
+          {
+            "slug": "a",
+            "name": "A",
+            "spare": 1,
+            "ducats": 45,
+            "plat": 5,
+            "ducatsPerPlat": 9,
+            "totalDucats": 45,
+            "totalPlat": 5
+          }
+        ],
+        "ducats": 45,
+        "platGivenUp": 5,
+        "short": 0,
+        "heldBack": []
+      }
     }
   }
-}
 ]

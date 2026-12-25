@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { formatLocale, t } from '../../i18n/i18n.svelte';
+  import { t } from '../../i18n/i18n.svelte';
   import { offeredCopies, selectPicks } from '../../domain/sell-priority';
   import { pickReason } from '../selling/pick-reason';
   import type { NoPicks } from '../selling/sell-workspace.svelte';
@@ -10,6 +10,7 @@
   import { listingPrice } from '../selling/listing-price';
   import type { HiddenListings } from '../orders/hidden-listings.svelte';
   import { hiddenNames } from '../selling/hidden-names';
+  import { plat } from '../../ui/format';
   import { busy } from '../../ui/keyboard-actions';
 
   let { hidden, onopenhidden, results, market, priceRule, bulkSlugs, liveListed = () => 0, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, tradeAllowance, adviceError, adviceRetrying, historyNote, calculationError, marketLoadError, marketReloading, onreloadmarket, onlist, oncheck, onretry, noPicks = 'none', onkeep, ondefaultview }: {
@@ -65,10 +66,12 @@
   } = $props();
 
   let picks = $derived(selectPicks(results));
-  // Each pick at the price its listing review starts from, not the market's
-  // rounded clearing price.
+  // What the player's price rule lists a pick at: named as the listing price,
+  // apart from the pick's value, which is what Sell values its copies at. A
+  // pick offers only the copies no better-selling set needs.
   const price = (p: SellRow) => listingPrice(p, { quantity: offeredCopies(p) + liveListed(p), bulk: bulkSlugs?.has(p.slug) ?? false }, priceRule, market);
-  let value = $derived(picks.reduce((sum, p) => sum + price(p) * offeredCopies(p), 0));
+  const worth = (p: SellRow) => p.sellable > 0 ? p.potential_plat / p.sellable * offeredCopies(p) : 0;
+  let value = $derived(picks.reduce((sum, p) => sum + worth(p), 0));
   let tradesLeft = $derived(tradeAllowance?.remaining ?? null);
 
   // A pick that cannot be listed yet hands the cursor to the notice, whose
@@ -99,7 +102,7 @@
   <header class="gm-head">
     <h2 id="gm-sell-title">{t('gaming.sell')}</h2>
     {#if ready && picks.length}
-      <p class="muted">{t('gaming.sellSummary', { count: picks.length, value: value.toLocaleString(formatLocale()) })}{#if tradesLeft != null}{' · '}{t('sell.tradesLeft', { count: tradesLeft })}{/if}</p>
+      <p class="muted">{t('gaming.sellSummary', { count: picks.length, value: plat(value) })}{#if tradesLeft != null}{' · '}{t('sell.tradesLeft', { count: tradesLeft })}{/if}</p>
       {#if canList}<button type="button" class="gm-action" onclick={secondary}><kbd class="gm-key">X</kbd>{t('gaming.listAll')}</button>{/if}
     {/if}
   </header>
@@ -163,8 +166,8 @@
               <span class="gm-sub">{pickReason(p)}</span>
             </span>
             <span class="gm-figs">
-              <span class="gm-big mono">{(price(p) * offeredCopies(p)).toLocaleString(formatLocale())}<span class="unit">p</span></span>
-              <span class="gm-sub mono">{offeredCopies(p)} × {t('gaming.each', { price: price(p) })}</span>
+              <span class="gm-big mono">{plat(worth(p))}<span class="unit">p</span></span>
+              <span class="gm-sub mono">×{offeredCopies(p)} · {t('gaming.listsAt', { price: price(p) })}</span>
             </span>
             <span class="gm-verb">{t('gaming.list')}</span>
           </button>

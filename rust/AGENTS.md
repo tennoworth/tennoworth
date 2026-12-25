@@ -46,6 +46,12 @@ These bind every crate here, including callers:
   evening digest and the send check all read it. The desktop gathers its
   inputs through `MarketData::held_rows` and `protection::holdings_input`;
   never add a second "free copies" count beside it.
+- **What an item is worth has one owner: `math::sell_priority::sale_value`**, the
+  clearing price, or `None` with no figure at all. Scoring, the Sell filter's
+  stack value and price floor, the planners, the set-or-parts verdict, the
+  hand-off sample, the overlay's cached and live reward prices, the tray and the
+  digest read it. What missing parts cost stays on live asks, because the player
+  pays those, and a listing's price is the player's rule.
 - **A price is judged against one median: `math::sell_priority::reference_median`.**
   `clearing_price` and the live check's troll skip (`tiers::snapshot_evidence`)
   follow it, and the send's wrong-item refusal compares with the clearing price,

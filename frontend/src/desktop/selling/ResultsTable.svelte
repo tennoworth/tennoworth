@@ -644,7 +644,7 @@
     {/if}
   {:else if col.key === 'low_sell' && r.set}
     {#if r.low_sell > 0}{fmt(r.low_sell, col.key)}{:else}<Missing reason={t('table.noAsk')} />{/if}
-    <span class="set-sub" title={t('table.set.partsTitle')}>{t('table.set.partsAsk', { plat: fmt(r.set.partsLowSell, col.key) })}</span>
+    <span class="set-sub" title={t('table.set.partsTitle')}>{t('table.set.partsAsk', { plat: plat(r.set.partsPrice) })}</span>
   {:else if col.key === 'low_sell' && !(r.low_sell > 0)}
     <Missing reason={t('table.noAsk')} />
   {:else if (col.key === 'sell_score' || col.key === 'potential_plat' || col.key === 'raw_value') && r.quantity_unknown}
@@ -688,6 +688,17 @@
     {:else}
       <!-- With ducats but no price there is nothing to divide, not a refusal. -->
       <Missing reason={r.ducats != null ? t('table.noAsk') : t('table.noDucats')} />
+    {/if}
+  {:else if col.key === 'potential_plat'}
+    {#if r.potential_plat > 0}
+      {fmt(r.potential_plat, col.key)}
+      {#if r.clearing_price !== r.low_sell}
+        <span class="ask-avg" title={t('table.clearingTitle')}>@{r.clearing_price.toLocaleString(formatLocale(), { maximumFractionDigits: r.clearing_price < 100 ? 1 : 0 })}</span>
+      {/if}
+    {:else if r.sellable > 0}
+      <Missing reason={t('table.noAsk')} />
+    {:else}
+      {fmt(0, col.key)}
     {/if}
   {:else if col.key === 'raw_value'}
     {#if r.raw_value > 0}
@@ -1226,8 +1237,6 @@
   .trend:is(.up, .down) { color: var(--fg); }
   .trend.flat { color: var(--muted); }
 
-  /* Raw-value column: the total leads; the per-unit ask average rides along as
-     the highlighted "@price" so the multiplier is auditable at a glance. */
   .ask-avg {
     margin-left: var(--s1);
     font-size: var(--text-caption);

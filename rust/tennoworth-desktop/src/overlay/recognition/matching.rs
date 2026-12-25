@@ -169,6 +169,24 @@ pub(in crate::overlay) fn match_ocr_lines(
     found
 }
 
+/// Replaces the snapshot's asks with the live ones and ranks the rewards again.
+/// A live ask is one player's listing: `value` reads the cheapest ones against
+/// what the item has sold for, so a 1p listing neither prices a 38p part nor
+/// takes its BEST, and the next seller's ask does.
+pub(in crate::overlay) fn apply_live_asks(
+    slots: &mut [RelicOverlaySlot],
+    live: &[wfm_trading::market::live_top::LiveTop],
+    value: impl Fn(&str, &[f64]) -> Option<u32>,
+) {
+    for slot in slots.iter_mut() {
+        slot.live_platinum = slot.slug.as_deref().and_then(|slug| {
+            let asks = &live.iter().find(|row| row.slug == slug)?.sells;
+            value(slug, asks)
+        });
+    }
+    mark_bests(slots);
+}
+
 pub(in crate::overlay) fn mark_bests(slots: &mut [RelicOverlaySlot]) {
     for slot in slots.iter_mut() {
         slot.best_platinum = false;

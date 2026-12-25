@@ -4,11 +4,11 @@ import type { Snippet } from 'svelte';
 import type { InventoryController } from '../inventory/controller.svelte';
 import type { DomainResult } from './domain-result.svelte';
 import type { SetReco, Verdict } from '../../contracts/generated/domain';
-import { wfmItemUrl } from '../../ui/format';
+import { plat, wfmItemUrl } from '../../ui/format';
 import BuildVsBuy from './BuildVsBuy.svelte';
 import ItemArt from '../../ui/ItemArt.svelte';
 import Rich from '../../ui/Rich.svelte';
-import { formatLocale, t } from '../../i18n/i18n.svelte';
+import { t } from '../../i18n/i18n.svelte';
 import { NOTE_LABEL, setAdvice } from './advice';
 import type { SetPick } from './set-picks.svelte';
 import type { ListingCandidate } from '../../contracts/listing';
@@ -85,7 +85,7 @@ import type { ListingCandidate } from '../../contracts/listing';
           <div data-shell class="vh-end">
             <div data-shell class="ui-totals" role="group" aria-label={t('sets.summary')}>
               <div data-shell class="cell"><span data-shell class="k">{t('sets.opportunities')}</span><span data-shell class="v">{setRecos.length}</span></div>
-              {#if toList > 0}<div data-shell class="cell"><span data-shell class="k">{t('sets.toList')}</span><span data-shell class="v">{toList.toLocaleString(formatLocale())}<span data-shell class="unit">p</span></span></div>{/if}
+              {#if toList > 0}<div data-shell class="cell"><span data-shell class="k">{t('sets.toList')}</span><span data-shell class="v">{plat(toList)}<span data-shell class="unit">p</span></span></div>{/if}
             </div>
             {#if !canList && setRecos.some((r) => picks.get(r.set_slug)?.rows.length)}<button type="button" class="btn" title={blockReason} onclick={oncheck}>{checkLabel}</button>{/if}
           </div>
@@ -105,7 +105,7 @@ import type { ListingCandidate } from '../../contracts/listing';
                compare down a column; Do opens the listing review with what the row names. -->
           <div data-shell class="scroll" {@attach fitTable}>
           <table data-shell class="tw set-table">
-            <thead data-shell><tr data-shell><th data-shell class="l set-name">{t('sets.col.set')}</th><th data-shell class="l verb">{t('sets.col.do')}</th><th data-shell>{t('sets.col.value')}</th><th data-shell>{t('sets.col.volume')}</th><th data-shell class="l reco-detail">{t('sets.col.detail')}</th></tr></thead>
+            <thead data-shell><tr data-shell><th data-shell class="l set-name">{t('sets.col.set')}</th><th data-shell class="l verb">{t('sets.col.do')}</th><th data-shell title={t('sets.valueHelp')}>{t('sets.col.value')}</th><th data-shell>{t('sets.col.volume')}</th><th data-shell class="l reco-detail">{t('sets.col.detail')}</th></tr></thead>
             <tbody data-shell>
           {#each setRecos as r, i (r.set_slug)}
             {const av = $derived(setAdvice(adviceMap.get(r.set_slug), inventory.market?.items?.[r.set_slug]))}
@@ -145,7 +145,7 @@ import type { ListingCandidate } from '../../contracts/listing';
                   <button type="button" class={['btn', { ghost: pick.action === 'wait' }]} aria-label="{label}: {r.set_name}" disabled={!canList || !pick.rows.length} title={canList ? undefined : blockReason} onclick={() => onlist(pick.rows)}>{label}</button>
                 {:else if pick}{t(DO.complete_set)}{/if}
               </td>
-              <td data-shell class={['price', { ghost: pick?.waiting }]}>{r.kind === 'near-complete' ? '+' : ''}{pick?.plat ?? r.net_plat}<span data-shell class="unit">p</span></td>
+              <td data-shell class={['price', { ghost: pick?.waiting }]}>{r.kind === 'near-complete' ? '+' : ''}{plat(pick?.plat ?? r.net_plat)}<span data-shell class="unit">p</span></td>
               <td data-shell>
                 {#if r.set_vol !== undefined && (r.kind === 'near-complete' || sellsSets(r))}
                   {#if r.set_vol < 1}
@@ -161,25 +161,25 @@ import type { ListingCandidate } from '../../contracts/listing';
               <td data-shell class="l reco-detail">
                 {#if r.kind === 'near-complete'}
                   {const ownedCount = $derived(r.parts.reduce((n, p) => n + Math.min(p.count, p.required), 0))}
-                  <Rich text={t('sets.buy', { parts: (r.missing ?? []).map((m) => `${m.quantity > 1 ? `${m.quantity}× ` : ''}${m.name}`).join(' + '), cost: r.missing_cost ?? '', ask: r.set_low_sell ?? '' })} />
-                  <span data-shell><Rich text={t('sets.uplift', { count: ownedCount, uplift: r.net_plat, parts: r.parts_low_sell ?? '' })} /></span>
+                  <Rich text={t('sets.buy', { parts: (r.missing ?? []).map((m) => `${m.quantity > 1 ? `${m.quantity}× ` : ''}${m.name}`).join(' + '), cost: plat(r.missing_cost), ask: plat(r.set_price) })} />
+                  <span data-shell><Rich text={t('sets.uplift', { count: ownedCount, uplift: plat(r.net_plat), parts: plat(r.parts_price) })} /></span>
                   {const held = $derived(heldMissing(r))}
                   {#if held}<span data-shell>{t('sets.missingHeld', { parts: held })}</span>{/if}
                   {#if r.set_top_buy !== undefined && r.instant_uplift !== undefined}
-                    <Rich text={t(r.instant_uplift >= 0 ? 'sets.instantGain' : 'sets.instantLoss', { bid: r.set_top_buy, amount: Math.abs(r.instant_uplift) })} />
+                    <Rich text={t(r.instant_uplift >= 0 ? 'sets.instantGain' : 'sets.instantLoss', { bid: r.set_top_buy, amount: plat(Math.abs(r.instant_uplift)) })} />
                   {/if}
                 {:else if r.kind === 'complete-with-extras'}
                   {#if sellsSets(r)}
-                    <Rich text={t(setWaits(r) ? 'sets.wholeWaits' : 'sets.sellWhole', { count: r.sets ?? 0, ask: r.set_low_sell ?? '' })} />
-                    {#if listedSpares(r).length}<Rich text={t('sets.sparesBeside', { plat: pick?.partsPlat ?? r.extras_plat ?? '', parts: spareList(r) })} />{/if}
+                    <Rich text={t(setWaits(r) ? 'sets.wholeWaits' : 'sets.sellWhole', { count: r.sets ?? 0, ask: plat(r.set_price) })} />
+                    {#if listedSpares(r).length}<Rich text={t('sets.sparesBeside', { plat: plat(pick?.partsPlat ?? r.extras_plat), parts: spareList(r) })} />{/if}
                   {:else if r.set_wins === false}
-                    <Rich text={t('sets.partsBeatSet', { plat: pick?.partsPlat ?? r.net_plat, parts: spareList(r) })} />
+                    <Rich text={t('sets.partsBeatSet', { plat: plat(pick?.partsPlat ?? r.net_plat), parts: spareList(r) })} />
                   {:else}
                     <!-- No set price, so no verdict: the parts are what can be listed. -->
-                    <Rich text={t('sets.noSetPrice', { plat: pick?.partsPlat ?? r.net_plat, parts: spareList(r) })} />
+                    <Rich text={t('sets.noSetPrice', { plat: plat(pick?.partsPlat ?? r.net_plat), parts: spareList(r) })} />
                   {/if}
                 {:else}
-                  <Rich text={t('sets.duplicateParts', { count: listedSpares(r).reduce((n, s) => n + s.count, 0), plat: pick?.partsPlat ?? r.extras_plat ?? '', parts: spareList(r) })} />
+                  <Rich text={t('sets.duplicateParts', { count: listedSpares(r).reduce((n, s) => n + s.count, 0), plat: plat(pick?.partsPlat ?? r.extras_plat), parts: spareList(r) })} />
                   {t('sets.keptBack', { count: keptBack(r) })}
                 {/if}
                 {#if waiting.length}<span data-shell>{t('sets.waits', { items: waiting.map((w) => `${partName(r, w.name)} (${w.why})`).join(', ') })}</span>{/if}

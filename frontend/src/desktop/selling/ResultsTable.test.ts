@@ -286,7 +286,7 @@ describe('the ducat Deal badge', () => {
 describe('set rows', () => {
   const setRow: SellRow = {
     ...ROW, slug: 'x_prime_set', name: 'X Prime Set', owned: 1, sellable: 1, low_sell: 63, advice: null,
-    set: { parts: 'Barrel, Blueprint, Receiver', partsLowSell: 42, gap: 21, setWins: true, setVol: 42 },
+    set: { parts: 'Barrel, Blueprint, Receiver', partsPrice: 42, gap: 21, setWins: true, setVol: 42 },
   };
   const part: SellRow = { ...ROW, slug: 'x_prime_barrel', name: 'X Prime Barrel', owned: 1, sellable: 0, advice: null, in_sets: 1 };
 
@@ -301,13 +301,20 @@ describe('set rows', () => {
     expect(container.querySelector('.tag.set')?.textContent).toBe('set');
   });
 
+  // Ash Prime on 22 December: a part's price stops at 1.5 times what buyers
+  // paid, which need not be whole platinum.
+  it('prices the parts in whole platinum', () => {
+    const { getByText } = render(ResultsTable, { results: [{ ...setRow, set: { ...setRow.set!, partsPrice: 38.65 } }], deltas: new Map(), visibleColumns: ['name', 'low_sell'] });
+    expect(getByText('parts 39')).toBeTruthy();
+  });
+
   it('reads parts when the set loses, with the reason in its tooltip', () => {
     const losing = { ...setRow, sellable: 0, set: { ...setRow.set!, gap: -12, setWins: false } };
     const { getByText } = render(ResultsTable, { results: [losing], deltas: new Map(), visibleColumns: ['name', 'advice'] });
     const tag = getByText('parts');
     expect(tag.classList.contains('set-wins')).toBe(false);
     expect(getByText('+12p')).toBeTruthy();
-    expect(tag.getAttribute('title')).toBe('Its parts ask 12p more than the set: sell the parts.');
+    expect(tag.getAttribute('title')).toBe('Its parts would sell for 12p more than the set: sell the parts.');
   });
 });
 
@@ -450,7 +457,7 @@ describe('one answer per row', () => {
   });
 
   it('shows a set row its answer beside the name, since its Advice cell holds set or parts', () => {
-    const a = advice({ row_advice: { act: 'wait', basis: 'price', overruled: false }, set: { parts: 'Barrel, Blueprint', partsLowSell: 42, gap: 21, setWins: true, setVol: 42 } });
+    const a = advice({ row_advice: { act: 'wait', basis: 'price', overruled: false }, set: { parts: 'Barrel, Blueprint', partsPrice: 42, gap: 21, setWins: true, setVol: 42 } });
     expect(a.text).toMatch(/^set/i);
     expect(a.nameTags.map((tag) => tag?.replace(/:.*/, ''))).toEqual(['Wait', 'set']);
   });
@@ -518,6 +525,31 @@ describe('unknown values', () => {
     unmount();
     const none = render(ResultsTable, { results: [{ ...ROW, low_sell: 0, low5_avg: 0, avg_price: 0, raw_value: 0 }], deltas: new Map(), visibleColumns: columns });
     expect(cell(none.container, 'raw_value').querySelector('[title="No sell orders in this snapshot"]')).not.toBeNull();
+  });
+
+  // Stack value is copies at the clearing price, so with no price at all it
+  // is missing, and with nothing to sell it is a real 0.
+  it('keeps a real zero stack value apart from an item with no price', () => {
+    const { container, unmount } = render(ResultsTable, { results: [{ ...ROW, sellable: 0, potential_plat: 0 }], deltas: new Map(), visibleColumns: columns });
+    expect(cell(container, 'potential_plat').querySelector('.missing')).toBeNull();
+    expect(cell(container, 'potential_plat').textContent).toMatch(/\b0\b/);
+    unmount();
+    const none = render(ResultsTable, { results: [{ ...ROW, low_sell: 0, low5_avg: 0, avg_price: 0, clearing_price: 1, potential_plat: 0 }], deltas: new Map(), visibleColumns: columns });
+    expect(cell(none.container, 'potential_plat').querySelector('.missing')).not.toBeNull();
+  });
+
+  // The price each copy is valued at shows only where it is not the Low ask
+  // beside it, so the row explains itself.
+  it('shows the price a stack is valued at when it is not the low ask', () => {
+    const at = (row: Partial<SellRow>) => {
+      const { container, unmount } = render(ResultsTable, { results: [{ ...ROW, ...row }], deltas: new Map(), visibleColumns: columns });
+      const text = cell(container, 'potential_plat').querySelector('.ask-avg')?.textContent ?? null;
+      unmount();
+      return text;
+    };
+    expect(at({ low_sell: 1, clearing_price: 38, potential_plat: 76 })).toBe('@38');
+    expect(at({ low_sell: 10, clearing_price: 10, potential_plat: 20 })).toBeNull();
+    expect(at({ low_sell: 1, clearing_price: 38, sellable: 0, potential_plat: 0 })).toBeNull();
   });
 
   it('gives a missing ducat value its reason', () => {

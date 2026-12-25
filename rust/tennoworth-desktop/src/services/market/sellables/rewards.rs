@@ -1,8 +1,10 @@
 use std::collections::{BTreeMap, HashMap};
 
 use crate::persistence::Db;
+use market_domain::listing::reasonable_lowest_ask;
+use market_domain::math::sell_priority::{self, PricedEntry, TROLL_UNDERCUT_RATIO};
 
-use super::{MarketData, OverlayCatalogItem, OverlayMarketFacts};
+use super::{MarketData, MarketEntry, OverlayCatalogItem, OverlayMarketFacts};
 
 /// What the reward screen shows for the Forma Blueprint, which warframe.market
 /// does not list. Each word is the game's own (its exported item names):
@@ -27,6 +29,17 @@ const FORMA_BLUEPRINT_NAMES: &[(&str, &str)] = &[
     ("zh-hans", "Forma 蓝图"),
     ("zh-hant", "Forma 藍圖"),
 ];
+
+/// The most asks warframe.market returns for one item's live check.
+const FULL_REPLY_ASKS: usize = 5;
+
+fn whole(value: f64) -> u32 {
+    value.round().clamp(1.0, f64::from(u32::MAX)) as u32
+}
+
+fn whole_value(priced: &PricedEntry) -> Option<u32> {
+    sell_priority::sale_value(priced).map(whole)
+}
 
 impl MarketData {
     /// The names a reward screen can show. `language` is a WFM language code;
@@ -96,14 +109,33 @@ impl MarketData {
                 ducats: None,
             };
         };
-        let cached_platinum = [entry.low5_avg, entry.low_sell, entry.avg]
-            .into_iter()
-            .find(|value| value.is_finite() && *value > 0.0)
-            .map(|value| value.round().clamp(1.0, u32::MAX as f64) as u32);
+        let cached_platinum = whole_value(&entry.priced());
         OverlayMarketFacts {
             cached_platinum,
             ducats: entry.ducats.and_then(|value| u32::try_from(value).ok()),
         }
+    }
+
+    /// What a reward would sell for with `asks` as its cheapest listings now,
+    /// lowest first. The snapshot supplies what it has sold for; without it the
+    /// lowest ask stands. A full reply of asks far under those sales is a price
+    /// that has fallen since the snapshot, where one or two are trolls.
+    pub fn overlay_live_value(&self, slug: &str, asks: &[f64]) -> Option<u32> {
+        let sold = self
+            .items
+            .get(slug)
+            .map(MarketEntry::priced)
+            .unwrap_or_default();
+        let reference = sell_priority::reference_median(&sold);
+        let ask = reasonable_lowest_ask(asks, reference).ask?;
+        let far_under = reference.is_some_and(|sales| ask * TROLL_UNDERCUT_RATIO < sales);
+        if far_under && asks.len() >= FULL_REPLY_ASKS {
+            return Some(whole(ask));
+        }
+        whole_value(&PricedEntry {
+            low_sell: ask,
+            ..sold
+        })
     }
 
     pub fn overlay_owned(&self, db: &Db) -> Option<HashMap<String, u32>> {
@@ -190,6 +222,23 @@ mod localized_catalog_tests {
         assert_eq!(names(&japanese[2..]), vec![("フォーマ設計図", None)]);
         // Thai has no names, so it reads English only.
         assert_eq!(market.overlay_catalog(Some("th")), english);
+    }
+
+    /// The reward screen, the Relics view and Sell quote one price for a part.
+    #[test]
+    fn a_cached_reward_price_is_the_value_sell_gives_the_part() {
+        let market: MarketData = serde_json::from_value(serde_json::json!({"items": {
+            "steady": {"low_sell": 30, "low5_avg": 44, "avg": 39, "median_now": 38, "vol": 20},
+            "undercut": {"low_sell": 1, "low5_avg": 20, "avg": 39, "median_now": 38, "vol": 20},
+            "quiet": {"avg": 12, "median_90d": 12},
+            "unpriced": {"vol": 0},
+        }}))
+        .unwrap();
+        let price = |slug| market.overlay_market_facts(Some(slug)).cached_platinum;
+        assert_eq!(price("steady"), Some(30));
+        assert_eq!(price("undercut"), Some(38));
+        assert_eq!(price("quiet"), Some(12));
+        assert_eq!(price("unpriced"), None);
     }
 
     #[test]

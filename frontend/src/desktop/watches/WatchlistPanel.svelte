@@ -259,7 +259,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
             <li id="watch-option-{i}" role="option" aria-selected={i === active} class={{ active: i === active }}
               onpointerdown={(event) => event.preventDefault()} onclick={() => pick(r)}>
               <span class="name">{r.name}</span>
-              <span class="muted">{plat(r.avg)}p · {r.vol}/48h</span>
+              <span class="muted">{t('market.col.avg')} {plat(r.avg)}p · {r.vol}/48h</span>
             </li>
           {/each}
         {/if}

@@ -7,6 +7,7 @@
 
   let { entries }: { entries: GuideEntry[] } = $props();
 
+  const titleId = $props.id();
   let dialog: HTMLDialogElement;
   let opener: HTMLElement | null = null;
 
@@ -30,10 +31,10 @@
 </script>
 
 <button type="button" class="btn" aria-haspopup="dialog" onclick={open}>{t('table.guide')}</button>
-<dialog bind:this={dialog} class="cryptobox column-guide" aria-labelledby="column-guide-title" onkeydown={containFocus} onclose={restoreFocus}>
+<dialog bind:this={dialog} class="cryptobox column-guide" aria-labelledby={titleId} onkeydown={containFocus} onclose={restoreFocus}>
   <form method="dialog">
     <header>
-      <h3 id="column-guide-title">{t('table.guide')}</h3>
+      <h3 id={titleId}>{t('table.guide')}</h3>
       <button class="btn">{t('table.guideClose')}</button>
     </header>
     <dl>

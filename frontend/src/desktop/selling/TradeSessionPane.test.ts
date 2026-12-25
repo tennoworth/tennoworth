@@ -198,13 +198,14 @@ it('drops live prices from the previous session when the account changes', async
 });
 
 // A set offers the copies Sell would (planners::allocate_sets), and its parts
-// reference is what one set's worth of parts asks together.
+// reference is what one set's worth of parts would sell for together.
 it('offers each set the copies its parts make and prices the parts it uses', async () => {
   services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, copies: { a: copy(2), b: copy(3), x_set: copy(1) }, orders_read: true, listings: 0, bulk_slugs: [],
     set_recipes: { x_set: { a: 1, b: 2 } } });
   const entry = (low_sell: number) => ({ avg: low_sell, low_sell, top_buy: 0, vol: 30, buys: 1, sells: 1, ratio: 1 });
   const market: Market = { updated_at: '2026-10-02T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
-    items: { a: entry(10), b: entry(4), x_set: entry(30) }, set_to_parts: { x_set: { name: 'X Prime', parts: [] } } } as unknown as Market;
+    // The 9p ask on b stops at 1.5 times what buyers paid: 3.825p a copy.
+    items: { a: entry(10), b: { ...entry(9), avg: 2.55, median_now: 2.55, median_90d: 2.55 }, x_set: entry(30) }, set_to_parts: { x_set: { name: 'X Prime', parts: [] } } } as unknown as Market;
   const record = (slug: string, count: number): OwnedRecord => ({ slug, name: slug, type: 'Prime', count, kept_lvl: null, leveled: 0, subtype: null });
   const owned = new Map<string, OwnedRecord>([['a|', record('a', 4)], ['b|', record('b', 5)]]);
   const fact = (key: string, sellable: number): ScoredInventoryFact => ({
@@ -218,7 +219,7 @@ it('offers each set the copies its parts make and prices the parts it uses', asy
   render(TradeSessionPane, { props: { owned, market, nativeFacts: new Map([['a|', fact('a|', 4)], ['b|', fact('b|', 5)]]), advice: new Map(), scanning: false, onscan: async () => {}, onreview: vi.fn() } });
   await waitFor(() => expect(services.evaluateTradeSession.mock.calls.at(-1)?.[0].candidates.find((row: { slug: string }) => row.slug === 'x_set'))
     .toMatchObject({ owned: 2, sellable: 1, components: { a: 1, b: 2 }, name: 'X Prime Set' }));
-  await screen.findByText('Sells better as a set: its parts ask 18p together.');
+  await screen.findByText('Sells better as a set: its parts would sell for 18p together.');
 });
 
 // Sell, Set picks and Trade Session give one answer per set: a set that does

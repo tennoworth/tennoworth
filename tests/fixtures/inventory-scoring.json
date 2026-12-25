@@ -54,7 +54,7 @@
           "patience": false,
           "ducats": null,
           "plat_per_100d": null,
-          "potential_plat": 100,
+          "potential_plat": 200,
           "raw_value": 110,
           "medians_7d": [
             10,
@@ -125,7 +125,7 @@
           "patience": true,
           "ducats": 45,
           "plat_per_100d": 33.333333333333336,
-          "potential_plat": 100,
+          "potential_plat": 75,
           "raw_value": 110,
           "medians_7d": [
             10,
@@ -1255,7 +1255,7 @@
           "patience": false,
           "ducats": null,
           "plat_per_100d": null,
-          "potential_plat": 100,
+          "potential_plat": 50,
           "raw_value": 110,
           "medians_7d": [
             10,
@@ -1538,7 +1538,7 @@
           "patience": false,
           "ducats": null,
           "plat_per_100d": null,
-          "potential_plat": 40,
+          "potential_plat": 80,
           "raw_value": 44,
           "medians_7d": [
             10,
@@ -1683,7 +1683,7 @@
           "patience": false,
           "ducats": null,
           "plat_per_100d": null,
-          "potential_plat": 20,
+          "potential_plat": 40,
           "raw_value": 22,
           "medians_7d": [
             10,
@@ -1771,7 +1771,7 @@
           "patience": false,
           "ducats": null,
           "plat_per_100d": null,
-          "potential_plat": 20,
+          "potential_plat": 40,
           "raw_value": 22,
           "medians_7d": [
             10,

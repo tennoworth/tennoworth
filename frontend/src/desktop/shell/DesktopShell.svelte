@@ -405,9 +405,9 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     Object.values(inventory.resolved.unresolved).reduce((s, n) => s + n, 0)
   );
 
-  // Every owned row with ANY market match - no preset/filter applied. The
-  // sidebar Sell badge pins to this so it stays stable while filters change.
-  let sellableCount = $derived([...defaultFacts.value.values()].filter(row => row.sellable > 0 && (guidanceAvailability.get(row.key) ?? 0) > 0).length);
+  // Everything sellable - no preset/filter applied. The sidebar Sell badge
+  // pins to this so it stays stable while filters change.
+  let sellableCount = $derived(workspace.sellableCount);
   // When no owned row's copies are placed the count is unknown, not 0. It
   // reads every owned row, not the filtered ones, so a preset cannot turn it
   // into a number.

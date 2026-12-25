@@ -15,7 +15,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 mod matching;
-pub(super) use matching::{mark_bests, match_ocr_lines, normalize, FoundMatch};
+pub(super) use matching::{apply_live_asks, mark_bests, match_ocr_lines, normalize, FoundMatch};
 
 #[derive(Debug, Clone, Serialize)]
 pub(super) struct RewardSlotRect {

@@ -7,9 +7,9 @@ import { call } from '../../domain/native';
 export interface SetRowInfo {
   /** "Barrel ×2, Blueprint, Link, Receiver ×2". */
   parts: string;
-  /** One set's worth of parts at their lowest asks, together. */
-  partsLowSell: number;
-  /** Set ask minus parts; negative when the parts ask more. */
+  /** What one set's worth of parts would sell for, together. */
+  partsPrice: number;
+  /** Set price minus parts; negative when the parts sell for more. */
   gap: number;
   setWins: boolean;
   setVol: number;
@@ -60,8 +60,8 @@ export function withSets(
     out.availability.set(key, allocated.copies);
     out.info.set(set.set_slug, {
       parts: set.parts.map((part) => (part.required > 1 ? `${part.name} ×${part.required}` : part.name)).join(', '),
-      partsLowSell: set.parts_low_sell,
-      gap: set.set_low_sell - set.parts_low_sell,
+      partsPrice: set.parts_price,
+      gap: set.set_price - set.parts_price,
       setWins: set.set_wins,
       setVol: set.set_vol,
     });

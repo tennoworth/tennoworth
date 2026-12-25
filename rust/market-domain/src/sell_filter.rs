@@ -13,7 +13,7 @@
 
 use crate::advisor::{Advice, Cause, Verdict};
 use crate::js::{self, JsNumber};
-use crate::math::sell_priority;
+use crate::math::sell_priority::{self, PricedEntry};
 use crate::scoring::{self, ScoringMarketEntry, Timing};
 use crate::tags::{self, TagGroup};
 use serde::{Deserialize, Serialize};
@@ -26,7 +26,7 @@ use ts_rs::TS;
 pub const HIDE_RANKED_OFF: u32 = 11;
 
 /// The default preset's `min_price`: Sell's table, and so its Top picks, leave
-/// out a row whose average price is under it. The tray and the evening digest
+/// out a row whose copies would sell for less. The tray and the evening digest
 /// apply it too, so they cannot name a row Top picks never show.
 pub const DEFAULT_MIN_PRICE: u32 = 5;
 
@@ -76,7 +76,15 @@ pub struct SellFilterRow {
     pub top_buy: JsNumber,
     pub ratio: JsNumber,
     pub vol: JsNumber,
+    /// With `median_90d` and `thin_median`, what the clearing price checks the
+    /// ask against. Absent reads as no figure.
+    #[serde(default)]
+    #[ts(optional)]
+    pub median_now: Option<JsNumber>,
     pub median_90d: JsNumber,
+    #[serde(default)]
+    #[ts(optional)]
+    pub thin_median: Option<JsNumber>,
     pub low5_avg: JsNumber,
     pub ducats: Option<JsNumber>,
     /// Indices into the request's `tags`.
@@ -100,6 +108,23 @@ pub struct SellFilterRow {
     #[serde(default)]
     #[ts(optional)]
     pub quantity_unknown: Option<bool>,
+}
+
+impl SellFilterRow {
+    /// What one copy would sell for ([`sell_priority::sale_value`]): the row's
+    /// stack value and the price floor read this, so a row is hidden or valued
+    /// on the price it would list near, never on past sales alone.
+    fn sale_value(&self) -> Option<f64> {
+        let optional = |n: Option<JsNumber>| n.map_or(0.0, |n| n.0);
+        sell_priority::sale_value(&PricedEntry {
+            vol: self.vol.0,
+            low_sell: self.low_sell.0,
+            avg: self.avg.0,
+            median_now: optional(self.median_now),
+            median_90d: self.median_90d.0,
+            thin_median: optional(self.thin_median),
+        })
+    }
 }
 
 /// The rows the filters run over, with their market tags each once: an
@@ -390,7 +415,7 @@ impl<'a> Cascade<'a> {
 type Clause = fn(&SellFilterRow, &Cascade) -> bool;
 
 fn passes_price(r: &SellFilterRow, c: &Cascade) -> bool {
-    r.avg.0 >= c.f.min_price.0
+    r.sale_value().unwrap_or(0.0) >= c.f.min_price.0
 }
 fn passes_owned(r: &SellFilterRow, c: &Cascade) -> bool {
     r.count.0 >= c.f.min_owned.0
@@ -520,7 +545,9 @@ fn sort_value<'a>(
         SellSortKey::RawValue => number(result.raw_value)
             .filter(|_| !result.quantity_unknown && (r.low5_avg.0 > 0.0 || r.avg.0 > 0.0)),
         SellSortKey::PotentialPlat => {
-            number(result.potential_plat).filter(|_| !result.quantity_unknown)
+            // As for raw value: no price is missing, nothing sellable is 0.
+            number(result.potential_plat)
+                .filter(|_| !result.quantity_unknown && r.sale_value().is_some())
         }
     }
 }
@@ -622,7 +649,7 @@ pub fn sell_results(
             SellResult {
                 index,
                 sellable,
-                potential_plat: sellable * r.avg.0,
+                potential_plat: sellable * r.sale_value().unwrap_or(0.0),
                 raw_value: sellable * unit,
                 timing,
                 advice,
@@ -888,9 +915,9 @@ mod tests {
             row(
                 json!({"avg": 50, "low5_avg": 50, "quantity_unknown": true, "fact": fact(90.0, json!({}))}),
             ),
-            row(json!({"avg": 10, "low5_avg": 10, "fact": fact(20.0, json!({}))})),
+            row(json!({"avg": 10, "low_sell": 10, "low5_avg": 10, "fact": fact(20.0, json!({}))})),
             row(
-                json!({"avg": 30, "low5_avg": 30, "quantity_unknown": false, "fact": fact(10.0, json!({}))}),
+                json!({"avg": 30, "low_sell": 30, "low5_avg": 30, "quantity_unknown": false, "fact": fact(10.0, json!({}))}),
             ),
         ];
         for key in ["sell_score", "potential_plat", "raw_value"] {
@@ -916,6 +943,13 @@ mod tests {
         ];
         assert_eq!(sorted(&priced, "raw_value", false, &[]), [0, 2, 1]);
         assert_eq!(sorted(&priced, "raw_value", true, &[]), [2, 0, 1]);
+        let priced = [
+            row(json!({"low_sell": 40, "fact": fact(10.0, json!({"sellable": 0}))})),
+            row(json!({"avg": 0, "low_sell": 0, "fact": fact(20.0, json!({}))})),
+            row(json!({"low_sell": 10, "fact": fact(30.0, json!({}))})),
+        ];
+        assert_eq!(sorted(&priced, "potential_plat", false, &[]), [0, 2, 1]);
+        assert_eq!(sorted(&priced, "potential_plat", true, &[]), [2, 0, 1]);
         let unknown: Vec<bool> = sell_results(&set(&rows), &filters(json!({})), BEST_FIRST, &[])
             .iter()
             .map(|r| r.quantity_unknown)
@@ -992,7 +1026,9 @@ mod tests {
     fn each_clause_excludes_what_it_names() {
         let none: Vec<usize> = vec![];
         let one = |r: Value, f: Value| indices(&[row(r)], &filters(f));
-        assert_eq!(one(json!({"avg": 3}), json!({"min_price": 5})), none);
+        // The floor is on what a copy would sell for, not on past sales.
+        assert_eq!(one(json!({"low_sell": 3}), json!({"min_price": 5})), none);
+        assert_eq!(one(json!({"avg": 3}), json!({"min_price": 5})), [0]);
         assert_eq!(one(json!({"count": 1}), json!({"min_owned": 2})), none);
         assert_eq!(one(json!({"kept_lvl": 5}), json!({"hide_at_lvl": 5})), none);
         // Off hides nothing: a Primed mod kept at its top rank still shows.
@@ -1014,7 +1050,7 @@ mod tests {
             ),
             [0]
         );
-        assert_eq!(one(json!({"avg": "NaN"}), json!({})), none);
+        assert_eq!(one(json!({"avg": "NaN"}), json!({})), [0]);
         assert_eq!(
             one(json!({"type": "Arcanes"}), json!({"type_filter": "Mods"})),
             none
@@ -1125,6 +1161,63 @@ mod tests {
         assert_eq!(unknown[0].sellable, 0.0);
         let uncapped = results(&[row(json!({"fact": fact}))], &filters(json!({})));
         assert_eq!((uncapped[0].sellable, uncapped[0].raw_value), (4.0, 200.0));
+    }
+
+    /// Stack value is the clearing price of each copy, whatever the average
+    /// says: a lone cheap ask, a fantasy ask on a thin book, no ask at all,
+    /// and a ranked or sized row by its own tier's figures.
+    #[test]
+    fn stack_value_is_the_sellable_copies_at_the_clearing_price() {
+        let value = |r: Value| {
+            let fact = json!({"sellable": 3, "sell_score": 10, "timing": "neutral"});
+            let mut r = r;
+            r["fact"] = fact;
+            r["count"] = json!(3);
+            results(&[row(r)], &filters(json!({})))[0].potential_plat
+        };
+        assert_eq!(
+            value(json!({"avg": 20, "low_sell": 32, "median_now": 30})),
+            96.0
+        );
+        assert_eq!(
+            value(json!({"avg": 60, "low_sell": 1, "median_now": 38})),
+            114.0
+        );
+        assert_eq!(
+            value(json!({"avg": 10, "low_sell": 100, "median_now": 10, "vol": 2})),
+            45.0
+        );
+        assert_eq!(
+            value(json!({"avg": 12, "low_sell": 0, "median_now": 0, "median_90d": 12, "vol": 0})),
+            36.0
+        );
+        assert_eq!(
+            value(json!({"avg": 15, "low_sell": 200, "thin_median": 15, "vol": 2})),
+            67.5
+        );
+        // Counterweight: 21 asks up to 1,000p and no sale in 48 hours.
+        assert_eq!(
+            value(
+                json!({"avg": 22.5, "low_sell": 1000, "median_now": 1000, "median_90d": 22.5, "vol": 0})
+            ),
+            101.25
+        );
+        assert_eq!(value(json!({"avg": 0, "low_sell": 0})), 0.0);
+    }
+
+    /// Lith A6: 30 sales near 3p under one 50p ask. The 5p floor reads the
+    /// price, so a price that followed the ask let the row through.
+    #[test]
+    fn a_lone_high_ask_does_not_lift_a_cheap_item_over_the_price_floor() {
+        let relic = |low_sell: f64| {
+            row(json!({
+                "avg": 3, "low_sell": low_sell, "median_now": 3, "median_90d": 3, "vol": 30,
+            }))
+        };
+        let floor = filters(json!({"min_price": DEFAULT_MIN_PRICE}));
+        let none: Vec<usize> = vec![];
+        assert_eq!(indices(&[relic(50.0)], &floor), none);
+        assert_eq!(indices(&[relic(3.0)], &floor), none);
     }
 
     #[test]
@@ -1285,7 +1378,7 @@ mod tests {
             row(json!({"tags": ["mod", "huras_kubrow"]})),
             row(json!({"tags": ["mod", "kubrow", "sunika_kubrow"]})),
             row(json!({"tags": ["kubrow_claws"]})),
-            row(json!({"tags": ["prime"], "avg": 1})),
+            row(json!({"tags": ["prime"], "low_sell": 1})),
         ];
         let f = filters(json!({"active_tags": ["kubrow"], "min_price": 5}));
         let counts: Vec<_> = available_tags(&set(&rows), &f)
@@ -1313,7 +1406,7 @@ mod tests {
                 candidates: 0
             }
         );
-        let rows = [row(json!({"avg": 5})), row(json!({"avg": 5}))];
+        let rows = [row(json!({"low_sell": 5})), row(json!({"low_sell": 5}))];
         assert_eq!(
             empty_reason(&set(&rows), &filters(json!({"min_price": 999}))),
             EmptyReason {
@@ -1336,7 +1429,7 @@ mod tests {
             }
         );
         // A tie goes to the earlier clause.
-        let tie = [row(json!({"avg": 1, "count": 0}))];
+        let tie = [row(json!({"low_sell": 1, "count": 0}))];
         assert_eq!(
             empty_reason(&set(&tie), &filters(json!({"min_price": 5}))).kind,
             EmptyKind::Price

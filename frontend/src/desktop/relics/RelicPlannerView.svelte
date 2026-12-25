@@ -192,7 +192,7 @@ function rarityInitial(rarity: string): string {
                           <span data-shell class="rarity rarity-{r.rarity.toLowerCase()}">{rarityInitial(r.rarity)}</span>
                           <span data-shell class="reward-name">{r.name}</span>
                           <span data-shell class="muted small">{r.chance.toFixed(0)}%</span>
-                          <span data-shell class={r.low_sell > 0 ? '' : 'muted'}>{r.low_sell || '-'}p</span>
+                          <span data-shell class={r.low_sell > 0 ? '' : 'muted'}>{r.low_sell > 0 ? plat(r.low_sell) : '-'}p</span>
                         </li>
                       {/each}
                     </ul>

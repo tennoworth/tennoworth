@@ -358,7 +358,7 @@ narrow and enlarged layouts. This is a measured layout value, not a fixed spacer
 | Mode selectors | Explicit selected state and accessible semantics; descriptions remain readable when the group wraps. Single-choice groups use `.ui-segmented` (joined, faded inner rules, wraps rather than scrolls); the selected option is always the ink inversion, whether it is marked with `aria-pressed`, `aria-checked` or `aria-selected`. Mode cards that carry descriptions keep the card shape but use the same selected fill, with a title that outranks the description |
 | Prompt banners | `PromptBanner.svelte` offers something optional that is safe to ignore, such as an opt-in or a support link. It uses the neutral panel with no toned edge, because an invitation is not a warning, and says that ignoring it changes nothing. Its title names the benefit, the body states what happens, and the actions are the accept action, an optional link to the full control, and Not now. A launch shows at most one prompt, never while that launch's automatic “What’s new” is pending or open, and asks are at least a week apart across prompts. Each prompt sets its own delay, launch minimum, gap and ask limit, and may wait for an update launch for its first ask (`frontend/src/desktop/prompts/policies.ts`, highest priority first); showing it counts as an ask, so ignoring it equals Not now, and accepting retires it. Prompts stay out of first run and active trading, and step aside on the view that already holds the full control. Select Prompt banner in the living styleguide's Data state control |
 | Status and notices | Explain what happened, its consequence, and any next action; never rely on color or a transient toast alone for critical information. A live region is in the page before its first message, so that message is read out; a confirmation toast is polite and fades, an error toast is an alert and stays until dismissed or until the same action succeeds, one at a time (a new error replaces it; a batch such as Fix all reports its failures in one). A price check on an edit fades like a confirmation and brings back the error it covered. When a focused error goes, focus returns to the control it was about (the row's Fix, ✎ or Remove), or to the view if that is gone; it never moves to a toast that fades. A 3px left edge is reserved for meaning (toned notices, toned toasts, action-needed notes, Baro's visit window): dashed `--warn` for a caution, solid `--good` or `--bad` for a gain or a failure, solid ink for an action or the visit window. A toast with nothing gained or broken (no watch hit) is info and has no edge; never nest one edged surface in another. Stale market data is a caution: a dashed `--warn` chip in the header and a warn-toned notice, not a red dot; a stale inventory dot is a hollow dashed amber square, and a refresh that failed takes the filled red dot. The pending-batch banner's edge follows its phase: ink while a batch waits to resume, dashed amber only while some listings' outcome is unknown, red when resuming or saving failed |
-| Tables | Preserve meaningful columns and item identity; align comparable numbers. Every table fits its pane through the shared fit steps (see Fitting tables), so the page and the table do not scroll sideways at any supported width. Overlay scrollbars hide that a table scrolls, so a scroll box holding a table that still overflows (enlarged text) fades its right edge while more columns sit beyond it, and drops the fade at the end or when the table fits; the sidebar's view list fades its bottom edge the same way on a short window. Prefer content-sized columns (no `fixed` layout) where numbers and buttons have a natural width, so the item and prose columns take the rest. An item picture and its name sit together in `.item-id`, so a long name wraps beside the picture, not under it. Pictures carry no per-image credit; their source is credited in the Item lists setting, where pictures are turned on, and in the site footer. The price a row is about (`td.price`) is ink at 600 with a quiet unit; volume and other context stay muted. A sortable header is a button inside its `th`, which carries `aria-sort`, and its column is wide enough for the label plus the sort arrow. Column explanations live in one Column guide dialog beside the Columns menu, not in per-header popovers. A menu that opens past the window's foot, as the Columns menu can, scrolls itself into view. The gap between a name and its tag belongs to the name, so a tag that wraps lines up under it; a tag or label is always one box, never split in two. A table's action column sits beside the item, so Top Picks keeps List and hide in view while price and reason scroll. Select Sell table in the living styleguide's Data state control for the production pattern |
+| Tables | Preserve meaningful columns and item identity; align comparable numbers. Every table fits its pane through the shared fit steps (see Fitting tables), so the page and the table do not scroll sideways at any supported width. Overlay scrollbars hide that a table scrolls, so a scroll box holding a table that still overflows (enlarged text) fades its right edge while more columns sit beyond it, and drops the fade at the end or when the table fits; the sidebar's view list fades its bottom edge the same way on a short window. Prefer content-sized columns (no `fixed` layout) where numbers and buttons have a natural width, so the item and prose columns take the rest. An item picture and its name sit together in `.item-id`, so a long name wraps beside the picture, not under it. Pictures carry no per-image credit; their source is credited in the Item lists setting, where pictures are turned on, and in the site footer. The price a row is about (`td.price`) is ink at 600 with a quiet unit; volume and other context stay muted. A sortable header is a button inside its `th`, which carries `aria-sort`, and its column is wide enough for the label plus the sort arrow. Column explanations live in one Column guide dialog beside the Columns menu, not in per-header popovers; Baro's board has one beside its count for Now and p/100d, whose headers carry the same text as tooltips. A menu that opens past the window's foot, as the Columns menu can, scrolls itself into view. The gap between a name and its tag belongs to the name, so a tag that wraps lines up under it; a tag or label is always one box, never split in two. A table's action column sits beside the item, so Top Picks keeps List and hide in view while price and reason scroll. Select Sell table in the living styleguide's Data state control for the production pattern |
 | Sparklines | `Sparkline.svelte` draws recent medians in ink, a dotted `--faint` rule at the 90-day median, and an ink endpoint dot whose height against that rule shows the move; direction is never coloured. The baseline shares the line's scale, so its distance from the line is honest. Sell's Top picks always show a Trend column beside Low ask, whatever the table's Columns choice, because the 7-day shape helps decide between selling now and waiting. To fit, it hides first (rank 1), before Vol 48h (rank 2) |
 | Meters | `Meter.svelte` shows a share of a whole: a short label, the value in words ("9 of 14"), and an `--ink-bar` fill on one square `--panel-2` track. The words carry the value; a share with nothing to judge yet keeps an empty track and says why ("too recent"). Used for Ledger listing outcomes, Baro's ducats from spares, and the update download (bytes of the size and the current speed, then "Installing" on a full track once the installer runs). Select Meters in the living styleguide's Data state control |
 | Range bars | A spread drawn on a shared scale: a `--muted` hairline from minimum to maximum over a dotted `--faint` track, and a 2px ink tick at the median. Every row in the column uses the same scale (Rivens' DE range column: 1p to 10,000p, logarithmic), so rows compare down the column. The values stay as text beside the bar, which is decorative to assistive technology. Rivens' Check offer draws DE's range, players' prices (the middle half, with a tick at their median) and the offer as one row each on that same scale, name and values beside each bar and a dotted guide at the offer; below 44rem of table width the text sits above its bar. Labels are never placed along the axis, where they collide or part from their marks |
@@ -487,13 +487,31 @@ Missing is not zero. A value the app does not know is `ui/Missing.svelte`: a
 muted `-` whose tooltip and screen reader text give the reason ("No sell
 orders in this snapshot", "Unknown until the copies you can sell are known"),
 and `…` while it calculates; the sidebar's not-yet-known counts use the same
-`-`. In the Sell table a missing Low ask or Top buy, a Raw value with no
-price at all (nothing sellable at a known price is a real 0), and a
+`-`. In the Sell table a missing Low ask or Top buy, a Stack value or Raw
+value with no price at all (nothing sellable at a known price is a real 0), and a
 Priority, Stack value or Raw value whose copies no allocation places, sort
 last in either direction (`market_domain::sell_filter`), so a sorted
 column never leads with dashes. Totals built from unknown parts are unknown,
 never a sum that treats them as 0; a check that found nothing says so in
 words ("No visible buy order takes your …") instead of printing sums of zero.
+
+An item is worth one thing on every page: its clearing price, what a copy
+would likely sell for (`market_domain::math::sell_priority::sale_value`). Stack
+value and its total, the change since the last scan, Set picks, Trade Session,
+relic values, the relic overlay, Gaming Mode's picks, Baro's board and notice, the
+site's list of his stock, the tray and the digest all state that value. The
+overlay's live refresh replaces the snapshot's lowest ask with the cheapest live
+one within reason and runs the same rule again, so a 1p listing neither prices a 38p part nor takes
+its BEST. Set or parts is decided on it too: the muted figure under a set row's
+Low ask is what its parts would sell for, not what they ask.
+A different figure says what it is: a listing review totals "at these prices", a
+Gaming Mode pick "lists at" the player's price rule beside its value, and the
+Watches search says "Avg". Trade Session plans listings, which are whole
+platinum, so it rounds each copy's value up: two copies at 22.5p are 45p in Sell
+and 46p in a session. Stack value shows the
+price it used as `@38` when that is not the Low ask in the row. Avg and Raw value
+are optional columns that no preset turns on, and the Min price filter reads the
+clearing price, not the average.
 
 A stand-in is not the figure it stands in for. An item with no trade in the
 last 48 hours has no 48-hour average, so its Avg is the 90-day median
@@ -1042,8 +1060,8 @@ of a column. Three marks on a header cell define its column, and
   its left, from the header to the last row. Mark groups, never every column:
   Sell is item | holdings | priority | market | advice and value.
 - A complete prime set the owned parts make is a Sell row of its own, tagged
-  `set`, with its parts named in a muted line under the name and their
-  combined ask under the set's low ask. Its Advice cell carries the verdict -
+  `set`, with its parts named in a muted line under the name and what they
+  would sell for together under the set's low ask. Its Advice cell carries the verdict -
   `set` (good) or `parts` (neutral) with the gap on a muted second line,
   since a gap inside the tag would not fit the column - and the reason in its
   tooltip. A set that loses is listed only in the Sets view, with nothing to
@@ -1430,6 +1448,9 @@ persists (`layout`).
   Watches, Ledger, Setup. LB and RB step through them; Menu opens Setup. The
   selected section's tab is the rail's inversion; a hovered tab takes
   `--rail-hover`.
+- A pick in Sell now leads with what its copies are worth, the Stack value Sell
+  shows; the line under it gives the count and the price the listing starts at
+  ("×4 · lists at 8p each"), which follows the player's price rule.
 - Orders never opens a sign-in dialog, which would hold the pad on a section
   the player is stepping through. A locked session is opened quietly once per
   session; if that fails, the section says so and offers Unlock (the default

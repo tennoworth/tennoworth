@@ -11,7 +11,7 @@ const rec = (slug: string, count: number): OwnedRecord => ({ slug, name: `X Prim
 const fact = (key: string, sellable: number, timing: ScoredInventoryFact['timing'] = 'neutral'): ScoredInventoryFact => ({ key, sellable, clearing_price: 10, sell_score: 20, patience: false, ducats: null, plat_per_100d: null,
   potential_plat: 20, raw_value: 20, medians_7d: [], median_90d: null, delta_90d_pct: null, timing, demand: { usage: null, inherited: false, liquidity: 'sells-today', band: null } });
 const parts = [{ slug: 'a', name: 'X Prime A', count: 5, required: 2, low_sell: 10 }, { slug: 'b', name: 'X Prime B', count: 3, required: 1, low_sell: 20 }];
-const sets: CompleteSet = { set_slug: 'x_set', set_name: 'X Prime', copies: 2, set_low_sell: 60, set_vol: 20, parts_low_sell: 40, set_wins: true, parts };
+const sets: CompleteSet = { set_slug: 'x_set', set_name: 'X Prime', copies: 2, set_price: 60, set_vol: 20, parts_price: 40, set_wins: true, parts };
 
 async function pickOf(reco: Partial<SetReco>, { complete = [], timing = {}, advice = new Map(), listed = {} }: { complete?: CompleteSet[]; timing?: Record<string, ScoredInventoryFact['timing']>; advice?: Map<string, Verdict>; listed?: Record<string, number> } = {}): Promise<SetPick> {
   const sellable = new Map([['a|', rec('a', 5)], ['b|', rec('b', 3)]]);
@@ -29,7 +29,7 @@ async function pickOf(reco: Partial<SetReco>, { complete = [], timing = {}, advi
   stop();
   return pick;
 }
-const spare = (slug: string, count: number) => ({ slug, name: `X Prime ${slug.toUpperCase()}`, count, low_sell: 10 });
+const spare = (slug: string, count: number) => ({ slug, name: `X Prime ${slug.toUpperCase()}`, count, price: 10 });
 const listed = (pick: SetPick) => pick.rows.map((row) => [row.slug, row.proposed_quantity ?? row.sellable, row.chosen ?? false]);
 
 it('offers the spares, keeping the copies the set still needs', async () => {
@@ -69,7 +69,7 @@ it('leaves the spares to list while Sell waits on the set', async () => {
 // on, and a spare it waits on, are not platinum to list now.
 it('values a row by what it says to list', async () => {
   const hold: Verdict = { advice: 'hold', cause: { kind: 'post_vault', days: 5 }, reasons: ['vaulted'] };
-  const whole = { kind: 'complete-with-extras' as const, set_wins: true, sets: 2, set_low_sell: 60, net_plat: 140, spares: [spare('a', 1), spare('b', 1)] };
+  const whole = { kind: 'complete-with-extras' as const, set_wins: true, sets: 2, set_price: 60, net_plat: 140, spares: [spare('a', 1), spare('b', 1)] };
   const all = await pickOf(whole, { complete: [sets] });
   expect([all.plat, all.partsPlat]).toEqual([140, 20]);
   const later = await pickOf(whole, { complete: [sets], advice: new Map([['x_set', hold]]) });
@@ -83,7 +83,7 @@ it('values a row by what it says to list', async () => {
 
 // Set picks' rows and Sell's sets come from two calculations.
 it('says a set that beats its parts is not ready, or failed, while Sell has no row for it', () => {
-  const reco = { kind: 'complete-with-extras', set_wins: true, sets: 2, set_low_sell: 60, set_slug: 'x_set', set_name: 'X Prime', parts, net_plat: 120, spares: [] } as SetReco;
+  const reco = { kind: 'complete-with-extras', set_wins: true, sets: 2, set_price: 60, set_slug: 'x_set', set_name: 'X Prime', parts, net_plat: 120, spares: [] } as SetReco;
   const read = (setsPhase: 'loading' | 'error', setsError: string | null) => {
     let picks!: ReturnType<typeof createSetPicks>;
     const stop = $effect.root(() => {
@@ -101,7 +101,7 @@ it('says a set that beats its parts is not ready, or failed, while Sell has no r
 
 it('ranks the rows by that value and totals what there is to list', async () => {
   const hold: Verdict = { advice: 'hold', cause: { kind: 'post_vault', days: 5 }, reasons: ['vaulted'] };
-  const waiting = { kind: 'complete-with-extras', set_slug: 'x_set', set_name: 'X Prime', parts, set_wins: true, sets: 2, set_low_sell: 60, net_plat: 130, spares: [spare('a', 1)] } as SetReco;
+  const waiting = { kind: 'complete-with-extras', set_slug: 'x_set', set_name: 'X Prime', parts, set_wins: true, sets: 2, set_price: 60, net_plat: 130, spares: [spare('a', 1)] } as SetReco;
   const other = { kind: 'extras', set_slug: 'y_set', set_name: 'Y Prime', parts: [], net_plat: 30, spares: [spare('b', 3)] } as unknown as SetReco;
   let picks!: ReturnType<typeof createSetPicks>;
   const stop = $effect.root(() => {
