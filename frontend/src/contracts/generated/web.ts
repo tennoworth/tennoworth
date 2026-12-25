@@ -1146,7 +1146,7 @@ price_off: PriceOff | null,
  * price on offer by a distance, and only the player can say whether to
  * ask for more. It never refuses the send.
  */
-under_ask: number | null,
+under_ask: UnderAsk | null,
 /**
  * The live asks as read: the one worth competing with, and a skipped
  * troll undercut. `null` before a check or when it failed.
@@ -1408,7 +1408,8 @@ listings?: number, };
 export type SessionRow = { component_limits: { [key in string]: number }, quantity: number, per_trade: number, platinum: number, trades: number, reason: string, bid: number | null,
 /**
  * The listing review's caution, when the row's price is more than the
- * band off the 48h average, under or over it. The row lists at the
+ * band off the 48h average, under or over it (over it only when some
+ * seller asks no more than that price). The row lists at the
  * market's price either way and says so before the review does; the
  * player decides.
  */
@@ -1629,6 +1630,16 @@ trades: Array<JsNumber>,
 remaining: JsNumber | null, };
 
 export type Unavailable = "no-data";
+
+export type UnderAsk = { ask: number,
+/**
+ * The figure the row shows as its average; `null` when it has none.
+ */
+sold: number | null,
+/**
+ * What `sold` is: the 48-hour average or the 90-day median.
+ */
+anchor: PriceAnchor, };
 
 export type VaultedRequest = {
 /**

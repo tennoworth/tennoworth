@@ -3354,6 +3354,18 @@ msgctxt "review.underAsk"
 msgid "Your price ({price}p) is well under the lowest ask ({ask}p): you may be able to ask for more."
 msgstr "가격({price}p)이 최저 판매가({ask}p)보다 훨씬 낮습니다. 더 높게 불러도 될 수 있습니다."
 
+#. Tooltip on a price that sits far below the cheapest seller; the average lets the player judge whether that ask is realistic.
+#, fuzzy
+msgctxt "review.underAskSold"
+msgid "Your price ({price}p) is well under the lowest ask ({ask}p), while the item sold for {sold}p on average in the last 48h: you may be able to ask for more."
+msgstr "가격({price}p)이 최저 판매가({ask}p)보다 훨씬 낮고, 최근 48시간 평균 거래가는 {sold}p입니다. 더 높게 불러도 될 수 있습니다."
+
+#. The same tooltip for an item with no trade in the last 48 hours.
+#, fuzzy
+msgctxt "review.underAskSoldMedian"
+msgid "Your price ({price}p) is well under the lowest ask ({ask}p), while its 90-day median sale is {sold}p: you may be able to ask for more."
+msgstr "가격({price}p)이 최저 판매가({ask}p)보다 훨씬 낮고, 90일 거래 중앙값은 {sold}p입니다. 더 높게 불러도 될 수 있습니다."
+
 #. Why Send is off, on the price field.
 #, fuzzy
 msgctxt "review.refuse.price"

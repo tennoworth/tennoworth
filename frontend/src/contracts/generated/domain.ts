@@ -289,7 +289,8 @@ listings?: number, };
 export type SessionRow = { component_limits: { [key in string]: number }, quantity: number, per_trade: number, platinum: number, trades: number, reason: string, bid: number | null,
 /**
  * The listing review's caution, when the row's price is more than the
- * band off the 48h average, under or over it. The row lists at the
+ * band off the 48h average, under or over it (over it only when some
+ * seller asks no more than that price). The row lists at the
  * market's price either way and says so before the review does; the
  * player decides.
  */

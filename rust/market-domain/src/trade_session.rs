@@ -103,7 +103,8 @@ pub struct SessionRow {
     pub reason: String,
     pub bid: Option<f64>,
     /// The listing review's caution, when the row's price is more than the
-    /// band off the 48h average, under or over it. The row lists at the
+    /// band off the 48h average, under or over it (over it only when some
+    /// seller asks no more than that price). The row lists at the
     /// market's price either way and says so before the review does; the
     /// player decides.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -810,7 +811,12 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
                 trades: 0,
                 reason: String::new(),
                 bid,
-                price_off: crate::review::off_average(price, priced.avg, priced.vol),
+                price_off: crate::review::off_average(
+                    price,
+                    priced.avg,
+                    priced.vol,
+                    priced.low_sell,
+                ),
             },
             score,
             volume,
@@ -1842,10 +1848,12 @@ mod tests {
         );
         // Just past the band (7p against 10.02p is 30.14% under), the
         // marker rounds away from it: "30%" would contradict "more than 30%".
-        let edge = crate::review::off_average(7.0, 10.02, 5.0).unwrap();
+        let edge = crate::review::off_average(7.0, 10.02, 5.0, 0.0).unwrap();
         assert_eq!(edge.off, Some(-31.0));
         assert_eq!(
-            crate::review::off_average(13.1, 10.0, 5.0).unwrap().off,
+            crate::review::off_average(13.1, 10.0, 5.0, 0.0)
+                .unwrap()
+                .off,
             Some(31.0)
         );
         // Far above the average the same caution shows.
@@ -1855,6 +1863,22 @@ mod tests {
         );
         let row = &plan(vec![above], SessionMode::Fast, 1.0, None).rows[0];
         assert_eq!(row.platinum, 60.0);
+        assert!(row.price_off.is_some());
+        // Athodai Receiver: 30p is over its 19.8p average but under every
+        // seller, so the plan does not argue it down, as the review does not.
+        let cheapest = single(
+            "cheapest",
+            serde_json::json!({"avg": 19.8, "low_sell": 50, "median_now": 20, "median_90d": 20, "vol": 21, "top_buy": 0}),
+        );
+        let row = &plan(vec![cheapest], SessionMode::Fast, 1.0, None).rows[0];
+        assert_eq!((row.platinum, row.price_off), (30.0, None));
+        // Meso C9: the one 180p ask is no market to sit under.
+        let wish = single(
+            "wish",
+            serde_json::json!({"avg": 6, "low_sell": 180, "median_now": 6, "median_90d": 6, "vol": 6, "top_buy": 0}),
+        );
+        let row = &plan(vec![wish], SessionMode::Fast, 1.0, None).rows[0];
+        assert_eq!(row.platinum, 9.0);
         assert!(row.price_off.is_some());
         // Within the band there is nothing to say.
         let steady = single(

@@ -21,7 +21,7 @@ use crate::listing::{
     LiveAskRead, LiveBook, PriceBasis, PriceEvidence, PriceRule,
 };
 use crate::math::avg_is_90d_median;
-use crate::math::sell_priority::{clearing_price, PricedEntry};
+use crate::math::sell_priority::{clearing_price, PricedEntry, TROLL_UNDERCUT_RATIO};
 use crate::page::{self, deserialize_by_reading};
 use crate::trade_session::{session_added, valid_session_lot, SessionAdded};
 use serde::{Deserialize, Serialize};
@@ -230,6 +230,17 @@ pub struct PriceOff {
     pub off: Option<f64>,
 }
 
+/// The cheapest seller above a price, beside what the item has sold for: a
+/// lone ask may be a wish, and the player weighs the two.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]
+pub struct UnderAsk {
+    pub ask: f64,
+    /// The figure the row shows as its average; `null` when it has none.
+    pub sold: Option<f64>,
+    /// What `sold` is: the 48-hour average or the 90-day median.
+    pub anchor: PriceAnchor,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 pub struct RowVerdict {
     /// The price is further than the band from the suggestion, or, on a row
@@ -240,7 +251,7 @@ pub struct RowVerdict {
     /// suggestion follows what an item has sold for, so it can be the lowest
     /// price on offer by a distance, and only the player can say whether to
     /// ask for more. It never refuses the send.
-    pub under_ask: Option<f64>,
+    pub under_ask: Option<UnderAsk>,
     /// The live asks as read: the one worth competing with, and a skipped
     /// troll undercut. `null` before a check or when it failed.
     pub ask: Option<LiveAskRead>,
@@ -264,11 +275,25 @@ fn off_band(platinum: f64, reference: f64) -> bool {
     reference > 0.0 && (platinum - reference).abs() > reference * PRICE_OFF_BAND
 }
 
+/// The lowest ask, when it is a price the item might fetch: at most
+/// [`TROLL_UNDERCUT_RATIO`] times the suggested one. Meso C9 had one 180p ask
+/// over a 6p quarter; counted, it called a 9p suggestion cheap and excused
+/// 9p typed as 90p.
+fn believable_ask(ask: Option<f64>, suggested: f64) -> Option<f64> {
+    ask.filter(|ask| *ask > 0.0 && *ask <= suggested * TROLL_UNDERCUT_RATIO)
+}
+
+/// Whether a caution would argue a price down that is already the cheapest on
+/// offer. The review and the Trade Session plan both leave such a one out.
+fn argues_down(off: &PriceOff, platinum: f64, cheapest: Option<f64>) -> bool {
+    off.reference < platinum && cheapest.is_some_and(|ask| platinum < ask)
+}
+
 /// The caution on a price far from the 48h average (or the 90-day median that
 /// stands in for it), as a review row with no
-/// rule of its own shows it.
-pub(crate) fn off_average(platinum: f64, avg: f64, vol: f64) -> Option<PriceOff> {
-    off_band(platinum, avg).then(|| {
+/// rule of its own shows it on the price a plan suggests.
+pub(crate) fn off_average(platinum: f64, avg: f64, vol: f64, low_sell: f64) -> Option<PriceOff> {
+    let caution = off_band(platinum, avg).then(|| {
         let off = (platinum - avg) / avg * 100.0;
         PriceOff {
             anchor: average_anchor(avg, Some(vol)),
@@ -276,7 +301,9 @@ pub(crate) fn off_average(platinum: f64, avg: f64, vol: f64) -> Option<PriceOff>
             percent: (PRICE_OFF_BAND * 100.0).round(),
             off: Some(off.signum() * off.abs().ceil()),
         }
-    })
+    });
+    let cheapest = believable_ask(Some(low_sell), platinum);
+    caution.filter(|off| !argues_down(off, platinum, cheapest))
 }
 
 fn price_off(
@@ -332,9 +359,10 @@ fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVer
             reasonable_lowest_ask(&live.sells, row.median)
         }
     });
-    let cheapest = read
-        .map_or(row.low_sell, |read| read.ask)
-        .filter(|ask| *ask > 0.0);
+    let cheapest = believable_ask(
+        read.map_or(row.low_sell, |read| read.ask),
+        row.prefill.unwrap_or(0.0),
+    );
     // A rule of the player's own may undercut on purpose, so the gap is
     // measured from the price that rule asks for.
     let under_ask = cheapest.filter(|ask| {
@@ -344,6 +372,14 @@ fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVer
             *ask
         };
         worth_repricing(target - platinum, platinum)
+    });
+    let under_ask = under_ask.map(|ask| {
+        let avg = row.avg.filter(|avg| *avg > 0.0);
+        UnderAsk {
+            ask,
+            sold: avg,
+            anchor: average_anchor(avg.unwrap_or(0.0), row.vol),
+        }
     });
     // A blank price is a refusal of its own, not a price to second-guess.
     let price_off = Some(platinum)
@@ -356,9 +392,7 @@ fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVer
                 own_rule(rule),
             )
         })
-        // Already the cheapest on offer: calling it too dear for its average
-        // would argue the player further down.
-        .filter(|off| off.reference > platinum || cheapest.is_none_or(|ask| platinum >= ask));
+        .filter(|off| !argues_down(off, platinum, cheapest));
     let (Some(live), Some(read)) = (live, read) else {
         return RowVerdict {
             price_off,
@@ -1056,7 +1090,10 @@ mod tests {
         };
         let cautions = |row: Value, rule: Value| {
             let v = one(row, rule, 0.0);
-            (v.under_ask, v.price_off.map(|off| off.anchor))
+            (
+                v.under_ask.map(|under| under.ask),
+                v.price_off.map(|off| off.anchor),
+            )
         };
         assert_eq!(cautions(row(30.0), Value::Null), (Some(50.0), None));
         // The snapshot's ask stands in until the live check answers.
@@ -1098,6 +1135,49 @@ mod tests {
         session["session"] = json!(true);
         let minus = json!({ "basis": "lowest-ask", "offset": -20 });
         assert_eq!(cautions(session, minus).0, Some(50.0));
+        // The figure to weigh the ask against, by name; none without a sale.
+        let sold = |avg: f64, vol: f64| {
+            let mut r = row(30.0);
+            r["avg"] = json!(avg);
+            r["vol"] = json!(vol);
+            let under = one(r, Value::Null, 0.0).under_ask.unwrap();
+            (under.sold, under.anchor)
+        };
+        assert_eq!(sold(19.8, 21.0), (Some(19.8), PriceAnchor::Average));
+        assert_eq!(sold(19.8, 0.0), (Some(19.8), PriceAnchor::Median90d));
+        assert_eq!(sold(0.0, 0.0).0, None);
+    }
+
+    /// Meso C9 on 24 December: one 180p ask over a 6p quarter, 9p suggested.
+    /// An ask past three times the suggestion is a wish: it neither excuses a
+    /// typing mistake below it nor says to ask for more.
+    #[test]
+    fn an_unbelievable_ask_hides_no_typing_mistake_and_invites_none() {
+        let row = |platinum: f64, live: Value| {
+            json!({ "platinum": platinum, "prefill": 9, "avg": 6, "vol": 0, "low_sell": 180,
+                    "median": 6, "live": live })
+        };
+        for live in [Value::Null, live(180.0, None)] {
+            for (price, anchor) in [
+                (9.0, PriceAnchor::Median90d),
+                (90.0, PriceAnchor::Suggested),
+                (170.0, PriceAnchor::Suggested),
+            ] {
+                let v = one(row(price, live.clone()), Value::Null, 0.0);
+                assert_eq!(
+                    (v.under_ask, v.price_off.map(|off| off.anchor)),
+                    (None, Some(anchor)),
+                    "{price}p"
+                );
+            }
+        }
+        let at = |ask: f64| {
+            let row =
+                json!({ "platinum": 30, "prefill": 30, "avg": 30, "vol": 9, "low_sell": ask });
+            one(row, Value::Null, 0.0).under_ask.is_some()
+        };
+        assert!(at(90.0), "three times the suggestion still counts");
+        assert!(!at(91.0));
     }
 
     fn off(platinum: f64, prefill: f64, avg: f64, rule: Value, tolerance: f64) -> Option<PriceOff> {
@@ -1157,7 +1237,9 @@ mod tests {
         assert_eq!(anchor(0.0), PriceAnchor::Median90d);
         assert_eq!(anchor(3.0), PriceAnchor::Average);
         assert_eq!(
-            crate::review::off_average(14.0, 10.0, 0.0).unwrap().anchor,
+            crate::review::off_average(14.0, 10.0, 0.0, 0.0)
+                .unwrap()
+                .anchor,
             PriceAnchor::Median90d
         );
         assert_eq!(

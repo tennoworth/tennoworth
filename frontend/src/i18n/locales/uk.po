@@ -3354,6 +3354,18 @@ msgctxt "review.underAsk"
 msgid "Your price ({price}p) is well under the lowest ask ({ask}p): you may be able to ask for more."
 msgstr "Ваша ціна ({price}p) набагато нижча за найнижчу ціну продажу ({ask}p): можливо, варто просити більше."
 
+#. Tooltip on a price that sits far below the cheapest seller; the average lets the player judge whether that ask is realistic.
+#, fuzzy
+msgctxt "review.underAskSold"
+msgid "Your price ({price}p) is well under the lowest ask ({ask}p), while the item sold for {sold}p on average in the last 48h: you may be able to ask for more."
+msgstr "Ваша ціна ({price}p) набагато нижча за найнижчу ціну продажу ({ask}p), а за останні 48 год предмет продавався в середньому за {sold}p: можливо, варто просити більше."
+
+#. The same tooltip for an item with no trade in the last 48 hours.
+#, fuzzy
+msgctxt "review.underAskSoldMedian"
+msgid "Your price ({price}p) is well under the lowest ask ({ask}p), while its 90-day median sale is {sold}p: you may be able to ask for more."
+msgstr "Ваша ціна ({price}p) набагато нижча за найнижчу ціну продажу ({ask}p), а медіана продажів за 90 днів - {sold}p: можливо, варто просити більше."
+
 #. Why Send is off, on the price field.
 #, fuzzy
 msgctxt "review.refuse.price"

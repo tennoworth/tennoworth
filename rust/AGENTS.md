@@ -53,9 +53,10 @@ These bind every crate here, including callers:
   digest read it. What missing parts cost stays on live asks, because the player
   pays those, and a listing's price is the player's rule.
 - **A price is judged against one median: `math::sell_priority::reference_median`.**
-  `clearing_price`, the live check's troll skip (`tiers::snapshot_evidence`) and,
-  through the clearing price, the send's wrong-item refusal all follow it. Never
-  read `median_now` as today's price: it is the last traded day, however old.
+  `clearing_price` and the live check's troll skip (`tiers::snapshot_evidence`)
+  follow it, and the send's wrong-item refusal compares with the clearing price,
+  or the five-ask average when lower in a book of five asks or more. Never read
+  `median_now` as today's price: it is the last traded day, however old.
 - **Every ranking gets its advice from `sellables::AdviceSource`**: the tray and
   the evening digest directly, Sell, Set picks, Trade Session and Gaming Mode
   through the `sell_advice` command. It pairs the snapshot with the year of

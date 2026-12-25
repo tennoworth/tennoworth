@@ -230,7 +230,10 @@ it('says when the suggestion is well under the cheapest seller, and still sends 
   const row = { ...rows[0], low_sell: 50, avg_price: 19.8, volume_48h: 21, clearing_price: 29.7 };
   const { c: review } = setup([row]);
   expect(review.plan[0].platinum).toBe(30);
-  expect(review.cautionText(0)).toBe('Your price (30p) is well under the lowest ask (50p): you may be able to ask for more.');
+  expect(review.cautionText(0)).toBe('Your price (30p) is well under the lowest ask (50p), while the item sold for 19.8p on average in the last 48h: you may be able to ask for more.');
+  const text = (over: Partial<ListingCandidate>) => setup([{ ...row, ...over }]).c.cautionText(0);
+  expect(text({ volume_48h: 0 })).toBe('Your price (30p) is well under the lowest ask (50p), while its 90-day median sale is 19.8p: you may be able to ask for more.');
+  expect(text({ avg_price: 0 })).toBe('Your price (30p) is well under the lowest ask (50p): you may be able to ask for more.');
   expect(review.review.problems).toEqual([]);
   review.plan[0].include = false;
   flushSync();

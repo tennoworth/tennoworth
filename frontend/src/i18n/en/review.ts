@@ -56,6 +56,8 @@ export const REVIEW = {
   'review.priceOffMedian': m('More than {pct}% off the 90-day median ({median}p); no trade in 48h - double-check before sending', 'Tooltip on a price that looks wrong, for an item with no trade in the last 48 hours, so it is judged against its 90-day median.'),
   'review.priceOffSuggested': m('More than {pct}% off the suggested price ({price}p) - double-check before sending', 'Tooltip on a price far from the one the review suggested, often a typo.'),
   'review.underAsk': m('Your price ({price}p) is well under the lowest ask ({ask}p): you may be able to ask for more.', 'Tooltip on a price that sits far below the cheapest seller.'),
+  'review.underAskSold': m('Your price ({price}p) is well under the lowest ask ({ask}p), while the item sold for {sold}p on average in the last 48h: you may be able to ask for more.', 'Tooltip on a price that sits far below the cheapest seller; the average lets the player judge whether that ask is realistic.'),
+  'review.underAskSoldMedian': m('Your price ({price}p) is well under the lowest ask ({ask}p), while its 90-day median sale is {sold}p: you may be able to ask for more.', 'The same tooltip for an item with no trade in the last 48 hours.'),
   'review.refuse.price': m('A price must be a whole number from {min}p to {max}p.', 'Why Send is off, on the price field.'),
   'review.refuse.underReference': m("Far under what this item goes for in the snapshot ({ask}p), so the send refuses it as a likely wrong item. {min}p or more passes.", 'Why Send is off, on the price field.'),
   'review.refuse.lotTotal': m('{lot} a trade at this price passes the {cap}p lot cap: {max}p or less each passes.', 'Why Send is off, on the price field; {lot} is units per trade.'),
