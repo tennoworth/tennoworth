@@ -8,7 +8,7 @@ import { plat, wfmItemUrl } from '../../ui/format';
 import BuildVsBuy from './BuildVsBuy.svelte';
 import ItemArt from '../../ui/ItemArt.svelte';
 import Rich from '../../ui/Rich.svelte';
-import { formatLocale, t } from '../../i18n/i18n.svelte';
+import { t } from '../../i18n/i18n.svelte';
 import { NOTE_LABEL, setAdvice } from './advice';
   let { inventory, setSurfaceAge, keepSection, guidanceUnavailable, setResult, setRecos, adviceMap, onretry }: {
     inventory: InventoryController;
