@@ -343,6 +343,16 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
   let resolvedRivens = $derived(resolveRivens(inventory.ownedRivens, inventory.market));
   
+  let hasInventory = $derived(inventory.resolved.owned.size > 0);
+  let restoring = $derived(!inventory.restored && !hasInventory);
+  // With no scan, saved or new, there is nothing of the player's to price, so
+  // the views built on prices neither wait for the market nor stand behind its
+  // failure: each shows its own empty state. Calendar shows a failure either
+  // way, since its market dates are missing for everyone.
+  let marketPending = $derived(!inventory.market && !inventory.marketLoadError && (restoring || hasInventory));
+  let marketFailed = $derived(!inventory.market && !!inventory.marketLoadError);
+  let marketBlocked = $derived(marketPending || (marketFailed && hasInventory));
+
   // If the persisted view is unavailable (Baro not visiting, orders on the
   // informational site), fall back to Sell rather than rendering an empty pane.
   let effectiveView = $derived.by<View>(() => {
@@ -602,7 +612,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     return state;
   }
 
-  let hasInventory = $derived(inventory.resolved.owned.size > 0);
   // Prompts measure use from the first launch with an inventory, and stay out
   // of trading, where they would compete with the task.
   let crashOutcome = $state<'waiting' | 'none' | 'offered'>('waiting');
@@ -646,14 +655,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     });
   });
 
-  let restoring = $derived(!inventory.restored && !hasInventory);
-  // With no scan, saved or new, there is nothing of the player's to price, so
-  // the views built on prices neither wait for the market nor stand behind its
-  // failure: each shows its own empty state. Calendar shows a failure either
-  // way, since its market dates are missing for everyone.
-  let marketPending = $derived(!inventory.market && !inventory.marketLoadError && (restoring || hasInventory));
-  let marketFailed = $derived(!inventory.market && !!inventory.marketLoadError);
-  let marketBlocked = $derived(marketPending || (marketFailed && hasInventory));
 
   // Steam Gaming Mode opens the controller layout unless the player chose the
   // desktop one; the choice persists either way.
