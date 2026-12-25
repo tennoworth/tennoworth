@@ -689,8 +689,9 @@ check). It never contradicts Sell: a row names what Sell would not hold and
 says which of its items wait and why, and one whose every item waits reads
 Wait over a quiet List anyway. Its Plat, its place, the parts it names and the
 To list total count what it says to list, so a set or a spare that waits is in
-none of them. A row that waits stands after all the others, however much it is
-worth, with its figure muted, and adds nothing to the total.
+none of them. A row that waits, a set to complete included, stands after all the
+others, however much it is worth, with its figure muted, and adds nothing to
+the total.
 The review's note on a row to wait on says whether it is ticked. Complete set stays plain text, since nothing is
 listed yet.
 My orders is one listings table: listing health is a
@@ -871,9 +872,13 @@ copy is kept or listed leave it, and sets give their parts back, since Baro
 takes parts. Copies that make a set which sells better whole are counted and
 said to be such, in Baro's line and under the part's name. Top picks, the bulk
 list and the review offer only the copies beyond them (one set and five more
-Links offer five), and the review takes more by hand. A part with no copy
-beyond them is no pick, no deal and not in the bulk list; List under its name
-is the way to list it anyway.
+Links offer five), and the review takes more by hand. One line under the
+review's row says how many copies the set needs and that listing them breaks it,
+and turns into a `--warn` caution once the quantity reaches them. A part with no
+copy beyond them is no pick, no deal and not in the bulk list; List under its
+name is the way to list it anyway. None of these parts is offered while the set
+count is unknown: a recount keeps the last one, and a failed count is the
+calculation error with Retry.
 The button says when it also puts Min owned back to 1. With nothing free, both say the rules or listings hold the copies
 and offer Change what I keep. An empty view never blames the player for what something else hides. Hidden
 by the keep rules or a listing (Set picks, Ducats, the no-picks card) offers

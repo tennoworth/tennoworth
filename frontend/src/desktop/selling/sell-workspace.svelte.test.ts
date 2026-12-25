@@ -21,7 +21,7 @@ const winner: CompleteSet = {
 };
 
 function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id: 1, items: Object.fromEntries(winner.parts.map((part) => [part.slug, allocation])),
-  rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false }, advise: () => Promise<AdviceAnswer> = async () => ({ verdicts: {}, history: 'current' }), activePreset: string | null = null, counts: Record<string, number> = {}) {
+  rows: Object.fromEntries(winner.parts.map((part) => [`${part.slug}|`, holding(1)])), unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false }, advise: () => Promise<AdviceAnswer> = async () => ({ verdicts: {}, history: 'current' }), activePreset: string | null = null, counts: Record<string, number> = {}, loadSets: () => Promise<CompleteSet[]> = async () => [winner]) {
   const owned = new Map(winner.parts.map((part) => [`${part.slug}|`, { ...record(part.slug), count: counts[part.slug] ?? 1 }]));
   const market = { updated_at: '2026-12-01T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
     items: { ash_prime_blueprint: { avg: 20, low_sell: 20, vol: 30, ducats: 45 }, ash_prime_chassis: { avg: 20, low_sell: 20, vol: 30, ducats: 45 }, ash_prime_set: { avg: 60, low_sell: 60, vol: 40 } },
@@ -31,15 +31,16 @@ function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id
     scoreInventoryNative: vi.fn(async () => new Map()),
     evaluateAdvisor: vi.fn(advise),
     setRecos: vi.fn(async () => []),
-    completeSets: vi.fn(async () => [winner]),
+    completeSets: vi.fn(loadSets),
     relicPlan: vi.fn(async () => []),
     baroValue: vi.fn(async () => ({})),
   };
+  const filters = $state({ activePreset, reserveCopies: 0, minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: HIDE_RANKED_OFF, activeTags: new Set(), columnChoice: {}, columnKey: '' });
   let ws!: ReturnType<typeof createSellWorkspace>;
   const stop = $effect.root(() => {
     ws = createSellWorkspace({
       inventory: { resolved: { owned }, market, nativeSnapshotId: 1, pullingInventory: false, previousOwned: null } as never,
-      filters: { activePreset, reserveCopies: 0, minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: HIDE_RANKED_OFF, activeTags: new Set(), columnChoice: {}, columnKey: '' } as never,
+      filters: filters as never,
       protection: { state, error: null, matchesInventory: () => true } as never,
       listing: { wfmStatus: { unlocked: true } } as never,
       services: services as never,
@@ -47,7 +48,7 @@ function workspace(view = 'sell', state: Record<string, unknown> = { snapshot_id
       getNow: () => Date.parse('2026-12-01T00:00:00Z'),
     });
   });
-  return { ws: () => ws, services, stop };
+  return { ws: () => ws, services, filters, stop };
 }
 
 let cleanup: (() => void) | null = null;
@@ -160,6 +161,59 @@ describe('sell workspace', () => {
     }]))) as never);
     ws().calculationEpoch += 1;
     await vi.waitFor(() => { flushSync(); expect(ws().picksPending).toBe(false); expect(ws().results).toHaveLength(2); expect(selectPicks(ws().results)).toEqual([]); expect(ws().noPicks).toBe(expected); });
+  });
+
+  // In the Ducats preset only the set count holds a set's parts back, so they
+  // are not offered while it is unknown.
+  const scored = (async (owned: Map<string, OwnedRecord>) => new Map([...owned].map(([key, row]) => [key, {
+    key, sellable: row.count, clearing_price: 20, sell_score: 60, patience: false, ducats: 45, plat_per_100d: 44, potential_plat: 20, raw_value: 20,
+    medians_7d: [], median_90d: null, delta_90d_pct: null, timing: 'neutral', demand: { usage: null, inherited: false, liquidity: 'sells-today', band: null },
+  }]))) as never;
+  it('keeps the last set count while the sets are counted again, and offers nothing when that fails', async () => {
+    const { ws, services, stop } = workspace('sell', undefined, undefined, 'ducats');
+    cleanup = stop;
+    services.scoreInventoryNative.mockImplementation(scored);
+    ws().calculationEpoch += 1;
+    const breaks = () => ws().results.map((row) => row.breaks_set);
+    await vi.waitFor(() => { flushSync(); expect(ws().calculationsReady).toBe(true); expect(breaks()).toEqual([1, 1]); });
+    let fail!: (error: Error) => void;
+    services.completeSets.mockImplementation(() => new Promise((_, reject) => { fail = reject; }));
+    ws().calculationEpoch += 1;
+    flushSync();
+    await vi.waitFor(() => { flushSync(); expect(fail).toBeTruthy(); });
+    expect(ws().completeResult.phase).toBe('loading');
+    expect(ws().completeSets.map((set) => set.set_slug)).toEqual(['ash_prime_set']);
+    expect(breaks().every((count) => count === 1)).toBe(true);
+    expect(selectPicks(ws().results)).toEqual([]);
+    expect(ws().listableRows).toEqual([]);
+    fail(new Error('planner offline'));
+    await vi.waitFor(() => { flushSync(); expect(ws().calculationError).toBe('planner offline'); });
+    expect(ws().calculationsReady).toBe(false);
+    // Retry counts them again.
+    services.completeSets.mockImplementation(async () => [winner]);
+    ws().calculationEpoch += 1;
+    await vi.waitFor(() => { flushSync(); expect(ws().calculationError).toBeNull(); expect(ws().calculationsReady).toBe(true); });
+    expect(breaks()).toEqual([1, 1]);
+  });
+
+  it('offers no part from the Ducats preset before the first set count', async () => {
+    let count!: (sets: CompleteSet[]) => void;
+    // The Spares preset scores without waiting for the sets.
+    const { ws, services, filters, stop } = workspace('sell', undefined, undefined, 'spares', {}, () => new Promise((resolve) => { count = resolve; }));
+    cleanup = stop;
+    filters.minPrice = 3;
+    services.scoreInventoryNative.mockImplementation(scored);
+    ws().calculationEpoch += 1;
+    await vi.waitFor(() => { flushSync(); expect(ws().calculationsReady).toBe(true); expect(count).toBeTruthy(); });
+    await vi.waitFor(() => { flushSync(); expect(ws().defaultFacts.phase).toBe('done'); });
+    Object.assign(filters, { activePreset: 'ducats', minPrice: 0 });
+    flushSync();
+    expect(ws().completeResult.phase).toBe('loading');
+    expect(ws().calculationsReady).toBe(false);
+    expect(ws().listableRows).toEqual([]);
+    count([winner]);
+    await vi.waitFor(() => { flushSync(); expect(ws().calculationsReady).toBe(true); expect(ws().results.map((row) => row.breaks_set)).toEqual([1, 1]); });
+    expect(ws().listableRows).toEqual([]);
   });
 
   it('says nothing about ducats while no copy is placed', async () => {

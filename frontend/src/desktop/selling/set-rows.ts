@@ -53,7 +53,7 @@ export function withSets(
   const verdicts = new Map(sets.map((set) => [set.set_slug, set]));
   for (const allocated of allocation.sets) {
     const set = verdicts.get(allocated.slug)!;
-    if (!set.set_wins && !showLosers) continue;
+    if (!allocated.owned || (!set.set_wins && !showLosers)) continue;
     const key = `${set.set_slug}|`;
     const first = owned.get(partKey.get(set.parts[0]!.slug)!);
     out.sets.set(key, { slug: set.set_slug, name: setName(set.set_name), count: allocated.owned, type: first?.type ?? 'Misc', subtype: null, kept_lvl: null, leveled: 0 });

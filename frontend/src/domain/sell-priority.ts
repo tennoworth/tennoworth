@@ -31,6 +31,9 @@ export interface PickCandidate {
  *  whole wait for the player to list them by hand. */
 export const offeredCopies = (r: Pick<PickCandidate, 'sellable' | 'breaks_set'>) => Math.max(0, num(r.sellable) - num(r.breaks_set));
 
+/** Of `quantity` copies, those taken from such a set. */
+export const setCopiesTaken = (r: Pick<PickCandidate, 'sellable' | 'breaks_set'> & { quantity: number }) => r.breaks_set ? Math.min(r.breaks_set, Math.max(0, num(r.quantity) - offeredCopies(r))) : 0;
+
 /** The Top picks of `rows`: the calendar's Sell now rows first, then best
  *  score, whatever order the rows come in (the Sell table's are in the
  *  player's column sort). A row the Advice column says to wait on is no pick.

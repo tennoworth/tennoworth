@@ -65,6 +65,29 @@ describe('ListingReviewModal', () => {
     expect(screen.getByText('Advice: wait. Ticked, so it will be listed.')).toBeTruthy();
   });
 
+  // One set and five more Links: the review opens at five, says why, and says
+  // it plainer once the quantity reaches the set's own copy.
+  it('says how many copies a set needs, and when the quantity takes them', async () => {
+    const link = { slug: 'akjagara_prime_link', name: 'Akjagara Prime Link', owned: 6, sellable: 6, breaks_set: 1, proposed_quantity: 5, low_sell: 5, avg_price: 5, clearing_price: 5 };
+    openModal({ rows: [link] });
+    const spare = '1 copy belongs to a set that sells better whole. Listing it breaks the set.';
+    const taken = 'This quantity takes 1 copy from a set that sells better whole. Listing it breaks the set.';
+    const quantity = screen.getByLabelText(/Quantity for Akjagara Prime Link/) as HTMLInputElement;
+    expect(quantity.value).toBe('5');
+    expect(screen.getByText(spare)).toBeTruthy();
+    expect(document.getElementById(quantity.getAttribute('aria-describedby')!)?.textContent).toBe(spare);
+    await fireEvent.input(quantity, { target: { value: '6' } });
+    expect(screen.getByText(taken)).toBeTruthy();
+    expect(screen.queryByText(spare)).toBeNull();
+    cleanup();
+    // Two more copies on its own open order: six to list, two of them the sets'.
+    openModal({ rows: [{ ...link, sellable: 4, breaks_set: 2, listed: 2, proposed_quantity: 5 }] });
+    expect(screen.getByText('This quantity takes 1 copy from a set that sells better whole. Listing it breaks the set.')).toBeTruthy();
+    cleanup();
+    openModal();
+    expect(screen.queryByText(/sells better whole/)).toBeNull();
+  });
+
   // A bulk listing goes out in the lot the Sell pane counted its trades with,
   // not one the order planner picks unseen: 9 copies, 3 a trade.
   it('shows and sends a bulk row in the lot its quantity divides into', async () => {

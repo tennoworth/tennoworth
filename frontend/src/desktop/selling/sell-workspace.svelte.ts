@@ -42,10 +42,10 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
   // Rows whose copies nothing places (no holdings for the row, or a listable
   // row native could not estimate): their priority and values are unknown.
   let quantityUnknownKeys = $derived(new Set([...inventory.resolved.owned.keys()].filter(key => !holdings?.[key] || unknownKeys.has(key))));
-  // Allocation ids (see allocationId) whose quantity could not be placed.
   // The scan's rows whose copies are placed, held or not: what a rule can be
   // said to hide. A row nobody placed is unknown, never kept.
   let knownOwned = $derived(new Map([...inventory.resolved.owned].filter(([key]) => !quantityUnknownKeys.has(key))));
+  // Allocation ids (see allocationId) whose quantity could not be placed.
   let unknownSlugs = $derived(new Set([...unknownKeys].map(key => allocationId(inventory.resolved.owned.get(key)!))));
   let guidanceUnavailable = $derived(listableKeys.length > 0 && unknownKeys.size === listableKeys.length);
   // The gate's rules live in features/selling/eligibility so they can be tested
@@ -240,11 +240,20 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
   });
 
 
+  // Only the set count holds a set's parts back in the Ducats preset, so
+  // nothing is offered there while it is unknown. The last count stands while
+  // the sets are counted again.
+  let setsCounted = $state(false);
+  $effect(() => {
+    if (completeResult.phase === 'done') setsCounted = true;
+    else if (completeResult.phase === 'idle') setsCounted = false;
+  });
+  let setsError = $derived(preset?.ducatsOnly ? completeResult.error : null);
+  let setsPending = $derived(!!preset?.ducatsOnly && completeResult.phase === 'loading' && !setsCounted && !setsError);
 
-
-  let calculationError = $derived((guidanceUnavailable ? t('listing.calculationBlocked') : null) ?? currentFacts.error ?? (filterState.adviceOnly ? advisorResult.error : null));
+  let calculationError = $derived((guidanceUnavailable ? t('listing.calculationBlocked') : null) ?? currentFacts.error ?? setsError ?? (filterState.adviceOnly ? advisorResult.error : null));
   let calculationPending = $derived(inventory.resolved.owned.size > 0 && !!inventory.market &&
-    ((!protection.state && protection.loading) || currentFacts.phase === 'idle' || currentFacts.phase === 'loading' || (filterState.adviceOnly && advisorResult.phase === 'loading')));
+    ((!protection.state && protection.loading) || setsPending || currentFacts.phase === 'idle' || currentFacts.phase === 'loading' || (filterState.adviceOnly && advisorResult.phase === 'loading')));
   let picksPending = $derived(calculationPending || (!calculationError && !advised && advisorInput(calcInputs) !== null));
   let calculationsReady = $derived(!calculationPending && !calculationError && currentFacts.phase === 'done');
   // The rows the bulk "List on WFM" action stages (desktop/selling/staging.ts).
@@ -293,7 +302,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
     void calculationEpoch;
     const run = setInput(calcInputs);
     if (!run || guidanceUnavailable) { untrack(() => completeResult.clear()); return; }
-    return untrack(() => completeResult.start(() => loadCompleteSets(run.owned, run.market)));
+    return untrack(() => completeResult.start(() => loadCompleteSets(run.owned, run.market), { keep: true }));
   });
   // Set rows are scored on their own with no reserve: the copies kept back
   // were already taken from their parts. A preset that offers no sets scores
