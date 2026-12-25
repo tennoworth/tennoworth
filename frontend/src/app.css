@@ -122,7 +122,7 @@
 }
 /* Root type scale: 16 → 17 (≥1900) → 18 (≥2500). Everything rem-based grows
    ~6% per step, so a 1920 desk gets a wider Item column, not more columns. */
-html { font-size: 16px; scroll-padding-top: var(--sticky-header-clearance, 0px); }
+html { font-size: 16px; scroll-padding-top: calc(var(--sticky-header-clearance, 0px) + var(--s1)); }
 /* Plex Mono ships 400/500/600 only: a 700 request must use 600 rather than a
    smeared synthetic bold. Code is set in the mono face at the size of the
    words around it - Plex Mono and Sans share x-height and cap height. */
@@ -1209,7 +1209,7 @@ html[data-window-inset] body { padding: var(--window-inset-top) var(--window-ins
 html[data-window-inset] #app {
   overflow: auto;
   /* The page scrolls here now, so it keeps the sticky strip's clearance. */
-  scroll-padding-top: var(--sticky-header-clearance, 0px);
+  scroll-padding-top: calc(var(--sticky-header-clearance, 0px) + var(--s1));
   background-color: var(--bg);
   border: 1px solid var(--accent);
   box-shadow: var(--shadow-window);

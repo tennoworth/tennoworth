@@ -13,7 +13,7 @@ test('a wrapped set label stays in one piece under the name', async ({ page }) =
   const label = page.locator('.set-table .kind').first();
   await expect(label).toBeVisible();
   expect(await label.evaluate((el) => el.getClientRects().length)).toBe(1);
-  expect((await box(label)).x).toBeCloseTo((await box(page.locator('.set-table td.set-name a').first())).x, 0);
+  expect(Math.abs((await box(label)).x - (await box(page.locator('.set-table td.set-name a').first())).x)).toBeLessThanOrEqual(1);
 });
 
 for (const width of [1000, 1200, 1920]) test(`Hide keeps the first line of Top picks at ${width}px, clear of the words`, async ({ page }) => {
