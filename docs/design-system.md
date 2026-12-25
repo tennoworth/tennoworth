@@ -340,7 +340,10 @@ toggles it too. The width and the collapsed state persist (`sidebar` setting).
 On the rail each view keeps its icon (`NavIcon`) and its badge, a count
 under the icon so a long one never covers it; its name is
 the button's accessible name and shows in a tooltip on hover or focus. The
-handle follows the view list in Tab order.
+handle follows the view list in Tab order. The views come in three groups: Trade
+holds what leads to a sale or a date, Manage the player's own listings and
+records, and Library what is read now and then, Meta Drift (yearly figures with
+no action) before FAQ and Settings.
 Below 900px the sidebar foot (project links, feedback and the build label)
 follows the workspace instead of preceding it, and at phone width the brand
 heading is visually hidden, so a short window reaches its first decision.

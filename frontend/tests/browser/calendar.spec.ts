@@ -73,3 +73,20 @@ test('What is coming is listed only in Calendar, and Baro and Routines link to i
     await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe('calendar-title');
   }
 });
+
+test('Meta Drift sits in Library and is found the ways it was before', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample');
+  const groups = page.locator('.sidebar .nav-group');
+  const labels = (group: number) => groups.nth(group).locator('.nav-item .label').allTextContents();
+  await expect(groups.nth(2).locator('.nav-label')).toHaveText('Library');
+  expect(await labels(2)).toEqual(['Meta Drift', 'FAQ', 'Settings']);
+  expect(await labels(0)).not.toContain('Meta Drift');
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox', { name: 'Find a view' }).fill('drift');
+  await expect(page.getByRole('option')).toHaveText(['Meta Drift']);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main h2:visible').first()).toHaveText('Meta Drift');
+  await groups.nth(2).getByRole('button', { name: /^FAQ/ }).click();
+  await groups.nth(2).getByRole('button', { name: /^Meta Drift/ }).click();
+  await expect(page.locator('main h2:visible').first()).toHaveText('Meta Drift');
+});

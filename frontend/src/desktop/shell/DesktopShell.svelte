@@ -843,12 +843,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
           <NavIcon name="calendar" />
           <span data-shell class="label">{t('shell.nav.calendar')}</span>
         </button>
-        {#if buildMetaDrift(inventory.market) || (hasInventory && !inventory.market && !inventory.marketLoadError)}
-          <button data-shell type="button" class={['nav-item', { active: effectiveView === 'meta' }]} aria-current={effectiveView === 'meta' ? 'page' : undefined} onclick={() => filters.setView('meta')}>
-          <NavIcon name="meta" />
-            <span data-shell class="label">{t('shell.nav.meta')}</span>
-          </button>
-        {/if}
       </div>
 
       <div data-shell class="nav-group">
@@ -874,6 +868,12 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
       <div data-shell class="nav-group">
         <div data-shell class="nav-label">{t('shell.group.library')}</div>
+        {#if buildMetaDrift(inventory.market) || (hasInventory && !inventory.market && !inventory.marketLoadError)}
+          <button data-shell type="button" class={['nav-item', { active: effectiveView === 'meta' }]} aria-current={effectiveView === 'meta' ? 'page' : undefined} onclick={() => filters.setView('meta')}>
+          <NavIcon name="meta" />
+            <span data-shell class="label">{t('shell.nav.meta')}</span>
+          </button>
+        {/if}
         <button data-shell type="button" class={['nav-item', { active: effectiveView === 'install' }]} aria-current={effectiveView === 'install' ? 'page' : undefined} onclick={() => filters.setView('install')}>
           <NavIcon name="faq" />
           <span data-shell class="label">{t('shell.nav.faq')}</span>
