@@ -429,8 +429,8 @@ export async function desktopListTrades(limit?: number): Promise<TradeRow[]> {
   try { return await resolveInvoke()<TradeRow[]>('list_trades', { limit: limit ?? null }); } catch (e) { rethrowInvoke(e); }
 }
 
-export async function desktopLedgerSummary(bounds: number[]): Promise<LedgerSummary> {
-  try { return await resolveInvoke()<LedgerSummary>('ledger_summary', { bounds }); } catch (e) { rethrowInvoke(e); }
+export async function desktopLedgerSummary(bounds: number[], sets: import('../contracts/generated/web').LedgerSet[]): Promise<LedgerSummary> {
+  try { return await resolveInvoke()<LedgerSummary>('ledger_summary', { bounds, sets }); } catch (e) { rethrowInvoke(e); }
 }
 
 /** Every own order's verdict for the latest scan, and how far the app

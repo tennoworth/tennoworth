@@ -8,7 +8,7 @@
 import { LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT } from '../../contracts/events';
 import { type EeLogStatus, type LedgerSummary, type ListingOutcomes, type TradeDetected, type TradeRow } from '../../contracts/desktop';
 import type { Market } from '../../contracts/data';
-import type { LedgerTotals, TradeReading } from '../../contracts/generated/web';
+import type { LedgerSet, LedgerTotals, TradeReading } from '../../contracts/generated/web';
 
   import { describeItems, itemSegments, ledgerSets, ledgerShares, tradeLines, rankSellers, topSellers, weekBounds, medianWeek } from '../../domain/ledger';
   import { outcomeRows, outcomeHeadline } from './outcomes';
@@ -71,21 +71,43 @@ import type { LedgerTotals, TradeReading } from '../../contracts/generated/web';
     toastQueue.dispose();
   });
 
+  type Figures = { read: LedgerSummary | null; error: string | null };
+  let figures: { sets: LedgerSet[]; answer: Promise<Figures> } | null = null;
+
+  function askTotals(): void {
+    const asked = sets;
+    const answer = desktopLedgerSummary(weekBounds(12, Date.now()), asked)
+      .then((read) => ({ read, error: null }), (e: unknown) => ({ read: null, error: humanError(e) }));
+    figures = { sets: asked, answer };
+  }
+  /** The answer to the last request, also when it was made while waiting. */
+  async function latestTotals(): Promise<Figures> {
+    for (;;) {
+      const asked = figures!;
+      const answer = await asked.answer;
+      if (asked === figures) return answer;
+    }
+  }
+  function showTotals({ read, error }: Figures): void {
+    summary = read;
+    summaryError = error;
+  }
+
   async function load(): Promise<void> {
     const generation = ++loadGeneration;
     try {
-      const [rows, st, figures, listed] = await Promise.all([
+      askTotals();
+      const [rows, st, totals, listed] = await Promise.all([
         desktopListTrades(),
         desktopEelogStatus(),
-        desktopLedgerSummary(weekBounds(12, Date.now())).then((read) => ({ read, error: null }), (e: unknown) => ({ read: null, error: humanError(e) })),
+        latestTotals(),
         desktopListingOutcomes().catch(() => null),
       ]);
       if (disposed || generation !== loadGeneration) return;
       trades = rows;
       loaded = true;
       status = st;
-      summary = figures.read;
-      summaryError = figures.error;
+      showTotals(totals);
       outcomes = listed;
       autoClose = st.auto_close;
       loadError = null;
@@ -100,6 +122,15 @@ import type { LedgerTotals, TradeReading } from '../../contracts/generated/web';
     // The notice left with its button, so focus goes to the view.
     if (!summaryError) focusLater(undefined, { ifDropped: true });
   }
+
+  // A new snapshot can name a set the last one lacked, which regroups the
+  // history at once and top sellers with it.
+  $effect(() => {
+    const current = sets;
+    if (!figures || figures.sets === current) return;
+    askTotals();
+    void latestTotals().then((totals) => { if (!disposed) showTotals(totals); });
+  });
 
   onMount(() => {
     void load();

@@ -240,6 +240,64 @@ describe('LedgerPanel', () => {
     expect(screen.getByText('Pyrana Prime Set', { selector: '.sname' })).toBeTruthy();
   });
 
+  describe('when the market snapshot changes', () => {
+    const parts = ['Pyrana Prime Barrel', 'Pyrana Prime Blueprint', 'Pyrana Prime Receiver'];
+    const slug = (name: string) => name.toLowerCase().replaceAll(' ', '_');
+    const without = { catalog: {}, set_to_parts: {} };
+    const withSet = {
+      catalog: Object.fromEntries(parts.map((name) => [name.toLowerCase(), slug(name)])),
+      set_to_parts: { pyrana_prime_set: { name: 'Pyrana Prime', parts: parts.map((name) => ({ slug: slug(name), component_name: name.split(' ').at(-1)!, quantity: 1 })) } },
+    };
+    const sold = [{ ...trades[0], id: 3, plat: 90, items: parts.map((name) => ({ name, qty: 1, direction: 'given' })) }];
+
+    /** Answers each totals request with the sets it carried, once released. */
+    function deferred() {
+      const requests: { sets: LedgerSet[]; answer: () => void }[] = [];
+      installTauri(vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
+        if (cmd === 'list_trades') return ipcAnswer(sold);
+        if (cmd === 'eelog_status') return { path: '/x/EE.log', auto_close: true, recording: 'recording' };
+        if (cmd === 'ledger_summary') {
+          const sets = args?.sets as LedgerSet[];
+          return new Promise((resolve) => requests.push({ sets, answer: () => resolve(summaryOf(sold, sets)) }));
+        }
+        throw new Error(`unexpected ${cmd}`);
+      }), undefined);
+      return requests;
+    }
+
+    it('regroups top sellers with the history, after one read on mount', async () => {
+      const requests = deferred();
+      const view = render(LedgerPanel, { props: { market: without } });
+      await waitFor(() => expect(requests).toHaveLength(1));
+      requests[0]!.answer();
+      expect(await screen.findByText('Pyrana Prime Barrel', { selector: '.sname' })).toBeTruthy();
+      expect(requests).toHaveLength(1);
+      await view.rerender({ market: withSet });
+      await waitFor(() => expect(requests).toHaveLength(2));
+      expect(requests[1]!.sets.map((set) => set.name)).toEqual(['Pyrana Prime Set']);
+      requests[1]!.answer();
+      expect(await screen.findByText('Pyrana Prime Set', { selector: '.sname' })).toBeTruthy();
+      expect(screen.getByText('Pyrana Prime Set', { selector: 'td' })).toBeTruthy();
+      expect(screen.queryByText('Pyrana Prime Barrel', { selector: '.sname' })).toBeNull();
+    });
+
+    it.each([['old first', [0, 1]], ['new first', [1, 0]]] as const)('keeps the totals of the newest snapshot, answered %s', async (_, order) => {
+      const requests = deferred();
+      const view = render(LedgerPanel, { props: { market: without } });
+      await waitFor(() => expect(requests).toHaveLength(1));
+      await view.rerender({ market: withSet });
+      await waitFor(() => expect(requests).toHaveLength(2));
+      for (const index of order) {
+        requests[index]!.answer();
+        await new Promise((done) => setTimeout(done, 0));
+        // Totals still on their way are not totals that failed, nor no sales.
+        expect(screen.queryByText('Pyrana Prime Barrel', { selector: '.sname' })).toBeNull();
+        expect(screen.queryByText('No sales recorded yet.')).toBeNull();
+      }
+      expect(await screen.findByText('Pyrana Prime Set', { selector: '.sname' })).toBeTruthy();
+    });
+  });
+
   it('explains when the game log was not found and disables the toggle', async () => {
     install({ path: null, auto_close: true }, []);
     render(LedgerPanel, { props: {} });

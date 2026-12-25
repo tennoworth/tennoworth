@@ -10,7 +10,6 @@ import { previewOrderVerdicts, previewProtection, type Evaluate } from './protec
 import type { ProtectionInventory, ProtectionPlan } from '../../contracts/protection';
 import type { Market } from '../../contracts/data';
 import { selectDrifted } from '../../domain/order-drift';
-import { ledgerSets } from '../../domain/ledger';
 
 // This module is dynamically imported only by the development preview.
 export function createPreview(scenario: string, announcementFeed: AnnouncementFeed | null = null, largeSlugs: string[] = [], native?: { evaluate: Promise<Evaluate>; market: () => Promise<Market> }) {
@@ -375,8 +374,8 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     if (command === 'ledger_summary') {
       if (!native) throw new Error('The preview has no native ledger.');
       if (scenario === 'ledger-totals-error') throw { code: 'internal', message: 'Sample totals failure. Retry when storage is available.' };
-      const [evaluate, market] = await Promise.all([native.evaluate, native.market()]);
-      const input = { trades: responses.list_trades, sets: ledgerSets(market), bounds: args?.bounds, now_secs: Math.floor(Date.now() / 1000) };
+      const evaluate = await native.evaluate;
+      const input = { trades: responses.list_trades, sets: args?.sets, bounds: args?.bounds, now_secs: Math.floor(Date.now() / 1000) };
       return evaluate({ operation: 'ledger_summary', input } as unknown as DomainRequest);
     }
     if (command === 'set_trade_reading') {

@@ -6,7 +6,7 @@ import type { Catalogs } from './catalogs';
 import type { SessionCandidate, SessionPlan } from '../domain/trade-session';
 import type { BuildPath, BuildPlan, DucatPlan, RecipeEntry, RelicPlanEntry, ScrapCandidate, SetPart, SetReco, CompleteSet, Verdict } from './generated/domain';
 import type { AdvisorRequest, SessionRequest, ScoredInventoryFact } from './generated/domain';
-import type { TradeReading } from './generated/web';
+import type { LedgerSet, TradeReading } from './generated/web';
 export const DESKTOP_CONTEXT = 'tennoworth.desktop';
 export interface DesktopServices extends UpdateNotesServices {
   desktopAccessStatus(): Promise<import('./generated/desktop').AccessStatus>;
@@ -44,8 +44,9 @@ export interface DesktopServices extends UpdateNotesServices {
   desktopEelogStatus(): Promise<EeLogStatus>;
   /** Newest first; every stored trade without a limit. */
   desktopListTrades(limit?: number): Promise<TradeRow[]>;
-  /** The Ledger's figures over every stored trade; `bounds` are local weeks (`weekBounds`). */
-  desktopLedgerSummary(bounds: number[]): Promise<LedgerSummary>;
+  /** The Ledger's figures over every stored trade; `bounds` are local weeks (`weekBounds`),
+   *  `sets` the ones the page reads its history with (`ledgerSets`). */
+  desktopLedgerSummary(bounds: number[], sets: LedgerSet[]): Promise<LedgerSummary>;
   desktopOrderVerdicts(): Promise<import('./generated/desktop').OrderVerdicts>;
   /** Null goes back to the trade as the game logged it. */
   desktopSetTradeReading(id: number, reading: TradeReading | null): Promise<void>;

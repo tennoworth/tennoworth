@@ -133,19 +133,18 @@ fn newest_trades(db: &Db, limit: Option<i64>) -> Result<Vec<TradeRow>, CmdError>
 }
 
 /// The Ledger's figures over every stored trade. `bounds` are the page's local
-/// weeks (`market_domain::ledger::WeeklySalesRequest`).
+/// weeks (`market_domain::ledger::WeeklySalesRequest`), and `sets` the ones it
+/// reads its history with, so both name a sale the same way.
 #[tauri::command]
 pub async fn ledger_summary(
     app: AppHandle,
     bounds: Vec<f64>,
+    sets: Vec<market_domain::ledger::LedgerSet>,
 ) -> Result<market_domain::ledger::LedgerSummary, CmdError> {
     tauri::async_runtime::spawn_blocking(move || {
-        let market = crate::services::market::sellables::MarketData::load(
-            &app.state::<crate::services::market::cache::MarketCache>(),
-        );
         crate::services::trading::ledger::summary(
             &app.state::<Db>(),
-            market.ledger_sets(),
+            sets,
             bounds,
             crate::services::unix_now(),
         )
