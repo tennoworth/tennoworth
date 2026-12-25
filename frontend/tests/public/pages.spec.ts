@@ -515,3 +515,18 @@ test('Back from an item page returns to the same search', async ({ page }) => {
   await expect(search).toHaveValue('bo prime');
   await expect(results.getByRole('link', { name:'Bo Prime Set', exact:true })).toBeVisible();
 });
+
+test('tags in the site app picture keep clear of the item names', async ({ page }) => {
+  await page.goto('/desktop/');
+  const tags = page.locator('.mini td .tag');
+  await expect(tags.first()).toBeAttached();
+  const gaps = await tags.evaluateAll((all) => all.filter((tag) => tag.getClientRects().length).map((tag) => {
+    const words = document.createRange();
+    words.setStart(tag.parentElement!, 0);
+    words.setEndBefore(tag);
+    const name = [...words.getClientRects()].at(-1)!, box = tag.getBoundingClientRect();
+    return box.top > name.bottom - 4 ? 8 : box.left - name.right;
+  }));
+  expect(gaps.length).toBeGreaterThan(0);
+  expect(Math.min(...gaps)).toBeGreaterThanOrEqual(7);
+});

@@ -242,7 +242,7 @@
                 <tbody>
                   {#each sell as r (r.item)}
                     <tr>
-                      <td class="l">{r.item}{#if r.tag}<span class="tag {r.tag}">{r.label}</span>{/if}</td>
+                      <td class="l"><span class="name">{r.item}</span>{#if r.tag}<span class="tag {r.tag}">{r.label}</span>{/if}</td>
                       <td>{r.own}</td>
                       <td class="score">{#if r.score}{r.score}{:else}<span class="faint">-</span>{/if}</td>
                       <td>{r.avg}<span class="unit">p</span></td>
