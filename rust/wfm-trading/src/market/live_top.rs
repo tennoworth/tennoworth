@@ -63,6 +63,10 @@ pub struct LiveTop {
     #[serde(default)]
     pub subtype: Option<String>,
     pub sells: Vec<f64>,
+    /// Each seller's own cheapest ask, best first: a player with five listings
+    /// is one opinion on the price.
+    #[serde(default)]
+    pub seller_asks: Vec<f64>,
     pub buys: Vec<f64>,
     pub low_sell: Option<f64>,
     pub top_buy: Option<f64>,
@@ -96,6 +100,7 @@ impl LiveTop {
             rank: q.rank,
             subtype: q.subtype.clone(),
             sells: vec![],
+            seller_asks: vec![],
             buys: vec![],
             low_sell: None,
             top_buy: None,
@@ -277,6 +282,7 @@ pub fn parse_top(q: &LiveTopQuery, body: &serde_json::Value, me: Option<&str>) -
         low_sell: sells.first().copied(),
         top_buy: buys.first().copied(),
         sells,
+        seller_asks: seller_asks(data, me),
         buys,
         own_ask,
         own_bid,
@@ -285,6 +291,38 @@ pub fn parse_top(q: &LiveTopQuery, body: &serde_json::Value, me: Option<&str>) -
         error: None,
         buyer_book: buyer_orders(q, data, me),
     })
+}
+
+/// See [`LiveTop::seller_asks`]. Orders without a named seller count as one
+/// seller: nothing shows that they are more.
+fn seller_asks(data: &serde_json::Value, me: Option<&str>) -> Vec<f64> {
+    let mut cheapest = std::collections::BTreeMap::<Option<&str>, f64>::new();
+    for order in data
+        .get("sell")
+        .and_then(|v| v.as_array())
+        .into_iter()
+        .flatten()
+        .filter(|order| !is_own_order(order, me))
+    {
+        let Some(price) = order
+            .get("platinum")
+            .and_then(|p| p.as_f64())
+            .and_then(|p| listing::unit_price(p, listing::per_trade_lot(order.get("perTrade"))))
+        else {
+            continue;
+        };
+        let seller = order
+            .get("user")
+            .and_then(|user| user.get("ingameName"))
+            .and_then(|name| name.as_str());
+        cheapest
+            .entry(seller)
+            .and_modify(|held| *held = held.min(price))
+            .or_insert(price);
+    }
+    let mut asks: Vec<f64> = cheapest.into_values().collect();
+    asks.sort_unstable_by(f64::total_cmp);
+    asks
 }
 
 fn fetch_one(

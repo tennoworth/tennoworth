@@ -1674,7 +1674,8 @@
         },
         "part": {
           "ducats": 45,
-          "low_sell": 3
+          "low_sell": 3,
+          "avg": 3
         }
       }
     },

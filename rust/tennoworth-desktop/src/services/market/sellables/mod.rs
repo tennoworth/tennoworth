@@ -43,6 +43,7 @@ pub use quantities::Held;
 #[cfg(test)]
 pub(crate) use ranking::tests::{dates_only, pick_lists};
 pub use ranking::{build_notification, page_advice, rank_sellables, top_picks, AdviceSource};
+pub use rewards::LiveReward;
 
 /// Compile-time floors - always present because `frontend/public/*.json` is
 /// committed (unlike the gitignored `dist-desktop`, so `include_str!` never

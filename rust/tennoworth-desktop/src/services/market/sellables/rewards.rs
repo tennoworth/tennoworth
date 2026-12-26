@@ -3,6 +3,7 @@ use std::collections::{BTreeMap, HashMap};
 use crate::persistence::Db;
 use market_domain::listing::reasonable_lowest_ask;
 use market_domain::math::sell_priority::{self, PricedEntry, TROLL_UNDERCUT_RATIO};
+use wfm_trading::market::live_top::LiveTop;
 
 use super::{MarketData, MarketEntry, OverlayCatalogItem, OverlayMarketFacts};
 
@@ -32,6 +33,21 @@ const FORMA_BLUEPRINT_NAMES: &[(&str, &str)] = &[
 
 /// The most asks warframe.market returns for one item's live check.
 const FULL_REPLY_ASKS: usize = 5;
+
+/// The fewest sellers whose low asks are a fallen price: one or two may be
+/// trolls.
+const FALL_SELLERS: usize = 3;
+
+/// What a live check says a reward would sell for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LiveReward {
+    Price(u32),
+    /// Its asks are too low to believe, so the saved price stays. It is no
+    /// more than what the item usually sells for: a dearer one would win BEST
+    /// on asks that say the opposite.
+    SavedUpTo(u32),
+    Unknown,
+}
 
 fn whole(value: f64) -> u32 {
     value.round().clamp(1.0, f64::from(u32::MAX)) as u32
@@ -116,26 +132,38 @@ impl MarketData {
         }
     }
 
-    /// What a reward would sell for with `asks` as its cheapest listings now,
-    /// lowest first. The snapshot supplies what it has sold for; without it the
-    /// lowest ask stands. A full reply of asks far under those sales is a price
-    /// that has fallen since the snapshot, where one or two are trolls.
-    pub fn overlay_live_value(&self, slug: &str, asks: &[f64]) -> Option<u32> {
+    /// What the live check of a reward says it would sell for. The snapshot
+    /// supplies what the item has sold for; without it the lowest ask stands.
+    /// When every ask is far under those sales, five of them from three sellers
+    /// or more are a price that has fallen since the snapshot, read by the
+    /// middle seller because any one may be a troll. Fewer say nothing.
+    pub fn overlay_live_value(&self, slug: &str, live: &LiveTop) -> LiveReward {
         let sold = self
             .items
             .get(slug)
             .map(MarketEntry::priced)
             .unwrap_or_default();
         let reference = sell_priority::reference_median(&sold);
-        let ask = reasonable_lowest_ask(asks, reference).ask?;
-        let far_under = reference.is_some_and(|sales| ask * TROLL_UNDERCUT_RATIO < sales);
-        if far_under && asks.len() >= FULL_REPLY_ASKS {
-            return Some(whole(ask));
+        let Some(ask) = reasonable_lowest_ask(&live.sells, reference).ask else {
+            return LiveReward::Unknown;
+        };
+        if let Some(sales) = reference.filter(|sales| ask * TROLL_UNDERCUT_RATIO < *sales) {
+            let sellers = &live.seller_asks;
+            if live.sells.len() < FULL_REPLY_ASKS || sellers.len() < FALL_SELLERS {
+                return LiveReward::SavedUpTo(whole(sales));
+            }
+            let middle = sellers.len() / 2;
+            return LiveReward::Price(whole(if sellers.len() % 2 == 0 {
+                (sellers[middle - 1] + sellers[middle]) / 2.0
+            } else {
+                sellers[middle]
+            }));
         }
         whole_value(&PricedEntry {
             low_sell: ask,
             ..sold
         })
+        .map_or(LiveReward::Unknown, LiveReward::Price)
     }
 
     pub fn overlay_owned(&self, db: &Db) -> Option<HashMap<String, u32>> {
