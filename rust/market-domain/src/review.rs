@@ -288,9 +288,11 @@ fn believable_ask(ask: Option<f64>, suggested: f64) -> Option<f64> {
 }
 
 /// Whether a caution would argue a price down that is already the cheapest on
-/// offer. The review and the Trade Session plan both leave such a one out.
+/// offer, or the lowest a listing may ask. The review and the Trade Session
+/// plan both leave such a one out.
 fn argues_down(off: &PriceOff, platinum: f64, cheapest: Option<f64>) -> bool {
-    off.reference < platinum && cheapest.is_some_and(|ask| platinum < ask)
+    off.reference < platinum
+        && (platinum <= f64::from(MIN_PLATINUM) || cheapest.is_some_and(|ask| platinum < ask))
 }
 
 /// The caution on a price far from the 48h average (or the 90-day median that
@@ -1185,6 +1187,27 @@ mod tests {
         };
         assert!(at(90.0), "three times the suggestion still counts");
         assert!(!at(91.0));
+    }
+
+    /// 5p is the least warframe.market takes here, so a Neo C6 listed at it has
+    /// no lower price to be sent to, whatever its median and its asks.
+    #[test]
+    fn no_caution_argues_the_lowest_allowed_price_down() {
+        let off = |platinum: f64, prefill: f64| {
+            let row = json!({ "platinum": platinum, "prefill": prefill, "clearing_price": 1.5, "avg": 1.5,
+                              "vol": 0, "low_sell": 100 });
+            one(row, Value::Null, 0.0).price_off.map(|off| off.anchor)
+        };
+        assert_eq!(off(5.0, 5.0), None);
+        assert_eq!(off(6.0, 6.0), Some(PriceAnchor::Median90d));
+        assert_eq!(
+            off(5.0, 20.0),
+            Some(PriceAnchor::Suggested),
+            "too low is still said"
+        );
+        assert_eq!(off_average(5.0, 1.5, 0.0, 20.0), None);
+        assert!(off_average(6.0, 1.5, 0.0, 20.0).is_some());
+        assert!(off_average(5.0, 20.0, 0.0, 20.0).is_some());
     }
 
     /// Neo C6 on 22 December clears at 1.5p, is listed at the 5p minimum and

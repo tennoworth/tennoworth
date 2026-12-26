@@ -3021,8 +3021,8 @@ msgstr "关闭核对"
 #. Dialog introduction during a trade session.
 #, fuzzy
 msgctxt "review.leadSession"
-msgid "New listings start <b>hidden</b>. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
-msgstr "新挂单初始为<b>隐藏</b>。已有挂单保持原有可见性。数量会替换当前挂单的总数；等级保持在已验证的未升级档位。"
+msgid "New listings start <b>hidden</b>. Default price is the lowest live ask, checked against recent sales, so an ask far above them can't pull it up. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
+msgstr "新挂单初始为<b>隐藏</b>。默认价格为最低在线卖价，并与近期成交对照，远高于近期成交的卖价不会抬高它。已有挂单保持原有可见性。数量会替换当前挂单的总数；等级保持在已验证的未升级档位。"
 
 #. Dialog introduction. A troll listing is an absurdly low price meant to mislead.
 #, fuzzy
@@ -3363,14 +3363,14 @@ msgstr "{first}。{second}"
 #. Note under an item name: the cheapest seller, when the suggested price sits well under it.
 #, fuzzy
 msgctxt "review.lowestAsk"
-msgid "Lowest ask {ask}p"
-msgstr "最低卖价 {ask}p"
+msgid "Lowest ask {ask}p: you may be able to ask more"
+msgstr "最低卖价 {ask}p：或许可以卖得更高"
 
 #. Note under an item name: the cheapest seller beside what the item has recently sold for, when the suggested price sits well under that ask. Keep it short.
 #, fuzzy
 msgctxt "review.lowestAskSold"
-msgid "Lowest ask {ask}p, sold for about {sold}p"
-msgstr "最低卖价 {ask}p，成交约 {sold}p"
+msgid "Lowest ask {ask}p, sold for about {sold}p: you may be able to ask more"
+msgstr "最低卖价 {ask}p，成交约 {sold}p：或许可以卖得更高"
 
 #. Why Send is off, on the price field.
 #, fuzzy

@@ -3021,8 +3021,8 @@ msgstr "Fechar revisão"
 #. Dialog introduction during a trade session.
 #, fuzzy
 msgctxt "review.leadSession"
-msgid "New listings start <b>hidden</b>. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
-msgstr "Os anúncios novos começam <b>ocultos</b>. Os anúncios existentes mantêm a visibilidade. As quantidades substituem os totais atuais dos anúncios; o rank fica no nível sem rank verificado."
+msgid "New listings start <b>hidden</b>. Default price is the lowest live ask, checked against recent sales, so an ask far above them can't pull it up. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
+msgstr "Os anúncios novos começam <b>ocultos</b>. O preço predefinido é a oferta ativa mais baixa, comparada com as vendas recentes, para que uma muito acima delas não o puxe para cima. Os anúncios existentes mantêm a visibilidade. As quantidades substituem os totais atuais dos anúncios; o rank fica no nível sem rank verificado."
 
 #. Dialog introduction. A troll listing is an absurdly low price meant to mislead.
 #, fuzzy
@@ -3363,14 +3363,14 @@ msgstr "{first}. {second}"
 #. Note under an item name: the cheapest seller, when the suggested price sits well under it.
 #, fuzzy
 msgctxt "review.lowestAsk"
-msgid "Lowest ask {ask}p"
-msgstr "Oferta mais baixa {ask}p"
+msgid "Lowest ask {ask}p: you may be able to ask more"
+msgstr "Oferta mais baixa {ask}p: talvez possa pedir mais"
 
 #. Note under an item name: the cheapest seller beside what the item has recently sold for, when the suggested price sits well under that ask. Keep it short.
 #, fuzzy
 msgctxt "review.lowestAskSold"
-msgid "Lowest ask {ask}p, sold for about {sold}p"
-msgstr "Oferta mais baixa {ask}p, vendido por cerca de {sold}p"
+msgid "Lowest ask {ask}p, sold for about {sold}p: you may be able to ask more"
+msgstr "Oferta mais baixa {ask}p, vendido por cerca de {sold}p: talvez possa pedir mais"
 
 #. Why Send is off, on the price field.
 #, fuzzy

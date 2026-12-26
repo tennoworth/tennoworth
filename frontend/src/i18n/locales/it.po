@@ -3021,8 +3021,8 @@ msgstr "Chiudi revisione"
 #. Dialog introduction during a trade session.
 #, fuzzy
 msgctxt "review.leadSession"
-msgid "New listings start <b>hidden</b>. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
-msgstr "Le nuove inserzioni partono <b>nascoste</b>. Quelle esistenti mantengono la loro visibilità. Le quantità sostituiscono i totali attuali delle inserzioni; il rango resta al livello senza rango verificato."
+msgid "New listings start <b>hidden</b>. Default price is the lowest live ask, checked against recent sales, so an ask far above them can't pull it up. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
+msgstr "Le nuove inserzioni partono <b>nascoste</b>. Il prezzo predefinito è l’offerta attiva più bassa, confrontata con le vendite recenti, così un’offerta molto sopra di esse non può gonfiarlo. Quelle esistenti mantengono la loro visibilità. Le quantità sostituiscono i totali attuali delle inserzioni; il rango resta al livello senza rango verificato."
 
 #. Dialog introduction. A troll listing is an absurdly low price meant to mislead.
 #, fuzzy
@@ -3363,14 +3363,14 @@ msgstr "{first}. {second}"
 #. Note under an item name: the cheapest seller, when the suggested price sits well under it.
 #, fuzzy
 msgctxt "review.lowestAsk"
-msgid "Lowest ask {ask}p"
-msgstr "Offerta più bassa {ask}p"
+msgid "Lowest ask {ask}p: you may be able to ask more"
+msgstr "Offerta più bassa {ask}p: forse puoi chiedere di più"
 
 #. Note under an item name: the cheapest seller beside what the item has recently sold for, when the suggested price sits well under that ask. Keep it short.
 #, fuzzy
 msgctxt "review.lowestAskSold"
-msgid "Lowest ask {ask}p, sold for about {sold}p"
-msgstr "Offerta più bassa {ask}p, venduto a circa {sold}p"
+msgid "Lowest ask {ask}p, sold for about {sold}p: you may be able to ask more"
+msgstr "Offerta più bassa {ask}p, venduto a circa {sold}p: forse puoi chiedere di più"
 
 #. Why Send is off, on the price field.
 #, fuzzy

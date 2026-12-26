@@ -161,7 +161,7 @@ test('the listing review names a higher lowest ask in the row and keeps the mark
   await page.getByRole('button', { name: 'Preview listing review' }).click();
   const dialog = page.getByRole('dialog');
   const row = dialog.locator('tbody tr').filter({ hasText: 'well under its cheapest seller' });
-  await expect(row.getByText('Lowest ask 50p, sold for about 20p')).toBeVisible();
+  await expect(row.getByText('Lowest ask 50p, sold for about 20p: you may be able to ask more')).toBeVisible();
   const price = row.getByLabel(/^Price for/);
   await price.focus();
   await page.keyboard.press('Shift+Tab');

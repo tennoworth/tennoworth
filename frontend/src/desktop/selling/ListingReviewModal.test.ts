@@ -120,17 +120,22 @@ describe('ListingReviewModal', () => {
   it('says in the row when the lowest ask is well over the price, until the price is not', async () => {
     const row = { ...rows[1], low_sell: 50, avg_price: 19.8, volume_48h: 21, clearing_price: 29.7 };
     openModal({ rows: [row] });
-    const line = 'Lowest ask 50p, sold for about 20p';
+    const line = 'Lowest ask 50p, sold for about 20p: you may be able to ask more';
     expect(screen.getByText(line).closest('td')?.textContent).toContain('Ash Prime Blueprint');
     const price = screen.getByLabelText('Price for Ash Prime Blueprint, platinum');
     await fireEvent.input(price, { target: { value: '50' } });
     expect(screen.queryByText(line)).toBeNull();
     cleanup();
     openModal({ rows: [{ ...row, avg_price: 0 }] });
-    expect(screen.getByText('Lowest ask 50p')).toBeTruthy();
+    expect(screen.getByText('Lowest ask 50p: you may be able to ask more')).toBeTruthy();
     cleanup();
     openModal({ rows: [{ ...row, low_sell: 30 }] });
     expect(screen.queryByText(/^Lowest ask/)).toBeNull();
+  });
+
+  it("says why a Trade Session's price can sit under the asks", () => {
+    openModal({ rows: [{ ...rows[1], session: { snapshot_id: 1, utc_day: 20774, budget: 3 } }] });
+    expect(screen.getByText(/checked against recent sales, so an ask far above them can't pull it up/)).toBeTruthy();
   });
 
   // Arcane Swindle Helmet opens with both: far off its average, and well

@@ -3021,8 +3021,8 @@ msgstr "Закрыть проверку"
 #. Dialog introduction during a trade session.
 #, fuzzy
 msgctxt "review.leadSession"
-msgid "New listings start <b>hidden</b>. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
-msgstr "Новые лоты сначала <b>скрыты</b>. Существующие лоты сохраняют свою видимость. Количество заменяет текущее количество в лоте; ранг остаётся на проверенном уровне без ранга."
+msgid "New listings start <b>hidden</b>. Default price is the lowest live ask, checked against recent sales, so an ask far above them can't pull it up. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
+msgstr "Новые лоты сначала <b>скрыты</b>. Цена по умолчанию - самый дешёвый активный лот, сверенный с недавними продажами, поэтому лот намного дороже них её не завысит. Существующие лоты сохраняют свою видимость. Количество заменяет текущее количество в лоте; ранг остаётся на проверенном уровне без ранга."
 
 #. Dialog introduction. A troll listing is an absurdly low price meant to mislead.
 #, fuzzy
@@ -3363,14 +3363,14 @@ msgstr "{first}. {second}"
 #. Note under an item name: the cheapest seller, when the suggested price sits well under it.
 #, fuzzy
 msgctxt "review.lowestAsk"
-msgid "Lowest ask {ask}p"
-msgstr "Самая низкая цена {ask}p"
+msgid "Lowest ask {ask}p: you may be able to ask more"
+msgstr "Самая низкая цена {ask}p: возможно, стоит просить больше"
 
 #. Note under an item name: the cheapest seller beside what the item has recently sold for, when the suggested price sits well under that ask. Keep it short.
 #, fuzzy
 msgctxt "review.lowestAskSold"
-msgid "Lowest ask {ask}p, sold for about {sold}p"
-msgstr "Самая низкая цена {ask}p, продавался примерно за {sold}p"
+msgid "Lowest ask {ask}p, sold for about {sold}p: you may be able to ask more"
+msgstr "Самая низкая цена {ask}p, продавался примерно за {sold}p: возможно, стоит просить больше"
 
 #. Why Send is off, on the price field.
 #, fuzzy

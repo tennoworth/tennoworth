@@ -3021,8 +3021,8 @@ msgstr "Fermer la vérification"
 #. Dialog introduction during a trade session.
 #, fuzzy
 msgctxt "review.leadSession"
-msgid "New listings start <b>hidden</b>. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
-msgstr "Les nouvelles annonces démarrent <b>masquées</b>. Les annonces existantes conservent leur visibilité. Les quantités remplacent les totaux actuels des annonces ; le rang reste au niveau sans rang vérifié."
+msgid "New listings start <b>hidden</b>. Default price is the lowest live ask, checked against recent sales, so an ask far above them can't pull it up. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
+msgstr "Les nouvelles annonces démarrent <b>masquées</b>. Le prix par défaut est le prix demandé actif le plus bas, comparé aux ventes récentes : une demande très au-dessus d’elles ne peut pas le gonfler. Les annonces existantes conservent leur visibilité. Les quantités remplacent les totaux actuels des annonces ; le rang reste au niveau sans rang vérifié."
 
 #. Dialog introduction. A troll listing is an absurdly low price meant to mislead.
 #, fuzzy
@@ -3363,14 +3363,14 @@ msgstr "{first}. {second}"
 #. Note under an item name: the cheapest seller, when the suggested price sits well under it.
 #, fuzzy
 msgctxt "review.lowestAsk"
-msgid "Lowest ask {ask}p"
-msgstr "Prix demandé le plus bas {ask}p"
+msgid "Lowest ask {ask}p: you may be able to ask more"
+msgstr "Prix demandé le plus bas {ask}p : vous pouvez peut-être demander plus"
 
 #. Note under an item name: the cheapest seller beside what the item has recently sold for, when the suggested price sits well under that ask. Keep it short.
 #, fuzzy
 msgctxt "review.lowestAskSold"
-msgid "Lowest ask {ask}p, sold for about {sold}p"
-msgstr "Prix demandé le plus bas {ask}p, vendu environ {sold}p"
+msgid "Lowest ask {ask}p, sold for about {sold}p: you may be able to ask more"
+msgstr "Prix demandé le plus bas {ask}p, vendu environ {sold}p : vous pouvez peut-être demander plus"
 
 #. Why Send is off, on the price field.
 #, fuzzy

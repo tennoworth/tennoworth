@@ -3021,8 +3021,8 @@ msgstr "確認を閉じる"
 #. Dialog introduction during a trade session.
 #, fuzzy
 msgctxt "review.leadSession"
-msgid "New listings start <b>hidden</b>. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
-msgstr "新しい出品は<b>非公開</b>で始まります。既存の出品は公開状態を保ちます。数量は現在の出品の合計を置き換え、ランクは確認済みの未ランクのままです。"
+msgid "New listings start <b>hidden</b>. Default price is the lowest live ask, checked against recent sales, so an ask far above them can't pull it up. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
+msgstr "新しい出品は<b>非公開</b>で始まります。初期価格は最安の売り注文を最近の販売実績と照らし合わせたもので、実績を大きく上回る売値では上がりません。既存の出品は公開状態を保ちます。数量は現在の出品の合計を置き換え、ランクは確認済みの未ランクのままです。"
 
 #. Dialog introduction. A troll listing is an absurdly low price meant to mislead.
 #, fuzzy
@@ -3363,14 +3363,14 @@ msgstr "{first}。{second}"
 #. Note under an item name: the cheapest seller, when the suggested price sits well under it.
 #, fuzzy
 msgctxt "review.lowestAsk"
-msgid "Lowest ask {ask}p"
-msgstr "最安売値 {ask}p"
+msgid "Lowest ask {ask}p: you may be able to ask more"
+msgstr "最安売値 {ask}p。もっと高く売れるかもしれません"
 
 #. Note under an item name: the cheapest seller beside what the item has recently sold for, when the suggested price sits well under that ask. Keep it short.
 #, fuzzy
 msgctxt "review.lowestAskSold"
-msgid "Lowest ask {ask}p, sold for about {sold}p"
-msgstr "最安売値 {ask}p、実売は約{sold}p"
+msgid "Lowest ask {ask}p, sold for about {sold}p: you may be able to ask more"
+msgstr "最安売値 {ask}p、実売は約{sold}p。もっと高く売れるかもしれません"
 
 #. Why Send is off, on the price field.
 #, fuzzy

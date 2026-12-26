@@ -570,12 +570,13 @@ listing underpriced in My orders: the suggestion follows what an item has sold
 for, so the tooltip names the ask beside what the item has sold for and says the
 player may ask for more. That choice is not left to a hover: a muted line under
 the item name, where the wait advice sits, reads "Lowest ask 50p, sold for about
-20p" for as long as it applies. Two cautions on one price read as two sentences.
+20p: you may be able to ask more" for as long as it applies. Two cautions on one price read as two sentences.
 The focus ring sits outside a marked field's border here, not over it, so the
 dashed or red mark stays in sight while the price is edited. A price already under the asks is never called too high
 for its average or its suggestion, which would argue it further down; Trade
-Session's mark follows the same rule. An ask past three times the suggestion is a
-wish and counts for neither. A value the send would refuse (a
+Session's mark follows the same rule. Nor is a price at the 5p minimum, which has
+nowhere lower to go. An ask past three times the suggestion, as it stood before
+the 5p minimum raised it, is a wish and counts for neither. A value the send would refuse (a
 price outside the listing caps or under a third of what the item goes for, the
 lower of its clearing price and, in a book of five asks or more, the average of
 its five cheapest, a

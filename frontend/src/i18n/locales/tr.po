@@ -3021,8 +3021,8 @@ msgstr "İncelemeyi kapat"
 #. Dialog introduction during a trade session.
 #, fuzzy
 msgctxt "review.leadSession"
-msgid "New listings start <b>hidden</b>. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
-msgstr "Yeni ilanlar <b>gizli</b> başlar. Mevcut ilanlar görünürlüklerini korur. Miktarlar mevcut ilan toplamlarının yerine geçer; rütbe doğrulanmış rütbesiz seviyede kalır."
+msgid "New listings start <b>hidden</b>. Default price is the lowest live ask, checked against recent sales, so an ask far above them can't pull it up. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
+msgstr "Yeni ilanlar <b>gizli</b> başlar. Varsayılan fiyat, son satışlarla karşılaştırılan en düşük canlı ilandır; bu yüzden çok üstündeki bir ilan onu yükseltemez. Mevcut ilanlar görünürlüklerini korur. Miktarlar mevcut ilan toplamlarının yerine geçer; rütbe doğrulanmış rütbesiz seviyede kalır."
 
 #. Dialog introduction. A troll listing is an absurdly low price meant to mislead.
 #, fuzzy
@@ -3363,14 +3363,14 @@ msgstr "{first}. {second}"
 #. Note under an item name: the cheapest seller, when the suggested price sits well under it.
 #, fuzzy
 msgctxt "review.lowestAsk"
-msgid "Lowest ask {ask}p"
-msgstr "En düşük ilan {ask}p"
+msgid "Lowest ask {ask}p: you may be able to ask more"
+msgstr "En düşük ilan {ask}p: daha fazlasını isteyebilirsin"
 
 #. Note under an item name: the cheapest seller beside what the item has recently sold for, when the suggested price sits well under that ask. Keep it short.
 #, fuzzy
 msgctxt "review.lowestAskSold"
-msgid "Lowest ask {ask}p, sold for about {sold}p"
-msgstr "En düşük ilan {ask}p, yaklaşık {sold}p'ye satıldı"
+msgid "Lowest ask {ask}p, sold for about {sold}p: you may be able to ask more"
+msgstr "En düşük ilan {ask}p, yaklaşık {sold}p'ye satıldı: daha fazlasını isteyebilirsin"
 
 #. Why Send is off, on the price field.
 #, fuzzy

@@ -3021,8 +3021,8 @@ msgstr "Zamknij przegląd"
 #. Dialog introduction during a trade session.
 #, fuzzy
 msgctxt "review.leadSession"
-msgid "New listings start <b>hidden</b>. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
-msgstr "Nowe oferty startują jako <b>ukryte</b>. Istniejące zachowują swoją widoczność. Ilości zastępują obecne sumy w ofertach; ranga pozostaje na potwierdzonym poziomie bez rangi."
+msgid "New listings start <b>hidden</b>. Default price is the lowest live ask, checked against recent sales, so an ask far above them can't pull it up. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
+msgstr "Nowe oferty startują jako <b>ukryte</b>. Domyślna cena to najniższa aktywna oferta porównana z ostatnią sprzedażą, więc oferta dużo powyżej niej jej nie zawyży. Istniejące zachowują swoją widoczność. Ilości zastępują obecne sumy w ofertach; ranga pozostaje na potwierdzonym poziomie bez rangi."
 
 #. Dialog introduction. A troll listing is an absurdly low price meant to mislead.
 #, fuzzy
@@ -3363,14 +3363,14 @@ msgstr "{first}. {second}"
 #. Note under an item name: the cheapest seller, when the suggested price sits well under it.
 #, fuzzy
 msgctxt "review.lowestAsk"
-msgid "Lowest ask {ask}p"
-msgstr "Najniższa oferta {ask}p"
+msgid "Lowest ask {ask}p: you may be able to ask more"
+msgstr "Najniższa oferta {ask}p: być może możesz żądać więcej"
 
 #. Note under an item name: the cheapest seller beside what the item has recently sold for, when the suggested price sits well under that ask. Keep it short.
 #, fuzzy
 msgctxt "review.lowestAskSold"
-msgid "Lowest ask {ask}p, sold for about {sold}p"
-msgstr "Najniższa oferta {ask}p, sprzedaż za ok. {sold}p"
+msgid "Lowest ask {ask}p, sold for about {sold}p: you may be able to ask more"
+msgstr "Najniższa oferta {ask}p, sprzedaż za ok. {sold}p: być może możesz żądać więcej"
 
 #. Why Send is off, on the price field.
 #, fuzzy
