@@ -34,6 +34,7 @@
   import { PromptSession } from '../../desktop/prompts/prompt-session.svelte';
   import AppIconSetting from '../../desktop/settings/AppIconSetting.svelte';
   import { shimmer } from '../../ui/shimmer';
+  import { steadyNumber } from '../../ui/steady-number';
   import { AppIconController } from '../../desktop/settings/app-icon.svelte';
   import CalendarView from '../../features/calendar/CalendarView.svelte';
   import type { CalendarEvent } from '../../domain/calendar-events';
@@ -372,7 +373,7 @@
   <form method="dialog" onsubmit={() => message = 'Sample review closed. No listing was submitted.'}>
     <header><h3 id="review-title">Review sample listing</h3><p>Ivara Prime Neuroptics Blueprint</p></header>
     <p class="ui-notice" data-tone="warn">Existing visible order: 4 copies → {quantity ?? '—'} copies. This replaces the total; it does not add copies.</p>
-    <label class="ui-field">Total quantity<input type="number" min="1" max="4" step="1" bind:value={quantity} aria-invalid={invalidQuantity} aria-describedby="quantity-help" /></label>
+    <label class="ui-field">Total quantity<input type="number" {@attach steadyNumber} min="1" max="4" step="1" bind:value={quantity} aria-invalid={invalidQuantity} aria-describedby="quantity-help" /></label>
     <p id="quantity-help" class="muted">{invalidQuantity ? 'Enter a whole quantity from 1 to 4.' : 'Up to 4 safe copies. Resize while editing; your draft stays intact.'}</p>
     <footer><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="confirm" disabled={invalidQuantity}>Confirm sample</button></footer>
   </form>

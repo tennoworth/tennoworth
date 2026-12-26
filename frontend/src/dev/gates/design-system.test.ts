@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { parse, type AST } from 'svelte/compiler';
 import { describe, expect, it } from 'vitest';
 
 const files = import.meta.glob<string>('../../**/*.svelte', { query: '?raw', import: 'default', eager: true });
@@ -123,13 +124,43 @@ describe('number fields', () => {
   // Chromium steps a focused number under the wheel. The keep editor and the
   // Filters fields are being changed elsewhere and take the attachment there.
   const later = ['ProtectedPlan.svelte', 'SellPane.svelte'];
+  type Tag = AST.RegularElement;
+  const literal = (value: AST.Attribute['value']) => {
+    const parts = value === true ? [] : Array.isArray(value) ? value : [value];
+    return parts.map((part) => (part.type === 'Text' ? part.data : part.expression.type === 'Literal' ? String(part.expression.value) : '?')).join('');
+  };
+  /** Number fields that the wheel can change. A type only known at run time counts, since it may be a number. */
+  const looseFields = (source: string) => {
+    const found: string[] = [];
+    const visit = (node: unknown): void => {
+      if (Array.isArray(node)) { node.forEach(visit); return; }
+      if (!node || typeof node !== 'object') return;
+      const tag = node as Tag;
+      if (tag.type === 'RegularElement' && tag.name === 'input') {
+        const type = tag.attributes.find((a): a is AST.Attribute => a.type === 'Attribute' && a.name.toLowerCase() === 'type');
+        const steady = tag.attributes.some((a) => a.type === 'AttachTag' && a.expression.type === 'Identifier' && a.expression.name === 'steadyNumber');
+        if (type && /number|\?/i.test(literal(type.value)) && !steady) found.push(source.slice(tag.start, tag.start + 60));
+      }
+      Object.values(node).forEach(visit);
+    };
+    visit(parse(source, { modern: true }).fragment);
+    return found;
+  };
+  const looseIn = (sources: Record<string, string>) => Object.entries(sources)
+    .filter(([file]) => !later.some((name) => file.endsWith(`/${name}`)))
+    .flatMap(([file, source]) => looseFields(source).map((field) => `${file.split('/').at(-1)}: ${field}`));
   it('hold their value under the mouse wheel', () => {
-    const loose = Object.entries(files)
-      .filter(([file]) => file.includes('/desktop/') && !later.some((name) => file.endsWith(name)))
-      .flatMap(([file, source]) => [...source.matchAll(/<input\b[^>]*?type="number"[\s\S]{0,60}/g)]
-        .filter(([field]) => !field.includes('{@attach steadyNumber}'))
-        .map(([field]) => `${file.split('/').at(-1)}: ${field.slice(0, 60)}`));
-    expect(loose).toEqual([]);
+    expect(looseIn(files)).toEqual([]);
+  });
+  it.each([
+    ['a handler before the type', '<input oninput={(e) => x(e)} type="number">'],
+    ['a type given as an expression', '<input type={"number"} />'],
+    ['a type known only at run time', '<input type={kind} />'],
+    ['a field inside a block', '{#if on}{#each rows as r}<label><input type="number" value={r}></label>{/each}{/if}'],
+    ['an attachment of another name', '<input type="number" {@attach busy(() => on)}>'],
+  ])('sees %s', (_, source) => {
+    expect(looseIn({ '../../site/Sample.svelte': source })).toHaveLength(1);
+    expect(looseIn({ '../../desktop/Sample.svelte': source.replace('<input', '<input {@attach steadyNumber}') })).toEqual([]);
   });
 });
 
