@@ -124,22 +124,27 @@ describe('number fields', () => {
   // Chromium steps a focused number under the wheel. The keep editor and the
   // Filters fields are being changed elsewhere and take the attachment there.
   const later = ['ProtectedPlan.svelte', 'SellPane.svelte'];
-  type Tag = AST.RegularElement;
-  const literal = (value: AST.Attribute['value']) => {
-    const parts = value === true ? [] : Array.isArray(value) ? value : [value];
-    return parts.map((part) => (part.type === 'Text' ? part.data : part.expression.type === 'Literal' ? String(part.expression.value) : '?')).join('');
-  };
-  /** Number fields that the wheel can change. A type only known at run time counts, since it may be a number. */
+  type Tag = AST.RegularElement | AST.SvelteElement;
+  type Expression = AST.SvelteElement['tag'];
+  /** Every value written out for an expression, with ? for one known only at run time. */
+  const values = (of: Expression): string[] => (of.type === 'Literal' ? [String(of.value)]
+    : of.type === 'ConditionalExpression' ? [...values(of.consequent), ...values(of.alternate)] : ['?']);
+  const typesOf = (value: AST.Attribute['value']) => (value === true ? [] : [value].flat())
+    .flatMap((part) => (part.type === 'Text' ? [part.data] : values(part.expression)));
+  /** Number fields that the wheel can change. A type only known at run time, or
+   *  one a spread may bring, counts, since it may be a number. */
   const looseFields = (source: string) => {
     const found: string[] = [];
     const visit = (node: unknown): void => {
       if (Array.isArray(node)) { node.forEach(visit); return; }
       if (!node || typeof node !== 'object') return;
       const tag = node as Tag;
-      if (tag.type === 'RegularElement' && tag.name === 'input') {
+      const input = tag.type === 'RegularElement' ? tag.name === 'input' : tag.type === 'SvelteElement' && values(tag.tag).some((name) => /^(input|\?)$/.test(name));
+      if (input) {
         const type = tag.attributes.find((a): a is AST.Attribute => a.type === 'Attribute' && a.name.toLowerCase() === 'type');
+        const types = type ? typesOf(type.value) : tag.attributes.some((a) => a.type === 'SpreadAttribute') ? ['?'] : [];
         const steady = tag.attributes.some((a) => a.type === 'AttachTag' && a.expression.type === 'Identifier' && a.expression.name === 'steadyNumber');
-        if (type && /number|\?/i.test(literal(type.value)) && !steady) found.push(source.slice(tag.start, tag.start + 60));
+        if (types.some((name) => /number|\?/i.test(name)) && !steady) found.push(source.slice(tag.start, tag.start + 60));
       }
       Object.values(node).forEach(visit);
     };
@@ -157,10 +162,21 @@ describe('number fields', () => {
     ['a type given as an expression', '<input type={"number"} />'],
     ['a type known only at run time', '<input type={kind} />'],
     ['a field inside a block', '{#if on}{#each rows as r}<label><input type="number" value={r}></label>{/each}{/if}'],
+    ['a type that may be a number', '<input type={on ? "text" : "number"} />'],
+    ['a type that may come with a spread', '<input {...props}>'],
+    ['a spread on an input made by svelte:element', '<svelte:element this="input" {...props} />'],
+    ['a spread on an element chosen at run time', '<svelte:element this={tag} {...props} />'],
+    ['a number field made by svelte:element', '<svelte:element this="input" type="number" />'],
     ['an attachment of another name', '<input type="number" {@attach busy(() => on)}>'],
   ])('sees %s', (_, source) => {
     expect(looseIn({ '../../site/Sample.svelte': source })).toHaveLength(1);
-    expect(looseIn({ '../../desktop/Sample.svelte': source.replace('<input', '<input {@attach steadyNumber}') })).toEqual([]);
+    expect(looseIn({ '../../desktop/Sample.svelte': source.replace(/<(input|svelte:element)/, '<$1 {@attach steadyNumber}') })).toEqual([]);
+  });
+  it.each([
+    '<input>', '<input type="checkbox" {...props}>', "<input type={shown ? 'text' : 'password'} {...props}>",
+    '<svelte:element this="div" {...props} />', '<svelte:element this={heading} id="title" />',
+  ])('passes %s', (source) => {
+    expect(looseIn({ '../../site/Sample.svelte': source })).toEqual([]);
   });
 });
 

@@ -121,13 +121,14 @@ function focusDropped(): boolean {
  *  remove, hide or disable the control the user just pressed. With no match
  *  (or no `find`), focus that fell to the page goes to the view instead.
  *  `ifDropped` leaves focus alone when it is still somewhere usable, for work
- *  that finishes after the user may have moved on. */
-export function focusLater(find?: () => HTMLElement | null | undefined, options: { ifDropped?: boolean } = {}): void {
+ *  that finishes after the user may have moved on; `preventScroll` leaves the
+ *  page where they have scrolled it meanwhile. */
+export function focusLater(find?: () => HTMLElement | null | undefined, options: { ifDropped?: boolean; preventScroll?: boolean } = {}): void {
   requestAnimationFrame(() => {
     const dropped = focusDropped();
     if (options.ifDropped && !dropped) return;
     const target = find?.();
-    if (target && target.isConnected) target.focus({ preventScroll: false });
+    if (target && target.isConnected) target.focus({ preventScroll: options.preventScroll ?? false });
     else if (dropped) focusView();
   });
 }

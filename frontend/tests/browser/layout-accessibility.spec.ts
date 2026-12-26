@@ -132,6 +132,76 @@ test('the current view stays in sight in the sidebar when the window shrinks', a
   await expect.poll(() => roomInList(current)).toBeGreaterThanOrEqual(-0.5);
 });
 
+test('the view list keeps the place the player scrolled it to unless it gets shorter', async ({ page }) => {
+  await page.setViewportSize({ width: 1300, height: 480 });
+  await page.goto('/?preview-desktop&sample');
+  await open(page, 'Settings');
+  const list = page.locator('.sidebar nav');
+  const top = () => list.evaluate((node) => node.scrollTop);
+  await expect.poll(top).toBeGreaterThan(0);
+  await list.evaluate((node) => { node.scrollTop = 0; });
+  for (const [width, height] of [[1200, 480], [1200, 520]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    expect(await top(), `${width}x${height}`).toBe(0);
+  }
+  await page.setViewportSize({ width: 1200, height: 480 });
+  await expect.poll(top).toBeGreaterThan(0);
+});
+
+test('at 800px wide the strip of views scrolls sideways to the current one and the page stays', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 480 });
+  await page.goto('/?preview-desktop&sample');
+  const current = page.locator('.sidebar [aria-current="page"]');
+  await expect(current).toContainText('Sell');
+  for (const view of ['Settings', 'Sell']) {
+    await page.keyboard.press('Control+k');
+    await page.keyboard.type(view);
+    await page.keyboard.press('Enter');
+    await expect(current).toContainText(view);
+    await expect.poll(() => current.evaluate((node) => {
+      const [own, box] = [node.getBoundingClientRect(), node.closest('nav')!.getBoundingClientRect()];
+      return Math.min(own.left - box.left, box.right - own.right);
+    }), view).toBeGreaterThanOrEqual(-0.5);
+  }
+  // A change of the strip's size must not pull a page the player has scrolled.
+  await page.evaluate(() => window.scrollTo({ top: 300, behavior: 'instant' }));
+  await page.setViewportSize({ width: 780, height: 480 });
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect(await page.evaluate(() => scrollY)).toBe(300);
+});
+
+test('riven Comps that load after Try again do not pull the page back', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 480 });
+  await page.goto('/?preview-desktop&sample');
+  await open(page, 'Rivens');
+  await page.evaluate(() => {
+    const core = (window as unknown as { __TAURI__: { core: { invoke: (command: string, args: unknown) => Promise<unknown> } } }).__TAURI__.core;
+    const original = core.invoke;
+    let asked = 0;
+    core.invoke = async (command, args) => {
+      if (command !== 'riven_comps') return original(command, args);
+      if (++asked === 1) throw { code: 'internal', message: 'offline' };
+      await new Promise((done) => addEventListener('answer', done, { once: true }));
+      return original(command, args);
+    };
+  });
+  await page.locator('.acts').getByRole('button', { name: /^Comps / }).first().click();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  const comps = page.getByTestId('comps-drawer');
+  const workspace = page.locator('#workspace');
+  await workspace.hover();
+  await page.mouse.wheel(0, 5000);
+  await expect(comps).not.toBeInViewport();
+  // The wheel's scroll has to end before its place is read.
+  let before = -1;
+  await expect.poll(async () => { const last = before; before = await workspace.evaluate((node) => node.scrollTop); return before === last; }).toBe(true);
+  await page.evaluate(() => dispatchEvent(new Event('answer')));
+  await expect(comps).toBeFocused();
+  await expect(comps.getByTestId('comps-sample')).toBeAttached();
+  expect(await workspace.evaluate((node) => node.scrollTop)).toBeGreaterThanOrEqual(before);
+});
+
 for (const [lang, width] of [['en', 1200], ['de', 1360]] as const) {
   test(`Own shows the listed copies whole in ${lang} at ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 880 });
@@ -262,3 +332,24 @@ test('an empty or unfinished price rule offset is refused and the saved one stay
   await expect(example).toContainText('suggests 20p');
   await expect(refusal).toHaveCount(0);
 });
+
+for (const id of ['price-rule-offset', 'health-tolerance']) {
+  test(`the refusal beside ${id} goes when the player types again, and a second one is new`, async ({ page }) => {
+    await page.goto('/?preview-desktop&sample');
+    await open(page, 'Settings');
+    const field = page.locator(`#${id}`);
+    const refusal = page.getByRole('alert').filter({ hasText: 'Enter a whole number from' });
+    await field.fill('');
+    await field.press('Tab');
+    await refusal.evaluate((node) => node.setAttribute('data-first', ''));
+    await field.focus();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.type('9');
+    await expect(refusal).toHaveCount(0);
+    await page.keyboard.type('999');
+    await page.keyboard.press('Tab');
+    await expect(refusal).toHaveCount(1);
+    // Only a new alert is announced; the same text left in place is not.
+    await expect(refusal).not.toHaveAttribute('data-first');
+  });
+}

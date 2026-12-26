@@ -143,17 +143,31 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   const routines = untrack(() => new RoutineController(store));
   const sidebar = untrack(() => new SidebarLayout(store));
   let shellElement = $state<HTMLElement>();
-  /** The view list scrolls on a short window, and a view can open from
-   *  anywhere, so the list follows it, and again when the window shrinks. */
+  /** A view can open from anywhere, so the list of views follows it, and again
+   *  when the window gets shorter; otherwise it stays where the player scrolled it. */
   const showCurrentView = (list: HTMLElement) => {
     void effectiveView;
+    const nudge = (before: number, after: number) => (before < 0 ? before : Math.max(after, 0));
     const show = () => {
-      if (list.scrollHeight > list.clientHeight) list.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+      const current = list.querySelector('[aria-current="page"]')?.getBoundingClientRect();
+      if (!current) return;
+      const box = list.getBoundingClientRect();
+      const fade = parseFloat(getComputedStyle(list).scrollPaddingBottom) || 0;
+      list.scrollTop += nudge(current.top - box.top - fade, current.bottom - box.bottom + fade);
+      list.scrollLeft += nudge(current.left - box.left, current.right - box.right);
     };
     show();
-    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(show);
+    let height = list.clientHeight, frame = 0;
+    const settle = () => {
+      if (list.clientHeight < height) show();
+      height = list.clientHeight;
+    };
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(settle);
+    });
     resize?.observe(list);
-    return () => resize?.disconnect();
+    return () => { resize?.disconnect(); cancelAnimationFrame(frame); };
   };
   function startResize(event: PointerEvent) {
     if (event.button !== 0 || !shellElement) return;

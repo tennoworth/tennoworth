@@ -259,7 +259,8 @@ preview only) the buttons take a row of their own above the stacked strip.
 The desktop window opens 880px tall, so every view in the sidebar and its foot
 show without scrolling, and shrinks to the screen's usable height on a shorter
 screen. There the view list scrolls and keeps the current view in sight, clear
-of its fade, however the view was opened and when the window shrinks; the focus ring on the current view is
+of its fade, however the view was opened and when the window gets shorter; otherwise it stays
+where the player scrolled it, and the page never moves with it. The focus ring on the current view is
 drawn inside its ink fill. At 600px tall or less the workspace draws its gaps and
 notices closer, and Sell drops its subtitle, the ranking line and the weekend
 line, so the first pick is on screen at 1200×480 with two notices above it. In the shell only the workspace scrolls: the page itself never does, so content
@@ -1166,7 +1167,8 @@ The open Comps are a region named after the weapon ("Comps for Acceltra"), and
 one status line says what they are doing: loading, the sample, or that nothing
 matched. The button and focus keep working while they load; only another
 riven's fetch holds it. Refresh sample, and a Try again that works, move focus to
-the region, since the button pressed goes. It
+the region, since the button pressed goes; a load that ends after the player has
+scrolled away does not scroll back. It
 never calls an offer fair, low or good; for a sellable roll it adds that the
 roll may sell for more, wherever the offer sits. Players' prices follow as a
 separate line (sellers, median, week, that reports are not checked, and whether

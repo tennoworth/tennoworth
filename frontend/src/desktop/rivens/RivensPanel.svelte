@@ -203,7 +203,7 @@
   /** Try again goes with the failure it stands in; one more failure keeps it. */
   async function retryComps(row: Row): Promise<void> {
     await loadComps(row, true);
-    focusLater(() => compsDrawer, { ifDropped: true });
+    focusLater(() => compsDrawer, { ifDropped: true, preventScroll: true });
   }
 
   /** What the open comps are doing, said aloud. A failure is an alert of its own. */

@@ -95,6 +95,9 @@ function makeInvoke() {
   });
 }
 
+/** Focus after a load moves in an animation frame; two are surely past it. */
+const frame = () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+
 describe('RivensPanel', () => {
   it('renders each riven with weapon, stats, band and disposition move', async () => {
     const invoke = makeInvoke();
@@ -523,11 +526,28 @@ describe('RivensPanel offer check', () => {
     await fireEvent.click(again);
     await waitFor(() => expect(invoke.mock.calls.filter(([cmd]) => cmd === 'riven_comps')).toHaveLength(2));
     await waitFor(() => expect(again.textContent).toBe('Try again'));
+    await frame();
     expect(document.activeElement).toBe(again);
     fail = false;
     await fireEvent.click(again);
     await screen.findByTestId('comps-sample');
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Comps for Acceltra' })));
+  });
+
+  it('leaves focus where the player has moved it while Try again loads the comps', async () => {
+    let answer: ((auctions: unknown[]) => void) | undefined;
+    let asked = 0;
+    const invoke = vi.fn((cmd: string) => (cmd !== 'riven_comps' || ++asked === 1 ? Promise.reject(new Error('offline')) : new Promise((done) => { answer = done; })));
+    installTauri(invoke as never, undefined);
+    render(RivensPanel, { props: { market: DE, rivens: resolveRivens([sellable, RAW_RIVENS[0]!], DE) } });
+    await fireEvent.click((await screen.findAllByRole('button', { name: /^Comps / }))[1]!);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    const elsewhere = screen.getAllByRole('button', { name: /^Check offer / })[0]!;
+    elsewhere.focus();
+    answer!(AUCTIONS);
+    await screen.findByTestId('comps-sample');
+    await frame();
+    expect(document.activeElement).toBe(elsewhere);
   });
 
   it('prints players’ prices as a labelled figure with the sellers and the week', async () => {
