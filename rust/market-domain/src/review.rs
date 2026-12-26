@@ -1189,7 +1189,7 @@ mod tests {
         assert!(!at(91.0));
     }
 
-    /// 5p is the least warframe.market takes here, so a Neo C6 listed at it has
+    /// This app lists nothing under 5p, so a Neo C6 listed at that price has
     /// no lower price to be sent to, whatever its median and its asks.
     #[test]
     fn no_caution_argues_the_lowest_allowed_price_down() {
