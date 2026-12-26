@@ -194,6 +194,27 @@
     compsDrawer?.focus();
   }
 
+  /** The sample and its Refresh button give way to the loading line. */
+  function refreshComps(row: Row): void {
+    compsDrawer?.focus();
+    void loadComps(row, true);
+  }
+
+  /** What the open comps are doing, said aloud. A failure is an alert of its own. */
+  let compsStatus = $derived.by(() => {
+    const row = rows.find((r) => r.key === openRow);
+    const q = row && queryOf(row);
+    if (!row || !q || compsError.get(q.key)) return '';
+    if (compsBusy === q.key) return t('riven.fetchingFor', { weapon: row.riven.weaponName ?? t('riven.thisRiven') });
+    const comps = compsCache.get(q.key);
+    if (!comps) return '';
+    return comps.length ? sampleLine(comps) : noCompsLine(row);
+  });
+
+  function noCompsLine(row: Row): string {
+    return scopeOf(row) === 'matched' ? t('riven.noMatched', { all: t('riven.allOnWeapon') }) : t('riven.noBuyouts');
+  }
+
   async function setScope(row: Row, scope: CompsScope): Promise<void> {
     if (scopeOf(row) === scope) return;
     scopeByRow = new Map(scopeByRow).set(row.key, scope);
@@ -310,6 +331,7 @@
   </div>
 </section>
 <section class="wrap tw rivens" data-testid="rivens-view">
+  <div class="visually-hidden" role="status" data-testid="comps-status">{compsStatus}</div>
   <div class="rail">
     <h3>{t('riven.ownedTitle')}</h3>
     <span class="exp">{t('riven.ownedCount', { count: rivens.length })}</span>
@@ -495,18 +517,18 @@
                    distribution - placement and reroll cost. -->
               <tr class="drawer-row">
                 <td colspan="8">
-                  <div class="offer-check" data-testid="offer-check"><RivenOffer riven={r} market={market} verdict={row.verdict === 'unrated' ? null : row.verdict} players={playersFor(row) ?? null} fetching={compsBusy !== null} oncomps={() => openComps(row)} /></div>
+                  <div class="offer-check" data-testid="offer-check"><RivenOffer riven={r} market={market} verdict={row.verdict === 'unrated' ? null : row.verdict} players={playersFor(row) ?? null} fetching={compsBusy !== null && compsBusy !== query?.key} oncomps={() => openComps(row)} /></div>
                 </td>
               </tr>
             {/if}
             {#if openRow === row.key && query}
               {const comps = $derived(compsCache.get(query.key))}
               <tr class="drawer-row">
-                <td colspan="8" tabindex="-1" data-testid="comps-drawer" bind:this={compsDrawer}>
+                <td colspan="8"><div class="comps-region" role="region" aria-label={t('riven.compsFor', { weapon: r.weaponName ?? t('riven.thisRiven') })} tabindex="-1" data-testid="comps-drawer" bind:this={compsDrawer}>
                   <div class="comps-bar">
                     <span class="ui-segmented xs" role="group" aria-label={t('riven.compareWith')} {@attach roving()}>
-                      <button type="button" aria-pressed={scopeOf(row) === 'matched'} disabled={!row.filter || compsBusy !== null} onclick={() => setScope(row, 'matched')}>{t('riven.samePositive')}</button>
-                      <button type="button" aria-pressed={scopeOf(row) === 'weapon'} disabled={compsBusy !== null} onclick={() => setScope(row, 'weapon')}>{t('riven.allOnWeapon')}</button>
+                      <button type="button" aria-pressed={scopeOf(row) === 'matched'} disabled={!row.filter} {@attach busy(() => compsBusy !== null)} onclick={() => setScope(row, 'matched')}>{t('riven.samePositive')}</button>
+                      <button type="button" aria-pressed={scopeOf(row) === 'weapon'} {@attach busy(() => compsBusy !== null)} onclick={() => setScope(row, 'weapon')}>{t('riven.allOnWeapon')}</button>
                     </span>
                     {#if scopeOf(row) === 'matched' && row.filter}
                       <span class="muted small">{filterText(row)}</span>
@@ -517,11 +539,7 @@
                   {:else if compsBusy === query.key}
                     <div class="muted">{t('riven.fetchingFor', { weapon: r.weaponName ?? t('riven.thisRiven') })}</div>
                   {:else if comps && comps.length === 0}
-                    <div class="muted">
-                      {scopeOf(row) === 'matched'
-                        ? t('riven.noMatched', { all: t('riven.allOnWeapon') })
-                        : t('riven.noBuyouts')}
-                    </div>
+                    <div class="muted">{noCompsLine(row)}</div>
                   {:else if comps}
                     {const similarity = $derived(rivenSimilarities(r, comps.map((a) => a.attributes), attrs))}
                     <div class="comps">
@@ -529,8 +547,8 @@
                         <span class="muted small" data-testid="comps-sample">{sampleLine(comps)}</span>
                         <button
                           class="btn ghost xs"
-                          onclick={() => loadComps(row, true)}
-                          disabled={compsBusy !== null}
+                          onclick={() => refreshComps(row)}
+                          {@attach busy(() => compsBusy !== null)}
                           title={t('riven.refreshHelp')}
                         >{t('riven.refresh')}</button>
                       </div>
@@ -565,7 +583,7 @@
                       {/each}
                     </div>
                   {/if}
-                </td>
+                </div></td>
               </tr>
             {/if}
           {/each}
@@ -636,6 +654,8 @@
   .bad { color: var(--bad); }
   .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .similarity { color: var(--accent); border: 1px solid var(--accent); border-radius: var(--radius-ctl); padding: 1px var(--s1); font: 600 var(--text-caption) var(--font-mono); white-space: nowrap; }
+  /* The row already draws the focus ring. */
+  .comps-region:focus-visible { outline: none; }
   .drawer-row td { overflow: visible; background-color: var(--panel-2); height: auto; text-align: left; font-family: var(--font-body); white-space: normal; }
   .comps { display: flex; flex-direction: column; gap: var(--s1); max-height: 320px; overflow: auto; padding: var(--s1) 0; }
   .comps-sample { display: flex; align-items: baseline; gap: var(--s2); flex-wrap: wrap; }

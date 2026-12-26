@@ -478,6 +478,40 @@ describe('RivensPanel offer check', () => {
     expect(invoke.mock.calls.filter((call) => call[0] === 'riven_comps')).toHaveLength(1);
   });
 
+  // Focus lands on the comps before warframe.market answers, so what follows
+  // has to be said, and the button still leads there meanwhile.
+  it('says what the comps are doing, and keeps the answer’s Comps button working while they load', async () => {
+    let answer!: (auctions: unknown[]) => void;
+    const invoke = vi.fn((cmd: string) => cmd === 'riven_comps' ? new Promise((done) => { answer = done; }) : Promise.reject(new Error(`unexpected ${cmd}`)));
+    installTauri(invoke as never, undefined);
+    render(RivensPanel, { props: { market: DE, rivens: resolveRivens([sellable, RAW_RIVENS[0]!], DE) } });
+    const status = screen.getByTestId('comps-status');
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.textContent).toBe('');
+    await fireEvent.click((await screen.findAllByRole('button', { name: /^Check offer / }))[1]!);
+    await fireEvent.input(within(screen.getByTestId('offer-check')).getByRole('spinbutton'), { target: { value: '160' } });
+    const comps = within(screen.getByTestId('offer-answer')).getByRole('button', { name: 'Comps' });
+    await fireEvent.click(comps);
+    const region = await screen.findByRole('region', { name: 'Comps for Acceltra' });
+    expect(document.activeElement).toBe(region);
+    expect(status.textContent).toBe('Fetching the cheapest buyouts for Acceltra…');
+    comps.focus();
+    await fireEvent.click(comps);
+    await vi.waitFor(() => expect(document.activeElement).toBe(region));
+    expect(comps.getAttribute('aria-disabled')).toBeNull();
+
+    answer(AUCTIONS);
+    await waitFor(() => expect(status.textContent).toBe(screen.getByTestId('comps-sample').textContent));
+    // The choice pressed keeps the focus while its own fetch runs.
+    const all = screen.getByRole('button', { name: 'All on weapon' });
+    all.focus();
+    await fireEvent.click(all);
+    expect((all as HTMLButtonElement).disabled).toBe(false);
+    expect(document.activeElement).toBe(all);
+    answer([]);
+    await waitFor(() => expect(status.textContent).toBe('No buyout auctions for this weapon right now.'));
+  });
+
   it('prints players’ prices as a labelled figure with the sellers and the week', async () => {
     const offer = await check(sellable, [PLAYERS]);
     await offer.type('160');

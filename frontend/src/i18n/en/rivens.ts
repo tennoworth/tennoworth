@@ -69,6 +69,7 @@ export const RIVENS = {
   'riven.unread': m('This riven carries data the app does not read yet ({keys}), so a trait may be missing above. Copy data and report it.', 'Note; keys are technical names.'),
   'riven.canSplice': m('Can splice:', 'Label.'),
   'riven.dispoMove': m('Disposition {from} → {to} ({date})', 'Tooltip.'),
+  'riven.compsFor': m('Comps for {weapon}', 'Screen reader name of the open comparable listings.'),
   'riven.compareWith': m('Compare with', 'Screen reader name.'),
   'riven.samePositive': m('Same positive stats', 'Choice.'),
   'riven.allOnWeapon': m('All on weapon', 'Choice; the empty state refers to it.'),

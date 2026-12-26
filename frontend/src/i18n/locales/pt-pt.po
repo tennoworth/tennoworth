@@ -12154,6 +12154,12 @@ msgctxt "riven.dispoMove"
 msgid "Disposition {from} → {to} ({date})"
 msgstr "Disposição {from} → {to} ({date})"
 
+#. Screen reader name of the open comparable listings.
+#, fuzzy
+msgctxt "riven.compsFor"
+msgid "Comps for {weapon}"
+msgstr "Comparáveis para {weapon}"
+
 #. Screen reader name.
 #, fuzzy
 msgctxt "riven.compareWith"

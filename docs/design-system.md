@@ -1157,7 +1157,11 @@ DE's range in ink, labelled "Players", so it never reads as DE's figure.
 
 Check offer says where the offer sits in DE's range, that the range covers every
 roll of the weapon, and to open Comps before accepting; Comps there is a button
-that opens that riven's Comps and moves focus to them, and never closes them. It
+that opens that riven's Comps and moves focus to them, and never closes them.
+The open Comps are a region named after the weapon ("Comps for Acceltra"), and
+one status line says what they are doing: loading, the sample, or that nothing
+matched. The button and focus keep working while they load; only another
+riven's fetch holds it. It
 never calls an offer fair, low or good; for a sellable roll it adds that the
 roll may sell for more, wherever the offer sits. Players' prices follow as a
 separate line (sellers, median, week, that reports are not checked, and whether
