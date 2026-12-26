@@ -1,6 +1,6 @@
 use crate::js::JsNumber;
 use crate::limits::{max_lot, MAX_PER_TRADE, MAX_PLAN_ITEMS, MAX_PLATINUM, MIN_PLATINUM};
-use crate::math::sell_priority::{clearing_price, PricedEntry, LIQUID_VOL};
+use crate::math::sell_priority::{clearing_price, slow_to_sell, PricedEntry, LIQUID_VOL};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -709,9 +709,11 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
             // because emptying the inventory or the plat total accepts that.
             Some("Near its 90-day low, so this mode waits for a recovery. Clear Inventory and Max Value can still include it.".to_owned())
         } else if matches!(request.mode, SessionMode::Fast | SessionMode::Clear)
-            && volume < LIQUID_VOL
+            && slow_to_sell(volume)
         {
-            Some("Not enough reported trading volume for this mode.".to_owned())
+            Some(format!(
+                "Slow to sell: under {LIQUID_VOL} sales in 48 hours, so this mode leaves it out."
+            ))
         } else {
             None
         };
@@ -922,8 +924,15 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
             }
             _ => "Prioritizes listing value within the budget.".into(),
         }];
-        if volume < LIQUID_VOL {
-            reasons.push("Thin market: patience may be needed.".into());
+        if slow_to_sell(volume) {
+            let sales = match volume {
+                0.0 => "no sales".to_owned(),
+                1.0 => "1 sale".to_owned(),
+                n => format!("{n} sales"),
+            };
+            reasons.push(format!(
+                "Slow to sell: {sales} in 48 hours, so expect to wait for a buyer."
+            ));
         }
         if row.candidate.hold {
             reasons.push("Hold advice lowers priority; protected copies remain excluded.".into());
@@ -1820,7 +1829,9 @@ mod tests {
         let chosen = plan(vec![thin], SessionMode::Max, 1.0, None);
         assert_eq!(chosen.rows[0].bid, None);
         assert_eq!(chosen.rows[0].platinum, 30.0);
-        assert!(chosen.rows[0].reason.contains("Thin market"));
+        assert!(chosen.rows[0]
+            .reason
+            .contains("Slow to sell: 1 sale in 48 hours"));
     }
     fn single(slug: &str, market: Value) -> SessionCandidate {
         serde_json::from_value(serde_json::json!({

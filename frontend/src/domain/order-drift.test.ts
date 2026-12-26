@@ -70,12 +70,12 @@ describe('selectDrifted', () => {
     expect(rows).toEqual([]);
   });
 
-  it('marks a thin book without hiding it', () => {
+  it('gives the sales of a slow item without hiding it', () => {
     const rows = selectDrifted([
       order({ platinum: 100, m: { vol: 1, low_sell: 60, avg: 60, median_now: 60, median_90d: 60 } }),
     ]);
     expect(rows).toHaveLength(1);
-    expect(rows[0].thin).toBe(true);
+    expect(rows[0].slow_vol).toBe(1);
   });
 
   it('sorts by the size of the plat swing, not the percentage', () => {

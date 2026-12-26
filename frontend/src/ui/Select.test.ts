@@ -110,3 +110,13 @@ it('follows the value it is given, so a refused save shows the old choice again'
   await view.rerender({ value: 'sell' });
   expect(box.textContent).toContain('Lowest ask is ≤');
 });
+
+it('explains an option in the open list without changing its name or the field', async () => {
+  render(Select, { props: { label: 'Advice', value: 'a', options: [{ value: 'a', label: 'Any' }, { value: 'b', label: 'falling', hint: 'Waiting may not pay' }], onchange: vi.fn() } });
+  const box = screen.getByRole('combobox', { name: 'Advice' });
+  expect(box.textContent).not.toContain('Waiting');
+  await fireEvent.click(box);
+  const option = screen.getByRole('option', { name: 'falling' });
+  expect(document.getElementById(option.getAttribute('aria-describedby')!)!.textContent).toBe('Waiting may not pay');
+  expect(screen.getByRole('option', { name: 'Any' }).hasAttribute('aria-describedby')).toBe(false);
+});

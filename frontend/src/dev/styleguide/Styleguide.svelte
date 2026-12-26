@@ -66,7 +66,7 @@
     sellRow('Primed Flow', 'primed_flow', 6, 23, 107, 138, { timing: 'peak', row_advice: { act: 'sell_now', basis: 'price', overruled: false } }),
     sellRow('Arcane Energize', 'arcane_energize', 12, 7, 362, 84, { timing: 'hold', crowded: true, row_advice: { act: 'wait', basis: 'price', overruled: false } }),
     sellRow('Sample Prime Systems', 'sample_prime_systems', 2, 12, 41, 40, { vault_status: 'vaulted', advice: 'hold', advice_cause: { kind: 'post_vault', days: 21 }, advice_reasons: ['vaulted 21 d ago - the post-vault ramp typically runs for months', '30 d move +4%'], row_advice: { act: 'wait', basis: 'calendar', overruled: true } }),
-    sellRow('Sample long item name for wrapping', 'sample_long', 4, 4, 68, 18, { timing: 'drop', patience: true, row_advice: { act: null, basis: 'price', overruled: false } }),
+    sellRow('Sample long item name for wrapping', 'sample_long', 4, 4, 4, 18, { timing: 'drop', row_advice: { act: null, basis: 'price', overruled: false } }),
     // No trade in 48 hours: its Avg is the 90-day median, marked and footnoted.
     sellRow('Sample quiet mod', 'sample_quiet', 3, 15, 0, 9, { row_advice: null }),
   ];
@@ -298,7 +298,7 @@
       <p class="ui-notice" data-tone="bad"><strong>Could not refresh prices.</strong> Last known values remain visible; check their age before listing.</p>
       <p class="ui-notice"><strong>Unknown is not zero.</strong> A missing market observation cannot support a price claim.</p>
       <div class="card ui-panel action-banner general-banner"><div class="gb-body"><strong>Update available.</strong> The ink action edge offers a next step; it is not a warning.</div></div>
-      <p class="meaning-row"><span class="k">Advice</span><span class="tag advice-sell_now">Sell now</span><span class="tag wait">Wait</span><span class="k">Facts</span><span class="tag vaulted">Vaulted</span><span class="tag soon">Soon</span><span class="k">Cautions</span><span class="tag stale">Stale</span><span class="tag thin">Thin</span></p>
+      <p class="meaning-row"><span class="k">Advice</span><span class="tag advice-sell_now">Sell now</span><span class="tag wait">Wait</span><span class="k">Facts</span><span class="tag vaulted">Vaulted</span><span class="tag soon">Soon</span><span class="tag slow">Slow to sell</span><span class="k">Cautions</span><span class="tag stale">Stale</span></p>
       <div class="edge-rows" role="list" aria-label="Row edges"><p role="listitem" class="action-edge">Pyrana Prime Set · 90p → 55p, above the lowest other ask. A fix the app vouches for takes the ink <code>.action-edge</code>.</p><p role="listitem" class="caution-edge">Saryn Prime Set · may be more than you own. A verdict the app can't vouch for takes the dashed <code>.caution-edge</code>.</p></div>
       <p class="meaning-row"><span class="k">Direction</span><span class="numeric">▲12%</span><span class="numeric">▼8%</span><span class="k">Money</span><span><span class="numeric gain">+45p</span> sold</span><span><span class="numeric">−20p</span> bought</span></p>
     </div>

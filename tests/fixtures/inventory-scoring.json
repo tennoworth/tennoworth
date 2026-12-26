@@ -137,7 +137,7 @@
           "demand": {
             "usage": null,
             "inherited": false,
-            "liquidity": "thin",
+            "liquidity": "slow-to-sell",
             "band": null
           }
         }
@@ -1180,7 +1180,7 @@
               ]
             },
             "inherited": false,
-            "liquidity": "slow",
+            "liquidity": "few-players",
             "band": {
               "from": 1,
               "to": 2
@@ -1351,7 +1351,7 @@
           "demand": {
             "usage": null,
             "inherited": false,
-            "liquidity": "thin",
+            "liquidity": "slow-to-sell",
             "band": null
           }
         }

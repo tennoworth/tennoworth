@@ -7,6 +7,9 @@ import { call } from '../../domain/native';
 import { formatLocale, t } from '../../i18n/i18n.svelte';
 
 export type Verdict = 'sell' | 'wait';
+/** Everything the Advice cell can say: a verdict, or a note without one. */
+export type Answer = Verdict | 'falling' | 'reprint';
+export const ANSWERS: readonly Answer[] = ['sell', 'wait', 'falling', 'reprint'];
 
 /** A row's one answer, as the Advice cell words it. Native decides it
  *  (sell_filter::row_advice); this only turns it into text. */
@@ -24,6 +27,25 @@ export interface RowAdvice {
 
 /** The word for an answer without a verdict, where its reason does not fit. */
 export const NOTE_LABEL = { falling: 'table.pill.drop', reprint: 'table.note.reprint' } as const;
+
+/** Why these two are not a verdict, said in the filter's list. */
+export const NOTE_HINT = { falling: 'table.advice.fallingHint', reprint: 'table.advice.reprintHint' } as const;
+
+export const ANSWER_LABEL = { sell: 'table.verdict.sell', wait: 'table.verdict.wait', ...NOTE_LABEL } as const;
+
+type Placed = Partial<Pick<SellRow, 'in_sets' | 'sellable'>>;
+
+/** Every copy goes into a set that sells better whole, so there is nothing to
+ *  sell or wait on: the row says "in set" instead of an answer. */
+export const usedUpInSets = (r: Placed): boolean => !!r.in_sets && r.sellable === 0;
+
+/** Which answer a row gives; the Advice filter keeps rows by it. */
+export function answerOf(r: Pick<SellRow, 'row_advice'> & Placed): Answer | null {
+  const a: NativeAdvice | null | undefined = r.row_advice;
+  if (!a || usedUpInSets(r)) return null;
+  if (a.act) return a.act === 'sell_now' ? 'sell' : 'wait';
+  return a.basis === 'calendar' ? 'reprint' : 'falling';
+}
 
 const PRICE_WHY = { sell_now: 'peak', wait: 'hold', none: 'drop' } as const;
 const TIMING_WHY = { peak: 'table.why.peak', hold: 'table.why.hold', drop: 'table.why.drop' } as const;
@@ -62,24 +84,23 @@ function englishCause(reasons: string[]): string {
   return (reasons[0] ?? '').split(' - ')[0] ?? '';
 }
 
-export function rowAdvice(r: Pick<SellRow, 'row_advice' | 'advice_cause' | 'advice_reasons'> & Partial<Pick<SellRow, 'median_90d'>>): RowAdvice | null {
+export function rowAdvice(r: Pick<SellRow, 'row_advice' | 'advice_cause' | 'advice_reasons'> & Placed & Partial<Pick<SellRow, 'median_90d'>>): RowAdvice | null {
   const a: NativeAdvice | null | undefined = r.row_advice;
-  if (!a) return null;
-  const verdict: Verdict | null = a.act === 'sell_now' ? 'sell' : a.act === 'wait' ? 'wait' : null;
+  const answer = answerOf(r);
+  if (!a || !answer) return null;
+  const verdict: Verdict | null = answer === 'sell' || answer === 'wait' ? answer : null;
+  const note: RowAdvice['note'] = answer === 'falling' || answer === 'reprint' ? answer : null;
   const overruled = a.overruled ? t('table.overruled.sell') : null;
   let why: string;
   let detail: string;
-  let note: RowAdvice['note'] = null;
   if (a.basis === 'calendar') {
     const reasons = r.advice_reasons ?? [];
     why = causeText(r.advice_cause) ?? englishCause(reasons);
     detail = reasons.join(' · ') || why;
-    if (!verdict) note = 'reprint';
   } else {
     const timing = PRICE_WHY[a.act ?? 'none'];
     why = t(TIMING_WHY[timing]);
     detail = t(timing === 'hold' && (r.median_90d ?? 0) >= DEAR_PLAT ? 'table.badge.holdDear' : TIMING_TITLE[timing]);
-    if (!verdict) note = 'falling';
   }
   return { verdict, note, why, title: overruled ? `${detail} · ${overruled}` : detail, overruled };
 }

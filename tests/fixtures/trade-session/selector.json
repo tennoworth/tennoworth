@@ -198,7 +198,7 @@
       "excluded": [
         {
           "name": "thin",
-          "reason": "Not enough reported trading volume for this mode."
+          "reason": "Slow to sell: under 5 sales in 48 hours, so this mode leaves it out."
         }
       ],
       "target": null,
@@ -356,7 +356,7 @@
           "per_trade": 1,
           "quantity": 2,
           "trades": 2,
-          "reason": "200p per suggested exchange. Thin market: patience may be needed.",
+          "reason": "200p per suggested exchange. Slow to sell: 1 sale in 48 hours, so expect to wait for a buyer.",
           "bid": null,
           "component_limits": {
             "thin": 2
@@ -637,7 +637,7 @@
       "excluded": [
         {
           "name": "thin",
-          "reason": "Not enough reported trading volume for this mode."
+          "reason": "Slow to sell: under 5 sales in 48 hours, so this mode leaves it out."
         }
       ],
       "target": null,
@@ -795,7 +795,7 @@
           "per_trade": 1,
           "quantity": 2,
           "trades": 2,
-          "reason": "Prioritizes listing value within the budget. Thin market: patience may be needed.",
+          "reason": "Prioritizes listing value within the budget. Slow to sell: 1 sale in 48 hours, so expect to wait for a buyer.",
           "bid": null,
           "component_limits": {
             "thin": 2
@@ -1340,7 +1340,7 @@
           "per_trade": 1,
           "quantity": 2,
           "trades": 2,
-          "reason": "Prioritizes listing value within the budget. Thin market: patience may be needed.",
+          "reason": "Prioritizes listing value within the budget. Slow to sell: 1 sale in 48 hours, so expect to wait for a buyer.",
           "bid": null,
           "component_limits": {
             "thin": 2
@@ -2315,7 +2315,7 @@
           "per_trade": 1,
           "quantity": 1,
           "trades": 1,
-          "reason": "Prioritizes listing value within the budget. Thin market: patience may be needed.",
+          "reason": "Prioritizes listing value within the budget. Slow to sell: 1 sale in 48 hours, so expect to wait for a buyer.",
           "bid": null,
           "price_off": {"anchor": "average", "reference": 200, "percent": 30, "off": -85},
           "component_limits": {

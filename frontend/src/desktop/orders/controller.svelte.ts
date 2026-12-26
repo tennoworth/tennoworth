@@ -802,8 +802,8 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
       : t('orders.drift.whyRule', { rule: ownRule, target: plat(d.suggested), price: plat(d.listed) });
     if (d.floored) return t('orders.drift.whyFloor', { floor: MIN_PLATINUM, price: d.listed });
     const pct = Math.round(d.delta_pct * 100);
-    const key = d.kind === 'overpriced' ? (d.thin ? 'orders.drift.whyOverThin' : 'orders.drift.whyOver') : (d.thin ? 'orders.drift.whyUnderThin' : 'orders.drift.whyUnder');
-    return t(key, { price: plat(d.suggested), pct });
+    const why = t(d.kind === 'overpriced' ? 'orders.drift.whyOver' : 'orders.drift.whyUnder', { price: plat(d.suggested), pct });
+    return d.slow_vol == null ? why : `${why} ${t('table.slow.why', { count: d.slow_vol })}`;
   }
   function driftText(d: DriftRow): string {
     const pct = Math.round(d.delta_pct * 100);

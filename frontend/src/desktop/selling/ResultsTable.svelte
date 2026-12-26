@@ -1,6 +1,6 @@
 <script lang="ts">
   import { offeredCopies } from '../../domain/sell-priority';
-  import { roving } from '../../ui/keyboard-actions';
+  import { focusLater, roving } from '../../ui/keyboard-actions';
   import { columnCursor, fitNote, fitStep, fitTable, hidesAt, MAX_DROP_RANK, paneWidth as watchPaneWidth } from '../../ui/table-fit';
   import { keyboard, searchShortcut, tableNavigation } from '../../ui/keyboard.svelte';
   import DemandCell from './DemandCell.svelte';
@@ -11,7 +11,7 @@
   import { hasSparkline } from '../../ui/sparkline';
   import { plat, wfmItemUrl, ownedBreakdown, leveledNoteTitle, keptNoteTitle, inUseNoteTitle, tierText, loadoutNames, listNames } from '../../ui/format';
   import type { UsedBy } from '../../contracts/generated/domain';
-  import { DUCAT_DEAL_PLAT_PER_100D } from '../../contracts/generated/web';
+  import { DUCAT_DEAL_PLAT_PER_100D, LIQUID_VOL } from '../../contracts/generated/web';
   import { shimmer } from '../../ui/shimmer';
 
   import type { ProtectionState } from '../../contracts/protection';
@@ -26,7 +26,10 @@
   import Rich from '../../ui/Rich.svelte';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import { holdPlace } from '../../ui/hold-place';
-  import { NOTE_LABEL, rowAdvice, type RowAdvice } from './advice';
+  import Select from '../../ui/Select.svelte';
+  import SlowToSell, { slowWhy } from '../../ui/SlowToSell.svelte';
+  import { slowToSell } from '../../domain/slow-to-sell';
+  import { ANSWER_LABEL, ANSWERS, answerOf, NOTE_HINT, NOTE_LABEL, rowAdvice, usedUpInSets, type Answer, type RowAdvice } from './advice';
   import type { MessageKey } from '../../i18n/en';
 
   interface ColumnBase {
@@ -131,23 +134,20 @@
   // Compact is the denser default; Comfortable restores the shipped 8px cell padding.
   const display = useDisplay();
 
-  // Filter chips: multi-select is OR ("show me dips and slow sellers"); empty = no filter.
-  // The price-position chips filter on the reason the Advice column gives, so
-  // they take its verdict's colour: near high reads as Sell now, dip as Wait.
-  type PillKey = 'peak' | 'hold' | 'drop' | 'patience' | 'crowded' | 'vaulted' | 'vaulting-soon' | 'aug';
+  // Filter chips: multi-select is OR ("show me vaulted and slow items"); empty = no filter.
+  type PillKey = 'slow' | 'crowded' | 'vaulted' | 'vaulting-soon' | 'aug';
   // `what` is the chip's meaning, shown in its tooltip: the labels alone
   // read as insider shorthand.
   const PILL_DEFS: { key: PillKey; label: MessageKey; cls: string; what: MessageKey }[] = [
-    { key: 'peak', label: 'table.pill.peak', cls: 'peak', what: 'table.pill.peak.what' },
-    { key: 'hold', label: 'table.pill.hold', cls: 'wait', what: 'table.pill.hold.what' },
-    { key: 'drop', label: 'table.pill.drop', cls: 'falling', what: 'table.pill.drop.what' },
-    { key: 'patience', label: 'table.pill.patience', cls: 'patience', what: 'table.pill.patience.what' },
+    { key: 'slow', label: 'table.slow', cls: 'slow', what: 'table.slow.what' },
     { key: 'crowded', label: 'table.pill.crowded', cls: 'crowded', what: 'table.pill.crowded.what' },
     { key: 'vaulted', label: 'table.pill.vaulted', cls: 'vaulted', what: 'table.pill.vaulted.what' },
     { key: 'vaulting-soon', label: 'table.pill.vaulting-soon', cls: 'vaulting-soon', what: 'table.pill.vaulting-soon.what' },
     { key: 'aug', label: 'table.pill.aug', cls: 'augment', what: 'table.pill.aug.what' },
   ];
   let activePills = $state<Set<PillKey>>(new Set());
+  // Rows giving one answer in the Advice column, on top of the chips.
+  let adviceFilter = $state<Answer | 'any'>('any');
 
   let filterFocused = $state(false);
   // The box shows filterDraft at once; filter, which re-sorts and re-pages
@@ -172,10 +172,7 @@
 
   function rowPills(r: Row): PillKey[] {
     const out: PillKey[] = [];
-    if (r.timing === 'peak') out.push('peak');
-    if (r.timing === 'hold') out.push('hold');
-    if (r.timing === 'drop') out.push('drop');
-    if (r.patience) out.push('patience');
+    if (slowToSell(r.volume_48h)) out.push('slow');
     if (r.crowded) out.push('crowded');
     if (r.vault_status === 'vaulted') out.push('vaulted');
     if (r.vault_status === 'vaulting-soon') out.push('vaulting-soon');
@@ -183,11 +180,25 @@
     return out;
   }
 
-  function togglePill(key: PillKey): void {
+  function togglePill(key: PillKey, chip: HTMLElement): void {
     heldOrder = null;
     const next = new Set(activePills);
     if (next.has(key)) next.delete(key); else next.add(key);
     activePills = next;
+    page = 0;
+    // A chip with no rows goes once it is off; the next one, or the Advice
+    // list, takes focus.
+    const bar = chip.parentElement;
+    const at = [...(bar?.querySelectorAll('.pill-chip') ?? [])].indexOf(chip);
+    focusLater(() => {
+      const left = [...(bar?.querySelectorAll<HTMLElement>('.pill-chip') ?? [])];
+      return left[Math.min(at, left.length - 1)] ?? bar?.querySelector<HTMLElement>('[role="combobox"]');
+    }, { ifDropped: true });
+  }
+
+  function setAdviceFilter(answer: Answer | 'any'): void {
+    heldOrder = null;
+    adviceFilter = answer;
     page = 0;
   }
 
@@ -199,7 +210,7 @@
   // carrying every tag does not crowd the name; a verdict shown beside the
   // name takes one of those slots first. It moves there when the Advice
   // column is hidden, and on a set row, whose Advice cell holds set or parts.
-  function rowBadges(r: Row): BadgeDef[] {
+  function rowBadges(r: Row, slowBesideName: boolean): BadgeDef[] {
     const out: BadgeDef[] = [];
     if (r.set) out.push({ cls: 'set', label: t('table.pill.set'), title: t('table.badge.set', { parts: r.set.parts }) });
     if (r.vault_status === 'vaulted') {
@@ -213,8 +224,8 @@
     if (r.is_augment) {
       out.push({ cls: 'augment', label: t('table.pill.aug'), title: t('table.badge.aug') });
     }
-    if (r.patience) {
-      out.push({ cls: 'patience', label: t('table.pill.patience'), title: t('table.badge.patience') });
+    if (slowBesideName && slowToSell(r.volume_48h)) {
+      out.push({ cls: 'slow', label: t('table.slow'), title: slowWhy(r.volume_48h) });
     }
     if (r.crowded) {
       out.push({ cls: 'crowded', label: t('table.pill.crowded'), title: t('table.badge.crowded') });
@@ -299,21 +310,45 @@
     return { destroy() { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); } };
   }
 
-  // Counts come from the un-pill-filtered rows so an active chip doesn't
-  // zero out its siblings; chips with no matching rows aren't rendered.
+  // Each filter counts the rows every other one leaves, as the tag line does
+  // (sell_filter::available_tags), so nothing on offer leads to an empty table.
+  const givesAnswer = (r: Row) => adviceFilter === 'any' || answerOf(r) === adviceFilter;
+  const hasActivePill = (r: Row) => activePills.size === 0 || rowPills(r).some((p) => activePills.has(p));
+  let named = $derived.by(() => {
+    const f = filter.trim().toLowerCase();
+    return f ? results.filter((r) => (r.name || r.slug).toLowerCase().includes(f)) : results;
+  });
+
   let pillCounts = $derived.by(() => {
     const counts = new Map<PillKey, number>();
-    for (const r of results) {
+    for (const r of named.filter(givesAnswer)) {
       for (const p of rowPills(r)) counts.set(p, (counts.get(p) ?? 0) + 1);
     }
     return counts;
+  });
+
+  // The control stays while a search leaves no answer, so the row holds still.
+  let hasAnswers = $derived(adviceFilter !== 'any' || results.some((r) => answerOf(r)));
+  // An answer no row gives now is offered only while it is picked, so the
+  // filter still names what it hides after a rescan.
+  let adviceOptions = $derived.by(() => {
+    const counts = new Map<Answer, number>();
+    for (const r of named.filter(hasActivePill)) {
+      const answer = answerOf(r);
+      if (answer) counts.set(answer, (counts.get(answer) ?? 0) + 1);
+    }
+    return [
+      { value: 'any' as const, label: t('table.advice.any'), hint: undefined },
+      ...ANSWERS.filter((a) => counts.has(a) || a === adviceFilter)
+        .map((a) => ({ value: a, label: t('table.advice.option', { answer: t(ANSWER_LABEL[a]), count: counts.get(a) ?? 0 }), hint: a === 'falling' || a === 'reprint' ? t(NOTE_HINT[a]) : undefined })),
+    ];
   });
 
   let hasDeltas = $derived(deltas && deltas.size > 0);
 
   // Column help for the header tooltip and the Column guide: say what the
   // number actually means, its unit, and which direction is good.
-  interface HelpEntry { text: MessageKey; args?: Record<string, number>; unit?: MessageKey; dir?: MessageKey; }
+  interface HelpEntry { text: MessageKey; args?: Record<string, number>; words?: Record<string, MessageKey>; unit?: MessageKey; dir?: MessageKey; }
   const HELP: Record<string, HelpEntry> = {
     name:           { text: 'table.help.name' },
     owned:          { text: 'table.help.owned', unit: 'table.unit.count' },
@@ -321,7 +356,7 @@
     avg_price:      { text: 'table.help.avg_price', unit: 'table.unit.plat', dir: 'table.help.avg_price.dir' },
     low_sell:       { text: 'table.help.low_sell', unit: 'table.unit.plat', dir: 'table.help.low_sell.dir' },
     top_buy:        { text: 'table.help.top_buy', unit: 'table.unit.plat', dir: 'table.help.top_buy.dir' },
-    volume_48h:     { text: 'table.help.volume_48h', unit: 'table.unit.trades48h', dir: 'table.help.volume_48h.dir' },
+    volume_48h:     { text: 'table.help.volume_48h', args: { volume: LIQUID_VOL }, unit: 'table.unit.trades48h', dir: 'table.help.volume_48h.dir' },
     ratio:          { text: 'table.help.ratio', unit: 'table.unit.ratio', dir: 'table.help.ratio.dir' },
     potential_plat: { text: 'table.help.potential_plat', unit: 'table.unit.plat', dir: 'table.help.potential_plat.dir' },
     raw_value:      { text: 'table.help.raw_value', unit: 'table.unit.plat', dir: 'table.help.raw_value.dir' },
@@ -330,9 +365,11 @@
     plat_per_100d:  { text: 'table.help.plat_per_100d', args: { limit: DUCAT_DEAL_PLAT_PER_100D }, unit: 'table.unit.platPer100Ducats', dir: 'table.help.plat_per_100d.dir' },
     medians_7d:     { text: 'table.help.medians_7d' },
     delta_90d_pct:  { text: 'table.help.delta_90d_pct', unit: 'table.unit.percent', dir: 'table.help.delta_90d_pct.dir' },
+    usage:          { text: 'table.help.usage', args: { volume: LIQUID_VOL }, words: { fast: 'demand.fast', cheap: 'demand.cheap', niche: 'demand.niche', slow: 'demand.slow' }, unit: 'table.unit.percent' },
     advice:         { text: 'table.help.advice', dir: 'table.help.advice.dir' },
   };
-  const helpText = (key: string) => (HELP[key] ? t(HELP[key].text, HELP[key].args) : undefined);
+  const explain = (help: HelpEntry) => t(help.text, { ...help.args, ...Object.fromEntries(Object.entries(help.words ?? {}).map(([name, word]) => [name, t(word)])) });
+  const helpText = (key: string) => (HELP[key] ? explain(HELP[key]) : undefined);
 
   // Fixed-layout column widths (rem). A sortable column is at least as wide as
   // its label plus the sort arrow, measured in the uppercase header face: the
@@ -352,7 +389,7 @@
     { key: 'top_buy', labelKey: 'table.col.top_buy', align: 'right', width: 5.75, drop: 2 },
     { key: 'medians_7d', labelKey: 'table.col.medians_7d', align: 'left', width: 4.5, noSort: true, drop: 1 },
     { key: 'delta_90d_pct', labelKey: 'table.col.delta_90d_pct', align: 'right', width: 4.5, drop: 2 },
-    { key: 'volume_48h', labelKey: 'table.col.volume_48h', align: 'right', width: 5.5, drop: 3 },
+    { key: 'volume_48h', labelKey: 'table.col.volume_48h', align: 'right', width: 6.5, drop: 3 },
     { key: 'ratio', labelKey: 'table.col.ratio', align: 'right', width: 5.75, drop: 1 },
     { key: 'usage', labelKey: 'table.col.usage', align: 'left', width: 7.5, noSort: true, drop: 1 },
     { key: 'advice', labelKey: 'table.col.advice', align: 'left', width: 9.5, shortWidth: 5.5, drop: 3, group: true },
@@ -381,7 +418,7 @@
 
   let guideEntries = $derived(columns.filter((c) => HELP[c.key]).map((c) => {
     const help = HELP[c.key];
-    return { key: c.key, label: c.label, text: t(help.text, help.args), unit: help.unit && t(help.unit), dir: help.dir && t(help.dir) };
+    return { key: c.key, label: c.label, text: explain(help), unit: help.unit && t(help.unit), dir: help.dir && t(help.dir) };
   }));
 
   // Columns this data can fill; Item is always shown so it is not offered.
@@ -418,6 +455,8 @@
   // Wherever the Advice column is not on screen (a preset or the Columns menu
   // left it out, or a fit step hid it), the verdict moves beside the name.
   let adviceBesideName = $derived(!shownColumns.some((c) => c.key === 'advice'));
+  // Said under the sales figure where that column shows, else beside the name.
+  let slowBesideName = $derived(!shownColumns.some((c) => c.key === 'volume_48h'));
   let fittedNote = $derived(fitNote(columns.filter((c) => hidesAt(c.drop ?? 0, fitAt)).map((c) => c.label)));
   let floorRem = $derived(floorAt(fitAt));
 
@@ -471,16 +510,7 @@
     return deltas.get(r.key ?? r.slug) ?? 0;
   }
 
-  let filtered = $derived.by(() => {
-    const f = filter.trim().toLowerCase();
-    let rows = f
-      ? results.filter((r) => (r.name || r.slug).toLowerCase().includes(f))
-      : results;
-    if (activePills.size > 0) {
-      rows = rows.filter((r) => rowPills(r).some((p) => activePills.has(p)));
-    }
-    return rows;
-  });
+  let filtered = $derived(named.filter((r) => givesAnswer(r) && hasActivePill(r)));
 
   // A scan that lands while the table is on screen updates values in place
   // rather than reshuffling rows under the pointer: the order shown before it
@@ -510,7 +540,7 @@
   // Push the rows on screen up so the parent's List CTA can act on them.
   // filterActive distinguishes "user narrowed the table" from the default
   // full view.
-  let filterActive = $derived(filter.trim() !== '' || activePills.size > 0);
+  let filterActive = $derived(filter.trim() !== '' || activePills.size > 0 || adviceFilter !== 'any');
   $effect(() => { onfiltered?.(sorted, filterActive); });
 
   // Pagination - clamps current page when sorted/pageSize change so the
@@ -579,13 +609,13 @@
   {/if}
 {/snippet}
 
-{#snippet cell(r: Row, col: ColumnDef, d: number, verdictBesideName = false)}
+{#snippet cell(r: Row, col: ColumnDef, d: number, verdictBesideName = false, slowBesideName = false)}
   {#if col.key === 'usage'}
     <!-- Usage share + liquidity read. Sits beside price because its only job
          is to separate two rows that look identical on price and spread. -->
     {#if r.demand}<DemandCell demand={r.demand} />{:else}<Missing reason={t('table.noUsage')} />{/if}
   {:else if col.key === 'name'}
-    {const badges = $derived(rowBadges(r))}
+    {const badges = $derived(rowBadges(r, slowBesideName))}
     {const besideName = $derived(verdictBesideName || r.set ? rowAdvice(r) : null)}
     {const cap = $derived(besideName ? BADGE_CAP - 1 : BADGE_CAP)}
     {const rowKey = $derived(r.key ?? r.slug)}
@@ -654,8 +684,8 @@
   {:else if col.key === 'advice' && r.set}
     <span class={['tag set-verdict', { 'set-wins': r.set.setWins }]} title={setVerdictTitle(r.set)}>{r.set.setWins ? t('table.set.set') : t('table.set.parts')}</span>
     {#if Math.round(Math.abs(r.set.gap))}<span class="set-sub">{t('table.set.gap', { plat: Math.round(Math.abs(r.set.gap)) })}</span>{/if}
-  {:else if col.key === 'advice' && r.in_sets && r.sellable === 0}
-    <span class="tag set-verdict" title={t('table.set.inSetTitle', { count: r.in_sets })}>{t('table.set.inSet')}</span>
+  {:else if col.key === 'advice' && usedUpInSets(r)}
+    <span class="tag set-verdict" title={t('table.set.inSetTitle', { count: r.in_sets ?? 0 })}>{t('table.set.inSet')}</span>
   {:else if col.key === 'advice'}
     {const advice = $derived(rowAdvice(r))}
     {#if advice}
@@ -711,6 +741,8 @@
     {:else}
       {fmt(0, col.key)}
     {/if}
+  {:else if col.key === 'volume_48h'}
+    {fmt(r.volume_48h, col.key)} <SlowToSell volume={r.volume_48h} />
   {:else if col.key === 'avg_price'}
     <AvgPrice avg={r.avg_price} vol={r.volume_48h} />
   {:else if col.key === 'medians_7d'}
@@ -833,6 +865,12 @@
     {@render categories?.()}
     {@render narrow?.()}
     <div class="pill-filters">
+      {#if hasAnswers}
+        <span class={['advice-filter', { on: adviceFilter !== 'any' }]}>
+          <span id="{uid}-advice">{t('table.col.advice')}</span>
+          <Select labelledby="{uid}-advice" value={adviceFilter} options={adviceOptions} onchange={setAdviceFilter} />
+        </span>
+      {/if}
       {#each PILL_DEFS as p (p.key)}
         {const n = $derived(pillCounts.get(p.key) ?? 0)}
         {#if n > 0 || activePills.has(p.key)}
@@ -840,8 +878,8 @@
             type="button"
             class={['tag pill-chip', p.cls, { on: activePills.has(p.key) }]}
             aria-pressed={activePills.has(p.key)}
-            onclick={() => togglePill(p.key)}
-            title={t(activePills.has(p.key) ? 'table.pillStop' : 'table.pillShow', { what: t(p.what) })}
+            onclick={(e) => togglePill(p.key, e.currentTarget)}
+            title={t(activePills.has(p.key) ? 'table.pillStop' : 'table.pillShow', { what: t(p.what, { volume: LIQUID_VOL }) })}
           >{t(p.label)} <span class="pill-n">{n}</span></button>
         {/if}
       {/each}
@@ -915,7 +953,7 @@
         {const d = $derived(rowDelta(r))}
         <tr class={{ 'row-dim': r.sellable <= 0 }} data-report-item={r.slug} data-report-name={r.name || r.slug}>
           {#each shownColumns as col (col.key)}
-            <td class="{col.align} col-{col.key}" data-group={col.group ? '' : undefined} data-key={sortKey === col.key ? '' : undefined}>{@render cell(r, col, d, adviceBesideName)}</td>
+            <td class="{col.align} col-{col.key}" data-group={col.group ? '' : undefined} data-key={sortKey === col.key ? '' : undefined}>{@render cell(r, col, d, adviceBesideName, slowBesideName)}</td>
           {/each}
         </tr>
       {/each}
@@ -931,7 +969,7 @@
       <button
         type="button"
         class="no-match-clear"
-        onclick={() => { filterDraft = ''; applyFilter(''); activePills = new Set(); page = 0; }}
+        onclick={() => { filterDraft = ''; applyFilter(''); activePills = new Set(); setAdviceFilter('any'); }}
       >{t('table.clearFilters')}</button>
     </div>
   {/if}
@@ -1077,7 +1115,7 @@
   tr.pick.receipt td { background: var(--panel-2); }
   .count { color: var(--muted); font-size: var(--text-caption); white-space: nowrap; }
   .count b { color: var(--fg); font-weight: 600; }
-  /* Pill-filter chips reuse the badge palette (.tag.peak etc.) so the chip
+  /* Pill-filter chips reuse the badge palette (.tag.vaulted etc.) so the chip
      and the in-row pill it filters on read as the same object. */
   .pill-filters {
     display: flex;
@@ -1085,6 +1123,11 @@
     flex-wrap: wrap;
     align-items: center;
   }
+  td.col-volume_48h:has(:global(.slow)) { line-height: 1rem; }
+  .advice-filter { display: inline-flex; align-items: center; gap: var(--s2); color: var(--muted); font-size: var(--text-control); }
+  /* Level with the chips beside it. */
+  .advice-filter :global(.ui-select) { min-height: var(--ctl); padding-block: 0; }
+  .advice-filter.on { color: var(--fg); font-weight: 600; }
   .pill-chip {
     margin-inline-start: 0;
     cursor: pointer;

@@ -422,7 +422,7 @@
       "excluded": [
         {
           "name": "thin",
-          "reason": "Not enough reported trading volume for this mode."
+          "reason": "Slow to sell: under 5 sales in 48 hours, so this mode leaves it out."
         }
       ],
       "target": null,
@@ -1061,16 +1061,17 @@
             "slug": "a",
             "name": "a",
             "count": 3,
-            "price": 0
+            "price": 0,
+            "vol": 0
           },
           {
             "slug": "b",
             "name": "b",
             "count": 1,
-            "price": 14
+            "price": 14,
+            "vol": 7
           }
         ],
-        "sell_vol": 0,
         "net_plat": 14
       }
     ]

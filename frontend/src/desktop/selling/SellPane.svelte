@@ -1,10 +1,11 @@
 <script lang="ts">
   import ResultsTable from './ResultsTable.svelte';
+  import SlowToSell from '../../ui/SlowToSell.svelte';
   import Select from '../../ui/Select.svelte';
   import { HIDE_RANKED_OFF, PRESET_NAMES, type PresetName } from '../../domain/presets';
   import { MAX_PLAN_ITEMS } from '../../domain/limits';
   import type { NoPicks } from './sell-workspace.svelte';
-  import { offeredCopies, selectPicks, MIN_PICK_SCORE, LIQUID_VOL } from '../../domain/sell-priority';
+  import { offeredCopies, selectPicks, MIN_PICK_SCORE, MIN_PICK_VOL } from '../../domain/sell-priority';
 
 
   import type { Snippet } from 'svelte';
@@ -511,9 +512,7 @@
         <span class="pick-trade-count" title={t('sell.tradeRangeTitle')}>{t('sell.tradeRange', { lo, hi })}</span>
       {/if}
     </span>
-    {#if p.volume_48h < LIQUID_VOL}
-      <span class="tag thin" title={t('sell.thinTitle', { floor: LIQUID_VOL })}>{t('sell.thin')}</span>
-    {/if}
+    <SlowToSell volume={p.volume_48h} tag more={t('sell.slowPick', { minVol: MIN_PICK_VOL, minScore: MIN_PICK_SCORE })} />
   </div>
   {/if}
 {/snippet}
@@ -1099,8 +1098,7 @@
   .rs { display: flex; align-items: center; gap: var(--s2); min-height: var(--row); font-size: var(--text-control); color: var(--muted); }
   .rs.receipt { flex-wrap: wrap; row-gap: var(--s1); padding-block: var(--s1); }
   .rs .t { flex: 1 1 0; min-width: 0; white-space: normal; }
-  /* A pick near its 90-day high reads in Sell now's green, as the table's
-     "near high" chip does. */
+  /* A pick near its 90-day high reads in Sell now's green. */
   .rs.peak .t { color: var(--good); }
   /* Only the number is data; the unit reads as prose. */
   .rs > .tag { flex-shrink: 0; margin-inline-start: 0; }

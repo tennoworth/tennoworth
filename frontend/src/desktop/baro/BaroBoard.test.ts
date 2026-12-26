@@ -97,3 +97,15 @@ it('plans the scrap basket once, after the stock is priced', async () => {
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(ducatPlan).toHaveBeenCalledTimes(1);
 });
+
+it('labels his items that rarely sell as slow to sell, with their own sales', async () => {
+  const baro = {
+    activation: '2026-10-02T00:00:00Z', expiry: '2026-10-04T00:00:00Z', location: 'Relay',
+    inventory: [{ item: 'Sands Of Inaros', slug: 'sands_of_inaros', ducats: 100 }],
+  };
+  render(BaroBoard, { props: { market: null, baro }, context: new Map([[DESKTOP_CONTEXT, { ducatPlan: vi.fn(), baroValue: vi.fn().mockResolvedValue({ ...emptyValue, rows: [
+    { ...baro.inventory[0], price: 18, baseline: 15, vol: 1, platPerDucat: 0.18, verdict: 'thin' },
+  ] }) }]]) });
+  const row = await screen.findByRole('row', { name: /Sands Of Inaros/ });
+  expect(row.querySelector('.tag.slow')!.textContent).toBe('slow to sell: 1 sale in 48 hours. Expect to wait for a buyer, and treat the price as a guess.');
+});

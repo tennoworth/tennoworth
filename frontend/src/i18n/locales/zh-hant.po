@@ -829,6 +829,13 @@ msgctxt "sell.restore"
 msgid "restore"
 msgstr "還原"
 
+#. After the explanation of “slow to sell”, on a Top pick.
+#, fuzzy
+#| msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
+msgctxt "sell.slowPick"
+msgid "Still a pick: Top picks need at least {minVol} sales in 48 hours and a Priority of {minScore}, and it has both."
+msgstr "仍是首選推薦：首選推薦需要 48 小時內至少 {minVol} 次成交且優先度達到 {minScore}，它兩項都符合。"
+
 #. Line under "Top picks".
 #, fuzzy
 #| msgid "Best sells right now: sell-now advice first, then by priority."
@@ -852,8 +859,8 @@ msgstr "週末：買家比平日多約四分之一，上架的物品賣得更快
 #, fuzzy
 #| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Rows the Advice column says to wait on, and slow sellers, are left out."
-msgstr "與下表相同的優先度：價格 × 可能成交 × 有界的 DE 使用率權重。不是每日預期白金。首選還需要至少 3 筆交易/48 小時和 {minScore} 優先度分。建議欄說等待的列和滯銷品不包含在內。"
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Rows the Advice column says to wait on are left out."
+msgstr "與下表相同的優先度：價格 × 可能成交 × 有界的 DE 使用率權重。不是每日預期白金。首選還需要至少 3 筆交易/48 小時和 {minScore} 優先度分。建議欄說等待的列不包含在內。"
 
 #. Tooltip on the trades-left line.
 #, fuzzy
@@ -1041,19 +1048,6 @@ msgstr "{lo}–{hi} 次交易"
 msgctxt "sell.tradeRangeTitle"
 msgid "Bulk items move up to 6 copies per trade, others one. warframe.market says which while you’re signed in."
 msgstr "批量物品每次交易最多 6 件，其他物品每次 1 件。登入期間由 warframe.market 告知屬於哪種。"
-
-#. Tag: few trades, so a buyer may take a while.
-#. Max 8 characters.
-#, fuzzy
-msgctxt "sell.thin"
-msgid "thin"
-msgstr "冷門"
-
-#. Tooltip on the "thin" tag.
-#, fuzzy
-msgctxt "sell.thinTitle"
-msgid "Below the {floor}-trade/48h liquidity floor - expect to wait for a buyer."
-msgstr "低於每 48 小時 {floor} 筆成交的流動性門檻——預計要等一陣子才有買家。"
 
 #. Why a pick is suggested.
 #, fuzzy
@@ -1689,8 +1683,9 @@ msgstr "你持有的物品都沒有達到「熱門」的流動性門檻。"
 
 #. Empty state.
 #, fuzzy
+#| msgid "Trending hides thin-volume rows and penny items so the Δ-sort surfaces real movers."
 msgctxt "sell.emptyTrendingBody"
-msgid "Trending hides thin-volume rows and penny items so the Δ-sort surfaces real movers."
+msgid "Trending hides rows with few sales and penny items so the Δ-sort surfaces real movers."
 msgstr "「熱門」會隱藏成交量低的列和便宜小物，讓 Δ 排序呈現真正有漲跌的物品。"
 
 #. Empty state heading.
@@ -2182,9 +2177,10 @@ msgstr "立即賣出的價格上限"
 
 #. Column guide: Vol 48h.
 #, fuzzy
+#| msgid "Trades closed in the last 48 h."
 msgctxt "table.help.volume_48h"
-msgid "Trades closed in the last 48 h."
-msgstr "過去 48 小時的成交筆數。"
+msgid "Trades closed in the last 48 h. Under {volume}, the item is slow to sell: expect to wait for a buyer, and treat the price as a guess."
+msgstr "最近 48 小時完成的交易數。低於 {volume} 即賣得慢：需要等待買家，價格僅供估算。"
 
 #. Column guide: how to read Vol 48h.
 #, fuzzy
@@ -2233,9 +2229,10 @@ msgstr "沒有在售賣單時，改用 可出售 × 均價"
 
 #. Column guide: Priority. Keep the formula as written.
 #, fuzzy
+#| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
-msgstr "優先度排序，不是每日預期白金。Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price；之後 DE 使用率套用 0.75×–1.25× 的有界權重。缺少或無效的使用率視為中性。成交價是最低的線上賣單，並與該物品近期的實際售價對照：低於其三分之一的賣單改用該售價，高於 1.5× 的賣單以此為上限，這樣單一惡意低價或離譜高價的賣單不會影響一列。48 小時內少於 3 筆交易的物品保留優先度並帶「滯銷」標籤，但不進入首選。"
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority but stay out of Top Picks."
+msgstr "優先度排序，不是每日預期白金。Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price；之後 DE 使用率套用 0.75×–1.25× 的有界權重。缺少或無效的使用率視為中性。成交價是最低的線上賣單，並與該物品近期的實際售價對照：低於其三分之一的賣單改用該售價，高於 1.5× 的賣單以此為上限，這樣單一惡意低價或離譜高價的賣單不會影響一列。48 小時內少於 3 筆交易的物品保留優先度，但不進入首選。"
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -2285,6 +2282,12 @@ msgstr "最新每日中位價與 90 天中位數的比較。"
 msgctxt "table.help.delta_90d_pct.dir"
 msgid "▲ = price rising into a peak (sell now); ▼ = sliding"
 msgstr "▲ = 價格正往高點上漲（現在賣）；▼ = 下滑中"
+
+#. Column guide: Played. fast, cheap, niche and slow are the words the column shows.
+#, fuzzy
+msgctxt "table.help.usage"
+msgid "How much players use the item: its share of all use in its category over the latest year Digital Extremes has published. ↑ marks a part, which shows the share of its set. The word sets that against sales: “{fast}” is played and selling, “{cheap}” is also priced under its usual level, “{niche}” sells though few players used it that year, and “{slow}” has under {volume} sales in 48 hours. A prime that came out during that year with a low share gets no word, because the share covers only part of the year."
+msgstr "玩家使用該物品的程度：在 Digital Extremes 公布的最近一年裡，它占所屬類別使用量的比例。↑ 表示部件，顯示其套裝的比例。旁邊的詞結合了成交情況：「{fast}」有人用且賣得動，「{cheap}」價格還低於平常，「{niche}」有成交但那一年使用者很少，「{slow}」48 小時內成交少於 {volume} 次。那一年推出且占比低的 Prime 不標詞，因為占比只涵蓋了部分年份。"
 
 #. Column guide: Advice. "Sell now" and "Wait" are the two verdicts the column shows.
 #, fuzzy
@@ -2348,49 +2351,13 @@ msgctxt "table.unit.platPer100Ducats"
 msgid "plat / 100 ducats"
 msgstr "白金 / 100 杜卡德"
 
-#. Filter chip: price near its 90-day high, the reason the Advice column says "Sell now".
-#. Max 10 characters.
-#, fuzzy
-#| msgid "peak"
-msgctxt "table.pill.peak"
-msgid "near high"
-msgstr "接近高點"
-
-#. Tooltip of the near high filter chip.
-#, fuzzy
-msgctxt "table.pill.peak.what"
-msgid "Price near its 90-day high - a good moment to sell"
-msgstr "價格接近 90 天高點——正是出售好時機"
-
-#. Filter chip: price in a dip near its 90-day low, the reason the Advice column says "Wait".
-#. Max 10 characters.
-#, fuzzy
-#| msgid "hold"
-msgctxt "table.pill.hold"
-msgid "dip"
-msgstr "回檔"
-
-#. Tooltip of the dip filter chip.
-#, fuzzy
-#| msgid "Price near its 90-day low (e.g. Baro just flooded it) - usually recovers, consider waiting"
-msgctxt "table.pill.hold.what"
-msgid "Price near its 90-day low on ordinary volume - about half of dips like this are followed by a higher price within a month, consider waiting"
-msgstr "價格在正常成交量下接近 90 天低點——這類回檔約有一半會在一個月內價格更高，可考慮等待"
-
-#. Filter chip, and a muted word in a narrow Advice column: price near its 90-day low on heavy selling, waiting may not pay.
+#. Choice in the Advice filter, and a muted word in a narrow Advice column: price near its 90-day low on heavy selling, waiting may not pay.
 #. Max 10 characters.
 #, fuzzy
 #| msgid "drop"
 msgctxt "table.pill.drop"
 msgid "falling"
 msgstr "下跌中"
-
-#. Tooltip of the falling filter chip.
-#, fuzzy
-#| msgid "Price near its 90-day low while it sells at 3x its normal pace - only about half of these recover within a month"
-msgctxt "table.pill.drop.what"
-msgid "Price near its 90-day low while it sells at 3x its normal pace - fewer than half of these recover within a month"
-msgstr "價格接近 90 天最低，且成交速度達平常的 3 倍——這類情況只有不到一半會在一個月內回升"
 
 #. Badge and filter chip: many sellers at almost the same price.
 #. Max 10 characters.
@@ -2405,19 +2372,24 @@ msgctxt "table.pill.crowded.what"
 msgid "20 or more sellers within 10% of each other - buyers take the cheapest, so match the lowest ask to sell first"
 msgstr "20 個以上賣家的價格彼此相差在 10% 以內——買家會挑最便宜的，所以對齊最低賣價才能最先賣出"
 
-#. Tag beside an item name and filter chip: the item sells slowly. A fact about the item, not an instruction.
-#. Max 12 characters.
+#. Label on an item that rarely sells: under its sales figure, beside its name, and as a filter chip. A fact about the item, not an instruction.
+#. Max 14 characters.
 #, fuzzy
-#| msgid "patience"
-msgctxt "table.pill.patience"
-msgid "slow seller"
-msgstr "滯銷"
+msgctxt "table.slow"
+msgid "slow to sell"
+msgstr "賣得慢"
 
-#. Tooltip of the slow seller filter chip.
+#. Explanation of “slow to sell” for one item.
 #, fuzzy
-msgctxt "table.pill.patience.what"
-msgid "Barely trades (under 3 sales in 48h) - listing it works, selling it takes a while"
-msgstr "幾乎沒有成交（48 小時內少於 3 筆）——可以上架，但要賣出得花點時間"
+msgctxt "table.slow.why"
+msgid "{count, plural, =0 {No sales} one {# sale} other {# sales}} in 48 hours. Expect to wait for a buyer, and treat the price as a guess."
+msgstr "48 小時內{count, plural, =0 {沒有成交} other {成交 # 次}}。需要等待買家，價格僅供估算。"
+
+#. Tooltip of the “slow to sell” filter chip.
+#, fuzzy
+msgctxt "table.slow.what"
+msgid "Under {volume} sales in 48 hours - expect to wait for a buyer"
+msgstr "48 小時內成交少於 {volume} 次，需要等待買家"
 
 #. Badge and filter chip: a prime no longer obtainable.
 #. Max 10 characters.
@@ -2573,12 +2545,6 @@ msgstr "這是遺物。直接賣出完整遺物，收入通常不如開啟它—
 msgctxt "table.badge.aug"
 msgid "Syndicate augment mod. Typically 25,000 standing to re-purchase from the issuing syndicate (6 mainline syndicates)."
 msgstr "集團強化 MOD。向發放的集團再次購買通常需要 25,000 聲望（共 6 個主要集團）。"
-
-#. Tooltip of the slow seller tag.
-#, fuzzy
-msgctxt "table.badge.patience"
-msgid "Volume under 2 trades/48h - listing will sit a while before clearing."
-msgstr "成交量低於每 48 小時 2 筆——上架後要等一陣子才會賣出。"
 
 #. Tooltip of the "Wait" advice when the price decides it.
 #, fuzzy
@@ -2755,6 +2721,31 @@ msgstr ""
 msgctxt "table.listedCount"
 msgid " · listed {count}"
 msgstr " · 已上架 {count}"
+
+#. Choice in the Advice filter: every row, whatever its advice.
+#. Max 8 characters.
+#, fuzzy
+msgctxt "table.advice.any"
+msgid "Any"
+msgstr "全部"
+
+#. Choice in the Advice filter: an answer the Advice column gives, such as “Sell now”, and how many rows give it.
+#, fuzzy
+msgctxt "table.advice.option"
+msgid "{answer} · {count}"
+msgstr "{answer} · {count}"
+
+#. Line under “falling” in the Advice filter list.
+#, fuzzy
+msgctxt "table.advice.fallingHint"
+msgid "Near its low on heavy selling, so waiting may not pay"
+msgstr "大量成交且接近低點，等待未必划算"
+
+#. Line under “reprint” in the Advice filter list. Prime Resurgence is a game event that sells old primes again.
+#, fuzzy
+msgctxt "table.advice.reprintHint"
+msgid "Back in Prime Resurgence, so more copies are coming"
+msgstr "重回 Prime 復興，供應會增加"
 
 #. Advice verdict: list this item now.
 #. Max 10 characters.
@@ -4974,7 +4965,7 @@ msgstr "按預計成交價計算，與出售頁相同：整套和部件大概能
 #| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
 msgid "Vol 48h"
-msgstr "套裝48h量"
+msgstr "48h量"
 
 #. Column header.
 #. Max 16 characters.
@@ -5042,49 +5033,24 @@ msgctxt "sets.listAnyway"
 msgid "List anyway"
 msgstr "仍然上架"
 
-#. Tooltip.
+#. Under the sales figure of a row listing several parts: the figure is that of the part that sells slowest.
+#. Max 16 characters.
 #, fuzzy
-msgctxt "sets.rarelyTitle"
-msgid "The assembled set has traded under 1×/48h - a flip may sit unsold for a while."
-msgstr "組好的套裝 48 小時內成交不到 1 次——轉賣可能要放一陣子才賣得掉。"
+msgctxt "sets.slowestPart"
+msgid "slowest part"
+msgstr "最慢部件"
 
-#. Volume cell.
-#. Max 18 characters.
+#. Explanation of “slowest part”; part is a name such as "Neuroptics Blueprint".
 #, fuzzy
-msgctxt "sets.rarely"
-msgid "set rarely trades"
-msgstr "套裝很少成交"
+msgctxt "sets.slowestWhy"
+msgid "{part} is the slowest of these parts: {count, plural, =0 {no sales} one {# sale} other {# sales}} in 48 hours. Expect to wait for a buyer for it, and treat its price as a guess."
+msgstr "這些部件中 {part} 賣得最慢：48 小時內{count, plural, =0 {沒有成交} other {成交 # 次}}。需要等待買家，其價格僅供估算。"
 
-#. Screen reader text after "set rarely trades". Keep the leading colon.
+#. After the explanation of “slow to sell”, for a set the player would buy parts to finish.
 #, fuzzy
-msgctxt "sets.rarelySr"
-msgid ": under once in 48 hours"
-msgstr "：48 小時內不到一次"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "sets.thinTitle"
-msgid "Thin set volume - expect to wait for a buyer before you recoup the plat."
-msgstr "套裝成交量低——要等一陣子才有買家，才能回收白金。"
-
-#. Volume cell: few sets traded.
-#. Max 12 characters.
-#, fuzzy
-msgctxt "sets.thin"
-msgid "thin · {count}"
-msgstr "冷門 · {count}"
-
-#. Screen reader text after the number. Keep the leading space.
-#, fuzzy
-msgctxt "sets.thinSr"
-msgid " sets in 48 hours; expect to wait for a buyer"
-msgstr " 套於 48 小時內成交；預計要等待買家"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "sets.healthy"
-msgid "Healthy set volume."
-msgstr "套裝成交量健康。"
+msgctxt "sets.slowBuy"
+msgid "You pay for the missing parts before it sells."
+msgstr "在賣出之前，你要先付缺少部件的錢。"
 
 #. Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.
 #, fuzzy
@@ -5855,19 +5821,19 @@ msgctxt "demand.cheap"
 msgid "cheap"
 msgstr "便宜"
 
-#. Demand cell: trades rarely. Very tight space.
+#. Demand cell: it sells, but few players use it. Very tight space.
+#. Max 6 characters.
+#, fuzzy
+msgctxt "demand.niche"
+msgid "niche"
+msgstr "小眾"
+
+#. Demand cell: short for “slow to sell”. Very tight space.
 #. Max 6 characters.
 #, fuzzy
 msgctxt "demand.slow"
 msgid "slow"
 msgstr "慢"
-
-#. Demand cell: too few trades to tell. Very tight space.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "demand.thin"
-msgid "thin"
-msgstr "冷門"
 
 #. Tooltip part.
 #, fuzzy
@@ -5883,15 +5849,22 @@ msgstr "有人使用也有成交，但價格低於自身基準"
 
 #. Tooltip part.
 #, fuzzy
-msgctxt "demand.phrase.slow"
-msgid "played, but trades rarely"
-msgstr "有人使用，但很少成交"
+#| msgid "it sells, but few players use it"
+msgctxt "demand.phrase.few-players"
+msgid "it sells, but few players used it in {year}"
+msgstr "有成交，但 {year} 年使用的玩家很少"
+
+#. Tooltip part: a prime released during the year the usage covers.
+#, fuzzy
+msgctxt "demand.phrase.part-year"
+msgid "out for only part of {year}, so the share does not say how many play it"
+msgstr "{year} 年只推出了一部分時間，因此該占比不能說明有多少人使用"
 
 #. Tooltip part.
 #, fuzzy
-msgctxt "demand.phrase.thin"
-msgid "too few trades to read"
-msgstr "成交太少，無法判斷"
+msgctxt "demand.phrase.slow-to-sell"
+msgid "slow to sell: under {volume} sales in 48 hours"
+msgstr "賣得慢：48 小時內成交少於 {volume} 次"
 
 #. Tooltip part.
 #, fuzzy
@@ -7770,19 +7743,6 @@ msgstr "可能低於你的定價規則（依快照漲 {pct}%）"
 
 #. Tooltip.
 #, fuzzy
-msgctxt "orders.thinTitle"
-msgid "Below the {volume}-trade/48h liquidity floor - thin books make this a weak signal."
-msgstr "低於每 48 小時 {volume} 筆成交的流動性門檻——訂單稀少，此訊號參考價值低。"
-
-#. Tag: few trades.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "orders.thin"
-msgid "thin"
-msgstr "冷門"
-
-#. Tooltip.
-#, fuzzy
 msgctxt "orders.visUnknownTitle"
 msgid "Visibility unavailable; refresh orders"
 msgstr "無法取得可見狀態；請重新整理訂單"
@@ -8008,12 +7968,6 @@ msgstr "對齊上次快照的成交價（{price}p）會讓你的賣價降低 {pc
 
 #. Tooltip.
 #, fuzzy
-msgctxt "orders.drift.whyOverThin"
-msgid "Matching the last snapshot's clearing price ({price}p) cuts your ask by {pct}% - a starting point, not a quote (thin book)."
-msgstr "對齊上次快照的成交價（{price}p）會讓你的賣價降低 {pct}%——僅供參考，並非報價（訂單稀少）。"
-
-#. Tooltip.
-#, fuzzy
 msgctxt "orders.drift.whyFloor"
 msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
 msgstr "上次快照的成交價低於 warframe.market 的最低價 {floor}p，因此你的 {price}p 賣價最低只能到 {floor}p——僅供參考，並非報價。"
@@ -8029,12 +7983,6 @@ msgstr "依上次快照，你的定價規則（{rule}）得出 {target}p（你�
 msgctxt "orders.drift.whyUnder"
 msgid "The last snapshot's clearing price ({price}p) is {pct}% above your ask - you may be leaving plat on the table."
 msgstr "上次快照的成交價（{price}p）比你的賣價高 {pct}%——你可能白白少賺了白金。"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "orders.drift.whyUnderThin"
-msgid "The last snapshot's clearing price ({price}p) is {pct}% above your ask - you may be leaving plat on the table (thin book)."
-msgstr "上次快照的成交價（{price}p）比你的賣價高 {pct}%——你可能白白少賺了白金（訂單稀少）。"
 
 #. Error.
 #, fuzzy
@@ -13809,13 +13757,6 @@ msgstr "買進 · 持有"
 #. Verdict tag.
 #. Max 14 characters.
 #, fuzzy
-msgctxt "baro.verdict.thin"
-msgid "thin market"
-msgstr "市場冷門"
-
-#. Verdict tag.
-#. Max 14 characters.
-#, fuzzy
 msgctxt "baro.verdict.skip"
 msgid "poor value"
 msgstr "不划算"
@@ -13838,12 +13779,6 @@ msgstr "價格高於自身的 90 天基準，且成交量足以賣出。"
 msgctxt "baro.hint.hold"
 msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
 msgstr "等於或低於基準——正是因為他來了。利潤在於持有等待回升。"
-
-#. Verdict explanation.
-#, fuzzy
-msgctxt "baro.hint.thin"
-msgid "Too few trades for the price to mean much. Treat it as a guess."
-msgstr "成交太少，價格參考價值不高。僅供參考。"
 
 #. Verdict explanation.
 #, fuzzy

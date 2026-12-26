@@ -72,6 +72,15 @@ describe('fish sizes', () => {
     expect([items['yogwun|large'].low_sell, items['yogwun|small'].low_sell, items.vitality.low_sell]).toEqual([11, 2, 3]);
   });
 
+  it('scoring tells native when each prime with usage came out', async () => {
+    const invoke = invokeMock();
+    invoke.mockResolvedValue({ operation: 'score_inventory', result: [] });
+    const dated = { ...market, usage: { gyre_prime_set: {}, undated_prime_set: {}, wraith_set: {} }, calendar: { primes: {
+      gyre_prime_set: { name: 'Gyre Prime', released: '2025-12-10' }, undated_prime_set: { name: 'Undated' }, unused_prime_set: { name: 'Unused', released: '2025-12-10' } } } } as unknown as Market;
+    await scoreInventoryNative(new Map(), dated, 0, false);
+    expect(invoke.mock.calls[0][1].request.input.market.released).toEqual({ gyre_prime_set: '2025-12-10' });
+  });
+
   it('scoring prices a ranked row by its rank\'s tier, and skips a rank the snapshot does not price', async () => {
     const invoke = invokeMock();
     invoke.mockResolvedValue({ operation: 'score_inventory', result: [] });

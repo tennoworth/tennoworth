@@ -314,11 +314,10 @@ delta: number,
  */
 delta_pct: number, kind: DriftKind,
 /**
- * Below the liquidity floor the book is thin enough that the suggestion
- * is weak evidence: the view de-emphasises rather than hides, as the sell
- * picks treat the same threshold.
+ * The item's sales in 48 hours when it is slow to sell. The suggestion
+ * is weak evidence then, so the view says so rather than hiding it.
  */
-thin: boolean,
+slow_vol: number | null,
 /**
  * The rule's figure sits under `MIN_PLATINUM`, so the suggestion is
  * that minimum rather than the market.
@@ -427,7 +426,7 @@ type: OrderSide,
  */
 perTrade?: number | null,
 /**
- * Snapshot 48-hour volume of the listing's rank, for the thin-book mark;
+ * Snapshot 48-hour volume of the listing's rank, for the slow to sell label;
  * `null` when the snapshot does not describe that rank.
  */
 vol?: number | null,
@@ -461,9 +460,10 @@ suggested: number,
  */
 suggestedLot?: number,
 /**
- * `underpriced` only: the book is too thin for the target to be firm.
+ * `underpriced` only: the item's sales in 48 hours when it is slow to
+ * sell, so the target is not firm.
  */
-thin?: boolean,
+slowVol?: number,
 /**
  * `overpriced` only: the cheapest live ask, skipped as an outlier.
  */
@@ -1524,7 +1524,17 @@ plat: number,
 /**
  * The parts' share of `plat`.
  */
-parts_plat: number, };
+parts_plat: number,
+/**
+ * Sales in 48h of the slowest part the row lists; absent on a row that
+ * sells or completes sets, which shows the set's.
+ */
+sell_vol?: number,
+/**
+ * That part, when the row lists more than one: the others sell at least
+ * as fast.
+ */
+slowest_part?: string, };
 
 export type SetPickPart = { slug: string, count: number, act: Act | null, };
 
@@ -1579,11 +1589,6 @@ set_wins?: boolean,
  */
 spares?: Array<SpareCopies>,
 /**
- * Sales in 48h of what the row sells: the set's when it sells sets,
- * otherwise the slowest of the parts it lists.
- */
-sell_vol?: number,
-/**
  * What the row is worth at clearing prices: the uplift over the owned
  * parts for a set to complete, otherwise what its sets and spares sell
  * for.
@@ -1634,7 +1639,11 @@ export type SpareCopies = { slug: string, name: string, count: number,
 /**
  * What one copy would sell for: its clearing price.
  */
-price: number, };
+price: number,
+/**
+ * Its sales in 48h.
+ */
+vol: number, };
 
 export type SpliceChoice = { recipe: SpliceRecipe,
 /**
@@ -1908,6 +1917,8 @@ export const MAX_HEALTH_TOLERANCE = 100 as const;
 export const LIQUID_VOL = 5 as const;
 
 export const MIN_PICK_SCORE = 20 as const;
+
+export const MIN_PICK_VOL = 3 as const;
 
 export const REFINE_WORTH_IT = 0.15 as const;
 

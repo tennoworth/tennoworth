@@ -9,7 +9,7 @@
   import Toast from '../../ui/Toast.svelte';
   import ItemArt from '../../ui/ItemArt.svelte';
   import RetryNotice from '../../ui/RetryNotice.svelte';
-  import { LIQUID_VOL } from '../../domain/sell-priority';
+  import SlowToSell from '../../ui/SlowToSell.svelte';
   import { MAX_PLATINUM } from '../../domain/limits';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import Missing from '../../ui/Missing.svelte';
@@ -298,7 +298,7 @@
                       {#if q.h.kind === 'overpriced' || q.h.kind === 'underbid' || q.h.kind === 'underpriced'}
                         <span class="to">{Number(q.h.current.toFixed(2))}p → <b>{Number(q.h.suggested.toFixed(2))}p</b></span>
                         {q.h.kind === 'overpriced' ? controller.overpricedText : q.h.kind === 'underpriced' ? controller.underpricedText : t('orders.health.underbid')}
-                        {#if q.h.thin}<span class="tag thin" title={t('orders.thinTitle', { volume: LIQUID_VOL })}>{t('orders.thin')}</span>{/if}
+                        {#if q.h.slowVol != null}<SlowToSell volume={q.h.slowVol} tag />{/if}
                       {:else if q.h.kind === 'excess-qty'}
                         <span class="to">×{q.h.current} → <b>×{q.h.suggested}</b></span>
                         {t(may ? 'orders.health.mayExcess' : 'orders.health.excess')}
@@ -320,7 +320,7 @@
                     <span class="issue may" title={controller.driftWhy(q.d)}>
                       <span class="to">{Number(q.d.listed.toFixed(2))}p → <b>{Number(q.d.suggested.toFixed(2))}p</b></span>
                       {controller.driftText(q.d)}
-                      {#if q.d.thin}<span class="tag thin" title={t('orders.thinTitle', { volume: LIQUID_VOL })}>{t('orders.thin')}</span>{/if}
+                      {#if q.d.slow_vol != null}<SlowToSell volume={q.d.slow_vol} tag />{/if}
                     </span>
                   {/if}
                 {:else}<span class="muted">-</span>{/each}
@@ -392,8 +392,6 @@
   td.health-cell { font-family: var(--font-body); font-size: var(--text-caption); white-space: normal; color: var(--muted); }
   td.health-cell .issue { display: block; }
   td.health-cell .issue.fix { color: var(--fg); }
-  /* The dashed amber edge carries the doubt; the words stay muted so a thin
-     tag inside the line still stands out as its own caution. */
   td.health-cell .issue.may { padding-left: var(--s1); border-left: 2px dashed var(--warn); }
   td.health-cell .issue.bad { color: var(--bad); }
   td.health-cell .to { font-family: var(--font-mono); color: var(--muted); margin-right: var(--s1); }

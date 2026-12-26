@@ -241,6 +241,17 @@ describe('MyOrdersPanel listing health', () => {
     expect(screen.getByText(/may be off the last market snapshot/)).toBeTruthy();
   });
 
+  it('labels a drifted listing as slow to sell only under 5 sales in 48 hours', async () => {
+    const book = { vol: 3, low_sell: 50, avg: 50, median_now: 50, median_90d: 50 };
+    const market = { updated_at: '2026-10-02T12:00:00Z', items: { primed_flow: book, ash_prime_blueprint: { ...book, vol: 5 } } } as unknown as Market;
+    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue(ordersRead([{ ...ORDERS[0], platinum: 90 }, { ...ORDERS[1], platinum: 90, quantity: 1 }])) });
+    renderPanel({ transport, market, marketStaleness: '3 d ago' });
+    expect(await screen.findAllByText(/may be above market/)).toHaveLength(2);
+    const tags = [...document.querySelectorAll('.orders .tag.slow')];
+    expect(tags.map((tag) => tag.getAttribute('title'))).toEqual(['3 sales in 48 hours. Expect to wait for a buyer, and treat the price as a guess.']);
+    expect(tags[0]!.closest('tr')!.textContent).toContain('Primed Flow');
+  });
+
   it('reprices a bulk order with a lot total while comparing fractional unit prices', async () => {
     installTauri(vi.fn().mockResolvedValue([{
       slug: 'arcane_energize', rank: 0, subtype: null, sells: [7.2], buys: [],

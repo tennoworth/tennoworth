@@ -80,7 +80,7 @@ can trust it on every screen.
 | Colour | Token | Means only | For example |
 |---|---|---|---|
 | Green | `--good` | Worth acting on, or money gained | Sell now, a watch that hit, a sale's plat, a send that worked, keep rules applied |
-| Amber | `--warn` | Don't fully trust this | Old or cached prices, estimates, incomplete data, a thin market |
+| Amber | `--warn` | Don't fully trust this | Old or cached prices, estimates, incomplete data |
 | Red | `--bad` | Something broke | Errors, failed sends, invalid values, blocked rows |
 | Ink | `--fg`, `--muted` | Everything else | Price direction, purchases and costs, ducats, plain notices, action edges, categories, limits and shortfalls (no trades left, the watch cap, ducats short) |
 
@@ -107,8 +107,18 @@ can trust it on every screen.
   `--routine` mark categories, never status, and Calendar kinds use ink tones
   and those two hues; several share a tone, so a kind is named in words
   wherever it is drawn.
-- Thin is a caution wherever it shows: the dashed `thin` tag, the dashed
-  set-liquidity word and the dash-underlined Demand word.
+- "Slow to sell" is the one liquidity label, for an item with under 5 sales in
+  48 hours (`sell_priority::slow_to_sell`). It is a fact, not a caution: about
+  four items in ten carry it, so it is muted text and never amber.
+  `ui/SlowToSell.svelte` draws it as a quiet line under a sales figure, or as a
+  dotted tag where no figure shows (Top picks, My orders); Baro's verdict tag
+  and Trade Session's reason use the same words. Its explanation gives the
+  item's own sales and what to expect. The Played column shortens it to "slow";
+  its "niche" means few players used an item that does sell, and a prime
+  released during the usage year gets no word for a low share. A Set picks row
+  that lists several parts says "slowest part" and names it, and a Top pick
+  says why it is one all the same. Crowded is a
+  separate fact, about sellers at one price, and mostly on items that sell fast.
 - `design-system.test.ts` fails on a solid amber edge (the dash must end up
   on every side the amber is drawn, read in declaration order), an amber inset
   shadow, an amber underline that is not dashed, an amber fill with no dashed
@@ -197,7 +207,7 @@ as the hue: solid for advice (`peak`, `flip`, `hold`, `deal`, the Sell verdicts
 advisor verdicts, the Rivens roll verdicts `roll-sellable`, `roll-almost` and
 `roll-weak`, the set-or-parts verdict `set-wins`, and neutral `cheap`/`skip`),
 dotted for facts (`vaulted`, `soon`, `auto`, `aug`, `unpriced`, `relic-tag`,
-`set`, `patience`, `crowded`), dashed for cautions (`stale`, `thin`).
+`set`, `slow`, `crowded`), dashed for cautions (`stale`).
 Only advice that says act now is green; waiting verdicts (`hold`, `wait`,
 `roll-almost`) are ink. Vaulted uses `--vault`; cautions use `--warn`; no tag
 uses `--bad`. Filter chips that select by a tag reuse its class.
@@ -354,7 +364,7 @@ narrow and enlarged layouts. This is a measured layout value, not a fixed spacer
 | Toolbars | Group related controls; allow wrapping without changing the logical or keyboard order. A control row that mixes labelled fields with a button aligns their control edges (bottom-aligned) and gives the button the field height (`btn lg` for 32px inputs) |
 | Tag filters | The Sell view's market tags keep one line: the broadest item types and slots (never rarity, the catch-all weapon, or names), then any selected tag, then a dashed `+ N more` button. It opens a list under the line, closed by Escape, with a box that narrows it as you type (letters running on inside a name, or the start of each name word in any order: "kit jat" finds Jat Kittag) and the tags grouped as the game sorts items: type, slot and class, rarity, relic era, companions, then the mods that belong to one Warframe, weapon or companion. Each group is a bounded `--panel-2` box under its caption; the small groups share a row. Nothing moves under the pointer: a tag picked in the list stays there, pressed, and joins the line when the list closes; Clear and the OR note keep reserved space in the list's search row; a chip reserves its bold width. The filter bars hold their place while the Top picks above them change height (`ui/hold-place.ts`): growth is scrolled away, and a shrink the scroll cannot absorb is held as a gap that later growth fills. Breeds fold into their species (a Huras Kubrow's precepts are kubrow mods), category tags read as words, and names read as the game writes them. Check it in `?preview-desktop&sample=large` |
 | Buttons and links | Clear action labels, consistent emphasis, visible focus; navigation uses links and actions use buttons. Links carry a solid `--faint` underline; inside table cells it shows only on row hover or focus |
-| Fields | Persistent accessible labels, units and constraints nearby, actionable validation; placeholders are not labels. Checkboxes and radios use the shared square box in `app.css` (checked is the ink inversion); components may size it, not recolour it. Text-entry focus draws over the field's own border so it reads as one frame. Number fields hide spinner arrows; arrow keys still step. A wheel over a focused number must not change it unseen: `{@attach steadyNumber}` (`ui/steady-number.ts`) scrolls the surface instead, never the page behind a dialog, since Chromium steps the number. The Keep editor's fields use it; put it on any number field in a scrolling surface. Dropdowns are `Select.svelte`, never a native `<select>`: the platform draws a native select's field and list (a white GTK box and menu on Linux) and neither takes the theme. Its field is the text input's box with a trailing ▾; its list is a menu (`--panel-2`, ink outline, offset shadow) in the top layer, opening below the field or above it when that has more room, and scrolling within the window. The chosen option is the ink inversion and the option under the keyboard or pointer carries the row cursor's square. It keeps a native select's keys (arrows, Home/End, Page Up/Down, typing to jump, Enter, Space, Tab and Escape) and its name and value for assistive technology. Name it with `labelledby` or `label`, not a wrapping `<label>`, which would read the chosen option into the name. Option labels do not repeat the field label |
+| Fields | Persistent accessible labels, units and constraints nearby, actionable validation; placeholders are not labels. Checkboxes and radios use the shared square box in `app.css` (checked is the ink inversion); components may size it, not recolour it. Text-entry focus draws over the field's own border so it reads as one frame. Number fields hide spinner arrows; arrow keys still step. A wheel over a focused number must not change it unseen: `{@attach steadyNumber}` (`ui/steady-number.ts`) scrolls the surface instead, never the page behind a dialog, since Chromium steps the number. The Keep editor's fields use it; put it on any number field in a scrolling surface. Dropdowns are `Select.svelte`, never a native `<select>`: the platform draws a native select's field and list (a white GTK box and menu on Linux) and neither takes the theme. Its field is the text input's box with a trailing ▾; its list is a menu (`--panel-2`, ink outline, offset shadow) in the top layer, opening below the field or above it when that has more room, and scrolling within the window. The chosen option is the ink inversion and the option under the keyboard or pointer carries the row cursor's square. An option whose word does not explain itself takes a `hint`, a caption line under it in the list only. It keeps a native select's keys (arrows, Home/End, Page Up/Down, typing to jump, Enter, Space, Tab and Escape) and its name and value for assistive technology. Name it with `labelledby` or `label`, not a wrapping `<label>`, which would read the chosen option into the name. Option labels do not repeat the field label |
 | Mode selectors | Explicit selected state and accessible semantics; descriptions remain readable when the group wraps. Single-choice groups use `.ui-segmented` (joined, faded inner rules, wraps rather than scrolls); the selected option is always the ink inversion, whether it is marked with `aria-pressed`, `aria-checked` or `aria-selected`. Mode cards that carry descriptions keep the card shape but use the same selected fill, with a title that outranks the description |
 | Prompt banners | `PromptBanner.svelte` offers something optional that is safe to ignore, such as an opt-in or a support link. It uses the neutral panel with no toned edge, because an invitation is not a warning, and says that ignoring it changes nothing. Its title names the benefit, the body states what happens, and the actions are the accept action, an optional link to the full control, and Not now. A launch shows at most one prompt, never while that launch's automatic “What’s new” is pending or open, and asks are at least a week apart across prompts. Each prompt sets its own delay, launch minimum, gap and ask limit, and may wait for an update launch for its first ask (`frontend/src/desktop/prompts/policies.ts`, highest priority first); showing it counts as an ask, so ignoring it equals Not now, and accepting retires it. Prompts stay out of first run and active trading, and step aside on the view that already holds the full control. Select Prompt banner in the living styleguide's Data state control |
 | Status and notices | Explain what happened, its consequence, and any next action; never rely on color or a transient toast alone for critical information. A live region is in the page before its first message, so that message is read out; a confirmation toast is polite and fades, an error toast is an alert and stays until dismissed or until the same action succeeds, one at a time (a new error replaces it; a batch such as Fix all reports its failures in one). A price check on an edit fades like a confirmation and brings back the error it covered. When a focused error goes, focus returns to the control it was about (the row's Fix, ✎ or Remove), or to the view if that is gone; it never moves to a toast that fades. A 3px left edge is reserved for meaning (toned notices, toned toasts, action-needed notes, Baro's visit window): dashed `--warn` for a caution, solid `--good` or `--bad` for a gain or a failure, solid ink for an action or the visit window. A toast with nothing gained or broken (no watch hit) is info and has no edge; never nest one edged surface in another. Stale market data is a caution: a dashed `--warn` chip in the header and a warn-toned notice, not a red dot; a stale inventory dot is a hollow dashed amber square, and a refresh that failed takes the filled red dot. The pending-batch banner's edge follows its phase: ink while a batch waits to resume, dashed amber only while some listings' outcome is unknown, red when resuming or saving failed |
@@ -528,8 +538,8 @@ the row neither widens nor grows; its tooltip and screen reader text say
 footnote that repeats the words after an asterisk, on the fit note's faded
 line (`.table-note` on the desktop, `.line` on the site), so a phone that has
 hidden Vol 48h and has no hover still explains it. The mark is ink, not amber:
-it names a different basis, not a doubt, and the thin market behind it is
-already the slow-seller tag and the Vol 48h column. Select Sell table in the
+it names a different basis, not a doubt, and the few sales behind it are
+already the "slow to sell" line in the Vol 48h column. Select Sell table in the
 living styleguide's Data state control to see one.
 
 A load or save error offers a way forward. `ui/RetryNotice.svelte` is the
@@ -1135,10 +1145,18 @@ of a column. Three marks on a header cell define its column, and
   holds set or parts, the verdict becomes a solid tag beside the name, in the
   first of its two tag slots. Otherwise the name
   carries facts only, as dotted tags:
-  `set`, vaulted, vaulting soon, relic, aug, slow seller and crowded. The
-  filter chips for the price reasons read near high, dip and falling, in the
-  colour of the verdict they lead to, and leave out a row whose calendar
-  answer differs. A set's answer comes from one native call,
+  `set`, vaulted, vaulting soon, relic, aug and crowded, and slow to sell only
+  while the Vol 48h column, which says it under the figure, is not on screen. One
+  Advice filter beside the tag chips keeps the rows that give one answer: Any,
+  Sell now, Wait, falling or reprint, each with its count. It reads the same
+  answer as the cell (`answerOf`), so a kept row never contradicts it: a part
+  whose copies all go into a set says "in set" and has no answer in either
+  place. The filter narrows the chips rather than adding to them, and the
+  list and the chips each count the rows every other filter leaves, so nothing
+  they offer leads to an empty table. The tag line's counts do not follow the
+  list, the chips or the name search. An answer no row gives is not offered, but a picked one stays,
+  at 0, until it is cleared. "falling" and "reprint" say what they mean under
+  the word in the open list. A set's answer comes from one native call,
   `sell_filter::set_advice`, on the calendar's verdict and the set's own
   price position, so its Sell row, Set picks and Trade Session cannot differ;
   a set the snapshot does not price has the calendar's answer alone. A note

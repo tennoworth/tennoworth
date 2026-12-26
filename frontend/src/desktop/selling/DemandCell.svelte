@@ -5,6 +5,7 @@
   // DE measured.
   import type { DemandRead } from '../../contracts/generated/domain';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
+  import { LIQUID_VOL } from '../../domain/sell-priority';
   import type { MessageKey } from '../../i18n/en';
 
   let { demand }: { demand: DemandRead } = $props();
@@ -15,19 +16,20 @@
   const LABEL: Record<DemandRead['liquidity'], MessageKey | null> = {
     'sells-today': 'demand.fast',
     underpriced: 'demand.cheap',
-    slow: 'demand.slow',
-    thin: 'demand.thin',
+    'few-players': 'demand.niche',
+    'slow-to-sell': 'demand.slow',
+    'part-year': null,
     unknown: null,
   };
 
   let band = $derived(demand.usage ? demand.band : null);
 
   let title = $derived.by(() => {
-    const liq = t(`demand.phrase.${demand.liquidity}`);
+    const liq = t(`demand.phrase.${demand.liquidity}`, { volume: LIQUID_VOL, year: String(demand.usage?.year ?? '') });
     if (!demand.usage) return t('demand.noUsage', { liquidity: liq });
     const u = demand.usage;
     const parts = [
-      t('demand.share', { share: u.share.toLocaleString(formatLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }), category: u.category, year: u.year }),
+      t('demand.share', { share: u.share.toLocaleString(formatLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }), category: u.category, year: String(u.year) }),
       t(demand.inherited ? 'demand.measuredOnParent' : 'demand.measuredOn', { item: u.name }),
     ];
     if (band) parts.push(t('demand.mostlyMr', { from: band.from, to: band.to }));
@@ -75,15 +77,9 @@
   .liq-underpriced {
     color: var(--good);
   }
-  .liq-slow {
-    color: var(--fg);
-  }
-  /* Thin is a caution wherever it shows: amber with a dashed cue. */
-  .liq-thin {
-    color: var(--warn);
-    text-decoration: underline dashed var(--warn);
-    text-underline-offset: 2px;
-  }
+  .liq-few-players,
+  .liq-slow-to-sell,
+  .liq-part-year,
   .liq-unknown {
     color: var(--muted);
   }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { slowWhy } from '../../ui/SlowToSell.svelte';
   import { fitTable } from '../../ui/table-fit';
   // The stock comes from DE's worldState, which publishes it when the visit is
   // ANNOUNCED - days before he lands - so the decision can still be made
@@ -7,7 +8,7 @@
   // Sorted by plat-per-ducat, because "what are my ducats worth this rotation"
   // is the question, and his shelf order answers a different one.
   import { ducatBasket, stockIsCurrent } from '../../domain/baro-board';
-  import type { BaroValue, BaroVerdict } from '../../contracts/generated/domain';
+  import type { BaroRow, BaroValue, BaroVerdict } from '../../contracts/generated/domain';
   import ColumnGuide from '../selling/ColumnGuide.svelte';
   import { DomainResult } from '../selling/domain-result.svelte';
   import type { DucatPlan, ScrapCandidate } from '../../contracts/generated/domain';
@@ -91,8 +92,9 @@
   );
   let hiddenCount = $derived(rows.length - shown.length);
 
-  const verdictLabel = (verdict: BaroVerdict) => t(`baro.verdict.${verdict}`);
-  const verdictHint = (verdict: BaroVerdict) => t(`baro.hint.${verdict}`);
+  const verdictLabel = (verdict: BaroVerdict) => verdict === 'thin' ? t('table.slow') : t(`baro.verdict.${verdict}`);
+  // Baro's "thin" verdict is the shared label: the item's own sales decide it.
+  const verdictHint = (row: BaroRow) => row.verdict === 'thin' ? slowWhy(row.vol ?? 0) : t(`baro.hint.${row.verdict}`);
   const count = (n: number) => n.toLocaleString(formatLocale());
 
   function credits(n: number | null | undefined): string {
@@ -178,8 +180,8 @@
             <td class="num muted">{row.baseline == null ? '-' : `${plat(row.baseline, { useGrouping: false })}p`}</td>
             <td class="num">{per100Ducats(row.platPerDucat)}{row.platPerDucat == null ? '' : 'p'}</td>
             <td>
-              <span class="tag {row.verdict}" title={verdictHint(row.verdict)}>
-                {verdictLabel(row.verdict)}<span class="visually-hidden">: {verdictHint(row.verdict)}</span>
+              <span class="tag {row.verdict === 'thin' ? 'slow' : row.verdict}" title={verdictHint(row)}>
+                {verdictLabel(row.verdict)}<span class="visually-hidden">: {verdictHint(row)}</span>
               </span>
             </td>
           </tr>

@@ -463,8 +463,49 @@ describe('one answer per row', () => {
   });
 
   it('keeps only facts beside the name', () => {
-    const a = advice({ row_advice: sell, timing: 'peak', patience: true, crowded: false });
-    expect(a.nameTags).toEqual(['slow seller']);
+    const a = advice({ row_advice: sell, timing: 'peak', volume_48h: 4, crowded: false });
+    expect(a.nameTags).toEqual(['slow to sell']);
+  });
+
+  it('says a row is slow to sell once: under its sales, or beside the name where that column is not shown', () => {
+    const rows = [{ ...ROW, slug: 'slow', key: 'slow', volume_48h: 4 }, { ...ROW, slug: 'busy', key: 'busy', volume_48h: 5 }, { ...ROW, slug: 'none', key: 'none', volume_48h: 0 }];
+    const read = (visibleColumns: string[]) => {
+      const { container, unmount } = render(ResultsTable, { results: rows, deltas: new Map(), visibleColumns });
+      const out = [...container.querySelectorAll('tbody tr')].map((tr) => ({
+        name: tr.querySelector('td.col-name')!.textContent!.includes('slow to sell'),
+        volume: tr.querySelector('td.col-volume_48h')?.textContent?.replace(/\s+/g, ' ').trim(),
+        why: tr.querySelector('.slow')?.getAttribute('title'),
+      }));
+      unmount();
+      return out;
+    };
+    const why = ['4 sales in 48 hours. Expect to wait for a buyer, and treat the price as a guess.', undefined, 'No sales in 48 hours. Expect to wait for a buyer, and treat the price as a guess.'];
+    expect(read(['name', 'volume_48h'])).toEqual([
+      { name: false, volume: '4 slow to sell', why: why[0] }, { name: false, volume: '5', why: undefined }, { name: false, volume: '0 slow to sell', why: why[2] }]);
+    expect(read(['name', 'low_sell'])).toEqual([
+      { name: true, volume: undefined, why: why[0] }, { name: false, volume: undefined, why: undefined }, { name: true, volume: undefined, why: why[2] }]);
+  });
+
+  it('explains the label and the Played words in the column guide with one set of words and limits', async () => {
+    const { getByRole, container } = render(ResultsTable, { results: [ROW], deltas: new Map(), visibleColumns: ['name', 'sell_score', 'volume_48h', 'usage'] });
+    HTMLDialogElement.prototype.showModal ??= () => {};
+    await fireEvent.click(getByRole('button', { name: 'Column guide' }));
+    const guide = container.ownerDocument.body.textContent!;
+    expect(guide).toContain('Items below 3 trades / 48 h keep their priority but stay out of Top Picks.');
+    expect(guide).toContain('Under 5, the item is slow to sell');
+    expect(guide).toMatch(/“niche” sells though few players used it that year, and “slow” has under 5 sales in 48 hours/);
+    expect(guide).not.toMatch(/slow seller|thin/i);
+  });
+
+  it('filters by the label, and leaves crowded its own chip and tag', async () => {
+    const { container, getByRole } = render(ResultsTable, {
+      results: [{ ...ROW, slug: 'slow', key: 'slow', name: 'Slow', volume_48h: 3 }, { ...ROW, slug: 'many', key: 'many', name: 'Many', volume_48h: 90, crowded: true }],
+      deltas: new Map(), visibleColumns: ['name', 'volume_48h'],
+    });
+    expect(getByRole('button', { name: /^crowded 1/ })).toBeTruthy();
+    expect(container.querySelector('tbody .tag.crowded')?.textContent).toBe('crowded');
+    await fireEvent.click(getByRole('button', { name: /^slow to sell 1/ }));
+    expect([...container.querySelectorAll('tbody td.col-name a')].map((a) => a.textContent)).toEqual(['Slow']);
   });
 
   it('moves the answer beside the name where the Advice column is not shown, in a tag slot of its own', () => {
@@ -484,14 +525,167 @@ describe('one answer per row', () => {
     expect(tags).toEqual([['Wait', 'vaulted', '+1'], ['falling'], ['reprint'], ['vaulted', 'aug']]);
   });
 
-  it('filters by the reason the Advice column gives', async () => {
-    const { container, getByRole } = render(ResultsTable, {
-      results: [{ ...ROW, slug: 'high', key: 'high', name: 'High', timing: 'peak', row_advice: sell }, { ...ROW, slug: 'low', key: 'low', name: 'Low', timing: 'hold', row_advice: { act: 'wait', basis: 'price', overruled: false } }],
-      deltas: new Map(),
-      visibleColumns: ['name', 'advice'],
-    });
-    await getByRole('button', { name: /^dip/ }).click();
-    expect([...container.querySelectorAll('tbody td.col-name a')].map((a) => a.textContent)).toEqual(['Low']);
+  // Every answer the cell can give, the calendar's and the price's, beside a
+  // price position that says otherwise: the filter follows the cell.
+  const answers: Partial<SellRow>[] = [
+    { slug: 'cal-sell', timing: 'drop', row_advice: { act: 'sell_now', basis: 'calendar', overruled: false } },
+    { slug: 'high', timing: 'peak', row_advice: { act: 'sell_now', basis: 'price', overruled: false } },
+    { slug: 'cal-wait', timing: 'neutral', row_advice: { act: 'wait', basis: 'calendar', overruled: true } },
+    { slug: 'dip', timing: 'hold', row_advice: { act: 'wait', basis: 'price', overruled: false } },
+    { slug: 'fall', timing: 'drop', row_advice: { act: null, basis: 'price', overruled: false } },
+    { slug: 'again', timing: 'neutral', row_advice: { act: null, basis: 'calendar', overruled: false }, advice_cause: { kind: 'reprint', until: '2026-09-01' } },
+    { slug: 'quiet', timing: 'neutral', row_advice: null },
+  ];
+  const listed = (rows: Partial<SellRow>[]) => rows.map((r) => ({ ...ROW, vault_status: null, ...r, key: r.slug!, name: r.slug! }));
+  const names = (container: HTMLElement) => [...container.querySelectorAll('tbody td.col-name a')].map((a) => a.textContent);
+  async function pick(getByRole: (role: string, options: { name: string | RegExp }) => HTMLElement, option: RegExp) {
+    await fireEvent.click(getByRole('combobox', { name: 'Advice' }));
+    await fireEvent.click(getByRole('option', { name: option }));
+  }
+
+  it('filters by the answer each row shows, for every answer', async () => {
+    const { container, getByRole, queryByRole } = render(ResultsTable, { results: listed(answers), deltas: new Map(), visibleColumns: ['name', 'advice'] });
+    for (const [option, kept, shows] of [
+      [/^Sell now · 2$/, ['cal-sell', 'high'], 'Sell now'], [/^Wait · 2$/, ['cal-wait', 'dip'], 'Wait'],
+      [/^falling · 1$/, ['fall'], 'falling on heavy selling'], [/^reprint · 1$/, ['again'], 'Resurgence until Sep 1'],
+    ] as const) {
+      await pick(getByRole, option);
+      expect(names(container)).toEqual(kept);
+      for (const cell of container.querySelectorAll('tbody td.col-advice')) expect(cell.textContent).toContain(shows);
+    }
+    await pick(getByRole, /^Any$/);
+    expect(names(container)).toHaveLength(answers.length);
+    for (const old of [/^near high/, /^dip/, /^falling/]) expect(queryByRole('button', { name: old })).toBeNull();
+  });
+
+  // Each count is what picking it would leave, so nothing offered is empty.
+  it('counts answers over the rows the chips and the name search leave, and chips over the rows the answer leaves', async () => {
+    vi.useFakeTimers();
+    try {
+      const rows = listed([
+        { slug: 'vault-wait', row_advice: calendar('wait'), vault_status: 'vaulted' },
+        { slug: 'vault-wait-2', row_advice: calendar('wait'), vault_status: 'vaulted', is_augment: true },
+        { slug: 'plain-sell', row_advice: calendar('sell_now') },
+        { slug: 'aug-sell', row_advice: calendar('sell_now'), is_augment: true },
+      ]);
+      const { container, getByRole, getAllByRole, queryByRole } = render(ResultsTable, { results: rows, deltas: new Map(), visibleColumns: ['name', 'advice'] });
+      const offered = async () => {
+        await fireEvent.click(getByRole('combobox', { name: 'Advice' }));
+        const out = getAllByRole('option').map((o) => o.getAttribute('data-value') === 'any' ? 'Any' : o.textContent!.trim());
+        await fireEvent.keyDown(getByRole('combobox', { name: 'Advice' }), { key: 'Escape' });
+        return out;
+      };
+      const chips = () => [...container.querySelectorAll('.pill-chip')].map((c) => c.textContent!.trim());
+      const search = async (text: string) => {
+        await fireEvent.input(getByRole('textbox'), { target: { value: text } });
+        await vi.advanceTimersByTimeAsync(200);
+      };
+      expect(await offered()).toEqual(['Any', 'Sell now · 2', 'Wait · 2']);
+      expect(chips()).toEqual(['vaulted 2', 'aug 2']);
+
+      await fireEvent.click(getByRole('button', { name: /^vaulted/ }));
+      expect(await offered()).toEqual(['Any', 'Wait · 2']);
+      // Chips widen each other, so one being on takes nothing from the next.
+      expect(chips()).toEqual(['vaulted 2', 'aug 2']);
+      await fireEvent.click(getByRole('button', { name: /^vaulted/ }));
+
+      await pick(getByRole, /^Sell now/);
+      expect(chips()).toEqual(['aug 1']);
+      expect(await offered()).toEqual(['Any', 'Sell now · 2', 'Wait · 2']);
+      await search('plain');
+      expect(chips()).toEqual([]);
+      expect(await offered()).toEqual(['Any', 'Sell now · 1']);
+      await pick(getByRole, /^Any$/);
+      await search('vault');
+      expect(await offered()).toEqual(['Any', 'Wait · 2']);
+      expect(chips()).toEqual(['vaulted 2', 'aug 1']);
+      // The control stays while a search leaves no answer, so it cannot jump.
+      await search('nothing');
+      expect(queryByRole('combobox', { name: 'Advice' })).not.toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
+  // A chip another filter left with no rows goes away once it is off.
+  it('keeps keyboard focus beside a chip that disappears when it is switched off', async () => {
+    const rows = listed([
+      { slug: 'vault-wait', row_advice: calendar('wait'), vault_status: 'vaulted' },
+      { slug: 'aug-sell', row_advice: calendar('sell_now'), is_augment: true },
+      { slug: 'aug-crowded', row_advice: calendar('sell_now'), is_augment: true, crowded: true },
+    ]);
+    const { getByRole, queryByRole } = render(ResultsTable, { results: rows, deltas: new Map(), visibleColumns: ['name', 'advice'] });
+    const chip = (name: RegExp) => getByRole('button', { name });
+    const press = async (el: HTMLElement) => { el.focus(); await fireEvent.click(el); await new Promise((done) => requestAnimationFrame(done)); };
+    await press(chip(/^vaulted/));
+    await press(chip(/^aug/));
+    await pick(getByRole, /^Sell now/);
+    await press(chip(/^vaulted 0/));
+    expect(queryByRole('button', { name: /^vaulted/ })).toBeNull();
+    expect(document.activeElement).toBe(chip(/^aug/));
+    // A chip that stays keeps its focus.
+    await press(chip(/^aug/));
+    expect(document.activeElement).toBe(chip(/^aug/));
+  });
+
+  it('hands focus to the Advice list when no chip is left', async () => {
+    const rows = listed([{ slug: 'a', row_advice: calendar('wait'), is_augment: true }, { slug: 'b', row_advice: calendar('sell_now'), is_augment: true }, { slug: 'c', row_advice: calendar('sell_now') }]);
+    const { getByRole, rerender } = render(ResultsTable, { results: rows, deltas: new Map(), visibleColumns: ['name', 'advice'] });
+    const aug = () => getByRole('button', { name: /^aug/ });
+    await fireEvent.click(aug());
+    await rerender({ results: rows.slice(2) });
+    aug().focus();
+    await fireEvent.click(aug());
+    await new Promise((done) => requestAnimationFrame(done));
+    expect(document.activeElement).toBe(getByRole('combobox', { name: 'Advice' }));
+  });
+
+  it('gives a part whose copies all go into a set no answer, in the filter and beside its name', async () => {
+    const used = { slug: 'used', row_advice: calendar('sell_now'), in_sets: 2, sellable: 0 };
+    const rows = listed([used, { ...used, slug: 'spare', sellable: 1 }]);
+    const { container, getByRole, unmount } = render(ResultsTable, { results: rows, deltas: new Map(), visibleColumns: ['name', 'advice'] });
+    expect(container.querySelector('tbody td.col-advice')!.textContent).toContain('in set');
+    await pick(getByRole, /^Sell now · 1$/);
+    expect(names(container)).toEqual(['spare']);
+    unmount();
+    const hidden = render(ResultsTable, { results: rows, deltas: new Map(), visibleColumns: ['name', 'low_sell'] });
+    expect([...hidden.container.querySelectorAll('tbody td.col-name')].map((c) => c.textContent!.includes('Sell now'))).toEqual([false, true]);
+  });
+
+  it('explains falling and reprint in the list, where they are picked', async () => {
+    const { getByRole } = render(ResultsTable, { results: listed(answers), deltas: new Map(), visibleColumns: ['name', 'advice'] });
+    await fireEvent.click(getByRole('combobox', { name: 'Advice' }));
+    const about = (name: RegExp) => document.getElementById(getByRole('option', { name }).getAttribute('aria-describedby') ?? '')?.textContent;
+    expect(about(/^falling · 1$/)).toBe('Near its low on heavy selling, so waiting may not pay');
+    expect(about(/^reprint · 1$/)).toBe('Back in Prime Resurgence, so more copies are coming');
+    expect(about(/^Wait/)).toBeUndefined();
+  });
+
+  it('narrows the tag chips instead of widening them, and clears with them', async () => {
+    const rows = listed([{ ...answers[0], vault_status: 'vaulted' }, answers[1]!, { ...answers[2], vault_status: 'vaulted' }]);
+    const onfiltered = vi.fn();
+    const { container, getByRole, rerender } = render(ResultsTable, { results: rows, deltas: new Map(), visibleColumns: ['name', 'advice'], onfiltered });
+    await fireEvent.click(getByRole('button', { name: /^vaulted/ }));
+    await pick(getByRole, /^Sell now/);
+    expect(names(container)).toEqual(['cal-sell']);
+    expect(onfiltered).toHaveBeenLastCalledWith([expect.objectContaining({ slug: 'cal-sell' })], true);
+    // Only a rescan can leave the pair with no row; one button drops both.
+    await rerender({ results: rows.slice(1) });
+    expect(names(container)).toEqual([]);
+    await fireEvent.click(getByRole('button', { name: 'Clear filters' }));
+    expect(names(container)).toHaveLength(2);
+    expect(getByRole('button', { name: /^vaulted/ }).getAttribute('aria-pressed')).toBe('false');
+    expect(getByRole('combobox', { name: 'Advice' }).textContent).toContain('Any');
+    expect(onfiltered).toHaveBeenLastCalledWith(expect.anything(), false);
+  });
+
+  it('keeps saying what it hides when a rescan leaves no row with that answer', async () => {
+    const { container, getByRole, rerender } = render(ResultsTable, { results: listed(answers), deltas: new Map(), visibleColumns: ['name', 'advice'] });
+    await pick(getByRole, /^reprint/);
+    await rerender({ results: listed(answers.slice(0, 2)) });
+    expect(names(container)).toEqual([]);
+    expect(getByRole('combobox', { name: 'Advice' }).textContent).toContain('reprint · 0');
+    await fireEvent.click(getByRole('button', { name: 'Clear filters' }));
+    expect(names(container)).toHaveLength(2);
+    expect(getByRole('combobox', { name: 'Advice' }).textContent).toContain('Any');
   });
 });
 

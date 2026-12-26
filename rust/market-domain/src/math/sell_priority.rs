@@ -13,11 +13,17 @@
 //! that reading for callers that pass raw numbers.
 
 /// Below this many closed trades / 48 h the book is too thin to trust its
-/// latest prices - the ask clamp, the trend badges and the thin liquidity
-/// class share it. The views read it from the generated web bindings;
+/// latest prices - the ask clamp, the trend badges and the slow to sell
+/// label share it. The views read it from the generated web bindings;
 /// `tests/fixtures/sell-priority/liquidity-boundary.json` pins the clamp's
 /// side of the line.
 pub const LIQUID_VOL: f64 = 5.0;
+/// Whether an item is "slow to sell", the one liquidity label every view
+/// shows: a listing waits for a buyer, and so few sales make the price less
+/// certain. It only informs; Top picks have their own, lower bar.
+pub fn slow_to_sell(vol: f64) -> bool {
+    vol < LIQUID_VOL
+}
 /// An ask this many times under the median is a troll or stale undercut, not
 /// a price: the clearing price falls back to [`reference_median`], and the live-ask read
 /// of the listing rules (`crate::listing`) skips to the next ask.
@@ -93,9 +99,10 @@ pub fn best_by_score(scores: &[f64], cap: usize) -> Vec<usize> {
 pub fn is_pick(sellable: f64, patience: bool, hold: bool, score: f64) -> bool {
     sellable > 0.0 && !patience && !hold && score >= MIN_PICK_SCORE
 }
-/// At/under this 48 h volume a listing barely moves - flagged `patience`.
-/// The patience bar has no TypeScript copy: the score that carries it is native.
-const PATIENCE_VOL: f64 = 3.0;
+/// Under this many sales in 48 h a listing barely moves: it is flagged
+/// `patience` and is no Top pick. The views print it from the generated web
+/// bindings.
+pub const MIN_PICK_VOL: f64 = 3.0;
 pub const DEAD_SHARE: f64 = 0.15;
 pub const POPULAR_SHARE: f64 = 1.0;
 
@@ -272,7 +279,7 @@ pub fn score_row_weighted(owned: f64, m: &PricedEntry, usage_share: Option<f64>)
     let units_today = owned.min(daily_sales);
     SellScore {
         sell_score: units_today * price * liquidity_weight(usage_share),
-        patience: vol < PATIENCE_VOL,
+        patience: vol < MIN_PICK_VOL,
     }
 }
 
@@ -389,6 +396,14 @@ mod tests {
     fn score_caps_at_what_you_own() {
         let r = score_row(1.0, &m(100.0, 20.0, 25.0, 0.0, 0.0));
         assert_eq!(r.sell_score, 20.0); // min(1, 50) × 20
+    }
+
+    #[test]
+    fn slow_to_sell_starts_under_five_sales_and_leaves_the_pick_bar_alone() {
+        assert!([0.0, 2.0, 3.0, 4.0].into_iter().all(slow_to_sell));
+        assert!(!slow_to_sell(5.0));
+        let three = score_row(5.0, &m(3.0, 200.0, 220.0, 0.0, 0.0));
+        assert!(is_pick(5.0, three.patience, false, three.sell_score));
     }
 
     #[test]
