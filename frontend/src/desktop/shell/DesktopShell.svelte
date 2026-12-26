@@ -143,6 +143,12 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   const routines = untrack(() => new RoutineController(store));
   const sidebar = untrack(() => new SidebarLayout(store));
   let shellElement = $state<HTMLElement>();
+  /** The view list scrolls on a short window, and a view can open from
+   *  anywhere, so the list follows it. */
+  const showCurrentView = (list: HTMLElement) => {
+    void effectiveView;
+    list.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+  };
   function startResize(event: PointerEvent) {
     if (event.button !== 0 || !shellElement) return;
     event.preventDefault();
@@ -788,7 +794,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   {#if isDesktopRuntime() && !/Windows/.test(navigator.userAgent)}<ResizeEdges chrome={windowChrome} inset={!previewWindow} />{/if}
   {#if showWorkspace}
   <aside data-shell class="sidebar" onpointerover={showTip} onpointerleave={hideTip} onfocusin={showTip} onfocusout={hideTip}>
-    <nav data-shell aria-label={t('shell.views')}>
+    <nav data-shell aria-label={t('shell.views')} {@attach showCurrentView}>
       <div data-shell class="nav-group">
         <div data-shell class="nav-label">{t('shell.group.trade')}</div>
         <button data-shell type="button" class={['nav-item', { active: effectiveView === 'sell' }]} data-testid="nav-sell" aria-current={effectiveView === 'sell' ? 'page' : undefined} onclick={() => filters.setView('sell')}>

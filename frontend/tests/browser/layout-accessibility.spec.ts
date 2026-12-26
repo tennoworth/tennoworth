@@ -85,6 +85,40 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 }
 
+test('focus on the current view is drawn clear of the edge of its fill', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample');
+  const current = page.locator('.sidebar [aria-current="page"]');
+  await expect(current).toBeVisible();
+  for (let i = 0; i < 2; i++) await page.keyboard.press('F6');
+  await expect(current).toBeFocused();
+  const ring = await current.evaluate((node) => {
+    const { outlineOffset, outlineWidth } = getComputedStyle(node);
+    return parseFloat(outlineOffset) + parseFloat(outlineWidth);
+  });
+  expect(ring, 'the fill shows around the ring').toBeLessThanOrEqual(-2);
+});
+
+for (const [width, height] of [[1280, 800], [1200, 480]] as const) {
+  test(`the current view stays in sight in the sidebar at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/?preview-desktop&sample');
+    await expect(page.locator('.sidebar [aria-current="page"]')).toBeVisible();
+    for (const view of ['Settings', 'My orders', 'Sell']) {
+      await page.keyboard.press('Control+k');
+      await page.keyboard.type(view);
+      await page.keyboard.press('Enter');
+      const current = page.locator('.sidebar [aria-current="page"]');
+      await expect(current).toContainText(view);
+      await expect.poll(() => current.evaluate((node) => {
+        const list = node.closest('nav')!;
+        const [item, box] = [node.getBoundingClientRect(), list.getBoundingClientRect()];
+        const fade = parseFloat(getComputedStyle(list).getPropertyValue('--scroll-fade-b')) || 0;
+        return Math.min(item.top - box.top, box.bottom - fade - item.bottom);
+      }), view).toBeGreaterThanOrEqual(-0.5);
+    }
+  });
+}
+
 /** Turns the wheel over a focused number, up and then down: its value stays. */
 async function steady(page: Page, field: Locator) {
   const value = await field.inputValue();

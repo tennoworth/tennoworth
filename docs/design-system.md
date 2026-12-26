@@ -258,7 +258,9 @@ and the Alt+Space system menu are not offered. Below 900px (the browser
 preview only) the buttons take a row of their own above the stacked strip.
 The desktop window opens 880px tall, so every view in the sidebar and its foot
 show without scrolling, and shrinks to the screen's usable height on a shorter
-screen. In the shell only the workspace scrolls: the page itself never does, so content
+screen. There the view list scrolls and keeps the current view in sight, clear
+of its fade, however the view was opened; the focus ring on the current view is
+drawn inside its ink fill. In the shell only the workspace scrolls: the page itself never does, so content
 inside the workspace is positioned against it, never against the page.
 The desktop window's minimum width is 1200px: the widest view, Sell, fits
 beside the full sidebar from 1360px and beside the icon rail from 1200px,

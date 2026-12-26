@@ -304,6 +304,7 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    scroll-padding-block: 2rem;
     display: flex;
     flex-direction: column;
   }
@@ -342,7 +343,7 @@
   /* Drawn inside: the view list scrolls, and an outer ring was clipped to two
      lines that read as separators. */
   .nav-item:focus-visible[data-shell] { outline-offset: -2px; }
-  .nav-item.active:focus-visible[data-shell] { outline-color: var(--on-ink); }
+  .nav-item.active:focus-visible[data-shell] { outline-color: var(--on-ink); outline-offset: -4px; }
   .nav-item.active[data-shell] {
     color: var(--fg);
     border-left-color: var(--accent);
