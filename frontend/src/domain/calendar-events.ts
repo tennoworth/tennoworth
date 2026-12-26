@@ -92,10 +92,11 @@ export function calendarEvents(
 }
 
 /** How many confirmed dates still ahead or under way are known to touch what the
- *  player holds. One whose reach is unknown is left out rather than guessed. */
-export function affectingCount(market: Market | null | undefined, owned: Map<string, OwnedRecord>, now: number, hidden: readonly EventKind[]): number {
+ *  player holds. One whose reach is unknown is left out rather than guessed, and
+ *  so is Baro's visit beside a page that already shows it. */
+export function affectingCount(market: Market | null | undefined, owned: Map<string, OwnedRecord>, now: number, hidden: readonly EventKind[], besideBaro = false): number {
   return calendarEvents(market, null, now, owned)
-    .filter(event => !event.estimate && !hidden.includes(event.kind) && eventEnd(event) >= now && (event.affects?.length ?? 0) > 0).length;
+    .filter(event => !event.estimate && !hidden.includes(event.kind) && !(besideBaro && event.kind === 'baro') && eventEnd(event) >= now && (event.affects?.length ?? 0) > 0).length;
 }
 
 /** The moment an event matters most from `now`: its start, or its end once under way. */

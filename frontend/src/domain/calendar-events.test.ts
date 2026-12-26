@@ -129,6 +129,10 @@ describe('calendarEvents', () => {
     expect(affectingCount(data, owned('protea_prime_set', 'primed_fury'), NOW, [])).toBe(2);
     expect(affectingCount(data, owned('protea_prime_set', 'primed_fury'), NOW, ['event'])).toBe(1);
     expect(affectingCount(data, owned('other'), NOW, [])).toBe(0);
+    // The Baro page leaves out the visit it already shows, whatever is hidden.
+    const visit = { ...data, baro: { ...data.baro!, inventory: [{ item: 'Primed Fury', slug: 'primed_fury', ducats: 1, credits: 1 }], inventory_for: data.baro!.activation } } as Market;
+    expect(affectingCount(visit, owned('primed_fury'), NOW, [])).toBe(2);
+    expect(affectingCount(visit, owned('primed_fury'), NOW, [], true)).toBe(1);
     expect(affectingCount(data, owned(), NOW, [])).toBe(0);
     expect(affectingCount(null, owned('protea_prime_set'), NOW, [])).toBe(0);
   });

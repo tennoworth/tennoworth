@@ -74,7 +74,7 @@ test('What is coming is listed only in Calendar, and Baro and Routines link to i
   }
 });
 
-test('Baro and Routines count the coming dates that touch held items, and only those', async ({ page }) => {
+test('Baro and Routines count the calendar dates that touch held items, and only those', async ({ page }) => {
   await page.clock.install({ time: taken });
   let held = 'akbolto_prime_set';
   await page.route('**/market.json', async (route) => {
@@ -84,16 +84,19 @@ test('Baro and Routines count the coming dates that touch held items, and only t
     const to = new Date(taken.getTime() + 20 * 86_400_000).toISOString();
     market.calendar.resurgence = [];
     market.calendar.resurgence_current = { from, to, frames: [held], sets: [held] };
-    market.de.vault_rotation = [];
+    // DE's list of the same rotation, all of it matched.
+    market.de.vault_rotation = [{ activation: from, expiry: to, items: ['/Lotus/StoreItems/Weapons/Tenno/Akimbo/AkboltoPrime'] }];
+    market.baro = { activation: from, expiry: to, location: 'Sample Relay', inventory_for: from, inventory: [{ item: 'Held', slug: held, ducats: 1, credits: 1 }] };
     await route.fulfill({ response, json: market });
   });
   const nav = (name: RegExp) => page.locator('.sidebar').getByRole('button', { name });
   const pane = page.locator('.view-pane:not([hidden])');
   await page.goto('/?preview-desktop&sample=session-sets');
-  for (const view of [/^Baro/, /^Routines/]) {
-    await nav(view).click();
-    await expect(pane.getByText('What’s coming · 1 affects items you hold')).toBeVisible();
-  }
+  // The Baro page already shows his visit, so its link leaves that out.
+  await nav(/^Baro/).click();
+  await expect(pane.getByText('On the calendar · 1 date affects items you hold')).toBeVisible();
+  await nav(/^Routines/).click();
+  await expect(pane.getByText('On the calendar · 2 dates affect items you hold')).toBeVisible();
   await pane.getByRole('button', { name: 'Open calendar' }).click();
   await expect(page.getByRole('button', { name: /Prime Resurgence: Akbolto Prime/ })).toContainText(/You hold \d affected item/);
   // A kind hidden in the Calendar is not counted beside its link either.

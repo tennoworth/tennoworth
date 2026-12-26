@@ -120,12 +120,19 @@ const UNKNOWN_BECAUSE: Partial<Record<CalendarEvent['kind'], MessageKey>> = {
   baro: 'cal.unknown.baro', resurgence: 'cal.unknown.resurgence', event: 'feed.reachRewards',
 };
 
+/** Why it cannot be said in full what an event touches: its list is not out or
+ *  not known, or something on it is not an item the app could identify. */
+function unknownBecause({ kind, text }: CalendarEvent): string | null {
+  const listed = text.kind === 'baro' ? text.stock > 0 : text.kind === 'resurgence' && text.packs !== null;
+  const because = listed ? 'cal.unknown.unmatched' : UNKNOWN_BECAUSE[kind];
+  return because ? t(because) : null;
+}
+
 /** What an event touches in the inventory, in a tile's few words and in full.
  *  "Nothing you hold" is said only in full, and only when it is known. */
 export function reachWords(event: CalendarEvent): { held: boolean; short: string | null; full: string; why: string | null } | null {
   const count = event.affects?.length ?? 0;
-  const because = UNKNOWN_BECAUSE[event.kind];
-  const why = because ? t(because) : null;
+  const why = unknownBecause(event);
   switch (event.reach) {
     case 'hits': return { held: true, short: t('cal.youHold', { count }), full: t('cal.youHoldStop', { count }), why: null };
     case 'partial-hits': return { held: true, short: t('feed.atLeast', { count }), full: t('feed.atLeast', { count }), why };

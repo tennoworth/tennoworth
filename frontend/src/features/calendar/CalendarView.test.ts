@@ -74,7 +74,8 @@ describe('CalendarView', () => {
 
   it('says on desktop how many held items an event touches', async () => {
     const owned = new Map([['protea_prime_set|', { slug: 'protea_prime_set', count: 1, name: '', type: '', subtype: null, kept_lvl: null, leveled: 0 }]]);
-    const listed = { ...market, calendar: { resurgence_current: { ...market.calendar!.resurgence_current!, sets: ['protea_prime_set'] } } } as Market;
+    const listed = { ...market, calendar: { resurgence_current: { ...market.calendar!.resurgence_current!, sets: ['protea_prime_set'] } },
+      de: { vault_rotation: [{ activation: '2026-10-01T18:00:00Z', expiry: '2026-10-29T18:00:00Z', items: ['/Lotus/StoreItems/Powersuits/Protea/ProteaPrime'] }] } } as Market;
     render(CalendarView, { props: { market: listed, owned, now: NOW, surface: 'desktop' } });
     expect(screen.getByText('You hold 1 affected item')).toBeTruthy();
   });
@@ -136,7 +137,7 @@ describe('CalendarView on the desktop', () => {
     ...market,
     baro: { ...market.baro!, inventory: [{ item: 'Primed Fury', slug: 'primed_fury', ducats: 350 }, { item: 'Ki’Teer Sekhara', ducats: 200 }], inventory_for: '2026-10-16T13:00:00Z' },
     calendar: { ...market.calendar, primes: { protea_prime_set: { name: 'Protea Prime', vaulted: true }, epitaph_prime_set: { name: 'Epitaph Prime', vaulted: true } } },
-    de: { ...market.de, vault_rotation: [{ activation: '2026-10-01T18:00:00Z', expiry: '2026-10-29T18:00:00Z', items: [pack('Protea'), pack('Epitaph'), pack('Other')] }] },
+    de: { ...market.de, vault_rotation: [{ activation: '2026-10-01T18:00:00Z', expiry: '2026-10-29T18:00:00Z', items: [pack('Protea'), pack('Epitaph'), '/Lotus/StoreItems/Types/Items/ShipDecos/ProteaPrimeBobbleHead'] }] },
     event_rewards: { goals: { sure: goal('sure', 'complete', 'primed_fury'), part: goal('part', 'partial', 'primed_fury'), blank: goal('blank', 'unknown', '') } },
     surface_provenance: { 'world.goals': { disposition: 'published_fresh', attempted_at: at, data_fetched_at: at } },
   } as unknown as Market;
@@ -170,6 +171,23 @@ describe('CalendarView on the desktop', () => {
     const rotation = await open(/Prime Resurgence: Protea Prime/);
     expect(rotation).toContain('3 packs');
     expect(rotation).toContain('You hold 1 affected item');
+  });
+
+  it('counts a held relic Varzia sells, and says what her supply does to it', async () => {
+    const relic = '/Lotus/StoreItems/Types/Game/Projections/T3VoidProjectionProteaVaultABronze';
+    const items = [...full.de!.vault_rotation![0].items!, relic];
+    const offer = { ...market.calendar!.resurgence_current!, sets: ['protea_prime_set', 'epitaph_prime_set'], relics: ['neo_h5_relic'] };
+    const selling = (paths: string[]) => ({ ...full, calendar: { ...full.calendar, resurgence_current: offer }, de: { ...full.de, vault_rotation: [{ ...full.de!.vault_rotation![0], items: paths }] } });
+    board({ market: selling(items), owned: holding('neo_h5_relic') });
+    const rotation = await open(/Prime Resurgence: Protea Prime/);
+    expect(rotation).toContain('You hold 1 affected item.');
+    expect(rotation).toContain('Fresh supply tends to keep those relics and their parts cheap');
+    cleanup();
+    board({ market: selling([...items, relic.replace('T3', 'T4')]), owned: holding('other') });
+    const partial = await open(/Prime Resurgence: Protea Prime/);
+    expect(partial).toContain('reach unknown');
+    expect(partial).toContain('Some of what is on sale could not be matched to market items');
+    expect(partial).not.toContain('Nothing you hold is affected');
   });
 
   it('lists a rotation only DE has announced', () => {

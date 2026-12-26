@@ -449,7 +449,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let unreadNotifications = $derived(session.unreadNotifications);
   let displayNow = $derived(session.displayNow);
   // The Calendar's own kinds, so the count beside its link matches what it opens.
-  let affectingDates = $derived(effectiveView === 'baro' || effectiveView === 'routines' ? affectingCount(inventory.market, inventory.resolved.owned, displayNow, savedCalendar(store, 'desktop').hidden) : 0);
+  let affectingDates = $derived(effectiveView === 'baro' || effectiveView === 'routines' ? affectingCount(inventory.market, inventory.resolved.owned, displayNow, savedCalendar(store, 'desktop').hidden, effectiveView === 'baro') : 0);
   // Bug reports ask for the version, so show it where people look for it.
   let versionLabel = $derived(desktopAppVersion ? `v${desktopAppVersion} · ${APP_COMMIT}` : APP_COMMIT);
 

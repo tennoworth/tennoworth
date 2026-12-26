@@ -112,10 +112,11 @@
   const calendarSample = {
     updated_at: calendarAt(0), platform: 'pc', item_count: 0, catalog_count: 0, catalog: {}, items: {},
     baro: { activation: calendarAt(3), expiry: calendarAt(5), location: 'Sample Relay', inventory: [{ item: 'Sample Mod', slug: 'sample_mod', ducats: 300, credits: 100000 }, { item: 'Sample Ornament', ducats: 100, credits: 50000 }], inventory_for: calendarAt(3) },
-    calendar: { resurgence_current: { from: calendarAt(-12), to: calendarAt(16), frames: ['sample_prime_set', 'example_prime_set'], sets: ['sample_prime_set', 'example_prime_set', 'sample_blade_prime_set', 'sample_bow_prime_set'] } },
+    calendar: { resurgence_current: { from: calendarAt(-12), to: calendarAt(16), frames: ['sample_prime_set', 'example_prime_set'], sets: ['sample_prime_set', 'example_prime_set', 'sample_blade_prime_set', 'sample_bow_prime_set'], relics: ['sample_s1_relic'] } },
     event_rewards: { goals: { sample: { id: 'sample', source: 'goal' as const, title: 'Sample Operation', starts_at: calendarAt(-6), ends_at: calendarAt(8), completeness: 'partial' as const, groups: [{ kind: 'final' as const, credits: 50000, rewards: [{ unique: '/sample', name: 'Sample Mod', slug: 'sample_mod', quantity: 1 }, { unique: '/other', name: 'Unmatched Reward', quantity: 1 }] }] } } },
     surface_provenance: { 'world.goals': { disposition: 'merged_partial' as const, attempted_at: calendarAt(0), data_fetched_at: calendarAt(-9) } },
     de: {
+      vault_rotation: [{ activation: calendarAt(-12), expiry: calendarAt(16), items: ['Powersuits/Sample/SamplePrime', 'Powersuits/Example/ExamplePrime', 'Weapons/Sample/SampleBladePrime', 'Weapons/Sample/SampleBowPrime', 'Types/Game/Projections/T1VoidProjectionSampleBronze'].map((path) => `/Lotus/StoreItems/${path}`) }],
       alerts: [{ id: 'sample-alert', activation: calendarAt(-1), expiry: calendarAt(2), credits: 10000, rewards: [{ item: 'Sample Resource', count: 50000 }] }],
       boosters: [{ activation: calendarAt(1), expiry: calendarAt(4), upgrade: 'GAMEPLAY_PICKUP_AMOUNT', operation: 'MULTIPLY', value: 2 }],
       deals: [{ item: 'Sample Store Item', expiry: calendarAt(1), discount: 40, sale_price: 114 }],

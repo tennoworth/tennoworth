@@ -16567,9 +16567,10 @@ msgstr "Возрождение · {names}"
 
 #. Event description.
 #, fuzzy
+#| msgid "Varzia sells {names} relics. Fresh supply tends to keep their parts cheap until the rotation ends; prices usually recover afterwards."
 msgctxt "cal.resurgence.detail"
-msgid "Varzia sells {names} relics. Fresh supply tends to keep their parts cheap until the rotation ends; prices usually recover afterwards."
-msgstr "Varzia продаёт реликвии: {names}. Новое предложение обычно держит цены их частей низкими до конца ротации; потом цены, как правило, восстанавливаются."
+msgid "Varzia sells {names} relics. Fresh supply tends to keep those relics and their parts cheap until the rotation ends; prices usually recover afterwards."
+msgstr "Varzia продаёт реликвии: {names}. Новое предложение обычно держит цены этих реликвий и их частей низкими до конца ротации; потом цены, как правило, восстанавливаются."
 
 #. Event title.
 #, fuzzy
@@ -17002,6 +17003,12 @@ msgctxt "cal.unknown.resurgence"
 msgid "We don’t have the full list of what Varzia sells in this rotation."
 msgstr "У нас нет полного списка того, что Варзия продаёт в этой ротации."
 
+#. Under “reach unknown” or “affects at least N you hold”, when the list of what Baro or Varzia sells is known but not all of it could be identified.
+#, fuzzy
+msgctxt "cal.unknown.unmatched"
+msgid "Some of what is on sale could not be matched to market items, so it may include something you hold."
+msgstr "Часть товаров не удалось сопоставить с предметами рынка, поэтому среди них может быть то, что у вас есть."
+
 #. Note.
 #, fuzzy
 msgctxt "cal.youHold"
@@ -17216,11 +17223,12 @@ msgctxt "cal.open"
 msgid "Open calendar"
 msgstr "Открыть календарь"
 
-#. Beside the Open calendar button, when some of the coming dates touch what the player holds.
+#. Beside the Open calendar button: how many dates on the calendar, running or ahead, touch what the player holds.
 #, fuzzy
+#| msgid "{count, plural, one {What’s coming · # affects items you hold} other {What’s coming · # affect items you hold}}"
 msgctxt "feed.titleAffects"
-msgid "{count, plural, one {What’s coming · # affects items you hold} other {What’s coming · # affect items you hold}}"
-msgstr "{count, plural, one {Что впереди · # затрагивает ваши предметы} few {Что впереди · # затрагивают ваши предметы} many {Что впереди · # затрагивают ваши предметы} other {Что впереди · # затрагивает ваши предметы}}"
+msgid "{count, plural, one {On the calendar · # date affects items you hold} other {On the calendar · # dates affect items you hold}}"
+msgstr "{count, plural, one {В календаре · # дата затрагивает ваши предметы} few {В календаре · # даты затрагивают ваши предметы} many {В календаре · # дат затрагивают ваши предметы} other {В календаре · # даты затрагивают ваши предметы}}"
 
 #. Beside the Open calendar button on Baro and Routines.
 #, fuzzy

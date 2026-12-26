@@ -16567,9 +16567,10 @@ msgstr "重生 · {names}"
 
 #. Event description.
 #, fuzzy
+#| msgid "Varzia sells {names} relics. Fresh supply tends to keep their parts cheap until the rotation ends; prices usually recover afterwards."
 msgctxt "cal.resurgence.detail"
-msgid "Varzia sells {names} relics. Fresh supply tends to keep their parts cheap until the rotation ends; prices usually recover afterwards."
-msgstr "Varzia 出售 {names} 的遗物。新增的供应往往会让其部件在轮换结束前保持低价；之后价格通常会回升。"
+msgid "Varzia sells {names} relics. Fresh supply tends to keep those relics and their parts cheap until the rotation ends; prices usually recover afterwards."
+msgstr "Varzia 出售 {names} 的遗物。新增的供应往往会让这些遗物及其部件在轮换结束前保持低价；之后价格通常会回升。"
 
 #. Event title.
 #, fuzzy
@@ -17002,6 +17003,12 @@ msgctxt "cal.unknown.resurgence"
 msgid "We don’t have the full list of what Varzia sells in this rotation."
 msgstr "我们没有 Varzia 在本次轮换中出售物品的完整清单。"
 
+#. Under “reach unknown” or “affects at least N you hold”, when the list of what Baro or Varzia sells is known but not all of it could be identified.
+#, fuzzy
+msgctxt "cal.unknown.unmatched"
+msgid "Some of what is on sale could not be matched to market items, so it may include something you hold."
+msgstr "部分在售物品无法匹配到市场物品，因此其中可能有你持有的物品。"
+
 #. Note.
 #, fuzzy
 msgctxt "cal.youHold"
@@ -17216,11 +17223,12 @@ msgctxt "cal.open"
 msgid "Open calendar"
 msgstr "打开日程"
 
-#. Beside the Open calendar button, when some of the coming dates touch what the player holds.
+#. Beside the Open calendar button: how many dates on the calendar, running or ahead, touch what the player holds.
 #, fuzzy
+#| msgid "{count, plural, one {What’s coming · # affects items you hold} other {What’s coming · # affect items you hold}}"
 msgctxt "feed.titleAffects"
-msgid "{count, plural, one {What’s coming · # affects items you hold} other {What’s coming · # affect items you hold}}"
-msgstr "{count, plural, other {即将发生 · # 项影响你持有的物品}}"
+msgid "{count, plural, one {On the calendar · # date affects items you hold} other {On the calendar · # dates affect items you hold}}"
+msgstr "{count, plural, other {日程 · # 个日期影响你持有的物品}}"
 
 #. Beside the Open calendar button on Baro and Routines.
 #, fuzzy

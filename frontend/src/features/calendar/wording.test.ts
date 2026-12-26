@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { i18n } from '../../i18n/i18n.svelte';
+import type { CalendarText } from '../../domain/calendar-events';
 import { eventWords, reachWords } from './wording';
 
 afterEach(() => i18n.use('en'));
@@ -30,13 +31,19 @@ describe('eventWords', () => {
   });
 
   it('gives each unknown reach its own reason', () => {
-    const why = (kind: 'baro' | 'resurgence' | 'event', reach: 'unknown' | 'partial-hits' | 'none' = 'unknown') =>
-      reachWords({ id: 'x', kind, from: 0, to: 1, text: { kind: 'baro-estimate' }, estimate: false, source: 'worldstate', reach })?.why;
+    const texts: Record<'baro' | 'resurgence' | 'event', CalendarText> = { baro: { kind: 'baro', where: null, stock: 0 }, resurgence: { kind: 'resurgence', names: [], others: 0, packs: null }, event: { kind: 'event', title: null, rewards: [], count: 0, credits: 0, coverage: 'partial' } };
+    const why = (kind: 'baro' | 'resurgence' | 'event', reach: 'unknown' | 'partial-hits' | 'none' = 'unknown', text = {}) =>
+      reachWords({ id: 'x', kind, from: 0, to: 1, text: { ...texts[kind], ...text } as CalendarText, estimate: false, source: 'worldstate', reach })?.why;
     expect(why('baro')).toMatch(/item list is not published yet/);
     expect(why('resurgence')).toMatch(/full list of what Varzia sells/);
     expect(why('resurgence', 'partial-hits')).toMatch(/full list of what Varzia sells/);
     expect(why('event')).toMatch(/could not be matched/);
     expect(why('resurgence', 'none')).toBeNull();
+    // His list is out, or DE's is known, and something on it is unmatched.
+    for (const reach of ['unknown', 'partial-hits'] as const) {
+      expect(why('baro', reach, { stock: 39 })).toMatch(/^Some of what is on sale could not be matched/);
+      expect(why('resurgence', reach, { packs: 21 })).toMatch(/^Some of what is on sale could not be matched/);
+    }
   });
 
   it('words alerts by their rewards, boosters by what they raise, and Nightwave by its phase', () => {
