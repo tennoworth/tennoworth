@@ -828,9 +828,10 @@ msgstr "복원"
 
 #. After the explanation of “slow to sell”, on a Top pick.
 #, fuzzy
+#| msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
 msgctxt "sell.slowPick"
-msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
-msgstr "그래도 추천: 우선순위에 드문 판매가 이미 반영되어 있고, 필요한 {minScore}에 도달합니다."
+msgid "Still a pick: Top picks need at least {minVol} sales in 48 hours and a Priority of {minScore}, and it has both."
+msgstr "그래도 추천: 추천 판매에는 48시간 동안 최소 {minVol}건의 판매와 우선순위 {minScore}이(가) 필요하며, 둘 다 충족합니다."
 
 #. Line under "Top picks".
 #, fuzzy
@@ -4920,7 +4921,7 @@ msgstr "판매 화면과 같은 예상 판매가 기준으로, 세트와 부품�
 #| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
 msgid "Vol 48h"
-msgstr "세트 48h 거래"
+msgstr "48h 거래"
 
 #. Column header.
 #. Max 16 characters.

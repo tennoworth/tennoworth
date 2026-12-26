@@ -828,9 +828,10 @@ msgstr "元に戻す"
 
 #. After the explanation of “slow to sell”, on a Top pick.
 #, fuzzy
+#| msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
 msgctxt "sell.slowPick"
-msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
-msgstr "それでもおすすめ：売れにくさは優先度に織り込み済みで、必要な{minScore}に達しています。"
+msgid "Still a pick: Top picks need at least {minVol} sales in 48 hours and a Priority of {minScore}, and it has both."
+msgstr "それでもおすすめ：おすすめの条件は48時間で{minVol}件以上の販売と優先度{minScore}で、両方を満たしています。"
 
 #. Line under "Top picks".
 #, fuzzy
@@ -4920,7 +4921,7 @@ msgstr "売却画面と同じ売却価格での値です。セットやパーツ
 #| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
 msgid "Vol 48h"
-msgstr "セット量48h"
+msgstr "量48h"
 
 #. Column header.
 #. Max 16 characters.

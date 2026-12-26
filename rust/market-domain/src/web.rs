@@ -623,6 +623,7 @@ mod tests {
             ),
             ("LIQUID_VOL", sell_priority::LIQUID_VOL.to_string()),
             ("MIN_PICK_SCORE", sell_priority::MIN_PICK_SCORE.to_string()),
+            ("MIN_PICK_VOL", sell_priority::MIN_PICK_VOL.to_string()),
             (
                 "REFINE_WORTH_IT",
                 crate::planners::REFINE_WORTH_IT.to_string(),

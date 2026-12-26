@@ -828,9 +828,10 @@ msgstr "คืนค่า"
 
 #. After the explanation of “slow to sell”, on a Top pick.
 #, fuzzy
+#| msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
 msgctxt "sell.slowPick"
-msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
-msgstr "ยังเป็นตัวเลือก: ลำดับความสำคัญนับการขายที่น้อยไว้แล้ว และยังถึง {minScore} ที่ต้องมี"
+msgid "Still a pick: Top picks need at least {minVol} sales in 48 hours and a Priority of {minScore}, and it has both."
+msgstr "ยังแนะนำ: รายการแนะนำต้องขายได้อย่างน้อย {minVol} ครั้งใน 48 ชั่วโมง และมีลำดับความสำคัญ {minScore} ซึ่งรายการนี้มีครบทั้งสองอย่าง"
 
 #. Line under "Top picks".
 #, fuzzy
@@ -4920,7 +4921,7 @@ msgstr "คิดตามราคาที่น่าจะขายได้
 #| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
 msgid "Vol 48h"
-msgstr "เซ็ต 48 ชม."
+msgstr "ปริมาณ"
 
 #. Column header.
 #. Max 16 characters.

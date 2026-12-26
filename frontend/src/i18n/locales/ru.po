@@ -828,9 +828,10 @@ msgstr "вернуть"
 
 #. After the explanation of “slow to sell”, on a Top pick.
 #, fuzzy
+#| msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
 msgctxt "sell.slowPick"
-msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
-msgstr "Всё равно в подборке: приоритет уже учитывает редкие продажи и всё же достигает нужных {minScore}."
+msgid "Still a pick: Top picks need at least {minVol} sales in 48 hours and a Priority of {minScore}, and it has both."
+msgstr "Всё равно в «Лучшем»: для этого нужны минимум {minVol} продажи за 48 часов и приоритет {minScore}, и здесь есть и то и другое."
 
 #. Line under "Top picks".
 #, fuzzy
@@ -4920,7 +4921,7 @@ msgstr "По ценам сбыта, как в «Продаже»: за скол�
 #| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
 msgid "Vol 48h"
-msgstr "Об. наб. 48ч"
+msgstr "Об. 48ч"
 
 #. Column header.
 #. Max 16 characters.

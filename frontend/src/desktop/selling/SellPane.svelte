@@ -5,7 +5,7 @@
   import { HIDE_RANKED_OFF, PRESET_NAMES, type PresetName } from '../../domain/presets';
   import { MAX_PLAN_ITEMS, MAX_PROTECTED } from '../../domain/limits';
   import type { NoPicks } from './sell-workspace.svelte';
-  import { offeredCopies, selectPicks, MIN_PICK_SCORE } from '../../domain/sell-priority';
+  import { offeredCopies, selectPicks, MIN_PICK_SCORE, MIN_PICK_VOL } from '../../domain/sell-priority';
 
 
   import type { Snippet } from 'svelte';
@@ -510,7 +510,7 @@
         <span class="pick-trade-count" title={t('sell.tradeRangeTitle')}>{t('sell.tradeRange', { lo, hi })}</span>
       {/if}
     </span>
-    <SlowToSell volume={p.volume_48h} tag more={t('sell.slowPick', { minScore: MIN_PICK_SCORE })} />
+    <SlowToSell volume={p.volume_48h} tag more={t('sell.slowPick', { minVol: MIN_PICK_VOL, minScore: MIN_PICK_SCORE })} />
   </div>
   {/if}
 {/snippet}

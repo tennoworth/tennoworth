@@ -828,9 +828,10 @@ msgstr "geri getir"
 
 #. After the explanation of “slow to sell”, on a Top pick.
 #, fuzzy
+#| msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
 msgctxt "sell.slowPick"
-msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
-msgstr "Yine de bir seçim: önceliği ne kadar seyrek satıldığını zaten hesaba katar ve gereken {minScore} puana ulaşır."
+msgid "Still a pick: Top picks need at least {minVol} sales in 48 hours and a Priority of {minScore}, and it has both."
+msgstr "Yine de bir öneri: En iyi öneriler 48 saatte en az {minVol} satış ve {minScore} öncelik ister; bunda ikisi de var."
 
 #. Line under "Top picks".
 #, fuzzy
@@ -4920,7 +4921,7 @@ msgstr "Sat sayfasındaki gibi satış fiyatlarıyla: setlerin ve parçaların m
 #| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
 msgid "Vol 48h"
-msgstr "Set hac. 48s"
+msgstr "Hac 48s"
 
 #. Column header.
 #. Max 16 characters.

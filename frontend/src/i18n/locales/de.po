@@ -828,9 +828,10 @@ msgstr "wiederherstellen"
 
 #. After the explanation of “slow to sell”, on a Top pick.
 #, fuzzy
+#| msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
 msgctxt "sell.slowPick"
-msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
-msgstr "Trotzdem ein Tipp: Die Priorität berücksichtigt schon, wie selten er sich verkauft, und erreicht dennoch die nötigen {minScore}."
+msgid "Still a pick: Top picks need at least {minVol} sales in 48 hours and a Priority of {minScore}, and it has both."
+msgstr "Trotzdem ein Tipp: Top-Tipps brauchen mindestens {minVol} Verkäufe in 48 Stunden und eine Priorität von {minScore}, und er hat beides."
 
 #. Line under "Top picks".
 #, fuzzy
@@ -4920,7 +4921,7 @@ msgstr "Zu Räumungspreisen wie unter Verkaufen: was Sets und Teile voraussichtl
 #| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
 msgid "Vol 48h"
-msgstr "Set-Vol 48h"
+msgstr "Vol 48h"
 
 #. Column header.
 #. Max 16 characters.

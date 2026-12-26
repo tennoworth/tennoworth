@@ -43,7 +43,7 @@ it('compares building and buying only for the set whose section is opened', asyn
 // the total agrees with the row.
 it('shows clearing values as whole platinum, in the row, its text and the total', () => {
   const spare: SetReco = { kind: 'complete-with-extras', set_slug: 'a_set', set_name: 'A', parts: [{ slug: 'a_a', name: 'A', count: 2, required: 1, low_sell: 90 }],
-    sets: 1, spares: [{ slug: 'a_a', name: 'A', count: 2, price: 67.75 }], extras_plat: 135.5, net_plat: 135.5, set_wins: false };
+    sets: 1, spares: [{ slug: 'a_a', name: 'A', count: 2, price: 67.75, vol: 20 }], extras_plat: 135.5, net_plat: 135.5, set_wins: false };
   const { container } = render(SetPicksView, {
     props: { inventory: { market: { items: {}, set_to_parts: {} }, resolved: { owned: new Map() } } as unknown as InventoryController, setSurfaceAge: null, keepSection: createRawSnippet(() => ({ render: () => '<div></div>' })), guidanceUnavailable: false,
       setResult: { phase: 'done', error: null, value: [spare] } as unknown as DomainResult<SetReco[]>, setRecos: [spare], adviceMap: new Map(), onretry: () => {}, picks: doing([spare], 'list_parts'), toList: 135.5, ...act },
@@ -123,9 +123,9 @@ it('gives a set the answer its Sell row gives, for a dip, a peak and a calendar 
 });
 
 const part = (slug: string, name: string, more: Partial<ListingCandidate> = {}): ListingCandidate => ({ key: `${slug}|`, slug, name, owned: 4, sellable: 4, low_sell: 15, avg_price: 15, clearing_price: 15, proposed_quantity: 3, ...more });
-const spares: SetReco = { kind: 'extras', set_slug: 'ivara_prime_set', set_name: 'Ivara Prime', net_plat: 45, extras: 3, extras_plat: 45, sell_vol: 20,
+const spares: SetReco = { kind: 'extras', set_slug: 'ivara_prime_set', set_name: 'Ivara Prime', net_plat: 45, extras: 3, extras_plat: 45,
   parts: [{ slug: 'neuroptics', name: 'Ivara Prime Neuroptics Blueprint', count: 4, required: 1, low_sell: 15 }, { slug: 'chassis', name: 'Ivara Prime Chassis Blueprint', count: 0, required: 1, low_sell: 9 }],
-  spares: [{ slug: 'neuroptics', name: 'Ivara Prime Neuroptics Blueprint', count: 3, price: 15 }] };
+  spares: [{ slug: 'neuroptics', name: 'Ivara Prime Neuroptics Blueprint', count: 3, price: 15, vol: 20 }] };
 const show = (pick: SetPick, more: Partial<ComponentProps<typeof SetPicksView>> = {}) => {
   const onlist = vi.fn(), oncheck = vi.fn();
   render(SetPicksView, {
@@ -161,20 +161,17 @@ it('labels a set under 5 sales as slow to sell, and says what a set to finish co
 });
 
 it('says a parts row is as slow as its slowest part, by name, not that the whole row is slow', () => {
-  const pick: SetPick = { action: 'list_spares', waiting: false, rows: [], waits: [], plat: 45, partsPlat: 45 };
-  const two = [spares.spares![0]!, { slug: 'chassis', name: 'Ivara Prime Chassis Blueprint', count: 1, price: 9 }];
-  const read = (more: Partial<SetReco>) => {
-    const reco = { ...spares, ...more } as SetReco;
-    const { row } = show(pick, { setRecos: [reco], setResult: { phase: 'done', error: null, value: [reco] } as unknown as DomainResult<SetReco[]> });
+  const read = (more: Partial<SetPick>) => {
+    const { row } = show({ action: 'list_spares', waiting: false, rows: [], waits: [], plat: 45, partsPlat: 45, ...more });
     const label = row.querySelector('.slow');
     const out = label && [label.firstChild!.textContent, label.getAttribute('title')];
     cleanup();
     return out;
   };
-  expect(read({ sell_vol: 4, spares: two, slowest_part: 'Ivara Prime Chassis Blueprint' })).toEqual(['slowest part', 'Chassis Blueprint is the slowest of these parts: 4 sales in 48 hours. Expect to wait for a buyer for it, and treat its price as a guess.']);
-  expect(read({ sell_vol: 5, spares: two, slowest_part: 'Ivara Prime Chassis Blueprint' })).toBeNull();
+  expect(read({ sellVol: 4, slowestPart: 'Ivara Prime Chassis Blueprint' })).toEqual(['slowest part', 'Chassis Blueprint is the slowest of these parts: 4 sales in 48 hours. Expect to wait for a buyer for it, and treat its price as a guess.']);
+  expect(read({ sellVol: 5, slowestPart: 'Ivara Prime Chassis Blueprint' })).toBeNull();
   // One part listed: the row is that part.
-  expect(read({ sell_vol: 4 })![0]).toBe('slow to sell');
+  expect(read({ sellVol: 4 })![0]).toBe('slow to sell');
 });
 
 it('says Wait with the reason Sell gives, and still lets the player list', async () => {
@@ -192,8 +189,8 @@ it('says Wait with the reason Sell gives, and still lets the player list', async
 });
 
 it('shows the value of what it says to list, not of a set and a spare that wait', () => {
-  const whole: SetReco = { kind: 'complete-with-extras', set_slug: 'ivara_prime_set', set_name: 'Ivara Prime', net_plat: 135, sets: 2, set_wins: true, set_price: 55, extras: 2, extras_plat: 25, sell_vol: 20, parts: [],
-    spares: [{ slug: 'neuroptics', name: 'Ivara Prime Neuroptics Blueprint', count: 1, price: 10 }, { slug: 'chassis', name: 'Ivara Prime Chassis Blueprint', count: 1, price: 15 }] };
+  const whole: SetReco = { kind: 'complete-with-extras', set_slug: 'ivara_prime_set', set_name: 'Ivara Prime', net_plat: 135, sets: 2, set_wins: true, set_price: 55, extras: 2, extras_plat: 25, parts: [],
+    spares: [{ slug: 'neuroptics', name: 'Ivara Prime Neuroptics Blueprint', count: 1, price: 10, vol: 20 }, { slug: 'chassis', name: 'Ivara Prime Chassis Blueprint', count: 1, price: 15, vol: 20 }] };
   const { row } = show({ action: 'list_spares', waiting: false, rows: [part('neuroptics', 'Ivara Prime Neuroptics Blueprint')], plat: 10, partsPlat: 10,
     waits: [{ slug: 'ivara_prime_set', name: 'Ivara Prime', why: 'vaulted 5 d ago' }, { slug: 'chassis', name: 'Ivara Prime Chassis Blueprint', why: 'dip near 90-day low' }] }, { setRecos: [whole], toList: 10 });
   expect(row.querySelector('.price')?.textContent).toBe('10p');

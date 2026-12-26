@@ -99,9 +99,10 @@ pub fn best_by_score(scores: &[f64], cap: usize) -> Vec<usize> {
 pub fn is_pick(sellable: f64, patience: bool, hold: bool, score: f64) -> bool {
     sellable > 0.0 && !patience && !hold && score >= MIN_PICK_SCORE
 }
-/// At/under this 48 h volume a listing barely moves - flagged `patience`.
-/// The patience bar has no TypeScript copy: the score that carries it is native.
-const PATIENCE_VOL: f64 = 3.0;
+/// Under this many sales in 48 h a listing barely moves: it is flagged
+/// `patience` and is no Top pick. The views print it from the generated web
+/// bindings.
+pub const MIN_PICK_VOL: f64 = 3.0;
 pub const DEAD_SHARE: f64 = 0.15;
 pub const POPULAR_SHARE: f64 = 1.0;
 
@@ -278,7 +279,7 @@ pub fn score_row_weighted(owned: f64, m: &PricedEntry, usage_share: Option<f64>)
     let units_today = owned.min(daily_sales);
     SellScore {
         sell_score: units_today * price * liquidity_weight(usage_share),
-        patience: vol < PATIENCE_VOL,
+        patience: vol < MIN_PICK_VOL,
     }
 }
 

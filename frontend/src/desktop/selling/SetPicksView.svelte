@@ -151,11 +151,11 @@ import type { ListingCandidate } from '../../contracts/listing';
                 {#if r.set_vol !== undefined && (r.kind === 'near-complete' || sellsSets(r))}
                   {r.set_vol}
                   <SlowToSell volume={r.set_vol} more={r.kind === 'near-complete' ? t('sets.slowBuy') : ''} />
-                {:else if r.sell_vol !== undefined}
-                  {r.sell_vol}
-                  {#if r.slowest_part}
-                    <SlowToSell volume={r.sell_vol} label={t('sets.slowestPart')} about={t('sets.slowestWhy', { part: partName(r, r.slowest_part), count: r.sell_vol })} />
-                  {:else}<SlowToSell volume={r.sell_vol} />{/if}
+                {:else if pick?.sellVol !== undefined}
+                  {pick.sellVol}
+                  {#if pick.slowestPart}
+                    <SlowToSell volume={pick.sellVol} label={t('sets.slowestPart')} about={t('sets.slowestWhy', { part: partName(r, pick.slowestPart), count: pick.sellVol })} />
+                  {:else}<SlowToSell volume={pick.sellVol} />{/if}
                 {:else}<span data-shell class="muted">-</span>{/if}
               </td>
               <td data-shell class="l reco-detail">

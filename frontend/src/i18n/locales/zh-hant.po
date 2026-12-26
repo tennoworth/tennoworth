@@ -828,9 +828,10 @@ msgstr "還原"
 
 #. After the explanation of “slow to sell”, on a Top pick.
 #, fuzzy
+#| msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
 msgctxt "sell.slowPick"
-msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
-msgstr "仍是首選：優先度已計入成交稀少，仍達到所需的 {minScore}。"
+msgid "Still a pick: Top picks need at least {minVol} sales in 48 hours and a Priority of {minScore}, and it has both."
+msgstr "仍是首選推薦：首選推薦需要 48 小時內至少 {minVol} 次成交且優先度達到 {minScore}，它兩項都符合。"
 
 #. Line under "Top picks".
 #, fuzzy
@@ -4920,7 +4921,7 @@ msgstr "按預計成交價計算，與出售頁相同：整套和部件大概能
 #| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
 msgid "Vol 48h"
-msgstr "套裝48h量"
+msgstr "48h量"
 
 #. Column header.
 #. Max 16 characters.

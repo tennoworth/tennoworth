@@ -48,7 +48,7 @@ export const SELL = {
   'sell.picksCountOf': m('{shown} of {all, plural, one {# pick} other {# picks}}', 'Count beside "Top picks" when some are hidden, e.g. "3 of 5 picks".'),
   'sell.snoozed': m('{count} snoozed', 'After the picks count: how many picks were hidden for this session.'),
   'sell.restore': m('restore', 'Link: bring back hidden picks.'),
-  'sell.slowPick': m('Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs.', 'After the explanation of “slow to sell”, on a Top pick.'),
+  'sell.slowPick': m('Still a pick: Top picks need at least {minVol} sales in 48 hours and a Priority of {minScore}, and it has both.', 'After the explanation of “slow to sell”, on a Top pick.'),
   'sell.picksExplain': m('Best sells now: calendar sell-now first, then by priority.', 'Line under "Top picks".'),
   'sell.weekendBefore': m('Weekends bring about a quarter more buyers than weekdays - list before Saturday to meet them.', 'Line under "Top picks" on Thursday and Friday. Measured from a year of trades.'),
   'sell.weekendDuring': m('Weekend: about a quarter more buyers than on weekdays, so listings sell sooner. Prices barely change.', 'Line under "Top picks" on Saturday and Sunday. Measured from a year of trades.'),

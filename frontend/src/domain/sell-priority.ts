@@ -5,12 +5,12 @@
 // and from the pipeline's handoff_sample on the homepage.
 
 import { call } from './native';
-import { LIQUID_VOL, MIN_PICK_SCORE } from '../contracts/generated/web';
+import { LIQUID_VOL, MIN_PICK_SCORE, MIN_PICK_VOL } from '../contracts/generated/web';
 import type { RowAdvice } from '../contracts/generated/web';
 
-/** The sales under which an item is slow to sell, and the Top-picks floor the
- *  picks tooltip prints, generated from market_domain::math::sell_priority. */
-export { LIQUID_VOL, MIN_PICK_SCORE };
+/** The sales under which an item is slow to sell, and the two bars a Top
+ *  pick clears, as the tooltips print them, generated from market_domain::math::sell_priority. */
+export { LIQUID_VOL, MIN_PICK_SCORE, MIN_PICK_VOL };
 
 const num = (v: unknown) => Number(v) || 0;
 

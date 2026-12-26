@@ -75,16 +75,6 @@ pub struct SetReco {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub spares: Option<Vec<SpareCopies>>,
-    /// Sales in 48h of what the row sells: the set's when it sells sets,
-    /// otherwise the slowest of the parts it lists.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub sell_vol: Option<f64>,
-    /// The part `sell_vol` is the sales of, when the row lists more than one
-    /// part: the others sell at least as fast.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub slowest_part: Option<String>,
     /// What the row is worth at clearing prices: the uplift over the owned
     /// parts for a set to complete, otherwise what its sets and spares sell
     /// for.
@@ -131,6 +121,16 @@ pub struct SetPickAnswer {
     pub plat: f64,
     /// The parts' share of `plat`.
     pub parts_plat: f64,
+    /// Sales in 48h of the slowest part the row lists; absent on a row that
+    /// sells or completes sets, which shows the set's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sell_vol: Option<f64>,
+    /// That part, when the row lists more than one: the others sell at least
+    /// as fast.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub slowest_part: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -190,6 +190,12 @@ fn set_pick(r: &SetPickRequest) -> SetPickAnswer {
     } else {
         0.0
     };
+    let shows_set = sells_sets(&r.reco) || action == SetPickAction::CompleteSet;
+    let held = |slug: &str| (r.parts.iter()).any(|part| part.slug == slug && !counts(&part.act));
+    let listed: Vec<&SpareCopies> = (r.reco.spares.iter().flatten())
+        .filter(|spare| !shows_set && !held(&spare.slug))
+        .collect();
+    let slowest = listed.iter().min_by(|a, b| a.vol.total_cmp(&b.vol));
     SetPickAnswer {
         set_slug: r.reco.set_slug.clone(),
         action,
@@ -201,6 +207,10 @@ fn set_pick(r: &SetPickRequest) -> SetPickAnswer {
             sets_plat + parts_plat
         },
         parts_plat,
+        sell_vol: slowest.map(|spare| spare.vol),
+        slowest_part: slowest
+            .filter(|_| listed.len() > 1)
+            .map(|spare| spare.name.clone()),
     }
 }
 
@@ -222,6 +232,8 @@ pub struct SpareCopies {
     pub count: f64,
     /// What one copy would sell for: its clearing price.
     pub price: f64,
+    /// Its sales in 48h.
+    pub vol: f64,
 }
 /// A set is the better sale only when it beats its parts by at least this
 /// much plat and this share of the parts' total, whichever is more: a few plat
@@ -636,35 +648,26 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
             sets: None,
             set_wins: None,
             spares: None,
-            sell_vol: None,
-            slowest_part: None,
             net_plat: 0.0,
         };
         // What a row lists as parts: each part's copies past `keep` of it.
         let listed = |reco: &SetReco, keep: &dyn Fn(&SetRecoPart) -> f64| {
-            let spares: Vec<(SpareCopies, f64)> = reco
+            let spares: Vec<SpareCopies> = reco
                 .parts
                 .iter()
                 .zip(&books)
                 .filter(|(p, _)| p.count > keep(p))
-                .map(|(p, (vol, value))| {
-                    let spare = SpareCopies {
-                        slug: p.slug.clone(),
-                        name: p.name.clone(),
-                        count: p.count - keep(p),
-                        price: *value,
-                    };
-                    (spare, *vol)
+                .map(|(p, (vol, value))| SpareCopies {
+                    slug: p.slug.clone(),
+                    name: p.name.clone(),
+                    count: p.count - keep(p),
+                    price: *value,
+                    vol: *vol,
                 })
                 .collect();
-            let slowest = spares
-                .iter()
-                .min_by(|a, b| a.1.total_cmp(&b.1))
-                .map(|(spare, vol)| (*vol, (spares.len() > 1).then(|| spare.name.clone())));
-            let spares: Vec<SpareCopies> = spares.into_iter().map(|(spare, _)| spare).collect();
             let copies: f64 = spares.iter().map(|s| s.count).sum();
             let plat: f64 = spares.iter().map(|s| s.count * s.price).sum();
-            (spares, copies, plat, slowest)
+            (spares, copies, plat)
         };
         if owned_units == required_units {
             // Parts for at least one whole set. The row is shown when there
@@ -690,7 +693,7 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
                 Some(true) => whole * p.required,
                 _ => 0.0,
             };
-            let (spares, copies, plat, slowest) = listed(&reco, &keep);
+            let (spares, copies, plat) = listed(&reco, &keep);
             reco.kind = SetRecoKind::CompleteWithExtras;
             reco.set_price = Some(set_price);
             reco.set_vol = Some(vol);
@@ -699,13 +702,8 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
             reco.extras = Some(copies);
             reco.extras_plat = Some(plat);
             if wins == Some(true) {
-                reco.sell_vol = Some(vol);
                 reco.net_plat = whole * set_price + plat;
             } else {
-                if let Some((vol, part)) = slowest {
-                    reco.sell_vol = Some(vol);
-                    reco.slowest_part = part;
-                }
                 reco.net_plat = plat;
             }
             reco.spares = Some(spares);
@@ -728,14 +726,10 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
             reco.instant_uplift = (set_buy > 0.0).then_some(set_buy - cost - parts_sum);
             reco.net_plat = uplift;
         } else if extra_copies > 0.0 {
-            let (spares, _, _, slowest) = listed(&reco, &|p| p.required);
+            let (spares, _, _) = listed(&reco, &|p| p.required);
             reco.extras = Some(extra_copies);
             reco.extras_plat = Some(extras_plat);
             reco.spares = Some(spares);
-            if let Some((vol, part)) = slowest {
-                reco.sell_vol = Some(vol);
-                reco.slowest_part = part;
-            }
             reco.net_plat = extras_plat;
         } else {
             continue;
@@ -887,7 +881,6 @@ mod complete_set_tests {
                     "only copies past the sets are spare"
                 );
                 assert_eq!(pick.net_plat, 2.0 * 60.0 + 10.0 + 20.0);
-                assert_eq!(pick.sell_vol, Some(40.0), "the set's own volume");
             } else {
                 assert_eq!(
                     spares,
@@ -895,11 +888,6 @@ mod complete_set_tests {
                     "every copy sells as a part"
                 );
                 assert_eq!(pick.net_plat, 5.0 * 10.0 + 3.0 * 20.0);
-                assert_eq!(
-                    pick.sell_vol,
-                    Some(50.0),
-                    "the parts' volume, not the set's"
-                );
             }
         }
     }
@@ -1006,6 +994,62 @@ mod complete_set_tests {
         );
     }
 
+    // Systems sell 40 and Chassis 4, but Sell waits on Chassis: the row says
+    // to list Systems, so its sales are the ones to show.
+    #[test]
+    fn the_slowest_part_is_one_the_row_lists() {
+        let read = |kind: &str, set_wins: Option<bool>, acts: [Option<Act>; 3]| {
+            let part = |slug: &str, name: &str, vol: f64| json!({ "slug": slug, "name": name, "count": 1.0, "price": 10.0, "vol": vol });
+            let reco = json!({ "kind": kind, "set_slug": "x_set", "set_name": "X", "parts": [], "set_wins": set_wins, "net_plat": 30.0,
+                "set_vol": 80.0, "spares": [part("c", "Chassis", 4.0), part("s", "Systems", 40.0), part("n", "Neuroptics", 12.0)] });
+            let parts = ["c", "s", "n"]
+                .iter()
+                .zip(acts)
+                .map(|(slug, act)| SetPickPart {
+                    slug: (*slug).into(),
+                    count: 1.0,
+                    act,
+                });
+            let picks = set_picks(&[SetPickRequest {
+                reco: serde_json::from_value(reco).unwrap(),
+                set_act: None,
+                parts: parts.collect(),
+            }]);
+            let row = picks.rows[0].clone();
+            (row.sell_vol, row.slowest_part)
+        };
+        let wait = Some(Act::Wait);
+        let named = |vol, name: &str| (Some(vol), Some(name.to_owned()));
+        assert_eq!(
+            read("extras", None, [None, None, None]),
+            named(4.0, "Chassis")
+        );
+        assert_eq!(
+            read("extras", None, [wait, None, None]),
+            named(12.0, "Neuroptics")
+        );
+        // One part left to list: the row is that part, so nothing to name.
+        assert_eq!(read("extras", None, [wait, None, wait]), (Some(40.0), None));
+        // Waiting on all of them, the row lists them all.
+        assert_eq!(
+            read("extras", None, [wait, wait, wait]),
+            named(4.0, "Chassis")
+        );
+        assert_eq!(
+            read("complete-with-extras", Some(false), [wait, None, None]),
+            named(12.0, "Neuroptics")
+        );
+        // Rows about the set show the set's sales.
+        assert_eq!(
+            read("complete-with-extras", Some(true), [None, None, None]),
+            (None, None)
+        );
+        assert_eq!(
+            read("near-complete", None, [None, None, None]),
+            (None, None)
+        );
+    }
+
     #[test]
     fn a_row_is_worth_what_it_says_to_list() {
         use SetPickAction::*;
@@ -1013,7 +1057,7 @@ mod complete_set_tests {
         let whole = |set_act, a, b| {
             let reco = json!({ "kind": "complete-with-extras", "set_slug": "x_set", "set_name": "X", "parts": [], "set_wins": true,
                 "sets": 2.0, "set_price": 60.0, "net_plat": 150.0, "spares": [
-                    { "slug": "a", "name": "A", "count": 1.0, "price": 10.0 }, { "slug": "b", "name": "B", "count": 1.0, "price": 20.0 }] });
+                    { "slug": "a", "name": "A", "count": 1.0, "price": 10.0, "vol": 9.0 }, { "slug": "b", "name": "B", "count": 1.0, "price": 20.0, "vol": 9.0 }] });
             let part = |slug: &str, act| SetPickPart {
                 slug: slug.into(),
                 count: 1.0,

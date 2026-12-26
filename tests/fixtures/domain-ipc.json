@@ -1061,17 +1061,17 @@
             "slug": "a",
             "name": "a",
             "count": 3,
-            "price": 0
+            "price": 0,
+            "vol": 0
           },
           {
             "slug": "b",
             "name": "b",
             "count": 1,
-            "price": 14
+            "price": 14,
+            "vol": 7
           }
         ],
-        "sell_vol": 0,
-        "slowest_part": "a",
         "net_plat": 14
       }
     ]

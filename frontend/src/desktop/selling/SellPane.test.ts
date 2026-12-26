@@ -63,7 +63,7 @@ describe('SellPane', () => {
   it('says why a pick that is slow to sell is one all the same', () => {
     renderPane({ results: [row({ volume_48h: 4 }), row({ key: 'k2', slug: 'b', name: 'B', volume_48h: 5 })] });
     const tags = [...document.querySelectorAll('.picks-table .tag.slow')];
-    expect(tags.map((tag) => tag.getAttribute('title'))).toEqual(['4 sales in 48 hours. Expect to wait for a buyer, and treat the price as a guess. Still a pick: its Priority already counts how rarely it sells, and still reaches the 20 a pick needs.']);
+    expect(tags.map((tag) => tag.getAttribute('title'))).toEqual(['4 sales in 48 hours. Expect to wait for a buyer, and treat the price as a guess. Still a pick: Top picks need at least 3 sales in 48 hours and a Priority of 20, and it has both.']);
   });
 
   // A preset that hides the picks is not a day without any.

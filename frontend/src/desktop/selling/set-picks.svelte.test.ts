@@ -29,13 +29,20 @@ async function pickOf(reco: Partial<SetReco>, { complete = [], timing = {}, advi
   stop();
   return pick;
 }
-const spare = (slug: string, count: number) => ({ slug, name: `X Prime ${slug.toUpperCase()}`, count, price: 10 });
+const spare = (slug: string, count: number, vol = 20) => ({ slug, name: `X Prime ${slug.toUpperCase()}`, count, price: 10, vol });
 const listed = (pick: SetPick) => pick.rows.map((row) => [row.slug, row.proposed_quantity ?? row.sellable, row.chosen ?? false]);
 
 it('offers the spares, keeping the copies the set still needs', async () => {
   const pick = await pickOf({ kind: 'extras', spares: [spare('a', 3)] });
   expect(pick.action).toBe('list_spares');
   expect(listed(pick)).toEqual([['a', 3, false]]);
+});
+
+it('takes the slowest part from those Sell does not wait on', async () => {
+  const reco = { kind: 'extras' as const, spares: [spare('a', 3, 4), spare('b', 2, 40)] };
+  const read = ({ sellVol, slowestPart }: SetPick) => [sellVol, slowestPart];
+  expect(read(await pickOf(reco))).toEqual([4, 'X Prime A']);
+  expect(read(await pickOf(reco, { timing: { a: 'hold' } }))).toEqual([40, undefined]);
 });
 
 it('keeps what is already on the part\'s own listing on it', async () => {

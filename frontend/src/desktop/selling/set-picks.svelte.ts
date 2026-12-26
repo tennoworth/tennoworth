@@ -28,6 +28,10 @@ export interface SetPick {
   plat: number;
   /** The parts' share of that. */
   partsPlat: number;
+  /** Sales in 48h of the slowest part it lists, and which part that is when
+   *  it lists several; absent on a row about the set. */
+  sellVol?: number;
+  slowestPart?: string;
 }
 
 export interface SetPicksInput {
@@ -93,10 +97,10 @@ export function createSetPicks(input: SetPicksInput, services: Pick<DesktopServi
       reco, set_act: (reco.kind === 'near-complete' ? setAnswer(input.advice.get(reco.set_slug), input.market?.items?.[reco.set_slug]) : set?.row_advice)?.act ?? null,
       parts: parts.map((row) => ({ slug: row.slug, count: Math.min(reco.spares!.find((spare) => spare.slug === row.slug)!.count, row.sellable), act: row.row_advice?.act ?? null })),
     })) });
-    const picks = new Map(rows.map(({ set_slug, action, waits: waiting, plat, parts_plat }): [string, SetPick] => {
+    const picks = new Map(rows.map(({ set_slug, action, waits: waiting, plat, parts_plat, sell_vol, slowest_part }): [string, SetPick] => {
       const { rows: listed, waits } = joined.get(set_slug)!;
       // Listing against Wait is the player's own choice of these rows.
-      return [set_slug, { action, waiting, plat, partsPlat: parts_plat, waits, rows: action === 'wait' ? listed.map((row) => ({ ...row, chosen: true })) : listed }];
+      return [set_slug, { action, waiting, plat, partsPlat: parts_plat, sellVol: sell_vol, slowestPart: slowest_part, waits, rows: action === 'wait' ? listed.map((row) => ({ ...row, chosen: true })) : listed }];
     }));
     return { picks, toList: to_list, recos: rows.map(({ set_slug }) => joined.get(set_slug)!.reco) };
   });

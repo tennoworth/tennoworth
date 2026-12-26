@@ -828,9 +828,10 @@ msgstr "restaurar"
 
 #. After the explanation of “slow to sell”, on a Top pick.
 #, fuzzy
+#| msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
 msgctxt "sell.slowPick"
-msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
-msgstr "Aun así es una opción: su prioridad ya cuenta lo poco que se vende y aun así alcanza los {minScore} necesarios."
+msgid "Still a pick: Top picks need at least {minVol} sales in 48 hours and a Priority of {minScore}, and it has both."
+msgstr "Aun así se recomienda: las Recomendaciones necesitan al menos {minVol} ventas en 48 horas y una prioridad de {minScore}, y cumple ambas."
 
 #. Line under "Top picks".
 #, fuzzy
@@ -4920,7 +4921,7 @@ msgstr "A precios de salida, como en Vender: lo que probablemente se pagaría po
 #| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
 msgid "Vol 48h"
-msgstr "Vol. 48h"
+msgstr "Vol 48h"
 
 #. Column header.
 #. Max 16 characters.

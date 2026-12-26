@@ -1524,7 +1524,17 @@ plat: number,
 /**
  * The parts' share of `plat`.
  */
-parts_plat: number, };
+parts_plat: number,
+/**
+ * Sales in 48h of the slowest part the row lists; absent on a row that
+ * sells or completes sets, which shows the set's.
+ */
+sell_vol?: number,
+/**
+ * That part, when the row lists more than one: the others sell at least
+ * as fast.
+ */
+slowest_part?: string, };
 
 export type SetPickPart = { slug: string, count: number, act: Act | null, };
 
@@ -1579,16 +1589,6 @@ set_wins?: boolean,
  */
 spares?: Array<SpareCopies>,
 /**
- * Sales in 48h of what the row sells: the set's when it sells sets,
- * otherwise the slowest of the parts it lists.
- */
-sell_vol?: number,
-/**
- * The part `sell_vol` is the sales of, when the row lists more than one
- * part: the others sell at least as fast.
- */
-slowest_part?: string,
-/**
  * What the row is worth at clearing prices: the uplift over the owned
  * parts for a set to complete, otherwise what its sets and spares sell
  * for.
@@ -1639,7 +1639,11 @@ export type SpareCopies = { slug: string, name: string, count: number,
 /**
  * What one copy would sell for: its clearing price.
  */
-price: number, };
+price: number,
+/**
+ * Its sales in 48h.
+ */
+vol: number, };
 
 export type SpliceChoice = { recipe: SpliceRecipe,
 /**
@@ -1913,6 +1917,8 @@ export const MAX_HEALTH_TOLERANCE = 100 as const;
 export const LIQUID_VOL = 5 as const;
 
 export const MIN_PICK_SCORE = 20 as const;
+
+export const MIN_PICK_VOL = 3 as const;
 
 export const REFINE_WORTH_IT = 0.15 as const;
 
