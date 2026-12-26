@@ -449,7 +449,7 @@ import type { TradeReading } from '../../contracts/generated/web';
      the column, which clipped the note and the toggle in narrow windows. */
   .outcomes { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
   .outcomes .note { margin: var(--s2) 0 0; font-size: var(--text-control); max-width: 70ch; }
-  .outcomes .setting-line { border-block-end: 0; }
+  .outcomes .setting-line { margin-top: var(--s3); border-block-end: 0; }
   /* Fits the 1200px window; below that it scrolls in its box. */
   table.trade-history { min-width: 58rem; }
   /* A trade left out of the totals stays readable but stops claiming colour. */

@@ -157,12 +157,14 @@
      width reserved: when the strip wraps (enlarged text, the first-run strip)
      they stay where a window's buttons belong. */
   .statusbar.has-chrome[data-shell] { --window-controls: calc(3 * var(--window-button) + 2 * var(--s1) + 2 * var(--s2) + 1px); --window-button: 1.625rem; padding-right: var(--window-controls); }
-  .statusbar.has-chrome:not(.shell-strip)[data-shell] { position: relative; }
+  .statusbar.has-chrome:not(.shell-strip)[data-shell] { position: sticky; top: 0; z-index: var(--layer-chrome); }
+  .statusbar.has-chrome:not(.shell-strip)[data-shell]:has([aria-expanded="true"]) { z-index: var(--layer-menu); }
   .statusbar .window-controls[data-shell] { position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: var(--s1); height: var(--strip); padding-inline: var(--s2); border-left: 1px solid var(--border); }
   /* The stacked strip of a narrow page (the browser preview; the desktop
      window is never this narrow) gives them a row of their own on top. */
   @media (max-width: 900px) {
     .statusbar.has-chrome[data-shell] { padding-right: 0; }
+    .statusbar.has-chrome:not(.shell-strip)[data-shell] { position: relative; }
     .statusbar .window-controls[data-shell] { position: static; order: -1; flex: 1 0 100%; box-sizing: border-box; justify-content: flex-end; border-left: 0; border-bottom: 1px var(--rule) var(--hairline); }
   }
   .statusbar .window-controls button[data-shell] {
@@ -828,6 +830,11 @@
   table.tw.set-table th.l[data-shell] { width: auto; min-width: 0; }
   .set-table .rank[data-shell] { display: inline-block; min-width: 1.25rem; color: var(--muted); font-family: var(--font-mono); }
   table.tw.set-table .set-name[data-shell] { width: 30%; min-width: 13rem; }
+  @media (min-width: 561px) {
+    html[data-density="visual"] .set-table td.set-name[data-shell] { padding-inline-start: calc(var(--inset) + 2 * var(--s6)); text-indent: calc(-2 * var(--s6)); }
+  }
+  html[data-density="visual"] .set-table td.set-name > *[data-shell] { text-indent: 0; }
+  @media (max-width: 560px) { .set-table .kind[data-shell] { white-space: normal; } }
   .set-table td.set-name a[data-shell] { font-weight: 600; margin-right: var(--s2); }
   .set-table td.set-name .kind[data-shell], .set-table td.set-name .tag[data-shell] { margin-right: var(--s1); }
   .set-table td.verb[data-shell] { font-weight: 600; white-space: nowrap; }
@@ -835,6 +842,8 @@
   table.tw.set-table .reco-detail[data-shell] { width: 50%; min-width: 20rem; }
   .set-table td.reco-detail[data-shell] { color: var(--muted); }
   .kind[data-shell] {
+    display: inline-block;
+    white-space: nowrap;
     font-size: var(--text-caption);
     letter-spacing: 0.05em;
     text-transform: uppercase;
