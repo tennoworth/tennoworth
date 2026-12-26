@@ -4,6 +4,7 @@ import ProtectedPlan from './ProtectedPlan.svelte';
 import { ProtectionController } from './protection.svelte';
 import type { Allocation, ProtectionState } from '../../contracts/protection';
 import { ipcAnswer } from '../../dev/testing/test-utils';
+import starts from '../../../../tests/fixtures/keep-settings/new-rule-start.json';
 import released from '../../../../tests/fixtures/keep-settings/released.json';
 
 afterEach(cleanup);
@@ -134,6 +135,7 @@ describe('ProtectedPlan choices and details', () => {
       it('changes only what the player edits', async () => {
         const { save, press, pick, extra, view } = await open();
         await pick('Barrel');
+        await fireEvent.input(extra('Barrel'), { target: { value: '2' } });
         await fireEvent.input(extra('Primed Flow'), { target: { value: '7' } });
         await fireEvent.input(view.getByLabelText('Copies of every item'), { target: { value: '3' } });
         await press('Save keep rules');
@@ -155,37 +157,72 @@ describe('ProtectedPlan choices and details', () => {
       expect(save).toHaveBeenLastCalledWith({ reserves: { barrel: 10, murkray: 2 }, goal: null }, null);
     });
 
-    it('starts a new rule one above the copies of every item, and leaves stored rules alone', async () => {
+    it('says when a rule changes nothing, and leaves stored rules alone', async () => {
       const { view, save, press, pick, extra } = await editor(async () => ({ plan: { reserves: { barrel: 1 }, goal: null }, keep_copies: 1 }));
       const note = (name: string) => extra(name).closest('li')!.textContent!.includes('Copies of every item already keeps this many');
       // Stored before, and doing nothing: it says so and keeps its number.
       expect([extra('Barrel').value, note('Barrel')]).toEqual(['1', true]);
       await pick('Murkray');
       expect([extra('Murkray').value, note('Murkray')]).toEqual(['2', false]);
+      await fireEvent.input(extra('Murkray'), { target: { value: '2' } });
       await fireEvent.input(view.getByLabelText('Copies of every item'), { target: { value: '4' } });
       expect([note('Barrel'), note('Murkray')]).toEqual([true, true]);
       await press('Save keep rules');
       expect(save).toHaveBeenLastCalledWith({ reserves: { barrel: 1, murkray: 2 }, goal: null }, 4);
     });
 
-    // Keeping more than is owned reads as a conflict, so a new rule never asks
-    // for it: the cap is what is owned less what is kept on top of the rule.
-    it.each([
-      ['one copy, already kept', 1, { count: 1 }, '1', true],
-      ['two copies of three kept', 3, { count: 2 }, '2', true],
-      ['a leveled copy', 1, { count: 2, leveled: 1 }, '1', false],
-      ['parts the chosen set needs', 2, { count: 4, slug: 'set_part' }, '2', false],
-      ['every copy leveled', 1, { count: 1, leveled: 1 }, '1', false],
-      ['room for one more', 1, { count: 5 }, '2', false],
-    ])('starts a new rule no higher than the copies owned allow: %s', async (_, every, held, start, covered) => {
-      const slug = 'slug' in held ? held.slug : 'barrel';
-      const goal = slug === 'set_part' ? 'test_set' : null;
-      const market = { items: { [slug]: {} }, set_to_parts: { test_set: { name: 'Test', parts: [{ slug: 'set_part', component_name: 'Part', quantity: 2 }] } } };
-      const { pick, extra } = await editor(async () => ({ plan: { reserves: {}, goal }, keep_copies: every }), market,
-        new Map([[`${slug}|`, row(slug, 'Part', held)], [`${slug}||5`, row(slug, 'Part', { rank: 5, count: 9 })]]));
+    // Rust checks the same cases: that native answers `native`, that the start
+    // keeps one more copy than that, and that one less would not.
+    const PART_SET = { test_set: { name: 'Test', parts: [{ slug: 'part', component_name: 'Part', quantity: 2 }] } };
+    const held = (count: number, leveled: number) => new Map([['part|', row('part', 'Part', { count, leveled })], ['part||5', row('part', 'Part', { rank: 5, count: 9 })]]);
+    const kept = (view: { container: HTMLElement }) => view.container.textContent!.includes('Every copy you own is already kept.');
+    describe.each([['the quantities read', true], ['no quantities yet', false]] as const)('a new rule with %s', (_, answered) => {
+      // A trade since the scan is native's to know.
+      it.each(starts.cases.filter(c => answered || !c.traded).map(c => [c.name, c] as const))('starts at the smallest number that keeps one more: %s', async (_, c) => {
+        const plan = { reserves: {}, goal: c.set_parts ? 'test_set' : null };
+        const { view, controller, pick, extra, press, save } = await editor(async () => ({ plan, keep_copies: c.every }), { items: { part: {} }, set_to_parts: PART_SET }, held(c.count, c.leveled));
+        if (answered) controller.state = { ...state, plan, items: { part: { ...allocation(0, 0, 0), ...c.native } }, protectable: ['part'] };
+        await pick('Part');
+        expect(extra('Part').value).toBe(String(c.start));
+        expect(kept(view)).toBe(c.start === 0);
+        await press('Save keep rules');
+        expect(save).toHaveBeenLastCalledWith({ ...plan, reserves: c.start ? { part: c.start } : {} }, null);
+      });
+    });
+
+    it('counts an item again without the saved rule just removed', async () => {
+      const plan = { reserves: { part: 3 }, goal: null };
+      const { controller, pick, press, extra } = await editor(async () => ({ plan, keep_copies: 1 }), { items: { part: {} } }, held(5, 0));
+      controller.state = { ...state, plan, items: { part: allocation(5, 3, 0) }, protectable: ['part'] };
+      expect(extra('Part').value).toBe('3');
+      await press('Remove Part');
       await pick('Part');
-      expect(extra('Part').value).toBe(start);
-      expect(extra('Part').closest('li')!.textContent!.includes('this rule changes nothing now')).toBe(covered);
+      expect(extra('Part').value).toBe('2');
+    });
+
+    it('works an untouched start out again for a new set or count, and leaves every other number', async () => {
+      const market = { items: { part: {}, barrel: {}, murkray: {} }, set_to_parts: PART_SET };
+      const rows = new Map([...held(2, 0), ...owned]);
+      const { view, pick, extra } = await editor(async () => ({ plan: { reserves: { barrel: 1 }, goal: null }, keep_copies: 1 }), market, rows);
+      const every = (value: string) => fireEvent.input(view.getByLabelText('Copies of every item'), { target: { value } });
+      const goal = async (name: string) => {
+        await fireEvent.click(view.getByRole('combobox', { name: 'Keep parts for a set' }));
+        await fireEvent.click(await view.findByRole('option', { name }));
+      };
+      await pick('Part');
+      await pick('Murkray');
+      expect(extra('Part').value).toBe('2');
+      await goal('Test');
+      expect(extra('Part').value).toBe('0');
+      expect(kept(view)).toBe(true);
+      await goal('No crafting goal');
+      expect(extra('Part').value).toBe('2');
+      await every('0');
+      expect([extra('Part').value, extra('Murkray').value]).toEqual(['1', '1']);
+      await fireEvent.input(extra('Part'), { target: { value: '7' } });
+      await goal('Test');
+      await every('1');
+      expect([extra('Part').value, extra('Murkray').value, extra('Barrel').value]).toEqual(['7', '2', '1']);
     });
 
     it('says that neither number protects ranked mods and arcanes', async () => {

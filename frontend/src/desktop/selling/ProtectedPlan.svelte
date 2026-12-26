@@ -19,7 +19,7 @@
   let detailLimit = $state(25);
   let copies = $state<number | null | undefined>(0);
   let goal = $state('');
-  let rules = $state<Array<{ slug: string; count: number | null | undefined }>>([]);
+  let rules = $state<Array<{ slug: string; count: number | null | undefined; untouched?: boolean }>>([]);
   // The stored settings the draft started from; null when they were not read.
   let saved = $state.raw<KeepSettings | null>(null);
   // The player's word that stored rules and a goal nobody can read may go.
@@ -110,19 +110,23 @@
   }
   const ruleField = (slug: string) => dialog?.querySelector<HTMLInputElement>(`[data-rule="${CSS.escape(slug)}"]`);
   const itemField = () => dialog?.querySelector<HTMLElement>(`.ui-select[aria-label="${CSS.escape(t('keep.itemToKeep'))}"]`);
-  // Choosing an item is the rule: it joins the list keeping one more than
-  // Copies of every item, the smallest number sure to change anything, unless
-  // the player owns too few: keeping more than is owned reads as a conflict.
-  // The cursor goes to its quantity. An item that has a rule keeps its own.
+  // Choosing an item is the rule: it joins the list keeping one more copy than
+  // is kept without it, and the cursor goes to its quantity. An item that has
+  // a rule keeps its own.
   function choose(slug: string) {
     if (!slug) return;
-    if (!rules.some(rule => rule.slug === slug)) rules = [{ slug, count: Math.max(1, Math.min((keepCopies(copies) ?? saved?.keep_copies ?? 0) + 1, unranked(slug, row => row.count) - onTop(slug), MAX_PROTECTED)) }, ...rules];
+    if (!rules.some(rule => rule.slug === slug)) rules = [{ slug, count: start(slug), untouched: true }, ...rules];
     focusLater(() => {
       const field = ruleField(slug);
       field?.select();
       field?.closest('li')?.scrollIntoView?.({ block: 'center' });
       return field;
     });
+  }
+  // A new set or count of every item moves what is kept, and with it a start
+  // the player has not changed; a number they typed or saved is theirs.
+  function restart() {
+    rules = rules.map(rule => rule.untouched ? { ...rule, count: start(rule.slug) } : rule);
   }
   // After one rule comes the next item, so several go in without the pointer.
   function next(slug: string, count: number | null | undefined) {
@@ -131,9 +135,25 @@
     searchInput?.select();
   }
   const unranked = (slug: string, copiesOf: (row: OwnedRecord) => number) => [...owned.values()].reduce((sum, row) => row.slug === slug && row.rank == null ? sum + copiesOf(row) : sum, 0);
-  // What the item keeps on top of its own rule: leveled copies and set parts.
-  const onTop = (slug: string) => unranked(slug, row => Math.min(row.leveled ?? 0, row.count)) + setNeeds(slug);
-  const setNeeds = (slug: string) => (market?.set_to_parts?.[goal]?.parts ?? []).reduce((sum, part) => part.slug === slug ? sum + (part.quantity ?? 0) : sum, 0);
+  const setNeeds = (slug: string, set: string | null) => (market?.set_to_parts?.[set ?? '']?.parts ?? []).reduce((sum, part) => part.slug === slug ? sum + (part.quantity ?? 0) : sum, 0);
+  const everyCopies = () => keepCopies(copies) ?? saved?.keep_copies ?? 0;
+  // Copies that cannot be sold whatever the rules say. Past Copies of every
+  // item, native's count is these plus the saved rule and set parts, and it
+  // also knows the trades since the scan.
+  function untradeable(slug: string): number {
+    const row = controller.state?.items[slug], plan = controller.state?.plan;
+    const leveled = unranked(slug, row => Math.min(row.leveled ?? 0, row.count));
+    if (!row || !plan || row.protected <= (saved?.keep_copies ?? 0)) return leveled;
+    return Math.max(leveled, row.protected - (plan.reserves[slug] ?? 0) - setNeeds(slug, plan.goal));
+  }
+  // What the item keeps on top of its own rule.
+  const onTop = (slug: string) => untradeable(slug) + setNeeds(slug, goal);
+  const keptWithoutRule = (slug: string) => Math.max(everyCopies(), onTop(slug));
+  const allKept = (slug: string) => keptWithoutRule(slug) >= (controller.state?.items[slug]?.owned ?? unranked(slug, row => row.count));
+  // The smallest rule that keeps one more copy, or 0 when none is left to
+  // keep: a rule past the copies owned reads as a conflict. Native's rule,
+  // pinned by tests/fixtures/keep-settings/new-rule-start.json.
+  const start = (slug: string) => allKept(slug) ? 0 : Math.min(keptWithoutRule(slug) + 1 - onTop(slug), MAX_PROTECTED);
   function covered(slug: string, count: number | null | undefined): boolean {
     const every = keepCopies(copies), rule = keepCopies(count);
     return !!every && !!rule && coveredByEvery(every, onTop(slug), rule);
@@ -228,7 +248,7 @@
   {#if saved}
     <p>{t('keep.chooseOnce')}</p>
     <label class="ui-field">{t('keep.copiesOfEvery')}
-      <input class="ui-input" type="number" min="0" max={MAX_PROTECTED} step="1" bind:this={copiesInput} bind:value={copies} aria-invalid={formError?.at === 'copies' || undefined} aria-describedby={formError?.at === 'copies' ? 'keep-error' : suggested ? 'keep-suggested' : undefined} {@attach busy(() => controller.saving)} {@attach steadyNumber} oninput={() => { suggested = false; if (formError?.at === 'copies') formError = null; }} onkeydown={(event) => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); if (!event.repeat) void save(); } }} />
+      <input class="ui-input" type="number" min="0" max={MAX_PROTECTED} step="1" bind:this={copiesInput} bind:value={copies} aria-invalid={formError?.at === 'copies' || undefined} aria-describedby={formError?.at === 'copies' ? 'keep-error' : suggested ? 'keep-suggested' : undefined} {@attach busy(() => controller.saving)} {@attach steadyNumber} oninput={() => { suggested = false; restart(); if (formError?.at === 'copies') formError = null; }} onkeydown={(event) => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); if (!event.repeat) void save(); } }} />
     </label>
     {#if formError?.at === 'copies'}{@render problem()}{:else if suggested}<p id="keep-suggested">{t('keep.suggested')}</p>{:else if saved.keep_copies === null}<p class="ui-notice" data-tone="bad">{t('keep.countUnread')}</p>{/if}
     <p class="muted">{t('keep.everyNote')}</p>
@@ -241,7 +261,7 @@
     {/if}
     {#if rulesOpen}
       <div class="ui-field"><span>{t('keep.partsForSet')}</span>
-        <Select label={t('keep.partsForSet')} value={goal} options={goalOptions} onchange={(next) => (goal = next)} disabled={controller.saving} />
+        <Select label={t('keep.partsForSet')} value={goal} options={goalOptions} onchange={(next) => { goal = next; restart(); }} disabled={controller.saving} />
       </div>
       <label class="ui-field">{t('keep.findOwned')}<input class="ui-input" type="search" bind:this={searchInput} bind:value={search} placeholder={t('keep.searchPlaceholder')} /></label>
       <div class="ui-field"><span>{t('keep.itemToKeep')}</span>
@@ -255,7 +275,7 @@
               <span class="rule-name">{nameOf(rule.slug)}{#if offMarket(rule.slug)}{' '}<span class="numeric">×{rule.count}</span>{/if}</span>
               {#if !offMarket(rule.slug)}
                 <label class="ui-field rule-copies">{t('keep.copiesToKeep')}
-                  <input class="ui-input" type="number" min="0" max={MAX_PROTECTED} step="1" data-rule={rule.slug} aria-label={t('keep.copiesToKeepOf', { item: nameOf(rule.slug) })} bind:value={rule.count} aria-invalid={errorAt(rule.slug) || undefined} aria-describedby={errorAt(rule.slug) ? 'keep-error' : undefined} {@attach busy(() => controller.saving)} {@attach steadyNumber} oninput={() => { if (errorAt(rule.slug)) formError = null; }} onkeydown={(event) => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); if (!event.repeat) next(rule.slug, rule.count); } }} />
+                  <input class="ui-input" type="number" min="0" max={MAX_PROTECTED} step="1" data-rule={rule.slug} aria-label={t('keep.copiesToKeepOf', { item: nameOf(rule.slug) })} bind:value={rule.count} aria-invalid={errorAt(rule.slug) || undefined} aria-describedby={errorAt(rule.slug) ? 'keep-error' : undefined} {@attach busy(() => controller.saving)} {@attach steadyNumber} oninput={() => { rule.untouched = false; if (errorAt(rule.slug)) formError = null; }} onkeydown={(event) => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); if (!event.repeat) next(rule.slug, rule.count); } }} />
                 </label>
               {/if}
               <button class="btn ghost xs remove-rule" aria-label={t('keep.remove', { item: nameOf(rule.slug) })} {@attach busy(() => controller.saving)} onclick={() => {
@@ -267,7 +287,7 @@
                   return left[Math.min(index, left.length - 1)] ?? itemField();
                 });
               }}>{t('keep.removeRule')}</button>
-              {#if offMarket(rule.slug)}<p class="rule-note">{t('keep.offMarket')}</p>{:else if covered(rule.slug, rule.count)}<p class="rule-note">{t('keep.covered')}</p>{/if}
+              {#if offMarket(rule.slug)}<p class="rule-note">{t('keep.offMarket')}</p>{:else if covered(rule.slug, rule.count)}<p class="rule-note">{t('keep.covered')}</p>{:else if allKept(rule.slug)}<p class="rule-note">{t('keep.allKept')}</p>{/if}
               {#if errorAt(rule.slug)}<div class="rule-note">{@render problem()}</div>{/if}
             </li>
           {/each}

@@ -1340,6 +1340,74 @@ mod tests {
     }
 
     #[test]
+    fn a_new_rule_starts_at_the_smallest_number_that_keeps_one_more() {
+        #[derive(Deserialize)]
+        struct Starts {
+            cases: Vec<StartCase>,
+        }
+        #[derive(Deserialize)]
+        struct StartCase {
+            name: String,
+            every: u32,
+            count: u32,
+            leveled: u32,
+            set_parts: u32,
+            traded: bool,
+            native: Value,
+            start: u32,
+        }
+        let fixture: Starts = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/keep-settings/new-rule-start.json"
+        ))
+        .unwrap();
+        for case in fixture.cases {
+            let given = if case.traded {
+                serde_json::json!({"part": {"copies": 1}})
+            } else {
+                serde_json::json!({})
+            };
+            let answer = |rule: u32| {
+                let input: HoldingsInput = serde_json::from_value(serde_json::json!({
+                    "rows": [{"key": "part|", "slug": "part", "count": case.count, "leveled": case.leveled}],
+                    "items": {"part": {}, "test_set": {}},
+                    "recipes": {"test_set": {"parts": {"part": case.set_parts}}},
+                    "keep": {
+                        "reserve_copies": case.every,
+                        "reserves": {"part": rule},
+                        "goal": (case.set_parts > 0).then_some("test_set"),
+                    },
+                    "window": {"given": given},
+                    "orders": [],
+                    "scan": "latest",
+                }))
+                .unwrap();
+                let held = holdings(&input);
+                (held.items["part"].clone(), held.conflicts)
+            };
+            let (now, _) = answer(0);
+            assert_eq!(
+                serde_json::json!({"owned": now.owned, "protected": now.protected}),
+                case.native,
+                "{}",
+                case.name
+            );
+            if now.protected >= now.owned {
+                assert_eq!(case.start, 0, "{}", case.name);
+                continue;
+            }
+            let (kept, conflicts) = answer(case.start);
+            assert_eq!(kept.protected, now.protected + 1, "{}", case.name);
+            assert!(!conflicts, "{}", case.name);
+            assert_eq!(
+                answer(case.start - 1).0.protected,
+                now.protected,
+                "{}",
+                case.name
+            );
+        }
+    }
+
+    #[test]
     fn holdings_match_the_fixture() {
         for case in cases() {
             let held = holdings(&case.input);

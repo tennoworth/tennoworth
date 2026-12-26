@@ -652,26 +652,28 @@ at all, and Cancel or Escape discards all of them. It is the only place that
 changes what is kept: the Sell filters, the keep suggestion and every blocked
 listing lead to it with Change what I keep or their own button, and no filter
 chip clears a rule. Choosing an item is the rule: it joins the top of the list
-at once, with the cursor on its quantity, at one more than Copies of every item,
-since a smaller number changes nothing, but never more than the unranked copies
-owned less the leveled ones and the parts the chosen set needs, and never below
-1: keeping more than is owned reads as a conflict. Choosing one that has a rule
-only leads to that quantity, unchanged. The number is what is kept of that item,
-not an addition: the larger of it and Copies of every item applies, the editor
-says so with one example above the list, and a rule the every-item count already
-covers says so on its row. Neither number protects ranked mods and arcanes, of
-which only the copies in use are kept; the editor says that in full ink under
-Copies of every item, never as a muted aside. 0 or Remove lets a rule go. Enter in a rule’s quantity goes back to the
-item search for the next one and never saves; a held Enter does nothing. A
-quantity that is not whole keeps the dialog open with the reason under its row
-and focus on it; a save the app refuses scrolls its reason into view. Save
-closes the editor once the rules are stored and does not wait for the
-quantities, which read Checking quantities while nothing is offered. A saved
-goal that stopped resolving does not block the other rules, and neither does a
-rule for an item the market data dropped, which stays listed with its quantity
-as text, a note that it is not on the market now, and Remove, and is no conflict
-in the Keep status; only a newly chosen goal or rule must resolve. The editor
-opens on the stored settings themselves, not on the quantities, so it is
+at once, with the cursor on its quantity, at the smallest number that keeps one
+more copy than is kept without the rule. When Copies of every item, leveled
+copies and set parts already keep every copy owned, it starts at 0 with a note
+that says so, and Save stores nothing for it; keeping more than is owned reads
+as a conflict. Until the player types in it, that number follows a change of the
+set or of Copies of every item. Choosing one that has a rule only leads to that
+quantity, unchanged. The number is what is kept of that item, not an addition:
+the larger of it and Copies of every item applies, the editor says so with one
+example above the list, and a rule the every-item count already covers says so
+on its row. Neither number protects ranked mods and arcanes, of which only the
+copies in use are kept; the editor says that in full ink under Copies of every
+item, never as a muted aside. 0 or Remove lets a rule go. Enter in a rule’s
+quantity goes back to the item search for the next one and never saves; a held
+Enter does nothing. A quantity that is not whole keeps the dialog open with the
+reason under its row and focus on it; a save the app refuses scrolls its reason
+into view. Save closes the editor once the rules are stored and does not wait
+for the quantities, which read Checking quantities while nothing is offered. A
+saved goal that stopped resolving does not block the other rules, and neither
+does a rule for an item the market data dropped, which stays listed with its
+quantity as text, a note that it is not on the market now, and Remove, and is no
+conflict in the Keep status; only a newly chosen goal or rule must resolve. The
+editor opens on the stored settings themselves, not on the quantities, so it is
 complete while warframe.market is slow or unreachable, and one unreadable
 setting never hides the other. If the store does not answer it shows only a
 retry and Cancel. A stored count that cannot be read shows as blank, never 0,

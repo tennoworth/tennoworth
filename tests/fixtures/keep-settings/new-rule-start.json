@@ -1,0 +1,15 @@
+{
+  "note": "The number a new item rule starts at: the smallest that keeps one more copy than native keeps without it, or 0 when that is every copy owned. native is what holdings answers before the rule.",
+  "cases": [
+    { "name": "nothing kept", "every": 0, "count": 3, "leveled": 0, "set_parts": 0, "traded": false, "native": { "owned": 3, "protected": 0 }, "start": 1 },
+    { "name": "1 of everything", "every": 1, "count": 3, "leveled": 0, "set_parts": 0, "traded": false, "native": { "owned": 3, "protected": 1 }, "start": 2 },
+    { "name": "1 of everything, owned once", "every": 1, "count": 1, "leveled": 0, "set_parts": 0, "traded": false, "native": { "owned": 1, "protected": 1 }, "start": 0 },
+    { "name": "leveled copies beyond every item", "every": 1, "count": 5, "leveled": 2, "set_parts": 0, "traded": false, "native": { "owned": 5, "protected": 2 }, "start": 1 },
+    { "name": "leveled copies within every item", "every": 3, "count": 5, "leveled": 1, "set_parts": 0, "traded": false, "native": { "owned": 5, "protected": 3 }, "start": 3 },
+    { "name": "set parts", "every": 1, "count": 4, "leveled": 0, "set_parts": 2, "traded": false, "native": { "owned": 4, "protected": 2 }, "start": 1 },
+    { "name": "a set that needs every copy", "every": 0, "count": 2, "leveled": 0, "set_parts": 2, "traded": false, "native": { "owned": 2, "protected": 2 }, "start": 0 },
+    { "name": "one leveled weapon owned once", "every": 0, "count": 1, "leveled": 1, "set_parts": 0, "traded": false, "native": { "owned": 1, "protected": 1 }, "start": 0 },
+    { "name": "three owned with one leveled", "every": 1, "count": 3, "leveled": 1, "set_parts": 0, "traded": false, "native": { "owned": 3, "protected": 1 }, "start": 1 },
+    { "name": "traded since the scan", "every": 0, "count": 2, "leveled": 0, "set_parts": 0, "traded": true, "native": { "owned": 2, "protected": 2 }, "start": 0 }
+  ]
+}

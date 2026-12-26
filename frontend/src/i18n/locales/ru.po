@@ -4213,6 +4213,12 @@ msgctxt "keep.covered"
 msgid "Copies of every item already keeps this many, so this rule changes nothing now."
 msgstr "«Копий каждого предмета» уже оставляет столько копий, поэтому сейчас это правило ничего не меняет."
 
+#. Note on an item rule when Copies of every item, leveled gear and set parts already keep every copy, so a new rule starts at 0.
+#, fuzzy
+msgctxt "keep.allKept"
+msgid "Every copy you own is already kept."
+msgstr "Все ваши копии уже оставляются."
+
 #. Screen reader name of the list of items kept.
 #, fuzzy
 msgctxt "keep.itemRules"

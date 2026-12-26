@@ -461,7 +461,7 @@
     margin-left: var(--s1);
   }
   /* Leveled gear cannot be traded at all (a game rule, not a preference like
-     Keep copies), so it reads in ink, above the muted kept note. */
+     Copies of every item), so it reads in ink, above the muted kept note. */
   .leveled-note { color: var(--fg); }
   .kept-note { color: var(--muted); }
   input[type="number"] {
