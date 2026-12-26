@@ -35,6 +35,8 @@ import type { ItemResult, PlanResponse, TradeAllowance } from '../../contracts/d
   const previewWindow = new URLSearchParams(location.search).has('preview-desktop');
   import { isDesktopRuntime } from '../../adapters/runtime';
   import { reportPageFailure } from '../../adapters/page-failures';
+  import { affectingCount } from '../../domain/calendar-events';
+  import { savedCalendar } from '../../features/calendar/saved';
   import CrashNotice from './CrashNotice.svelte';
   import { TauriTransport, parseScanPayload } from '../../adapters/desktop';
   import { useDesktopServices } from './desktop-context';
@@ -371,6 +373,16 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
   let resolvedRivens = $derived(resolveRivens(inventory.ownedRivens, inventory.market));
   
+  let hasInventory = $derived(inventory.resolved.owned.size > 0);
+  let restoring = $derived(!inventory.restored && !hasInventory);
+  // With no scan, saved or new, there is nothing of the player's to price, so
+  // the views built on prices neither wait for the market nor stand behind its
+  // failure: each shows its own empty state. Calendar shows a failure either
+  // way, since its market dates are missing for everyone.
+  let marketPending = $derived(!inventory.market && !inventory.marketLoadError && (restoring || hasInventory));
+  let marketFailed = $derived(!inventory.market && !!inventory.marketLoadError);
+  let marketBlocked = $derived(marketPending || (marketFailed && hasInventory));
+
   // If the persisted view is unavailable (Baro not visiting, orders on the
   // informational site), fall back to Sell rather than rendering an empty pane.
   let effectiveView = $derived.by<View>(() => {
@@ -442,6 +454,8 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let trayHint = $derived(session.trayHint);
   let unreadNotifications = $derived(session.unreadNotifications);
   let displayNow = $derived(session.displayNow);
+  // The Calendar's own kinds, so the count beside its link matches what it opens.
+  let affectingDates = $derived(effectiveView === 'baro' || effectiveView === 'routines' ? affectingCount(inventory.market, inventory.resolved.owned, displayNow, savedCalendar(store, 'desktop').hidden, effectiveView === 'baro') : 0);
   // Bug reports ask for the version, so show it where people look for it.
   let versionLabel = $derived(desktopAppVersion ? `v${desktopAppVersion} · ${APP_COMMIT}` : APP_COMMIT);
 
@@ -663,7 +677,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     return state;
   }
 
-  let hasInventory = $derived(inventory.resolved.owned.size > 0);
   // Prompts measure use from the first launch with an inventory, and stay out
   // of trading, where they would compete with the task.
   let crashOutcome = $state<'waiting' | 'none' | 'offered'>('waiting');
@@ -707,14 +720,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     });
   });
 
-  let restoring = $derived(!inventory.restored && !hasInventory);
-  // With no scan, saved or new, there is nothing of the player's to price, so
-  // the views built on prices neither wait for the market nor stand behind its
-  // failure: each shows its own empty state. Calendar shows a failure either
-  // way, since its market dates are missing for everyone.
-  let marketPending = $derived(!inventory.market && !inventory.marketLoadError && (restoring || hasInventory));
-  let marketFailed = $derived(!inventory.market && !!inventory.marketLoadError);
-  let marketBlocked = $derived(marketPending || (marketFailed && hasInventory));
 
   // Steam Gaming Mode opens the controller layout unless the player chose the
   // desktop one; the choice persists either way.
@@ -851,12 +856,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
           <NavIcon name="calendar" />
           <span data-shell class="label">{t('shell.nav.calendar')}</span>
         </button>
-        {#if buildMetaDrift(inventory.market) || (hasInventory && !inventory.market && !inventory.marketLoadError)}
-          <button data-shell type="button" class={['nav-item', { active: effectiveView === 'meta' }]} aria-current={effectiveView === 'meta' ? 'page' : undefined} onclick={() => filters.setView('meta')}>
-          <NavIcon name="meta" />
-            <span data-shell class="label">{t('shell.nav.meta')}</span>
-          </button>
-        {/if}
       </div>
 
       <div data-shell class="nav-group">
@@ -882,6 +881,12 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
       <div data-shell class="nav-group">
         <div data-shell class="nav-label">{t('shell.group.library')}</div>
+        {#if buildMetaDrift(inventory.market) || (hasInventory && !inventory.market && !inventory.marketLoadError)}
+          <button data-shell type="button" class={['nav-item', { active: effectiveView === 'meta' }]} aria-current={effectiveView === 'meta' ? 'page' : undefined} onclick={() => filters.setView('meta')}>
+          <NavIcon name="meta" />
+            <span data-shell class="label">{t('shell.nav.meta')}</span>
+          </button>
+        {/if}
         <button data-shell type="button" class={['nav-item', { active: effectiveView === 'install' }]} aria-current={effectiveView === 'install' ? 'page' : undefined} onclick={() => filters.setView('install')}>
           <NavIcon name="faq" />
           <span data-shell class="label">{t('shell.nav.faq')}</span>
@@ -1001,12 +1006,12 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('baro')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'baro')}>
-      <BaroView {inventory} {baroSurfaceAge} {keepSection} {guidanceUnavailable} {voidTrader} {ducatStats} {baroState} {guidanceOwned} {guidanceAvailability} {unknownSlugs} onkeep={() => openKeepEditor()} minOwned={filters.minOwned} onducats={() => { filters.setView('sell'); filters.applyPreset('ducats'); filters.minOwned = 1; }} />
+      <BaroView {inventory} {baroSurfaceAge} {keepSection} {guidanceUnavailable} {voidTrader} {ducatStats} {baroState} {guidanceOwned} {guidanceAvailability} {unknownSlugs} onkeep={() => openKeepEditor()} onopencalendar={() => filters.setView('calendar')} affecting={affectingDates} minOwned={filters.minOwned} onducats={() => { filters.setView('sell'); filters.applyPreset('ducats'); filters.minOwned = 1; }} />
     </div>
     {/if}
     {#if visited.has('routines')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'routines')}>
-      <RoutinesPanel routine={routines} market={inventory.market} owned={inventory.resolved.owned} now={displayNow} />
+      <RoutinesPanel routine={routines} market={inventory.market} now={displayNow} onopencalendar={() => filters.setView('calendar')} affecting={affectingDates} />
     </div>
     {/if}
     {#if visited.has('calendar')}

@@ -16573,6 +16573,12 @@ msgctxt "cal.resurgence.title"
 msgid "Prime Resurgence: {names}"
 msgstr "Prime 리서전스: {names}"
 
+#. Last entry of the list of names in the title, for the weapons and companions sold beside the Warframes.
+#, fuzzy
+msgctxt "cal.resurgence.more"
+msgid "{count} more"
+msgstr "외 {count}개"
+
 #. Short label.
 #, fuzzy
 msgctxt "cal.resurgence.short"
@@ -16581,9 +16587,10 @@ msgstr "리서전스 · {names}"
 
 #. Event description.
 #, fuzzy
+#| msgid "Varzia sells {names} relics. Fresh supply tends to keep their parts cheap until the rotation ends; prices usually recover afterwards."
 msgctxt "cal.resurgence.detail"
-msgid "Varzia sells {names} relics. Fresh supply tends to keep their parts cheap until the rotation ends; prices usually recover afterwards."
-msgstr "Varzia가 {names} 성유물을 판매합니다. 새로 풀리는 물량 때문에 로테이션이 끝날 때까지 부품 가격이 낮게 유지되는 편이며, 그 뒤에 보통 회복됩니다."
+msgid "Varzia sells {names} relics. Fresh supply tends to keep those relics and their parts cheap until the rotation ends."
+msgstr "Varzia가 {names} 성유물을 판매합니다. 새로 풀리는 물량 때문에 로테이션이 끝날 때까지 해당 성유물과 부품 가격이 낮게 유지되는 편입니다."
 
 #. Event title.
 #, fuzzy
@@ -16626,6 +16633,12 @@ msgstr "Darvo · {item}"
 msgctxt "cal.deal.detail"
 msgid "A store item for real-money Platinum. It does not touch tradeable holdings."
 msgstr "현금으로 산 플래티넘으로 사는 상점 아이템입니다. 거래 가능한 보유 아이템에는 영향이 없습니다."
+
+#. Title of an event DE published without a name.
+#, fuzzy
+msgctxt "cal.event.untitled"
+msgid "In-game event"
+msgstr "게임 내 이벤트"
 
 #. Event description.
 #, fuzzy
@@ -16998,6 +17011,24 @@ msgctxt "cal.at"
 msgid "{day}, {time} UTC"
 msgstr "{day} {time} UTC"
 
+#. Under “reach unknown” on a Baro visit.
+#, fuzzy
+msgctxt "cal.unknown.baro"
+msgid "His item list is not published yet, so we can’t say whether he brings something you hold."
+msgstr "아직 판매 목록이 공개되지 않아 보유한 아이템을 가져오는지 알 수 없습니다."
+
+#. Under “reach unknown” or “affects at least N you hold”.
+#, fuzzy
+msgctxt "cal.unknown.resurgence"
+msgid "We don’t have the full list of what Varzia sells in this rotation."
+msgstr "이번 로테이션에서 Varzia가 판매하는 품목의 전체 목록이 없습니다."
+
+#. Under “reach unknown” or “affects at least N you hold”, when the list of what Baro or Varzia sells is known but not all of it could be identified.
+#, fuzzy
+msgctxt "cal.unknown.unmatched"
+msgid "Some of what is on sale could not be matched to market items, so it may include something you hold."
+msgstr "판매 품목 일부를 시장 아이템과 연결하지 못했으므로 보유한 아이템이 포함되어 있을 수 있습니다."
+
 #. Note.
 #, fuzzy
 msgctxt "cal.youHold"
@@ -17015,6 +17046,18 @@ msgstr "{count, plural, other {영향받는 아이템을 #개 보유하고 있�
 msgctxt "cal.noneHeld"
 msgid "Nothing you hold is affected."
 msgstr "보유 아이템 중 영향받는 것이 없습니다."
+
+#. Sentence: everything Baro or Varzia sells was checked against the inventory, except these relics, which matched no market item.
+#, fuzzy
+msgctxt "cal.noneHeldButRelics"
+msgid "{count, plural, one {Nothing you hold is affected, apart from a relic we could not identify.} other {Nothing you hold is affected, apart from # relics we could not identify.}}"
+msgstr "{count, plural, other {식별하지 못한 성유물 #개를 제외하면, 보유 아이템 중 영향받는 것이 없습니다.}}"
+
+#. Under “You hold N affected items.”: relics on sale that matched no market item and are not in that count.
+#, fuzzy
+msgctxt "cal.leavesOutRelics"
+msgid "{count, plural, one {That leaves out a relic we could not identify.} other {That leaves out # relics we could not identify.}}"
+msgstr "{count, plural, other {식별하지 못한 성유물 #개는 포함되지 않았습니다.}}"
 
 #. Screen reader name.
 #, fuzzy
@@ -17206,23 +17249,25 @@ msgctxt "cal.noAdvice"
 msgid "No advice until DE confirms it."
 msgstr "DE가 확정하기 전까지 조언은 없습니다."
 
-#. Panel heading on the selling view.
+#. Button on Baro and Routines.
 #, fuzzy
+msgctxt "cal.open"
+msgid "Open calendar"
+msgstr "캘린더 열기"
+
+#. Beside the Open calendar button: how many dates on the calendar, running or ahead, touch what the player holds.
+#, fuzzy
+#| msgid "{count, plural, one {What’s coming · # affects items you hold} other {What’s coming · # affect items you hold}}"
+msgctxt "feed.titleAffects"
+msgid "{count, plural, one {On the calendar · # date affects items you hold} other {On the calendar · # dates affect items you hold}}"
+msgstr "{count, plural, other {캘린더 · 보유 아이템에 영향을 주는 일정 #건}}"
+
+#. Beside the Open calendar button on Baro and Routines, when no date is known to affect a held item.
+#, fuzzy
+#| msgid "What’s coming"
 msgctxt "feed.title"
-msgid "What’s coming"
-msgstr "다가오는 일정"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.baro"
-msgid "Baro Ki’Teer"
-msgstr "바로 키티어"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.baroAt"
-msgid "Baro Ki’Teer · {where}"
-msgstr "바로 키티어 · {where}"
+msgid "On the calendar"
+msgstr "캘린더"
 
 #. How many items Baro brings.
 #, fuzzy
@@ -17236,7 +17281,7 @@ msgctxt "feed.baroNoStock"
 msgid "manifest not published yet"
 msgstr "판매 목록 미공개"
 
-#. Row title.
+#. Event title when the sets on sale are unknown.
 #, fuzzy
 msgctxt "feed.vault"
 msgid "Prime Vault rotation"
@@ -17247,18 +17292,6 @@ msgstr "Prime Vault 로테이션"
 msgctxt "feed.packs"
 msgid "{count, plural, one {# pack} other {# packs}}"
 msgstr "{count, plural, other {팩 #개}}"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.deal"
-msgid "Darvo · {item}"
-msgstr "Darvo · {item}"
-
-#. Darvo’s discount and price.
-#, fuzzy
-msgctxt "feed.dealPrice"
-msgid "{discount}% off - {price}p"
-msgstr "{discount}% 할인 - {price}p"
 
 #. Event rewards.
 #, fuzzy
@@ -17323,18 +17356,6 @@ msgstr "스캔해서 확인"
 msgctxt "feed.atLeast"
 msgid "affects at least {count} you hold"
 msgstr "보유 아이템 최소 {count}개에 영향"
-
-#. Items you hold.
-#, fuzzy
-msgctxt "feed.affects"
-msgid "affects {count} you hold"
-msgstr "보유 아이템 {count}개에 영향"
-
-#. Touches nothing you hold.
-#, fuzzy
-msgctxt "feed.none"
-msgid "none you hold"
-msgstr "보유 아이템 영향 없음"
 
 #. We cannot say what it touches.
 #, fuzzy

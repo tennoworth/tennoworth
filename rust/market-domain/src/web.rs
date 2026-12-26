@@ -279,9 +279,6 @@ web_operations! {
     CompareBuyers: BuyerCompareRequest => BuyerComparison = |input: BuyerCompareRequest| Ok::<_, String>(
         buyers::compare_buyers(&input)
     ),
-    CalendarFeed: calendar::CalendarRequest => Vec<calendar::feed::FeedItem> = |input: calendar::CalendarRequest| Ok::<_, String>(
-        calendar::feed::build(&input.market, input.owned.as_deref(), input.now)
-    ),
     CalendarEvents: calendar::CalendarRequest => Vec<calendar::events::DatedEvent> = |input: calendar::CalendarRequest| Ok::<_, String>(
         calendar::events::build(&input.market, &input.feed, input.owned.as_deref(), input.now)
     ),

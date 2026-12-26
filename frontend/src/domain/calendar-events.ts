@@ -10,8 +10,8 @@
 
 import type { Market, OwnedRecord } from '../contracts/data';
 import type { AnnouncementFeed } from '../contracts/generated/desktop';
-import type { DatedEvent, DatedSource, DatedText } from '../contracts/generated/web';
-import { calendarMarket, holdings } from './calendar-feed';
+import type { CalendarHolding, DatedEvent, DatedSource, DatedText } from '../contracts/generated/web';
+import { unrankedOwned } from './market';
 import { call } from './native';
 
 export type EventKind = DatedEvent['kind'] | 'routine';
@@ -32,6 +32,12 @@ export interface CalendarEvent {
   sourceUrl?: string;
   /** Owned slugs this event touches; absent when that cannot be known. */
   affects?: string[];
+  /** Whether `affects` can be trusted to be all of it. */
+  reach?: DatedEvent['reach'];
+  /** Relics on sale that matched no market item, when they are all `reach` leaves out. */
+  unidentified_relics?: DatedEvent['unidentified_relics'];
+  /** Set when the reward list was last read too long ago to rely on. */
+  stale?: DatedEvent['stale'];
 }
 
 /**
@@ -41,7 +47,9 @@ export interface CalendarEvent {
  */
 export type CalendarText =
   | Exclude<DatedText, { kind: 'resurgence' | 'vault' }>
-  | { kind: 'resurgence' | 'vault'; names: string[] }
+  /** Its Warframes by name, and how many more sets it is known to sell. */
+  | { kind: 'resurgence'; names: string[]; others: number; packs: number | null }
+  | { kind: 'vault'; names: string[] }
   /** A routine list's next reset and what is still open on it (desktop only). */
   | { kind: 'routine'; cadence: 'daily' | 'weekly' | 'monthly'; open: string[]; total: number };
 
@@ -55,9 +63,22 @@ export function joinNames(names: string[]): string {
 }
 
 function named(market: Market | null | undefined, text: DatedText): CalendarText {
-  if (text.kind === 'resurgence') return { kind: 'resurgence', names: text.sets.map(slug => primeName(market, slug)) };
+  if (text.kind === 'resurgence') return { kind: 'resurgence', names: text.sets.map(slug => primeName(market, slug)), others: text.others, packs: text.packs };
   if (text.kind === 'vault') return { kind: 'vault', names: text.sets.map(slug => primeName(market, slug)).sort() };
   return text;
+}
+
+/** The snapshot surfaces the calendar rule reads; the rest stays on the page. */
+function calendarMarket(market: Market | null | undefined): Pick<Market, 'baro' | 'calendar' | 'set_to_parts' | 'de' | 'event_rewards' | 'surface_provenance'> | null {
+  if (!market) return null;
+  const { baro, calendar, set_to_parts, de, event_rewards, surface_provenance } = market;
+  return { baro, calendar, set_to_parts, de, event_rewards, surface_provenance };
+}
+
+/** Absent until an inventory loads. The app holds an empty list until then, and
+ *  a scan that finds nothing tradeable is never kept, so empty is unknown. */
+function holdings(owned: Map<string, OwnedRecord> | null | undefined): CalendarHolding[] | null {
+  return owned?.size ? [...unrankedOwned(owned).values()].map(({ slug, count }) => ({ slug, count })) : null;
 }
 
 export function calendarEvents(
@@ -70,6 +91,14 @@ export function calendarEvents(
   return events
     .map(({ text, ...event }): CalendarEvent => ({ ...event, text: named(market, text) }))
     .sort((a, b) => a.from - b.from || a.id.localeCompare(b.id));
+}
+
+/** How many confirmed dates still ahead or under way are known to touch what the
+ *  player holds. One whose reach is unknown is left out rather than guessed, and
+ *  so is Baro's visit beside a page that already shows it. */
+export function affectingCount(market: Market | null | undefined, owned: Map<string, OwnedRecord>, now: number, hidden: readonly EventKind[], besideBaro = false): number {
+  return calendarEvents(market, null, now, owned)
+    .filter(event => !event.estimate && !hidden.includes(event.kind) && !(besideBaro && event.kind === 'baro') && eventEnd(event) >= now && (event.affects?.length ?? 0) > 0).length;
 }
 
 /** The moment an event matters most from `now`: its start, or its end once under way. */

@@ -16573,6 +16573,12 @@ msgctxt "cal.resurgence.title"
 msgid "Prime Resurgence: {names}"
 msgstr "Prime Resurgence: {names}"
 
+#. Last entry of the list of names in the title, for the weapons and companions sold beside the Warframes.
+#, fuzzy
+msgctxt "cal.resurgence.more"
+msgid "{count} more"
+msgstr "altri {count}"
+
 #. Short label.
 #, fuzzy
 msgctxt "cal.resurgence.short"
@@ -16581,9 +16587,10 @@ msgstr "Resurgence · {names}"
 
 #. Event description.
 #, fuzzy
+#| msgid "Varzia sells {names} relics. Fresh supply tends to keep their parts cheap until the rotation ends; prices usually recover afterwards."
 msgctxt "cal.resurgence.detail"
-msgid "Varzia sells {names} relics. Fresh supply tends to keep their parts cheap until the rotation ends; prices usually recover afterwards."
-msgstr "Varzia vende reliquie di {names}. La nuova offerta tende a tenere basse le loro parti fino alla fine della rotazione; i prezzi di solito si riprendono dopo."
+msgid "Varzia sells {names} relics. Fresh supply tends to keep those relics and their parts cheap until the rotation ends."
+msgstr "Varzia vende reliquie di {names}. La nuova offerta tende a tenere bassi i prezzi di quelle reliquie e delle loro parti fino alla fine della rotazione."
 
 #. Event title.
 #, fuzzy
@@ -16626,6 +16633,12 @@ msgstr "Darvo · {item}"
 msgctxt "cal.deal.detail"
 msgid "A store item for real-money Platinum. It does not touch tradeable holdings."
 msgstr "Un oggetto del Mercato acquistabile con Platino a pagamento. Non riguarda ciò che possiedi di scambiabile."
+
+#. Title of an event DE published without a name.
+#, fuzzy
+msgctxt "cal.event.untitled"
+msgid "In-game event"
+msgstr "Evento di gioco"
 
 #. Event description.
 #, fuzzy
@@ -16998,6 +17011,24 @@ msgctxt "cal.at"
 msgid "{day}, {time} UTC"
 msgstr "{day}, {time} UTC"
 
+#. Under “reach unknown” on a Baro visit.
+#, fuzzy
+msgctxt "cal.unknown.baro"
+msgid "His item list is not published yet, so we can’t say whether he brings something you hold."
+msgstr "La sua lista di oggetti non è ancora pubblicata, quindi non possiamo dire se porta qualcosa che possiedi."
+
+#. Under “reach unknown” or “affects at least N you hold”.
+#, fuzzy
+msgctxt "cal.unknown.resurgence"
+msgid "We don’t have the full list of what Varzia sells in this rotation."
+msgstr "Non abbiamo la lista completa di ciò che Varzia vende in questa rotazione."
+
+#. Under “reach unknown” or “affects at least N you hold”, when the list of what Baro or Varzia sells is known but not all of it could be identified.
+#, fuzzy
+msgctxt "cal.unknown.unmatched"
+msgid "Some of what is on sale could not be matched to market items, so it may include something you hold."
+msgstr "Parte di ciò che è in vendita non è stata abbinata a oggetti del mercato, quindi potrebbe includere qualcosa che possiedi."
+
 #. Note.
 #, fuzzy
 msgctxt "cal.youHold"
@@ -17015,6 +17046,18 @@ msgstr "{count, plural, one {Possiedi # oggetto interessato.} other {Possiedi # 
 msgctxt "cal.noneHeld"
 msgid "Nothing you hold is affected."
 msgstr "Nulla di ciò che possiedi è interessato."
+
+#. Sentence: everything Baro or Varzia sells was checked against the inventory, except these relics, which matched no market item.
+#, fuzzy
+msgctxt "cal.noneHeldButRelics"
+msgid "{count, plural, one {Nothing you hold is affected, apart from a relic we could not identify.} other {Nothing you hold is affected, apart from # relics we could not identify.}}"
+msgstr "{count, plural, one {Nulla di ciò che possiedi è interessato, a parte una reliquia che non abbiamo potuto identificare.} other {Nulla di ciò che possiedi è interessato, a parte # reliquie che non abbiamo potuto identificare.}}"
+
+#. Under “You hold N affected items.”: relics on sale that matched no market item and are not in that count.
+#, fuzzy
+msgctxt "cal.leavesOutRelics"
+msgid "{count, plural, one {That leaves out a relic we could not identify.} other {That leaves out # relics we could not identify.}}"
+msgstr "{count, plural, one {Non include una reliquia che non abbiamo potuto identificare.} other {Non include # reliquie che non abbiamo potuto identificare.}}"
 
 #. Screen reader name.
 #, fuzzy
@@ -17206,23 +17249,25 @@ msgctxt "cal.noAdvice"
 msgid "No advice until DE confirms it."
 msgstr "Nessun consiglio finché DE non lo conferma."
 
-#. Panel heading on the selling view.
+#. Button on Baro and Routines.
 #, fuzzy
+msgctxt "cal.open"
+msgid "Open calendar"
+msgstr "Apri calendario"
+
+#. Beside the Open calendar button: how many dates on the calendar, running or ahead, touch what the player holds.
+#, fuzzy
+#| msgid "{count, plural, one {What’s coming · # affects items you hold} other {What’s coming · # affect items you hold}}"
+msgctxt "feed.titleAffects"
+msgid "{count, plural, one {On the calendar · # date affects items you hold} other {On the calendar · # dates affect items you hold}}"
+msgstr "{count, plural, one {In calendario · # data riguarda oggetti che possiedi} many {In calendario · # date riguardano oggetti che possiedi} other {In calendario · # date riguardano oggetti che possiedi}}"
+
+#. Beside the Open calendar button on Baro and Routines, when no date is known to affect a held item.
+#, fuzzy
+#| msgid "What’s coming"
 msgctxt "feed.title"
-msgid "What’s coming"
-msgstr "In arrivo"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.baro"
-msgid "Baro Ki’Teer"
-msgstr "Baro Ki’Teer"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.baroAt"
-msgid "Baro Ki’Teer · {where}"
-msgstr "Baro Ki’Teer · {where}"
+msgid "On the calendar"
+msgstr "In calendario"
 
 #. How many items Baro brings.
 #, fuzzy
@@ -17236,7 +17281,7 @@ msgctxt "feed.baroNoStock"
 msgid "manifest not published yet"
 msgstr "inventario non ancora pubblicato"
 
-#. Row title.
+#. Event title when the sets on sale are unknown.
 #, fuzzy
 msgctxt "feed.vault"
 msgid "Prime Vault rotation"
@@ -17247,18 +17292,6 @@ msgstr "Rotazione del Prime Vault"
 msgctxt "feed.packs"
 msgid "{count, plural, one {# pack} other {# packs}}"
 msgstr "{count, plural, one {# pacchetto} other {# pacchetti}}"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.deal"
-msgid "Darvo · {item}"
-msgstr "Darvo · {item}"
-
-#. Darvo’s discount and price.
-#, fuzzy
-msgctxt "feed.dealPrice"
-msgid "{discount}% off - {price}p"
-msgstr "−{discount}% - {price}p"
 
 #. Event rewards.
 #, fuzzy
@@ -17323,18 +17356,6 @@ msgstr "scansiona per verificare"
 msgctxt "feed.atLeast"
 msgid "affects at least {count} you hold"
 msgstr "riguarda almeno {count} che possiedi"
-
-#. Items you hold.
-#, fuzzy
-msgctxt "feed.affects"
-msgid "affects {count} you hold"
-msgstr "riguarda {count} che possiedi"
-
-#. Touches nothing you hold.
-#, fuzzy
-msgctxt "feed.none"
-msgid "none you hold"
-msgstr "nulla che possiedi"
 
 #. We cannot say what it touches.
 #, fuzzy

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Market, OwnedRecord } from '../contracts/data';
-import { calendarEvents, eventKey } from './calendar-events';
+import { affectingCount, calendarEvents, eventKey } from './calendar-events';
 import dates from '../../../tests/fixtures/calendar/date-parse.json';
 
 const NOW = Date.parse('2026-10-13T09:00:00Z');
@@ -22,7 +22,7 @@ describe('calendarEvents', () => {
   it('marks Baro projections as estimates and keeps the confirmed visit', () => {
     const events = calendarEvents(market({ baro: { activation: '2026-10-16T13:00:00Z', expiry: '2026-10-18T13:00:00Z', location: 'Pluto Relay' } }), null, NOW);
     expect(events.map(e => [e.text, e.estimate, new Date(e.from).toISOString()])).toEqual([
-      [{ kind: 'baro', where: 'Pluto Relay' }, false, '2026-10-16T13:00:00.000Z'],
+      [{ kind: 'baro', where: 'Pluto Relay', stock: 0 }, false, '2026-10-16T13:00:00.000Z'],
       [{ kind: 'baro-estimate' }, true, '2026-10-30T13:00:00.000Z'],
       [{ kind: 'baro-estimate' }, true, '2026-11-13T13:00:00.000Z'],
     ]);
@@ -31,7 +31,7 @@ describe('calendarEvents', () => {
   it('lists a rotation once even when it is both current and in the history', () => {
     const events = calendarEvents(market({ calendar: { resurgence: [rotation], resurgence_current: rotation } }), null, NOW);
     expect(events).toHaveLength(1);
-    expect(events[0].text).toEqual({ kind: 'resurgence', names: ['Protea Prime', 'Ivara Prime'] });
+    expect(events[0].text).toEqual({ kind: 'resurgence', names: ['Protea Prime', 'Ivara Prime'], others: 0, packs: null });
     // Under way, so it is filed under the date it ends.
     expect(new Date(eventKey(events[0], NOW)).toISOString()).toBe('2026-10-29T18:00:00.000Z');
   });
@@ -43,6 +43,8 @@ describe('calendarEvents', () => {
     });
     expect(calendarEvents(data, null, NOW, owned('ivara_prime_chassis_blueprint', 'lavos_prime_set'))[0].affects).toEqual(['ivara_prime_chassis_blueprint']);
     expect(calendarEvents(data, null, NOW)[0].affects).toBeUndefined();
+    // The app holds an empty list until a scan.
+    expect(calendarEvents(data, null, NOW, owned())[0].reach).toBe('scan');
   });
 
   it('groups estimated vaulting by date and skips confirmed, vaulted, past and distant ones', () => {
@@ -74,7 +76,7 @@ describe('calendarEvents', () => {
     const goal = (id: string, title: string, rewards: string[]) => ({ id, source: 'goal' as const, title, starts_at: '2026-10-07T16:00:00Z', ends_at: '2026-10-21T16:00:00Z', completeness: 'complete' as const,
       groups: [{ kind: 'final' as const, rewards: rewards.map(name => ({ unique: `/Lotus/${name}`, name, quantity: 1 })) }] });
     const events = calendarEvents(market({ event_rewards: { goals: { a: goal('a', 'Heat Fissure', ['Kuva', 'Ayatan Sculpture', 'Riven Mod', 'Forma']), b: goal('b', '', ['Kuva']) } } }), null, NOW);
-    expect(events.map(e => [e.kind, e.text])).toEqual([['event', { kind: 'event', title: 'Heat Fissure', rewards: ['Kuva', 'Ayatan Sculpture', 'Riven Mod', 'Forma'] }]]);
+    expect(events.map(e => [e.kind, e.text])).toEqual([['event', { kind: 'event', title: 'Heat Fissure', rewards: ['Kuva', 'Ayatan Sculpture', 'Riven Mod', 'Forma'], count: 4, credits: 0, coverage: 'complete' }]]);
   });
 
   it('shows curated official dates with their source, as moments when they have no end', () => {
@@ -112,6 +114,27 @@ describe('calendarEvents', () => {
       ['booster-1791831600000-GAMEPLAY_PICKUP_AMOUNT', 'event', { kind: 'booster', boost: 'resource-amount', factor: 2 }],
       ['booster-1791831600000-GAMEPLAY_SOMETHING_NEW', 'event', { kind: 'booster', boost: 'other', factor: null }],
     ]);
+  });
+
+  it('counts the dates known to touch held items, and nothing it would have to guess', () => {
+    const data = market({
+      // His stock is not out, so his visit is left out of the count.
+      baro: { activation: '2026-10-16T13:00:00Z', expiry: '2026-10-18T13:00:00Z', location: 'Pluto Relay' },
+      calendar: { resurgence: [{ ...rotation, from: '2026-09-03T18:00:00.000Z', to: '2026-10-01T18:00:00.000Z' }], resurgence_current: { ...rotation, sets: ['protea_prime_set', 'velox_prime_set'] },
+        primes: { protea_prime_set: { name: 'Protea Prime', vaulted: false, est_vault_date: '2026-11-12' } } },
+      event_rewards: { goals: { a: { id: 'a', source: 'goal', title: 'Goal', starts_at: '2026-10-07T16:00:00Z', ends_at: '2026-10-21T16:00:00Z', completeness: 'partial',
+        groups: [{ kind: 'final', rewards: [{ unique: '/a', name: 'Primed Fury', slug: 'primed_fury', quantity: 1 }] }] } } },
+    } as Partial<Market>);
+    // Not the finished rotation, and not the estimated vaulting.
+    expect(affectingCount(data, owned('protea_prime_set', 'primed_fury'), NOW, [])).toBe(2);
+    expect(affectingCount(data, owned('protea_prime_set', 'primed_fury'), NOW, ['event'])).toBe(1);
+    expect(affectingCount(data, owned('other'), NOW, [])).toBe(0);
+    // The Baro page leaves out the visit it already shows, whatever is hidden.
+    const visit = { ...data, baro: { ...data.baro!, inventory: [{ item: 'Primed Fury', slug: 'primed_fury', ducats: 1, credits: 1 }], inventory_for: data.baro!.activation } } as Market;
+    expect(affectingCount(visit, owned('primed_fury'), NOW, [])).toBe(2);
+    expect(affectingCount(visit, owned('primed_fury'), NOW, [], true)).toBe(1);
+    expect(affectingCount(data, owned(), NOW, [])).toBe(0);
+    expect(affectingCount(null, owned('protea_prime_set'), NOW, [])).toBe(0);
   });
 
   it('turns a live Darvo deal into a one-day event', () => {

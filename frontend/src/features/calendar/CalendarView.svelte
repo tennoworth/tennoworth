@@ -13,9 +13,9 @@
   import CalendarLanes from './CalendarLanes.svelte';
   import { t } from '../../i18n/i18n.svelte';
   import LoadingRows from '../../ui/LoadingRows.svelte';
-  import { HIDDEN_BY_DEFAULT, KINDS, OPEN_ROUTINES, kindLabel, kindsFor } from './kinds';
+  import { OPEN_ROUTINES, kindLabel, kindsFor } from './kinds';
+  import { SAVED_VERSION, savedCalendar, VIEWS, type CalendarViewId } from './saved';
 
-  type View = 'board' | 'month' | 'lanes';
   let { market, owned = null, now, loadAnnouncements, store, surface, heading = 'h2', extra = [], onopenroutines, marketNotice }: {
     market: Market | null;
     owned?: Map<string, OwnedRecord> | null;
@@ -33,25 +33,16 @@
   } = $props();
   setContext(OPEN_ROUTINES, () => onopenroutines?.());
 
-  const VIEWS: View[] = ['board', 'month', 'lanes'];
-  function restore(): { view: View; hidden: EventKind[] } {
-    try {
-      const value = JSON.parse(store?.getSetting('calendar') ?? 'null');
-      const view = VIEWS.includes(value?.view as View) ? value.view as View : 'board';
-      const hidden = Array.isArray(value?.hidden) ? value.hidden.filter((k: unknown): k is EventKind => KINDS.includes(k as EventKind)) : HIDDEN_BY_DEFAULT;
-      return { view, hidden };
-    } catch { return { view: 'board', hidden: HIDDEN_BY_DEFAULT }; }
-  }
-  const saved = untrack(restore);
-  let view = $state<View>(saved.view);
+  const saved = untrack(() => savedCalendar(store, surface));
+  let view = $state<CalendarViewId>(saved.view);
   let hidden = $state<EventKind[]>(saved.hidden);
   let feed = $state<AnnouncementFeed | null>(null);
   let feedSettled = $state(untrack(() => !loadAnnouncements));
 
   function persist() {
-    void store?.setSetting('calendar', JSON.stringify({ view, hidden })).catch(() => { /* The choice still applies until reload. */ });
+    void store?.setSetting('calendar', JSON.stringify(surface === 'desktop' ? { view, hidden, version: SAVED_VERSION } : { view, hidden })).catch(() => { /* The choice still applies until reload. */ });
   }
-  function choose(next: View) { view = next; persist(); }
+  function choose(next: CalendarViewId) { view = next; persist(); }
   function toggle(kind: EventKind, on: boolean) {
     hidden = on ? hidden.filter(k => k !== kind) : [...hidden, kind];
     persist();
