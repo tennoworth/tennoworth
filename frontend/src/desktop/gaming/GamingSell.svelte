@@ -12,7 +12,6 @@
   import { hiddenNames } from '../selling/hidden-names';
   import { plat } from '../../ui/format';
   import { busy } from '../../ui/keyboard-actions';
-  import { nextStep } from './navigator';
 
   let { hidden, onopenhidden, results, market, priceRule, bulkSlugs, liveListed = () => 0, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, tradeAllowance, adviceError, adviceRetrying, historyNote, calculationError, marketLoadError, marketReloading, onreloadmarket, onlist, oncheck, onretry, noPicks = 'none', onkeep, ondefaultview }: {
     /** Why no pick shows, and the way out of the two the pad cannot reach. */
@@ -101,7 +100,7 @@
   let hiddenShown = $derived(!!hidden?.line.length);
   $effect.pre(() => {
     if (hiddenShown || !hiddenLine?.contains(document.activeElement)) return;
-    void tick().then(() => section && nextStep(section)?.focus());
+    void tick().then(() => (section?.querySelector<HTMLElement>('.gm-list .gm-row') ?? section?.querySelector<HTMLElement>('[data-pad-default]:not([disabled])'))?.focus());
   });
 
   export function secondary() {
@@ -127,7 +126,7 @@
   {#if hasInventory && adviceError}
     <div class="gm-notice" data-tone="bad" role="status">
       <p>{t('shell.adviceUnavailable', { error: adviceError })}</p>
-      <button type="button" class="gm-action" {@attach busy(() => adviceRetrying)} onclick={onretry}>{adviceRetrying ? t('shell.retryingCalculations') : t('shell.retryCalculations')}</button>
+      <button type="button" class="gm-action" data-pad-retry {@attach busy(() => adviceRetrying)} onclick={onretry}>{adviceRetrying ? t('shell.retryingCalculations') : t('shell.retryCalculations')}</button>
     </div>
   {/if}
   {#if hasInventory && historyNote}
@@ -136,7 +135,7 @@
   {#if hasInventory && marketLoadError}
     <div class="gm-notice" data-tone="bad" role="alert">
       <p>{marketLoadError}</p>
-      <button type="button" class="gm-action" {@attach busy(() => marketReloading)} onclick={onreloadmarket}>{marketReloading ? t('sell.reloadingMarket') : t('sell.reloadMarket')}</button>
+      <button type="button" class="gm-action" data-pad-retry {@attach busy(() => marketReloading)} onclick={onreloadmarket}>{marketReloading ? t('sell.reloadingMarket') : t('sell.reloadMarket')}</button>
     </div>
   {/if}
   {#if hidden && hiddenShown}
@@ -154,7 +153,7 @@
   {:else if !ready && calculationError}
     <div class="gm-notice" data-tone="bad" role="alert">
       <p>{t('sell.calculationError', { error: calculationError })}</p>
-      <button type="button" class="gm-action" {@attach busy(() => pending)} onclick={onretry}>{pending ? t('shell.retryingCalculations') : t('sell.retryCalculations')}</button>
+      <button type="button" class="gm-action" data-pad-retry {@attach busy(() => pending)} onclick={onretry}>{pending ? t('shell.retryingCalculations') : t('sell.retryCalculations')}</button>
     </div>
   {:else if !ready}
     {#if pending}<div class="gm-empty"><p>{t('gaming.calculating')}</p></div>{/if}

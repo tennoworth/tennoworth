@@ -140,9 +140,14 @@ export function recoverFocus(root: HTMLElement, last: DOMRect | null): boolean {
   return true;
 }
 
-/** What a section is for: its best pick, else the step it asks for. */
-export function nextStep(pane: HTMLElement): HTMLElement | null {
-  return pane.querySelector<HTMLElement>('.gm-list .gm-row') ?? pane.querySelector<HTMLElement>('[data-pad-default]:not([disabled])');
+/** Where the player goes on in a section: the control it marks, else its first
+ *  row, else a retry when that is the only way on. */
+function nextStep(pane: HTMLElement): HTMLElement | null {
+  for (const step of ['[data-pad-default]', '.gm-list .gm-row', '[data-pad-retry]']) {
+    const found = pane.querySelector<HTMLElement>(`${step}:not([disabled])`);
+    if (found) return found;
+  }
+  return null;
 }
 
 /** For a line above the section that leaves with the cursor on it. The control

@@ -103,16 +103,16 @@ it('keeps one wait when two sections are shown in one frame', async () => {
 // The notice stands above the section, so the control nearest to it can act on
 // listings the player did not come to: A pressed once too often would keep a
 // listing hidden for good, or show it to buyers.
+const order = { id: 'o1', slug: 'hidden_mod', name: 'Hidden Mod', quantity: 1, platinum: 5 };
+const hidden = { waiting: [order], line: [order], showable: true, busy: false, problem: null, makeVisible: vi.fn(), keep: vi.fn() } as never;
+const dismiss = async () => {
+  screen.getByRole('button', { name: 'Dismiss' }).focus();
+  await fireEvent.click(document.activeElement!);
+  await settle();
+  await frame(); await frame();
+};
+const skipped = () => { const filters = reactiveBox<View | null>('meta'); return { get skippedView() { return filters.value; }, set skippedView(view) { filters.value = view; } }; };
 it('leaves the skipped-page notice for the next step, never for the hidden listings’ buttons', async () => {
-  const order = { id: 'o1', slug: 'hidden_mod', name: 'Hidden Mod', quantity: 1, platinum: 5 };
-  const hidden = { waiting: [order], line: [order], showable: true, busy: false, problem: null, makeVisible: vi.fn(), keep: vi.fn() } as never;
-  const dismiss = async () => {
-    screen.getByRole('button', { name: 'Dismiss' }).focus();
-    await fireEvent.click(document.activeElement!);
-    await settle();
-    await frame(); await frame();
-  };
-  const skipped = () => { const filters = reactiveBox<View | null>('meta'); return { get skippedView() { return filters.value; }, set skippedView(view) { filters.value = view; } }; };
   const heading = () => screen.getByRole('heading', { name: 'Sell now' });
 
   const view = render(GamingShell, { props: { ...props, ready: true, pending: false, hidden, filters: skipped() } });
@@ -133,5 +133,33 @@ it('leaves the skipped-page notice for the next step, never for the hidden listi
   await view.rerender({ results: [row] });
   await settle();
   await frame(); await frame();
+  expect(document.activeElement).toBe(pick());
+});
+
+// Listing is blocked: the picks can only be read, and the notice says how to
+// unblock them.
+it('goes to the action that unblocks Sell, not to a pick that cannot be listed', async () => {
+  render(GamingShell, { props: { ...props, ready: true, pending: false, hidden, canList: false, blockReason: 'Scan your game first.', actionLabel: 'Scan game', filters: skipped() } });
+  await settle();
+  await dismiss();
+  expect(pick().getAttribute('aria-disabled')).toBe('true');
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: /Scan game/ }));
+});
+
+it.each([
+  ['a failed calculation', { ready: false, calculationError: 'offline' }, /^Retry/],
+  ['a market that did not load', { ready: true, results: [], noPicks: 'none' as const, marketLoadError: 'offline' }, /^Reload market/],
+  ['failed advice', { ready: true, results: [], noPicks: 'none' as const, adviceError: 'offline' }, /^Retry/],
+])('goes to the retry of %s when that is the only way on', async (_, state, name) => {
+  render(GamingShell, { props: { ...props, pending: false, hidden, ...state, filters: skipped() } });
+  await settle();
+  await dismiss();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name }));
+});
+
+it('leaves the retry of failed advice for the first pick', async () => {
+  render(GamingShell, { props: { ...props, ready: true, pending: false, adviceError: 'offline', filters: skipped() } });
+  await settle();
+  await dismiss();
   expect(document.activeElement).toBe(pick());
 });

@@ -969,8 +969,9 @@ run right after drawing throws. An error after that is an ordinary one: it never
 brings up this page or marks anything. A failed start marks the page it was
 opening. The next start opens Sell instead and says so once
 (`SkippedPageNotice.svelte`, a `general-banner` with Dismiss, in both layouts; in
-Gaming Mode Dismiss hands the cursor to the first pick, else the section's next
-step, else its heading, never to List all picks or the hidden listings' buttons),
+Gaming Mode Dismiss hands the cursor to the section's marked default, else its
+first row, else a Retry or Reload market when nothing else leads on, else its
+heading, never to List all picks or the hidden listings' buttons),
 and only then is the stored page replaced. Try again skips the page even when
 the mark could not be saved. A quit, a crash while running, a slow start or one
 cut off by a reload marks nothing. Select Skipped page in the living

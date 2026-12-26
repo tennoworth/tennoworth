@@ -8,6 +8,7 @@ import type { DesktopCapabilities } from '../../contracts/desktop';
 import type { Market } from '../../contracts/data';
 import type { OrderQuantity, OwnOrder, QuantityKind } from '../../contracts/generated/desktop';
 import { installTauri, removeTauri } from '../../dev/testing/test-utils';
+import { focusNextStep } from './navigator';
 import { DesktopCmdError } from '../../contracts/errors';
 
 afterEach(() => { cleanup(); removeTauri(); });
@@ -36,6 +37,11 @@ it('shows an unfixable kept-copies listing as a row with nothing to press', asyn
   expect(row.tabIndex).toBe(0);
   expect(row.hasAttribute('data-pad-default')).toBe(false);
   expect(row.querySelector('.gm-verb')).toBeNull();
+
+  // A line above the section that is dismissed hands the cursor on.
+  row.closest('section')!.parentElement!.classList.add('gm-pane');
+  focusNextStep(document.body);
+  expect(document.activeElement).toBe(fix);
 });
 
 // One listing can need two fixes at once (here a lower price, and a share of
