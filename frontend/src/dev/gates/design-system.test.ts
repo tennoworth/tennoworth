@@ -119,6 +119,20 @@ describe('component design contract', () => {
 const isException = (file: string, { selector, decl }: { selector: string; decl: string }) =>
   scaleExceptions.some((e) => e.file === file && e.selector === selector && e.decl === decl);
 
+describe('number fields', () => {
+  // Chromium steps a focused number under the wheel. The keep editor and the
+  // Filters fields are being changed elsewhere and take the attachment there.
+  const later = ['ProtectedPlan.svelte', 'SellPane.svelte'];
+  it('hold their value under the mouse wheel', () => {
+    const loose = Object.entries(files)
+      .filter(([file]) => file.includes('/desktop/') && !later.some((name) => file.endsWith(name)))
+      .flatMap(([file, source]) => [...source.matchAll(/<input\b[^>]*?type="number"[\s\S]{0,60}/g)]
+        .filter(([field]) => !field.includes('{@attach steadyNumber}'))
+        .map(([field]) => `${file.split('/').at(-1)}: ${field.slice(0, 60)}`));
+    expect(loose).toEqual([]);
+  });
+});
+
 describe('type and spacing scale', () => {
   for (const [file, css] of scaleSheets) {
     it(`${file.split('/').at(-1)} takes text sizes and spacing over 2px from tokens`, () => {

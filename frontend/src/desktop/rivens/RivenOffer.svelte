@@ -19,6 +19,7 @@
   import type { AppraisalCaveat } from '../../domain/riven-appraise';
   import type { MessageKey } from '../../i18n/en';
   import { pricePosition } from './price-scale';
+  import { steadyNumber } from '../../ui/steady-number';
 
   const CAVEAT_KEY = {
     'no-data': 'offer.caveat.no-data', spliced: 'offer.caveat.spliced', rare: 'offer.caveat.rare',
@@ -99,6 +100,7 @@
     <span>{t('offer.offer')}</span>
     <input
       type="number"
+      {@attach steadyNumber}
       inputmode="numeric"
       min="1"
       step="1"

@@ -13,6 +13,7 @@
   import { MAX_PLATINUM } from '../../domain/limits';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import Missing from '../../ui/Missing.svelte';
+  import { steadyNumber } from '../../ui/steady-number';
   let { controller, marketStaleness = null, banner, activity }: {
     /** The shell's orders, which outlive this view and are read before it opens. */
     controller: OrdersController;
@@ -273,7 +274,7 @@
               <td>{o.quantity ?? '?'}</td>
               <td class="price">
                 {#if controller.editingId === o.id}
-                  <input type="number" class="price-input" data-order={o.id} bind:value={controller.editValue} min="1" max={MAX_PLATINUM} aria-label={t('orders.newPrice', { item: controller.itemLabel(o) })}
+                  <input type="number" {@attach steadyNumber} class="price-input" data-order={o.id} bind:value={controller.editValue} min="1" max={MAX_PLATINUM} aria-label={t('orders.newPrice', { item: controller.itemLabel(o) })}
                     {@attach waiting(() => busy)}
                     onkeydown={(event) => {
                       if (event.isComposing) return;

@@ -4,6 +4,7 @@
   import { humanError } from '../../contracts/errors';
   import { HEALTH_KINDS, MAX_HEALTH_TOLERANCE, type HealthKind } from '../../domain/listing-health';
   import type { PricingController } from './pricing.svelte';
+  import { steadyNumber } from '../../ui/steady-number';
 
   let { pricing }: { pricing: PricingController } = $props();
 
@@ -52,7 +53,7 @@
   </div>
   <div class="ui-setting-control">
     <span class="tolerance">
-      <input id="health-tolerance" class="ui-input" type="number" step="1" min="0" max={MAX_HEALTH_TOLERANCE} value={pricing.healthPrefs.tolerance} {@attach busy(() => saving)} onchange={(event) => changeTolerance(event.currentTarget)} />
+      <input id="health-tolerance" class="ui-input" type="number" {@attach steadyNumber} step="1" min="0" max={MAX_HEALTH_TOLERANCE} value={pricing.healthPrefs.tolerance} {@attach busy(() => saving)} onchange={(event) => changeTolerance(event.currentTarget)} />
       <span class="unit">p</span>
     </span>
   </div>
