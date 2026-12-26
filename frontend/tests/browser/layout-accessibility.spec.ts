@@ -1,9 +1,55 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+const large = '/?preview-desktop&sample=large';
 const open = async (page: Page, view: string) => {
   await page.locator('.sidebar').getByRole('button', { name: new RegExp(`^${view}`) }).click();
   await expect(page.locator('main .view-header:visible')).toBeVisible();
 };
+const picks = (page: Page) => page.locator('.picks tbody tr.pick:has([data-pick])');
+
+/** Rows whose rule above them left no trace in the picture of the page. */
+async function missingRules(page: Page) {
+  const picture = (await page.screenshot()).toString('base64');
+  return page.evaluate(async (source) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${source}`;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width; canvas.height = image.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const floor = document.querySelector('.key-legend')!.getBoundingClientRect().top;
+    let seen = 0;
+    const missing: string[] = [];
+    for (const table of document.querySelectorAll('main table.tw')) {
+      if (!table.checkVisibility()) continue;
+      const rows = [...(table as HTMLTableElement).tBodies[0]!.rows];
+      for (const row of rows.slice(1)) {
+        const edge = row.getBoundingClientRect().top;
+        if (edge < 60 || edge > floor - 8 || row.cells.length < 2) continue;
+        seen++;
+        const x = Math.round(row.cells[0]!.getBoundingClientRect().left + 4);
+        const strip = context.getImageData(x, Math.round(edge) - 4, 1, 8).data;
+        const light = Array.from({ length: 8 }, (_, i) => strip[i * 4]! + strip[i * 4 + 1]! + strip[i * 4 + 2]!);
+        if (Math.max(...light) - Math.min(...light) < 30) missing.push(row.innerText.slice(0, 30));
+      }
+    }
+    return { seen, missing };
+  }, picture);
+}
+
+test('every table row keeps its rule wherever its edge falls', async ({ page }) => {
+  for (const [width, height, view] of [[1536, 864, 'Set picks'], [1360, 880, 'Relics'], [2560, 1440, 'Meta Drift']] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto(large);
+    await expect(picks(page).first()).toBeVisible();
+    await open(page, view);
+    await expect(page.locator('main table.tw:visible tbody tr').nth(3)).toBeVisible();
+    const { seen, missing } = await missingRules(page);
+    expect(seen, view).toBeGreaterThan(2);
+    expect(missing, `${view} at ${width}`).toEqual([]);
+  }
+});
 
 /** Turns the wheel over a focused number, up and then down: its value stays. */
 async function steady(page: Page, field: Locator) {

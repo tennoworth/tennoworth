@@ -169,9 +169,9 @@ describe('type and spacing scale', () => {
   });
 });
 
-describe('table.tw row rules', () => {
-  // yorha draws the table.tw row rule as a cell background image, so a fill
-  // written with the background shorthand silently erases that row's rule.
+describe('table.tw row cursor', () => {
+  // yorha draws the row cursor as a cell background image, so a fill written
+  // with the background shorthand silently erases that row's cursor.
   const sheets = [
     ...Object.entries(sharedSheets),
     ...Object.entries(files)
@@ -184,7 +184,7 @@ describe('table.tw row rules', () => {
       const shorthand = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
         .filter(([, selector, body]) => selector.split(',').some((part) => /(^|[\s>+~])td\b[^\s>+~]*$/.test(part.trim())) && /(^|[;\s])background\s*:/.test(body))
         .map(([, selector]) => selector.trim());
-      expect(shorthand, 'use background-color so the row rule survives').toEqual([]);
+      expect(shorthand, 'use background-color so the row cursor survives').toEqual([]);
     });
   }
 });

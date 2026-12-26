@@ -959,20 +959,6 @@ html[data-look="yorha"] a { color: var(--fg); text-decoration: none; border-bott
 html[data-look="yorha"] :is(td, th) a:not(.btn) { border-bottom-color: transparent; }
 html[data-look="yorha"] tr:is(:hover, :focus-within) :is(td, th) a:not(.btn) { border-bottom-color: var(--border); }
 html[data-look="yorha"] a.btn { border-bottom-style: solid; }
-/* Row rules are a 1px background tile rather than a cell border: per-cell
-   borders in this look cost Meta Drift ~20x the raster time of the default
-   look on every scroll, and a background is snapped to whole pixels. :where() keeps the base rule's weight so
-   component borders still win; cell fills therefore set background-color,
-   never the background shorthand, or the row loses its rule. */
-:where(html[data-look="yorha"]) table.tw td {
-  border-top-style: solid;
-  border-top-color: transparent;
-  background-image: linear-gradient(var(--hairline), var(--hairline));
-  background-size: 100% 1px;
-  background-repeat: repeat-x;
-  background-origin: border-box;
-}
-:where(html[data-look="yorha"]) table.tw tbody tr:first-child td { background-image: none; }
 html[data-look="yorha"] input[type="text"], html[data-look="yorha"] input[type="number"] { background: var(--panel); }
 html[data-look="yorha"][data-mode="dark"] input[type="text"],
 html[data-look="yorha"][data-mode="dark"] input[type="number"] { background: var(--bg); }
@@ -1131,15 +1117,10 @@ html[data-look="yorha"] :is(.wrap.tw > .rail :is(h2, h3), .picks-head h3, .view-
   background: currentColor; vertical-align: 0.06em;
 }
 /* The row cursor: a square in the first cell's gutter while a row is hovered
-   or holds focus. Drawn as a background layer so no cell changes position;
-   table.tw keeps its row rule as the second layer. */
+   or holds focus. Drawn as a background layer so no cell changes position. */
 html[data-look="yorha"] .wrap tbody tr:is(:hover, :focus-within) > td:first-child {
   background-image: linear-gradient(var(--fg), var(--fg));
   background-size: 6px 6px; background-repeat: no-repeat; background-position: 4px 50%; background-origin: border-box;
-}
-html[data-look="yorha"] .wrap table.tw tbody tr:not(:first-child):is(:hover, :focus-within) > td:first-child {
-  background-image: linear-gradient(var(--fg), var(--fg)), linear-gradient(to right, var(--hairline) 1px, transparent 1px);
-  background-size: 6px 6px, 2px 1px; background-repeat: no-repeat, repeat-x; background-position: 4px 50%, 0 0;
 }
 /* Secondary buttons invert on hover, as the selection does. */
 html[data-look="yorha"] .btn:not(.primary, .link, .ghost):hover:not(:disabled) { background: var(--ink-bar); color: var(--on-ink); border-color: var(--ink-bar); }

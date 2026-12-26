@@ -1136,9 +1136,7 @@ unrated), keeps weapon order within a verdict, and offers the verdicts as a
 rivens. Every cell starts at the top so the weapon, verdict, first stat and
 numbers share a line, stats list one per line with the sign in its own
 gutter, and Comps and Check offer sit under the weapon and open drawers under
-the row. Its rows grow with their stats, so their rule is a snapped border
-rather than the shared background tile, which Chromium blurs when a row edge
-lands on a half pixel. The columns widen to their header, so a longer language is
+the row. The columns widen to their header, so a longer language is
 neither cut nor split inside a word; `word-break: keep-all` holds Japanese,
 Korean and Chinese labels together too. The table keeps the class `fixed` though
 its layout is automatic: without it the shared item-column rule would widen all
@@ -1164,8 +1162,7 @@ Check it in `?preview-desktop&sample`, `sample=riven-prices-none` and
 ### Row cursor and button hover
 
 A hovered or focus-holding table row shows a 6px `--fg` square in its first
-cell's gutter, drawn as a background layer so nothing moves; `table.tw` keeps
-its row rule as the second layer. Secondary `.btn` controls invert to the
+cell's gutter, drawn as a background layer so nothing moves. Secondary `.btn` controls invert to the
 ink pair on hover, matching the selected state, except on a title rail, where
 the inversion is the light bar itself and hover is `--rail-hover` instead.
 
@@ -1256,11 +1253,12 @@ stays text. The line is a labelled footer, reserves scroll padding so focus is
 never hidden under it, and is hidden below 900px wide or 420px tall, where the
 sidebar foot's Keyboard shortcuts row takes over.
 
-Dense tables scroll often, so in `table.tw` the row rule is a 1px
-background tile on each cell instead of a border; it looks the same and
-costs a fraction of the raster time. Cell fills therefore
+In `table.tw` the row rule is a solid 1px `--hairline` border. A border snaps to
+whole pixels; a 1px background image does not, and Chromium drops it wherever a
+row edge lands between two. A dotted rule costs about three times the raster
+time on a dense table, so the rule stays solid. Cell fills
 set `background-color`, never the `background` shorthand, which would erase the
-rule on that row.
+row cursor on that row.
 
 ## Private announcement dashboard
 

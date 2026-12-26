@@ -591,8 +591,6 @@
      its stats and reasons make the row. */
   table.tw.fixed { min-width: 62rem; table-layout: auto; }
   th { word-break: keep-all; }
-  /* A border snaps to whole pixels; the shared 1px row tile blurs on half-pixel rows. */
-  tbody > tr:not(:first-child) > td { border-top-color: var(--hairline); background-image: none; }
   td.top { vertical-align: top; padding-block: var(--s2); white-space: normal; line-height: 1.5rem; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .num { display: inline-block; line-height: 1.5rem; color: var(--fg); font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
