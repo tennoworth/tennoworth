@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
 // The calendar reads the committed snapshot's own dates; pinning the clock to
@@ -74,9 +74,10 @@ test('What is coming is listed only in Calendar, and Baro and Routines link to i
   }
 });
 
-test('Baro and Routines count the calendar dates that touch held items, and only those', async ({ page }) => {
+/** The session-sets preview, with a rotation and a visit under way that both sell `held`. */
+async function selling(page: Page, held: string) {
+  const name = held[0].toUpperCase() + held.slice(1).replace('_prime_set', '');
   await page.clock.install({ time: taken });
-  let held = 'akbolto_prime_set';
   await page.route('**/market.json', async (route) => {
     const response = await route.fetch();
     const market = await response.json();
@@ -85,13 +86,19 @@ test('Baro and Routines count the calendar dates that touch held items, and only
     market.calendar.resurgence = [];
     market.calendar.resurgence_current = { from, to, frames: [held], sets: [held] };
     // DE's list of the same rotation, all of it matched.
-    market.de.vault_rotation = [{ activation: from, expiry: to, items: ['/Lotus/StoreItems/Weapons/Tenno/Akimbo/AkboltoPrime'] }];
-    market.baro = { activation: from, expiry: to, location: 'Sample Relay', inventory_for: from, inventory: [{ item: 'Held', slug: held, ducats: 1, credits: 1 }] };
+    market.de.vault_rotation = [{ activation: from, expiry: to, items: [`/Lotus/StoreItems/Weapons/${name}Prime`] }];
+    market.baro = { activation: from, expiry: to, location: 'Sample Relay', inventory_for: from, inventory: [{ item: 'Held', slug: held.replace(/_set$/, '_barrel'), ducats: 1, credits: 1 }] };
     await route.fulfill({ response, json: market });
   });
-  const nav = (name: RegExp) => page.locator('.sidebar').getByRole('button', { name });
-  const pane = page.locator('.view-pane:not([hidden])');
   await page.goto('/?preview-desktop&sample=session-sets');
+  return {
+    nav: (name: RegExp) => page.locator('.sidebar').getByRole('button', { name }),
+    pane: page.locator('.view-pane:not([hidden])'),
+  };
+}
+
+test('Baro and Routines count the calendar dates that touch held items', async ({ page }) => {
+  const { nav, pane } = await selling(page, 'akbolto_prime_set');
   // The Baro page already shows his visit, so its link leaves that out.
   await nav(/^Baro/).click();
   await expect(pane.getByText('On the calendar · 1 date affects items you hold')).toBeVisible();
@@ -103,8 +110,13 @@ test('Baro and Routines count the calendar dates that touch held items, and only
   await page.getByRole('checkbox', { name: 'Prime Resurgence' }).uncheck();
   await nav(/^Baro/).click();
   await expect(pane.getByText('What’s coming', { exact: true })).toBeVisible();
-  held = 'nidus_prime_set';
-  await page.goto('/?preview-desktop&sample=session-sets');
+});
+
+test('dates that touch nothing held add no count', async ({ page }) => {
+  const { nav, pane } = await selling(page, 'nidus_prime_set');
+  await nav(/^Calendar/).click();
+  await page.getByRole('button', { name: /Prime Resurgence: Nidus Prime/ }).click();
+  await expect(page.getByText('Nothing you hold is affected.')).toBeVisible();
   await nav(/^Routines/).click();
   await expect(pane.getByText('What’s coming', { exact: true })).toBeVisible();
 });
