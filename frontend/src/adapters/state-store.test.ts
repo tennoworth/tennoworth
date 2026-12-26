@@ -57,6 +57,7 @@ describe('LocalStorageStateStore - key/shape parity with the pre-store code', ()
     ['settings-collapsed', 'wfminv:settings-collapsed-v1', '["overlay"]'],
     ['layout', 'wfminv:layout-v1', 'gaming'],
     ['auto-update', 'wfminv:auto-update-v1', 'on'],
+    ['failed-start', 'wfminv:failed-start-v1', 'meta'],
   ];
 
   // Drift-proof gate: the fixture and LOCAL_SETTING_KEYS must agree, or the

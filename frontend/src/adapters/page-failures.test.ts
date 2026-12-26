@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 
 const invoke = vi.fn();
 vi.mock('./runtime', () => ({ resolveInvoke: () => invoke }));
@@ -10,7 +10,6 @@ beforeEach(async () => {
   invoke.mockReset().mockResolvedValue(null);
   failures = await import('./page-failures');
 });
-afterEach(() => document.body.replaceChildren());
 
 it('sends the kind alone, once, even when sending fails', async () => {
   invoke.mockRejectedValue(new Error('IPC is down'));
@@ -40,16 +39,4 @@ it('never throws when there is no way to send', async () => {
   invoke.mockImplementation(() => { throw new Error('no IPC'); });
   expect(() => failures.reportPageFailure('render_failed')).not.toThrow();
   await settle();
-});
-
-it('explains a failed start without the app', () => {
-  const target = document.createElement('div');
-  target.textContent = 'old page';
-  document.body.append(target);
-  failures.showStartupFailure(target);
-  expect(target.textContent).not.toContain('old page');
-  expect(target.querySelector('main')?.lang).toBe('en');
-  expect(target.querySelector('[role=alert]')?.textContent).toContain('did not load');
-  expect(target.querySelector('code')?.textContent).toContain('https://github.com/');
-  expect(document.activeElement).toBe(target.querySelector('button'));
 });

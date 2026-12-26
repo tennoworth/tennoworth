@@ -6157,6 +6157,12 @@ msgctxt "shell.tray"
 msgid "Still running in your tray. Closing the window keeps TennoWorth in the background - use the tray icon's Quit to exit."
 msgstr "Sigue en ejecución en la bandeja del sistema. Cerrar la ventana mantiene TennoWorth en segundo plano: usa Salir en el icono de la bandeja para cerrarlo."
 
+#. Notice, shown once. {page} and {opened} are page names from the navigation.
+#, fuzzy
+msgctxt "shell.skippedPage"
+msgid "TennoWorth could not start last time with {page} open, so it opened {opened} instead."
+msgstr "TennoWorth no pudo iniciarse la última vez con la página «{page}» abierta, así que ha abierto «{opened}» en su lugar."
+
 #. Screen reader name of ×.
 #, fuzzy
 msgctxt "shell.dismiss"

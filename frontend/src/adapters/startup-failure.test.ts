@@ -1,0 +1,162 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { UpdateStatus } from '../contracts/update';
+import { LATEST_RELEASE_URL, UPDATE_CHECK_INTERVAL_MS } from '../contracts/update';
+import { showStartupFailure } from './startup-failure';
+
+type Answers = Record<string, (args?: Record<string, unknown>) => unknown>;
+let answers: Answers;
+let calls: Array<[string, Record<string, unknown> | undefined]>;
+let settings: Record<string, string>;
+const reload = vi.fn();
+let leave: (() => void) | undefined;
+
+const none: UpdateStatus = { checked: true, outcome: 'ok', available: false, support: 'supported', current_version: '1.0.0', version: null, notes: null };
+const offered = (version = '1.0.1'): UpdateStatus => ({ ...none, available: true, version });
+const named = (command: string) => calls.filter(([name]) => name === command);
+const settle = () => vi.advanceTimersByTimeAsync(0);
+const page = () => document.querySelector<HTMLElement>('[data-testid=startup-failure]')!;
+const button = (name: string) => [...page().querySelectorAll('button')].find((b) => b.textContent === name && !b.hidden);
+
+function start(): void {
+  const target = document.createElement('div');
+  target.textContent = 'old page';
+  document.body.append(target);
+  leave = showStartupFailure(target, reload);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  calls = [];
+  settings = {};
+  answers = {
+    get_setting: (args) => settings[String(args?.key)] ?? null,
+    set_setting: (args) => { settings[String(args?.key)] = String(args?.value); return null; },
+    update_status: () => none,
+    check_update: () => none,
+    install_update: () => null,
+    restart_app: () => null,
+  };
+  vi.stubGlobal('__TAURI_INTERNALS__', {
+    invoke: async (command: string, args?: Record<string, unknown>) => { calls.push([command, args]); return answers[command]!(args); },
+  });
+});
+afterEach(() => {
+  leave?.();
+  leave = undefined;
+  reload.mockReset();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+  document.body.replaceChildren();
+});
+
+it('explains a failed start and gives both addresses with no way to reach the app', async () => {
+  vi.stubGlobal('__TAURI_INTERNALS__', undefined);
+  start();
+  await settle();
+  expect(document.body.textContent).not.toContain('old page');
+  expect(page().lang).toBe('en');
+  expect(page().querySelector('[role=alert]')?.textContent).toContain('did not load');
+  const addresses = [...page().querySelectorAll('code')].map((code) => code.textContent);
+  expect(addresses).toEqual([LATEST_RELEASE_URL, expect.stringContaining('/issues/new')]);
+  expect(document.activeElement).toBe(button('Try again'));
+  expect(button('Install update')).toBeUndefined();
+  button('Try again')!.click();
+  await settle();
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+it('remembers which page the start failed on, and leaves the stored page alone', async () => {
+  settings.view = 'meta';
+  start();
+  await settle();
+  expect(settings).toEqual({ view: 'meta', 'failed-start': 'meta' });
+});
+
+it('has nothing to skip when the start failed on Sell or with no stored page', async () => {
+  for (const view of [undefined, 'sell']) {
+    if (view) settings.view = view;
+    start();
+    await settle();
+    expect(named('set_setting')).toEqual([]);
+    leave?.();
+  }
+});
+
+it('waits for the page to be remembered before it tries again, but not for ever', async () => {
+  settings.view = 'meta';
+  answers.set_setting = () => new Promise(() => {});
+  start();
+  await settle();
+  button('Try again')!.click();
+  await settle();
+  expect(reload).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(reload).toHaveBeenCalledTimes(1);
+});
+
+it('offers a known update, installs it only on a click, then restarts on a click', async () => {
+  answers.update_status = () => offered();
+  answers.check_update = () => offered();
+  start();
+  await settle();
+  expect(page().querySelector('[role=status]')?.textContent).toContain('1.0.1');
+  expect(document.activeElement).toBe(button('Try again'));
+  await vi.advanceTimersByTimeAsync(UPDATE_CHECK_INTERVAL_MS);
+  expect(named('install_update')).toEqual([]);
+  const install = button('Install update')!;
+  install.focus();
+  install.click();
+  install.click();
+  await settle();
+  expect(named('install_update')).toHaveLength(1);
+  expect(named('restart_app')).toEqual([]);
+  expect(document.activeElement).toBe(button('Restart now'));
+  button('Restart now')!.click();
+  await settle();
+  expect(named('restart_app')).toHaveLength(1);
+});
+
+it('finds an update the launch check missed or that came out later', async () => {
+  answers.update_status = () => ({ ...none, checked: false, outcome: 'not_checked' });
+  answers.check_update = () => Promise.reject(new Error('IPC failed'));
+  start();
+  await settle();
+  expect(button('Install update')).toBeUndefined();
+  answers.check_update = () => offered('1.0.2');
+  await vi.advanceTimersByTimeAsync(UPDATE_CHECK_INTERVAL_MS);
+  expect(button('Install update')).toBeDefined();
+});
+
+it('installs by itself only when automatic updates are on, once per version, and never restarts', async () => {
+  answers.check_update = () => offered();
+  answers.install_update = () => Promise.reject({ code: 'update_install_failed', message: 'Update could not be installed: timeout' });
+  for (const [value, installs] of [[undefined, 0], ['off', 0], ['on', 1]] as const) {
+    calls = [];
+    if (value) settings['auto-update'] = value;
+    start();
+    await vi.advanceTimersByTimeAsync(3 * UPDATE_CHECK_INTERVAL_MS);
+    expect(named('install_update')).toHaveLength(installs);
+    expect(named('restart_app')).toEqual([]);
+    leave?.();
+    document.body.replaceChildren();
+  }
+});
+
+it('says why an install failed, keeps focus and can be asked again', async () => {
+  answers.check_update = () => offered();
+  answers.install_update = () => Promise.reject({ code: 'update_install_failed', message: 'Update could not be installed: timeout' });
+  start();
+  await settle();
+  const install = button('Install update')!;
+  install.focus();
+  install.click();
+  await settle();
+  expect(page().querySelector('[role=status]')?.textContent).toContain('timeout');
+  expect(document.activeElement).toBe(button('Install update'));
+  // A release signed by another key can only be installed by hand.
+  answers.install_update = () => Promise.reject({ code: 'update_install_failed', message: 'signature mismatch' });
+  install.click();
+  await settle();
+  expect(page().querySelector('[role=status]')?.textContent).toContain('by hand');
+  expect(page().querySelector('[role=status]')?.textContent).not.toContain('mismatch');
+});

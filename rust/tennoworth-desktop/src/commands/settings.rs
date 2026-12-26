@@ -123,6 +123,7 @@ const WEBVIEW_SETTINGS: &[&str] = &[
     "calendar",
     "dismissed-announcements",
     "display",
+    "failed-start",
     "filters-open",
     "keep-copies-nudge-dismissed",
     "keyboard",

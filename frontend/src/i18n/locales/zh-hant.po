@@ -6157,6 +6157,12 @@ msgctxt "shell.tray"
 msgid "Still running in your tray. Closing the window keeps TennoWorth in the background - use the tray icon's Quit to exit."
 msgstr "仍在系統匣中執行。關閉視窗後 TennoWorth 會在背景執行——請使用系統匣圖示的「結束」來離開。"
 
+#. Notice, shown once. {page} and {opened} are page names from the navigation.
+#, fuzzy
+msgctxt "shell.skippedPage"
+msgid "TennoWorth could not start last time with {page} open, so it opened {opened} instead."
+msgstr "TennoWorth 上次開啟「{page}」頁面時無法啟動，因此改為開啟「{opened}」。"
+
 #. Screen reader name of ×.
 #, fuzzy
 msgctxt "shell.dismiss"

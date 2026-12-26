@@ -36,7 +36,7 @@ const props = {
     overlayStatus: () => new Promise<never>(() => {}),
   },
   ordersInput: {} as never,
-  onlist: vi.fn(), onscan: vi.fn(), onauth: vi.fn(), onsignout: vi.fn(), ondesktop: vi.fn(),
+  onlist: vi.fn(), onscan: vi.fn(), onauth: vi.fn(), onsignout: vi.fn(), ondesktop: vi.fn(), filters: { skippedView: null },
 };
 
 let pads: { connected: boolean; buttons: { pressed: boolean }[]; axes: number[] }[] = [];

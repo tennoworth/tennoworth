@@ -48,7 +48,10 @@ export type SettingKey =
   | 'layout'
   /** Desktop: install updates without asking ('on' | 'off'). Missing means off,
    *  so nothing downloads until the user clicks Install update. */
-  | 'auto-update';
+  | 'auto-update'
+  /** Desktop: the page the last start failed on, so the next one opens Sell.
+   *  Empty once a start has worked. */
+  | 'failed-start';
 
 
 /** The scalar settings every build persists. */

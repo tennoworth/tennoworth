@@ -6157,6 +6157,12 @@ msgctxt "shell.tray"
 msgid "Still running in your tray. Closing the window keeps TennoWorth in the background - use the tray icon's Quit to exit."
 msgstr "트레이에서 계속 실행 중입니다. 창을 닫아도 TennoWorth는 백그라운드에서 실행됩니다. 종료하려면 트레이 아이콘의 종료를 사용하세요."
 
+#. Notice, shown once. {page} and {opened} are page names from the navigation.
+#, fuzzy
+msgctxt "shell.skippedPage"
+msgid "TennoWorth could not start last time with {page} open, so it opened {opened} instead."
+msgstr "지난번에 “{page}” 페이지를 연 상태로 TennoWorth를 시작하지 못해 대신 “{opened}” 페이지를 열었습니다."
+
 #. Screen reader name of ×.
 #, fuzzy
 msgctxt "shell.dismiss"

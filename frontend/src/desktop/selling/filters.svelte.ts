@@ -1,6 +1,7 @@
 import type { SettingsStore } from '../../contracts/state-store';
 import { PRESETS, presetFilterValues, type PresetName } from '../../domain/presets';
 import { keepCopies } from '../../domain/limits';
+import { failedStartPage } from '../../domain/failed-start';
 const VALID_VIEWS: ReadonlySet<View> = new Set(['sell', 'session', 'sets', 'relics', 'rivens', 'baro', 'routines', 'calendar', 'meta', 'orders', 'watches', 'ledger', 'notifications', 'install', 'settings']);
 export type View = 'sell' | 'session' | 'sets' | 'relics' | 'rivens' | 'baro' | 'routines' | 'calendar' | 'meta' | 'orders' | 'watches' | 'ledger' | 'notifications' | 'install' | 'settings';
 /** A malformed or hand-edited value falls back to the presets' own columns. */
@@ -23,10 +24,10 @@ export class FilterController {
   constructor(private store: SettingsStore, reserveCopies: number, private saveKeep: (count: number) => Promise<number>) {
     this.reserveCopies = reserveCopies;
     this.filtersOpen = (() => this.store.getSetting('filters-open') === '1')();
-    this.view = (() => {
-      const saved = this.store.getSetting('view') as View | null;
-      return saved && VALID_VIEWS.has(saved) ? saved : 'sell';
-    })();
+    const saved = this.store.getSetting('view') as View | null;
+    const stored = saved && VALID_VIEWS.has(saved) ? saved : 'sell';
+    this.skippedView = failedStartPage(this.store) ? stored : null;
+    this.view = this.skippedView ? 'sell' : stored;
     this.sellOnboardingDismissed = (() => this.store.getSetting('sell-onboarding-dismissed') === '1')();
     this.keepCopiesNudgeDismissed = (() => this.store.getSetting('keep-copies-nudge-dismissed') === '1')();
     this.columnChoice = parseColumnChoice(this.store.getSetting('sell-columns'));
@@ -45,6 +46,8 @@ export class FilterController {
   view = $state<View>(
     'sell'
   );
+  /** The stored page this start did not open, because the last start failed on it. */
+  skippedView = $state<View | null>(null);
   sellOnboardingDismissed = $state(false);
   keepCopiesNudgeDismissed = $state(false);
   activePreset = $state<PresetName | null>('default');

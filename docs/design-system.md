@@ -760,11 +760,25 @@ When a view cannot be drawn, a bad-toned notice takes the place of the
 workspace's content, with Try again and Report a bug, and the sidebar and status
 strip keep working. Try again, or opening another view, mounts only the view on
 screen, so a broken hidden view cannot fail it again. Try again moves focus to
-the workspace. If the app cannot
-start at all, a plain English page says what to do and gives the report
-address as selectable text. It uses the theme's tokens when the stylesheet has
-loaded, and system colours otherwise. The desktop preview takes
-`&sample=crash` for the notice; `failure-recovery.spec.ts` covers all three.
+the workspace. The desktop preview takes `&sample=crash` for the notice.
+
+If the app cannot start at all, a plain English page says what to do
+(`adapters/startup-failure.ts`). It is the last safety net, so it uses no
+component, store, market data or text catalog, and the theme's tokens only when
+the stylesheet has loaded, with system colours otherwise. From top to bottom:
+what happened, Try again with the focus, the update when one is known, and the
+download and report addresses, always there as selectable text. The update is
+one button that reads Install update, Installing… and then Restart now, beside
+a polite status line, so it never drops the focus or takes it from Try again.
+It downloads on a click, or by itself when Automatic updates is on, and
+restarts only on a click.
+
+A start that fails marks the page it was opening. The next start opens Sell
+instead and says so once (`SkippedPageNotice.svelte`, a `general-banner` with
+Dismiss, in both layouts), and only then is the stored page replaced. A quit, a
+crash while running or a slow start marks nothing. Select Skipped page in the
+living styleguide's Data state control. `failure-recovery.spec.ts` covers all
+of this, and starts the app on every page it can store.
 
 The inbox's settings link opens the page at Notifications. Category
 preferences are a table with Inbox, Popup and In game columns, and each

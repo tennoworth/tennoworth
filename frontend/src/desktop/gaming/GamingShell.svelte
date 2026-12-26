@@ -1,6 +1,8 @@
 <script lang="ts">
   import { SECTIONS, type Section } from './sections';
   import { onMount } from 'svelte';
+  import type { FilterController } from '../selling/filters.svelte';
+  import SkippedPageNotice from '../shell/SkippedPageNotice.svelte';
   import { t } from '../../i18n/i18n.svelte';
   import { focusSectionDefault, startNavigator } from './navigator';
   import GamingSell from './GamingSell.svelte';
@@ -21,7 +23,8 @@
   /** Sections whose rows name an item, so View opens its details. */
   const WITH_DETAILS: Section[] = ['sell', 'watches', 'ledger'];
 
-  let { ordersIssues, market, priceRule, bulkSlugs, liveListed, results, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, oncheck, adviceError, adviceRetrying, calculationError, marketLoadError, marketReloading, onreloadmarket, onretry, tradeAllowance, scanning, scanText, wfmStatus, ordersUnlocking = false, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop }: {
+  let { ordersIssues, market, priceRule, bulkSlugs, liveListed, results, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, oncheck, adviceError, adviceRetrying, calculationError, marketLoadError, marketReloading, onreloadmarket, onretry, tradeAllowance, scanning, scanText, wfmStatus, ordersUnlocking = false, autoScan, overlayPort, ordersInput, onlist, onscan, onauth, onsignout, ondesktop, filters }: {
+    filters: Pick<FilterController, 'skippedView'>;
     results: SellRow[];
     ready: boolean;
     pending: boolean;
@@ -148,7 +151,7 @@
     <kbd class="gm-key small">RB</kbd>
     <p class="gm-status" role="status">{scanning ? t('gaming.scanning') : scanText}{#if wfmText} · {wfmText}{/if}</p>
   </header>
-  <div class="gm-notices"><GamingOffer /></div>
+  <div class="gm-notices"><SkippedPageNotice {filters} gaming /><GamingOffer /></div>
   <main class="gm-body">
     <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {results} {market} {priceRule} {bulkSlugs} {liveListed} {ready} {pending} {hasInventory} {restoring} {canList} {blockReason} {actionLabel} {tradeAllowance} {adviceError} {adviceRetrying} {calculationError} {marketLoadError} {marketReloading} {onreloadmarket} {onlist} {oncheck} {onretry} /></div>
     <div class="gm-pane" hidden={section !== 'rewards'}><GamingRewards bind:this={rewards} settings={overlay} status={overlayStatus} onenable={() => void setOverlay(true)} /></div>

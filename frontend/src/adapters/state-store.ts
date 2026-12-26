@@ -50,6 +50,7 @@ export const LOCAL_SETTING_KEYS: Record<SettingKey, string> = {
   'settings-collapsed': 'wfminv:settings-collapsed-v1',
   layout: 'wfminv:layout-v1',
   'auto-update': 'wfminv:auto-update-v1',
+  'failed-start': 'wfminv:failed-start-v1',
 };
 
 // The SQLite `setting.key` the desktop store parks the reload-restore snapshot

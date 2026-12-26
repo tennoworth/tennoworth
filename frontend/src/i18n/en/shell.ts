@@ -95,6 +95,7 @@ export const SHELL = {
   'shell.reportBug': m('Report a bug', 'Button.'),
   'shell.dismissScanError': m('Dismiss scan error', 'Button.'),
   'shell.tray': m("Still running in your tray. Closing the window keeps TennoWorth in the background - use the tray icon's Quit to exit.", 'Banner. The tray is the system tray.'),
+  'shell.skippedPage': m('TennoWorth could not start last time with {page} open, so it opened {opened} instead.', 'Notice, shown once. {page} and {opened} are page names from the navigation.'),
   'shell.dismiss': m('Dismiss', 'Screen reader name of ×.'),
   'shell.autoScanDone': m('An automatic scan finished at {time}. Load it to update quantities in the tables.', 'Banner.'),
   'shell.loadScan': m('Load new scan', 'Button.'),
