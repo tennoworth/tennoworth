@@ -45,5 +45,5 @@ it('quotes no odds of a recovery for a dear item near its low', () => {
 });
 
 it('gives one figure for a price falling on heavy selling, wherever it is named', () => {
-  for (const key of ['sell.reasonDrop', 'table.badge.drop', 'table.pill.drop.what', 'table.help.advice'] as const) expect(t(key)).toMatch(/fewer than half/);
+  for (const key of ['sell.reasonDrop', 'table.badge.drop', 'table.help.advice'] as const) expect(t(key)).toMatch(/fewer than half/);
 });

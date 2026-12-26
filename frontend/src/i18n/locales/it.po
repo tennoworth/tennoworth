@@ -2355,49 +2355,13 @@ msgctxt "table.unit.platPer100Ducats"
 msgid "plat / 100 ducats"
 msgstr "plat / 100 Ducati"
 
-#. Filter chip: price near its 90-day high, the reason the Advice column says "Sell now".
-#. Max 10 characters.
-#, fuzzy
-#| msgid "peak"
-msgctxt "table.pill.peak"
-msgid "near high"
-msgstr "vicino max"
-
-#. Tooltip of the near high filter chip.
-#, fuzzy
-msgctxt "table.pill.peak.what"
-msgid "Price near its 90-day high - a good moment to sell"
-msgstr "Prezzo vicino al massimo a 90 giorni: buon momento per vendere"
-
-#. Filter chip: price in a dip near its 90-day low, the reason the Advice column says "Wait".
-#. Max 10 characters.
-#, fuzzy
-#| msgid "hold"
-msgctxt "table.pill.hold"
-msgid "dip"
-msgstr "calo"
-
-#. Tooltip of the dip filter chip.
-#, fuzzy
-#| msgid "Price near its 90-day low (e.g. Baro just flooded it) - usually recovers, consider waiting"
-msgctxt "table.pill.hold.what"
-msgid "Price near its 90-day low on ordinary volume - about half of dips like this are followed by a higher price within a month, consider waiting"
-msgstr "Prezzo vicino al minimo a 90 giorni con volume normale: circa metà dei cali come questo è seguita da un prezzo più alto entro un mese, valuta di aspettare"
-
-#. Filter chip, and a muted word in a narrow Advice column: price near its 90-day low on heavy selling, waiting may not pay.
+#. Choice in the Advice filter, and a muted word in a narrow Advice column: price near its 90-day low on heavy selling, waiting may not pay.
 #. Max 10 characters.
 #, fuzzy
 #| msgid "drop"
 msgctxt "table.pill.drop"
 msgid "falling"
 msgstr "in discesa"
-
-#. Tooltip of the falling filter chip.
-#, fuzzy
-#| msgid "Price near its 90-day low while it sells at 3x its normal pace - only about half of these recover within a month"
-msgctxt "table.pill.drop.what"
-msgid "Price near its 90-day low while it sells at 3x its normal pace - fewer than half of these recover within a month"
-msgstr "Prezzo vicino al minimo a 90 giorni mentre si vende a 3 volte il ritmo normale: meno della metà di questi casi si riprende entro un mese"
 
 #. Badge and filter chip: many sellers at almost the same price.
 #. Max 10 characters.
@@ -2762,6 +2726,19 @@ msgstr ""
 msgctxt "table.listedCount"
 msgid " · listed {count}"
 msgstr " · in vendita {count}"
+
+#. Choice in the Advice filter: every row, whatever its advice.
+#. Max 8 characters.
+#, fuzzy
+msgctxt "table.advice.any"
+msgid "Any"
+msgstr "Tutti"
+
+#. Choice in the Advice filter: an answer the Advice column gives, such as “Sell now”, and how many rows give it.
+#, fuzzy
+msgctxt "table.advice.option"
+msgid "{answer} · {count}"
+msgstr "{answer} · {count}"
 
 #. Advice verdict: list this item now.
 #. Max 10 characters.

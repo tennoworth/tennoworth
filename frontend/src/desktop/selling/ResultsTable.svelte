@@ -26,7 +26,8 @@
   import Rich from '../../ui/Rich.svelte';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import { holdPlace } from '../../ui/hold-place';
-  import { NOTE_LABEL, rowAdvice, type RowAdvice } from './advice';
+  import Select from '../../ui/Select.svelte';
+  import { ANSWER_LABEL, ANSWERS, answerOf, NOTE_LABEL, rowAdvice, type Answer, type RowAdvice } from './advice';
   import type { MessageKey } from '../../i18n/en';
 
   interface ColumnBase {
@@ -131,16 +132,11 @@
   // Compact is the denser default; Comfortable restores the shipped 8px cell padding.
   const display = useDisplay();
 
-  // Filter chips: multi-select is OR ("show me dips and slow sellers"); empty = no filter.
-  // The price-position chips filter on the reason the Advice column gives, so
-  // they take its verdict's colour: near high reads as Sell now, dip as Wait.
-  type PillKey = 'peak' | 'hold' | 'drop' | 'patience' | 'crowded' | 'vaulted' | 'vaulting-soon' | 'aug';
+  // Filter chips: multi-select is OR ("show me vaulted and slow sellers"); empty = no filter.
+  type PillKey = 'patience' | 'crowded' | 'vaulted' | 'vaulting-soon' | 'aug';
   // `what` is the chip's meaning, shown in its tooltip: the labels alone
   // read as insider shorthand.
   const PILL_DEFS: { key: PillKey; label: MessageKey; cls: string; what: MessageKey }[] = [
-    { key: 'peak', label: 'table.pill.peak', cls: 'peak', what: 'table.pill.peak.what' },
-    { key: 'hold', label: 'table.pill.hold', cls: 'wait', what: 'table.pill.hold.what' },
-    { key: 'drop', label: 'table.pill.drop', cls: 'falling', what: 'table.pill.drop.what' },
     { key: 'patience', label: 'table.pill.patience', cls: 'patience', what: 'table.pill.patience.what' },
     { key: 'crowded', label: 'table.pill.crowded', cls: 'crowded', what: 'table.pill.crowded.what' },
     { key: 'vaulted', label: 'table.pill.vaulted', cls: 'vaulted', what: 'table.pill.vaulted.what' },
@@ -148,6 +144,8 @@
     { key: 'aug', label: 'table.pill.aug', cls: 'augment', what: 'table.pill.aug.what' },
   ];
   let activePills = $state<Set<PillKey>>(new Set());
+  // Rows giving one answer in the Advice column, on top of the chips.
+  let adviceFilter = $state<Answer | 'any'>('any');
 
   let filterFocused = $state(false);
   // The box shows filterDraft at once; filter, which re-sorts and re-pages
@@ -172,9 +170,6 @@
 
   function rowPills(r: Row): PillKey[] {
     const out: PillKey[] = [];
-    if (r.timing === 'peak') out.push('peak');
-    if (r.timing === 'hold') out.push('hold');
-    if (r.timing === 'drop') out.push('drop');
     if (r.patience) out.push('patience');
     if (r.crowded) out.push('crowded');
     if (r.vault_status === 'vaulted') out.push('vaulted');
@@ -188,6 +183,12 @@
     const next = new Set(activePills);
     if (next.has(key)) next.delete(key); else next.add(key);
     activePills = next;
+    page = 0;
+  }
+
+  function setAdviceFilter(answer: Answer | 'any'): void {
+    heldOrder = null;
+    adviceFilter = answer;
     page = 0;
   }
 
@@ -307,6 +308,21 @@
       for (const p of rowPills(r)) counts.set(p, (counts.get(p) ?? 0) + 1);
     }
     return counts;
+  });
+
+  // An answer no row gives now is offered only while it is picked, so the
+  // filter still names what it hides after a rescan.
+  let adviceOptions = $derived.by(() => {
+    const counts = new Map<Answer, number>();
+    for (const r of results) {
+      const answer = answerOf(r);
+      if (answer) counts.set(answer, (counts.get(answer) ?? 0) + 1);
+    }
+    return [
+      { value: 'any' as const, label: t('table.advice.any') },
+      ...ANSWERS.filter((a) => counts.has(a) || a === adviceFilter)
+        .map((a) => ({ value: a, label: t('table.advice.option', { answer: t(ANSWER_LABEL[a]), count: counts.get(a) ?? 0 }) })),
+    ];
   });
 
   let hasDeltas = $derived(deltas && deltas.size > 0);
@@ -476,6 +492,7 @@
     let rows = f
       ? results.filter((r) => (r.name || r.slug).toLowerCase().includes(f))
       : results;
+    if (adviceFilter !== 'any') rows = rows.filter((r) => answerOf(r) === adviceFilter);
     if (activePills.size > 0) {
       rows = rows.filter((r) => rowPills(r).some((p) => activePills.has(p)));
     }
@@ -510,7 +527,7 @@
   // Push the rows on screen up so the parent's List CTA can act on them.
   // filterActive distinguishes "user narrowed the table" from the default
   // full view.
-  let filterActive = $derived(filter.trim() !== '' || activePills.size > 0);
+  let filterActive = $derived(filter.trim() !== '' || activePills.size > 0 || adviceFilter !== 'any');
   $effect(() => { onfiltered?.(sorted, filterActive); });
 
   // Pagination - clamps current page when sorted/pageSize change so the
@@ -833,6 +850,12 @@
     {@render categories?.()}
     {@render narrow?.()}
     <div class="pill-filters">
+      {#if adviceOptions.length > 1}
+        <span class={['advice-filter', { on: adviceFilter !== 'any' }]}>
+          <span id="{uid}-advice">{t('table.col.advice')}</span>
+          <Select labelledby="{uid}-advice" value={adviceFilter} options={adviceOptions} onchange={setAdviceFilter} />
+        </span>
+      {/if}
       {#each PILL_DEFS as p (p.key)}
         {const n = $derived(pillCounts.get(p.key) ?? 0)}
         {#if n > 0 || activePills.has(p.key)}
@@ -931,7 +954,7 @@
       <button
         type="button"
         class="no-match-clear"
-        onclick={() => { filterDraft = ''; applyFilter(''); activePills = new Set(); page = 0; }}
+        onclick={() => { filterDraft = ''; applyFilter(''); activePills = new Set(); setAdviceFilter('any'); }}
       >{t('table.clearFilters')}</button>
     </div>
   {/if}
@@ -1085,6 +1108,8 @@
     flex-wrap: wrap;
     align-items: center;
   }
+  .advice-filter { display: inline-flex; align-items: center; gap: var(--s2); color: var(--muted); font-size: var(--text-control); }
+  .advice-filter.on { color: var(--fg); font-weight: 600; }
   .pill-chip {
     margin-inline-start: 0;
     cursor: pointer;

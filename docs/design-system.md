@@ -1100,10 +1100,12 @@ of a column. Three marks on a header cell define its column, and
   holds set or parts, the verdict becomes a solid tag beside the name, in the
   first of its two tag slots. Otherwise the name
   carries facts only, as dotted tags:
-  `set`, vaulted, vaulting soon, relic, aug, slow seller and crowded. The
-  filter chips for the price reasons read near high, dip and falling, in the
-  colour of the verdict they lead to, and leave out a row whose calendar
-  answer differs. A set's answer comes from one native call,
+  `set`, vaulted, vaulting soon, relic, aug, slow seller and crowded. One
+  Advice filter beside the tag chips keeps the rows that give one answer: Any,
+  Sell now, Wait, falling or reprint, each with its count. It reads the same
+  native answer as the cell (`answerOf`), so a kept row never contradicts it,
+  and it narrows the chips rather than adding to them. An answer no row gives is
+  not offered, but a picked one stays, at 0, until it is cleared. A set's answer comes from one native call,
   `sell_filter::set_advice`, on the calendar's verdict and the set's own
   price position, so its Sell row, Set picks and Trade Session cannot differ;
   a set the snapshot does not price has the calendar's answer alone. A note

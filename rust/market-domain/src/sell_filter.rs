@@ -295,9 +295,8 @@ pub fn set_advice(
     )
 }
 
-/// The price position as the row shows it: the "dip" and "near high" chips
-/// filter on it, and their colours promise Wait and Sell now, so a position
-/// the calendar overrules reads neutral.
+/// The price position as the row shows it: Top picks word their reason by it
+/// and mark a peak, so a position the calendar overrules reads neutral.
 fn shown_timing(timing: &Timing, advice: Option<RowAdvice>) -> Timing {
     let calendar = advice.filter(|a| a.basis == Basis::Calendar);
     match (timing, calendar.map(|a| a.act)) {

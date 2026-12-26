@@ -484,14 +484,58 @@ describe('one answer per row', () => {
     expect(tags).toEqual([['Wait', 'vaulted', '+1'], ['falling'], ['reprint'], ['vaulted', 'aug']]);
   });
 
-  it('filters by the reason the Advice column gives', async () => {
-    const { container, getByRole } = render(ResultsTable, {
-      results: [{ ...ROW, slug: 'high', key: 'high', name: 'High', timing: 'peak', row_advice: sell }, { ...ROW, slug: 'low', key: 'low', name: 'Low', timing: 'hold', row_advice: { act: 'wait', basis: 'price', overruled: false } }],
-      deltas: new Map(),
-      visibleColumns: ['name', 'advice'],
-    });
-    await getByRole('button', { name: /^dip/ }).click();
-    expect([...container.querySelectorAll('tbody td.col-name a')].map((a) => a.textContent)).toEqual(['Low']);
+  // Every answer the cell can give, the calendar's and the price's, beside a
+  // price position that says otherwise: the filter follows the cell.
+  const answers: Partial<SellRow>[] = [
+    { slug: 'cal-sell', timing: 'drop', row_advice: { act: 'sell_now', basis: 'calendar', overruled: false } },
+    { slug: 'high', timing: 'peak', row_advice: { act: 'sell_now', basis: 'price', overruled: false } },
+    { slug: 'cal-wait', timing: 'neutral', row_advice: { act: 'wait', basis: 'calendar', overruled: true } },
+    { slug: 'dip', timing: 'hold', row_advice: { act: 'wait', basis: 'price', overruled: false } },
+    { slug: 'fall', timing: 'drop', row_advice: { act: null, basis: 'price', overruled: false } },
+    { slug: 'again', timing: 'neutral', row_advice: { act: null, basis: 'calendar', overruled: false } },
+    { slug: 'quiet', timing: 'neutral', row_advice: null },
+  ];
+  const listed = (rows: Partial<SellRow>[]) => rows.map((r) => ({ ...ROW, vault_status: null, ...r, key: r.slug!, name: r.slug! }));
+  const names = (container: HTMLElement) => [...container.querySelectorAll('tbody td.col-name a')].map((a) => a.textContent);
+  async function pick(getByRole: (role: string, options: { name: string | RegExp }) => HTMLElement, option: RegExp) {
+    await fireEvent.click(getByRole('combobox', { name: 'Advice' }));
+    await fireEvent.click(getByRole('option', { name: option }));
+  }
+
+  it('filters by the answer each row shows, for every answer', async () => {
+    const { container, getByRole, queryByRole } = render(ResultsTable, { results: listed(answers), deltas: new Map(), visibleColumns: ['name', 'advice'] });
+    for (const [option, kept, shows] of [
+      [/^Sell now · 2$/, ['cal-sell', 'high'], 'Sell now'], [/^Wait · 2$/, ['cal-wait', 'dip'], 'Wait'],
+      [/^falling · 1$/, ['fall'], 'falling on heavy selling'], [/^reprint · 1$/, ['again'], ''],
+    ] as const) {
+      await pick(getByRole, option);
+      expect(names(container)).toEqual(kept);
+      for (const cell of container.querySelectorAll('tbody td.col-advice')) expect(cell.textContent).toContain(shows);
+    }
+    await pick(getByRole, /^Any$/);
+    expect(names(container)).toHaveLength(answers.length);
+    for (const old of [/^near high/, /^dip/, /^falling/]) expect(queryByRole('button', { name: old })).toBeNull();
+  });
+
+  it('narrows the tag chips instead of widening them, and clears with them', async () => {
+    const rows = listed([{ ...answers[0], vault_status: 'vaulted' }, answers[1]!, { ...answers[2], vault_status: 'vaulted' }]);
+    const onfiltered = vi.fn();
+    const { container, getByRole } = render(ResultsTable, { results: rows, deltas: new Map(), visibleColumns: ['name', 'advice'], onfiltered });
+    await fireEvent.click(getByRole('button', { name: /^vaulted/ }));
+    await pick(getByRole, /^Sell now/);
+    expect(names(container)).toEqual(['cal-sell']);
+    expect(onfiltered).toHaveBeenLastCalledWith([expect.objectContaining({ slug: 'cal-sell' })], true);
+  });
+
+  it('keeps saying what it hides when a rescan leaves no row with that answer', async () => {
+    const { container, getByRole, rerender } = render(ResultsTable, { results: listed(answers), deltas: new Map(), visibleColumns: ['name', 'advice'] });
+    await pick(getByRole, /^reprint/);
+    await rerender({ results: listed(answers.slice(0, 2)) });
+    expect(names(container)).toEqual([]);
+    expect(getByRole('combobox', { name: 'Advice' }).textContent).toContain('reprint · 0');
+    await fireEvent.click(getByRole('button', { name: 'Clear filters' }));
+    expect(names(container)).toHaveLength(2);
+    expect(getByRole('combobox', { name: 'Advice' }).textContent).toContain('Any');
   });
 });
 
