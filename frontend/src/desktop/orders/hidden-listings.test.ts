@@ -60,6 +60,23 @@ it('asks only for the orders waiting now, once at a time', async () => {
   expect(hidden.busy).toBe(false);
 });
 
+it('names the same listings from the press until Make visible is done', async () => {
+  const { hidden, orders, verdicts, recheck } = setup([order('a'), order('b')]);
+  const names = () => hidden.line.map((o) => o.id);
+  let read = () => {};
+  recheck.mockImplementationOnce(() => new Promise<void>((done) => { read = done; }));
+  const pressed = hidden.makeVisible();
+  orders.value = [order('a', { quantity: 3 }), order('b', { visible: true })];
+  verdicts.value = { a: 'pending' };
+  flushSync();
+  expect(ids(hidden)).toEqual([]);
+  expect(names()).toEqual(['a', 'b']);
+  verdicts.value = {};
+  read();
+  await pressed;
+  expect(names()).toEqual(['a']);
+});
+
 it('gives the reason while a refused listing is still hidden', async () => {
   const { hidden, orders, show } = setup([order('a'), order('b')]);
   show.mockResolvedValueOnce([done('a'), done('b', { status: 'error', message: 'busy' })]);

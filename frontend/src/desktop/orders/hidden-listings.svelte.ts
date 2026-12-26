@@ -39,9 +39,13 @@ export class HiddenListings {
   #input: HiddenListingsInput;
   #kept = $state.raw<ReadonlySet<string>>(new Set());
   #failure = $state.raw<{ ids: ReadonlySet<string>; reason: string } | null>(null);
+  #named = $state.raw<readonly OwnOrder[]>([]);
   busy = $state(false);
   /** A listing the scan proves wrong is for My orders to fix, not to show. */
   waiting = $derived.by(() => (this.#input.orders ?? []).filter((o) => o.side !== 'buy' && o.visible === false && !this.#kept.has(o.id) && !['wrong', 'pending'].includes(this.#input.judged(o))));
+  /** What the line shows: the listings named at the press while they are being
+   *  shown, since a changed one waits for its verdict in between. */
+  line = $derived.by(() => (this.busy ? this.#named : this.waiting));
   /** Whether the line names every listing it would show, each checked. */
   showable = $derived.by(() => this.waiting.length > 0 && this.waiting.length <= NAMED_MAX && this.waiting.every((o) => this.#input.judged(o) === 'fine'));
   /** Why the last attempt left a listing hidden, while it still is. */
@@ -90,6 +94,7 @@ export class HiddenListings {
     if (this.busy || !this.showable) return;
     const named = new Map(this.waiting.map((o) => [o.id, terms(o)]));
     let asked = [...named.keys()];
+    this.#named = this.waiting;
     this.busy = true;
     try {
       await this.#input.recheck();

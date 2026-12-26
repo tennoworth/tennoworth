@@ -4,7 +4,11 @@ import { cleanup, fireEvent, screen } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import GamingSell from './GamingSell.svelte';
 import type { SellRow } from '../../contracts/selling';
-import type { Market } from '../../contracts/data';
+import type { ItemResult, Market } from '../../contracts/data';
+import type { OwnOrder } from '../../contracts/generated/desktop';
+import { reactiveBox } from '../../dev/testing/controller-test-root.svelte';
+import { HiddenListings } from '../orders/hidden-listings.svelte';
+import type { Judged } from '../orders/controller.svelte';
 
 afterEach(cleanup);
 
@@ -184,7 +188,7 @@ it('says why there are no picks and offers what the pad can do about it', async 
 // player came for. A player who moved on meanwhile keeps the cursor.
 it('gives the cursor to the first pick when the hidden listings line goes', async () => {
   const order = { id: 'o1', slug: 'hidden_mod', name: 'Hidden Mod', quantity: 1, platinum: 5 };
-  const line = (waiting: unknown[]) => ({ waiting, showable: true, busy: false, problem: null, makeVisible: async () => {}, keep: () => {} }) as never;
+  const line = (waiting: unknown[]) => ({ waiting, line: waiting, showable: true, busy: false, problem: null, makeVisible: async () => {}, keep: () => {} }) as never;
   const rows = [row, { ...row, key: 'k2', slug: 'other_mod', name: 'Other Mod' }];
   const view = render(GamingSell, { props: { ...props, results: rows, hidden: line([order]) } });
   const picks = () => [...view.container.querySelectorAll<HTMLElement>('.gm-row')];
@@ -200,4 +204,45 @@ it('gives the cursor to the first pick when the hidden listings line goes', asyn
   await view.rerender({ hidden: line([]) });
   await tick();
   expect(document.activeElement).toBe(picks()[1]);
+});
+
+// Back to Default is the next step with no picks; Retry above it is not.
+it('gives the cursor to Back to Default when the hidden listings line goes and there are no picks', async () => {
+  const order = { id: 'o1', slug: 'hidden_mod', name: 'Hidden Mod', quantity: 1, platinum: 5 };
+  const line = (waiting: unknown[]) => ({ waiting, line: waiting, showable: true, busy: false, problem: null, makeVisible: async () => {}, keep: () => {} }) as never;
+  const view = render(GamingSell, { props: { ...props, results: [], noPicks: 'view' as const, ondefaultview: vi.fn(), adviceError: 'offline', hidden: line([order]) } });
+  expect(screen.getByRole('button', { name: /^Retry/ })).toBeTruthy();
+  screen.getByRole('button', { name: 'Keep hidden' }).focus();
+  await view.rerender({ hidden: line([]) });
+  await tick();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Back to Default' }));
+});
+
+// Make visible reads the orders again, and a changed listing waits for its
+// verdict in between: the line is still at work, so it stays.
+it('keeps the hidden listings line and its cursor while Make visible is busy', async () => {
+  const order = (quantity: number): OwnOrder => ({ id: 'o1', item_id: 'o1', slug: 'hidden_mod', name: 'Hidden Mod', platinum: 5, quantity, visible: false, rank: null, side: 'sell', per_trade: null, subtype: null });
+  const orders = reactiveBox([order(1)]);
+  const verdict = reactiveBox<Judged>('fine');
+  let answered = () => {};
+  const hidden = new HiddenListings({
+    get orders() { return orders.value; }, judged: () => verdict.value,
+    store: { getSetting: () => null, setSetting: async () => {} },
+    recheck: () => { orders.value = [order(3)]; verdict.value = 'pending'; return new Promise<void>((done) => { answered = () => { verdict.value = 'fine'; done(); }; }); },
+    show: async (): Promise<ItemResult[]> => [], failed: String,
+  });
+  render(GamingSell, { props: { ...props, hidden } });
+  const button = screen.getByRole('button', { name: 'Make visible' });
+  button.focus();
+  await fireEvent.click(button);
+  await tick();
+  const line = screen.getByRole('group', { name: 'Hidden listings' });
+  expect(line.textContent).toContain('1 listing is hidden from buyers');
+  expect(line.textContent).toContain('Hidden Mod');
+  expect(document.activeElement).toBe(button);
+  answered();
+  await vi.waitFor(() => expect(hidden.busy).toBe(false));
+  await tick();
+  expect(screen.getByRole('alert').textContent).not.toBe('');
+  expect(document.activeElement).toBe(button);
 });

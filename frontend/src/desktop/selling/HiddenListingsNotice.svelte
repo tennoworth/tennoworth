@@ -22,10 +22,10 @@
   }
 </script>
 
-{#if hidden.waiting.length}
+{#if hidden.line.length}
   <div class={['ui-notice hidden-line', { 'action-banner': hidden.problem === null }]} role="group" aria-label={t('sell.hiddenListings')} data-tone={hidden.problem === null ? undefined : 'bad'}>
     <p id="{uid}-hidden">
-      {t('sell.hiddenFromBuyers', { count: hidden.waiting.length })} <span class="muted">· {hiddenNames(hidden.waiting)}</span>
+      {t('sell.hiddenFromBuyers', { count: hidden.line.length })} <span class="muted">· {hiddenNames(hidden.line)}</span>
       {#if hidden.problem !== null}<span class="why" role="alert">{t('sell.hiddenFailed', { error: hidden.problem })}</span>{/if}
     </p>
     {#if offered}<button type="button" class="btn" aria-describedby="{uid}-hidden" {@attach busy(() => hidden.busy)} onclick={show}>{t(hidden.busy ? 'review.makingVisible' : 'sell.makeVisible')}</button>
