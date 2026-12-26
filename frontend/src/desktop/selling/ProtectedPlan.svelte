@@ -148,12 +148,15 @@
   }
   // What the item keeps on top of its own rule.
   const onTop = (slug: string) => untradeable(slug) + setNeeds(slug, goal);
-  const keptWithoutRule = (slug: string) => Math.max(everyCopies(), onTop(slug));
-  const allKept = (slug: string) => keptWithoutRule(slug) >= (controller.state?.items[slug]?.owned ?? unranked(slug, row => row.count));
-  // The smallest rule that keeps one more copy, or 0 when none is left to
-  // keep: a rule past the copies owned reads as a conflict. Native's rule,
-  // pinned by tests/fixtures/keep-settings/new-rule-start.json.
-  const start = (slug: string) => allKept(slug) ? 0 : Math.min(keptWithoutRule(slug) + 1 - onTop(slug), MAX_PROTECTED);
+  const held = (slug: string) => controller.state?.items[slug]?.owned ?? unranked(slug, row => row.count);
+  const allKept = (slug: string) => onTop(slug) >= held(slug);
+  // The smallest rule that keeps one more copy. When every copy is kept
+  // already, the most a rule can keep: it changes nothing now, but holds the
+  // item the player picked if the count of every item drops. A rule past the
+  // copies owned reads as a conflict, so 0 when leveled copies and set parts
+  // take them all. Native's rule, pinned by
+  // tests/fixtures/keep-settings/new-rule-start.json.
+  const start = (slug: string) => allKept(slug) ? 0 : Math.min(Math.max(everyCopies(), onTop(slug)) + 1, held(slug), MAX_PROTECTED) - onTop(slug);
   function covered(slug: string, count: number | null | undefined): boolean {
     const every = keepCopies(copies), rule = keepCopies(count);
     return !!every && !!rule && coveredByEvery(every, onTop(slug), rule);

@@ -79,6 +79,25 @@ test('choosing an item keeps it at once, and choosing it again leads to its quan
   await expect(row.locator('td').nth(2)).toHaveText('3');
 });
 
+// The preview's quantities are native holdings' own.
+test('an item picked while every copy was kept is still kept once the count of every item drops', async ({ page }) => {
+  const { summary, copies, item, extra, save, reopen } = await openKeep(page);
+  await copies.fill('5');
+  await pickOption(item, 'akbolto_prime_barrel');
+  await expect(extra('Akbolto Prime Barrel')).toHaveValue('5');
+  await save.click();
+  await expect(summary).toContainText('5 copies of each item');
+  await reopen();
+  await copies.fill('0');
+  await save.click();
+  await expect(summary).toContainText('0 copies of each item');
+  await summary.getByText('Quantity details', { exact: true }).click();
+  const cells = page.getByRole('region', { name: 'Inventory allocation' }).locator('tbody tr').filter({ hasText: 'Akbolto Prime Barrel' }).locator('td');
+  await expect(cells.nth(1)).toHaveText('5');
+  await expect(cells.nth(2)).toHaveText('5');
+  await expect(cells.nth(4)).toHaveText('0');
+});
+
 test('several items are added in a row with the keyboard, and a held Enter saves nothing', async ({ page }) => {
   const { summary, dialog, item, extra, save } = await openKeep(page);
   const search = dialog.getByRole('searchbox', { name: 'Find an owned item' });

@@ -67,7 +67,7 @@ export const KEEP = {
   'keep.copiesToKeep': m('Copies to keep', 'Field label on an item rule: the number kept of that item, not added to Copies of every item.'),
   'keep.copiesToKeepOf': m('Copies of {item} to keep', 'Screen reader name of the quantity field on an item rule.'),
   'keep.covered': m('Copies of every item already keeps this many, so this rule changes nothing now.', 'Note on an item rule that is not larger than the Copies of every item field (keep.copiesOfEvery).'),
-  'keep.allKept': m('Every copy you own is already kept.', 'Note on an item rule when Copies of every item, leveled gear and set parts already keep every copy, so a new rule starts at 0.'),
+  'keep.allKept': m('Every copy you own is already kept.', 'Note on an item rule when leveled gear and set parts already keep every copy, so a new rule starts at 0.'),
   'keep.itemRules': m('Item rules', 'Screen reader name of the list of items kept.'),
   'keep.removeRule': m('Remove', 'Button on an item rule.'),
   'keep.remove': m('Remove {item}', 'Screen reader name of the Remove button on an item rule.'),

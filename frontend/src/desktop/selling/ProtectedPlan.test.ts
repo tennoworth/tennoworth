@@ -172,22 +172,35 @@ describe('ProtectedPlan choices and details', () => {
     });
 
     // Rust checks the same cases: that native answers `native`, that the start
-    // keeps one more copy than that, and that one less would not.
+    // keeps one more copy than that or, with none left, holds them all alone.
     const PART_SET = { test_set: { name: 'Test', parts: [{ slug: 'part', component_name: 'Part', quantity: 2 }] } };
     const held = (count: number, leveled: number) => new Map([['part|', row('part', 'Part', { count, leveled })], ['part||5', row('part', 'Part', { rank: 5, count: 9 })]]);
     const kept = (view: { container: HTMLElement }) => view.container.textContent!.includes('Every copy you own is already kept.');
     describe.each([['the quantities read', true], ['no quantities yet', false]] as const)('a new rule with %s', (_, answered) => {
       // A trade since the scan is native's to know.
-      it.each(starts.cases.filter(c => answered || !c.traded).map(c => [c.name, c] as const))('starts at the smallest number that keeps one more: %s', async (_, c) => {
+      it.each(starts.cases.filter(c => answered || !c.traded).map(c => [c.name, c] as const))('starts where native keeps the item: %s', async (_, c) => {
         const plan = { reserves: {}, goal: c.set_parts ? 'test_set' : null };
         const { view, controller, pick, extra, press, save } = await editor(async () => ({ plan, keep_copies: c.every }), { items: { part: {} }, set_to_parts: PART_SET }, held(c.count, c.leveled));
         if (answered) controller.state = { ...state, plan, items: { part: { ...allocation(0, 0, 0), ...c.native } }, protectable: ['part'] };
         await pick('Part');
         expect(extra('Part').value).toBe(String(c.start));
         expect(kept(view)).toBe(c.start === 0);
+        expect(view.container.textContent!.includes('this rule changes nothing now')).toBe(c.start > 0 && c.native.protected >= c.native.owned);
         await press('Save keep rules');
         expect(save).toHaveBeenLastCalledWith({ ...plan, reserves: c.start ? { part: c.start } : {} }, null);
       });
+    });
+
+    it('still keeps an item picked while every copy was kept, once the count of every item drops', async () => {
+      let stored: Settings = { plan: { reserves: {}, goal: null }, keep_copies: 1 };
+      const { view, save, pick, press } = await editor(async () => ipcAnswer(stored), { items: { part: {} } }, held(1, 0));
+      save.mockImplementation((async (plan: Settings['plan'], copies: number | null) => { stored = { plan: plan ?? stored.plan, keep_copies: copies ?? stored.keep_copies }; }) as never);
+      await pick('Part');
+      await press('Save keep rules');
+      await press('Change what I keep');
+      await fireEvent.input(await view.findByLabelText('Copies of every item'), { target: { value: '0' } });
+      await press('Save keep rules');
+      expect(stored).toEqual({ plan: { reserves: { part: 1 }, goal: null }, keep_copies: 0 });
     });
 
     it('counts an item again without the saved rule just removed', async () => {

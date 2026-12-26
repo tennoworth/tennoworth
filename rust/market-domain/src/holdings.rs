@@ -1340,7 +1340,7 @@ mod tests {
     }
 
     #[test]
-    fn a_new_rule_starts_at_the_smallest_number_that_keeps_one_more() {
+    fn a_new_rule_starts_where_native_keeps_the_item_without_a_conflict() {
         #[derive(Deserialize)]
         struct Starts {
             cases: Vec<StartCase>,
@@ -1366,13 +1366,13 @@ mod tests {
             } else {
                 serde_json::json!({})
             };
-            let answer = |rule: u32| {
+            let answer = |every: u32, rule: u32| {
                 let input: HoldingsInput = serde_json::from_value(serde_json::json!({
                     "rows": [{"key": "part|", "slug": "part", "count": case.count, "leveled": case.leveled}],
                     "items": {"part": {}, "test_set": {}},
                     "recipes": {"test_set": {"parts": {"part": case.set_parts}}},
                     "keep": {
-                        "reserve_copies": case.every,
+                        "reserve_copies": every,
                         "reserves": {"part": rule},
                         "goal": (case.set_parts > 0).then_some("test_set"),
                     },
@@ -1384,26 +1384,29 @@ mod tests {
                 let held = holdings(&input);
                 (held.items["part"].clone(), held.conflicts)
             };
-            let (now, _) = answer(0);
+            let (now, _) = answer(case.every, 0);
             assert_eq!(
                 serde_json::json!({"owned": now.owned, "protected": now.protected}),
                 case.native,
                 "{}",
                 case.name
             );
-            if now.protected >= now.owned {
-                assert_eq!(case.start, 0, "{}", case.name);
+            let (kept, conflicts) = answer(case.every, case.start);
+            // Copies of every item past what is owned conflicts by itself.
+            assert_eq!(conflicts, case.every > now.owned, "{}", case.name);
+            if now.protected < now.owned {
+                assert_eq!(kept.protected, now.protected + 1, "{}", case.name);
+                let (less, _) = answer(case.every, case.start - 1);
+                assert_eq!(less.protected, now.protected, "{}", case.name);
                 continue;
             }
-            let (kept, conflicts) = answer(case.start);
-            assert_eq!(kept.protected, now.protected + 1, "{}", case.name);
+            assert_eq!(kept.protected, now.protected, "{}", case.name);
+            // Lowering Copies of every item to 0 still keeps every copy, and
+            // one more would be past the copies owned.
+            let (alone, conflicts) = answer(0, case.start);
+            assert_eq!(alone.protected, now.owned, "{}", case.name);
             assert!(!conflicts, "{}", case.name);
-            assert_eq!(
-                answer(case.start - 1).0.protected,
-                now.protected,
-                "{}",
-                case.name
-            );
+            assert!(answer(0, case.start + 1).1, "{}", case.name);
         }
     }
 
