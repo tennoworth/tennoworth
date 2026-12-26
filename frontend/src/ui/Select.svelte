@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  export interface SelectOption<V> { value: V; label: string }
+  export interface SelectOption<V> { value: V; label: string; /** What the choice means, under it in the open list. */ hint?: string }
 </script>
 
 <script lang="ts" generics="T extends string | number">
@@ -217,11 +217,13 @@
         id={optionId(index)}
         role="option"
         aria-selected={index === selectedIndex}
+        aria-labelledby={option.hint ? `${optionId(index)}-label` : undefined}
+        aria-describedby={option.hint ? `${optionId(index)}-hint` : undefined}
         data-active={index === active || undefined}
         data-value={String(option.value)}
         onpointermove={() => (active = index)}
         onclick={() => choose(index)}
-      >{option.label}</li>
+      >{#if option.hint}<span><span id="{optionId(index)}-label">{option.label}</span><small id="{optionId(index)}-hint">{option.hint}</small></span>{:else}{option.label}{/if}</li>
     {/each}
   </ul>
 {/if}

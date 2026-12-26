@@ -1330,6 +1330,42 @@ test('Sell filters popover closes on Escape and returns focus to its trigger', a
   await expect(summary).toBeFocused();
 });
 
+test('the Advice filter works by keyboard on a short window, level with its chips', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 480 });
+  await page.goto('/?preview-desktop&sample=large');
+  await previewShell(page);
+  const advice = page.getByRole('combobox', { name: 'Advice', exact: true });
+  const chips = page.locator('.pill-filters .pill-chip');
+  expect((await advice.boundingBox())!.height).toBeCloseTo((await chips.first().boundingBox())!.height, 0);
+  await advice.focus();
+  await page.keyboard.press('Enter');
+  const list = page.getByRole('listbox', { name: 'Advice', exact: true });
+  const last = list.getByRole('option').last();
+  await page.keyboard.press('End');
+  await expect(last).toBeInViewport({ ratio: 1 });
+  // Escape leaves the choice alone; a letter jumps to an answer and Enter picks it.
+  await page.keyboard.press('Escape');
+  await expect(list).toHaveCount(0);
+  await expect(advice).toHaveAttribute('data-value', 'any');
+  await page.keyboard.press('r');
+  await page.keyboard.press('Enter');
+  await expect(advice).toHaveAttribute('data-value', 'reprint');
+  await expect(advice).toBeFocused();
+  const kept = Number((await advice.locator('.ui-select-current').textContent())!.split(' · ')[1]);
+  await expect(page.locator('.wrap.results .count')).toContainText(new RegExp(`^\\s*${kept} rows`));
+  // Each chip on offer keeps as many of those rows as it says.
+  for (const chip of await chips.all()) {
+    const count = Number(await chip.locator('.pill-n').textContent());
+    expect(count).toBeGreaterThan(0);
+    expect(count).toBeLessThanOrEqual(kept);
+  }
+  const chip = chips.first();
+  const count = await chip.locator('.pill-n').textContent();
+  await chip.focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('.wrap.results .count')).toContainText(new RegExp(`^\\s*${count} rows?`));
+});
+
 // A control measured against what it sits on: its text on its own fill, its
 // fill against its parent's, and its focus outline against what is behind
 // the outline (its own fill when drawn inside, the parent's when outside).

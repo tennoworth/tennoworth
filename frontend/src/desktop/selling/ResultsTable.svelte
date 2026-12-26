@@ -27,7 +27,7 @@
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import { holdPlace } from '../../ui/hold-place';
   import Select from '../../ui/Select.svelte';
-  import { ANSWER_LABEL, ANSWERS, answerOf, NOTE_LABEL, rowAdvice, type Answer, type RowAdvice } from './advice';
+  import { ANSWER_LABEL, ANSWERS, answerOf, NOTE_HINT, NOTE_LABEL, rowAdvice, usedUpInSets, type Answer, type RowAdvice } from './advice';
   import type { MessageKey } from '../../i18n/en';
 
   interface ColumnBase {
@@ -300,28 +300,37 @@
     return { destroy() { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true); } };
   }
 
-  // Counts come from the un-pill-filtered rows so an active chip doesn't
-  // zero out its siblings; chips with no matching rows aren't rendered.
+  // Each filter counts the rows every other one leaves, as the tag line does
+  // (sell_filter::available_tags), so nothing on offer leads to an empty table.
+  const givesAnswer = (r: Row) => adviceFilter === 'any' || answerOf(r) === adviceFilter;
+  const hasActivePill = (r: Row) => activePills.size === 0 || rowPills(r).some((p) => activePills.has(p));
+  let named = $derived.by(() => {
+    const f = filter.trim().toLowerCase();
+    return f ? results.filter((r) => (r.name || r.slug).toLowerCase().includes(f)) : results;
+  });
+
   let pillCounts = $derived.by(() => {
     const counts = new Map<PillKey, number>();
-    for (const r of results) {
+    for (const r of named.filter(givesAnswer)) {
       for (const p of rowPills(r)) counts.set(p, (counts.get(p) ?? 0) + 1);
     }
     return counts;
   });
 
+  // The control stays while a search leaves no answer, so the row holds still.
+  let hasAnswers = $derived(adviceFilter !== 'any' || results.some((r) => answerOf(r)));
   // An answer no row gives now is offered only while it is picked, so the
   // filter still names what it hides after a rescan.
   let adviceOptions = $derived.by(() => {
     const counts = new Map<Answer, number>();
-    for (const r of results) {
+    for (const r of named.filter(hasActivePill)) {
       const answer = answerOf(r);
       if (answer) counts.set(answer, (counts.get(answer) ?? 0) + 1);
     }
     return [
-      { value: 'any' as const, label: t('table.advice.any') },
+      { value: 'any' as const, label: t('table.advice.any'), hint: undefined },
       ...ANSWERS.filter((a) => counts.has(a) || a === adviceFilter)
-        .map((a) => ({ value: a, label: t('table.advice.option', { answer: t(ANSWER_LABEL[a]), count: counts.get(a) ?? 0 }) })),
+        .map((a) => ({ value: a, label: t('table.advice.option', { answer: t(ANSWER_LABEL[a]), count: counts.get(a) ?? 0 }), hint: a === 'falling' || a === 'reprint' ? t(NOTE_HINT[a]) : undefined })),
     ];
   });
 
@@ -487,17 +496,7 @@
     return deltas.get(r.key ?? r.slug) ?? 0;
   }
 
-  let filtered = $derived.by(() => {
-    const f = filter.trim().toLowerCase();
-    let rows = f
-      ? results.filter((r) => (r.name || r.slug).toLowerCase().includes(f))
-      : results;
-    if (adviceFilter !== 'any') rows = rows.filter((r) => answerOf(r) === adviceFilter);
-    if (activePills.size > 0) {
-      rows = rows.filter((r) => rowPills(r).some((p) => activePills.has(p)));
-    }
-    return rows;
-  });
+  let filtered = $derived(named.filter((r) => givesAnswer(r) && hasActivePill(r)));
 
   // A scan that lands while the table is on screen updates values in place
   // rather than reshuffling rows under the pointer: the order shown before it
@@ -671,8 +670,8 @@
   {:else if col.key === 'advice' && r.set}
     <span class={['tag set-verdict', { 'set-wins': r.set.setWins }]} title={setVerdictTitle(r.set)}>{r.set.setWins ? t('table.set.set') : t('table.set.parts')}</span>
     {#if Math.round(Math.abs(r.set.gap))}<span class="set-sub">{t('table.set.gap', { plat: Math.round(Math.abs(r.set.gap)) })}</span>{/if}
-  {:else if col.key === 'advice' && r.in_sets && r.sellable === 0}
-    <span class="tag set-verdict" title={t('table.set.inSetTitle', { count: r.in_sets })}>{t('table.set.inSet')}</span>
+  {:else if col.key === 'advice' && usedUpInSets(r)}
+    <span class="tag set-verdict" title={t('table.set.inSetTitle', { count: r.in_sets ?? 0 })}>{t('table.set.inSet')}</span>
   {:else if col.key === 'advice'}
     {const advice = $derived(rowAdvice(r))}
     {#if advice}
@@ -850,7 +849,7 @@
     {@render categories?.()}
     {@render narrow?.()}
     <div class="pill-filters">
-      {#if adviceOptions.length > 1}
+      {#if hasAnswers}
         <span class={['advice-filter', { on: adviceFilter !== 'any' }]}>
           <span id="{uid}-advice">{t('table.col.advice')}</span>
           <Select labelledby="{uid}-advice" value={adviceFilter} options={adviceOptions} onchange={setAdviceFilter} />
@@ -1100,7 +1099,7 @@
   tr.pick.receipt td { background: var(--panel-2); }
   .count { color: var(--muted); font-size: var(--text-caption); white-space: nowrap; }
   .count b { color: var(--fg); font-weight: 600; }
-  /* Pill-filter chips reuse the badge palette (.tag.peak etc.) so the chip
+  /* Pill-filter chips reuse the badge palette (.tag.vaulted etc.) so the chip
      and the in-row pill it filters on read as the same object. */
   .pill-filters {
     display: flex;
@@ -1109,6 +1108,8 @@
     align-items: center;
   }
   .advice-filter { display: inline-flex; align-items: center; gap: var(--s2); color: var(--muted); font-size: var(--text-control); }
+  /* Level with the chips beside it. */
+  .advice-filter :global(.ui-select) { min-height: var(--ctl); padding-block: 0; }
   .advice-filter.on { color: var(--fg); font-weight: 600; }
   .pill-chip {
     margin-inline-start: 0;

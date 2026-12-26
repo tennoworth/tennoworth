@@ -28,12 +28,21 @@ export interface RowAdvice {
 /** The word for an answer without a verdict, where its reason does not fit. */
 export const NOTE_LABEL = { falling: 'table.pill.drop', reprint: 'table.note.reprint' } as const;
 
+/** Why these two are not a verdict, said in the filter's list. */
+export const NOTE_HINT = { falling: 'table.advice.fallingHint', reprint: 'table.advice.reprintHint' } as const;
+
 export const ANSWER_LABEL = { sell: 'table.verdict.sell', wait: 'table.verdict.wait', ...NOTE_LABEL } as const;
 
-/** Which answer a row's cell gives; the Advice filter keeps rows by it. */
-export function answerOf(r: Pick<SellRow, 'row_advice'>): Answer | null {
+type Placed = Partial<Pick<SellRow, 'in_sets' | 'sellable'>>;
+
+/** Every copy goes into a set that sells better whole, so there is nothing to
+ *  sell or wait on: the row says "in set" instead of an answer. */
+export const usedUpInSets = (r: Placed): boolean => !!r.in_sets && r.sellable === 0;
+
+/** Which answer a row gives; the Advice filter keeps rows by it. */
+export function answerOf(r: Pick<SellRow, 'row_advice'> & Placed): Answer | null {
   const a: NativeAdvice | null | undefined = r.row_advice;
-  if (!a) return null;
+  if (!a || usedUpInSets(r)) return null;
   if (a.act) return a.act === 'sell_now' ? 'sell' : 'wait';
   return a.basis === 'calendar' ? 'reprint' : 'falling';
 }
@@ -75,7 +84,7 @@ function englishCause(reasons: string[]): string {
   return (reasons[0] ?? '').split(' - ')[0] ?? '';
 }
 
-export function rowAdvice(r: Pick<SellRow, 'row_advice' | 'advice_cause' | 'advice_reasons'> & Partial<Pick<SellRow, 'median_90d'>>): RowAdvice | null {
+export function rowAdvice(r: Pick<SellRow, 'row_advice' | 'advice_cause' | 'advice_reasons'> & Placed & Partial<Pick<SellRow, 'median_90d'>>): RowAdvice | null {
   const a: NativeAdvice | null | undefined = r.row_advice;
   const answer = answerOf(r);
   if (!a || !answer) return null;

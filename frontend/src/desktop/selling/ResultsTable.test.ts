@@ -492,7 +492,7 @@ describe('one answer per row', () => {
     { slug: 'cal-wait', timing: 'neutral', row_advice: { act: 'wait', basis: 'calendar', overruled: true } },
     { slug: 'dip', timing: 'hold', row_advice: { act: 'wait', basis: 'price', overruled: false } },
     { slug: 'fall', timing: 'drop', row_advice: { act: null, basis: 'price', overruled: false } },
-    { slug: 'again', timing: 'neutral', row_advice: { act: null, basis: 'calendar', overruled: false } },
+    { slug: 'again', timing: 'neutral', row_advice: { act: null, basis: 'calendar', overruled: false }, advice_cause: { kind: 'reprint', until: '2026-09-01' } },
     { slug: 'quiet', timing: 'neutral', row_advice: null },
   ];
   const listed = (rows: Partial<SellRow>[]) => rows.map((r) => ({ ...ROW, vault_status: null, ...r, key: r.slug!, name: r.slug! }));
@@ -506,7 +506,7 @@ describe('one answer per row', () => {
     const { container, getByRole, queryByRole } = render(ResultsTable, { results: listed(answers), deltas: new Map(), visibleColumns: ['name', 'advice'] });
     for (const [option, kept, shows] of [
       [/^Sell now · 2$/, ['cal-sell', 'high'], 'Sell now'], [/^Wait · 2$/, ['cal-wait', 'dip'], 'Wait'],
-      [/^falling · 1$/, ['fall'], 'falling on heavy selling'], [/^reprint · 1$/, ['again'], ''],
+      [/^falling · 1$/, ['fall'], 'falling on heavy selling'], [/^reprint · 1$/, ['again'], 'Resurgence until Sep 1'],
     ] as const) {
       await pick(getByRole, option);
       expect(names(container)).toEqual(kept);
@@ -517,14 +517,90 @@ describe('one answer per row', () => {
     for (const old of [/^near high/, /^dip/, /^falling/]) expect(queryByRole('button', { name: old })).toBeNull();
   });
 
+  // Each count is what picking it would leave, so nothing offered is empty.
+  it('counts answers over the rows the chips and the name search leave, and chips over the rows the answer leaves', async () => {
+    vi.useFakeTimers();
+    try {
+      const rows = listed([
+        { slug: 'vault-wait', row_advice: calendar('wait'), vault_status: 'vaulted' },
+        { slug: 'vault-wait-2', row_advice: calendar('wait'), vault_status: 'vaulted', is_augment: true },
+        { slug: 'plain-sell', row_advice: calendar('sell_now') },
+        { slug: 'aug-sell', row_advice: calendar('sell_now'), is_augment: true },
+      ]);
+      const { container, getByRole, getAllByRole, queryByRole } = render(ResultsTable, { results: rows, deltas: new Map(), visibleColumns: ['name', 'advice'] });
+      const offered = async () => {
+        await fireEvent.click(getByRole('combobox', { name: 'Advice' }));
+        const out = getAllByRole('option').map((o) => o.getAttribute('data-value') === 'any' ? 'Any' : o.textContent!.trim());
+        await fireEvent.keyDown(getByRole('combobox', { name: 'Advice' }), { key: 'Escape' });
+        return out;
+      };
+      const chips = () => [...container.querySelectorAll('.pill-chip')].map((c) => c.textContent!.trim());
+      const search = async (text: string) => {
+        await fireEvent.input(getByRole('textbox'), { target: { value: text } });
+        await vi.advanceTimersByTimeAsync(200);
+      };
+      expect(await offered()).toEqual(['Any', 'Sell now · 2', 'Wait · 2']);
+      expect(chips()).toEqual(['vaulted 2', 'aug 2']);
+
+      await fireEvent.click(getByRole('button', { name: /^vaulted/ }));
+      expect(await offered()).toEqual(['Any', 'Wait · 2']);
+      // Chips widen each other, so one being on takes nothing from the next.
+      expect(chips()).toEqual(['vaulted 2', 'aug 2']);
+      await fireEvent.click(getByRole('button', { name: /^vaulted/ }));
+
+      await pick(getByRole, /^Sell now/);
+      expect(chips()).toEqual(['aug 1']);
+      expect(await offered()).toEqual(['Any', 'Sell now · 2', 'Wait · 2']);
+      await search('plain');
+      expect(chips()).toEqual([]);
+      expect(await offered()).toEqual(['Any', 'Sell now · 1']);
+      await pick(getByRole, /^Any$/);
+      await search('vault');
+      expect(await offered()).toEqual(['Any', 'Wait · 2']);
+      expect(chips()).toEqual(['vaulted 2', 'aug 1']);
+      // The control stays while a search leaves no answer, so it cannot jump.
+      await search('nothing');
+      expect(queryByRole('combobox', { name: 'Advice' })).not.toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('gives a part whose copies all go into a set no answer, in the filter and beside its name', async () => {
+    const used = { slug: 'used', row_advice: calendar('sell_now'), in_sets: 2, sellable: 0 };
+    const rows = listed([used, { ...used, slug: 'spare', sellable: 1 }]);
+    const { container, getByRole, unmount } = render(ResultsTable, { results: rows, deltas: new Map(), visibleColumns: ['name', 'advice'] });
+    expect(container.querySelector('tbody td.col-advice')!.textContent).toContain('in set');
+    await pick(getByRole, /^Sell now · 1$/);
+    expect(names(container)).toEqual(['spare']);
+    unmount();
+    const hidden = render(ResultsTable, { results: rows, deltas: new Map(), visibleColumns: ['name', 'low_sell'] });
+    expect([...hidden.container.querySelectorAll('tbody td.col-name')].map((c) => c.textContent!.includes('Sell now'))).toEqual([false, true]);
+  });
+
+  it('explains falling and reprint in the list, where they are picked', async () => {
+    const { getByRole } = render(ResultsTable, { results: listed(answers), deltas: new Map(), visibleColumns: ['name', 'advice'] });
+    await fireEvent.click(getByRole('combobox', { name: 'Advice' }));
+    const about = (name: RegExp) => document.getElementById(getByRole('option', { name }).getAttribute('aria-describedby') ?? '')?.textContent;
+    expect(about(/^falling · 1$/)).toBe('Near its low on heavy selling, so waiting may not pay');
+    expect(about(/^reprint · 1$/)).toBe('Back in Prime Resurgence, so more copies are coming');
+    expect(about(/^Wait/)).toBeUndefined();
+  });
+
   it('narrows the tag chips instead of widening them, and clears with them', async () => {
     const rows = listed([{ ...answers[0], vault_status: 'vaulted' }, answers[1]!, { ...answers[2], vault_status: 'vaulted' }]);
     const onfiltered = vi.fn();
-    const { container, getByRole } = render(ResultsTable, { results: rows, deltas: new Map(), visibleColumns: ['name', 'advice'], onfiltered });
+    const { container, getByRole, rerender } = render(ResultsTable, { results: rows, deltas: new Map(), visibleColumns: ['name', 'advice'], onfiltered });
     await fireEvent.click(getByRole('button', { name: /^vaulted/ }));
     await pick(getByRole, /^Sell now/);
     expect(names(container)).toEqual(['cal-sell']);
     expect(onfiltered).toHaveBeenLastCalledWith([expect.objectContaining({ slug: 'cal-sell' })], true);
+    // Only a rescan can leave the pair with no row; one button drops both.
+    await rerender({ results: rows.slice(1) });
+    expect(names(container)).toEqual([]);
+    await fireEvent.click(getByRole('button', { name: 'Clear filters' }));
+    expect(names(container)).toHaveLength(2);
+    expect(getByRole('button', { name: /^vaulted/ }).getAttribute('aria-pressed')).toBe('false');
+    expect(getByRole('combobox', { name: 'Advice' }).textContent).toContain('Any');
+    expect(onfiltered).toHaveBeenLastCalledWith(expect.anything(), false);
   });
 
   it('keeps saying what it hides when a rescan leaves no row with that answer', async () => {
