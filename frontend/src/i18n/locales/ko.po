@@ -7866,8 +7866,8 @@ msgstr "가격 규칙({rule})에 따르면 {target}p입니다(내 가격: {price
 #. Tooltip: other sellers ask less than the lowest price this app lists at, so the fix is that minimum.
 #, fuzzy
 msgctxt "orders.why.overFloor"
-msgid "Other asks are under this app's {floor}p minimum (you: {price}p). Lower it to {floor}p to sell first."
-msgstr "다른 판매가가 이 앱의 최저가 {floor}p보다 낮습니다(내 가격: {price}p). 먼저 팔려면 {floor}p로 내리세요."
+msgid "Other asks are under this app's {floor}p minimum (you: {price}p). Lower it to {floor}p, the least this app lists at."
+msgstr "다른 판매가가 이 앱의 최저가 {floor}p보다 낮습니다(내 가격: {price}p). {floor}p로 내리세요. 이 앱이 등록하는 가장 낮은 가격입니다."
 
 #. Tooltip; rule reads like "90-day median sale +1p".
 #, fuzzy

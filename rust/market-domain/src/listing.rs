@@ -737,8 +737,8 @@ struct LotTarget {
 impl LotTarget {
     /// `None` when the rule's basis is unknown for the item. A market lot is
     /// whole platinum: comparing against the fractional target flagged a 16p
-    /// ask against 15.4p, and Reprice then sent 16p. warframe.market refuses a
-    /// lot under the minimum per copy, so a book below it flagged a listing
+    /// ask against 15.4p, and Reprice then sent 16p. The app's own send refuses
+    /// a lot under the minimum per copy, so a book below it flagged a listing
     /// already there and Reprice failed.
     fn of(rule: PriceRule, evidence: &PriceEvidence, lot: f64) -> Option<Self> {
         let market = whole_lot(price_from_rule(rule, evidence)?, lot);

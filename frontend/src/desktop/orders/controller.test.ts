@@ -588,7 +588,7 @@ it('never fixes a price under the app\'s minimum, and leaves a listing already t
   await above.controller.checkLive();
   flushSync();
   expect(above.controller.health).toEqual([expect.objectContaining({ kind: 'overpriced', suggestedLot: 5, floored: true })]);
-  expect(above.controller.healthWhy(above.controller.health[0]!)).toBe("Other asks are under this app's 5p minimum (you: 20p). Lower it to 5p to sell first.");
+  expect(above.controller.healthWhy(above.controller.health[0]!)).toBe("Other asks are under this app's 5p minimum (you: 20p). Lower it to 5p, the least this app lists at.");
   await above.controller.fixAllPrices();
   expect(above.updateOrder).toHaveBeenCalledWith('one', { platinum: 5 });
 });

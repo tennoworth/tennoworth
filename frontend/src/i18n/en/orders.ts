@@ -139,7 +139,7 @@ export const ORDERS = {
   'orders.why.overpriced': m('Lowest other online ask is {ask}p (you: {price}p). Match it to sell first.', 'Tooltip.'),
   'orders.why.ignoredAsk': m('A {ask}p ask was skipped: it sits under a third of the median, so it is a troll or stale listing rather than a price.', 'Tooltip sentence after the reason.'),
   'orders.why.overRule': m('Your price rule ({rule}) puts it at {target}p (you: {price}p).', 'Tooltip; rule reads like "90-day median sale +1p".'),
-  'orders.why.overFloor': m("Other asks are under this app's {floor}p minimum (you: {price}p). Lower it to {floor}p to sell first.", 'Tooltip: other sellers ask less than the lowest price this app lists at, so the fix is that minimum.'),
+  'orders.why.overFloor': m("Other asks are under this app's {floor}p minimum (you: {price}p). Lower it to {floor}p, the least this app lists at.", 'Tooltip: other sellers ask less than the lowest price this app lists at, so the fix is that minimum.'),
   'orders.why.overRuleFloor': m("Your price rule ({rule}) puts it under this app's {floor}p minimum, so {floor}p (you: {price}p).", 'Tooltip; rule reads like "90-day median sale +1p".'),
   'orders.why.underpriced': m('The lowest other online ask is {ask}p (you: {price}p). It sells either way, but this leaves about {gain}p per item.', 'Tooltip.'),
   'orders.why.underRule': m('Your price rule ({rule}) puts it at {target}p (you: {price}p). It sells either way, but this leaves about {gain}p per item.', 'Tooltip; rule reads like "90-day median sale +1p".'),

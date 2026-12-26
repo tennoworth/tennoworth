@@ -7866,8 +7866,8 @@ msgstr "Fiyat kuralın ({rule}) bunu {target}p yapıyor (sen: {price}p)."
 #. Tooltip: other sellers ask less than the lowest price this app lists at, so the fix is that minimum.
 #, fuzzy
 msgctxt "orders.why.overFloor"
-msgid "Other asks are under this app's {floor}p minimum (you: {price}p). Lower it to {floor}p to sell first."
-msgstr "Diğer satış fiyatları bu uygulamanın {floor}p asgarisinin altında (sen: {price}p). İlk satmak için {floor}p'ye düşür."
+msgid "Other asks are under this app's {floor}p minimum (you: {price}p). Lower it to {floor}p, the least this app lists at."
+msgstr "Diğer satış fiyatları bu uygulamanın {floor}p asgarisinin altında (sen: {price}p). {floor}p'ye düşür; bu uygulamanın ilan verdiği en düşük fiyat budur."
 
 #. Tooltip; rule reads like "90-day median sale +1p".
 #, fuzzy

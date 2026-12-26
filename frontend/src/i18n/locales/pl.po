@@ -7866,8 +7866,8 @@ msgstr "Twoja reguła cenowa ({rule}) daje {target}p (ty: {price}p)."
 #. Tooltip: other sellers ask less than the lowest price this app lists at, so the fix is that minimum.
 #, fuzzy
 msgctxt "orders.why.overFloor"
-msgid "Other asks are under this app's {floor}p minimum (you: {price}p). Lower it to {floor}p to sell first."
-msgstr "Inne oferty są poniżej minimum tej aplikacji, {floor}p (ty: {price}p). Obniż do {floor}p, aby sprzedać pierwszy."
+msgid "Other asks are under this app's {floor}p minimum (you: {price}p). Lower it to {floor}p, the least this app lists at."
+msgstr "Inne oferty są poniżej minimum tej aplikacji, {floor}p (ty: {price}p). Obniż do {floor}p, najniższej ceny, po jakiej ta aplikacja wystawia."
 
 #. Tooltip; rule reads like "90-day median sale +1p".
 #, fuzzy
