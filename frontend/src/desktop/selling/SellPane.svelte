@@ -1120,6 +1120,11 @@
   .pick-snooze:hover { color: var(--bad); }
   .card.empty.flush { border: none; padding: var(--s2) 0; background: transparent; }
 
+  /* What the view, the ranking and the weekend are about gives way to the
+     first pick. */
+  @media (min-width: 901px) and (max-height: 600px) {
+    .view-header > .lede, .picks-exp:not(.picks-blocked) { display: none; }
+  }
   @media (max-width: 35rem) {
     .cell.since { flex-basis: 100%; }
     .card.empty { align-items: flex-start; flex-direction: column; }

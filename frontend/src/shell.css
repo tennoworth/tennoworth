@@ -1077,3 +1077,11 @@ dialog.feedback-dialog .feedback-check[data-shell] { flex-direction: row; font-f
    search, scroll and drafts); the pane carries the workspace rhythm. */
 .view-pane[data-shell] { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
 .view-pane[data-shell][hidden] { display: none; }
+/* The smallest desktop window is 480px tall: the notices and the keep strip
+   above Sell's first pick draw closer, so the pick is on screen with them. */
+@media (min-width: 901px) and (max-height: 600px) {
+  main.workspace[data-shell] { padding-top: var(--s3); }
+  main.workspace[data-shell], .view-pane[data-shell] { gap: var(--s2); }
+  .view-pane .view-header, .view-pane .view-header[data-shell] { margin-bottom: 0; }
+  .view-pane[data-shell] > .ui-notice { padding-block: var(--s1); font-size: var(--text-control); }
+}

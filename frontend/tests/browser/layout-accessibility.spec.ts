@@ -136,6 +136,20 @@ for (const [lang, width] of [['en', 1200], ['de', 1360]] as const) {
   });
 }
 
+// Fresh prices are what the player has most days, stale ones and a listing
+// over what is owned the worst: the best pick is on screen in both.
+for (const lang of ['en', 'de']) {
+  test(`the smallest window shows the first pick without scrolling in ${lang}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 480 });
+    await page.goto(`${large}&lang=${lang}`);
+    const first = picks(page).first();
+    await expect(first).toBeVisible();
+    await expect(page.locator('main .ui-notice[data-tone="warn"]:visible')).toHaveCount(2);
+    const [row, legend] = [await first.boundingBox(), await page.locator('.key-legend').boundingBox()];
+    expect(row!.y + row!.height).toBeLessThanOrEqual(legend!.y);
+  });
+}
+
 /** Turns the wheel over a focused number, up and then down: its value stays. */
 async function steady(page: Page, field: Locator) {
   const value = await field.inputValue();
