@@ -51,6 +51,40 @@ test('every table row keeps its rule wherever its edge falls', async ({ page }) 
   }
 });
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`${colorScheme} trades gauge shows its cells on the title rail`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto(large);
+    const cell = page.locator('.trade-gauge i').first();
+    await expect(cell).toBeVisible();
+    const ratios = await cell.evaluate((node) => {
+      const paint = (value: string) => {
+        const context = document.createElement('canvas').getContext('2d')!;
+        context.fillStyle = value; context.fillRect(0, 0, 1, 1);
+        return [...context.getImageData(0, 0, 1, 1).data].slice(0, 3);
+      };
+      const luminance = (value: string) => paint(value).map((v) => v / 255)
+        .map((v) => (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4))
+        .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i]!, 0);
+      const ratio = (a: string, b: string) => {
+        const [x, y] = [luminance(a), luminance(b)];
+        return (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
+      };
+      const rail = getComputedStyle(node.closest('.picks-head')!).backgroundColor;
+      node.className = node.className.replace(/\b(plan|free|spent)\b/, 'free');
+      const free = getComputedStyle(node).boxShadow.match(/rgba?\([^)]*\)/)![0];
+      node.className = node.className.replace('free', 'plan');
+      const plan = getComputedStyle(node).backgroundColor;
+      node.className = node.className.replace('plan', 'spent');
+      return { free: ratio(free, rail), plan: ratio(plan, rail), spent: ratio(getComputedStyle(node).backgroundColor, rail) };
+    });
+    expect(ratios.free).toBeGreaterThanOrEqual(3);
+    expect(ratios.plan).toBeGreaterThanOrEqual(3);
+    // A trade already used is the quiet one.
+    expect(ratios.spent).toBeLessThan(ratios.plan / 1.5);
+  });
+}
+
 /** Turns the wheel over a focused number, up and then down: its value stays. */
 async function steady(page: Page, field: Locator) {
   const value = await field.inputValue();

@@ -932,7 +932,9 @@ without reordering them; the picks below it are muted, stay listable, and the
 row states their trades and lists the unlisted ones in one review (“List these
 2 now”). Beside the head count, a gauge draws the day as one cell per trade
 (the day holds as many as the mastery rank): filled for the picks, outlined
-for the rest still free, faint for trades already made. Without the rank there
+for the rest still free, faint for trades already made. It sits on the title
+rail, so its cells are drawn in `--rail-fg`, never the accent, which disappears
+there in light. Without the rank there
 is no gauge; without bulk status it draws only free and made. An unknown allowance shows neither the count nor the
 divider, never a guessed split; an estimated one says “about”. Bulk status
 comes from the warframe.market catalog, so while it is locked each pick shows
