@@ -76,6 +76,30 @@ impl ProgressPacer {
 /// invoke (or the launch task) open indefinitely.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// How long a download may receive nothing before it counts as stopped. There is
+/// no limit on the whole download, as a slow connection may need many minutes.
+const DOWNLOAD_STALL: Duration = Duration::from_secs(60);
+
+fn with_limits(
+    builder: tauri_plugin_updater::UpdaterBuilder,
+    stall: Duration,
+) -> tauri_plugin_updater::UpdaterBuilder {
+    builder
+        .timeout(CHECK_TIMEOUT)
+        .configure_client(move |client| client.read_timeout(stall))
+}
+
+/// What the player reads when an install failed.
+fn install_failure(error: &tauri_plugin_updater::Error) -> String {
+    if classify_install_error(error).0 == ErrorCategory::Timeout {
+        return format!(
+            "Update could not be installed: nothing arrived for {} seconds, so the download was stopped.",
+            DOWNLOAD_STALL.as_secs()
+        );
+    }
+    format!("Update could not be installed: {error}")
+}
+
 /// What the SPA sees. `checked` means an attempt finished (the launch task may
 /// still be in flight when the SPA boots); `outcome` says how. `available` can
 /// be true beside a failed outcome: that update was found by an earlier check.
@@ -335,9 +359,7 @@ fn update_support() -> UpdateSupport {
 
 fn build_updater(app: &AppHandle) -> Option<tauri_plugin_updater::Updater> {
     let exiting = app.clone();
-    let mut builder = app
-        .updater_builder()
-        .timeout(CHECK_TIMEOUT)
+    let mut builder = with_limits(app.updater_builder(), DOWNLOAD_STALL)
         // Windows: the updater exits without `RunEvent::Exit`, so this hook does that cleanup.
         .on_before_exit(move || {
             diagnostics::end_session();
@@ -452,7 +474,7 @@ pub async fn install_pending(app: &AppHandle) -> Result<(), CmdError> {
             let (category, http_status) = classify_install_error(&e);
             CmdError::diagnostic(
                 "update_install_failed",
-                format!("Update could not be installed: {e}"),
+                install_failure(&e),
                 category,
                 http_status,
             )
@@ -595,6 +617,10 @@ mod tests {
     }
 
     fn check_against(url: &str) -> Result<Option<Update>, UpdateCheckOutcome> {
+        check_with(url, DOWNLOAD_STALL)
+    }
+
+    fn check_with(url: &str, stall: Duration) -> Result<Option<Update>, UpdateCheckOutcome> {
         let mut context = tauri::test::mock_context(tauri::test::noop_assets());
         context
             .config_mut()
@@ -605,11 +631,9 @@ mod tests {
             .plugin(tauri_plugin_updater::Builder::new().build())
             .build(context)
             .unwrap();
-        let updater = app
-            .updater_builder()
+        let updater = with_limits(app.updater_builder(), stall)
             .target("test-target")
             .no_proxy()
-            .timeout(Duration::from_secs(5))
             .endpoints(vec![url.parse().unwrap()])
             .unwrap()
             .build()
@@ -661,6 +685,76 @@ mod tests {
         assert_eq!(
             classify_check_error(&tauri_plugin_updater::Error::EmptyEndpoints),
             UpdateCheckOutcome::Unavailable
+        );
+    }
+
+    /// A bundle sent in pieces, then left hanging or ended.
+    fn bundle(pieces: usize, every: Duration, hang: bool) -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/app", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let _ = stream.read(&mut [0; 4096]).unwrap();
+            let length = pieces * 4 + usize::from(hang);
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: {length}\r\n\r\n"
+            )
+            .unwrap();
+            for _ in 0..pieces {
+                std::thread::sleep(every);
+                let _ = stream.write_all(b"data");
+            }
+            if hang {
+                std::thread::sleep(Duration::from_secs(30));
+            }
+        });
+        url
+    }
+
+    fn download(url: String, stall: Duration) -> (usize, tauri_plugin_updater::Error) {
+        let body = manifest("99.0.0", "test-target").replace("https://example.invalid/app", &url);
+        let update = check_with(&respond("200 OK", &body), stall)
+            .unwrap()
+            .unwrap();
+        let mut received = 0;
+        let error =
+            tauri::async_runtime::block_on(update.download(|len, _| received += len, || {}))
+                .expect_err("the test bundle is not signed");
+        (received, error)
+    }
+
+    #[test]
+    fn a_download_that_goes_quiet_fails_and_can_be_tried_again() {
+        let started = Instant::now();
+        let quiet = bundle(1, Duration::ZERO, true);
+        let (received, error) = download(quiet, Duration::from_millis(300));
+        assert!(started.elapsed() < Duration::from_secs(10));
+        assert_eq!(received, 4);
+        assert_eq!(classify_install_error(&error).0, ErrorCategory::Timeout);
+        assert_eq!(
+            install_failure(&error),
+            "Update could not be installed: nothing arrived for 60 seconds, so the download was stopped."
+        );
+        let installs = Installs::default();
+        tauri::async_runtime::block_on(async {
+            assert!(installs.once("99.0.0", async { Err(error) }).await.is_err());
+            assert!(installs
+                .once("99.0.0", async { Ok::<_, ()>(()) })
+                .await
+                .is_ok());
+        });
+    }
+
+    #[test]
+    fn a_slow_download_that_keeps_moving_is_not_cut_off() {
+        let slow = bundle(8, Duration::from_millis(150), false);
+        let (received, error) = download(slow, Duration::from_millis(600));
+        assert_eq!(received, 32, "it took twice the limit and still arrived");
+        assert_eq!(
+            classify_install_error(&error).0,
+            ErrorCategory::SignatureError
         );
     }
 
