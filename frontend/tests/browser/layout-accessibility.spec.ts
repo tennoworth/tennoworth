@@ -184,3 +184,38 @@ test('the wheel over a focused price, quantity or setting leaves the number alon
   await page.getByRole('button', { name: /^Edit price/ }).first().click();
   await steady(page, page.locator('.price-input'));
 });
+
+// Turning back while the page still scrolls gives Chromium a wheel event that
+// can no longer be cancelled.
+test('turning the wheel back and forth over a focused number leaves it alone', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 480 });
+  await page.goto('/?preview-desktop&sample=session-sets');
+  const budget = page.getByLabel('Trade budget');
+  await expect(budget).toBeVisible();
+  await turn(page, budget);
+  await page.getByRole('button', { name: 'Review batch' }).click();
+  await turn(page, page.getByRole('dialog').getByLabel(/^Price for/).first());
+
+  await page.goto('/?preview-desktop&sample');
+  await open(page, 'Settings');
+  await turn(page, page.locator('#price-rule-offset'));
+  await open(page, 'My orders');
+  await page.getByRole('button', { name: /^Edit price/ }).first().click();
+  await turn(page, page.locator('.price-input'));
+});
+
+/** Turns the wheel up, down, up, down without leaving the field. */
+async function turn(page: Page, field: Locator) {
+  await field.scrollIntoViewIfNeeded();
+  await field.focus();
+  await field.hover();
+  // A listener elsewhere on the page is enough for the browser to scroll
+  // without waiting for the field.
+  await page.evaluate(() => addEventListener('wheel', () => {}, { capture: true, passive: true }));
+  const value = await field.inputValue();
+  for (const by of [-100, 100, -100, 100]) {
+    await page.mouse.wheel(0, by);
+    await page.waitForTimeout(150);
+  }
+  await expect(field).toHaveValue(value);
+}
