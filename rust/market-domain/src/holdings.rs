@@ -277,13 +277,18 @@ impl Allocation {
 /// what is owned is its order's verdict, so the Keep status says what My
 /// orders and the trade check say: sure where the verdict is certain, one to
 /// check where it has a kind it cannot vouch for, nothing where it has none.
+/// An item the market does not know cannot be listed, so keeping more of it
+/// than is held is nothing to review.
 fn conflicts(
     items: &BTreeMap<String, Allocation>,
+    known: impl Fn(&str) -> bool,
     ranked: &BTreeMap<String, BTreeMap<u32, Allocation>>,
     orders: &BTreeMap<String, OrderQuantity>,
 ) -> (bool, bool) {
     let keeps_over = items
-        .values()
+        .iter()
+        .filter(|(slug, _)| known(slug))
+        .map(|(_, row)| row)
         .chain(ranked.values().flat_map(BTreeMap::values))
         .any(|row| row.protected > row.owned);
     let judged = || orders.values().filter(|order| order.kind.is_some());
@@ -345,6 +350,13 @@ pub enum Issue {
         slug: String,
         count: u32,
     },
+    /// A rule for an item the market data dropped. Nothing of it can be
+    /// listed, so there is nothing to review; the rule holds again when the
+    /// item returns.
+    NotOnMarket {
+        slug: String,
+        count: u32,
+    },
 }
 
 impl Issue {
@@ -361,6 +373,9 @@ impl Issue {
             } => format!("{slug} rank {rank}: copies in use exceed the current inventory."),
             Self::MissingProtected { slug, count } => {
                 format!("{slug}: {count} kept copies are not present in the confirmed inventory.")
+            }
+            Self::NotOnMarket { slug, count } => {
+                format!("{slug}: not on the market now. Your rule to keep {count} stays saved.")
             }
         }
     }
@@ -689,7 +704,7 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
             row.estimated = None;
             row.available = None;
         }
-        if row.protected > row.owned {
+        if known(slug) && row.protected > row.owned {
             issues.push(Issue::OverOwned {
                 slug: slug.to_owned(),
                 rank: None,
@@ -704,10 +719,12 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
             if count == 0 || items.contains_key(slug) {
                 continue;
             }
-            issues.push(Issue::MissingProtected {
-                slug: slug.clone(),
-                count,
-            });
+            if known(slug) {
+                issues.push(Issue::MissingProtected {
+                    slug: slug.clone(),
+                    count,
+                });
+            }
             items.insert(
                 slug.clone(),
                 Allocation {
@@ -722,6 +739,15 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
                         .and(listed.as_ref().map(|_| 0)),
                 },
             );
+        }
+    }
+
+    for (slug, &count) in &input.keep.reserves {
+        if count > 0 && !known(slug) {
+            issues.push(Issue::NotOnMarket {
+                slug: slug.clone(),
+                count,
+            });
         }
     }
 
@@ -803,7 +829,7 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
         .as_ref()
         .map(|_| verdict::orders(input, &kept_listings, latest))
         .unwrap_or_default();
-    let (conflicts, may_conflict) = conflicts(&items, &ranked, &orders);
+    let (conflicts, may_conflict) = conflicts(&items, known, &ranked, &orders);
     let listings_unchecked = input.orders.as_ref().is_some_and(|own| !own.is_empty())
         && (matches!(input.evidence, Evidence::None(_)) || orders.is_empty());
     let listings_checked = verdict::checked(input, &orders, latest);
@@ -1279,6 +1305,108 @@ mod tests {
                 "{}: rank tier from {identity:?}",
                 case.name
             );
+        }
+    }
+
+    /// The Keep editor tells the player which number applies, so its words and
+    /// its note on a covered rule are read from the same cases.
+    #[test]
+    fn the_larger_keep_number_applies_as_the_editor_says() {
+        #[derive(Deserialize)]
+        struct Larger {
+            cases: Vec<LargerCase>,
+        }
+        #[derive(Deserialize)]
+        struct LargerCase {
+            name: String,
+            every: u32,
+            leveled: u32,
+            goal_parts: u32,
+            rule: u32,
+            kept: u32,
+            covered: bool,
+        }
+        let fixture: Larger = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/keep-settings/larger-number.json"
+        ))
+        .unwrap();
+        for case in fixture.cases {
+            let kept = |rule| {
+                allocate(100, case.leveled, case.every, case.goal_parts + rule, None).protected
+            };
+            assert_eq!(kept(case.rule), case.kept, "{}", case.name);
+            assert_eq!(kept(case.rule) == kept(0), case.covered, "{}", case.name);
+        }
+    }
+
+    #[test]
+    fn a_new_rule_starts_where_native_keeps_the_item_without_a_conflict() {
+        #[derive(Deserialize)]
+        struct Starts {
+            cases: Vec<StartCase>,
+        }
+        #[derive(Deserialize)]
+        struct StartCase {
+            name: String,
+            every: u32,
+            count: u32,
+            leveled: u32,
+            set_parts: u32,
+            traded: bool,
+            native: Value,
+            start: u32,
+        }
+        let fixture: Starts = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/keep-settings/new-rule-start.json"
+        ))
+        .unwrap();
+        for case in fixture.cases {
+            let given = if case.traded {
+                serde_json::json!({"part": {"copies": 1}})
+            } else {
+                serde_json::json!({})
+            };
+            let answer = |every: u32, rule: u32| {
+                let input: HoldingsInput = serde_json::from_value(serde_json::json!({
+                    "rows": [{"key": "part|", "slug": "part", "count": case.count, "leveled": case.leveled}],
+                    "items": {"part": {}, "test_set": {}},
+                    "recipes": {"test_set": {"parts": {"part": case.set_parts}}},
+                    "keep": {
+                        "reserve_copies": every,
+                        "reserves": {"part": rule},
+                        "goal": (case.set_parts > 0).then_some("test_set"),
+                    },
+                    "window": {"given": given},
+                    "orders": [],
+                    "scan": "latest",
+                }))
+                .unwrap();
+                let held = holdings(&input);
+                (held.items["part"].clone(), held.conflicts)
+            };
+            let (now, _) = answer(case.every, 0);
+            assert_eq!(
+                serde_json::json!({"owned": now.owned, "protected": now.protected}),
+                case.native,
+                "{}",
+                case.name
+            );
+            let (kept, conflicts) = answer(case.every, case.start);
+            // Copies of every item past what is owned conflicts by itself.
+            assert_eq!(conflicts, case.every > now.owned, "{}", case.name);
+            if now.protected < now.owned {
+                assert_eq!(kept.protected, now.protected + 1, "{}", case.name);
+                let (less, _) = answer(case.every, case.start - 1);
+                assert_eq!(less.protected, now.protected, "{}", case.name);
+                continue;
+            }
+            assert_eq!(kept.protected, now.protected, "{}", case.name);
+            // Lowering Copies of every item to 0 still keeps every copy, and
+            // one more would be past the copies owned.
+            let (alone, conflicts) = answer(0, case.start);
+            assert_eq!(alone.protected, now.owned, "{}", case.name);
+            assert!(!conflicts, "{}", case.name);
+            assert!(answer(0, case.start + 1).1, "{}", case.name);
         }
     }
 

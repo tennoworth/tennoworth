@@ -24,7 +24,6 @@ export interface DesktopServices extends UpdateNotesServices {
   desktopSaveProtectionPlan(plan: import('./protection').ProtectionPlan | null, keepCopies: number | null): Promise<void>;
   desktopKeepSettings(): Promise<import('./protection').KeepSettings>;
   desktopKeepCopies(): Promise<number>;
-  desktopSetKeepCopies(count: number): Promise<number>;
   desktopOpenExternalUrl(url: string): Promise<boolean>;
   updateDiagnostics(): { operation: string; status: string; error: string | null } | null;
   updateStatus(): Promise<UpdateStatus>;

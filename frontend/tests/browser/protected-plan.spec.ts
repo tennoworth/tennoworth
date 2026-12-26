@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { pickOption } from '../pick-option';
 
 for (const theme of ['light', 'dark'] as const) {
@@ -12,12 +12,12 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByRole('button', { name: 'Change what I keep', exact: true }).click();
     await pickOption(page.getByRole('combobox', { name: 'Keep parts for a set', exact: true }), 'akbolto_prime_set');
     await pickOption(page.getByRole('combobox', { name: 'Item to keep', exact: true }), 'akbolto_prime_barrel');
-    await page.getByLabel('Extra copies', { exact: true }).fill('1');
-    await page.getByRole('button', { name: 'Set quantity', exact: true }).click();
+    const barrel = page.getByRole('spinbutton', { name: 'Copies of Akbolto Prime Barrel to keep', exact: true });
+    await expect(barrel).toHaveValue('1');
     for (const [width, height] of [[1440, 900], [1200, 480], [320, 480]]) {
       await page.setViewportSize({ width, height });
       await expect(page.getByRole('combobox', { name: 'Keep parts for a set', exact: true })).toHaveAttribute('data-value', 'akbolto_prime_set');
-      await expect(page.getByLabel('Extra copies', { exact: true })).toHaveValue('1');
+      await expect(barrel).toHaveValue('1');
       await page.getByRole('button', { name: 'Save keep rules', exact: true }).scrollIntoViewIfNeeded();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
       await page.screenshot({ path: info.outputPath(`protection-${theme}-${width}.png`) });
@@ -42,107 +42,322 @@ async function openKeep(page: Page, sample = 'protection') {
     summary, dialog,
     copies: dialog.getByLabel('Copies of every item'),
     item: dialog.getByRole('combobox', { name: 'Item to keep', exact: true }),
-    extra: dialog.getByLabel('Extra copies', { exact: true }),
+    extra: (name: string) => dialog.getByRole('spinbutton', { name: `Copies of ${name} to keep`, exact: true }),
     save: dialog.getByRole('button', { name: 'Save keep rules', exact: true }),
     cancel: dialog.getByRole('button', { name: 'Cancel', exact: true }),
     reopen: () => summary.getByRole('button', { name: 'Change what I keep', exact: true }).click(),
   };
 }
 
-test('Save keeps the item filled in beside Set quantity', async ({ page }) => {
+test('choosing an item keeps it at once, and choosing it again leads to its quantity', async ({ page }) => {
   const { summary, dialog, item, extra, save, reopen } = await openKeep(page);
+  const barrel = extra('Akbolto Prime Barrel');
   await pickOption(item, 'akbolto_prime_barrel');
-  await extra.fill('3');
+  await expect(barrel).toHaveValue('1');
+  // The number is selected, so typing replaces it.
+  await expect(barrel).toBeFocused();
+  await page.keyboard.type('3');
+  await expect(barrel).toHaveValue('3');
+  await pickOption(item, 'primed_flow');
+  await expect(extra('Primed Flow')).toBeFocused();
+  await expect(barrel).toHaveValue('3');
   await save.click();
   await expect(dialog).not.toBeVisible();
-  await expect(summary).toContainText('1 extra item rule');
+  await expect(summary).toContainText('2 item rules');
   await summary.getByText('Quantity details', { exact: true }).click();
   const row = page.getByRole('region', { name: 'Inventory allocation' }).locator('tbody tr').filter({ hasText: 'Akbolto Prime Barrel' });
   await expect(row.locator('td')).toHaveText(['Akbolto Prime Barrel', '5', '3', '0', '2']);
 
-  // Choosing an item that has a rule shows its quantity, so saving without
-  // touching it does not lower the rule to the field's default.
   await reopen();
-  await expect(dialog.getByText('Akbolto Prime Barrel ×3')).toBeVisible();
+  await expect(barrel).toHaveValue('3');
   await pickOption(item, 'akbolto_prime_barrel');
-  await expect(extra).toHaveValue('3');
+  await expect(barrel).toHaveCount(1);
+  await expect(barrel).toHaveValue('3');
+  await expect(barrel).toBeFocused();
   await save.click();
   await expect(dialog).not.toBeVisible();
   await expect(row.locator('td').nth(2)).toHaveText('3');
 });
 
-test('Save stays open and says what an unfinished keep row needs', async ({ page }) => {
-  const { summary, dialog, item, extra, save } = await openKeep(page);
-  await page.setViewportSize({ width: 320, height: 480 });
-  await extra.fill('3');
-  await save.click();
-  await expect(dialog.getByRole('alert')).toBeInViewport({ ratio: 1 });
-  await expect(dialog.getByRole('alert')).toHaveText('Choose the item to keep extra copies of, or clear the quantity.');
-  await expect(item).toBeFocused();
+// The preview's quantities are native holdings' own.
+test('an item picked while every copy was kept is still kept once the count of every item drops', async ({ page }) => {
+  const { summary, copies, item, extra, save, reopen } = await openKeep(page);
+  await copies.fill('5');
   await pickOption(item, 'akbolto_prime_barrel');
-  await expect(extra).toHaveValue('3');
+  await expect(extra('Akbolto Prime Barrel')).toHaveValue('5');
+  await save.click();
+  await expect(summary).toContainText('5 copies of each item');
+  await reopen();
+  await copies.fill('0');
+  await save.click();
+  await expect(summary).toContainText('0 copies of each item');
+  await summary.getByText('Quantity details', { exact: true }).click();
+  const cells = page.getByRole('region', { name: 'Inventory allocation' }).locator('tbody tr').filter({ hasText: 'Akbolto Prime Barrel' }).locator('td');
+  await expect(cells.nth(1)).toHaveText('5');
+  await expect(cells.nth(2)).toHaveText('5');
+  await expect(cells.nth(4)).toHaveText('0');
+});
+
+test('several items are added in a row with the keyboard, and a held Enter saves nothing', async ({ page }) => {
+  const { summary, dialog, item, extra, save } = await openKeep(page);
+  const search = dialog.getByRole('searchbox', { name: 'Find an owned item' });
+  await search.focus();
+  for (const [typed, name, count] of [['akbolto', 'Akbolto Prime Barrel', '3'], ['primed', 'Primed Flow', '2']] as const) {
+    await page.keyboard.type(typed);
+    await page.keyboard.press('Tab');
+    await expect(item).toBeFocused();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.down('Enter');
+    await expect(extra(name)).toBeFocused();
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(extra(name)).toBeFocused();
+    await page.keyboard.type(count);
+    await page.keyboard.press('Enter');
+    // The search is selected, so typing starts the next one.
+    await expect(search).toBeFocused();
+    await expect(search).toBeInViewport({ ratio: 1 });
+  }
+  await expect(summary).toContainText('0 item rules');
+  await save.click();
+  await expect(dialog).not.toBeVisible();
+  await expect(summary).toContainText('2 item rules');
+});
+
+test('scrolling over a focused number moves the dialog, not the number', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 480 });
+  const { dialog, item, extra, copies } = await openKeep(page);
+  await pickOption(item, 'akbolto_prime_barrel');
+  for (const field of [extra('Akbolto Prime Barrel'), copies]) {
+    await field.fill('10');
+    const top = () => dialog.evaluate(node => node.scrollTop);
+    for (const by of [-40, 40]) {
+      // Room to move: the field at the edge the scroll comes from.
+      await field.evaluate((node, block) => node.scrollIntoView({ block }), by < 0 ? 'start' as const : 'end' as const);
+      await field.hover();
+      const from = await top();
+      await page.mouse.wheel(0, by);
+      await expect.poll(async () => Math.sign(await top() - from)).toBe(Math.sign(by));
+      await expect(field).toHaveValue('10');
+    }
+  }
+});
+
+// Chromium sends wheels that cannot be cancelled while the page still scrolls;
+// on Sell a turn straight back is one.
+test('turning the wheel back and forth over a number leaves it alone, and keeps what is typed', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 480 });
+  await page.goto('/?preview-desktop&sample=protection');
+  await page.locator('.sidebar').getByRole('button', { name: /^(Sell|Opportunities)/ }).click();
+  await page.getByRole('region', { name: 'What I’m keeping', exact: true }).getByRole('button', { name: 'Change what I keep' }).click();
+  const dialog = page.getByRole('dialog', { name: 'What I’m keeping', exact: true });
+  await pickOption(dialog.getByRole('combobox', { name: 'Item to keep', exact: true }), 'akbolto_prime_barrel');
+  const rule = dialog.getByRole('spinbutton', { name: 'Copies of Akbolto Prime Barrel to keep', exact: true });
+  await expect(rule).toBeFocused();
+  for (const [field, first] of [[dialog.getByLabel('Copies of every item'), 1], [rule, -1]] as const) {
+    const turn = async (typed?: string) => {
+      await field.evaluate(node => node.scrollIntoView({ block: 'center' }));
+      await field.hover();
+      await Promise.all([...[1, -1, 1, -1, 1, -1].map(way => page.mouse.wheel(0, way * first * 20)), ...(typed ? [page.keyboard.type(typed)] : [])]);
+      // The scroll has run out, and any step with it.
+      await page.waitForTimeout(400);
+    };
+    await field.fill('10');
+    for (let times = 0; times < 3; times++) await turn();
+    await expect(field).toHaveValue('10');
+    await field.press('End');
+    await turn('5');
+    await expect(field).toHaveValue('105');
+  }
+});
+
+test('scrolling over a number in a dialog that fits leaves the page behind it still', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 1000 });
+  await page.goto('/?preview-desktop&sample=protection-nothing-kept');
+  await page.locator('.sidebar').getByRole('button', { name: /^(Sell|Opportunities)/ }).click();
+  const behind = page.locator('#workspace');
+  await page.locator('.keep-nudge').getByRole('button', { name: 'Change what I keep' }).click();
+  const dialog = page.getByRole('dialog', { name: 'What I’m keeping', exact: true });
+  const copies = dialog.getByLabel('Copies of every item');
+  await copies.focus();
+  expect(await dialog.evaluate(node => node.scrollHeight <= node.clientHeight)).toBe(true);
+  const from = await behind.evaluate(node => node.scrollTop);
+  expect(await behind.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(from + 80);
+  await copies.hover();
+  await page.mouse.wheel(0, 40);
+  // Two frames, so a scroll would have landed.
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect(await behind.evaluate(node => node.scrollTop)).toBe(from);
+  await expect(copies).toHaveValue('1');
+});
+
+test('the card stays away from a player who keeps an item or the parts of a set', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample=protection-nothing-kept');
+  await page.locator('.sidebar').getByRole('button', { name: /^(Sell|Opportunities)/ }).click();
+  const card = page.locator('.keep-nudge');
+  const summary = page.getByRole('region', { name: 'What I’m keeping', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'What I’m keeping', exact: true });
+  const change = async (edit: () => Promise<void>) => {
+    await summary.getByRole('button', { name: 'Change what I keep' }).click();
+    await edit();
+    await dialog.getByRole('button', { name: 'Save keep rules', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(summary).toContainText('0 copies of each item');
+  };
+  await expect(card).toBeVisible();
+  await change(() => pickOption(dialog.getByRole('combobox', { name: 'Item to keep', exact: true }), 'akbolto_prime_barrel'));
+  await expect(card).toHaveCount(0);
+  await change(() => dialog.getByRole('button', { name: 'Remove Akbolto Prime Barrel' }).click());
+  await expect(card).toBeVisible();
+  await change(() => pickOption(dialog.getByRole('combobox', { name: 'Keep parts for a set', exact: true }), 'akbolto_prime_set'));
+  await expect(card).toHaveCount(0);
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme} the suggestion says nothing is kept, and stores 1 only on Save`, async ({ page }, info) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto('/?preview-desktop&sample=protection-nothing-kept');
+    await page.locator('.sidebar').getByRole('button', { name: /^(Sell|Opportunities)/ }).click();
+    const card = page.locator('.keep-nudge');
+    await expect(card).toContainText('Nothing is being kept');
+    await expect(card).toContainText('may offer your last copy of anything');
+    const summary = page.getByRole('region', { name: 'What I’m keeping', exact: true });
+    const dialog = page.getByRole('dialog', { name: 'What I’m keeping', exact: true });
+    const copies = dialog.getByLabel('Copies of every item');
+    const open = card.getByRole('button', { name: 'Change what I keep' });
+    await open.click();
+    await expect(copies).toHaveValue('1');
+    await expect(copies).toHaveAccessibleDescription(/A suggestion, not saved yet/);
+    for (const [width, height] of [[1440, 900], [1200, 480], [320, 480]] as const) {
+      await page.setViewportSize({ width, height });
+      expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+      await page.screenshot({ path: info.outputPath(`suggested-${theme}-${width}.png`) });
+    }
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(summary).toContainText('0 copies of each item');
+    await expect(open).toBeFocused();
+    await summary.getByRole('button', { name: 'Change what I keep' }).click();
+    await expect(copies).toHaveValue('0');
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await open.click();
+    await dialog.getByRole('button', { name: 'Save keep rules', exact: true }).click();
+    await expect(summary).toContainText('1 copy of each item');
+    await expect(card).toHaveCount(0);
+    // The button went with the card; the strip's takes the cursor.
+    await expect(summary.getByRole('button', { name: 'Change what I keep' })).toBeFocused();
+  });
+}
+
+test('Save stays open on a rule without a whole quantity, and 0 lets the rule go', async ({ page }) => {
+  const { summary, dialog, item, extra, save, reopen } = await openKeep(page);
+  await page.setViewportSize({ width: 320, height: 480 });
+  await pickOption(item, 'akbolto_prime_barrel');
+  await pickOption(item, 'primed_flow');
+  // The rule just added is in sight, whatever else the dialog holds.
+  await expect(extra('Primed Flow')).toBeInViewport({ ratio: 1 });
+  const barrel = extra('Akbolto Prime Barrel');
   for (const bad of ['', '1.5', '-1', '1000001']) {
-    await extra.fill(bad);
+    await barrel.fill(bad);
     await save.click();
     await expect(dialog.getByRole('alert')).toHaveText('Choose a whole quantity from 0 to 1000000.');
-    await expect(extra).toBeFocused();
-    await expect(extra).toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByRole('alert')).toBeInViewport({ ratio: 1 });
+    await expect(barrel).toBeFocused();
+    await expect(barrel).toHaveAttribute('aria-invalid', 'true');
   }
-  await expect(summary).toContainText('0 extra item rules');
-  await extra.fill('2');
+  await expect(summary).toContainText('0 item rules');
+  await barrel.fill('2');
   await expect(dialog.getByRole('alert')).toHaveCount(0);
   await save.click();
   await expect(dialog).not.toBeVisible();
-  await expect(summary).toContainText('1 extra item rule');
-});
-
-test('a rule removed or cancelled does not come back from the item fields', async ({ page }) => {
-  const { summary, dialog, item, extra, save, cancel, reopen } = await openKeep(page);
-  await pickOption(item, 'akbolto_prime_barrel');
-  await extra.fill('3');
-  await dialog.getByRole('button', { name: 'Set quantity', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Remove Akbolto Prime Barrel', exact: true }).click();
+  await expect(summary).toContainText('2 item rules');
+  await reopen();
+  await barrel.fill('0');
   await save.click();
   await expect(dialog).not.toBeVisible();
-  await expect(summary).toContainText('0 extra item rules');
+  await expect(summary).toContainText('1 item rule');
+});
+
+test('a rule removed or cancelled does not come back', async ({ page }) => {
+  const { summary, dialog, item, save, cancel, reopen } = await openKeep(page);
+  await pickOption(item, 'akbolto_prime_barrel');
+  await dialog.getByRole('button', { name: 'Remove Akbolto Prime Barrel', exact: true }).click();
+  await expect(item).toBeFocused();
+  await save.click();
+  await expect(dialog).not.toBeVisible();
+  await expect(summary).toContainText('0 item rules');
 
   await reopen();
   await pickOption(item, 'akbolto_prime_barrel');
-  await extra.fill('3');
   await cancel.click();
   await reopen();
   await save.click();
   await expect(dialog).not.toBeVisible();
-  await expect(summary).toContainText('0 extra item rules');
+  await expect(summary).toContainText('0 item rules');
 });
 
-test('choosing another item adds the filled-in one and starts from the next one\'s rule', async ({ page }) => {
-  const { summary, dialog, item, extra, save, reopen } = await openKeep(page);
-  await pickOption(item, 'primed_flow');
-  await extra.fill('5');
-  await save.click();
-  await expect(summary).toContainText('1 extra item rule');
-
-  await reopen();
-  await pickOption(item, 'akbolto_prime_barrel');
-  await extra.fill('1.5');
-  await pickOption(item, 'primed_flow');
-  // An invalid row stays in the fields with its reason.
-  await expect(item).toHaveAttribute('data-value', 'akbolto_prime_barrel');
-  await expect(extra).toHaveValue('1.5');
-  await expect(extra).toBeFocused();
-  await expect(dialog.getByRole('alert')).toHaveText('Choose a whole quantity from 0 to 1000000.');
-  await extra.fill('3');
-  await pickOption(item, 'primed_flow');
-  await expect(dialog.getByText('Akbolto Prime Barrel ×3')).toBeVisible();
-  await expect(extra).toHaveValue('5');
+// warframe.market can take minutes to answer; the rules are stored already.
+test('Save closes the editor while the quantities are still being read, and nothing is offered on old ones', async ({ page }) => {
+  const { summary, dialog, copies, save } = await openKeep(page);
+  await page.evaluate(() => {
+    const w = window as any;
+    const original = w.__TAURI__.core.invoke;
+    w.__TAURI__.core.invoke = (command: string, args: unknown) => command === 'protection_state' ? new Promise(() => {}) : original(command, args);
+  });
+  await copies.fill('1');
   await save.click();
   await expect(dialog).not.toBeVisible();
-  await expect(summary).toContainText('2 extra item rules');
-  await reopen();
-  await expect(dialog.getByText('Akbolto Prime Barrel ×3')).toBeVisible();
-  await expect(dialog.getByText('Primed Flow ×5')).toBeVisible();
+  await expect(summary).toContainText('1 copy of each item');
+  await expect(summary).toContainText('Checking quantities…');
+  await expect(page.getByRole('button', { name: 'List on WFM', exact: true }).and(page.locator(':enabled'))).toHaveCount(0);
 });
+
+test('Filters leads to the Keep editor and back', async ({ page }) => {
+  const { summary, dialog, copies, save, cancel } = await openKeep(page);
+  await cancel.click();
+  await page.locator('.sidebar').getByRole('button', { name: /^(Sell|Opportunities)/ }).click();
+  for (const [width, height] of [[1440, 900], [1200, 480], [320, 480]] as const) {
+    await page.setViewportSize({ width, height });
+    const filters = page.locator('.filter-disclosure');
+    await filters.locator('summary').click();
+    const open = filters.getByRole('button', { name: 'Change what I keep', exact: true });
+    await open.click();
+    await expect(dialog).toBeVisible();
+    await copies.fill(String(height === 900 ? 2 : width));
+    await save.click();
+    await expect(dialog).not.toBeVisible();
+    await expect(open).toBeFocused();
+    await filters.getByRole('button', { name: 'Close filters', exact: true }).click();
+  }
+  await expect(summary).toContainText('320 copies of each item');
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme} a rule for an item off the market says so and is no conflict`, async ({ page }, info) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto('/?preview-desktop&sample=protection-item-dropped');
+    const summary = page.getByRole('region', { name: 'What I’m keeping', exact: true });
+    await expect(summary).toContainText('✓ Applied');
+    await expect(page.getByText('Some keep rules or existing listings exceed')).toHaveCount(0);
+    await summary.getByText('Quantity details', { exact: true }).click();
+    await expect(summary.getByRole('listitem')).toHaveText(['retired_prime_barrel: not on the market now. Your rule to keep 4 stays saved.']);
+    await summary.getByRole('button', { name: 'Change what I keep', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'What I’m keeping', exact: true });
+    const row = dialog.getByRole('listitem').filter({ hasText: 'Retired Prime Barrel' });
+    await expect(row).toContainText('×4');
+    await expect(row).toContainText('Not on the market now, so there is nothing to list. The rule stays saved.');
+    for (const [width, height] of [[1440, 900], [1200, 480], [320, 480]] as const) {
+      await page.setViewportSize({ width, height });
+      expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+      await row.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath(`item-dropped-${theme}-${width}.png`) });
+    }
+    await dialog.getByRole('button', { name: 'Save keep rules', exact: true }).click();
+    await expect(dialog).not.toBeVisible();
+    await expect(summary).toContainText('2 item rules');
+  });
+}
 
 for (const theme of ['light', 'dark'] as const) {
   test(`${theme} an unreadable copies count can be set again, 0 included, and keeps the saved rules`, async ({ page }, info) => {
@@ -155,7 +370,8 @@ for (const theme of ['light', 'dark'] as const) {
     // Unknown is not 0: the player says how many.
     await expect(copies).toHaveValue('');
     // One unreadable setting hides nothing of the other.
-    await expect(dialog.getByText('Primed Flow ×2')).toBeVisible();
+    await expect(dialog.getByRole('spinbutton', { name: 'Copies of Primed Flow to keep' })).toHaveValue('2');
+    await expect(dialog.locator('[data-tone="bad"]')).toHaveText('Your saved number of copies cannot be read, and listing waits until you set it again.');
     await expect(dialog.getByRole('checkbox')).toHaveCount(0);
     for (const [width, height] of [[1440, 900], [1200, 480], [320, 480]]) {
       await page.setViewportSize({ width, height });
@@ -170,7 +386,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(dialog).not.toBeVisible();
     const summary = page.getByRole('region', { name: 'What I’m keeping', exact: true });
     await expect(summary).toContainText('0 copies of each item');
-    await expect(summary).toContainText('1 extra item rule');
+    await expect(summary).toContainText('1 item rule');
   });
 }
 
@@ -182,6 +398,8 @@ for (const theme of ['light', 'dark'] as const) {
     const dialog = page.getByRole('dialog', { name: 'What I’m keeping', exact: true });
     const replace = dialog.getByRole('checkbox', { name: 'Replace my saved item rules and crafting goal' });
     await expect(replace).not.toBeChecked();
+    // Said once, with the choice beside it.
+    await expect(dialog.locator('[data-tone="bad"]')).toHaveCount(1);
     await expect(dialog.getByRole('combobox')).toHaveCount(0);
     await replace.check();
     const item = dialog.getByRole('combobox', { name: 'Item to keep', exact: true });
@@ -194,7 +412,7 @@ for (const theme of ['light', 'dark'] as const) {
     }
     await dialog.getByRole('button', { name: 'Save keep rules', exact: true }).click();
     await expect(dialog).not.toBeVisible();
-    await expect(page.getByRole('region', { name: 'What I’m keeping', exact: true })).toContainText('1 extra item rule');
+    await expect(page.getByRole('region', { name: 'What I’m keeping', exact: true })).toContainText('1 item rule');
   });
 }
 
@@ -240,18 +458,17 @@ test('a saved change reaches Sell, Set picks, Trade Session and Baro', async ({ 
     await expect(row.locator('td')).toHaveText(['Akbolto Prime Barrel', '5', '2', '0', '3']);
     await strip.getByText('Quantity details', { exact: true }).click();
   }
-  await nav.getByRole('button', { name: /^(Sell|Opportunities)/ }).click();
-  await page.getByText(/^Filters/).first().click();
-  await expect(page.getByTestId('reserve-copies')).toHaveValue('2');
 });
 
 test('a failed save retains the protection draft', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 480 });
   await page.goto('/?preview-desktop&sample=protection-save-error');
   await page.getByText('Quantity details', { exact: true }).click();
   await page.getByRole('button', { name: 'Change what I keep', exact: true }).click();
   await pickOption(page.getByRole('combobox', { name: 'Keep parts for a set', exact: true }), 'akbolto_prime_set');
   await page.getByRole('button', { name: 'Save keep rules', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Sample protection save failed');
+  await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('combobox', { name: 'Keep parts for a set', exact: true })).toHaveAttribute('data-value', 'akbolto_prime_set');
   // Neither setting was stored, and Cancel drops the draft and its error.
   await page.getByLabel('Copies of every item').fill('4');
@@ -365,8 +582,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.getByText('Quantity details', { exact: true }).click();
     await page.getByRole('button', { name: 'Change what I keep', exact: true }).click();
     await pickOption(page.getByRole('combobox', { name: 'Item to keep', exact: true }), 'primed_flow');
-    await page.getByLabel('Extra copies', { exact: true }).fill('5');
-    await page.getByRole('button', { name: 'Set quantity', exact: true }).click();
+    await page.getByRole('spinbutton', { name: 'Copies of Primed Flow to keep', exact: true }).fill('5');
     await page.getByRole('button', { name: 'Save keep rules', exact: true }).click();
     // The preview answers decrypt_snapshot with this passphrase's fixed payload;
     // the file only has to pass the dialog's synchronous envelope pre-screen.
@@ -605,25 +821,17 @@ test('Review the goal opens the Keep editor from Gaming Mode on a view without t
   await expect(page.getByText('Check WFM listings before posting', { exact: false })).toHaveCount(0);
 });
 
-test('the keep editor lines its field controls and dialog actions on one level', async ({ page }) => {
+test('the keep editor lines a rule\'s controls and the dialog actions on one level', async ({ page }) => {
   await page.goto('/?preview-desktop&sample=protection');
   await page.getByRole('button', { name: 'Change what I keep', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'What I’m keeping', exact: true });
   await expect(dialog).toBeVisible();
-  const item = await dialog.getByRole('combobox', { name: 'Item to keep', exact: true }).boundingBox();
-  const extra = await dialog.getByLabel('Extra copies', { exact: true }).boundingBox();
-  const setQty = await dialog.getByRole('button', { name: 'Set quantity', exact: true }).boundingBox();
-  expect(item).not.toBeNull();
-  expect(extra).not.toBeNull();
-  expect(setQty).not.toBeNull();
-  // Set quantity takes the 32px field height and shares the fields' top and bottom edges.
-  expect(Math.round(setQty!.height), 'Set quantity takes the field height').toBe(32);
-  expect(Math.round(item!.height)).toBe(Math.round(setQty!.height));
-  expect(Math.round(extra!.height)).toBe(Math.round(setQty!.height));
-  expect(Math.round(setQty!.y)).toBe(Math.round(item!.y));
-  expect(Math.round(setQty!.y)).toBe(Math.round(extra!.y));
-  expect(Math.round(setQty!.y + setQty!.height)).toBe(Math.round(item!.y + item!.height));
-  expect(Math.round(extra!.y + extra!.height)).toBe(Math.round(item!.y + item!.height));
+  await pickOption(dialog.getByRole('combobox', { name: 'Item to keep', exact: true }), 'primed_flow');
+  const row = dialog.getByRole('listitem').filter({ hasText: 'Primed Flow' });
+  const middle = async (part: Locator) => { const box = (await part.boundingBox())!; return Math.round(box.y + box.height / 2); };
+  const quantity = await middle(row.getByRole('spinbutton'));
+  expect(Math.abs(await middle(row.getByText('Primed Flow', { exact: true })) - quantity)).toBeLessThanOrEqual(1);
+  expect(Math.abs(await middle(row.getByRole('button')) - quantity)).toBeLessThanOrEqual(1);
   // Footer actions sit on one baseline at the bottom-right, secondary before primary.
   const cancel = await dialog.getByRole('button', { name: 'Cancel', exact: true }).boundingBox();
   const save = await dialog.getByRole('button', { name: 'Save keep rules', exact: true }).boundingBox();

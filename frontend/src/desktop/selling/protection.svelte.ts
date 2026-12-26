@@ -65,6 +65,14 @@ export function keepable(owned: Iterable<{ slug: string; rank?: number | null }>
 const sellableItem = (slug: string, market: { items: Record<string, unknown> } | null | undefined) =>
   !slug.endsWith('_set') && !slug.endsWith('_relic') && !!market?.items[slug];
 
+/** Whether Copies of every item already keeps what an item's own rule asks
+ *  for. The larger number applies, and `onTop` (its leveled copies and the
+ *  parts the set needs) adds to the rule alone: native's `allocate`, pinned by
+ *  tests/fixtures/keep-settings/larger-number.json. */
+export function coveredByEvery(every: number, onTop: number, rule: number): boolean {
+  return onTop + rule <= every;
+}
+
 /** The owned rows native holdings will name listable, by native's own rule
  *  (`market_domain::holdings::row_identities`). Before holdings answer, only
  *  these count as rows whose copies are not known yet. */
@@ -98,6 +106,7 @@ export class ProtectionController {
   /** Counts requests to open the Keep editor from outside it (a listing
    *  blocked on the goal); the editor on screen opens for each one. */
   editRequests = $state(0);
+  suggestCopies: number | null = null;
   private input = $state.raw<{ owned: Map<string, OwnedRecord>; snapshotId: number | null; request: ProtectionInventory } | null>(null);
   private request = 0;
   /** The last read could not reach the orders of an unlocked session. */
@@ -107,7 +116,9 @@ export class ProtectionController {
     return this.input?.owned === owned && this.input.snapshotId === snapshotId;
   }
 
-  requestEdit() {
+  /** `suggestCopies` fills in Copies of every item, unsaved. */
+  requestEdit(suggestCopies: number | null = null) {
+    this.suggestCopies = suggestCopies;
     this.editRequests++;
   }
 
@@ -201,16 +212,15 @@ export class ProtectionController {
 
   /** Saves the Keep editor's rules and its copies of every item together (null
    *  leaves that part as stored). Returns why nothing was saved, or null once
-   *  it was, even if the quantities cannot be read again afterwards. */
+   *  it was: the quantities are read again behind it, and until they answer
+   *  nothing is offered. */
   async save(plan: ProtectionPlan | null, keepCopies: number | null): Promise<string | null> {
     this.saving = true;
     try {
       await this.port.desktopSaveProtectionPlan(plan, keepCopies);
       if (plan) this.savedPlan = plan;
-      // Invalidate old availability before the refresh; the saved protection
-      // already governs native submission even if reading orders now fails.
       this.state = null;
-      await this.refresh();
+      void this.refresh();
       return null;
     } catch (error) { return humanError(error) || t('keep.saveFailed'); }
     finally { this.saving = false; }

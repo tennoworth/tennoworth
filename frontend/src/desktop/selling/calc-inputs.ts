@@ -48,7 +48,7 @@ export function scoreInput(inputs: CalcInputs, kind: ScoreKind): ScoreRun | null
   // Every current-scan run is given its copies by native holdings, which
   // already hold the keep reserve back once per item; native ignores the
   // per-row reserve then, so the request says 0 rather than a figure that
-  // does nothing, and a Keep copies change does not rescore stale copies.
+  // does nothing, and a change of keep rules does not rescore stale copies.
   if (kind === 'session') return { owned: inputs.owned, market, reserve: 0, sparesOnly: false };
   if (kind === 'spare') {
     // Withheld until asked for, so toggling the filter cannot disturb the full

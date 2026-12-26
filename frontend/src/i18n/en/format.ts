@@ -23,5 +23,5 @@ export const FORMAT = {
   'format.loadout.operator': m('Operator', "A loadout of the player's operator, in a list of frames and weapons that equip a mod or arcane.", 16),
   'format.loadout.drifter': m('Drifter', "A loadout of the player's drifter, in a list of frames and weapons that equip a mod or arcane.", 16),
   'format.loadout.other': m('another loadout', 'A loadout the app cannot name, in a list of frames and weapons that equip a mod or arcane: "Saryn Prime and another loadout".', 20),
-  'format.keptNote': m('{count, plural, one {# copy held back by the Keep copies reserve - not counted as sellable.} other {# copies held back by the Keep copies reserve - not counted as sellable.}}', '"Keep copies" is a setting: how many copies of each item the player keeps instead of selling.'),
+  'format.keptNote': m('{count, plural, one {# copy held back by “What I’m keeping” - not counted as sellable.} other {# copies held back by “What I’m keeping” - not counted as sellable.}}', '“What I’m keeping” names the strip and editor of the keep rules (keep.title).'),
 } satisfies Record<string, Source>;

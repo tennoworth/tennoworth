@@ -2,7 +2,7 @@
   import ResultsTable from './ResultsTable.svelte';
   import Select from '../../ui/Select.svelte';
   import { HIDE_RANKED_OFF, PRESET_NAMES, type PresetName } from '../../domain/presets';
-  import { MAX_PLAN_ITEMS, MAX_PROTECTED } from '../../domain/limits';
+  import { MAX_PLAN_ITEMS } from '../../domain/limits';
   import type { NoPicks } from './sell-workspace.svelte';
   import { offeredCopies, selectPicks, MIN_PICK_SCORE, LIQUID_VOL } from '../../domain/sell-priority';
 
@@ -50,7 +50,7 @@
     listableRows: SellRow[]; availableTags: Array<[string, number]>; availableTypes: string[];
     visibleColumns: string[] | null; presetSort: TableSort | null;
     columnsCustomized?: boolean; oncolumnschange?: (columns: string[] | null) => void;
-    emptyReason: EmptyReason | null; activePreset: PresetName | null; reserveCopies: number;
+    emptyReason: EmptyReason | null; activePreset: PresetName | null; keepsNothing: boolean;
     filtersOpen: boolean; sellOnboardingDismissed: boolean;
     keepCopiesNudgeDismissed: boolean;
     /** What this session listed, so a listed pick says so in its own row. */
@@ -61,12 +61,14 @@
     /** Opens My orders on the hidden listings. */
     onopenhidden?: () => void;
     onopenorders?: () => void;
-    applyPreset(name: PresetName): void; setReserveCopies(value: number | Event): void;
+    applyPreset(name: PresetName): void;
     toggleFiltersOpen(event: Event): void;
     dismissSellOnboarding(): void; dismissKeepCopiesNudge(): void;
     openListingFlow(rows?: ListingCandidate | ListingCandidate[]): void;
     /** Opens the Keep editor. */
     onkeep?: () => void;
+    /** Opens the Keep editor with 1 copy of every item filled in, unsaved. */
+    onsuggestkeep?: () => void;
     /** Why no pick shows, when none does. */
     noPicks?: NoPicks;
     pendingBanner: Snippet;
@@ -116,12 +118,12 @@
     marketFreshness, marketStaleness, marketLoadError, onreloadmarket, marketReloading = false,
     listableRows, availableTags, availableTypes,
     visibleColumns, presetSort, emptyReason, columnsCustomized = false, oncolumnschange,
-    activePreset, reserveCopies, filtersOpen,
+    activePreset, keepsNothing, filtersOpen,
     sellOnboardingDismissed, keepCopiesNudgeDismissed,
 
-    applyPreset, setReserveCopies, toggleFiltersOpen, 
+    applyPreset, toggleFiltersOpen, 
     dismissSellOnboarding, dismissKeepCopiesNudge,
-    openListingFlow, onkeep, noPicks = 'none', receipts, onmakevisible, onopenorders, hidden, onopenhidden = () => {},
+    openListingFlow, onkeep, onsuggestkeep, noPicks = 'none', receipts, onmakevisible, onopenorders, hidden, onopenhidden = () => {},
     pendingBanner, keep, estimatedGuidance = false, canList = true, listBlock = null, wfmState = null, unavailableCount = 0, listingActionLabel, oncheckListings, calculationPending = false, picksPending = calculationPending, calculationError = null, onretryCalculation, calculationErrorShown = false,
   tradeAllowance = null, bulkSlugs = null, liveListed = () => 0, listedCopies, priceRule = null, market = null,
   }: Props = $props();
@@ -306,7 +308,6 @@
     const out = [];
     if (minPrice > 0) out.push({ key: 'price', label: t('sell.chipMinPrice', { price: minPrice }), clear: () => (minPrice = 0) });
     if (minOwned > 1) out.push({ key: 'owned', label: t('sell.chipMinOwned', { count: minOwned }), clear: () => (minOwned = 1) });
-    if (reserveCopies > 0) out.push({ key: 'reserve', label: t('sell.chipKeep', { count: reserveCopies }), clear: () => setReserveCopies(0) });
     if (typeFilter !== 'all') out.push({ key: 'type', label: t('sell.chipType', { type: typeLabel(typeFilter) }), clear: () => (typeFilter = 'all') });
     if (hideAtLvl < HIDE_RANKED_OFF) out.push({ key: 'kept', label: t('sell.chipRanked', { rank: hideAtLvl }), clear: () => (hideAtLvl = HIDE_RANKED_OFF) });
     return out;
@@ -406,11 +407,12 @@
   </div>
 {/if}
 
-{#if sellOnboardingDismissed && !keepCopiesNudgeDismissed && reserveCopies === 0}
+{#if sellOnboardingDismissed && !keepCopiesNudgeDismissed && keepsNothing}
   <div class="card action-banner keep-nudge">
     <div class="kn-body">
       <strong>{t('sell.keepNudgeTitle')}</strong>
-      <span class="muted"><Rich text={t('sell.keepNudgeBody')} /></span>
+      <span class="muted">{t('sell.keepNudgeBody')}</span>
+      {#if onsuggestkeep}<div class="ui-toolbar"><button class="btn" onclick={onsuggestkeep}>{t('keep.change')}</button></div>{/if}
     </div>
     <button class="dismiss" onclick={dismissKeepCopiesNudge} aria-label={t('sell.dismiss')}>×</button>
   </div>
@@ -588,10 +590,6 @@
           {t('sell.minOwned')}
           <input type="number" bind:value={minOwned} min="1" step="1" style="width:50px" />
         </label>
-        <label title={t('sell.keepCopiesTitle')}>
-          {t('sell.keepCopies')}
-          <input type="number" data-testid="reserve-copies" value={reserveCopies} onchange={setReserveCopies} min="0" max={MAX_PROTECTED} step="1" style="width:50px" />
-        </label>
         <span class="field">
           {t('sell.type')}
           <Select label={t('sell.type')} value={typeFilter} options={typeOptions} onchange={(next) => (typeFilter = next)} />
@@ -600,6 +598,7 @@
           {t('sell.hideRanked')}
           <input type="number" bind:value={hideAtLvl} min="0" max={HIDE_RANKED_OFF} step="1" style="width:55px" />
         </label>
+        {#if onkeep}<button type="button" class="btn" title={t('sell.keepFromFilters')} onclick={onkeep}>{t('keep.change')}</button>{/if}
       </div>
     </div>
   </details>
@@ -980,7 +979,8 @@
     border-left: 3px solid var(--fg);
   }
   .keep-nudge .kn-body { min-width: 0; }
-  .keep-nudge strong { color: var(--fg); font-weight: 600; font-size: var(--text-control); }
+  .keep-nudge .ui-toolbar { margin-top: var(--s2); }
+  .keep-nudge strong { display: block; color: var(--fg); font-weight: 600; font-size: var(--text-control); }
   .keep-nudge .muted { font-size: var(--text-control); line-height: 1.5; }
   .keep-nudge :global(code) { font-family: var(--font-mono); font-size: inherit; }
   .keep-nudge .dismiss {
@@ -1133,7 +1133,7 @@
       width: auto;
       max-height: calc(100dvh - 2rem);
     }
-    .filters { align-items: stretch; flex-direction: column; }
+    .filters { align-items: stretch; flex-flow: column nowrap; }
     .filters label { justify-content: space-between; }
     .list-cta { width: 100%; }
     .rs { height: auto; min-height: var(--row); flex-wrap: wrap; padding: var(--s1) 0; }

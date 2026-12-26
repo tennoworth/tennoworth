@@ -533,11 +533,12 @@ msgctxt "format.loadout.other"
 msgid "another loadout"
 msgstr ""
 
-#. "Keep copies" is a setting: how many copies of each item the player keeps instead of selling.
+#. “What I’m keeping” names the strip and editor of the keep rules (keep.title).
 #, fuzzy
+#| msgid "{count, plural, one {# copy held back by the Keep copies reserve - not counted as sellable.} other {# copies held back by the Keep copies reserve - not counted as sellable.}}"
 msgctxt "format.keptNote"
-msgid "{count, plural, one {# copy held back by the Keep copies reserve - not counted as sellable.} other {# copies held back by the Keep copies reserve - not counted as sellable.}}"
-msgstr "{count, plural, other {# 份被“保留份数”预留，不计入可出售数量。}}"
+msgid "{count, plural, one {# copy held back by “What I’m keeping” - not counted as sellable.} other {# copies held back by “What I’m keeping” - not counted as sellable.}}"
+msgstr "{count, plural, other {# 份被“我要保留的物品”预留，不计入可出售数量。}}"
 
 #. Sell view heading.
 #, fuzzy
@@ -693,17 +694,19 @@ msgctxt "sell.dismiss"
 msgid "Dismiss"
 msgstr "关闭"
 
-#. Suggestion card heading.
+#. Warning card heading: no copies are held back from selling.
 #, fuzzy
+#| msgid "Keep copies on by default."
 msgctxt "sell.keepNudgeTitle"
-msgid "Keep copies on by default."
-msgstr "默认开启保留份数。"
+msgid "Nothing is being kept"
+msgstr "目前没有保留任何物品"
 
-#. Suggestion card. "Keep copies" and "Filters" are control names.
+#. Warning card, above a button that opens the keep editor.
 #, fuzzy
+#| msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy - set <code>Keep copies</code> to 1 in Filters."
 msgctxt "sell.keepNudgeBody"
-msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy - set <code>Keep copies</code> to 1 in Filters."
-msgstr "每件物品保留一份，以免低价抢购把你最后一份买走——在筛选中将 <code>保留份数</code> 设为 1。"
+msgid "TennoWorth may offer your last copy of anything. Dismissing this card leaves it that way."
+msgstr "TennoWorth 可能会建议出售你任何物品的最后一份。关闭此卡片不会改变这一点。"
 
 #. Error banner; error is a technical message.
 #, fuzzy
@@ -1335,21 +1338,16 @@ msgstr "最少拥有"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Hides items you own fewer copies of than this. Set to 2 to keep one of each for yourself."
 msgctxt "sell.minOwnedTitle"
-msgid "Hides items you own fewer copies of than this. Set to 2 to keep one of each for yourself."
-msgstr "隐藏拥有数量少于此值的物品。设为 2 可为自己每样保留一份。"
+msgid "Hides items you own fewer copies of than this. It holds no copies back from selling."
+msgstr "隐藏拥有数量少于此值的物品。不会保留任何份数不出售。"
 
-#. Filter: copies of each item held back from selling.
+#. Tooltip in Filters, on the button that opens the keep editor.
 #, fuzzy
-msgctxt "sell.keepCopies"
-msgid "Keep copies"
-msgstr "保留份数"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "sell.keepCopiesTitle"
-msgid "Copies of each item to hold back from selling. Set to 1 to never list your last copy. Unlike Min owned (which only hides rows from this table), this changes what's actually listable."
-msgstr "每件物品不出售、保留下来的份数。设为 1 则永远不会上架你的最后一份。与“最少拥有”（只在此表格中隐藏行）不同，此项会改变实际可上架的内容。"
+msgctxt "sell.keepFromFilters"
+msgid "Copies to hold back from selling. Filters only hide rows from this table."
+msgstr "不出售的份数。筛选只会隐藏此表格中的行。"
 
 #. Filter: item type.
 #, fuzzy
@@ -1510,12 +1508,6 @@ msgstr "价格 ≥ {price}p"
 msgctxt "sell.chipMinOwned"
 msgid "min owned ≥ {count}"
 msgstr "最少拥有 ≥ {count}"
-
-#. Filter chip.
-#, fuzzy
-msgctxt "sell.chipKeep"
-msgid "{count, plural, one {keep # copy} other {keep # copies}}"
-msgstr "{count, plural, other {保留 # 份}}"
 
 #. Filter chip.
 #, fuzzy
@@ -2133,9 +2125,10 @@ msgstr "warframe.market 上的显示名称。点击打开该物品页面。"
 
 #. Column guide: Own.
 #, fuzzy
+#| msgid "How many copies you own in your inventory. When the \"Keep copies\" reserve is set above 0, the sellable count (owned minus the reserve) shows alongside it. Leveled copies (any XP) can’t be traded in-game at all, so they’re held back the same way - shown as \"leveled\" rather than \"kept\"."
 msgctxt "table.help.owned"
-msgid "How many copies you own in your inventory. When the \"Keep copies\" reserve is set above 0, the sellable count (owned minus the reserve) shows alongside it. Leveled copies (any XP) can’t be traded in-game at all, so they’re held back the same way - shown as \"leveled\" rather than \"kept\"."
-msgstr "你仓库中拥有的份数。当“保留份数”设置大于 0 时，旁边会显示可出售数量（拥有数减去保留数）。已升级的副本（有任何经验值）完全无法在游戏内交易，因此也会同样被保留——显示为“已升级”而非“保留”。"
+msgid "How many copies you own in your inventory. When “What I’m keeping” holds copies back, the sellable count (owned minus those) shows alongside it. Leveled copies (any XP) can’t be traded in-game at all, so they’re held back the same way - shown as \"leveled\" rather than \"kept\"."
+msgstr "你仓库中拥有的份数。当“我要保留的物品”设置大于 0 时，旁边会显示可出售数量（拥有数减去保留数）。已升级的副本（有任何经验值）完全无法在游戏内交易，因此也会同样被保留——显示为“已升级”而非“保留”。"
 
 #. Column guide: Δ.
 #, fuzzy
@@ -2711,7 +2704,7 @@ msgctxt "table.leveled"
 msgid "{count} leveled"
 msgstr "{count} 已升级"
 
-#. Own column: copies held back by the Keep copies setting.
+#. Own column: copies held back by the keep rules.
 #. Max 10 characters.
 #, fuzzy
 msgctxt "table.kept"
@@ -3878,11 +3871,12 @@ msgctxt "keep.copiesRule"
 msgid "{count, plural, one {# copy of each item} other {# copies of each item}}"
 msgstr "{count, plural, other {每件物品 # 份}}"
 
-#. Keep rule summary: ranked-up copies are never sold.
+#. Keep rule summary: weapons, companions and other gear with XP are never sold. Not about ranked mods or arcanes.
 #, fuzzy
+#| msgid "Leveled copies stay out"
 msgctxt "keep.leveledOut"
-msgid "Leveled copies stay out"
-msgstr "已升级副本不出售"
+msgid "Leveled gear stays out"
+msgstr "已升级装备不出售"
 
 #. Keep rule summary.
 #, fuzzy
@@ -3890,23 +3884,17 @@ msgctxt "keep.partsFor"
 msgid "Parts for {set}"
 msgstr "{set} 的部件"
 
-#. Keep rule summary.
+#. Keep rule summary: items with a number of their own to keep.
 #, fuzzy
-msgctxt "keep.extraRules"
-msgid "{count, plural, one {# extra item rule} other {# extra item rules}}"
-msgstr "{count, plural, other {# 条额外物品规则}}"
+msgctxt "keep.itemRuleCount"
+msgid "{count, plural, one {# item rule} other {# item rules}}"
+msgstr "{count, plural, other {# 条物品规则}}"
 
 #. Error.
 #, fuzzy
 msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "无法保存份数规则。请重试。"
-
-#. Error, when a quantity was typed but no item chosen.
-#, fuzzy
-msgctxt "keep.chooseItemFor"
-msgid "Choose the item to keep extra copies of, or clear the quantity."
-msgstr "请选择要额外保留的物品，或清空数量。"
 
 #. Error.
 #, fuzzy
@@ -4160,11 +4148,24 @@ msgctxt "keep.copiesOfEvery"
 msgid "Copies of every item"
 msgstr "每件物品的份数"
 
-#. Field note.
+#. Note under the Copies of every item field.
 #, fuzzy
-msgctxt "keep.leveledNote"
-msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
-msgstr "已升级的副本会被自动排除。额外的物品规则和制作需求可以保留多于此最低值的份数。"
+#| msgid "Leveled copies are never sold and count toward this number."
+msgctxt "keep.everyNote"
+msgid "Leveled gear is never sold and counts toward this number."
+msgstr "已升级的装备绝不会出售，并计入此数量。"
+
+#. Under the Copies of every item field. "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
+#, fuzzy
+msgctxt "keep.rankedNote"
+msgid "Neither this number nor an item rule protects ranked mods and arcanes. Sell can offer any that are not in use."
+msgstr "此数量和物品规则都不保护已升级的 Mod 和赋能。未在使用中的都可能出现在“出售”中。"
+
+#. Line under the Copies of every item field, filled in with 1 from the suggestion card. "Save keep rules" is the button (keep.save).
+#, fuzzy
+msgctxt "keep.suggested"
+msgid "A suggestion, not saved yet. It applies once you press Save keep rules."
+msgstr "这是建议，尚未保存。按下“保存保留规则”后才会生效。"
 
 #. Error in the keep editor, beside Try again.
 #, fuzzy
@@ -4178,6 +4179,12 @@ msgstr "无法读取你已保存的保留设置。"
 msgctxt "keep.notLoaded"
 msgid "Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them."
 msgstr "无法读取你已保存的物品规则和制作目标，替换之前将暂停上架。除非你替换它们，否则保存不会改动它们。"
+
+#. Error under the Copies of every item field in the keep editor, while it is blank.
+#, fuzzy
+msgctxt "keep.countUnread"
+msgid "Your saved number of copies cannot be read, and listing waits until you set it again."
+msgstr "无法读取你保存的保留份数，在你重新设置之前将暂停上架。"
 
 #. Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.
 #, fuzzy
@@ -4210,23 +4217,60 @@ msgctxt "keep.itemToKeep"
 msgid "Item to keep"
 msgstr "要保留的物品"
 
-#. Field label.
+#. Note above the item rules. The example: Copies of every item (keep.copiesOfEvery) is 2 and the item’s own rule is 3.
 #, fuzzy
-msgctxt "keep.extraCopies"
-msgid "Extra copies"
-msgstr "额外份数"
+#| msgid "The larger number applies: Copies of every item or the item’s own rule. They are not added together. Leveled copies and parts for your set are kept on top of an item’s own rule."
+msgctxt "keep.largerNumber"
+msgid "The larger number applies, not the sum: 2 of every item and a rule of 3 keep 3, plus leveled gear and parts for your set."
+msgstr "以较大的数量为准，而不是相加：每件物品 2 份、规则 3 份，则保留 3 份，另外再保留已升级的装备和套装所需部件。"
 
-#. Button.
+#. Field label on an item rule: the number kept of that item, not added to Copies of every item.
 #, fuzzy
-msgctxt "keep.setQuantity"
-msgid "Set quantity"
-msgstr "设置数量"
+msgctxt "keep.copiesToKeep"
+msgid "Copies to keep"
+msgstr "保留份数"
 
-#. Button.
+#. Screen reader name of the quantity field on an item rule.
+#, fuzzy
+msgctxt "keep.copiesToKeepOf"
+msgid "Copies of {item} to keep"
+msgstr "{item} 的保留份数"
+
+#. Note on an item rule that is not larger than the Copies of every item field (keep.copiesOfEvery).
+#, fuzzy
+msgctxt "keep.covered"
+msgid "Copies of every item already keeps this many, so this rule changes nothing now."
+msgstr "“每件物品的份数”已经保留了这么多，因此此规则目前不会改变任何内容。"
+
+#. Note on an item rule when leveled gear and set parts already keep every copy, so a new rule starts at 0.
+#, fuzzy
+msgctxt "keep.allKept"
+msgid "Every copy you own is already kept."
+msgstr "你拥有的所有副本都已保留。"
+
+#. Screen reader name of the list of items kept.
+#, fuzzy
+msgctxt "keep.itemRules"
+msgid "Item rules"
+msgstr "物品规则"
+
+#. Button on an item rule.
+#, fuzzy
+msgctxt "keep.removeRule"
+msgid "Remove"
+msgstr "移除"
+
+#. Screen reader name of the Remove button on an item rule.
 #, fuzzy
 msgctxt "keep.remove"
 msgid "Remove {item}"
 msgstr "移除 {item}"
+
+#. Note on an item rule whose item left the market data.
+#, fuzzy
+msgctxt "keep.offMarket"
+msgid "Not on the market now, so there is nothing to list. The rule stays saved."
+msgstr "目前不在市场上，因此没有可上架的内容。规则仍会保存。"
 
 #. Button while busy.
 #, fuzzy

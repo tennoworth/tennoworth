@@ -354,7 +354,7 @@ narrow and enlarged layouts. This is a measured layout value, not a fixed spacer
 | Toolbars | Group related controls; allow wrapping without changing the logical or keyboard order. A control row that mixes labelled fields with a button aligns their control edges (bottom-aligned) and gives the button the field height (`btn lg` for 32px inputs) |
 | Tag filters | The Sell view's market tags keep one line: the broadest item types and slots (never rarity, the catch-all weapon, or names), then any selected tag, then a dashed `+ N more` button. It opens a list under the line, closed by Escape, with a box that narrows it as you type (letters running on inside a name, or the start of each name word in any order: "kit jat" finds Jat Kittag) and the tags grouped as the game sorts items: type, slot and class, rarity, relic era, companions, then the mods that belong to one Warframe, weapon or companion. Each group is a bounded `--panel-2` box under its caption; the small groups share a row. Nothing moves under the pointer: a tag picked in the list stays there, pressed, and joins the line when the list closes; Clear and the OR note keep reserved space in the list's search row; a chip reserves its bold width. The filter bars hold their place while the Top picks above them change height (`ui/hold-place.ts`): growth is scrolled away, and a shrink the scroll cannot absorb is held as a gap that later growth fills. Breeds fold into their species (a Huras Kubrow's precepts are kubrow mods), category tags read as words, and names read as the game writes them. Check it in `?preview-desktop&sample=large` |
 | Buttons and links | Clear action labels, consistent emphasis, visible focus; navigation uses links and actions use buttons. Links carry a solid `--faint` underline; inside table cells it shows only on row hover or focus |
-| Fields | Persistent accessible labels, units and constraints nearby, actionable validation; placeholders are not labels. Checkboxes and radios use the shared square box in `app.css` (checked is the ink inversion); components may size it, not recolour it. Text-entry focus draws over the field's own border so it reads as one frame. Number fields hide spinner arrows; arrow keys still step. Dropdowns are `Select.svelte`, never a native `<select>`: the platform draws a native select's field and list (a white GTK box and menu on Linux) and neither takes the theme. Its field is the text input's box with a trailing ▾; its list is a menu (`--panel-2`, ink outline, offset shadow) in the top layer, opening below the field or above it when that has more room, and scrolling within the window. The chosen option is the ink inversion and the option under the keyboard or pointer carries the row cursor's square. It keeps a native select's keys (arrows, Home/End, Page Up/Down, typing to jump, Enter, Space, Tab and Escape) and its name and value for assistive technology. Name it with `labelledby` or `label`, not a wrapping `<label>`, which would read the chosen option into the name. Option labels do not repeat the field label |
+| Fields | Persistent accessible labels, units and constraints nearby, actionable validation; placeholders are not labels. Checkboxes and radios use the shared square box in `app.css` (checked is the ink inversion); components may size it, not recolour it. Text-entry focus draws over the field's own border so it reads as one frame. Number fields hide spinner arrows; arrow keys still step. A wheel over a focused number must not change it unseen: `{@attach steadyNumber}` (`ui/steady-number.ts`) scrolls the surface instead, never the page behind a dialog, since Chromium steps the number. The Keep editor's fields use it; put it on any number field in a scrolling surface. Dropdowns are `Select.svelte`, never a native `<select>`: the platform draws a native select's field and list (a white GTK box and menu on Linux) and neither takes the theme. Its field is the text input's box with a trailing ▾; its list is a menu (`--panel-2`, ink outline, offset shadow) in the top layer, opening below the field or above it when that has more room, and scrolling within the window. The chosen option is the ink inversion and the option under the keyboard or pointer carries the row cursor's square. It keeps a native select's keys (arrows, Home/End, Page Up/Down, typing to jump, Enter, Space, Tab and Escape) and its name and value for assistive technology. Name it with `labelledby` or `label`, not a wrapping `<label>`, which would read the chosen option into the name. Option labels do not repeat the field label |
 | Mode selectors | Explicit selected state and accessible semantics; descriptions remain readable when the group wraps. Single-choice groups use `.ui-segmented` (joined, faded inner rules, wraps rather than scrolls); the selected option is always the ink inversion, whether it is marked with `aria-pressed`, `aria-checked` or `aria-selected`. Mode cards that carry descriptions keep the card shape but use the same selected fill, with a title that outranks the description |
 | Prompt banners | `PromptBanner.svelte` offers something optional that is safe to ignore, such as an opt-in or a support link. It uses the neutral panel with no toned edge, because an invitation is not a warning, and says that ignoring it changes nothing. Its title names the benefit, the body states what happens, and the actions are the accept action, an optional link to the full control, and Not now. A launch shows at most one prompt, never while that launch's automatic “What’s new” is pending or open, and asks are at least a week apart across prompts. Each prompt sets its own delay, launch minimum, gap and ask limit, and may wait for an update launch for its first ask (`frontend/src/desktop/prompts/policies.ts`, highest priority first); showing it counts as an ask, so ignoring it equals Not now, and accepting retires it. Prompts stay out of first run and active trading, and step aside on the view that already holds the full control. Select Prompt banner in the living styleguide's Data state control |
 | Status and notices | Explain what happened, its consequence, and any next action; never rely on color or a transient toast alone for critical information. A live region is in the page before its first message, so that message is read out; a confirmation toast is polite and fades, an error toast is an alert and stays until dismissed or until the same action succeeds, one at a time (a new error replaces it; a batch such as Fix all reports its failures in one). A price check on an edit fades like a confirmation and brings back the error it covered. When a focused error goes, focus returns to the control it was about (the row's Fix, ✎ or Remove), or to the view if that is gone; it never moves to a toast that fades. A 3px left edge is reserved for meaning (toned notices, toned toasts, action-needed notes, Baro's visit window): dashed `--warn` for a caution, solid `--good` or `--bad` for a gain or a failure, solid ink for an action or the visit window. A toast with nothing gained or broken (no watch hit) is info and has no edge; never nest one edged surface in another. Stale market data is a caution: a dashed `--warn` chip in the header and a warn-toned notice, not a red dot; a stale inventory dot is a hollow dashed amber square, and a refresh that failed takes the filled red dot. The pending-batch banner's edge follows its phase: ink while a batch waits to resume, dashed amber only while some listings' outcome is unknown, red when resuming or saving failed |
@@ -669,33 +669,63 @@ goal is neutral ink. Pair color with explicit text. Error notices use a red
 outline and restrained tinted background in both themes.
 
 Show one primary quantity failure and its recovery action. Suppress derived
-failure notices and ordinary “no picks” messaging while calculations are blocked.
-Keep settings appear as a one-line “What I’m keeping” strip under each view’s
-title and stale-data notices (Sell, Trade Session, Set picks, Baro); failures
-surface as notices above it rather than by expanding it. The editor is a
-keyboard-contained dialog, and the complete quantity table is opt-in. The
+failure notices and ordinary “no picks” messaging while calculations are
+blocked. Keep settings appear as a one-line “What I’m keeping” strip under each
+view’s title and stale-data notices (Sell, Trade Session, Set picks, Baro);
+failures surface as notices above it rather than by expanding it. The editor is
+a keyboard-contained dialog, and the complete quantity table is opt-in. The
 editor has one save model: nothing applies until Save keep rules, which stores
 the copies of every item, the crafting goal and the item rules together or not
-at all, and Cancel or Escape discards all of them. An item and quantity filled
-in but not yet added with Set quantity are saved too; an unfinished or invalid
-one keeps the dialog open with the reason under its field and focus on it.
-Choosing an item that already has a rule fills in its quantity, and choosing
-another item first adds the one filled in to the list below, or stays on it
-with the reason when it is invalid. A saved goal that stopped resolving does
-not block the other rules, and neither does a rule for an item the market data
-dropped, which stays listed with its Remove; only a newly chosen goal or rule
-must resolve. The editor opens on the stored settings themselves, not on the
-quantities, so it is complete while warframe.market is slow or unreachable, and
-one unreadable setting never hides the other. If the store does not answer it
-shows only a retry and Cancel. A stored count that cannot be read shows as
-blank, never 0, until the player enters one. Item rules and a crafting goal that
-cannot be read give way to a bad-toned notice that names both; saving leaves
-them alone, and only its checkbox shows empty fields to replace them. Check them
-in `?preview-desktop&sample=protection-count-unreadable` and
-`sample=protection-rules-unreadable`. Show actual
-saved minimum-copy settings, automatic leveled exclusions, and crafting/item
-rules. Never advertise a last-copy default that is not enabled. Missing data stays
-unavailable; scan-only quantities are estimates before existing listings.
+at all, and Cancel or Escape discards all of them. It is the only place that
+changes what is kept: the Sell filters, the keep suggestion and every blocked
+listing lead to it with Change what I keep or their own button, and no filter
+chip clears a rule. Choosing an item is the rule: it joins the top of the list
+at once, with the cursor on its quantity, at the smallest number that keeps one
+more copy than is kept without the rule. When every copy owned is already kept,
+it starts at the most copies a rule can keep, which is the copies owned less
+leveled ones and set parts: that changes nothing now, as its row says, but the
+picked item stays kept if Copies of every item drops. Only when leveled copies
+and set parts take every copy does it start at 0, with a note that says so, and
+Save stores nothing for it; keeping more than is owned reads as a conflict.
+Until the player types in it, that number follows a change of the set or of
+Copies of every item. Choosing one that has a rule only leads to that quantity,
+unchanged. The number is what is kept of that item, not an addition: the larger
+of it and Copies of every item applies, the editor says so with one example
+above the list, and a rule the every-item count already covers says so on its
+row. Neither number protects ranked mods and arcanes, of which only the copies
+in use are kept; the editor says that in full ink under Copies of every item,
+never as a muted aside. 0 or Remove lets a rule go. Enter in a rule’s quantity
+goes back to the item search for the next one and never saves; a held Enter does
+nothing. A quantity that is not whole keeps the dialog open with the reason
+under its row and focus on it; a save the app refuses scrolls its reason into
+view. Save closes the editor once the rules are stored and does not wait for the
+quantities, which read Checking quantities while nothing is offered. A saved
+goal that stopped resolving does not block the other rules, and neither does a
+rule for an item the market data dropped, which stays listed with its quantity
+as text, a note that it is not on the market now, and Remove, and is no conflict
+in the Keep status; only a newly chosen goal or rule must resolve. The editor
+opens on the stored settings themselves, not on the quantities, so it is
+complete while warframe.market is slow or unreachable, and one unreadable
+setting never hides the other. If the store does not answer it shows only a
+retry and Cancel. A stored count that cannot be read shows as blank, never 0,
+until the player enters one, with that reason under it. Item rules and a
+crafting goal that cannot be read give way to a bad-toned notice that names
+both; saving leaves them alone, and only its checkbox shows empty fields to
+replace them. Each is said once in the dialog, not again as the quantities' own
+error. Check them in `?preview-desktop&sample=protection-count-unreadable` and
+`sample=protection-rules-unreadable`, the dropped item in
+`sample=protection-item-dropped`, and the editor itself under Keep editor in the
+living styleguide's Data state control. Show actual saved minimum-copy settings,
+automatic leveled exclusions, and crafting/item rules. Never advertise a
+last-copy default that is not enabled. Missing data stays unavailable; scan-only
+quantities are estimates before existing listings.
+
+While nothing at all is kept, Sell shows one card that says so: Nothing is
+being kept, the app may offer the last copy of anything, and dismissing the card
+leaves it that way. It never reads as a protection already on, and it waits
+until the count and the rules are known. Its button opens the editor with Copies
+of every item at 1 and a line saying that is a suggestion, not saved yet; Cancel
+stores nothing. Check it in `?preview-desktop&sample=protection-nothing-kept`.
 
 ## Preferences and page rhythm
 
@@ -824,7 +854,7 @@ snapshot prices are a row of their own ("· rank 5"), priced by that rank and
 listed at it; the listing review shows that rank after the name as text, with
 no edit and no Rank column, so a send never names a rank the scan does not hold. Their Own cell says how many are in use ("1 in use": equipped
 in a loadout, or the scan could not tell), and those are never offered; the
-Keep copies setting applies to unranked copies only. A muted line under the
+keep rules apply to unranked copies only. A muted line under the
 name says where they are, so nobody searches the arsenal to trust it: "In use
 on Saryn Prime, Wisp and 4 more", the operator's and drifter's loadouts by
 those words, and "1 copy the scan couldn't place" for the rest. Past three

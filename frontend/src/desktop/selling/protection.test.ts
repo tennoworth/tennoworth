@@ -1,8 +1,9 @@
+import larger from '../../../../tests/fixtures/keep-settings/larger-number.json';
 import { expect, it, vi } from 'vitest';
 import defaults from '../../../../tests/fixtures/pacing.json';
 import { type AccessStatus, WFM_ACCESS_EVENT } from '../../contracts/generated/desktop';
 
-import { keepable, ProtectionController, PROTECTION_BACKSTOP_MS, PROTECTION_RETRY_MS, PROTECTION_REVIEW_MS, type ProtectionSchedule } from './protection.svelte';
+import { keepable, ProtectionController, PROTECTION_BACKSTOP_MS, PROTECTION_RETRY_MS, PROTECTION_REVIEW_MS, type ProtectionSchedule, coveredByEvery } from './protection.svelte';
 import type { OwnedRecord } from '../../contracts/data';
 import type { HoldingsRead } from '../../contracts/protection';
 
@@ -108,7 +109,27 @@ it('a save reports a refusal, and a stored one succeeds even when the reread fai
   expect(await c.save(plan, 2)).toBeNull();
   expect(port.desktopSaveProtectionPlan).toHaveBeenLastCalledWith(plan, 2);
   expect(c.savedPlan).toEqual(plan);
-  expect(c.error).toBe('offline');
+  await vi.waitFor(() => expect(c.error).toBe('offline'));
+});
+
+// Reading the orders can take minutes while warframe.market is slow, and the
+// rules are stored already. Until quantities counted under them arrive,
+// nothing may be offered: neither what was shown nor an older read's answer.
+it('a save does not wait for the quantities, and offers nothing until they answer', async () => {
+  const answers: Array<(state: unknown) => void> = [];
+  const port = { desktopProtectionState: vi.fn().mockResolvedValueOnce(allocation(1)).mockImplementation(() => new Promise(resolve => answers.push(resolve))), desktopKeepSettings: vi.fn(), desktopSaveProtectionPlan: vi.fn().mockResolvedValue(undefined) };
+  const c = new ProtectionController(port);
+  await c.setInventory(inventory(1), 1);
+  void c.refresh();
+  await vi.waitFor(() => expect(answers).toHaveLength(1));
+  expect(await c.save({ reserves: { part: 1 }, goal: null }, null)).toBeNull();
+  expect([c.saving, c.loading, c.state]).toEqual([false, true, null]);
+  answers[0]!(allocation(1));
+  await vi.waitFor(() => expect(answers).toHaveLength(2));
+  expect(c.state).toBeNull();
+  answers[1]!(allocation(1));
+  await vi.waitFor(() => expect(c.state).not.toBeNull());
+  expect(c.loading).toBe(false);
 });
 
 async function started(hidden: boolean) {
@@ -351,4 +372,9 @@ it('sends the previous rows of the items that changed, and none when nothing did
   expect(port.desktopProtectionState.mock.lastCall![0].previous.map((sent: { key: string; count: number }) => [sent.key, sent.count])).toEqual([['flow|', 4], ['flow||10', 1], ['gone|', 1]]);
   await c.setInventory(now, 3, new Map(now));
   expect(port.desktopProtectionState.mock.lastCall![0]).not.toHaveProperty('previous');
+});
+
+// Native's rule (market_domain::holdings::allocate) tests the same cases.
+it.each(larger.cases.map(c => [c.name, c] as const))('knows when a rule changes nothing: %s', (_, c) => {
+  expect(coveredByEvery(c.every, c.leveled + c.goal_parts, c.rule)).toBe(c.covered);
 });

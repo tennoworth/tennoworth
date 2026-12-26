@@ -149,7 +149,7 @@ fn truthy(x: f64) -> f64 {
 }
 
 /// How many copies are actually listable: owned minus whichever holds back
-/// more, the user's "Keep copies" reserve or the leveled copies. Warframe
+/// more, the player's Copies of every item or the leveled copies. Warframe
 /// trades only unranked gear, so a leveled (XP > 0) copy already satisfies the
 /// "don't sell my only copy" intent the reserve exists for: they don't stack.
 /// Clamped at 0, so a stale or edited reserve can never go negative.
