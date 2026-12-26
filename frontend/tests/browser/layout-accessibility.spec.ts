@@ -119,6 +119,23 @@ for (const [width, height] of [[1280, 800], [1200, 480]] as const) {
   });
 }
 
+for (const [lang, width] of [['en', 1200], ['de', 1360]] as const) {
+  test(`Own shows the listed copies whole in ${lang} at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 880 });
+    await page.goto(`/?preview-desktop&sample&lang=${lang}`);
+    await picks(page).first().locator('[data-pick]').click();
+    const review = page.getByRole('dialog');
+    await review.locator('tbody input[type="number"]').first().fill('1');
+    await review.locator('footer button').last().click();
+    const note = page.locator('td.col-owned .quantity-note.listed').first();
+    await expect(note).toBeVisible();
+    expect(await note.evaluate((node) => {
+      const cell = node.closest('td')!;
+      return cell.scrollWidth - cell.clientWidth;
+    })).toBeLessThanOrEqual(0);
+  });
+}
+
 /** Turns the wheel over a focused number, up and then down: its value stays. */
 async function steady(page: Page, field: Locator) {
   const value = await field.inputValue();
