@@ -32,7 +32,7 @@
     type SpliceOption,
   } from '../../domain/rivens';
   import { describeComps } from '../../domain/riven-appraise';
-  import { busy, roving } from '../../ui/keyboard-actions';
+  import { busy, focusLater, roving } from '../../ui/keyboard-actions';
   import type { Market, RivenAttribute } from '../../contracts/data';
 
   interface Props {
@@ -198,6 +198,12 @@
   function refreshComps(row: Row): void {
     compsDrawer?.focus();
     void loadComps(row, true);
+  }
+
+  /** Try again goes with the failure it stands in; one more failure keeps it. */
+  async function retryComps(row: Row): Promise<void> {
+    await loadComps(row, true);
+    focusLater(() => compsDrawer, { ifDropped: true });
   }
 
   /** What the open comps are doing, said aloud. A failure is an alert of its own. */
@@ -535,7 +541,7 @@
                     {/if}
                   </div>
                   {#if compsError.get(query.key)}
-                    <RetryNotice message={t('riven.compsFailed', { error: compsError.get(query.key) ?? '' })} onretry={() => loadComps(row, true)} retrying={compsBusy === query.key} />
+                    <RetryNotice message={t('riven.compsFailed', { error: compsError.get(query.key) ?? '' })} onretry={() => retryComps(row)} retrying={compsBusy === query.key} />
                   {:else if compsBusy === query.key}
                     <div class="muted">{t('riven.fetchingFor', { weapon: r.weaponName ?? t('riven.thisRiven') })}</div>
                   {:else if comps && comps.length === 0}

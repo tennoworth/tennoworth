@@ -512,6 +512,24 @@ describe('RivensPanel offer check', () => {
     await waitFor(() => expect(status.textContent).toBe('No buyout auctions for this weapon right now.'));
   });
 
+  it('moves focus to the comps when Try again loads them', async () => {
+    let fail = true;
+    const invoke = vi.fn(async (_cmd: string) => { if (fail) throw new Error('offline'); return AUCTIONS; });
+    installTauri(invoke as never, undefined);
+    render(RivensPanel, { props: { market: DE, rivens: resolveRivens([sellable, RAW_RIVENS[0]!], DE) } });
+    await fireEvent.click((await screen.findAllByRole('button', { name: /^Comps / }))[1]!);
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    again.focus();
+    await fireEvent.click(again);
+    await waitFor(() => expect(invoke.mock.calls.filter(([cmd]) => cmd === 'riven_comps')).toHaveLength(2));
+    await waitFor(() => expect(again.textContent).toBe('Try again'));
+    expect(document.activeElement).toBe(again);
+    fail = false;
+    await fireEvent.click(again);
+    await screen.findByTestId('comps-sample');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Comps for Acceltra' })));
+  });
+
   it('prints players’ prices as a labelled figure with the sellers and the week', async () => {
     const offer = await check(sellable, [PLAYERS]);
     await offer.type('160');

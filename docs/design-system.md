@@ -1164,7 +1164,8 @@ that opens that riven's Comps and moves focus to them, and never closes them.
 The open Comps are a region named after the weapon ("Comps for Acceltra"), and
 one status line says what they are doing: loading, the sample, or that nothing
 matched. The button and focus keep working while they load; only another
-riven's fetch holds it. It
+riven's fetch holds it. Refresh sample, and a Try again that works, move focus to
+the region, since the button pressed goes. It
 never calls an offer fair, low or good; for a sellable roll it adds that the
 roll may sell for more, wherever the offer sits. Players' prices follow as a
 separate line (sellers, median, week, that reports are not checked, and whether
