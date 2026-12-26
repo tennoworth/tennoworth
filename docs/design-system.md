@@ -277,7 +277,8 @@ line, so the first pick is on screen at 1200×480 with two notices above it, and
 still with the "Nothing is being kept" card or the skipped-page notice among
 them, in English and German. The card puts its button beside its words, and the
 keep strip under it leaves out what the card says: its summary and its own Change
-what I keep. In the shell only the workspace scrolls: the page itself never does, so content
+what I keep. The card, that notice and the strip stay this compact up to 720px
+tall, where the lines Sell drops are back. In the shell only the workspace scrolls: the page itself never does, so content
 inside the workspace is positioned against it, never against the page.
 The desktop window's minimum width is 1200px: the widest view, Sell, fits
 beside the full sidebar from 1360px and beside the icon rail from 1200px,

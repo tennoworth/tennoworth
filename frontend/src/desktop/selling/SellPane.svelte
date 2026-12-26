@@ -1123,6 +1123,8 @@
      first pick. */
   @media (min-width: 901px) and (max-height: 600px) {
     .view-header > .lede, .picks-exp:not(.picks-blocked) { display: none; }
+  }
+  @media (min-width: 901px) and (max-height: 720px) {
     .keep-nudge { align-items: center; gap: var(--s2); padding-block: var(--s1); }
     .keep-nudge .kn-body { display: flex; align-items: center; gap: var(--s3); flex: 1; }
     .keep-nudge strong { display: inline; }

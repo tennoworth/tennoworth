@@ -194,6 +194,8 @@ test('scrolling over a number in a dialog that fits leaves the page behind it st
 });
 
 test('the card stays away from a player who keeps an item or the parts of a set', async ({ page }) => {
+  // Up to 720px tall the card stands in for the strip's own button.
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?preview-desktop&sample=protection-nothing-kept');
   await page.locator('.sidebar').getByRole('button', { name: /^(Sell|Opportunities)/ }).click();
   const card = page.locator('.keep-nudge');

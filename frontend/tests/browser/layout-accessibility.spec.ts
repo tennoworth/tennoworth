@@ -263,6 +263,26 @@ for (const lang of ['en', 'de']) for (const [name, saved, selector] of EXTRA) {
   });
 }
 
+for (const lang of ['en', 'de']) for (const [name, saved] of EXTRA) {
+  test(`a window a little taller keeps the first pick under ${name} and two notices, and its subtitle, in ${lang}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 600 });
+    await storedSettings(page, saved);
+    await page.goto(`${large}&lang=${lang}`);
+    const first = picks(page).first();
+    await expect(first).toBeVisible();
+    await expect(page.locator('main .ui-notice[data-tone="warn"]:visible')).toHaveCount(2);
+    const lede = page.locator('.view-pane:not([hidden]) .view-header > .lede');
+    await expect(lede).toBeHidden();
+    for (const height of [660, 720]) {
+      await page.setViewportSize({ width: 1200, height });
+      await expect(lede).toBeVisible();
+      await expect(page.locator('.picks-weekend:visible, .picks-exp:visible').first()).toBeVisible();
+      const [row, legend] = [(await first.boundingBox())!, (await page.locator('.key-legend').boundingBox())!];
+      expect(row.y + row.height, `${height}px tall`).toBeLessThanOrEqual(legend.y);
+    }
+  });
+}
+
 /** Turns the wheel over a focused number, up and then down: its value stays. */
 async function steady(page: Page, field: Locator) {
   const value = await field.inputValue();

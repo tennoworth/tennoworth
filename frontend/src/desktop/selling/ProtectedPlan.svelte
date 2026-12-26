@@ -324,9 +324,9 @@
   .keeping > details[open] { flex: 1 0 100%; order: 1; margin-left: 0; }
   .keeping > details[open] ~ .change { margin-left: 0; }
   .keep-status { color: var(--muted); }
-  /* In the smallest window the sentences run on, so a longer language takes no
+  /* In a short window the sentences run on, so a longer language takes no
      line of its own for the name. */
-  @media (min-width: 901px) and (max-height: 600px) {
+  @media (min-width: 901px) and (max-height: 720px) {
     .keeping:not(:has(> details[open])) { display: block; padding-block: 2px; }
     .keeping:not(:has(> details[open])) > * { display: inline; margin-right: var(--s3); }
     .keeping:not(:has(> details[open])) > details { display: inline-block; }
