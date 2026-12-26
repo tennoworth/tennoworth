@@ -121,6 +121,8 @@ export const TABLE = {
   'table.listedCount': m(' · listed {count}', 'Own column: copies of this row listed on warframe.market. Keep the leading " · ".'),
   'table.advice.any': m('Any', 'Choice in the Advice filter: every row, whatever its advice.', 8),
   'table.advice.option': m('{answer} · {count}', 'Choice in the Advice filter: an answer the Advice column gives, such as “Sell now”, and how many rows give it.'),
+  'table.advice.fallingHint': m('Near its low on heavy selling, so waiting may not pay', 'Line under “falling” in the Advice filter list.'),
+  'table.advice.reprintHint': m('Back in Prime Resurgence, so more copies are coming', 'Line under “reprint” in the Advice filter list. Prime Resurgence is a game event that sells old primes again.'),
   'table.verdict.sell': m('Sell now', 'Advice verdict: list this item now.', 10),
   'table.verdict.wait': m('Wait', 'Advice verdict: hold off selling this item for now.', 10),
   'table.why.peak': m('near 90-day high', 'Advice column, the muted reason under "Sell now".', 24),

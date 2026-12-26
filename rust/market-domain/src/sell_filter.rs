@@ -1260,7 +1260,7 @@ mod tests {
             Timing::Neutral
         );
         assert_eq!(timing(json!("neutral"), none.clone(), "hold"), Timing::Hold);
-        // "near high" promises sell now, so a calendar wait drops it.
+        // A price near its high says sell now, so a calendar wait drops it.
         assert_eq!(
             timing(json!("sell_now"), none.clone(), "peak"),
             Timing::Peak

@@ -1098,8 +1098,7 @@
   .rs { display: flex; align-items: center; gap: var(--s2); min-height: var(--row); font-size: var(--text-control); color: var(--muted); }
   .rs.receipt { flex-wrap: wrap; row-gap: var(--s1); padding-block: var(--s1); }
   .rs .t { flex: 1 1 0; min-width: 0; white-space: normal; }
-  /* A pick near its 90-day high reads in Sell now's green, as the table's
-     "near high" chip does. */
+  /* A pick near its 90-day high reads in Sell now's green. */
   .rs.peak .t { color: var(--good); }
   /* Only the number is data; the unit reads as prose. */
   .rs > .tag { flex-shrink: 0; margin-inline-start: 0; }

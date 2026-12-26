@@ -2727,6 +2727,18 @@ msgctxt "table.advice.option"
 msgid "{answer} · {count}"
 msgstr "{answer} · {count}"
 
+#. Line under “falling” in the Advice filter list.
+#, fuzzy
+msgctxt "table.advice.fallingHint"
+msgid "Near its low on heavy selling, so waiting may not pay"
+msgstr "Біля мінімуму за активних продажів: чекати може бути невигідно"
+
+#. Line under “reprint” in the Advice filter list. Prime Resurgence is a game event that sells old primes again.
+#, fuzzy
+msgctxt "table.advice.reprintHint"
+msgid "Back in Prime Resurgence, so more copies are coming"
+msgstr "Знову в Prime Resurgence, пропозиція зросте"
+
 #. Advice verdict: list this item now.
 #. Max 10 characters.
 #, fuzzy
