@@ -1071,8 +1071,11 @@ dialog.feedback-dialog .feedback-check[data-shell] { flex-direction: row; font-f
 /* The smallest desktop window is 480px tall: the notices and the keep strip
    above Sell's first pick draw closer, so the pick is on screen with them. */
 @media (min-width: 901px) and (max-height: 600px) {
-  main.workspace[data-shell] { padding-top: var(--s3); }
+  main.workspace[data-shell] { padding-top: var(--s2); }
   main.workspace[data-shell], .view-pane[data-shell] { gap: var(--s2); }
   .view-pane .view-header, .view-pane .view-header[data-shell] { margin-bottom: 0; }
   .view-pane[data-shell] > .ui-notice { padding-block: var(--s1); font-size: var(--text-control); }
+  main.workspace[data-shell] > .general-banner { align-items: center; padding-block: 2px; font-size: var(--text-control); line-height: var(--leading-control); }
+  /* The card already says that nothing is kept and has the button to change it. */
+  .view-pane:has(> .keep-nudge) .keeping > :is(.keep-rules, .change) { display: none; }
 }

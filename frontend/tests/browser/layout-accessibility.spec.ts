@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { storedSettings } from './stored-settings';
 
 const large = '/?preview-desktop&sample=large';
 const open = async (page: Page, view: string) => {
@@ -230,6 +231,35 @@ for (const lang of ['en', 'de']) {
     await expect(page.locator('main .ui-notice[data-tone="warn"]:visible')).toHaveCount(2);
     const [row, legend] = [await first.boundingBox(), await page.locator('.key-legend').boundingBox()];
     expect(row!.y + row!.height).toBeLessThanOrEqual(legend!.y);
+  });
+}
+
+// A new player's first Sell carries the keep card, and a start that skipped a
+// page says so: neither may cost the player the first pick, or its own words.
+const EXTRA = [
+  ['the card that nothing is kept', { 'keep-copies-nudge-dismissed': null }, '.keep-nudge'],
+  ['the skipped-page notice', { view: 'meta', 'failed-start': 'meta' }, '[data-testid="skipped-page-notice"]'],
+] as const;
+for (const lang of ['en', 'de']) for (const [name, saved, selector] of EXTRA) {
+  test(`the smallest window shows the first pick under ${name} and two notices in ${lang}`, async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 480 });
+    await storedSettings(page, saved);
+    await page.goto(`${large}&lang=${lang}`);
+    const first = picks(page).first();
+    await expect(first).toBeVisible();
+    await expect(page.locator('main .ui-notice[data-tone="warn"]:visible')).toHaveCount(2);
+    const legend = (await page.locator('.key-legend').boundingBox())!.y;
+    const row = (await first.boundingBox())!;
+    expect(row.y + row.height).toBeLessThanOrEqual(legend);
+    const extra = page.locator(selector);
+    for (const part of await extra.locator('strong, .muted, .gb-body, button').all()) {
+      await expect(part).toBeInViewport({ ratio: 1 });
+      expect(await part.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    }
+    // What can be done from the keep strip stays: its problem and its details.
+    await expect(page.locator('.keeping summary:visible')).toBeInViewport({ ratio: 1 });
+    await page.locator('.keeping summary:visible').click();
+    await expect(page.locator('.keeping details[open] input[type="search"]')).toBeVisible();
   });
 }
 

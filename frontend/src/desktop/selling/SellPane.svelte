@@ -412,8 +412,7 @@
 {#if sellOnboardingDismissed && !keepCopiesNudgeDismissed && keepsNothing}
   <div class="card action-banner keep-nudge">
     <div class="kn-body">
-      <strong>{t('sell.keepNudgeTitle')}</strong>
-      <span class="muted">{t('sell.keepNudgeBody')}</span>
+      <p><strong>{t('sell.keepNudgeTitle')}</strong> <span class="muted">{t('sell.keepNudgeBody')}</span></p>
       {#if onsuggestkeep}<div class="ui-toolbar"><button class="btn" onclick={onsuggestkeep}>{t('keep.change')}</button></div>{/if}
     </div>
     <button class="dismiss" onclick={dismissKeepCopiesNudge} aria-label={t('sell.dismiss')}>×</button>
@@ -979,6 +978,7 @@
     border-left: 3px solid var(--fg);
   }
   .keep-nudge .kn-body { min-width: 0; }
+  .keep-nudge p { margin: 0; }
   .keep-nudge .ui-toolbar { margin-top: var(--s2); }
   .keep-nudge strong { display: block; color: var(--fg); font-weight: 600; font-size: var(--text-control); }
   .keep-nudge .muted { font-size: var(--text-control); line-height: 1.5; }
@@ -1123,6 +1123,10 @@
      first pick. */
   @media (min-width: 901px) and (max-height: 600px) {
     .view-header > .lede, .picks-exp:not(.picks-blocked) { display: none; }
+    .keep-nudge { align-items: center; gap: var(--s2); padding-block: var(--s1); }
+    .keep-nudge .kn-body { display: flex; align-items: center; gap: var(--s3); flex: 1; }
+    .keep-nudge strong { display: inline; }
+    .keep-nudge .ui-toolbar { flex: none; margin: 0 0 0 auto; }
   }
   @media (max-width: 35rem) {
     .cell.since { flex-basis: 100%; }
