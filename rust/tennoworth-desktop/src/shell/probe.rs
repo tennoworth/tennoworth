@@ -196,19 +196,19 @@ const PROBE_JS: &str = r#"(function(){
     if (filters) filters.open = true;
     var open = filters && button(filters, 'Change what I keep');
     if (!open) return Promise.reject(new Error('Filters does not lead to the Keep editor'));
+    var until = function(find, why, tries){
+      var found = find();
+      if (found) return Promise.resolve(found);
+      if (!tries) return Promise.reject(new Error(why));
+      return delay(100).then(function(){ return until(find, why, tries - 1); });
+    };
     open.click();
-    return delay(500).then(function(){
-      var editor = document.querySelector('dialog.keep-dialog[open]');
-      var field = editor && editor.querySelector('input[type=number]');
-      if (!field) throw new Error('The Keep editor did not open from Filters');
+    return until(function(){ return document.querySelector('dialog.keep-dialog[open] input[type=number]'); }, 'The Keep editor did not open from Filters', 50).then(function(field){
+      var editor = field.closest('dialog');
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(field, '4');
       field.dispatchEvent(new Event('input', { bubbles: true }));
       button(editor, 'Save keep rules').click();
-      return delay(500).then(function(){
-        if (editor.open) throw new Error('The Keep editor did not save');
-        filters.open = false;
-        return 'UI';
-      });
+      return until(function(){ return !editor.open; }, 'The Keep editor did not save', 50).then(function(){ filters.open = false; return 'UI'; });
     });
   }
   function run(){

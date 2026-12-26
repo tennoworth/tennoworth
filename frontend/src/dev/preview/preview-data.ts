@@ -136,6 +136,8 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     ['last-owned-v2', serializeSnapshot({ invName: 'Sample inventory with a deliberately long name', owned, rivens, nativeSnapshotId: 1 }, Date.now())],
     ['sell-onboarding-dismissed', '1'], ['keep-copies-nudge-dismissed', '1'],
   ]);
+  // `protection-nothing-kept`: the warning card, not dismissed yet.
+  if (scenario === 'protection-nothing-kept') settings.delete('keep-copies-nudge-dismissed');
   // A language already chosen, so the first-run language picker stays away;
   // `first-language` opens it.
   if (scenario !== 'first-language') settings.set('app-language', 'en');

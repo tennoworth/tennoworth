@@ -32,7 +32,7 @@ function renderPane(props: Partial<ComponentProps<typeof SellPane>> = {}) {
     availableTags: [['prime', 1]],
     availableTypes: ['RawUpgrades', 'Misc'],
     visibleColumns: null, presetSort: null, emptyReason: null,
-    activePreset: null, reserveCopies: 0, filtersOpen: false,
+    activePreset: null, keepsNothing: false, filtersOpen: false,
     sellOnboardingDismissed: true, keepCopiesNudgeDismissed: true,
 
     applyPreset: vi.fn(), toggleFiltersOpen: vi.fn(),
@@ -50,21 +50,22 @@ describe('SellPane', () => {
   // lead there, and no filter chip clears a keep rule.
   it('leads from Filters and the keep suggestion to the Keep editor', async () => {
     const onkeep = vi.fn();
-    const { container, rerender } = renderPane({ onkeep, filtersOpen: true, reserveCopies: 2 });
+    const { container, rerender } = renderPane({ onkeep, filtersOpen: true });
     const filters = container.querySelector<HTMLElement>('.filter-disclosure')!;
     expect(filters.textContent).not.toContain('Keep copies');
     expect(screen.queryByText(/keep 2 copies/)).toBeNull();
     await fireEvent.click(within(filters).getByRole('button', { name: 'Change what I keep' }));
     expect(onkeep).toHaveBeenCalledTimes(1);
     const card = () => container.querySelector<HTMLElement>('.keep-nudge');
-    await rerender({ keepCopiesNudgeDismissed: false });
+    await rerender({ keepCopiesNudgeDismissed: false, keepsNothing: false });
     expect(card()).toBeNull();
-    // Unread is not 0, so it is no reason to suggest keeping copies.
-    await rerender({ reserveCopies: null });
-    expect(card()).toBeNull();
-    await rerender({ reserveCopies: 0 });
+    const onsuggestkeep = vi.fn();
+    await rerender({ keepsNothing: true, onsuggestkeep });
+    expect(card()!.textContent).toContain('Nothing is being kept');
+    expect(card()!.textContent).toContain('TennoWorth may offer your last copy of anything. Dismissing this card leaves it that way.');
     await fireEvent.click(within(card()!).getByRole('button', { name: 'Change what I keep' }));
-    expect(onkeep).toHaveBeenCalledTimes(2);
+    expect(onsuggestkeep).toHaveBeenCalledOnce();
+    expect(onkeep).toHaveBeenCalledOnce();
   });
 
   // A failed price snapshot offers Reload market, busy while the reload runs.

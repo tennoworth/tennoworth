@@ -1308,6 +1308,37 @@ mod tests {
         }
     }
 
+    /// The Keep editor tells the player which number applies, so its words and
+    /// its note on a covered rule are read from the same cases.
+    #[test]
+    fn the_larger_keep_number_applies_as_the_editor_says() {
+        #[derive(Deserialize)]
+        struct Larger {
+            cases: Vec<LargerCase>,
+        }
+        #[derive(Deserialize)]
+        struct LargerCase {
+            name: String,
+            every: u32,
+            leveled: u32,
+            goal_parts: u32,
+            rule: u32,
+            kept: u32,
+            covered: bool,
+        }
+        let fixture: Larger = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/keep-settings/larger-number.json"
+        ))
+        .unwrap();
+        for case in fixture.cases {
+            let kept = |rule| {
+                allocate(100, case.leveled, case.every, case.goal_parts + rule, None).protected
+            };
+            assert_eq!(kept(case.rule), case.kept, "{}", case.name);
+            assert_eq!(kept(case.rule) == kept(0), case.covered, "{}", case.name);
+        }
+    }
+
     #[test]
     fn holdings_match_the_fixture() {
         for case in cases() {

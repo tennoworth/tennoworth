@@ -694,18 +694,19 @@ msgctxt "sell.dismiss"
 msgid "Dismiss"
 msgstr "关闭"
 
-#. Suggestion card heading.
+#. Warning card heading: no copies are held back from selling.
 #, fuzzy
+#| msgid "Keep copies on by default."
 msgctxt "sell.keepNudgeTitle"
-msgid "Keep copies on by default."
-msgstr "默认开启保留份数。"
+msgid "Nothing is being kept"
+msgstr "目前没有保留任何物品"
 
-#. Suggestion card, above a button that opens the keep editor.
+#. Warning card, above a button that opens the keep editor.
 #, fuzzy
 #| msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy - set <code>Keep copies</code> to 1 in Filters."
 msgctxt "sell.keepNudgeBody"
-msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy."
-msgstr "每件物品保留一份，以免低价抢购把你最后一份买走。"
+msgid "TennoWorth may offer your last copy of anything. Dismissing this card leaves it that way."
+msgstr "TennoWorth 可能会建议出售你任何物品的最后一份。关闭此卡片不会改变这一点。"
 
 #. Error banner; error is a technical message.
 #, fuzzy
@@ -3853,11 +3854,11 @@ msgctxt "keep.partsFor"
 msgid "Parts for {set}"
 msgstr "{set} 的部件"
 
-#. Keep rule summary.
+#. Keep rule summary: items with a number of their own to keep.
 #, fuzzy
-msgctxt "keep.extraRules"
-msgid "{count, plural, one {# extra item rule} other {# extra item rules}}"
-msgstr "{count, plural, other {# 条额外物品规则}}"
+msgctxt "keep.itemRuleCount"
+msgid "{count, plural, one {# item rule} other {# item rules}}"
+msgstr "{count, plural, other {# 条物品规则}}"
 
 #. Error.
 #, fuzzy
@@ -4117,11 +4118,17 @@ msgctxt "keep.copiesOfEvery"
 msgid "Copies of every item"
 msgstr "每件物品的份数"
 
-#. Field note.
+#. Note under the Copies of every item field.
 #, fuzzy
-msgctxt "keep.leveledNote"
-msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
-msgstr "已升级的副本会被自动排除。额外的物品规则和制作需求可以保留多于此最低值的份数。"
+msgctxt "keep.everyNote"
+msgid "Leveled copies are never sold and count toward this number."
+msgstr "已升级的副本绝不会出售，并计入此数量。"
+
+#. Line under the Copies of every item field, filled in with 1 from the suggestion card. "Save keep rules" is the button (keep.save).
+#, fuzzy
+msgctxt "keep.suggested"
+msgid "A suggestion, not saved yet. It applies once you press Save keep rules."
+msgstr "这是建议，尚未保存。按下“保存保留规则”后才会生效。"
 
 #. Error in the keep editor, beside Try again.
 #, fuzzy
@@ -4173,17 +4180,29 @@ msgctxt "keep.itemToKeep"
 msgid "Item to keep"
 msgstr "要保留的物品"
 
-#. Field label.
+#. Note above the item rules. "Copies of every item" is a field (keep.copiesOfEvery).
 #, fuzzy
-msgctxt "keep.extraCopies"
-msgid "Extra copies"
-msgstr "额外份数"
+msgctxt "keep.largerNumber"
+msgid "The larger number applies: Copies of every item or the item’s own rule. They are not added together. Leveled copies and parts for your set are kept on top of an item’s own rule."
+msgstr "以较大的数量为准：“每件物品的份数”或物品自己的规则，两者不会相加。已升级的副本和套装所需部件会在物品自己的规则之外另行保留。"
+
+#. Field label on an item rule: the number kept of that item, not added to Copies of every item.
+#, fuzzy
+msgctxt "keep.copiesToKeep"
+msgid "Copies to keep"
+msgstr "保留份数"
 
 #. Screen reader name of the quantity field on an item rule.
 #, fuzzy
-msgctxt "keep.extraCopiesOf"
-msgid "Extra copies of {item}"
-msgstr "{item} 的额外份数"
+msgctxt "keep.copiesToKeepOf"
+msgid "Copies of {item} to keep"
+msgstr "{item} 的保留份数"
+
+#. Note on an item rule that is not larger than the Copies of every item field (keep.copiesOfEvery).
+#, fuzzy
+msgctxt "keep.covered"
+msgid "Copies of every item already keeps this many, so this rule changes nothing now."
+msgstr "“每件物品的份数”已经保留了这么多，因此此规则目前不会改变任何内容。"
 
 #. Screen reader name of the list of items kept.
 #, fuzzy

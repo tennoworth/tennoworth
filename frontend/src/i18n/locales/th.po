@@ -694,18 +694,19 @@ msgctxt "sell.dismiss"
 msgid "Dismiss"
 msgstr "ปิด"
 
-#. Suggestion card heading.
+#. Warning card heading: no copies are held back from selling.
 #, fuzzy
+#| msgid "Keep copies on by default."
 msgctxt "sell.keepNudgeTitle"
-msgid "Keep copies on by default."
-msgstr "เปิด Keep copies เป็นค่าเริ่มต้น"
+msgid "Nothing is being kept"
+msgstr "ไม่ได้เก็บอะไรไว้เลย"
 
-#. Suggestion card, above a button that opens the keep editor.
+#. Warning card, above a button that opens the keep editor.
 #, fuzzy
 #| msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy - set <code>Keep copies</code> to 1 in Filters."
 msgctxt "sell.keepNudgeBody"
-msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy."
-msgstr "กันไว้หนึ่งชิ้นของทุกไอเทม เพื่อไม่ให้การตัดราคาต่ำกวาดชิ้นสุดท้ายของคุณไป"
+msgid "TennoWorth may offer your last copy of anything. Dismissing this card leaves it that way."
+msgstr "TennoWorth อาจเสนอขายชิ้นสุดท้ายของไอเทมใดก็ได้ การปิดการ์ดนี้ไม่ได้เปลี่ยนอะไร"
 
 #. Error banner; error is a technical message.
 #, fuzzy
@@ -3853,11 +3854,11 @@ msgctxt "keep.partsFor"
 msgid "Parts for {set}"
 msgstr "ชิ้นส่วนสำหรับ {set}"
 
-#. Keep rule summary.
+#. Keep rule summary: items with a number of their own to keep.
 #, fuzzy
-msgctxt "keep.extraRules"
-msgid "{count, plural, one {# extra item rule} other {# extra item rules}}"
-msgstr "{count, plural, other {กฎไอเทมเพิ่มเติม # ข้อ}}"
+msgctxt "keep.itemRuleCount"
+msgid "{count, plural, one {# item rule} other {# item rules}}"
+msgstr "{count, plural, other {กฎไอเทม # ข้อ}}"
 
 #. Error.
 #, fuzzy
@@ -4117,11 +4118,17 @@ msgctxt "keep.copiesOfEvery"
 msgid "Copies of every item"
 msgstr "จำนวนที่เก็บของทุกไอเทม"
 
-#. Field note.
+#. Note under the Copies of every item field.
 #, fuzzy
-msgctxt "keep.leveledNote"
-msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
-msgstr "ชิ้นที่อัปเลเวลแล้วจะไม่ถูกนับโดยอัตโนมัติ กฎไอเทมเพิ่มเติมและความต้องการในการสร้างอาจเก็บไว้มากกว่าขั้นต่ำนี้"
+msgctxt "keep.everyNote"
+msgid "Leveled copies are never sold and count toward this number."
+msgstr "ชิ้นที่อัปเลเวลแล้วจะไม่ถูกขาย และนับรวมในจำนวนนี้"
+
+#. Line under the Copies of every item field, filled in with 1 from the suggestion card. "Save keep rules" is the button (keep.save).
+#, fuzzy
+msgctxt "keep.suggested"
+msgid "A suggestion, not saved yet. It applies once you press Save keep rules."
+msgstr "เป็นเพียงคำแนะนำ ยังไม่ได้บันทึก จะมีผลเมื่อคุณกด “บันทึกกฎการเก็บ”"
 
 #. Error in the keep editor, beside Try again.
 #, fuzzy
@@ -4173,17 +4180,29 @@ msgctxt "keep.itemToKeep"
 msgid "Item to keep"
 msgstr "ไอเทมที่จะเก็บ"
 
-#. Field label.
+#. Note above the item rules. "Copies of every item" is a field (keep.copiesOfEvery).
 #, fuzzy
-msgctxt "keep.extraCopies"
-msgid "Extra copies"
-msgstr "จำนวนที่เก็บเพิ่ม"
+msgctxt "keep.largerNumber"
+msgid "The larger number applies: Copies of every item or the item’s own rule. They are not added together. Leveled copies and parts for your set are kept on top of an item’s own rule."
+msgstr "ใช้จำนวนที่มากกว่า: “จำนวนที่เก็บของทุกไอเทม” หรือกฎของไอเทมนั้นเอง ไม่นำมารวมกัน ชิ้นที่อัปเลเวลแล้วและชิ้นส่วนสำหรับเซ็ตจะเก็บเพิ่มจากกฎของไอเทมนั้น"
+
+#. Field label on an item rule: the number kept of that item, not added to Copies of every item.
+#, fuzzy
+msgctxt "keep.copiesToKeep"
+msgid "Copies to keep"
+msgstr "จำนวนที่จะเก็บ"
 
 #. Screen reader name of the quantity field on an item rule.
 #, fuzzy
-msgctxt "keep.extraCopiesOf"
-msgid "Extra copies of {item}"
-msgstr "จำนวนที่เก็บเพิ่มของ {item}"
+msgctxt "keep.copiesToKeepOf"
+msgid "Copies of {item} to keep"
+msgstr "จำนวน {item} ที่จะเก็บ"
+
+#. Note on an item rule that is not larger than the Copies of every item field (keep.copiesOfEvery).
+#, fuzzy
+msgctxt "keep.covered"
+msgid "Copies of every item already keeps this many, so this rule changes nothing now."
+msgstr "“จำนวนที่เก็บของทุกไอเทม” เก็บไว้เท่านี้อยู่แล้ว กฎนี้จึงยังไม่เปลี่ยนอะไรในตอนนี้"
 
 #. Screen reader name of the list of items kept.
 #, fuzzy

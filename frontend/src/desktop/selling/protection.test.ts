@@ -1,8 +1,9 @@
+import larger from '../../../../tests/fixtures/keep-settings/larger-number.json';
 import { expect, it, vi } from 'vitest';
 import defaults from '../../../../tests/fixtures/pacing.json';
 import { type AccessStatus, WFM_ACCESS_EVENT } from '../../contracts/generated/desktop';
 
-import { keepable, ProtectionController, PROTECTION_BACKSTOP_MS, PROTECTION_RETRY_MS, PROTECTION_REVIEW_MS, type ProtectionSchedule } from './protection.svelte';
+import { keepable, ProtectionController, PROTECTION_BACKSTOP_MS, PROTECTION_RETRY_MS, PROTECTION_REVIEW_MS, type ProtectionSchedule, coveredByEvery } from './protection.svelte';
 import type { OwnedRecord } from '../../contracts/data';
 import type { HoldingsRead } from '../../contracts/protection';
 
@@ -371,4 +372,9 @@ it('sends the previous rows of the items that changed, and none when nothing did
   expect(port.desktopProtectionState.mock.lastCall![0].previous.map((sent: { key: string; count: number }) => [sent.key, sent.count])).toEqual([['flow|', 4], ['flow||10', 1], ['gone|', 1]]);
   await c.setInventory(now, 3, new Map(now));
   expect(port.desktopProtectionState.mock.lastCall![0]).not.toHaveProperty('previous');
+});
+
+// Native's rule (market_domain::holdings::allocate) tests the same cases.
+it.each(larger.cases.map(c => [c.name, c] as const))('knows when a rule changes nothing: %s', (_, c) => {
+  expect(coveredByEvery(c.every, c.leveled + c.goal_parts, c.rule)).toBe(c.covered);
 });

@@ -694,18 +694,19 @@ msgctxt "sell.dismiss"
 msgid "Dismiss"
 msgstr "Dispensar"
 
-#. Suggestion card heading.
+#. Warning card heading: no copies are held back from selling.
 #, fuzzy
+#| msgid "Keep copies on by default."
 msgctxt "sell.keepNudgeTitle"
-msgid "Keep copies on by default."
-msgstr "Ative Manter cópias por padrão."
+msgid "Nothing is being kept"
+msgstr "Nada está sendo guardado"
 
-#. Suggestion card, above a button that opens the keep editor.
+#. Warning card, above a button that opens the keep editor.
 #, fuzzy
 #| msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy - set <code>Keep copies</code> to 1 in Filters."
 msgctxt "sell.keepNudgeBody"
-msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy."
-msgstr "Guarde uma cópia de cada item para que uma compra oportunista abaixo do preço não leve sua última cópia."
+msgid "TennoWorth may offer your last copy of anything. Dismissing this card leaves it that way."
+msgstr "O TennoWorth pode oferecer sua última cópia de qualquer item. Dispensar este cartão deixa tudo assim."
 
 #. Error banner; error is a technical message.
 #, fuzzy
@@ -3853,11 +3854,11 @@ msgctxt "keep.partsFor"
 msgid "Parts for {set}"
 msgstr "Partes para {set}"
 
-#. Keep rule summary.
+#. Keep rule summary: items with a number of their own to keep.
 #, fuzzy
-msgctxt "keep.extraRules"
-msgid "{count, plural, one {# extra item rule} other {# extra item rules}}"
-msgstr "{count, plural, one {# regra extra de item} other {# regras extras de item}}"
+msgctxt "keep.itemRuleCount"
+msgid "{count, plural, one {# item rule} other {# item rules}}"
+msgstr "{count, plural, one {# regra de item} other {# regras de item}}"
 
 #. Error.
 #, fuzzy
@@ -4117,11 +4118,17 @@ msgctxt "keep.copiesOfEvery"
 msgid "Copies of every item"
 msgstr "Cópias de cada item"
 
-#. Field note.
+#. Note under the Copies of every item field.
 #, fuzzy
-msgctxt "keep.leveledNote"
-msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
-msgstr "Cópias com nível são excluídas automaticamente. Regras extras de item e necessidades de criação podem guardar mais do que este mínimo."
+msgctxt "keep.everyNote"
+msgid "Leveled copies are never sold and count toward this number."
+msgstr "Cópias com nível nunca são vendidas e contam para este número."
+
+#. Line under the Copies of every item field, filled in with 1 from the suggestion card. "Save keep rules" is the button (keep.save).
+#, fuzzy
+msgctxt "keep.suggested"
+msgid "A suggestion, not saved yet. It applies once you press Save keep rules."
+msgstr "Uma sugestão, ainda não salva. Só vale quando você pressionar “Salvar regras de reserva”."
 
 #. Error in the keep editor, beside Try again.
 #, fuzzy
@@ -4173,17 +4180,29 @@ msgctxt "keep.itemToKeep"
 msgid "Item to keep"
 msgstr "Item a guardar"
 
-#. Field label.
+#. Note above the item rules. "Copies of every item" is a field (keep.copiesOfEvery).
 #, fuzzy
-msgctxt "keep.extraCopies"
-msgid "Extra copies"
-msgstr "Cópias extras"
+msgctxt "keep.largerNumber"
+msgid "The larger number applies: Copies of every item or the item’s own rule. They are not added together. Leveled copies and parts for your set are kept on top of an item’s own rule."
+msgstr "Vale o número maior: “Cópias de cada item” ou a regra própria do item. Eles não são somados. Cópias com nível e peças para o seu set são guardadas além da regra própria do item."
+
+#. Field label on an item rule: the number kept of that item, not added to Copies of every item.
+#, fuzzy
+msgctxt "keep.copiesToKeep"
+msgid "Copies to keep"
+msgstr "Cópias a guardar"
 
 #. Screen reader name of the quantity field on an item rule.
 #, fuzzy
-msgctxt "keep.extraCopiesOf"
-msgid "Extra copies of {item}"
-msgstr "Cópias extras de {item}"
+msgctxt "keep.copiesToKeepOf"
+msgid "Copies of {item} to keep"
+msgstr "Cópias de {item} a guardar"
+
+#. Note on an item rule that is not larger than the Copies of every item field (keep.copiesOfEvery).
+#, fuzzy
+msgctxt "keep.covered"
+msgid "Copies of every item already keeps this many, so this rule changes nothing now."
+msgstr "“Cópias de cada item” já guarda essa quantidade, então esta regra não muda nada agora."
 
 #. Screen reader name of the list of items kept.
 #, fuzzy

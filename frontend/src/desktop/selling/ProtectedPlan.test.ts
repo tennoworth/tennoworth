@@ -116,7 +116,7 @@ describe('ProtectedPlan choices and details', () => {
       };
       await press('Change what I keep');
       await view.findByRole('button', { name: 'Cancel' });
-      const extra = (name: string) => view.getByRole('spinbutton', { name: `Extra copies of ${name}` }) as HTMLInputElement;
+      const extra = (name: string) => view.getByRole('spinbutton', { name: `Copies of ${name} to keep` }) as HTMLInputElement;
       return { view, save, press, pick, extra, controller };
     }
 
@@ -137,7 +137,7 @@ describe('ProtectedPlan choices and details', () => {
         await fireEvent.input(extra('Primed Flow'), { target: { value: '7' } });
         await fireEvent.input(view.getByLabelText('Copies of every item'), { target: { value: '3' } });
         await press('Save keep rules');
-        expect(save).toHaveBeenLastCalledWith({ ...released.settings.plan, reserves: { ...released.settings.plan.reserves, barrel: 1, primed_flow: 7 } }, 3);
+        expect(save).toHaveBeenLastCalledWith({ ...released.settings.plan, reserves: { ...released.settings.plan.reserves, barrel: 3, primed_flow: 7 } }, 3);
       });
     });
 
@@ -147,12 +147,72 @@ describe('ProtectedPlan choices and details', () => {
       expect(extra('Barrel').value).toBe('10');
       await vi.waitFor(() => expect(document.activeElement).toBe(extra('Barrel')));
       await pick('Murkray');
-      expect(extra('Murkray').value).toBe('1');
+      expect(extra('Murkray').value).toBe('2');
       await vi.waitFor(() => expect(document.activeElement).toBe(extra('Murkray')));
       expect((view.getByLabelText('Copies of every item') as HTMLInputElement).value).toBe('1');
       expect(view.queryByRole('button', { name: 'Set quantity' })).toBeNull();
       await press('Save keep rules');
-      expect(save).toHaveBeenLastCalledWith({ reserves: { barrel: 10, murkray: 1 }, goal: null }, null);
+      expect(save).toHaveBeenLastCalledWith({ reserves: { barrel: 10, murkray: 2 }, goal: null }, null);
+    });
+
+    it('starts a new rule one above the copies of every item, and leaves stored rules alone', async () => {
+      const { view, save, press, pick, extra } = await editor(async () => ({ plan: { reserves: { barrel: 1 }, goal: null }, keep_copies: 1 }));
+      const note = (name: string) => extra(name).closest('li')!.textContent!.includes('Copies of every item already keeps this many');
+      // Stored before, and doing nothing: it says so and keeps its number.
+      expect([extra('Barrel').value, note('Barrel')]).toEqual(['1', true]);
+      await pick('Murkray');
+      expect([extra('Murkray').value, note('Murkray')]).toEqual(['2', false]);
+      await fireEvent.input(view.getByLabelText('Copies of every item'), { target: { value: '4' } });
+      expect([note('Barrel'), note('Murkray')]).toEqual([true, true]);
+      await press('Save keep rules');
+      expect(save).toHaveBeenLastCalledWith({ reserves: { barrel: 1, murkray: 2 }, goal: null }, 4);
+    });
+
+    it('goes from a quantity back to the search on Enter, and saves nothing', async () => {
+      const { view, save, extra, pick } = await editor(async () => ({ plan: { reserves: {}, goal: null }, keep_copies: 0 }));
+      await pick('Barrel');
+      await vi.waitFor(() => expect(document.activeElement).toBe(extra('Barrel')));
+      // The Enter that chose the item is still held.
+      await fireEvent.keyDown(extra('Barrel'), { key: 'Enter', repeat: true });
+      expect(document.activeElement).toBe(extra('Barrel'));
+      await fireEvent.input(extra('Barrel'), { target: { value: '' } });
+      await fireEvent.keyDown(extra('Barrel'), { key: 'Enter' });
+      expect(document.activeElement).toBe(extra('Barrel'));
+      expect(view.getByRole('alert').textContent).toBe('Choose a whole quantity from 0 to 1000000.');
+      await fireEvent.input(extra('Barrel'), { target: { value: '3' } });
+      await fireEvent.keyDown(extra('Barrel'), { key: 'Enter' });
+      expect(document.activeElement).toBe(view.getByRole('searchbox', { name: 'Find an owned item' }));
+      const copies = view.getByLabelText('Copies of every item');
+      await fireEvent.keyDown(copies, { key: 'Enter', repeat: true });
+      expect(save).not.toHaveBeenCalled();
+      await fireEvent.keyDown(copies, { key: 'Enter' });
+      expect(save).toHaveBeenCalledWith({ reserves: { barrel: 3 }, goal: null }, null);
+    });
+
+    it('opens on a suggested count without storing it, and only over a stored 0', async () => {
+      const stored = { plan: { reserves: {}, goal: null }, keep_copies: 0 as number | null };
+      const { view, save, press, controller } = await editor(async () => ipcAnswer(stored));
+      const copies = () => view.getByLabelText('Copies of every item') as HTMLInputElement;
+      const suggest = async () => { await press('Cancel'); controller.requestEdit(1); await view.findByRole('button', { name: 'Cancel' }); };
+      expect(copies().value).toBe('0');
+      await suggest();
+      expect(copies().value).toBe('1');
+      expect(view.getByText('A suggestion, not saved yet. It applies once you press Save keep rules.')).toBeTruthy();
+      await press('Cancel');
+      expect(save).not.toHaveBeenCalled();
+      await press('Change what I keep');
+      expect((await view.findByLabelText('Copies of every item') as HTMLInputElement).value).toBe('0');
+      expect(view.queryByText(/A suggestion/)).toBeNull();
+      for (const keep of [3, null]) {
+        stored.keep_copies = keep;
+        await suggest();
+        expect(copies().value).toBe(keep === null ? '' : '3');
+        expect(view.queryByText(/A suggestion/)).toBeNull();
+      }
+      stored.keep_copies = 0;
+      await suggest();
+      await press('Save keep rules');
+      expect(save).toHaveBeenLastCalledWith({ reserves: {}, goal: null }, 1);
     });
 
     it('saves nothing while any rule has no whole quantity', async () => {
@@ -233,7 +293,7 @@ describe('ProtectedPlan choices and details', () => {
       expect(view.queryByRole('button', { name: 'Save keep rules' })).toBeNull();
       answer = { plan: { reserves: { barrel: 3 }, goal: null }, keep_copies: 0 };
       await press('Try again');
-      expect((await view.findByRole('spinbutton', { name: 'Extra copies of Barrel' }) as HTMLInputElement).value).toBe('3');
+      expect((await view.findByRole('spinbutton', { name: 'Copies of Barrel to keep' }) as HTMLInputElement).value).toBe('3');
       expect(view.queryByRole('alert')).toBeNull();
     });
   });

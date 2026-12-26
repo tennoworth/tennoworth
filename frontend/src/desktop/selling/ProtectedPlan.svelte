@@ -3,7 +3,8 @@
   import { busy, focusLater } from '../../ui/keyboard-actions';
   import type { Market, OwnedRecord } from '../../contracts/data';
   import type { KeepSettings } from '../../contracts/protection';
-  import { keepable, type ProtectionController } from './protection.svelte';
+  import { coveredByEvery, keepable, type ProtectionController } from './protection.svelte';
+  import { steadyNumber } from '../../ui/steady-number';
   import Select from '../../ui/Select.svelte';
   import RetryNotice from '../../ui/RetryNotice.svelte';
   import { slugName } from '../../domain/listing-plan';
@@ -27,6 +28,8 @@
   /** The field the message belongs to: a rule's is its item. */
   let formError = $state<{ at: 'copies' | 'save' | { rule: string }; message: string } | null>(null);
   let copiesInput = $state<HTMLInputElement>();
+  let searchInput = $state<HTMLInputElement>();
+  let suggested = $state(false);
   let changeButton = $state<HTMLButtonElement>();
   let names = $derived(new Map([...owned.values()].map(row => [row.slug, row.name])));
   // An item the market data dropped has no name here, but its rule stays.
@@ -64,7 +67,7 @@
   let keepRules = $derived([
     ...(reserveCopies === null ? [] : [t('keep.copiesRule', { count: reserveCopies })]),
     t('keep.leveledOut'),
-    ...(controller.savedPlan ? [goalName ? t('keep.partsFor', { set: goalName }) : t('keep.noGoal'), t('keep.extraRules', { count: manualCount })] : []),
+    ...(controller.savedPlan ? [goalName ? t('keep.partsFor', { set: goalName }) : t('keep.noGoal'), t('keep.itemRuleCount', { count: manualCount })] : []),
   ].join(' · '));
   let invalidInventory = $derived(controller.error?.includes('Inventory quantities are invalid') ?? false);
   // Unranked copies by item, each rank's copies beside them; a rank keeps
@@ -76,10 +79,10 @@
   // The draft starts from the stored settings themselves, a local read, so the
   // editor never opens on less than what is stored while quantities wait.
   let opening = false;
-  async function edit() {
+  async function edit(suggest: number | null = null) {
     if (opening || dialog.open) return;
     opening = true;
-    await read();
+    await read(suggest);
     editing = true;
     await tick();
     opening = false;
@@ -87,9 +90,12 @@
     if (!section || section.checkVisibility?.() === false) editing = false;
     else dialog.showModal();
   }
-  async function read() {
+  async function read(suggest: number | null = null) {
     saved = await controller.readSettings();
-    copies = saved?.keep_copies;
+    // Only over a stored 0: a count the player chose, or one that cannot be
+    // read, is theirs to change.
+    suggested = suggest !== null && saved?.keep_copies === 0;
+    copies = suggested ? suggest : saved?.keep_copies;
     rules = Object.entries(saved?.plan?.reserves ?? {}).map(([slug, count]) => ({ slug, count }));
     goal = saved?.plan?.goal ?? '';
     replaceUnreadable = false;
@@ -102,17 +108,31 @@
   }
   const ruleField = (slug: string) => dialog?.querySelector<HTMLInputElement>(`[data-rule="${CSS.escape(slug)}"]`);
   const itemField = () => dialog?.querySelector<HTMLElement>(`.ui-select[aria-label="${CSS.escape(t('keep.itemToKeep'))}"]`);
-  // Choosing an item is the rule: it joins the list keeping one copy, and the
+  // Choosing an item is the rule: it joins the list keeping one more than
+  // Copies of every item, the smallest number sure to change anything, and the
   // cursor goes to its quantity. An item that has a rule keeps its quantity.
   function choose(slug: string) {
     if (!slug) return;
-    if (!rules.some(rule => rule.slug === slug)) rules = [{ slug, count: 1 }, ...rules];
+    if (!rules.some(rule => rule.slug === slug)) rules = [{ slug, count: Math.min((keepCopies(copies) ?? saved?.keep_copies ?? 0) + 1, MAX_PROTECTED) }, ...rules];
     focusLater(() => {
       const field = ruleField(slug);
       field?.select();
       field?.closest('li')?.scrollIntoView?.({ block: 'center' });
       return field;
     });
+  }
+  // After one rule comes the next item, so several go in without the pointer.
+  function next(slug: string, count: number | null | undefined) {
+    if (keepCopies(count) === null) { refuse({ rule: slug }, t('keep.wholeQuantity')); return; }
+    searchInput?.focus();
+    searchInput?.select();
+  }
+  // What the item keeps on top of its own rule.
+  const leveled = (slug: string) => [...owned.values()].reduce((sum, row) => row.slug === slug && row.rank == null ? sum + Math.min(row.leveled ?? 0, row.count) : sum, 0);
+  const setNeeds = (slug: string) => (market?.set_to_parts?.[goal]?.parts ?? []).reduce((sum, part) => part.slug === slug ? sum + (part.quantity ?? 0) : sum, 0);
+  function covered(slug: string, count: number | null | undefined): boolean {
+    const every = keepCopies(copies), rule = keepCopies(count);
+    return !!every && !!rule && coveredByEvery(every, leveled(slug) + setNeeds(slug), rule);
   }
   // An item the market data dropped: native keeps its rule as it is and
   // refuses a new quantity for it, so the row offers only Remove.
@@ -131,7 +151,7 @@
     const requests = controller.editRequests;
     if (requests === editRequestsSeen) return;
     editRequestsSeen = requests;
-    if (section.checkVisibility()) void untrack(edit);
+    if (section.checkVisibility?.() !== false) void untrack(() => edit(controller.suggestCopies));
   });
   async function save() {
     if (controller.saving || !saved) return;
@@ -161,7 +181,7 @@
     <p class="muted">{t('keep.notEmpty')}</p>
   </section>
 {:else if goalUnresolved && !controller.loading}
-  <p class="ui-notice" data-tone="bad" role="status">{t('keep.goalUnresolved', { set: goalName ?? '' })} <button class="btn" onclick={edit} {@attach busy(() => controller.saving)}>{t('listing.action.reviewGoal')}</button></p>
+  <p class="ui-notice" data-tone="bad" role="status">{t('keep.goalUnresolved', { set: goalName ?? '' })} <button class="btn" onclick={() => edit()} {@attach busy(() => controller.saving)}>{t('listing.action.reviewGoal')}</button></p>
   <!-- A listing conflict is its own problem; the goal notice does not hide it. -->
   {#if conflicts}<p class="ui-notice" data-tone="warn">{t('keep.conflicts')}</p>{:else if mayConflict}<p class="ui-notice">{t('keep.mayConflict')}</p>{/if}
 {:else if conflicts && !controller.loading}
@@ -194,7 +214,7 @@
       <div class="ui-toolbar"><span class="muted">{t('keep.showing', { shown: Math.min(detailLimit, detailRows.length), count: detailRows.length })}</span>{#if detailRows.length > detailLimit}<button class="btn" onclick={() => detailLimit += 25}>{t('keep.showMore')}</button>{/if}</div>
     {/if}
   </details>
-  <button class="btn xs change" bind:this={changeButton} onclick={edit} {@attach busy(() => controller.saving)}>{t('keep.change')}</button>
+  <button class="btn xs change" bind:this={changeButton} onclick={() => edit()} {@attach busy(() => controller.saving)}>{t('keep.change')}</button>
 </section>
 {#snippet problem()}<p id="keep-error" class="ui-notice problem" data-tone="bad" role="alert">{formError?.message}</p>{/snippet}
 <dialog bind:this={dialog} class="keep-dialog" aria-labelledby="keep-title" onclose={() => { editing = false; formError = null; focusLater(() => changeButton, { ifDropped: true }); }} onkeydown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); if (!controller.saving) dialog.close(); } }} oncancel={(event) => { if (controller.saving) event.preventDefault(); }}>
@@ -204,10 +224,10 @@
   {#if saved}
     <p>{t('keep.chooseOnce')}</p>
     <label class="ui-field">{t('keep.copiesOfEvery')}
-      <input class="ui-input" type="number" min="0" max={MAX_PROTECTED} step="1" bind:this={copiesInput} bind:value={copies} aria-invalid={formError?.at === 'copies' || undefined} aria-describedby={formError?.at === 'copies' ? 'keep-error' : undefined} {@attach busy(() => controller.saving)} oninput={() => { if (formError?.at === 'copies') formError = null; }} onkeydown={(event) => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); void save(); } }} />
+      <input class="ui-input" type="number" min="0" max={MAX_PROTECTED} step="1" bind:this={copiesInput} bind:value={copies} aria-invalid={formError?.at === 'copies' || undefined} aria-describedby={formError?.at === 'copies' ? 'keep-error' : suggested ? 'keep-suggested' : undefined} {@attach busy(() => controller.saving)} {@attach steadyNumber} oninput={() => { suggested = false; if (formError?.at === 'copies') formError = null; }} onkeydown={(event) => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); if (!event.repeat) void save(); } }} />
     </label>
-    {#if formError?.at === 'copies'}{@render problem()}{:else if saved.keep_copies === null}<p class="ui-notice" data-tone="bad">{t('keep.countUnread')}</p>{/if}
-    <p class="muted">{t('keep.leveledNote')}</p>
+    {#if formError?.at === 'copies'}{@render problem()}{:else if suggested}<p id="keep-suggested">{t('keep.suggested')}</p>{:else if saved.keep_copies === null}<p class="ui-notice" data-tone="bad">{t('keep.countUnread')}</p>{/if}
+    <p class="muted">{t('keep.everyNote')}</p>
     {#if !saved.plan}
       <div class="ui-notice ui-stack" data-tone="bad">
         <p>{t('keep.notLoaded')}</p>
@@ -218,18 +238,19 @@
       <div class="ui-field"><span>{t('keep.partsForSet')}</span>
         <Select label={t('keep.partsForSet')} value={goal} options={goalOptions} onchange={(next) => (goal = next)} disabled={controller.saving} />
       </div>
-      <label class="ui-field">{t('keep.findOwned')}<input class="ui-input" type="search" bind:value={search} placeholder={t('keep.searchPlaceholder')} /></label>
+      <label class="ui-field">{t('keep.findOwned')}<input class="ui-input" type="search" bind:this={searchInput} bind:value={search} placeholder={t('keep.searchPlaceholder')} /></label>
       <div class="ui-field"><span>{t('keep.itemToKeep')}</span>
         <Select label={t('keep.itemToKeep')} value="" options={itemOptions} onchange={choose} disabled={controller.saving} />
       </div>
+      <p class="muted">{t('keep.largerNumber')}</p>
       {#if rules.length}
         <ul class="rules" aria-label={t('keep.itemRules')}>
           {#each rules as rule, index (rule.slug)}
             <li>
               <span class="rule-name">{nameOf(rule.slug)}{#if offMarket(rule.slug)}{' '}<span class="numeric">×{rule.count}</span>{/if}</span>
               {#if !offMarket(rule.slug)}
-                <label class="ui-field rule-copies">{t('keep.extraCopies')}
-                  <input class="ui-input" type="number" min="0" max={MAX_PROTECTED} step="1" data-rule={rule.slug} aria-label={t('keep.extraCopiesOf', { item: nameOf(rule.slug) })} bind:value={rule.count} aria-invalid={errorAt(rule.slug) || undefined} aria-describedby={errorAt(rule.slug) ? 'keep-error' : undefined} {@attach busy(() => controller.saving)} oninput={() => { if (errorAt(rule.slug)) formError = null; }} onkeydown={(event) => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); void save(); } }} />
+                <label class="ui-field rule-copies">{t('keep.copiesToKeep')}
+                  <input class="ui-input" type="number" min="0" max={MAX_PROTECTED} step="1" data-rule={rule.slug} aria-label={t('keep.copiesToKeepOf', { item: nameOf(rule.slug) })} bind:value={rule.count} aria-invalid={errorAt(rule.slug) || undefined} aria-describedby={errorAt(rule.slug) ? 'keep-error' : undefined} {@attach busy(() => controller.saving)} {@attach steadyNumber} oninput={() => { if (errorAt(rule.slug)) formError = null; }} onkeydown={(event) => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); if (!event.repeat) next(rule.slug, rule.count); } }} />
                 </label>
               {/if}
               <button class="btn ghost xs remove-rule" aria-label={t('keep.remove', { item: nameOf(rule.slug) })} {@attach busy(() => controller.saving)} onclick={() => {
@@ -241,7 +262,7 @@
                   return left[Math.min(index, left.length - 1)] ?? itemField();
                 });
               }}>{t('keep.removeRule')}</button>
-              {#if offMarket(rule.slug)}<p class="rule-note">{t('keep.offMarket')}</p>{/if}
+              {#if offMarket(rule.slug)}<p class="rule-note">{t('keep.offMarket')}</p>{:else if covered(rule.slug, rule.count)}<p class="rule-note">{t('keep.covered')}</p>{/if}
               {#if errorAt(rule.slug)}<div class="rule-note">{@render problem()}</div>{/if}
             </li>
           {/each}

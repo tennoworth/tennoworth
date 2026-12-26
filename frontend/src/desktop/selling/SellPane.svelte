@@ -50,7 +50,7 @@
     listableRows: SellRow[]; availableTags: Array<[string, number]>; availableTypes: string[];
     visibleColumns: string[] | null; presetSort: TableSort | null;
     columnsCustomized?: boolean; oncolumnschange?: (columns: string[] | null) => void;
-    emptyReason: EmptyReason | null; activePreset: PresetName | null; reserveCopies: number | null;
+    emptyReason: EmptyReason | null; activePreset: PresetName | null; keepsNothing: boolean;
     filtersOpen: boolean; sellOnboardingDismissed: boolean;
     keepCopiesNudgeDismissed: boolean;
     /** What this session listed, so a listed pick says so in its own row. */
@@ -67,6 +67,8 @@
     openListingFlow(rows?: ListingCandidate | ListingCandidate[]): void;
     /** Opens the Keep editor. */
     onkeep?: () => void;
+    /** Opens the Keep editor with 1 copy of every item filled in, unsaved. */
+    onsuggestkeep?: () => void;
     /** Why no pick shows, when none does. */
     noPicks?: NoPicks;
     pendingBanner: Snippet;
@@ -116,12 +118,12 @@
     marketFreshness, marketStaleness, marketLoadError, onreloadmarket, marketReloading = false,
     listableRows, availableTags, availableTypes,
     visibleColumns, presetSort, emptyReason, columnsCustomized = false, oncolumnschange,
-    activePreset, reserveCopies, filtersOpen,
+    activePreset, keepsNothing, filtersOpen,
     sellOnboardingDismissed, keepCopiesNudgeDismissed,
 
     applyPreset, toggleFiltersOpen, 
     dismissSellOnboarding, dismissKeepCopiesNudge,
-    openListingFlow, onkeep, noPicks = 'none', receipts, onmakevisible, onopenorders, hidden, onopenhidden = () => {},
+    openListingFlow, onkeep, onsuggestkeep, noPicks = 'none', receipts, onmakevisible, onopenorders, hidden, onopenhidden = () => {},
     pendingBanner, keep, estimatedGuidance = false, canList = true, listBlock = null, wfmState = null, unavailableCount = 0, listingActionLabel, oncheckListings, calculationPending = false, picksPending = calculationPending, calculationError = null, onretryCalculation, calculationErrorShown = false,
   tradeAllowance = null, bulkSlugs = null, liveListed = () => 0, listedCopies, priceRule = null, market = null,
   }: Props = $props();
@@ -405,12 +407,12 @@
   </div>
 {/if}
 
-{#if sellOnboardingDismissed && !keepCopiesNudgeDismissed && reserveCopies === 0}
+{#if sellOnboardingDismissed && !keepCopiesNudgeDismissed && keepsNothing}
   <div class="card action-banner keep-nudge">
     <div class="kn-body">
       <strong>{t('sell.keepNudgeTitle')}</strong>
       <span class="muted">{t('sell.keepNudgeBody')}</span>
-      {#if onkeep}<div class="ui-toolbar"><button class="btn" onclick={onkeep}>{t('keep.change')}</button></div>{/if}
+      {#if onsuggestkeep}<div class="ui-toolbar"><button class="btn" onclick={onsuggestkeep}>{t('keep.change')}</button></div>{/if}
     </div>
     <button class="dismiss" onclick={dismissKeepCopiesNudge} aria-label={t('sell.dismiss')}>×</button>
   </div>
@@ -977,7 +979,8 @@
     border-left: 3px solid var(--fg);
   }
   .keep-nudge .kn-body { min-width: 0; }
-  .keep-nudge strong { color: var(--fg); font-weight: 600; font-size: var(--text-control); }
+  .keep-nudge .ui-toolbar { margin-top: var(--s2); }
+  .keep-nudge strong { display: block; color: var(--fg); font-weight: 600; font-size: var(--text-control); }
   .keep-nudge .muted { font-size: var(--text-control); line-height: 1.5; }
   .keep-nudge :global(code) { font-family: var(--font-mono); font-size: inherit; }
   .keep-nudge .dismiss {
