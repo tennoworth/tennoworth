@@ -29,6 +29,8 @@ export const SETS = {
   'sets.sellSets': m('Sell sets', 'What to do.', 14),
   'sets.listParts': m('List parts', 'What to do.', 14),
   'sets.listAnyway': m('List anyway', 'Button under "Wait": list these items although the advice is to wait.', 16),
+  'sets.slowestPart': m('slowest part', 'Under the sales figure of a row listing several parts: the figure is that of the part that sells slowest.', 16),
+  'sets.slowestWhy': m('{part} is the slowest of these parts: {count, plural, =0 {no sales} one {# sale} other {# sales}} in 48 hours. Expect to wait for a buyer for it, and treat its price as a guess.', 'Explanation of “slowest part”; part is a name such as "Neuroptics Blueprint".'),
   'sets.slowBuy': m('You pay for the missing parts before it sells.', 'After the explanation of “slow to sell”, for a set the player would buy parts to finish.'),
   'sets.buy': m('Buy {parts} at current asks for <bad>{cost}p</bad>, then sell the set for about <good>{ask}p</good>.', 'Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.'),
   'sets.uplift': m('{count, plural, one {That is <good>+{uplift}p potential uplift</good> versus listing your # owned part for {parts}p.} other {That is <good>+{uplift}p potential uplift</good> versus listing your # owned parts for {parts}p.}}', 'Explanation. Keep <good> around the gain.'),

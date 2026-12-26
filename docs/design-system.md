@@ -113,8 +113,11 @@ can trust it on every screen.
   `ui/SlowToSell.svelte` draws it as a quiet line under a sales figure, or as a
   dotted tag where no figure shows (Top picks, My orders); Baro's verdict tag
   and Trade Session's reason use the same words. Its explanation gives the
-  item's own sales and what to expect. The Demand column shortens it to "slow";
-  its "niche" means few players use an item that does sell. Crowded is a
+  item's own sales and what to expect. The Played column shortens it to "slow";
+  its "niche" means few players used an item that does sell, and a prime
+  released during the usage year gets no word for a low share. A Set picks row
+  that lists several parts says "slowest part" and names it, and a Top pick
+  says why it is one all the same. Crowded is a
   separate fact, about sellers at one price, and mostly on items that sell fast.
 - `design-system.test.ts` fails on a solid amber edge (the dash must end up
   on every side the amber is drawn, read in declaration order), an amber inset

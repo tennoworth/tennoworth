@@ -5,18 +5,26 @@ import type { DemandRead } from '../../contracts/generated/domain';
 
 afterEach(cleanup);
 
-const usage = { name: 'Gyre Prime', category: 'Warframes', year: 2025, share: 0.11, peak_mr: 10, by_mr: [1] };
+const usage = { name: 'Volnus Prime', category: 'Melee', year: 2025, share: 0.13, peak_mr: 10, by_mr: [1] };
 const cell = (liquidity: DemandRead['liquidity']) => {
   const { container } = render(DemandCell, { demand: { usage, inherited: false, liquidity, band: null } });
   return { word: container.querySelector('.liq')!.textContent, title: container.querySelector('.demand')!.getAttribute('title')! };
 };
 
-// Gyre Prime sells hundreds a day: little played is not slow to sell.
+// Volnus Prime was out all year and still sells dozens: little played is not
+// slow to sell.
 it('says few players use an item, not that it is slow, when it sells', () => {
   const { word, title } = cell('few-players');
   expect(word).toBe('niche');
-  expect(title).toMatch(/few players use it/);
+  expect(title).toMatch(/few players used it in 2025/);
   expect(title).not.toMatch(/slow|rarely/);
+});
+
+it('gives no usage word for a prime that came out during the usage year, and says why', () => {
+  const { word, title } = cell('part-year');
+  expect(word).toBe('-');
+  expect(title).toMatch(/out for only part of 2025/);
+  expect(title).not.toMatch(/few players/);
 });
 
 it('says slow only for an item that is slow to sell', () => {

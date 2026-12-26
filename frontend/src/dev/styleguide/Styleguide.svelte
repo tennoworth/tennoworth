@@ -65,7 +65,7 @@
     sellRow('Primed Flow', 'primed_flow', 6, 23, 107, 138, { timing: 'peak', row_advice: { act: 'sell_now', basis: 'price', overruled: false } }),
     sellRow('Arcane Energize', 'arcane_energize', 12, 7, 362, 84, { timing: 'hold', crowded: true, row_advice: { act: 'wait', basis: 'price', overruled: false } }),
     sellRow('Sample Prime Systems', 'sample_prime_systems', 2, 12, 41, 40, { vault_status: 'vaulted', advice: 'hold', advice_cause: { kind: 'post_vault', days: 21 }, advice_reasons: ['vaulted 21 d ago - the post-vault ramp typically runs for months', '30 d move +4%'], row_advice: { act: 'wait', basis: 'calendar', overruled: true } }),
-    sellRow('Sample long item name for wrapping', 'sample_long', 4, 4, 68, 18, { timing: 'drop', patience: true, row_advice: { act: null, basis: 'price', overruled: false } }),
+    sellRow('Sample long item name for wrapping', 'sample_long', 4, 4, 4, 18, { timing: 'drop', row_advice: { act: null, basis: 'price', overruled: false } }),
     // No trade in 48 hours: its Avg is the 90-day median, marked and footnoted.
     sellRow('Sample quiet mod', 'sample_quiet', 3, 15, 0, 9, { row_advice: null }),
   ];

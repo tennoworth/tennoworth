@@ -13,8 +13,8 @@
 //! that reading for callers that pass raw numbers.
 
 /// Below this many closed trades / 48 h the book is too thin to trust its
-/// latest prices - the ask clamp, the trend badges and the thin liquidity
-/// class share it. The views read it from the generated web bindings;
+/// latest prices - the ask clamp, the trend badges and the slow to sell
+/// label share it. The views read it from the generated web bindings;
 /// `tests/fixtures/sell-priority/liquidity-boundary.json` pins the clamp's
 /// side of the line.
 pub const LIQUID_VOL: f64 = 5.0;

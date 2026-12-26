@@ -80,6 +80,11 @@ pub struct SetReco {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub sell_vol: Option<f64>,
+    /// The part `sell_vol` is the sales of, when the row lists more than one
+    /// part: the others sell at least as fast.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub slowest_part: Option<String>,
     /// What the row is worth at clearing prices: the uplift over the owned
     /// parts for a set to complete, otherwise what its sets and spares sell
     /// for.
@@ -223,8 +228,8 @@ pub struct SpareCopies {
 /// over the parts does not pay for the set's thinner market.
 const SET_EDGE_PLAT: f64 = 5.0;
 const SET_EDGE_SHARE: f64 = 0.10;
-/// Under this many sales in 48h a set is the slow to sell one Set picks labels
-/// about, and the parts win whatever the price says.
+/// Under this many sales in 48h Set picks labels a set slow to sell, and the
+/// parts win whatever the price says.
 const SET_LIQUID_VOL: f64 = 5.0;
 
 /// The set rule's answer with the numbers behind it, so a page can say which
@@ -632,6 +637,7 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
             set_wins: None,
             spares: None,
             sell_vol: None,
+            slowest_part: None,
             net_plat: 0.0,
         };
         // What a row lists as parts: each part's copies past `keep` of it.
@@ -651,7 +657,10 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
                     (spare, *vol)
                 })
                 .collect();
-            let slowest = spares.iter().map(|(_, vol)| *vol).reduce(f64::min);
+            let slowest = spares
+                .iter()
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|(spare, vol)| (*vol, (spares.len() > 1).then(|| spare.name.clone())));
             let spares: Vec<SpareCopies> = spares.into_iter().map(|(spare, _)| spare).collect();
             let copies: f64 = spares.iter().map(|s| s.count).sum();
             let plat: f64 = spares.iter().map(|s| s.count * s.price).sum();
@@ -693,7 +702,10 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
                 reco.sell_vol = Some(vol);
                 reco.net_plat = whole * set_price + plat;
             } else {
-                reco.sell_vol = slowest;
+                if let Some((vol, part)) = slowest {
+                    reco.sell_vol = Some(vol);
+                    reco.slowest_part = part;
+                }
                 reco.net_plat = plat;
             }
             reco.spares = Some(spares);
@@ -720,7 +732,10 @@ pub fn set_recos(r: &PlannerRequest) -> Vec<SetReco> {
             reco.extras = Some(extra_copies);
             reco.extras_plat = Some(extras_plat);
             reco.spares = Some(spares);
-            reco.sell_vol = slowest;
+            if let Some((vol, part)) = slowest {
+                reco.sell_vol = Some(vol);
+                reco.slowest_part = part;
+            }
             reco.net_plat = extras_plat;
         } else {
             continue;

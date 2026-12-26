@@ -60,6 +60,12 @@ describe('SellPane', () => {
     expect(onreloadmarket).toHaveBeenCalledOnce();
   });
 
+  it('says why a pick that is slow to sell is one all the same', () => {
+    renderPane({ results: [row({ volume_48h: 4 }), row({ key: 'k2', slug: 'b', name: 'B', volume_48h: 5 })] });
+    const tags = [...document.querySelectorAll('.picks-table .tag.slow')];
+    expect(tags.map((tag) => tag.getAttribute('title'))).toEqual(['4 sales in 48 hours. Expect to wait for a buyer, and treat the price as a guess. Still a pick: its Priority already counts how rarely it sells, and still reaches the 20 a pick needs.']);
+  });
+
   // A preset that hides the picks is not a day without any.
   it('says why no pick shows and offers what brings them back', async () => {
     const waiting = [row({ sellable: 0 })];

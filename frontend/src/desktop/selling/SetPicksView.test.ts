@@ -160,6 +160,23 @@ it('labels a set under 5 sales as slow to sell, and says what a set to finish co
   expect(read(4)).toEqual(['slow to sell', '4 sales in 48 hours. Expect to wait for a buyer, and treat the price as a guess. You pay for the missing parts before it sells.']);
 });
 
+it('says a parts row is as slow as its slowest part, by name, not that the whole row is slow', () => {
+  const pick: SetPick = { action: 'list_spares', waiting: false, rows: [], waits: [], plat: 45, partsPlat: 45 };
+  const two = [spares.spares![0]!, { slug: 'chassis', name: 'Ivara Prime Chassis Blueprint', count: 1, price: 9 }];
+  const read = (more: Partial<SetReco>) => {
+    const reco = { ...spares, ...more } as SetReco;
+    const { row } = show(pick, { setRecos: [reco], setResult: { phase: 'done', error: null, value: [reco] } as unknown as DomainResult<SetReco[]> });
+    const label = row.querySelector('.slow');
+    const out = label && [label.firstChild!.textContent, label.getAttribute('title')];
+    cleanup();
+    return out;
+  };
+  expect(read({ sell_vol: 4, spares: two, slowest_part: 'Ivara Prime Chassis Blueprint' })).toEqual(['slowest part', 'Chassis Blueprint is the slowest of these parts: 4 sales in 48 hours. Expect to wait for a buyer for it, and treat its price as a guess.']);
+  expect(read({ sell_vol: 5, spares: two, slowest_part: 'Ivara Prime Chassis Blueprint' })).toBeNull();
+  // One part listed: the row is that part.
+  expect(read({ sell_vol: 4 })![0]).toBe('slow to sell');
+});
+
 it('says Wait with the reason Sell gives, and still lets the player list', async () => {
   const rows = [part('neuroptics', 'Ivara Prime Neuroptics Blueprint', { chosen: true })];
   const { onlist, row } = show({ action: 'wait', waiting: true, rows, waits: [{ slug: 'neuroptics', name: 'Ivara Prime Neuroptics Blueprint', why: 'dip near 90-day low' }], plat: 45, partsPlat: 45 });

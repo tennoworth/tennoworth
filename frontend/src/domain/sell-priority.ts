@@ -8,8 +8,8 @@ import { call } from './native';
 import { LIQUID_VOL, MIN_PICK_SCORE } from '../contracts/generated/web';
 import type { RowAdvice } from '../contracts/generated/web';
 
-/** The thin-book line the tags print and the Top-picks floor the picks
- *  tooltip prints, generated from market_domain::math::sell_priority. */
+/** The sales under which an item is slow to sell, and the Top-picks floor the
+ *  picks tooltip prints, generated from market_domain::math::sell_priority. */
 export { LIQUID_VOL, MIN_PICK_SCORE };
 
 const num = (v: unknown) => Number(v) || 0;

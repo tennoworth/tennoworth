@@ -10,18 +10,21 @@
 <script lang="ts">
   import { slowToSell } from '../domain/slow-to-sell';
 
-  let { volume, tag = false, more = '' }: {
+  let { volume, tag = false, more = '', label = t('table.slow'), about = slowWhy(volume) }: {
     volume: number;
     tag?: boolean;
     /** A consequence only this view has, after the shared explanation. */
     more?: string;
+    /** What the sales are of, when not of the whole row. */
+    label?: string;
+    about?: string;
   } = $props();
 
-  let why = $derived([slowWhy(volume), more].filter(Boolean).join(' '));
+  let why = $derived([about, more].filter(Boolean).join(' '));
 </script>
 
 {#if slowToSell(volume)}
-  <span class={['slow', { tag, note: !tag }]} title={why}>{t('table.slow')}{#if tag || more}<span class="sr-only">: {why}</span>{/if}</span>
+  <span class={['slow', { tag, note: !tag }]} title={why}>{label}{#if tag || more || label !== t('table.slow')}<span class="sr-only">: {why}</span>{/if}</span>
 {/if}
 
 <style>

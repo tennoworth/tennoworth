@@ -510,7 +510,7 @@
         <span class="pick-trade-count" title={t('sell.tradeRangeTitle')}>{t('sell.tradeRange', { lo, hi })}</span>
       {/if}
     </span>
-    <SlowToSell volume={p.volume_48h} tag />
+    <SlowToSell volume={p.volume_48h} tag more={t('sell.slowPick', { minScore: MIN_PICK_SCORE })} />
   </div>
   {/if}
 {/snippet}

@@ -88,7 +88,7 @@ export type InventoryPathInfo = { name: string, slug: string, category: string |
 
 export type InventoryRequest = { inventory: unknown, catalog: Array<[string, CatalogItem]>, market: InventoryMarket, };
 
-export type Liquidity = "sells-today" | "underpriced" | "few-players" | "slow-to-sell" | "unknown";
+export type Liquidity = "sells-today" | "underpriced" | "few-players" | "part-year" | "slow-to-sell" | "unknown";
 
 export type LoadoutName = {
 /**
@@ -206,7 +206,11 @@ availability?: { [key in string]: number }, };
 
 export type ScoredInventoryFact = { key: string, sellable: number, clearing_price: number, sell_score: number, patience: boolean, ducats: number | null, plat_per_100d: number | null, potential_plat: number, raw_value: number, medians_7d: Array<number>, median_90d: number | null, delta_90d_pct: number | null, timing: Timing, demand: DemandRead, };
 
-export type ScoringMarket = { items: { [key in string]: ScoringMarketEntry }, usage: Record<string, unknown>, set_to_parts: { [key in string]: UsageSet }, };
+export type ScoringMarket = { items: { [key in string]: ScoringMarketEntry }, usage: Record<string, unknown>, set_to_parts: { [key in string]: UsageSet },
+/**
+ * The day each prime came out, by set (the calendar's `released`).
+ */
+released: { [key in string]: string }, };
 
 export type ScoringMarketEntry = { vol: number | null, low_sell: number | null, avg: number | null, median_now: number | null, median_90d: number | null, thin_median: number | null, low5_avg: number | null, ducats: number | null, donch_top_90d: number | null, donch_bot_90d: number | null, top_buy: number | null, medians_7d: Array<number>, vol_28d: number | null, };
 
@@ -373,6 +377,11 @@ spares?: Array<SpareCopies>,
  * otherwise the slowest of the parts it lists.
  */
 sell_vol?: number,
+/**
+ * The part `sell_vol` is the sales of, when the row lists more than one
+ * part: the others sell at least as fast.
+ */
+slowest_part?: string,
 /**
  * What the row is worth at clearing prices: the uplift over the owned
  * parts for a set to complete, otherwise what its sets and spares sell

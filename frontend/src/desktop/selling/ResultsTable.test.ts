@@ -486,6 +486,17 @@ describe('one answer per row', () => {
       { name: true, volume: undefined, why: why[0] }, { name: false, volume: undefined, why: undefined }, { name: true, volume: undefined, why: why[2] }]);
   });
 
+  it('explains the label and the Played words in the column guide with one set of words and limits', async () => {
+    const { getByRole, container } = render(ResultsTable, { results: [ROW], deltas: new Map(), visibleColumns: ['name', 'sell_score', 'volume_48h', 'usage'] });
+    HTMLDialogElement.prototype.showModal ??= () => {};
+    await fireEvent.click(getByRole('button', { name: 'Column guide' }));
+    const guide = container.ownerDocument.body.textContent!;
+    expect(guide).toContain('Items below 3 trades / 48 h keep their priority but stay out of Top Picks.');
+    expect(guide).toContain('Under 5, the item is slow to sell');
+    expect(guide).toMatch(/“niche” sells though few players used it that year, and “slow” has under 5 sales in 48 hours/);
+    expect(guide).not.toMatch(/slow seller|thin/i);
+  });
+
   it('filters by the label, and leaves crowded its own chip and tag', async () => {
     const { container, getByRole } = render(ResultsTable, {
       results: [{ ...ROW, slug: 'slow', key: 'slow', name: 'Slow', volume_48h: 3 }, { ...ROW, slug: 'many', key: 'many', name: 'Many', volume_48h: 90, crowded: true }],

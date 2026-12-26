@@ -533,7 +533,7 @@ pub struct HealthInput {
     pub side: Option<OrderSide>,
     /// Items per trade.
     pub per_trade: Option<f64>,
-    /// Snapshot 48-hour volume of the listing's rank, for the thin-book mark;
+    /// Snapshot 48-hour volume of the listing's rank, for the slow to sell label;
     /// `null` when the snapshot does not describe that rank.
     pub vol: Option<f64>,
     /// Live top-of-book for this listing's tier; `null` = not checked.

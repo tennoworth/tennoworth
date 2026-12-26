@@ -65,6 +65,9 @@ pub struct ScoringMarket {
     pub usage: BTreeMap<String, Value>,
     #[serde(default)]
     pub set_to_parts: BTreeMap<String, UsageSet>,
+    /// The day each prime came out, by set (the calendar's `released`).
+    #[serde(default)]
+    pub released: BTreeMap<String, String>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 pub struct ScoreInventoryRequest {
@@ -100,6 +103,9 @@ pub enum Liquidity {
     Underpriced,
     /// Sells, though few players use it.
     FewPlayers,
+    /// Sells, but was out for only part of the usage year, so a low annual
+    /// share does not say how many play it.
+    PartYear,
     SlowToSell,
     Unknown,
 }
@@ -201,14 +207,20 @@ impl<'a> UsageIndex<'a> {
         if let Some(value) = self.usage.get(slug) {
             return (valid_usage(value), false);
         }
-        let usage = self
-            .parents
-            .get(slug)
-            .and_then(|p| p.as_ref())
-            .and_then(|parent| self.usage.get(parent))
-            .and_then(valid_usage);
+        let usage = self.usage.get(self.measured_on(slug)).and_then(valid_usage);
         let inherited = usage.is_some();
         (usage, inherited)
+    }
+
+    /// The item `slug`'s usage is measured on: itself, or the one set it is in.
+    fn measured_on<'k>(&'k self, slug: &'k str) -> &'k str {
+        if self.usage.contains_key(slug) {
+            return slug;
+        }
+        match self.parents.get(slug) {
+            Some(Some(parent)) => parent,
+            _ => slug,
+        }
     }
 }
 
@@ -361,6 +373,13 @@ pub fn price_timing(m: &ScoringMarketEntry) -> Timing {
     timing(current_median(m), m)
 }
 
+/// Whether an ISO `day` falls in `year` or later.
+fn released_since(day: &str, year: f64) -> bool {
+    day.get(..4)
+        .and_then(|y| y.parse::<f64>().ok())
+        .is_some_and(|y| y >= year)
+}
+
 pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInventoryFact>, String> {
     if !request.reserve_copies.is_finite() || request.reserve_copies < 0.0 {
         return Err("Reserve must be a nonnegative number".into());
@@ -424,7 +443,15 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
             Liquidity::SlowToSell
         } else if let Some(usage) = &usage {
             if usage.share < sell_priority::DEAD_SHARE {
-                Liquidity::FewPlayers
+                let released = request
+                    .market
+                    .released
+                    .get(usage_index.measured_on(&owned.slug));
+                if released.is_some_and(|day| released_since(day, usage.year)) {
+                    Liquidity::PartYear
+                } else {
+                    Liquidity::FewPlayers
+                }
             } else if priced.median_90d > 0.0 && clearing_price < priced.median_90d * 0.9 {
                 Liquidity::Underpriced
             } else {
@@ -535,6 +562,68 @@ mod tests {
                 );
             }
         }
+    }
+
+    // DE's share is a whole year's play. Gyre Prime came out on 10 December
+    // 2025, so its 0.11% covers three weeks and says nothing about how many
+    // play it. Volnus Prime was out all year: its share does.
+    #[test]
+    fn a_low_share_gets_no_usage_word_when_the_prime_came_out_that_year() {
+        let read = |released: Value, share: f64, vol: f64, slug: &str| {
+            let request: ScoreInventoryRequest = serde_json::from_value(serde_json::json!({
+                "owned": [[slug, { "count": 1, "name": "x", "type": "Misc", "slug": slug, "subtype": null, "kept_lvl": null, "leveled": 0 }]],
+                "market": {
+                    "items": { slug: { "vol": vol, "low_sell": 20, "avg": 20, "median_now": 20, "median_90d": 20 } },
+                    "usage": { "x_prime_set": { "name": "X Prime", "category": "Warframe", "year": 2025, "share": share, "peak_mr": 10, "by_mr": [1.0] } },
+                    "set_to_parts": { "x_prime_set": { "parts": [{ "slug": "x_prime_systems" }] } },
+                    "released": released,
+                },
+                "reserve_copies": 0, "spares_only": false,
+            }))
+            .unwrap();
+            let fact = score_inventory(request).unwrap().remove(0);
+            (fact.demand.liquidity, fact.sell_score)
+        };
+        let on = |day: &str| serde_json::json!({ "x_prime_set": day });
+        for slug in ["x_prime_set", "x_prime_systems"] {
+            assert_eq!(
+                read(on("2025-12-10"), 0.11, 408.0, slug).0,
+                Liquidity::PartYear
+            );
+            assert_eq!(
+                read(on("2025-01-01"), 0.11, 408.0, slug).0,
+                Liquidity::PartYear
+            );
+            assert_eq!(
+                read(on("2026-03-01"), 0.11, 408.0, slug).0,
+                Liquidity::PartYear
+            );
+            assert_eq!(
+                read(on("2024-12-31"), 0.13, 59.0, slug).0,
+                Liquidity::FewPlayers
+            );
+            // No known day, as for every item that is not a prime.
+            assert_eq!(
+                read(serde_json::json!({}), 0.11, 59.0, slug).0,
+                Liquidity::FewPlayers
+            );
+            assert_eq!(read(on("bad"), 0.11, 59.0, slug).0, Liquidity::FewPlayers);
+        }
+        // A part year only understates, so a share that is high anyway counts,
+        // and few sales are few whatever the year.
+        assert_eq!(
+            read(on("2025-12-10"), 0.4, 408.0, "x_prime_set").0,
+            Liquidity::SellsToday
+        );
+        assert_eq!(
+            read(on("2025-12-10"), 0.11, 4.0, "x_prime_set").0,
+            Liquidity::SlowToSell
+        );
+        // The word only: Priority weighs the share as before.
+        assert_eq!(
+            read(on("2025-12-10"), 0.11, 408.0, "x_prime_set").1,
+            read(on("2020-01-01"), 0.11, 408.0, "x_prime_set").1
+        );
     }
 
     #[test]

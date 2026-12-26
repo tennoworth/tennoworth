@@ -81,7 +81,8 @@ export async function scoreInventoryNative(owned: Map<string, OwnedRecord>, mark
   });
   const rows = await callDomain('score_inventory', {
     owned: [...owned].map(([key, rec]): [string, OwnedItem] => [key, { ...rec, subtype: rec.subtype ?? null, kept_lvl: rec.kept_lvl ?? null, leveled: rec.leveled ?? 0 }]),
-    market: { items, usage: market.usage ?? {}, set_to_parts: Object.fromEntries(Object.entries(market.set_to_parts ?? {}).map(([slug, entry]) => [slug, { parts: Array.isArray(entry?.parts) ? entry.parts : [] }])) },
+    market: { items, usage: market.usage ?? {}, set_to_parts: Object.fromEntries(Object.entries(market.set_to_parts ?? {}).map(([slug, entry]) => [slug, { parts: Array.isArray(entry?.parts) ? entry.parts : [] }])),
+      released: Object.fromEntries(Object.entries(market.calendar?.primes ?? {}).flatMap(([slug, prime]) => market.usage?.[slug] && prime.released ? [[slug, prime.released]] : [])) },
     reserve_copies: reserveCopies,
     spares_only: sparesOnly,
     availability: availability ? Object.fromEntries(availability) : undefined,

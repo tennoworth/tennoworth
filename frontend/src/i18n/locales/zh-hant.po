@@ -826,6 +826,12 @@ msgctxt "sell.restore"
 msgid "restore"
 msgstr "還原"
 
+#. After the explanation of “slow to sell”, on a Top pick.
+#, fuzzy
+msgctxt "sell.slowPick"
+msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
+msgstr "仍是首選：優先度已計入成交稀少，仍達到所需的 {minScore}。"
+
 #. Line under "Top picks".
 #, fuzzy
 #| msgid "Best sells right now: sell-now advice first, then by priority."
@@ -1684,8 +1690,9 @@ msgstr "你持有的物品都沒有達到「熱門」的流動性門檻。"
 
 #. Empty state.
 #, fuzzy
+#| msgid "Trending hides thin-volume rows and penny items so the Δ-sort surfaces real movers."
 msgctxt "sell.emptyTrendingBody"
-msgid "Trending hides thin-volume rows and penny items so the Δ-sort surfaces real movers."
+msgid "Trending hides rows with few sales and penny items so the Δ-sort surfaces real movers."
 msgstr "「熱門」會隱藏成交量低的列和便宜小物，讓 Δ 排序呈現真正有漲跌的物品。"
 
 #. Empty state heading.
@@ -2228,9 +2235,10 @@ msgstr "沒有在售賣單時，改用 可出售 × 均價"
 
 #. Column guide: Priority. Keep the formula as written.
 #, fuzzy
+#| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
-msgstr "優先度排序，不是每日預期白金。Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price；之後 DE 使用率套用 0.75×–1.25× 的有界權重。缺少或無效的使用率視為中性。成交價是最低的線上賣單，並與該物品近期的實際售價對照：低於其三分之一的賣單改用該售價，高於 1.5× 的賣單以此為上限，這樣單一惡意低價或離譜高價的賣單不會影響一列。48 小時內少於 3 筆交易的物品保留優先度並帶「滯銷」標籤，但不進入首選。"
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority but stay out of Top Picks."
+msgstr "優先度排序，不是每日預期白金。Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price；之後 DE 使用率套用 0.75×–1.25× 的有界權重。缺少或無效的使用率視為中性。成交價是最低的線上賣單，並與該物品近期的實際售價對照：低於其三分之一的賣單改用該售價，高於 1.5× 的賣單以此為上限，這樣單一惡意低價或離譜高價的賣單不會影響一列。48 小時內少於 3 筆交易的物品保留優先度，但不進入首選。"
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -2280,6 +2288,12 @@ msgstr "最新每日中位價與 90 天中位數的比較。"
 msgctxt "table.help.delta_90d_pct.dir"
 msgid "▲ = price rising into a peak (sell now); ▼ = sliding"
 msgstr "▲ = 價格正往高點上漲（現在賣）；▼ = 下滑中"
+
+#. Column guide: Played. fast, cheap, niche and slow are the words the column shows.
+#, fuzzy
+msgctxt "table.help.usage"
+msgid "How much players use the item: its share of all use in its category over the latest year Digital Extremes has published. ↑ marks a part, which shows the share of its set. The word sets that against sales: “{fast}” is played and selling, “{cheap}” is also priced under its usual level, “{niche}” sells though few players used it that year, and “{slow}” has under {volume} sales in 48 hours. A prime that came out during that year with a low share gets no word, because the share covers only part of the year."
+msgstr "玩家使用該物品的程度：在 Digital Extremes 公布的最近一年裡，它占所屬類別使用量的比例。↑ 表示部件，顯示其套裝的比例。旁邊的詞結合了成交情況：「{fast}」有人用且賣得動，「{cheap}」價格還低於平常，「{niche}」有成交但那一年使用者很少，「{slow}」48 小時內成交少於 {volume} 次。那一年推出且占比低的 Prime 不標詞，因為占比只涵蓋了部分年份。"
 
 #. Column guide: Advice. "Sell now" and "Wait" are the two verdicts the column shows.
 #, fuzzy
@@ -4974,6 +4988,19 @@ msgctxt "sets.listAnyway"
 msgid "List anyway"
 msgstr "仍然上架"
 
+#. Under the sales figure of a row listing several parts: the figure is that of the part that sells slowest.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sets.slowestPart"
+msgid "slowest part"
+msgstr "最慢部件"
+
+#. Explanation of “slowest part”; part is a name such as "Neuroptics Blueprint".
+#, fuzzy
+msgctxt "sets.slowestWhy"
+msgid "{part} is the slowest of these parts: {count, plural, =0 {no sales} one {# sale} other {# sales}} in 48 hours. Expect to wait for a buyer for it, and treat its price as a guess."
+msgstr "這些部件中 {part} 賣得最慢：48 小時內{count, plural, =0 {沒有成交} other {成交 # 次}}。需要等待買家，其價格僅供估算。"
+
 #. After the explanation of “slow to sell”, for a set the player would buy parts to finish.
 #, fuzzy
 msgctxt "sets.slowBuy"
@@ -5777,9 +5804,16 @@ msgstr "有人使用也有成交，但價格低於自身基準"
 
 #. Tooltip part.
 #, fuzzy
+#| msgid "it sells, but few players use it"
 msgctxt "demand.phrase.few-players"
-msgid "it sells, but few players use it"
-msgstr "有成交，但使用的玩家很少"
+msgid "it sells, but few players used it in {year}"
+msgstr "有成交，但 {year} 年使用的玩家很少"
+
+#. Tooltip part: a prime released during the year the usage covers.
+#, fuzzy
+msgctxt "demand.phrase.part-year"
+msgid "out for only part of {year}, so the share does not say how many play it"
+msgstr "{year} 年只推出了一部分時間，因此該占比不能說明有多少人使用"
 
 #. Tooltip part.
 #, fuzzy

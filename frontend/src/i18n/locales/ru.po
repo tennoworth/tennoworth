@@ -826,6 +826,12 @@ msgctxt "sell.restore"
 msgid "restore"
 msgstr "вернуть"
 
+#. After the explanation of “slow to sell”, on a Top pick.
+#, fuzzy
+msgctxt "sell.slowPick"
+msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
+msgstr "Всё равно в подборке: приоритет уже учитывает редкие продажи и всё же достигает нужных {minScore}."
+
 #. Line under "Top picks".
 #, fuzzy
 #| msgid "Best sells right now: sell-now advice first, then by priority."
@@ -1684,8 +1690,9 @@ msgstr "Ничто из имеющегося не проходит порог л
 
 #. Empty state.
 #, fuzzy
+#| msgid "Trending hides thin-volume rows and penny items so the Δ-sort surfaces real movers."
 msgctxt "sell.emptyTrendingBody"
-msgid "Trending hides thin-volume rows and penny items so the Δ-sort surfaces real movers."
+msgid "Trending hides rows with few sales and penny items so the Δ-sort surfaces real movers."
 msgstr "«В тренде» скрывает строки с малым объёмом и копеечные предметы, чтобы сортировка по Δ показывала реальные движения."
 
 #. Empty state heading.
@@ -2228,9 +2235,10 @@ msgstr "если активных лотов на продажу нет, счи�
 
 #. Column guide: Priority. Keep the formula as written.
 #, fuzzy
+#| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
-msgstr "Ранг приоритета, а не ожидаемая платина в день. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; затем использование в DE применяет ограниченный вес 0,75×–1,25×. Отсутствующее или неверное использование нейтрально. Цена сбыта — самое низкое живое предложение, сверенное с ценой недавних продаж: предложение ниже трети этой цены заменяется ею, а выше 1,5× ограничивается этим уровнем, чтобы одно троллинговое или завышенное предложение не сдвигало строку. Предметы ниже 3 сделок / 48 ч сохраняют приоритет и получают тег «неходовой», но не попадают в лучшие варианты."
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority but stay out of Top Picks."
+msgstr "Ранг приоритета, а не ожидаемая платина в день. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; затем использование в DE применяет ограниченный вес 0,75×–1,25×. Отсутствующее или неверное использование нейтрально. Цена сбыта — самое низкое живое предложение, сверенное с ценой недавних продаж: предложение ниже трети этой цены заменяется ею, а выше 1,5× ограничивается этим уровнем, чтобы одно троллинговое или завышенное предложение не сдвигало строку. Предметы ниже 3 сделок / 48 ч сохраняют приоритет, но не попадают в лучшие варианты."
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -2280,6 +2288,12 @@ msgstr "Последняя дневная медиана к медиане за 
 msgctxt "table.help.delta_90d_pct.dir"
 msgid "▲ = price rising into a peak (sell now); ▼ = sliding"
 msgstr "▲ = цена растёт к пику (продавайте); ▼ = снижается"
+
+#. Column guide: Played. fast, cheap, niche and slow are the words the column shows.
+#, fuzzy
+msgctxt "table.help.usage"
+msgid "How much players use the item: its share of all use in its category over the latest year Digital Extremes has published. ↑ marks a part, which shows the share of its set. The word sets that against sales: “{fast}” is played and selling, “{cheap}” is also priced under its usual level, “{niche}” sells though few players used it that year, and “{slow}” has under {volume} sales in 48 hours. A prime that came out during that year with a low share gets no word, because the share covers only part of the year."
+msgstr "Насколько игроки пользуются предметом: его доля в категории за последний год, опубликованный Digital Extremes. ↑ отмечает часть, для которой показана доля набора. Слово сопоставляет её с продажами: «{fast}» - используется и продаётся, «{cheap}» - ещё и дешевле обычного, «{niche}» - продаётся, хотя в тот год пользовались немногие, «{slow}» - меньше {volume} продаж за 48 часов. Прайм, вышедший в тот год и с малой долей, остаётся без слова: доля охватывает лишь часть года."
 
 #. Column guide: Advice. "Sell now" and "Wait" are the two verdicts the column shows.
 #, fuzzy
@@ -4974,6 +4988,19 @@ msgctxt "sets.listAnyway"
 msgid "List anyway"
 msgstr "Всё равно"
 
+#. Under the sales figure of a row listing several parts: the figure is that of the part that sells slowest.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sets.slowestPart"
+msgid "slowest part"
+msgstr "самая медленная"
+
+#. Explanation of “slowest part”; part is a name such as "Neuroptics Blueprint".
+#, fuzzy
+msgctxt "sets.slowestWhy"
+msgid "{part} is the slowest of these parts: {count, plural, =0 {no sales} one {# sale} other {# sales}} in 48 hours. Expect to wait for a buyer for it, and treat its price as a guess."
+msgstr "{part} продаётся медленнее остальных частей: {count, plural, =0 {нет продаж} one {# продажа} few {# продажи} many {# продаж} other {# продажи}} за 48 часов. Покупателя придётся ждать, а цену считайте приблизительной."
+
 #. After the explanation of “slow to sell”, for a set the player would buy parts to finish.
 #, fuzzy
 msgctxt "sets.slowBuy"
@@ -5777,9 +5804,16 @@ msgstr "в игре и в торговле, но цена ниже собств�
 
 #. Tooltip part.
 #, fuzzy
+#| msgid "it sells, but few players use it"
 msgctxt "demand.phrase.few-players"
-msgid "it sells, but few players use it"
-msgstr "продаётся, но пользуются немногие"
+msgid "it sells, but few players used it in {year}"
+msgstr "продаётся, но в {year} году пользовались немногие"
+
+#. Tooltip part: a prime released during the year the usage covers.
+#, fuzzy
+msgctxt "demand.phrase.part-year"
+msgid "out for only part of {year}, so the share does not say how many play it"
+msgstr "вышло лишь в течение {year} года, поэтому доля не показывает, сколько игроков пользуются"
 
 #. Tooltip part.
 #, fuzzy

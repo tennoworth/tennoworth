@@ -250,6 +250,7 @@
         "extras_plat": 14,
         "spares": [{"slug": "a", "name": "a", "count": 3, "price": 0}, {"slug": "b", "name": "b", "count": 1, "price": 14}],
         "sell_vol": 0,
+        "slowest_part": "a",
         "net_plat": 14
       }
     ]
@@ -1379,6 +1380,7 @@
         "extras_plat": 55.5,
         "spares": [{"slug": "a", "name": "a", "count": 1, "price": 16.5}, {"slug": "c", "name": "c", "count": 3, "price": 13}],
         "sell_vol": 2,
+        "slowest_part": "c",
         "net_plat": 55.5
       },
       {
@@ -1419,6 +1421,7 @@
         "extras_plat": 55.5,
         "spares": [{"slug": "a", "name": "a", "count": 1, "price": 16.5}, {"slug": "c", "name": "c", "count": 3, "price": 13}],
         "sell_vol": 2,
+        "slowest_part": "c",
         "net_plat": 55.5
       }
     ]
@@ -4127,6 +4130,7 @@
         "extras_plat": 87,
         "spares": [{"slug": "c", "name": "c", "count": 3, "price": 15}, {"slug": "d", "name": "d", "count": 2, "price": 21}],
         "sell_vol": 4,
+        "slowest_part": "d",
         "net_plat": 87
       }
     ]
@@ -5369,6 +5373,7 @@
         "extras_plat": 177,
         "spares": [{"slug": "a", "name": "a", "count": 4, "price": 28.5}, {"slug": "b", "name": "b", "count": 1, "price": 7}, {"slug": "d", "name": "d", "count": 4, "price": 14}],
         "sell_vol": 0,
+        "slowest_part": "d",
         "net_plat": 177
       },
       {
@@ -5409,6 +5414,7 @@
         "extras_plat": 177,
         "spares": [{"slug": "a", "name": "a", "count": 4, "price": 28.5}, {"slug": "b", "name": "b", "count": 1, "price": 7}, {"slug": "d", "name": "d", "count": 4, "price": 14}],
         "sell_vol": 0,
+        "slowest_part": "d",
         "net_plat": 177
       }
     ]
@@ -6618,6 +6624,7 @@
         "extras_plat": 7.5,
         "spares": [{"slug": "c", "name": "c", "count": 1, "price": 1.5}, {"slug": "d", "name": "d", "count": 2, "price": 3}],
         "sell_vol": 2,
+        "slowest_part": "c",
         "net_plat": 7.5
       }
     ]
@@ -8001,6 +8008,7 @@
         "extras_plat": 60,
         "spares": [{"slug": "a", "name": "a", "count": 1, "price": 9}, {"slug": "c", "name": "c", "count": 2, "price": 25.5}],
         "sell_vol": 8,
+        "slowest_part": "a",
         "net_plat": 60
       },
       {
@@ -8041,6 +8049,7 @@
         "extras_plat": 60,
         "spares": [{"slug": "a", "name": "a", "count": 1, "price": 9}, {"slug": "c", "name": "c", "count": 2, "price": 25.5}],
         "sell_vol": 8,
+        "slowest_part": "a",
         "net_plat": 60
       }
     ]
@@ -9420,6 +9429,7 @@
         "extras_plat": 82,
         "spares": [{"slug": "b", "name": "b", "count": 2, "price": 25.5}, {"slug": "c", "name": "c", "count": 1, "price": 31}],
         "sell_vol": 5,
+        "slowest_part": "c",
         "net_plat": 82
       }
     ]

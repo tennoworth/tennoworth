@@ -426,7 +426,7 @@ type: OrderSide,
  */
 perTrade?: number | null,
 /**
- * Snapshot 48-hour volume of the listing's rank, for the thin-book mark;
+ * Snapshot 48-hour volume of the listing's rank, for the slow to sell label;
  * `null` when the snapshot does not describe that rank.
  */
 vol?: number | null,
@@ -1583,6 +1583,11 @@ spares?: Array<SpareCopies>,
  * otherwise the slowest of the parts it lists.
  */
 sell_vol?: number,
+/**
+ * The part `sell_vol` is the sales of, when the row lists more than one
+ * part: the others sell at least as fast.
+ */
+slowest_part?: string,
 /**
  * What the row is worth at clearing prices: the uplift over the owned
  * parts for a set to complete, otherwise what its sets and spares sell
