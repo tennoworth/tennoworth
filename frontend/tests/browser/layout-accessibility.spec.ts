@@ -232,3 +232,33 @@ async function turn(page: Page, field: Locator) {
   }
   await expect(field).toHaveValue(value);
 }
+
+test('an empty or unfinished price rule offset is refused and the saved one stays', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample');
+  await open(page, 'Settings');
+  const offset = page.locator('#price-rule-offset');
+  const example = page.getByTestId('price-rule-example');
+  const refusal = page.getByRole('alert').filter({ hasText: 'Enter a whole number from -50 to 50.' });
+  const enter = async (keys: string) => {
+    await offset.press('Control+a');
+    await offset.press('Backspace');
+    if (keys) await page.keyboard.type(keys);
+    await offset.press('Tab');
+  };
+  await enter('-3');
+  await expect(example).toContainText('17p');
+  for (const keys of ['', '1e']) {
+    await enter(keys);
+    await expect(refusal, `"${keys}"`).toBeVisible();
+    await expect(offset).toHaveValue('-3');
+    await expect(example).toContainText('17p');
+    // A good value clears the refusal, so the next one is seen to raise its own.
+    await enter('-4');
+    await expect(refusal).toHaveCount(0);
+    await enter('-3');
+    await expect(example).toContainText('17p');
+  }
+  await enter('0');
+  await expect(example).toContainText('suggests 20p');
+  await expect(refusal).toHaveCount(0);
+});

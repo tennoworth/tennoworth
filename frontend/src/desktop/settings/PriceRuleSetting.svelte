@@ -33,7 +33,7 @@
 
   function changeOffset(input: HTMLInputElement) {
     const value = Number(input.value);
-    if (!Number.isInteger(value) || value < MIN_PRICE_OFFSET || value > MAX_PRICE_OFFSET) {
+    if (input.value.trim() === '' || !Number.isInteger(value) || value < MIN_PRICE_OFFSET || value > MAX_PRICE_OFFSET) {
       offsetError = t('settings.priceOffsetRange', { min: String(MIN_PRICE_OFFSET), max: String(MAX_PRICE_OFFSET) });
       input.value = String(pricing.rule.offset);
       return;
