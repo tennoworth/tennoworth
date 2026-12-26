@@ -152,12 +152,12 @@ impl MarketData {
             if live.sells.len() < FULL_REPLY_ASKS || sellers.len() < FALL_SELLERS {
                 return LiveReward::SavedUpTo(whole(sales));
             }
-            let middle = sellers.len() / 2;
-            return LiveReward::Price(whole(if sellers.len() % 2 == 0 {
-                (sellers[middle - 1] + sellers[middle]) / 2.0
-            } else {
-                sellers[middle]
-            }));
+            let middle = sellers
+                .get((sellers.len() - 1) / 2)
+                .zip(sellers.get(sellers.len() / 2));
+            return middle.map_or(LiveReward::Unknown, |(low, high)| {
+                LiveReward::Price(whole(low.midpoint(*high)))
+            });
         }
         whole_value(&PricedEntry {
             low_sell: ask,
