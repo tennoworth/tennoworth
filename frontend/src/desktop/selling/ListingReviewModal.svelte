@@ -176,6 +176,8 @@
                       <br /><span id="review-{i}-set" class={taken ? 'caution' : 'muted'}>{t(taken ? 'review.takesSet' : 'review.breaksSet', { count: taken || row.breaks_set })}</span>
                     {/if}
                     {#if row.held}<br /><span class="muted">{t(row.include ? 'review.adviceHoldTicked' : 'review.adviceHold')}</span>{/if}
+                    {const askNote = $derived(controller.lowestAskNote(i))}
+                    {#if askNote}<br /><span class="muted">{askNote}</span>{/if}
                     {#if !controller.hasSession}
                       {const lot = $derived(controller.review.lots[i] ?? 1)}
                       {#if lot > 1 || (row.bulk && row.listed > 0)}<br /><span class="muted">{t('review.lotNote', { units: lot, lot: row.platinum * lot })}</span>{/if}
@@ -479,6 +481,7 @@
   input[type="number"].off { border-color: var(--warn); border-style: dashed; }
   /* As .ui-field: a value the send would refuse is marked invalid. */
   input[type="number"][aria-invalid="true"] { border-color: var(--bad); }
+  input[type="number"]:is(.off, [aria-invalid="true"]):focus-visible { outline-offset: 1px; }
   footer {
     display: flex;
     justify-content: space-between;

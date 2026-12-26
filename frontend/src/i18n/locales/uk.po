@@ -3149,15 +3149,14 @@ msgstr "Закрити перевірку"
 #. Dialog introduction during a trade session.
 #, fuzzy
 msgctxt "review.leadSession"
-msgid "New listings start <b>hidden</b>. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
-msgstr "Нові лоти з’являються <b>прихованими</b>. Наявні лоти зберігають свою видимість. Кількість замінює поточну в лотах; ранг лишається на перевіреному рівні без прокачування."
+msgid "New listings start <b>hidden</b>. Default price is the lowest live ask, checked against recent sales, so an ask far above them can't pull it up. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
+msgstr "Нові лоти з’являються <b>прихованими</b>. Типова ціна - найнижча активна ціна продажу, звірена з недавніми продажами, тож лот, набагато дорожчий за них, її не завищить. Наявні лоти зберігають свою видимість. Кількість замінює поточну в лотах; ранг лишається на перевіреному рівні без прокачування."
 
 #. Dialog introduction. A troll listing is an absurdly low price meant to mislead.
 #, fuzzy
-#| msgid "Review every row. Default price is the estimated clearing price - the lowest live ask, sanity-clamped against the recent median so a lone troll listing can't set it (floored at 5p). Rank 0 = unranked; set a rank only if you're listing a leveled copy. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility."
 msgctxt "review.lead"
-msgid "Review every row. Default price is the estimated clearing price - the lowest live ask, sanity-clamped against the recent median so a lone troll listing can't set it (floored at 5p). Rank 0 = unranked; a row of ranked copies names its rank after the item. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility."
-msgstr "Перевірте кожен рядок. Типова ціна - орієнтовна ціна продажу: найнижча активна ціна продажу, обмежена недавньою медіаною, щоб одиничний тролівський лот не міг її задати (мінімум 5p). Ранг 0 = без прокачування; вказуйте ранг, лише якщо виставляєте прокачану копію. Нові лоти з’являються <b>прихованими</b>. Оновлення замінюють наявну кількість і зберігають видимість."
+msgid "Review every row. Default price is the estimated clearing price - the lowest live ask, checked against recent sales so a lone troll listing can't drag it down and an ask far above recent sales can't pull it up (floored at 5p). Rank 0 = unranked; a row of ranked copies names its rank after the item. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility."
+msgstr "Перевірте кожен рядок. Типова ціна - орієнтовна ціна збуту: найнижча активна ціна продажу, звірена з недавніми продажами, щоб одиничний тролівський лот не міг її занизити, а лот, набагато дорожчий за ці продажі, - завищити (мінімум 5p). Ранг 0 = без прокачування; рядок прокачаних копій показує ранг після назви. Нові лоти з’являються <b>прихованими</b>. Оновлення замінюють наявну кількість і зберігають видимість."
 
 #. After the trade session line: the trades this batch may add.
 #, fuzzy
@@ -3500,6 +3499,24 @@ msgstr "Ваша ціна ({price}p) набагато нижча за найни
 msgctxt "review.underAskSoldMedian"
 msgid "Your price ({price}p) is well under the lowest ask ({ask}p), while its 90-day median sale is {sold}p: you may be able to ask for more."
 msgstr "Ваша ціна ({price}p) набагато нижча за найнижчу ціну продажу ({ask}p), а медіана продажів за 90 днів - {sold}p: можливо, варто просити більше."
+
+#. Tooltip on a price with two cautions. {first} is a sentence without its closing full stop and {second} a whole sentence; write what stands between two sentences in this language.
+#, fuzzy
+msgctxt "review.twoCautions"
+msgid "{first}. {second}"
+msgstr "{first}. {second}"
+
+#. Note under an item name: the cheapest seller, when the suggested price sits well under it.
+#, fuzzy
+msgctxt "review.lowestAsk"
+msgid "Lowest ask {ask}p: you may be able to ask more"
+msgstr "Найнижча ціна {ask}p: можливо, варто просити більше"
+
+#. Note under an item name: the cheapest seller beside what the item has recently sold for, when the suggested price sits well under that ask. Keep it short.
+#, fuzzy
+msgctxt "review.lowestAskSold"
+msgid "Lowest ask {ask}p, sold for about {sold}p: you may be able to ask more"
+msgstr "Найнижча ціна {ask}p, продавався приблизно за {sold}p: можливо, варто просити більше"
 
 #. Why Send is off, on the price field.
 #, fuzzy

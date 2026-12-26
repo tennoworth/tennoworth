@@ -88,6 +88,16 @@ describe('ListingReviewModal', () => {
     expect(screen.queryByText(/sells better whole/)).toBeNull();
   });
 
+  // What takes the copy comes first, then what it may earn, then the listing.
+  it('keeps every note of one row, in a fixed order', () => {
+    openModal({ rows: [{ slug: 'arcane_energize', name: 'Arcane Energize', owned: 9, sellable: 7, listed: 2, bulk: true, breaks_set: 1, proposed_quantity: 9,
+      low_sell: 50, avg_price: 20, clearing_price: 20, row_advice: { act: 'wait', basis: 'calendar' } }] });
+    const cell = screen.getByText(/takes 1 copy from a set/).closest('td')!;
+    const notes = [/^This quantity takes 1 copy/, /^Advice/, /^Lowest ask 50p, sold for about 20p/, /a lot$/, /^2 already listed/];
+    const lines = [...cell.querySelectorAll('br + span')].map(line => line.textContent ?? '');
+    expect(lines.map((line, i) => notes[i]?.test(line) ? 'ok' : line)).toEqual(notes.map(() => 'ok'));
+  });
+
   // A bulk listing goes out in the lot the Sell pane counted its trades with,
   // not one the order planner picks unseen: 9 copies, 3 a trade.
   it('shows and sends a bulk row in the lot its quantity divides into', async () => {
@@ -149,6 +159,42 @@ describe('ListingReviewModal', () => {
     await fireEvent.input(price, { target: { value: '10' } });
     expect((send as HTMLButtonElement).disabled).toBe(false);
     expect(price.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  // Athodai Receiver on 22 December: a player who never hovers the price field
+  // listed 20p under the cheapest seller without seeing there was a choice.
+  it('says in the row when the lowest ask is well over the price, until the price is not', async () => {
+    const row = { ...rows[1], low_sell: 50, avg_price: 19.8, volume_48h: 21, clearing_price: 29.7 };
+    openModal({ rows: [row] });
+    const line = 'Lowest ask 50p, sold for about 20p: you may be able to ask more';
+    expect(screen.getByText(line).closest('td')?.textContent).toContain('Ash Prime Blueprint');
+    const price = screen.getByLabelText('Price for Ash Prime Blueprint, platinum');
+    await fireEvent.input(price, { target: { value: '50' } });
+    expect(screen.queryByText(line)).toBeNull();
+    cleanup();
+    openModal({ rows: [{ ...row, avg_price: 0 }] });
+    expect(screen.getByText('Lowest ask 50p: you may be able to ask more')).toBeTruthy();
+    cleanup();
+    openModal({ rows: [{ ...row, low_sell: 30 }] });
+    expect(screen.queryByText(/^Lowest ask/)).toBeNull();
+  });
+
+  it("says why a Trade Session's price can sit under the asks", () => {
+    openModal({ rows: [{ ...rows[1], session: { snapshot_id: 1, utc_day: 20774, budget: 3 } }] });
+    expect(screen.getByText(/checked against recent sales, so an ask far above them can't pull it up/)).toBeTruthy();
+  });
+
+  // Arcane Swindle Helmet opens with both: far off its average, and well
+  // under the cheapest seller.
+  it('reads two cautions on one price as two sentences', () => {
+    openModal({ rows: [{ ...rows[1], low_sell: 599, avg_price: 799, volume_48h: 1, clearing_price: 450 }] });
+    expect(screen.getByLabelText('Price for Ash Prime Blueprint, platinum').getAttribute('title')).toBe(
+      'More than 30% off the 48h average (799p) - double-check before sending. Your price (450p) is well under the lowest ask (599p), while the item sold for 799p on average in the last 48h: you may be able to ask for more.');
+  });
+
+  it('introduces a suggested price as checked against a high ask as well as a low one', () => {
+    openModal();
+    expect(screen.getByText(/lone troll listing can't drag it down and an ask far above recent sales can't pull it up/)).toBeTruthy();
   });
 
   // The snapshot gives an item with no trade in 48 hours its 90-day median as

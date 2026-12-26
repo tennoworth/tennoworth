@@ -324,8 +324,13 @@ pub(crate) fn bulk_lot(quantity: f64, platinum: f64) -> f64 {
 /// one: past 500p a copy, six go three a trade instead of six. Never under
 /// `MIN_PLATINUM`; the cases are `tests/fixtures/listing-price/cases.json`.
 pub fn listing_price(request: &ListingPriceRequest) -> f64 {
+    price_before_minimum(request).max(f64::from(MIN_PLATINUM))
+}
+
+/// What [`listing_price`] would ask if warframe.market took any price.
+pub(crate) fn price_before_minimum(request: &ListingPriceRequest) -> f64 {
     let ask = request.ask.ceil();
-    let price = match request.rule.filter(|_| !request.session) {
+    match request.rule.filter(|_| !request.session) {
         None => ask,
         Some(rule) => {
             let evidence = PriceEvidence {
@@ -340,8 +345,7 @@ pub fn listing_price(request: &ListingPriceRequest) -> f64 {
             };
             (whole_lot(target, lot) / lot).floor()
         }
-    };
-    price.max(f64::from(MIN_PLATINUM))
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, TS)]

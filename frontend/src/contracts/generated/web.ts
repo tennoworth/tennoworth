@@ -1813,6 +1813,10 @@ avg: number,
  */
 vol?: number | null,
 /**
+ * The clearing price the suggestion was worked out from.
+ */
+clearing_price: number,
+/**
  * The snapshot's lowest ask at the row's rank or size, compared with until
  * a live check answers.
  */
