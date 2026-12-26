@@ -121,9 +121,6 @@ const isException = (file: string, { selector, decl }: { selector: string; decl:
   scaleExceptions.some((e) => e.file === file && e.selector === selector && e.decl === decl);
 
 describe('number fields', () => {
-  // Chromium steps a focused number under the wheel. The keep editor and the
-  // Filters fields are being changed elsewhere and take the attachment there.
-  const later = ['ProtectedPlan.svelte', 'SellPane.svelte'];
   type Tag = AST.RegularElement | AST.SvelteElement;
   type Expression = AST.SvelteElement['tag'];
   /** Every value written out for an expression, with ? for one known only at run time. */
@@ -152,7 +149,6 @@ describe('number fields', () => {
     return found;
   };
   const looseIn = (sources: Record<string, string>) => Object.entries(sources)
-    .filter(([file]) => !later.some((name) => file.endsWith(`/${name}`)))
     .flatMap(([file, source]) => looseFields(source).map((field) => `${file.split('/').at(-1)}: ${field}`));
   it('hold their value under the mouse wheel', () => {
     expect(looseIn(files)).toEqual([]);

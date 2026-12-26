@@ -29,6 +29,7 @@
   import Rich from '../../ui/Rich.svelte';
   import Missing from '../../ui/Missing.svelte';
   import { shimmer } from '../../ui/shimmer';
+  import { steadyNumber } from '../../ui/steady-number';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import { weekendNudge } from '../../domain/weekend';
   import type { MessageKey } from '../../i18n/en';
@@ -582,12 +583,12 @@
       <div class="filters">
         <label>
           {t('sell.minPrice')}
-          <input type="number" bind:value={minPrice} min="0" step="1" style="width:60px" />
+          <input type="number" {@attach steadyNumber} bind:value={minPrice} min="0" step="1" style="width:60px" />
           <span class="muted">p</span>
         </label>
         <label title={t('sell.minOwnedTitle')}>
           {t('sell.minOwned')}
-          <input type="number" bind:value={minOwned} min="1" step="1" style="width:50px" />
+          <input type="number" {@attach steadyNumber} bind:value={minOwned} min="1" step="1" style="width:50px" />
         </label>
         <span class="field">
           {t('sell.type')}
@@ -595,7 +596,7 @@
         </span>
         <label title={t('sell.hideRankedTitle')}>
           {t('sell.hideRanked')}
-          <input type="number" bind:value={hideAtLvl} min="0" max={HIDE_RANKED_OFF} step="1" style="width:55px" />
+          <input type="number" {@attach steadyNumber} bind:value={hideAtLvl} min="0" max={HIDE_RANKED_OFF} step="1" style="width:55px" />
         </label>
         {#if onkeep}<button type="button" class="btn" title={t('sell.keepFromFilters')} onclick={onkeep}>{t('keep.change')}</button>{/if}
       </div>
