@@ -1,10 +1,16 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import type { MessageKey } from '../../i18n/en';
   import { t } from '../../i18n/i18n.svelte';
   import { focusLater } from '../../ui/keyboard-actions';
   import type { FilterController, View } from '../selling/filters.svelte';
 
-  let { filters, gaming = false }: { filters: Pick<FilterController, 'skippedView'>; gaming?: boolean } = $props();
+  let { filters, gaming = false, ondismissed }: {
+    filters: Pick<FilterController, 'skippedView'>;
+    gaming?: boolean;
+    /** Moves the focus on, where the view's heading is not the place for it. */
+    ondismissed?: () => void;
+  } = $props();
 
   const LABELS: Record<View, MessageKey> = {
     sell: 'shell.nav.sell', session: 'shell.nav.session', sets: 'shell.nav.sets', relics: 'shell.nav.relics', rivens: 'shell.nav.rivens',
@@ -13,7 +19,8 @@
   };
   function dismiss() {
     filters.skippedView = null;
-    focusLater();
+    if (ondismissed) void tick().then(ondismissed);
+    else focusLater();
   }
 </script>
 

@@ -12,6 +12,7 @@
   import { hiddenNames } from '../selling/hidden-names';
   import { plat } from '../../ui/format';
   import { busy } from '../../ui/keyboard-actions';
+  import { nextStep } from './navigator';
 
   let { hidden, onopenhidden, results, market, priceRule, bulkSlugs, liveListed = () => 0, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, tradeAllowance, adviceError, adviceRetrying, historyNote, calculationError, marketLoadError, marketReloading, onreloadmarket, onlist, oncheck, onretry, noPicks = 'none', onkeep, ondefaultview }: {
     /** Why no pick shows, and the way out of the two the pad cannot reach. */
@@ -100,7 +101,7 @@
   let hiddenShown = $derived(!!hidden?.line.length);
   $effect.pre(() => {
     if (hiddenShown || !hiddenLine?.contains(document.activeElement)) return;
-    void tick().then(() => (section?.querySelector<HTMLElement>('.gm-list .gm-row') ?? section?.querySelector<HTMLElement>('[data-pad-default]'))?.focus());
+    void tick().then(() => section && nextStep(section)?.focus());
   });
 
   export function secondary() {

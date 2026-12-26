@@ -113,6 +113,11 @@ export function recoverFocus(root: HTMLElement, last: DOMRect | null): boolean {
   // gives it up to the first control that appears there.
   const resting = active instanceof HTMLElement && active.isConnected && active.dataset.padRest !== undefined ? active : null;
   if (active && active !== document.body && active.isConnected && !resting) return false;
+  if (resting?.dataset.padRest === 'step') {
+    const next = nextStep(resting.closest<HTMLElement>('.gm-pane') ?? root);
+    next?.focus({ preventScroll: true });
+    return !!next;
+  }
   const candidates = focusables(resting?.closest<HTMLElement>('.gm-pane') ?? scope(root));
   if (!candidates.length) {
     if (resting) return false;
@@ -135,9 +140,25 @@ export function recoverFocus(root: HTMLElement, last: DOMRect | null): boolean {
   return true;
 }
 
-function rest(heading: HTMLElement) {
+/** What a section is for: its best pick, else the step it asks for. */
+export function nextStep(pane: HTMLElement): HTMLElement | null {
+  return pane.querySelector<HTMLElement>('.gm-list .gm-row') ?? pane.querySelector<HTMLElement>('[data-pad-default]:not([disabled])');
+}
+
+/** For a line above the section that leaves with the cursor on it. The control
+ *  nearest to it may list every pick, or act on a listing the player did not
+ *  come to; with no next step yet, the heading holds the cursor until one comes. */
+export function focusNextStep(root: HTMLElement): void {
+  const pane = root.querySelector<HTMLElement>('.gm-pane:not([hidden])');
+  const next = pane && nextStep(pane);
+  const heading = pane?.querySelector<HTMLElement>('h2');
+  if (next) next.focus({ preventScroll: true });
+  else if (heading) rest(heading, 'step');
+}
+
+function rest(heading: HTMLElement, until: '' | 'step' = '') {
   if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
-  heading.dataset.padRest = '';
+  heading.dataset.padRest = until;
   heading.focus({ preventScroll: true });
 }
 

@@ -5,6 +5,8 @@ import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import GamingShell from './GamingShell.svelte';
 import type { SellRow } from '../../contracts/selling';
 import type { Market } from '../../contracts/data';
+import type { View } from '../selling/filters.svelte';
+import { reactiveBox } from '../../dev/testing/controller-test-root.svelte';
 
 // Only Sell matters here; the other panes would each need their own backend.
 vi.mock('./GamingRewards.svelte', () => ({ default: () => {} }));
@@ -96,4 +98,40 @@ it('keeps one wait when two sections are shown in one frame', async () => {
   await rerender({ ...props, ready: true, pending: false });
   await settle();
   expect(document.activeElement).not.toBe(pick());
+});
+
+// The notice stands above the section, so the control nearest to it can act on
+// listings the player did not come to: A pressed once too often would keep a
+// listing hidden for good, or show it to buyers.
+it('leaves the skipped-page notice for the next step, never for the hidden listings’ buttons', async () => {
+  const order = { id: 'o1', slug: 'hidden_mod', name: 'Hidden Mod', quantity: 1, platinum: 5 };
+  const hidden = { waiting: [order], line: [order], showable: true, busy: false, problem: null, makeVisible: vi.fn(), keep: vi.fn() } as never;
+  const dismiss = async () => {
+    screen.getByRole('button', { name: 'Dismiss' }).focus();
+    await fireEvent.click(document.activeElement!);
+    await settle();
+    await frame(); await frame();
+  };
+  const skipped = () => { const filters = reactiveBox<View | null>('meta'); return { get skippedView() { return filters.value; }, set skippedView(view) { filters.value = view; } }; };
+  const heading = () => screen.getByRole('heading', { name: 'Sell now' });
+
+  const view = render(GamingShell, { props: { ...props, ready: true, pending: false, hidden, filters: skipped() } });
+  await settle();
+  await dismiss();
+  expect(document.activeElement).toBe(pick());
+
+  await view.rerender({ results: [], noPicks: 'view', ondefaultview: vi.fn(), filters: skipped() });
+  await dismiss();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Back to Default' }));
+
+  await view.rerender({ noPicks: 'none', filters: skipped() });
+  await dismiss();
+  expect(screen.getByRole('button', { name: 'Make visible' })).toBeTruthy();
+  expect(document.activeElement).toBe(heading());
+
+  // Picks still calculating take the cursor when they come.
+  await view.rerender({ results: [row] });
+  await settle();
+  await frame(); await frame();
+  expect(document.activeElement).toBe(pick());
 });

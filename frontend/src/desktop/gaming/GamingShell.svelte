@@ -5,7 +5,7 @@
   import type { FilterController } from '../selling/filters.svelte';
   import SkippedPageNotice from '../shell/SkippedPageNotice.svelte';
   import { t } from '../../i18n/i18n.svelte';
-  import { focusSectionDefault, startNavigator } from './navigator';
+  import { focusNextStep, focusSectionDefault, startNavigator } from './navigator';
   import GamingSell from './GamingSell.svelte';
   import GamingRewards from './GamingRewards.svelte';
   import GamingOrders from './GamingOrders.svelte';
@@ -162,7 +162,7 @@
     <kbd class="gm-key small">RB</kbd>
     <p class="gm-status" role="status">{scanning ? t('gaming.scanning') : scanText}{#if wfmText} · {wfmText}{/if}</p>
   </header>
-  <div class="gm-notices"><SkippedPageNotice {filters} gaming /><GamingOffer /></div>
+  <div class="gm-notices"><SkippedPageNotice {filters} gaming ondismissed={() => root && focusNextStep(root)} /><GamingOffer /></div>
   <main class="gm-body">
     <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {hidden} onopenhidden={() => show('orders', true)} {noPicks} {onkeep} {ondefaultview} {results} {market} {priceRule} {bulkSlugs} {liveListed} {ready} {pending} {hasInventory} {restoring} {canList} {blockReason} {actionLabel} {tradeAllowance} {adviceError} {adviceRetrying} {historyNote} {calculationError} {marketLoadError} {marketReloading} {onreloadmarket} {onlist} {oncheck} {onretry} /></div>
     <div class="gm-pane" hidden={section !== 'rewards'}><GamingRewards bind:this={rewards} settings={overlay} status={overlayStatus} onenable={() => void setOverlay(true)} /></div>

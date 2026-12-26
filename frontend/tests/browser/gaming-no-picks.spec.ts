@@ -2,6 +2,7 @@
 // does about it. The filters and keep rules are set in the desktop layout,
 // which a Gaming Mode player reaches from Setup and leaves from Settings.
 import { expect, test, type Page } from '@playwright/test';
+import { storedSettings } from './stored-settings';
 
 async function gamingAfter(page: Page, change: () => Promise<void>) {
   await page.goto('/?preview-desktop&gaming&sample=default');
@@ -56,4 +57,19 @@ test('Min owned among the filters is named, and Back to Default puts it back', a
   await expect(page.getByText('Back to Default shows them and puts Min owned back to 1.')).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(topPick(page)).toBeFocused();
+});
+
+// Dismissing the skipped-page notice leaves the pad above the section, where
+// the nearest control lists every pick or acts on the hidden listings.
+test('dismissing the skipped-page notice puts the cursor on the first pick', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await storedSettings(page, { view: 'meta', 'failed-start': 'meta' });
+  await page.goto('/?preview-desktop&gaming&sample');
+  const pick = page.getByRole('button', { name: 'List Primed Flow on WFM' });
+  await expect(pick).toBeVisible();
+  await expect(page.getByRole('button', { name: /List all picks/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Dismiss' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('skipped-page-notice')).toHaveCount(0);
+  await expect(pick).toBeFocused();
 });
