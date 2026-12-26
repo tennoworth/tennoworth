@@ -217,6 +217,25 @@ pub struct UpdateState {
     pending: Mutex<Option<Update>>,
     check_fault: Fault,
     install_fault: Fault,
+    installs: Installs,
+}
+
+#[derive(Default)]
+struct Installs(tokio::sync::Mutex<Option<String>>);
+
+impl Installs {
+    async fn once<E>(
+        &self,
+        version: &str,
+        install: impl std::future::Future<Output = Result<(), E>>,
+    ) -> Result<(), E> {
+        let mut installed = self.0.lock().await;
+        if installed.as_deref() != Some(version) {
+            install.await?;
+            *installed = Some(version.to_string());
+        }
+        Ok(())
+    }
 }
 
 impl UpdateState {
@@ -408,17 +427,19 @@ pub async fn install_pending(app: &AppHandle) -> Result<(), CmdError> {
             tracing::warn!("update-progress emit failed: {e}");
         }
     };
-    update
-        .download_and_install(
-            |len, content_length| {
-                *guard(&total) = content_length;
-                let progress = guard(&pacer).chunk(len, content_length, Instant::now());
-                if let Some(progress) = progress {
-                    report(progress);
-                }
-            },
-            || report(guard(&pacer).finished(*guard(&total))),
-        )
+    let install = update.download_and_install(
+        |len, content_length| {
+            *guard(&total) = content_length;
+            let progress = guard(&pacer).chunk(len, content_length, Instant::now());
+            if let Some(progress) = progress {
+                report(progress);
+            }
+        },
+        || report(guard(&pacer).finished(*guard(&total))),
+    );
+    app.state::<UpdateState>()
+        .installs
+        .once(&update.version, install)
         .await
         .map_err(|e| {
             // The installer can fail to launch after `on_before_exit` ran.
@@ -507,6 +528,30 @@ mod tests {
                 finished: true
             }
         );
+    }
+
+    #[tokio::test]
+    async fn a_reloaded_page_waits_for_the_running_install_and_never_repeats_it() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let installs = Installs::default();
+        let runs = AtomicUsize::new(0);
+        let install = |result: Result<(), ()>| {
+            let runs = &runs;
+            async move {
+                tokio::task::yield_now().await;
+                runs.fetch_add(1, Ordering::SeqCst);
+                result
+            }
+        };
+        assert_eq!(installs.once("2.0.0", install(Err(()))).await, Err(()));
+        let (first, second) = tokio::join!(
+            installs.once("2.0.0", install(Ok(()))),
+            installs.once("2.0.0", install(Ok(()))),
+        );
+        assert_eq!((first, second), (Ok(()), Ok(())));
+        assert_eq!(runs.load(Ordering::SeqCst), 2, "one failure, one install");
+        installs.once("2.0.1", install(Ok(()))).await.unwrap();
+        assert_eq!(runs.load(Ordering::SeqCst), 3, "a newer version installs");
     }
 
     #[test]
