@@ -88,7 +88,7 @@ function offerUpdate(parent: HTMLElement, fallback: HTMLElement): () => void {
       button.textContent = 'Restart now';
       status.textContent = `Version ${wanted} is installed. Restart TennoWorth to use it.`;
     } catch (error) {
-      const reason = humanError(asError(error)).replace(/\.$/, '');
+      const reason = humanError(asError(error)).replace(/(\. Try again)?\.$/, '');
       state = 'waiting';
       button.textContent = 'Install update';
       status.textContent = /signature/i.test(reason)

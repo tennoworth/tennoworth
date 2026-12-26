@@ -114,6 +114,19 @@ it('carries the skip across Try again when it cannot be saved', async () => {
   expect(failedStartPage(store)).toBeNull();
 });
 
+it('carries the skip past an older mark for another page', async () => {
+  settings.view = 'meta';
+  settings['failed-start'] = 'baro';
+  answers.set_setting = () => Promise.reject(new Error('disk full'));
+  start();
+  await settle();
+  const store: SettingsStore = { mode: 'tauri', hydrate: async () => {}, getSetting: (key) => settings[key] ?? null, setSetting: async (key, value) => { settings[key] = value; } };
+  expect(failedStartPage(store)).toBe('meta');
+  await settleFailedStart(store);
+  expect(settings).toEqual({ view: 'sell', 'failed-start': '' });
+  expect(failedStartPage(store)).toBeNull();
+});
+
 it('says on Windows that the app closes to install', async () => {
   answers.check_update = () => offered();
   start();
@@ -162,6 +175,11 @@ it('ends a native message with one period', async () => {
   button('Install update')!.click();
   await settle();
   expect(page().querySelector('[role=status]')?.textContent).toBe('No update is pending - check for updates first. Try again, or install it by hand from the download address below.');
+  // The native message asks to try again too, which the page says itself.
+  answers.install_update = () => Promise.reject({ code: 'update_install_failed', message: 'Update could not be installed: the connection stopped responding. Try again.' });
+  button('Install update')!.click();
+  await settle();
+  expect(page().querySelector('[role=status]')?.textContent).toBe('Update could not be installed: the connection stopped responding. Try again, or install it by hand from the download address below.');
 });
 
 it('waits for the page to be remembered before it tries again, but not for ever', async () => {

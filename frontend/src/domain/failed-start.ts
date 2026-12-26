@@ -13,8 +13,8 @@ function carriedPage(): string | null {
 
 /** The stored page, when the last start failed while opening it. */
 export function failedStartPage(store: SettingsStore): string | null {
-  const failed = store.getSetting('failed-start') || carriedPage();
-  return failed && failed === store.getSetting('view') ? failed : null;
+  const stored = store.getSetting('view');
+  return stored && (stored === store.getSetting('failed-start') || stored === carriedPage()) ? stored : null;
 }
 
 /** After a start that worked. The player's stored page is replaced only when

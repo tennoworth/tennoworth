@@ -92,10 +92,8 @@ fn with_limits(
 /// What the player reads when an install failed.
 fn install_failure(error: &tauri_plugin_updater::Error) -> String {
     if classify_install_error(error).0 == ErrorCategory::Timeout {
-        return format!(
-            "Update could not be installed: nothing arrived for {} seconds, so the download was stopped.",
-            DOWNLOAD_STALL.as_secs()
-        );
+        return "Update could not be installed: the connection stopped responding. Try again."
+            .into();
     }
     format!("Update could not be installed: {error}")
 }
@@ -735,7 +733,7 @@ mod tests {
         assert_eq!(classify_install_error(&error).0, ErrorCategory::Timeout);
         assert_eq!(
             install_failure(&error),
-            "Update could not be installed: nothing arrived for 60 seconds, so the download was stopped."
+            "Update could not be installed: the connection stopped responding. Try again."
         );
         let installs = Installs::default();
         tauri::async_runtime::block_on(async {
@@ -745,6 +743,18 @@ mod tests {
                 .await
                 .is_ok());
         });
+    }
+
+    #[test]
+    fn a_download_that_never_begins_reads_the_same_as_one_that_went_quiet() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let silent = format!("http://{}/app", listener.local_addr().unwrap());
+        let (received, error) = download(silent, Duration::from_millis(300));
+        assert_eq!(received, 0);
+        assert_eq!(
+            install_failure(&error),
+            "Update could not be installed: the connection stopped responding. Try again."
+        );
     }
 
     #[test]
