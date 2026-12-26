@@ -727,7 +727,7 @@ pub(crate) fn whole_lot(unit: f64, lot: f64) -> f64 {
 }
 
 /// Where a price rule puts one lot of a listing: whole platinum, and never
-/// under the minimum warframe.market accepts.
+/// under the least this app lists at.
 struct LotTarget {
     lot_price: f64,
     /// The rule's own figure sits under that minimum.
@@ -1113,7 +1113,7 @@ pub struct DriftRow {
 /// listing itself: the lowest ask reports no drift, which is right, but as a
 /// consequence of the data. A snapshot is weaker evidence than a live book, so
 /// an ask above the rule must also clear the drift gates. A target under
-/// `MIN_PLATINUM` suggests that minimum, which warframe.market will accept.
+/// `MIN_PLATINUM` suggests that minimum, the least this app lists at.
 /// Buy orders are skipped rather than inverted: every reference here describes
 /// what a SELLER clears at.
 pub fn select_drifted(orders: &[DriftInput], prefs: &HealthPrefs, limit: usize) -> Vec<DriftRow> {

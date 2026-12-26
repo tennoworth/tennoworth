@@ -7863,17 +7863,17 @@ msgctxt "orders.why.overRule"
 msgid "Your price rule ({rule}) puts it at {target}p (you: {price}p)."
 msgstr "กฎราคาของคุณ ({rule}) ให้ราคา {target}p (คุณ: {price}p)"
 
-#. Tooltip: the market sits below the lowest price warframe.market accepts, so the fix is that minimum.
+#. Tooltip: other sellers ask less than the lowest price this app lists at, so the fix is that minimum.
 #, fuzzy
 msgctxt "orders.why.overFloor"
-msgid "Other asks are under warframe.market's {floor}p minimum (you: {price}p). Lower it to {floor}p to sell first."
-msgstr "ราคาขายของคนอื่นต่ำกว่าราคาขั้นต่ำของ warframe.market ที่ {floor}p (คุณ: {price}p) ลดเป็น {floor}p เพื่อขายได้ก่อน"
+msgid "Other asks are under this app's {floor}p minimum (you: {price}p). Lower it to {floor}p to sell first."
+msgstr "ราคาขายของคนอื่นต่ำกว่าราคาขั้นต่ำของแอปนี้ที่ {floor}p (คุณ: {price}p) ลดเป็น {floor}p เพื่อขายได้ก่อน"
 
 #. Tooltip; rule reads like "90-day median sale +1p".
 #, fuzzy
 msgctxt "orders.why.overRuleFloor"
-msgid "Your price rule ({rule}) puts it under warframe.market's {floor}p minimum, so {floor}p (you: {price}p)."
-msgstr "กฎราคาของคุณ ({rule}) ต่ำกว่าราคาขั้นต่ำของ warframe.market ที่ {floor}p จึงเป็น {floor}p (คุณ: {price}p)"
+msgid "Your price rule ({rule}) puts it under this app's {floor}p minimum, so {floor}p (you: {price}p)."
+msgstr "กฎราคาของคุณ ({rule}) ต่ำกว่าราคาขั้นต่ำของแอปนี้ที่ {floor}p จึงเป็น {floor}p (คุณ: {price}p)"
 
 #. Tooltip.
 #, fuzzy
@@ -7975,8 +7975,8 @@ msgstr "การตั้งให้เท่าราคาที่ขาย
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.drift.whyFloor"
-msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
-msgstr "ราคาซื้อขายจากสแนปช็อตล่าสุดต่ำกว่าราคาขั้นต่ำของ warframe.market ที่ {floor}p ราคาขาย {price}p ของคุณจึงลดได้ต่ำสุด {floor}p - เป็นจุดเริ่มต้น ไม่ใช่ราคาเสนอจริง"
+msgid "The last snapshot's clearing price is under this app's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
+msgstr "ราคาซื้อขายจากสแนปช็อตล่าสุดต่ำกว่าราคาขั้นต่ำของแอปนี้ที่ {floor}p ราคาขาย {price}p ของคุณจึงลดได้ต่ำสุด {floor}p - เป็นจุดเริ่มต้น ไม่ใช่ราคาเสนอจริง"
 
 #. Tooltip; rule reads like "90-day median sale +1p".
 #, fuzzy

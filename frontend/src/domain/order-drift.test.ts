@@ -103,7 +103,7 @@ describe('selectDrifted', () => {
   });
 });
 
-describe('the market minimum', () => {
+describe('the least the app lists at', () => {
   for (const { name, listed, market, expect: want } of floorFixture.drift) {
     it(name, () => {
       const rows = selectDrifted([order({ platinum: listed, m: liquid(market) })]);

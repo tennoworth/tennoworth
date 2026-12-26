@@ -240,7 +240,7 @@ describe('underpriced listings', () => {
   });
 });
 
-describe('the market minimum', () => {
+describe('the least the app lists at', () => {
   const pick = ({ kind, suggested, suggestedLot, floored }) => ({ kind, suggested, suggestedLot, floored });
   for (const { name, order: over, prefs, expect: want } of floorFixture.health) {
     it(name, () => {
