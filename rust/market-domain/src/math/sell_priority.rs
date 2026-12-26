@@ -18,6 +18,12 @@
 /// `tests/fixtures/sell-priority/liquidity-boundary.json` pins the clamp's
 /// side of the line.
 pub const LIQUID_VOL: f64 = 5.0;
+/// Whether an item is "slow to sell", the one liquidity label every view
+/// shows: a listing waits for a buyer, and so few sales make the price less
+/// certain. It only informs; Top picks have their own, lower bar.
+pub fn slow_to_sell(vol: f64) -> bool {
+    vol < LIQUID_VOL
+}
 /// An ask this many times under the median is a troll or stale undercut, not
 /// a price: the clearing price falls back to [`reference_median`], and the live-ask read
 /// of the listing rules (`crate::listing`) skips to the next ask.
@@ -389,6 +395,14 @@ mod tests {
     fn score_caps_at_what_you_own() {
         let r = score_row(1.0, &m(100.0, 20.0, 25.0, 0.0, 0.0));
         assert_eq!(r.sell_score, 20.0); // min(1, 50) × 20
+    }
+
+    #[test]
+    fn slow_to_sell_starts_under_five_sales_and_leaves_the_pick_bar_alone() {
+        assert!([0.0, 2.0, 3.0, 4.0].into_iter().all(slow_to_sell));
+        assert!(!slow_to_sell(5.0));
+        let three = score_row(5.0, &m(3.0, 200.0, 220.0, 0.0, 0.0));
+        assert!(is_pick(5.0, three.patience, false, three.sell_score));
     }
 
     #[test]

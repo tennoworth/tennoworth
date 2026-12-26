@@ -146,6 +146,20 @@ it('names the spare parts, says which copy stays back, and opens the review with
   expect(onlist).toHaveBeenCalledWith(rows);
 });
 
+it('labels a set under 5 sales as slow to sell, and says what a set to finish costs first', () => {
+  const pick: SetPick = { action: 'complete_set', waiting: false, rows: [], waits: [], plat: 45, partsPlat: 0 };
+  const read = (set_vol: number) => {
+    const reco = { ...spares, kind: 'near-complete', set_vol, missing: [], missing_cost: 9, set_price: 60, parts_price: 15 } as unknown as SetReco;
+    const { row } = show(pick, { setRecos: [reco], setResult: { phase: 'done', error: null, value: [reco] } as unknown as DomainResult<SetReco[]> });
+    const label = row.querySelector('.slow');
+    const out = label && [label.firstChild!.textContent, label.getAttribute('title')];
+    cleanup();
+    return out;
+  };
+  expect(read(5)).toBeNull();
+  expect(read(4)).toEqual(['slow to sell', '4 sales in 48 hours. Expect to wait for a buyer, and treat the price as a guess. You pay for the missing parts before it sells.']);
+});
+
 it('says Wait with the reason Sell gives, and still lets the player list', async () => {
   const rows = [part('neuroptics', 'Ivara Prime Neuroptics Blueprint', { chosen: true })];
   const { onlist, row } = show({ action: 'wait', waiting: true, rows, waits: [{ slug: 'neuroptics', name: 'Ivara Prime Neuroptics Blueprint', why: 'dip near 90-day low' }], plat: 45, partsPlat: 45 });

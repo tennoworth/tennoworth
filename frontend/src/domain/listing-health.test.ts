@@ -217,7 +217,7 @@ describe('underpriced listings', () => {
   it('flags an ask well under the target and suggests the target', () => {
     const [i] = assessListing(order({ platinum: 10, live: live({ low_sell: 25, sells: [25] }) }));
     expect(i).toMatchObject({ kind: 'underpriced', current: 10, suggested: 25, suggestedLot: 25 });
-    expect(i.thin).toBeUndefined();
+    expect(i.slowVol).toBeUndefined();
   });
 
   it('leaves an ordinary undercut alone', () => {
@@ -229,9 +229,9 @@ describe('underpriced listings', () => {
     expect(assessListing(order({ platinum: 10, live: live({ low_sell: 25, sells: [25], top_buy: 12 }) })).map(i => i.kind)).toEqual(['underbid']);
   });
 
-  it('marks a thin book, but not without a volume for that rank', () => {
-    expect(assessListing(order({ platinum: 10, vol: 2, live: live({ low_sell: 25, sells: [25] }) }))[0].thin).toBe(true);
-    expect(assessListing(order({ platinum: 10, vol: null, live: live({ low_sell: 25, sells: [25] }) }))[0].thin).toBeUndefined();
+  it('gives the sales of a slow item, but not without a volume for that rank', () => {
+    expect(assessListing(order({ platinum: 10, vol: 2, live: live({ low_sell: 25, sells: [25] }) }))[0].slowVol).toBe(2);
+    expect(assessListing(order({ platinum: 10, vol: null, live: live({ low_sell: 25, sells: [25] }) }))[0].slowVol).toBeUndefined();
   });
 
   it('can be muted', () => {

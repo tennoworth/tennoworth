@@ -223,7 +223,7 @@ pub struct SpareCopies {
 /// over the parts does not pay for the set's thinner market.
 const SET_EDGE_PLAT: f64 = 5.0;
 const SET_EDGE_SHARE: f64 = 0.10;
-/// Under this many sales in 48h a set is the thin market Set picks warns
+/// Under this many sales in 48h a set is the slow to sell one Set picks labels
 /// about, and the parts win whatever the price says.
 const SET_LIQUID_VOL: f64 = 5.0;
 

@@ -314,11 +314,10 @@ delta: number,
  */
 delta_pct: number, kind: DriftKind,
 /**
- * Below the liquidity floor the book is thin enough that the suggestion
- * is weak evidence: the view de-emphasises rather than hides, as the sell
- * picks treat the same threshold.
+ * The item's sales in 48 hours when it is slow to sell. The suggestion
+ * is weak evidence then, so the view says so rather than hiding it.
  */
-thin: boolean,
+slow_vol: number | null,
 /**
  * The rule's figure sits under `MIN_PLATINUM`, so the suggestion is
  * that minimum rather than the market.
@@ -461,9 +460,10 @@ suggested: number,
  */
 suggestedLot?: number,
 /**
- * `underpriced` only: the book is too thin for the target to be firm.
+ * `underpriced` only: the item's sales in 48 hours when it is slow to
+ * sell, so the target is not firm.
  */
-thin?: boolean,
+slowVol?: number,
 /**
  * `overpriced` only: the cheapest live ask, skipped as an outlier.
  */

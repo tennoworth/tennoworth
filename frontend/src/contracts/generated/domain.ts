@@ -88,7 +88,7 @@ export type InventoryPathInfo = { name: string, slug: string, category: string |
 
 export type InventoryRequest = { inventory: unknown, catalog: Array<[string, CatalogItem]>, market: InventoryMarket, };
 
-export type Liquidity = "sells-today" | "underpriced" | "slow" | "thin" | "unknown";
+export type Liquidity = "sells-today" | "underpriced" | "few-players" | "slow-to-sell" | "unknown";
 
 export type LoadoutName = {
 /**

@@ -98,8 +98,9 @@ pub struct MasteryBand {
 pub enum Liquidity {
     SellsToday,
     Underpriced,
-    Slow,
-    Thin,
+    /// Sells, though few players use it.
+    FewPlayers,
+    SlowToSell,
     Unknown,
 }
 /// Demand from DE's own telemetry. Spread and volume say what is traded, not
@@ -419,11 +420,11 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
         };
         let clearing_price = sell_priority::clearing_price(&priced);
         let (usage, inherited) = usage_index.resolve(&owned.slug);
-        let liquidity = if priced.vol < sell_priority::LIQUID_VOL {
-            Liquidity::Thin
+        let liquidity = if sell_priority::slow_to_sell(priced.vol) {
+            Liquidity::SlowToSell
         } else if let Some(usage) = &usage {
             if usage.share < sell_priority::DEAD_SHARE {
-                Liquidity::Slow
+                Liquidity::FewPlayers
             } else if priced.median_90d > 0.0 && clearing_price < priced.median_90d * 0.9 {
                 Liquidity::Underpriced
             } else {

@@ -422,7 +422,7 @@
       "excluded": [
         {
           "name": "thin",
-          "reason": "Not enough reported trading volume for this mode."
+          "reason": "Slow to sell: under 5 sales in 48 hours, so this mode leaves it out."
         }
       ],
       "target": null,

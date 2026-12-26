@@ -40,6 +40,13 @@ pub extern "C" fn web_crowded_book(low5: f64, low20: f64, sells: f64) -> bool {
     book_depth::crowded_book(low5, low20, sells)
 }
 
+/// Whether an item sells too rarely to expect a quick buyer
+/// (`sell_priority::slow_to_sell`).
+#[no_mangle]
+pub extern "C" fn web_slow_to_sell(volume_48h: f64) -> bool {
+    market_domain::math::sell_priority::slow_to_sell(volume_48h)
+}
+
 /// Move vs the 90-day baseline in percent; `NaN` in either is "not a number" and
 /// `NaN` out is "no move to show".
 #[no_mangle]

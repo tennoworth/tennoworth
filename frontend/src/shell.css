@@ -856,15 +856,6 @@
     font-family: var(--font-mono);
   }
   :is(.kind-near-complete, .kind-complete-with-extras, .kind-extras)[data-shell] { color: var(--fg); }
-  .set-liq[data-shell] {
-    font-size: var(--text-caption);
-    letter-spacing: 0.04em;
-    border-radius: var(--radius-tag);
-    padding: 1px var(--s1);
-    font-family: var(--font-mono);
-  }
-  .set-liq.moving[data-shell] { color: var(--muted); }
-  .set-liq:is(.thin, .cold)[data-shell] { color: var(--warn); border: 1px dashed var(--warn); }
   .reco-detail[data-shell] { font-size: var(--text-control); margin: 0; line-height: 1.5; }
   .reco-detail strong[data-shell] { color: var(--fg); font-weight: 600; }
   .reco-detail b { color: var(--fg); font-weight: 600; }

@@ -1,10 +1,11 @@
 <script lang="ts">
   import ResultsTable from './ResultsTable.svelte';
+  import SlowToSell from '../../ui/SlowToSell.svelte';
   import Select from '../../ui/Select.svelte';
   import { HIDE_RANKED_OFF, PRESET_NAMES, type PresetName } from '../../domain/presets';
   import { MAX_PLAN_ITEMS, MAX_PROTECTED } from '../../domain/limits';
   import type { NoPicks } from './sell-workspace.svelte';
-  import { offeredCopies, selectPicks, MIN_PICK_SCORE, LIQUID_VOL } from '../../domain/sell-priority';
+  import { offeredCopies, selectPicks, MIN_PICK_SCORE } from '../../domain/sell-priority';
 
 
   import type { Snippet } from 'svelte';
@@ -509,9 +510,7 @@
         <span class="pick-trade-count" title={t('sell.tradeRangeTitle')}>{t('sell.tradeRange', { lo, hi })}</span>
       {/if}
     </span>
-    {#if p.volume_48h < LIQUID_VOL}
-      <span class="tag thin" title={t('sell.thinTitle', { floor: LIQUID_VOL })}>{t('sell.thin')}</span>
-    {/if}
+    <SlowToSell volume={p.volume_48h} tag />
   </div>
   {/if}
 {/snippet}

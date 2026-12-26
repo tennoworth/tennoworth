@@ -11,7 +11,7 @@
   import { hasSparkline } from '../../ui/sparkline';
   import { plat, wfmItemUrl, ownedBreakdown, leveledNoteTitle, keptNoteTitle, inUseNoteTitle, tierText, loadoutNames, listNames } from '../../ui/format';
   import type { UsedBy } from '../../contracts/generated/domain';
-  import { DUCAT_DEAL_PLAT_PER_100D } from '../../contracts/generated/web';
+  import { DUCAT_DEAL_PLAT_PER_100D, LIQUID_VOL } from '../../contracts/generated/web';
   import { shimmer } from '../../ui/shimmer';
 
   import type { ProtectionState } from '../../contracts/protection';
@@ -27,6 +27,8 @@
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import { holdPlace } from '../../ui/hold-place';
   import Select from '../../ui/Select.svelte';
+  import SlowToSell, { slowWhy } from '../../ui/SlowToSell.svelte';
+  import { slowToSell } from '../../domain/slow-to-sell';
   import { ANSWER_LABEL, ANSWERS, answerOf, NOTE_LABEL, rowAdvice, type Answer, type RowAdvice } from './advice';
   import type { MessageKey } from '../../i18n/en';
 
@@ -132,12 +134,12 @@
   // Compact is the denser default; Comfortable restores the shipped 8px cell padding.
   const display = useDisplay();
 
-  // Filter chips: multi-select is OR ("show me vaulted and slow sellers"); empty = no filter.
-  type PillKey = 'patience' | 'crowded' | 'vaulted' | 'vaulting-soon' | 'aug';
+  // Filter chips: multi-select is OR ("show me vaulted and slow items"); empty = no filter.
+  type PillKey = 'slow' | 'crowded' | 'vaulted' | 'vaulting-soon' | 'aug';
   // `what` is the chip's meaning, shown in its tooltip: the labels alone
   // read as insider shorthand.
   const PILL_DEFS: { key: PillKey; label: MessageKey; cls: string; what: MessageKey }[] = [
-    { key: 'patience', label: 'table.pill.patience', cls: 'patience', what: 'table.pill.patience.what' },
+    { key: 'slow', label: 'table.slow', cls: 'slow', what: 'table.slow.what' },
     { key: 'crowded', label: 'table.pill.crowded', cls: 'crowded', what: 'table.pill.crowded.what' },
     { key: 'vaulted', label: 'table.pill.vaulted', cls: 'vaulted', what: 'table.pill.vaulted.what' },
     { key: 'vaulting-soon', label: 'table.pill.vaulting-soon', cls: 'vaulting-soon', what: 'table.pill.vaulting-soon.what' },
@@ -170,7 +172,7 @@
 
   function rowPills(r: Row): PillKey[] {
     const out: PillKey[] = [];
-    if (r.patience) out.push('patience');
+    if (slowToSell(r.volume_48h)) out.push('slow');
     if (r.crowded) out.push('crowded');
     if (r.vault_status === 'vaulted') out.push('vaulted');
     if (r.vault_status === 'vaulting-soon') out.push('vaulting-soon');
@@ -200,7 +202,7 @@
   // carrying every tag does not crowd the name; a verdict shown beside the
   // name takes one of those slots first. It moves there when the Advice
   // column is hidden, and on a set row, whose Advice cell holds set or parts.
-  function rowBadges(r: Row): BadgeDef[] {
+  function rowBadges(r: Row, slowBesideName: boolean): BadgeDef[] {
     const out: BadgeDef[] = [];
     if (r.set) out.push({ cls: 'set', label: t('table.pill.set'), title: t('table.badge.set', { parts: r.set.parts }) });
     if (r.vault_status === 'vaulted') {
@@ -214,8 +216,8 @@
     if (r.is_augment) {
       out.push({ cls: 'augment', label: t('table.pill.aug'), title: t('table.badge.aug') });
     }
-    if (r.patience) {
-      out.push({ cls: 'patience', label: t('table.pill.patience'), title: t('table.badge.patience') });
+    if (slowBesideName && slowToSell(r.volume_48h)) {
+      out.push({ cls: 'slow', label: t('table.slow'), title: slowWhy(r.volume_48h) });
     }
     if (r.crowded) {
       out.push({ cls: 'crowded', label: t('table.pill.crowded'), title: t('table.badge.crowded') });
@@ -337,7 +339,7 @@
     avg_price:      { text: 'table.help.avg_price', unit: 'table.unit.plat', dir: 'table.help.avg_price.dir' },
     low_sell:       { text: 'table.help.low_sell', unit: 'table.unit.plat', dir: 'table.help.low_sell.dir' },
     top_buy:        { text: 'table.help.top_buy', unit: 'table.unit.plat', dir: 'table.help.top_buy.dir' },
-    volume_48h:     { text: 'table.help.volume_48h', unit: 'table.unit.trades48h', dir: 'table.help.volume_48h.dir' },
+    volume_48h:     { text: 'table.help.volume_48h', args: { volume: LIQUID_VOL }, unit: 'table.unit.trades48h', dir: 'table.help.volume_48h.dir' },
     ratio:          { text: 'table.help.ratio', unit: 'table.unit.ratio', dir: 'table.help.ratio.dir' },
     potential_plat: { text: 'table.help.potential_plat', unit: 'table.unit.plat', dir: 'table.help.potential_plat.dir' },
     raw_value:      { text: 'table.help.raw_value', unit: 'table.unit.plat', dir: 'table.help.raw_value.dir' },
@@ -368,7 +370,7 @@
     { key: 'top_buy', labelKey: 'table.col.top_buy', align: 'right', width: 5.75, drop: 2 },
     { key: 'medians_7d', labelKey: 'table.col.medians_7d', align: 'left', width: 4.5, noSort: true, drop: 1 },
     { key: 'delta_90d_pct', labelKey: 'table.col.delta_90d_pct', align: 'right', width: 4.5, drop: 2 },
-    { key: 'volume_48h', labelKey: 'table.col.volume_48h', align: 'right', width: 5.5, drop: 3 },
+    { key: 'volume_48h', labelKey: 'table.col.volume_48h', align: 'right', width: 6.5, drop: 3 },
     { key: 'ratio', labelKey: 'table.col.ratio', align: 'right', width: 5.75, drop: 1 },
     { key: 'usage', labelKey: 'table.col.usage', align: 'left', width: 7.5, noSort: true, drop: 1 },
     { key: 'advice', labelKey: 'table.col.advice', align: 'left', width: 9.5, shortWidth: 5.5, drop: 3, group: true },
@@ -434,6 +436,8 @@
   // Wherever the Advice column is not on screen (a preset or the Columns menu
   // left it out, or a fit step hid it), the verdict moves beside the name.
   let adviceBesideName = $derived(!shownColumns.some((c) => c.key === 'advice'));
+  // Said under the sales figure where that column shows, else beside the name.
+  let slowBesideName = $derived(!shownColumns.some((c) => c.key === 'volume_48h'));
   let fittedNote = $derived(fitNote(columns.filter((c) => hidesAt(c.drop ?? 0, fitAt)).map((c) => c.label)));
   let floorRem = $derived(floorAt(fitAt));
 
@@ -596,13 +600,13 @@
   {/if}
 {/snippet}
 
-{#snippet cell(r: Row, col: ColumnDef, d: number, verdictBesideName = false)}
+{#snippet cell(r: Row, col: ColumnDef, d: number, verdictBesideName = false, slowBesideName = false)}
   {#if col.key === 'usage'}
     <!-- Usage share + liquidity read. Sits beside price because its only job
          is to separate two rows that look identical on price and spread. -->
     {#if r.demand}<DemandCell demand={r.demand} />{:else}<Missing reason={t('table.noUsage')} />{/if}
   {:else if col.key === 'name'}
-    {const badges = $derived(rowBadges(r))}
+    {const badges = $derived(rowBadges(r, slowBesideName))}
     {const besideName = $derived(verdictBesideName || r.set ? rowAdvice(r) : null)}
     {const cap = $derived(besideName ? BADGE_CAP - 1 : BADGE_CAP)}
     {const rowKey = $derived(r.key ?? r.slug)}
@@ -728,6 +732,8 @@
     {:else}
       {fmt(0, col.key)}
     {/if}
+  {:else if col.key === 'volume_48h'}
+    {fmt(r.volume_48h, col.key)} <SlowToSell volume={r.volume_48h} />
   {:else if col.key === 'avg_price'}
     <AvgPrice avg={r.avg_price} vol={r.volume_48h} />
   {:else if col.key === 'medians_7d'}
@@ -864,7 +870,7 @@
             class={['tag pill-chip', p.cls, { on: activePills.has(p.key) }]}
             aria-pressed={activePills.has(p.key)}
             onclick={() => togglePill(p.key)}
-            title={t(activePills.has(p.key) ? 'table.pillStop' : 'table.pillShow', { what: t(p.what) })}
+            title={t(activePills.has(p.key) ? 'table.pillStop' : 'table.pillShow', { what: t(p.what, { volume: LIQUID_VOL }) })}
           >{t(p.label)} <span class="pill-n">{n}</span></button>
         {/if}
       {/each}
@@ -938,7 +944,7 @@
         {const d = $derived(rowDelta(r))}
         <tr class={{ 'row-dim': r.sellable <= 0 }} data-report-item={r.slug} data-report-name={r.name || r.slug}>
           {#each shownColumns as col (col.key)}
-            <td class="{col.align} col-{col.key}" data-group={col.group ? '' : undefined} data-key={sortKey === col.key ? '' : undefined}>{@render cell(r, col, d, adviceBesideName)}</td>
+            <td class="{col.align} col-{col.key}" data-group={col.group ? '' : undefined} data-key={sortKey === col.key ? '' : undefined}>{@render cell(r, col, d, adviceBesideName, slowBesideName)}</td>
           {/each}
         </tr>
       {/each}
@@ -1108,6 +1114,7 @@
     flex-wrap: wrap;
     align-items: center;
   }
+  td.col-volume_48h:has(:global(.slow)) { line-height: 1rem; }
   .advice-filter { display: inline-flex; align-items: center; gap: var(--s2); color: var(--muted); font-size: var(--text-control); }
   .advice-filter.on { color: var(--fg); font-weight: 600; }
   .pill-chip {

@@ -127,7 +127,7 @@
     { item: 'Primed Continuity', tag: 'crowded', label: 'crowded', own: 1, score: 61, avg: 61 },
     { item: 'Nekros Prime Blueprint', tag: '', label: '', own: 4, score: 54, avg: 27 },
     { item: 'Braton Prime Receiver', tag: '', label: '', own: 6, score: 33, avg: 11 },
-    { item: 'Arcane Nullifier', tag: 'patience', label: 'slow seller', own: 3, score: 0, avg: 24 },
+    { item: 'Arcane Nullifier', tag: 'slow', label: 'slow to sell', own: 3, score: 0, avg: 24 },
   ];
 
   // One set: three parts held, one missing. The verdict below compares

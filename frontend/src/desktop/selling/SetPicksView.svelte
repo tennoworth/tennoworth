@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SlowToSell from '../../ui/SlowToSell.svelte';
   import { fitTable } from '../../ui/table-fit';
 import type { Snippet } from 'svelte';
 import type { InventoryController } from '../inventory/controller.svelte';
@@ -148,14 +149,11 @@ import type { ListingCandidate } from '../../contracts/listing';
               <td data-shell class={['price', { ghost: pick?.waiting }]}>{r.kind === 'near-complete' ? '+' : ''}{plat(pick?.plat ?? r.net_plat)}<span data-shell class="unit">p</span></td>
               <td data-shell>
                 {#if r.set_vol !== undefined && (r.kind === 'near-complete' || sellsSets(r))}
-                  {#if r.set_vol < 1}
-                    <span data-shell class="set-liq cold" title={t('sets.rarelyTitle')}>{t('sets.rarely')}<span class="visually-hidden">{t('sets.rarelySr')}</span></span>
-                  {:else if r.set_vol < 5}
-                    <span data-shell class="set-liq thin" title={t('sets.thinTitle')}>{t('sets.thin', { count: r.set_vol })}<span class="visually-hidden">{t('sets.thinSr')}</span></span>
-                  {:else}
-                    <span data-shell class="set-liq moving" title={t('sets.healthy')}>{r.set_vol}</span>
-                  {/if}
-                {:else if r.sell_vol !== undefined}{r.sell_vol}
+                  {r.set_vol}
+                  <SlowToSell volume={r.set_vol} more={r.kind === 'near-complete' ? t('sets.slowBuy') : ''} />
+                {:else if r.sell_vol !== undefined}
+                  {r.sell_vol}
+                  <SlowToSell volume={r.sell_vol} />
                 {:else}<span data-shell class="muted">-</span>{/if}
               </td>
               <td data-shell class="l reco-detail">

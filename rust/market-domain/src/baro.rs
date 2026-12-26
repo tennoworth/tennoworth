@@ -1,6 +1,6 @@
 //! Baro stock decisions and inventory yield use the same snapshot on every surface.
 use crate::js::{self, JsNumber};
-use crate::math::sell_priority::LIQUID_VOL;
+use crate::math::sell_priority::slow_to_sell;
 use crate::planners::{entry_value, validate_owned, PlannerOwned};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -181,7 +181,7 @@ pub fn baro_value(request: &BaroRequest) -> Result<BaroValue, String> {
             let plat_per_ducat = plat_per_ducat(price, stock.ducats);
             let verdict = if slug.is_empty() || price.is_none() {
                 BaroVerdict::Unpriced
-            } else if vol.is_some_and(|v| v < LIQUID_VOL) {
+            } else if vol.is_some_and(slow_to_sell) {
                 BaroVerdict::Thin
             } else if plat_per_ducat.is_some_and(|r| r < SKIP_PLAT_PER_DUCAT) {
                 BaroVerdict::Skip

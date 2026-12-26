@@ -80,7 +80,7 @@ can trust it on every screen.
 | Colour | Token | Means only | For example |
 |---|---|---|---|
 | Green | `--good` | Worth acting on, or money gained | Sell now, a watch that hit, a sale's plat, a send that worked, keep rules applied |
-| Amber | `--warn` | Don't fully trust this | Old or cached prices, estimates, incomplete data, a thin market |
+| Amber | `--warn` | Don't fully trust this | Old or cached prices, estimates, incomplete data |
 | Red | `--bad` | Something broke | Errors, failed sends, invalid values, blocked rows |
 | Ink | `--fg`, `--muted` | Everything else | Price direction, purchases and costs, ducats, plain notices, action edges, categories, limits and shortfalls (no trades left, the watch cap, ducats short) |
 
@@ -107,8 +107,15 @@ can trust it on every screen.
   `--routine` mark categories, never status, and Calendar kinds use ink tones
   and those two hues; several share a tone, so a kind is named in words
   wherever it is drawn.
-- Thin is a caution wherever it shows: the dashed `thin` tag, the dashed
-  set-liquidity word and the dash-underlined Demand word.
+- "Slow to sell" is the one liquidity label, for an item with under 5 sales in
+  48 hours (`sell_priority::slow_to_sell`). It is a fact, not a caution: about
+  four items in ten carry it, so it is muted text and never amber.
+  `ui/SlowToSell.svelte` draws it as a quiet line under a sales figure, or as a
+  dotted tag where no figure shows (Top picks, My orders); Baro's verdict tag
+  and Trade Session's reason use the same words. Its explanation gives the
+  item's own sales and what to expect. The Demand column shortens it to "slow";
+  its "niche" means few players use an item that does sell. Crowded is a
+  separate fact, about sellers at one price, and mostly on items that sell fast.
 - `design-system.test.ts` fails on a solid amber edge (the dash must end up
   on every side the amber is drawn, read in declaration order), an amber inset
   shadow, an amber underline that is not dashed, an amber fill with no dashed
@@ -197,7 +204,7 @@ as the hue: solid for advice (`peak`, `flip`, `hold`, `deal`, the Sell verdicts
 advisor verdicts, the Rivens roll verdicts `roll-sellable`, `roll-almost` and
 `roll-weak`, the set-or-parts verdict `set-wins`, and neutral `cheap`/`skip`),
 dotted for facts (`vaulted`, `soon`, `auto`, `aug`, `unpriced`, `relic-tag`,
-`set`, `patience`, `crowded`), dashed for cautions (`stale`, `thin`).
+`set`, `slow`, `crowded`), dashed for cautions (`stale`).
 Only advice that says act now is green; waiting verdicts (`hold`, `wait`,
 `roll-almost`) are ink. Vaulted uses `--vault`; cautions use `--warn`; no tag
 uses `--bad`. Filter chips that select by a tag reuse its class.
@@ -524,8 +531,8 @@ the row neither widens nor grows; its tooltip and screen reader text say
 footnote that repeats the words after an asterisk, on the fit note's faded
 line (`.table-note` on the desktop, `.line` on the site), so a phone that has
 hidden Vol 48h and has no hover still explains it. The mark is ink, not amber:
-it names a different basis, not a doubt, and the thin market behind it is
-already the slow-seller tag and the Vol 48h column. Select Sell table in the
+it names a different basis, not a doubt, and the few sales behind it are
+already the "slow to sell" line in the Vol 48h column. Select Sell table in the
 living styleguide's Data state control to see one.
 
 A load or save error offers a way forward. `ui/RetryNotice.svelte` is the
@@ -1100,12 +1107,14 @@ of a column. Three marks on a header cell define its column, and
   holds set or parts, the verdict becomes a solid tag beside the name, in the
   first of its two tag slots. Otherwise the name
   carries facts only, as dotted tags:
-  `set`, vaulted, vaulting soon, relic, aug, slow seller and crowded. One
-  Advice filter beside the tag chips keeps the rows that give one answer: Any,
-  Sell now, Wait, falling or reprint, each with its count. It reads the same
-  native answer as the cell (`answerOf`), so a kept row never contradicts it,
-  and it narrows the chips rather than adding to them. An answer no row gives is
-  not offered, but a picked one stays, at 0, until it is cleared. A set's answer comes from one native call,
+  `set`, vaulted, vaulting soon, relic, aug and crowded, and slow to sell only
+  while the Vol 48h column, which says it under the figure, is not on screen.
+  One Advice filter beside the tag chips keeps the rows that give one answer:
+  Any, Sell now, Wait, falling or reprint, each with its count. It reads the
+  same native answer as the cell (`answerOf`), so a kept row never contradicts
+  it, and it narrows the chips rather than adding to them. An answer no row
+  gives is not offered, but a picked one stays, at 0, until it is cleared. A
+  set's answer comes from one native call,
   `sell_filter::set_advice`, on the calendar's verdict and the set's own
   price position, so its Sell row, Set picks and Trade Session cannot differ;
   a set the snapshot does not price has the calendar's answer alone. A note

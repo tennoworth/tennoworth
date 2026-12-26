@@ -849,8 +849,8 @@ msgstr "Fim de semana: cerca de um quarto mais de compradores do que nos dias ú
 #, fuzzy
 #| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Rows the Advice column says to wait on, and slow sellers, are left out."
-msgstr "A mesma prioridade da tabela abaixo: preço × venda provável × um peso limitado de utilização da DE. Não é platina esperada por dia. As escolhas também precisam de pelo menos 3 vendas/48 h e {minScore} pontos de prioridade. Ficam de fora as linhas em que a coluna Conselho diz esperar e as de venda lenta."
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Rows the Advice column says to wait on are left out."
+msgstr "A mesma prioridade da tabela abaixo: preço × venda provável × um peso limitado de utilização da DE. Não é platina esperada por dia. As escolhas também precisam de pelo menos 3 vendas/48 h e {minScore} pontos de prioridade. Ficam de fora as linhas em que a coluna Conselho diz esperar."
 
 #. Tooltip on the trades-left line.
 #, fuzzy
@@ -1038,19 +1038,6 @@ msgstr "{lo}–{hi} trocas"
 msgctxt "sell.tradeRangeTitle"
 msgid "Bulk items move up to 6 copies per trade, others one. warframe.market says which while you’re signed in."
 msgstr "Itens em lote saem com até 6 cópias por troca; os restantes, uma. O warframe.market indica qual é enquanto tiveres sessão iniciada."
-
-#. Tag: few trades, so a buyer may take a while.
-#. Max 8 characters.
-#, fuzzy
-msgctxt "sell.thin"
-msgid "thin"
-msgstr "fraco"
-
-#. Tooltip on the "thin" tag.
-#, fuzzy
-msgctxt "sell.thinTitle"
-msgid "Below the {floor}-trade/48h liquidity floor - expect to wait for a buyer."
-msgstr "Abaixo do mínimo de liquidez de {floor} trocas/48h - conte com alguma espera por um comprador."
 
 #. Why a pick is suggested.
 #, fuzzy
@@ -2189,9 +2176,10 @@ msgstr "teto para venda imediata"
 
 #. Column guide: Vol 48h.
 #, fuzzy
+#| msgid "Trades closed in the last 48 h."
 msgctxt "table.help.volume_48h"
-msgid "Trades closed in the last 48 h."
-msgstr "Trocas concluídas nas últimas 48 h."
+msgid "Trades closed in the last 48 h. Under {volume}, the item is slow to sell: expect to wait for a buyer, and treat the price as a guess."
+msgstr "Trocas concluídas nas últimas 48 h. Abaixo de {volume}, a venda é lenta: conta com esperar por um comprador e trata o preço como uma estimativa."
 
 #. Column guide: how to read Vol 48h.
 #, fuzzy
@@ -2376,19 +2364,24 @@ msgctxt "table.pill.crowded.what"
 msgid "20 or more sellers within 10% of each other - buyers take the cheapest, so match the lowest ask to sell first"
 msgstr "20 ou mais vendedores a menos de 10% uns dos outros - os compradores escolhem o mais barato, por isso iguale o preço de venda mais baixo para vender primeiro"
 
-#. Tag beside an item name and filter chip: the item sells slowly. A fact about the item, not an instruction.
-#. Max 12 characters.
+#. Label on an item that rarely sells: under its sales figure, beside its name, and as a filter chip. A fact about the item, not an instruction.
+#. Max 14 characters.
 #, fuzzy
-#| msgid "patience"
-msgctxt "table.pill.patience"
-msgid "slow seller"
+msgctxt "table.slow"
+msgid "slow to sell"
 msgstr "venda lenta"
 
-#. Tooltip of the slow seller filter chip.
+#. Explanation of “slow to sell” for one item.
 #, fuzzy
-msgctxt "table.pill.patience.what"
-msgid "Barely trades (under 3 sales in 48h) - listing it works, selling it takes a while"
-msgstr "Quase não é trocado (menos de 3 vendas em 48h) - anunciar funciona, vender demora"
+msgctxt "table.slow.why"
+msgid "{count, plural, =0 {No sales} one {# sale} other {# sales}} in 48 hours. Expect to wait for a buyer, and treat the price as a guess."
+msgstr "{count, plural, =0 {Nenhuma venda} one {# venda} other {# vendas}} em 48 horas. Conta com esperar por um comprador e trata o preço como uma estimativa."
+
+#. Tooltip of the “slow to sell” filter chip.
+#, fuzzy
+msgctxt "table.slow.what"
+msgid "Under {volume} sales in 48 hours - expect to wait for a buyer"
+msgstr "Menos de {volume} vendas em 48 horas - conta com esperar por um comprador"
 
 #. Badge and filter chip: a prime no longer obtainable.
 #. Max 10 characters.
@@ -2544,12 +2537,6 @@ msgstr "Isto é uma relíquia. Vendê-la intacta costuma render menos do que abr
 msgctxt "table.badge.aug"
 msgid "Syndicate augment mod. Typically 25,000 standing to re-purchase from the issuing syndicate (6 mainline syndicates)."
 msgstr "Mod de aumento de sindicato. Normalmente custa 25 000 de reputação para o recomprar ao sindicato que o oferece (6 sindicatos principais)."
-
-#. Tooltip of the slow seller tag.
-#, fuzzy
-msgctxt "table.badge.patience"
-msgid "Volume under 2 trades/48h - listing will sit a while before clearing."
-msgstr "Volume abaixo de 2 trocas/48h - o anúncio vai ficar parado algum tempo antes de vender."
 
 #. Tooltip of the "Wait" advice when the price decides it.
 #, fuzzy
@@ -4975,49 +4962,11 @@ msgctxt "sets.listAnyway"
 msgid "List anyway"
 msgstr "Anunciar assim"
 
-#. Tooltip.
+#. After the explanation of “slow to sell”, for a set the player would buy parts to finish.
 #, fuzzy
-msgctxt "sets.rarelyTitle"
-msgid "The assembled set has traded under 1×/48h - a flip may sit unsold for a while."
-msgstr "O conjunto montado foi trocado menos de 1×/48h - uma revenda pode ficar parada algum tempo."
-
-#. Volume cell.
-#. Max 18 characters.
-#, fuzzy
-msgctxt "sets.rarely"
-msgid "set rarely trades"
-msgstr "raramente trocado"
-
-#. Screen reader text after "set rarely trades". Keep the leading colon.
-#, fuzzy
-msgctxt "sets.rarelySr"
-msgid ": under once in 48 hours"
-msgstr ": menos de uma vez em 48 horas"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "sets.thinTitle"
-msgid "Thin set volume - expect to wait for a buyer before you recoup the plat."
-msgstr "Pouco volume do conjunto - conte esperar por um comprador antes de recuperar a plat."
-
-#. Volume cell: few sets traded.
-#. Max 12 characters.
-#, fuzzy
-msgctxt "sets.thin"
-msgid "thin · {count}"
-msgstr "pouco · {count}"
-
-#. Screen reader text after the number. Keep the leading space.
-#, fuzzy
-msgctxt "sets.thinSr"
-msgid " sets in 48 hours; expect to wait for a buyer"
-msgstr " conjuntos em 48 horas; conte esperar por um comprador"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "sets.healthy"
-msgid "Healthy set volume."
-msgstr "Volume do conjunto saudável."
+msgctxt "sets.slowBuy"
+msgid "You pay for the missing parts before it sells."
+msgstr "Pagas as peças em falta antes de vender."
 
 #. Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.
 #, fuzzy
@@ -5788,19 +5737,19 @@ msgctxt "demand.cheap"
 msgid "cheap"
 msgstr "barato"
 
-#. Demand cell: trades rarely. Very tight space.
+#. Demand cell: it sells, but few players use it. Very tight space.
+#. Max 6 characters.
+#, fuzzy
+msgctxt "demand.niche"
+msgid "niche"
+msgstr "nicho"
+
+#. Demand cell: short for “slow to sell”. Very tight space.
 #. Max 6 characters.
 #, fuzzy
 msgctxt "demand.slow"
 msgid "slow"
 msgstr "lento"
-
-#. Demand cell: too few trades to tell. Very tight space.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "demand.thin"
-msgid "thin"
-msgstr "pouco"
 
 #. Tooltip part.
 #, fuzzy
@@ -5816,15 +5765,15 @@ msgstr "jogado e negociado, mas com preço abaixo da sua própria referência"
 
 #. Tooltip part.
 #, fuzzy
-msgctxt "demand.phrase.slow"
-msgid "played, but trades rarely"
-msgstr "jogado, mas raramente negociado"
+msgctxt "demand.phrase.few-players"
+msgid "it sells, but few players use it"
+msgstr "vende-se, mas poucos jogadores o usam"
 
 #. Tooltip part.
 #, fuzzy
-msgctxt "demand.phrase.thin"
-msgid "too few trades to read"
-msgstr "poucas trocas para avaliar"
+msgctxt "demand.phrase.slow-to-sell"
+msgid "slow to sell: under {volume} sales in 48 hours"
+msgstr "venda lenta: menos de {volume} vendas em 48 horas"
 
 #. Tooltip part.
 #, fuzzy
@@ -7703,19 +7652,6 @@ msgstr "pode estar abaixo da sua regra de preço (aumento de {pct}% pelo instant
 
 #. Tooltip.
 #, fuzzy
-msgctxt "orders.thinTitle"
-msgid "Below the {volume}-trade/48h liquidity floor - thin books make this a weak signal."
-msgstr "Abaixo do mínimo de liquidez de {volume} trocas/48h - livros com pouco volume tornam este sinal fraco."
-
-#. Tag: few trades.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "orders.thin"
-msgid "thin"
-msgstr "fraco"
-
-#. Tooltip.
-#, fuzzy
 msgctxt "orders.visUnknownTitle"
 msgid "Visibility unavailable; refresh orders"
 msgstr "Visibilidade indisponível; atualize as ordens"
@@ -7941,12 +7877,6 @@ msgstr "Igualar o preço de transação do último instantâneo ({price}p) reduz
 
 #. Tooltip.
 #, fuzzy
-msgctxt "orders.drift.whyOverThin"
-msgid "Matching the last snapshot's clearing price ({price}p) cuts your ask by {pct}% - a starting point, not a quote (thin book)."
-msgstr "Igualar o preço de transação do último instantâneo ({price}p) reduz o seu preço em {pct}% - um ponto de partida, não uma cotação (livro com pouco volume)."
-
-#. Tooltip.
-#, fuzzy
 msgctxt "orders.drift.whyFloor"
 msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
 msgstr "O preço de equilíbrio do último snapshot está abaixo do mínimo do warframe.market, {floor}p, por isso {floor}p é o mínimo para o seu preço de {price}p - um ponto de partida, não uma cotação."
@@ -7962,12 +7892,6 @@ msgstr "No último instantâneo, a sua regra de preço ({rule}) dá {target}p (o
 msgctxt "orders.drift.whyUnder"
 msgid "The last snapshot's clearing price ({price}p) is {pct}% above your ask - you may be leaving plat on the table."
 msgstr "O preço de transação do último instantâneo ({price}p) está {pct}% acima do seu - pode estar a deixar platina em cima da mesa."
-
-#. Tooltip.
-#, fuzzy
-msgctxt "orders.drift.whyUnderThin"
-msgid "The last snapshot's clearing price ({price}p) is {pct}% above your ask - you may be leaving plat on the table (thin book)."
-msgstr "O preço de transação do último instantâneo ({price}p) está {pct}% acima do seu - pode estar a deixar platina em cima da mesa (livro com pouco volume)."
 
 #. Error.
 #, fuzzy
@@ -13742,13 +13666,6 @@ msgstr "compra·guarda"
 #. Verdict tag.
 #. Max 14 characters.
 #, fuzzy
-msgctxt "baro.verdict.thin"
-msgid "thin market"
-msgstr "pouco mercado"
-
-#. Verdict tag.
-#. Max 14 characters.
-#, fuzzy
 msgctxt "baro.verdict.skip"
 msgid "poor value"
 msgstr "pouco valor"
@@ -13771,12 +13688,6 @@ msgstr "Preço acima da sua própria base de 90 dias, com trocas suficientes par
 msgctxt "baro.hint.hold"
 msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
 msgstr "Na base ou abaixo dela - por causa da chegada dele. O lucro está em guardar até à recuperação."
-
-#. Verdict explanation.
-#, fuzzy
-msgctxt "baro.hint.thin"
-msgid "Too few trades for the price to mean much. Treat it as a guess."
-msgstr "Poucas trocas para o preço significar grande coisa. Considere-o uma estimativa."
 
 #. Verdict explanation.
 #, fuzzy

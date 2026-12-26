@@ -11,7 +11,7 @@
 
 use crate::holdings::{Listing, OrderQuantity, QuantityKind};
 use crate::limits::{MAX_PER_TRADE, MIN_PLATINUM};
-use crate::math::sell_priority::{self, PricedEntry, LIQUID_VOL, TROLL_UNDERCUT_RATIO};
+use crate::math::sell_priority::{self, slow_to_sell, PricedEntry, TROLL_UNDERCUT_RATIO};
 use crate::orders::OrderSide;
 use crate::page::{self, deserialize_by_reading};
 use crate::trade_session::listing_trades;
@@ -643,10 +643,11 @@ pub struct HealthIssue {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub suggested_lot: Option<f64>,
-    /// `underpriced` only: the book is too thin for the target to be firm.
+    /// `underpriced` only: the item's sales in 48 hours when it is slow to
+    /// sell, so the target is not firm.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
-    pub thin: Option<bool>,
+    pub slow_vol: Option<f64>,
     /// `overpriced` only: the cheapest live ask, skipped as an outlier.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
@@ -772,7 +773,7 @@ pub fn assess_listing(o: &HealthInput, prefs: &HealthPrefs) -> Vec<HealthIssue> 
         current,
         suggested,
         suggested_lot: None,
-        thin: None,
+        slow_vol: None,
         ignored_ask: None,
         floored: None,
         fixable: None,
@@ -838,7 +839,7 @@ pub fn assess_listing(o: &HealthInput, prefs: &HealthPrefs) -> Vec<HealthIssue> 
                     && worth_repricing(target.lot_price / lot - platinum, platinum) =>
             {
                 out.push(HealthIssue {
-                    thin: o.vol.is_some_and(|vol| vol < LIQUID_VOL).then_some(true),
+                    slow_vol: o.vol.filter(|vol| slow_to_sell(*vol)),
                     ..priced(HealthKind::Underpriced, target.lot_price)
                 });
             }
@@ -1091,10 +1092,9 @@ pub struct DriftRow {
     /// Magnitude of the move as a fraction of the listed price.
     pub delta_pct: f64,
     pub kind: DriftKind,
-    /// Below the liquidity floor the book is thin enough that the suggestion
-    /// is weak evidence: the view de-emphasises rather than hides, as the sell
-    /// picks treat the same threshold.
-    pub thin: bool,
+    /// The item's sales in 48 hours when it is slow to sell. The suggestion
+    /// is weak evidence then, so the view says so rather than hiding it.
+    pub slow_vol: Option<f64>,
     /// The rule's figure sits under `MIN_PLATINUM`, so the suggestion is
     /// that minimum rather than the market.
     pub floored: bool,
@@ -1149,7 +1149,7 @@ pub fn select_drifted(orders: &[DriftInput], prefs: &HealthPrefs, limit: usize) 
                 delta,
                 delta_pct: delta.abs() / listed,
                 kind,
-                thin: num(m.vol) < LIQUID_VOL,
+                slow_vol: Some(num(m.vol)).filter(|vol| slow_to_sell(*vol)),
                 floored: target.under_floor,
             })
         })
@@ -1872,12 +1872,13 @@ mod tests {
             ["underbid"]
         );
         assert_eq!(
-            assess(json!({ "platinum": 10, "vol": 2, "live": book(25.0, Value::Null) }))[0]["thin"],
-            true
+            assess(json!({ "platinum": 10, "vol": 2, "live": book(25.0, Value::Null) }))[0]
+                ["slowVol"],
+            2.0
         );
         assert_eq!(
             assess(json!({ "platinum": 10, "vol": null, "live": book(25.0, Value::Null) }))[0]
-                .get("thin"),
+                .get("slowVol"),
             None
         );
         assert_eq!(
@@ -2082,10 +2083,13 @@ mod tests {
     }
 
     #[test]
-    fn drift_marks_a_thin_book_and_sorts_by_the_platinum_swing() {
-        let thin =
+    fn drift_gives_a_slow_items_sales_and_sorts_by_the_platinum_swing() {
+        let slow =
             json!({ "vol": 1, "low_sell": 60, "avg": 60, "median_now": 60, "median_90d": 60 });
-        assert!(drift(&[json!({ "m": thin })], DRIFT_LIMIT)[0].thin);
+        assert_eq!(
+            drift(&[json!({ "m": slow })], DRIFT_LIMIT)[0].slow_vol,
+            Some(1.0)
+        );
         let rows = drift(
             &[
                 json!({ "id": "small", "platinum": 10, "m": liquid(20.0) }),

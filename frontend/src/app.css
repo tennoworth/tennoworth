@@ -747,11 +747,11 @@ table.tw tr.busy td { color: var(--muted); }
 .tag:is(.peak, .flip, .advice-sell_now, .roll-sellable, .set-wins) { color: var(--good); }
 .tag:is(.hold, .drop, .advice-hold, .wait, .roll-almost, .deal) { color: var(--fg); }
 /* Facts */
-.tag:is(.vaulted, .soon, .vaulting-soon, .aug, .augment, .unpriced, .relic-tag, .auto, .set, .patience, .crowded) { border-style: dotted; }
+.tag:is(.vaulted, .soon, .vaulting-soon, .aug, .augment, .unpriced, .relic-tag, .auto, .set, .slow, .crowded) { border-style: dotted; }
 .tag.vaulted { color: var(--vault); }
 .tag:is(.soon, .vaulting-soon, .aug, .augment) { color: var(--fg); }
-/* Cautions: old data and a thin market make the price less trustworthy. */
-.tag:is(.stale, .thin) { color: var(--warn); border-style: dashed; }
+/* Cautions: old data makes the price less trustworthy. */
+.tag.stale { color: var(--warn); border-style: dashed; }
 /* Buttons on the three heights: .btn 28 · .btn.xs 24 · .btn.lg 32. */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s1);

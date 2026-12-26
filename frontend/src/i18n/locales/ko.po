@@ -849,8 +849,8 @@ msgstr "주말: 평일보다 구매자가 약 4분의 1 더 많아 등록한 물
 #, fuzzy
 #| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Rows the Advice column says to wait on, and slow sellers, are left out."
-msgstr "아래 표와 같은 우선순위: 가격 × 판매 가능성 × 상한이 있는 DE 사용률 가중치. 하루 기대 플래티넘이 아닙니다. 추천에는 최소 3거래/48시간과 {minScore} 우선순위 점수도 필요합니다. 조언 열이 대기라고 하는 행과 느린 판매 품목은 제외됩니다."
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Rows the Advice column says to wait on are left out."
+msgstr "아래 표와 같은 우선순위: 가격 × 판매 가능성 × 상한이 있는 DE 사용률 가중치. 하루 기대 플래티넘이 아닙니다. 추천에는 최소 3거래/48시간과 {minScore} 우선순위 점수도 필요합니다. 조언 열이 대기라고 하는 행은 제외됩니다."
 
 #. Tooltip on the trades-left line.
 #, fuzzy
@@ -1038,19 +1038,6 @@ msgstr "거래 {lo}–{hi}회"
 msgctxt "sell.tradeRangeTitle"
 msgid "Bulk items move up to 6 copies per trade, others one. warframe.market says which while you’re signed in."
 msgstr "묶음 아이템은 거래당 최대 6개, 나머지는 1개씩 팔립니다. 로그인한 동안 warframe.market이 어느 쪽인지 알려 줍니다."
-
-#. Tag: few trades, so a buyer may take a while.
-#. Max 8 characters.
-#, fuzzy
-msgctxt "sell.thin"
-msgid "thin"
-msgstr "한산"
-
-#. Tooltip on the "thin" tag.
-#, fuzzy
-msgctxt "sell.thinTitle"
-msgid "Below the {floor}-trade/48h liquidity floor - expect to wait for a buyer."
-msgstr "48시간 거래 {floor}회라는 유동성 기준에 못 미칩니다. 구매자를 기다려야 할 수 있습니다."
 
 #. Why a pick is suggested.
 #, fuzzy
@@ -2189,9 +2176,10 @@ msgstr "즉시 판매 상한선"
 
 #. Column guide: Vol 48h.
 #, fuzzy
+#| msgid "Trades closed in the last 48 h."
 msgctxt "table.help.volume_48h"
-msgid "Trades closed in the last 48 h."
-msgstr "최근 48시간 동안 완료된 거래 수입니다."
+msgid "Trades closed in the last 48 h. Under {volume}, the item is slow to sell: expect to wait for a buyer, and treat the price as a guess."
+msgstr "최근 48시간 동안 완료된 거래 수. {volume} 미만이면 느리게 판매됩니다. 구매자를 기다려야 할 수 있으며 가격은 추정치로 보세요."
 
 #. Column guide: how to read Vol 48h.
 #, fuzzy
@@ -2376,19 +2364,24 @@ msgctxt "table.pill.crowded.what"
 msgid "20 or more sellers within 10% of each other - buyers take the cheapest, so match the lowest ask to sell first"
 msgstr "판매자 20명 이상이 서로 10% 이내의 가격에 등록했습니다. 구매자는 가장 싼 것을 고르므로 최저 판매가에 맞춰야 먼저 팔립니다"
 
-#. Tag beside an item name and filter chip: the item sells slowly. A fact about the item, not an instruction.
-#. Max 12 characters.
+#. Label on an item that rarely sells: under its sales figure, beside its name, and as a filter chip. A fact about the item, not an instruction.
+#. Max 14 characters.
 #, fuzzy
-#| msgid "patience"
-msgctxt "table.pill.patience"
-msgid "slow seller"
-msgstr "느린 판매"
+msgctxt "table.slow"
+msgid "slow to sell"
+msgstr "느리게 판매"
 
-#. Tooltip of the slow seller filter chip.
+#. Explanation of “slow to sell” for one item.
 #, fuzzy
-msgctxt "table.pill.patience.what"
-msgid "Barely trades (under 3 sales in 48h) - listing it works, selling it takes a while"
-msgstr "거의 거래되지 않습니다(48시간 판매 3회 미만). 등록은 되지만 팔리기까지 시간이 걸립니다"
+msgctxt "table.slow.why"
+msgid "{count, plural, =0 {No sales} one {# sale} other {# sales}} in 48 hours. Expect to wait for a buyer, and treat the price as a guess."
+msgstr "48시간 동안 {count, plural, =0 {판매 없음} other {#건 판매}}. 구매자를 기다려야 할 수 있으며 가격은 추정치로 보세요."
+
+#. Tooltip of the “slow to sell” filter chip.
+#, fuzzy
+msgctxt "table.slow.what"
+msgid "Under {volume} sales in 48 hours - expect to wait for a buyer"
+msgstr "48시간 동안 {volume}건 미만 판매 - 구매자를 기다려야 할 수 있습니다"
 
 #. Badge and filter chip: a prime no longer obtainable.
 #. Max 10 characters.
@@ -2544,12 +2537,6 @@ msgstr "성유물입니다. 원형 그대로 파는 것보다 열어서 파는 �
 msgctxt "table.badge.aug"
 msgid "Syndicate augment mod. Typically 25,000 standing to re-purchase from the issuing syndicate (6 mainline syndicates)."
 msgstr "신디케이트 어그먼트 모드입니다. 해당 신디케이트(주요 신디케이트 6곳)에서 다시 사려면 보통 평판 25,000이 필요합니다."
-
-#. Tooltip of the slow seller tag.
-#, fuzzy
-msgctxt "table.badge.patience"
-msgid "Volume under 2 trades/48h - listing will sit a while before clearing."
-msgstr "48시간 거래량이 2회 미만입니다. 등록해도 팔리기까지 한동안 걸립니다."
 
 #. Tooltip of the "Wait" advice when the price decides it.
 #, fuzzy
@@ -4975,49 +4962,11 @@ msgctxt "sets.listAnyway"
 msgid "List anyway"
 msgstr "그래도 등록"
 
-#. Tooltip.
+#. After the explanation of “slow to sell”, for a set the player would buy parts to finish.
 #, fuzzy
-msgctxt "sets.rarelyTitle"
-msgid "The assembled set has traded under 1×/48h - a flip may sit unsold for a while."
-msgstr "완성 세트는 48시간에 1회 미만 거래되었습니다. 되팔기용이면 한동안 안 팔릴 수 있습니다."
-
-#. Volume cell.
-#. Max 18 characters.
-#, fuzzy
-msgctxt "sets.rarely"
-msgid "set rarely trades"
-msgstr "세트 거래 드묾"
-
-#. Screen reader text after "set rarely trades". Keep the leading colon.
-#, fuzzy
-msgctxt "sets.rarelySr"
-msgid ": under once in 48 hours"
-msgstr ": 48시간에 1회 미만"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "sets.thinTitle"
-msgid "Thin set volume - expect to wait for a buyer before you recoup the plat."
-msgstr "세트 거래량이 적습니다. 플래티넘을 회수하려면 구매자를 기다려야 합니다."
-
-#. Volume cell: few sets traded.
-#. Max 12 characters.
-#, fuzzy
-msgctxt "sets.thin"
-msgid "thin · {count}"
-msgstr "한산 · {count}"
-
-#. Screen reader text after the number. Keep the leading space.
-#, fuzzy
-msgctxt "sets.thinSr"
-msgid " sets in 48 hours; expect to wait for a buyer"
-msgstr " 세트 거래(48시간). 구매자를 기다려야 합니다"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "sets.healthy"
-msgid "Healthy set volume."
-msgstr "세트 거래량 양호."
+msgctxt "sets.slowBuy"
+msgid "You pay for the missing parts before it sells."
+msgstr "판매되기 전에 부족한 부품 값을 먼저 냅니다."
 
 #. Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.
 #, fuzzy
@@ -5788,19 +5737,19 @@ msgctxt "demand.cheap"
 msgid "cheap"
 msgstr "저렴"
 
-#. Demand cell: trades rarely. Very tight space.
+#. Demand cell: it sells, but few players use it. Very tight space.
+#. Max 6 characters.
+#, fuzzy
+msgctxt "demand.niche"
+msgid "niche"
+msgstr "소수"
+
+#. Demand cell: short for “slow to sell”. Very tight space.
 #. Max 6 characters.
 #, fuzzy
 msgctxt "demand.slow"
 msgid "slow"
 msgstr "느림"
-
-#. Demand cell: too few trades to tell. Very tight space.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "demand.thin"
-msgid "thin"
-msgstr "한산"
 
 #. Tooltip part.
 #, fuzzy
@@ -5816,15 +5765,15 @@ msgstr "많이 쓰이고 거래도 되지만 평소 기준보다 싸게 거래�
 
 #. Tooltip part.
 #, fuzzy
-msgctxt "demand.phrase.slow"
-msgid "played, but trades rarely"
-msgstr "쓰이지만 거래가 드묾"
+msgctxt "demand.phrase.few-players"
+msgid "it sells, but few players use it"
+msgstr "판매되지만 사용하는 플레이어가 적음"
 
 #. Tooltip part.
 #, fuzzy
-msgctxt "demand.phrase.thin"
-msgid "too few trades to read"
-msgstr "거래가 너무 적어 판단 불가"
+msgctxt "demand.phrase.slow-to-sell"
+msgid "slow to sell: under {volume} sales in 48 hours"
+msgstr "느리게 판매: 48시간 동안 {volume}건 미만"
 
 #. Tooltip part.
 #, fuzzy
@@ -7703,19 +7652,6 @@ msgstr "가격 규칙보다 낮을 수 있음 (스냅샷 기준 {pct}% 인상)"
 
 #. Tooltip.
 #, fuzzy
-msgctxt "orders.thinTitle"
-msgid "Below the {volume}-trade/48h liquidity floor - thin books make this a weak signal."
-msgstr "48시간 거래 {volume}회라는 유동성 기준에 못 미칩니다. 호가가 적어 신뢰도가 낮은 신호입니다."
-
-#. Tag: few trades.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "orders.thin"
-msgid "thin"
-msgstr "한산"
-
-#. Tooltip.
-#, fuzzy
 msgctxt "orders.visUnknownTitle"
 msgid "Visibility unavailable; refresh orders"
 msgstr "공개 여부를 알 수 없습니다. 주문을 새로고침하세요"
@@ -7941,12 +7877,6 @@ msgstr "마지막 스냅샷의 체결 가격({price}p)에 맞추면 판매가가
 
 #. Tooltip.
 #, fuzzy
-msgctxt "orders.drift.whyOverThin"
-msgid "Matching the last snapshot's clearing price ({price}p) cuts your ask by {pct}% - a starting point, not a quote (thin book)."
-msgstr "마지막 스냅샷의 체결 가격({price}p)에 맞추면 판매가가 {pct}% 내려갑니다. 출발점일 뿐 확정 시세가 아닙니다(호가 적음)."
-
-#. Tooltip.
-#, fuzzy
 msgctxt "orders.drift.whyFloor"
 msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
 msgstr "마지막 스냅샷의 체결가가 warframe.market 최저가 {floor}p보다 낮아, {price}p 판매가는 {floor}p까지만 내릴 수 있습니다. 참고용이며 시세가 아닙니다."
@@ -7962,12 +7892,6 @@ msgstr "마지막 스냅샷에서 가격 규칙({rule})은 {target}p입니다(�
 msgctxt "orders.drift.whyUnder"
 msgid "The last snapshot's clearing price ({price}p) is {pct}% above your ask - you may be leaving plat on the table."
 msgstr "마지막 스냅샷의 체결 가격({price}p)이 내 판매가보다 {pct}% 높습니다. 플래티넘을 놓치고 있을 수 있습니다."
-
-#. Tooltip.
-#, fuzzy
-msgctxt "orders.drift.whyUnderThin"
-msgid "The last snapshot's clearing price ({price}p) is {pct}% above your ask - you may be leaving plat on the table (thin book)."
-msgstr "마지막 스냅샷의 체결 가격({price}p)이 내 판매가보다 {pct}% 높습니다. 플래티넘을 놓치고 있을 수 있습니다(호가 적음)."
 
 #. Error.
 #, fuzzy
@@ -13742,13 +13666,6 @@ msgstr "구매 · 보유"
 #. Verdict tag.
 #. Max 14 characters.
 #, fuzzy
-msgctxt "baro.verdict.thin"
-msgid "thin market"
-msgstr "거래 적음"
-
-#. Verdict tag.
-#. Max 14 characters.
-#, fuzzy
 msgctxt "baro.verdict.skip"
 msgid "poor value"
 msgstr "가치 낮음"
@@ -13771,12 +13688,6 @@ msgstr "90일 기준선보다 비싸게 거래되며, 팔 만큼 거래도 충�
 msgctxt "baro.hint.hold"
 msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
 msgstr "기준선 이하입니다. 바로가 도착했기 때문입니다. 회복될 때까지 보유하면 이득입니다."
-
-#. Verdict explanation.
-#, fuzzy
-msgctxt "baro.hint.thin"
-msgid "Too few trades for the price to mean much. Treat it as a guess."
-msgstr "거래가 너무 적어 가격의 의미가 약합니다. 추측으로 보세요."
 
 #. Verdict explanation.
 #, fuzzy

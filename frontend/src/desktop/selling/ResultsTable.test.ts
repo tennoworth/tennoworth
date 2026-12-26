@@ -463,8 +463,38 @@ describe('one answer per row', () => {
   });
 
   it('keeps only facts beside the name', () => {
-    const a = advice({ row_advice: sell, timing: 'peak', patience: true, crowded: false });
-    expect(a.nameTags).toEqual(['slow seller']);
+    const a = advice({ row_advice: sell, timing: 'peak', volume_48h: 4, crowded: false });
+    expect(a.nameTags).toEqual(['slow to sell']);
+  });
+
+  it('says a row is slow to sell once: under its sales, or beside the name where that column is not shown', () => {
+    const rows = [{ ...ROW, slug: 'slow', key: 'slow', volume_48h: 4 }, { ...ROW, slug: 'busy', key: 'busy', volume_48h: 5 }, { ...ROW, slug: 'none', key: 'none', volume_48h: 0 }];
+    const read = (visibleColumns: string[]) => {
+      const { container, unmount } = render(ResultsTable, { results: rows, deltas: new Map(), visibleColumns });
+      const out = [...container.querySelectorAll('tbody tr')].map((tr) => ({
+        name: tr.querySelector('td.col-name')!.textContent!.includes('slow to sell'),
+        volume: tr.querySelector('td.col-volume_48h')?.textContent?.replace(/\s+/g, ' ').trim(),
+        why: tr.querySelector('.slow')?.getAttribute('title'),
+      }));
+      unmount();
+      return out;
+    };
+    const why = ['4 sales in 48 hours. Expect to wait for a buyer, and treat the price as a guess.', undefined, 'No sales in 48 hours. Expect to wait for a buyer, and treat the price as a guess.'];
+    expect(read(['name', 'volume_48h'])).toEqual([
+      { name: false, volume: '4 slow to sell', why: why[0] }, { name: false, volume: '5', why: undefined }, { name: false, volume: '0 slow to sell', why: why[2] }]);
+    expect(read(['name', 'low_sell'])).toEqual([
+      { name: true, volume: undefined, why: why[0] }, { name: false, volume: undefined, why: undefined }, { name: true, volume: undefined, why: why[2] }]);
+  });
+
+  it('filters by the label, and leaves crowded its own chip and tag', async () => {
+    const { container, getByRole } = render(ResultsTable, {
+      results: [{ ...ROW, slug: 'slow', key: 'slow', name: 'Slow', volume_48h: 3 }, { ...ROW, slug: 'many', key: 'many', name: 'Many', volume_48h: 90, crowded: true }],
+      deltas: new Map(), visibleColumns: ['name', 'volume_48h'],
+    });
+    expect(getByRole('button', { name: /^crowded 1/ })).toBeTruthy();
+    expect(container.querySelector('tbody .tag.crowded')?.textContent).toBe('crowded');
+    await fireEvent.click(getByRole('button', { name: /^slow to sell 1/ }));
+    expect([...container.querySelectorAll('tbody td.col-name a')].map((a) => a.textContent)).toEqual(['Slow']);
   });
 
   it('moves the answer beside the name where the Advice column is not shown, in a tag slot of its own', () => {
