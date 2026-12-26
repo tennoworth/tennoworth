@@ -244,7 +244,12 @@ affects?: Array<string>,
 /**
  * Absent for kinds that never touch a player's items.
  */
-reach?: EventReach, stale?: StaleRewards, };
+reach?: EventReach,
+/**
+ * How many relics on sale match no market item, when they are all that
+ * `reach` leaves out.
+ */
+unidentified_relics?: number, stale?: StaleRewards, };
 
 export type DatedKind = "official" | "event" | "baro" | "resurgence" | "vault" | "notice" | "deal" | "nightwave";
 

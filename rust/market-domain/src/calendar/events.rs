@@ -179,6 +179,11 @@ pub struct DatedEvent {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub reach: Option<EventReach>,
+    /// How many relics on sale match no market item, when they are all that
+    /// `reach` leaves out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub unidentified_relics: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub stale: Option<StaleRewards>,
@@ -197,6 +202,7 @@ impl DatedEvent {
             source_url: None,
             affects: None,
             reach: None,
+            unidentified_relics: None,
             stale: None,
         }
     }
@@ -223,6 +229,16 @@ impl DatedEvent {
             Some(EventReach::Hits) => self.reach = Some(EventReach::PartialHits),
             _ => {}
         }
+        self
+    }
+
+    /// Unmatched gear leaves the whole answer open. When only relics are
+    /// unmatched the answer stands, and says how many it leaves out.
+    fn leaving_out(mut self, unmatched: &Unmatched) -> Self {
+        if unmatched.gear {
+            return self.within_partial_list();
+        }
+        self.unidentified_relics = (unmatched.relics > 0).then_some(unmatched.relics);
         self
     }
 }
@@ -307,6 +323,10 @@ fn ware(path: &str) -> Option<Ware> {
     if item.contains("/VoidProjection") || item.starts_with("Types/Game/Projections/") {
         return Some(Ware::Relic);
     }
+    // DE keeps some weapon skins beside the weapon (TnShinaiSwordSkin).
+    if item.ends_with("Skin") {
+        return None;
+    }
     [
         "Weapons/",
         "Powersuits/",
@@ -325,12 +345,18 @@ fn is_frame_pack(sku: &str) -> bool {
     name.starts_with("MPV") && name.ends_with("Pack")
 }
 
-/// Whether every piece of gear and every relic on DE's list of a rotation is
-/// known by its item, so that a list with nothing held on it says so. DE's
-/// name often is not the item's (Spira Prime is PrimeLiDagger) and never is
-/// for a relic; the current offer matched both by path but leaves out what it
-/// could not match, so it accounts for them only when it names as many.
-fn wholly_known(manifest: &Value, offer: Option<&Value>, market: &Value) -> bool {
+/// What is on sale that no market item was found for. A relic is worth naming
+/// as a gap of its own; a piece of gear could be anything the player holds.
+struct Unmatched {
+    gear: bool,
+    relics: usize,
+}
+
+/// What DE's list of a rotation sells that is not known by its item. DE's name
+/// often is not the item's (Spira Prime is PrimeLiDagger) and never is for a
+/// relic; the current offer matched both by path but says neither which it
+/// matched nor which it left out, so the gap is how many it is short of.
+fn unmatched(manifest: &Value, offer: Option<&Value>, market: &Value) -> Unmatched {
     let skus: Vec<&str> = rows(Some(manifest), "items")
         .iter()
         .filter_map(Value::as_str)
@@ -341,9 +367,10 @@ fn wholly_known(manifest: &Value, offer: Option<&Value>, market: &Value) -> bool
         || skus
             .iter()
             .all(|sku| ware(sku) != Some(Ware::Gear) || known(sku));
-    gear_known
-        && count(Ware::Relic) <= rows(offer, "relics").len()
-        && skus.iter().all(|sku| !is_frame_pack(sku) || known(sku))
+    Unmatched {
+        gear: !gear_known || skus.iter().any(|sku| is_frame_pack(sku) && !known(sku)),
+        relics: count(Ware::Relic).saturating_sub(rows(offer, "relics").len()),
+    }
 }
 
 fn sets_named_in<'a, 'b>(skus: impl Iterator<Item = &'b str>, market: &'a Value) -> Vec<&'a str> {
@@ -389,11 +416,18 @@ fn baro(market: &Value, now: f64, held: &Held, out: &mut Vec<DatedEvent>) {
     if stock.is_empty() {
         event.affects = None;
         event.reach = Some(EventReach::Unknown);
-    } else if stock
-        .iter()
-        .any(|line| filled(line, "slug").is_none() && text(line, "unique").and_then(ware).is_some())
-    {
-        event = event.within_partial_list();
+    } else {
+        let count = |kind| {
+            stock
+                .iter()
+                .filter(|line| filled(line, "slug").is_none())
+                .filter(|line| text(line, "unique").and_then(ware) == Some(kind))
+                .count()
+        };
+        event = event.leaving_out(&Unmatched {
+            gear: count(Ware::Gear) > 0,
+            relics: count(Ware::Relic),
+        });
     }
     out.push(event);
     for n in 1..=BARO_PROJECTIONS {
@@ -412,6 +446,7 @@ fn baro(market: &Value, now: f64, held: &Held, out: &mut Vec<DatedEvent>) {
             source_url: None,
             affects: None,
             reach: None,
+            unidentified_relics: None,
             stale: None,
         });
     }
@@ -474,9 +509,10 @@ fn resurgence(market: &Value, now: f64, held: &Held, out: &mut Vec<DatedEvent>) 
             hits.extend(held_among(offered("relics"), held).unwrap_or_default());
             hits
         }));
-        if listed.is_empty() || !manifest.is_some_and(|m| wholly_known(m, offer, market)) {
-            event = event.within_partial_list();
-        }
+        event = match manifest {
+            Some(m) if !listed.is_empty() => event.leaving_out(&unmatched(m, offer, market)),
+            _ => event.within_partial_list(),
+        };
         out.push(event);
     }
     for manifest in packs {
@@ -502,9 +538,11 @@ fn resurgence(market: &Value, now: f64, held: &Held, out: &mut Vec<DatedEvent>) 
             },
         )
         .touching(held_parts(market, &sets, held));
-        if sets.is_empty() || !wholly_known(manifest, None, market) {
-            event = event.within_partial_list();
-        }
+        event = if sets.is_empty() {
+            event.within_partial_list()
+        } else {
+            event.leaving_out(&unmatched(manifest, None, market))
+        };
         out.push(event);
     }
 }
@@ -731,6 +769,7 @@ fn notices(feed: &Value, now: f64, out: &mut Vec<DatedEvent>) {
             source_url: text(message, "source_url").map(str::to_owned),
             affects: None,
             reach: None,
+            unidentified_relics: None,
             stale: None,
         });
     }
@@ -770,6 +809,7 @@ fn official(feed: &Value, now: f64, out: &mut Vec<DatedEvent>) {
             source_url: text(event, "source_url").map(str::to_owned),
             affects: None,
             reach: None,
+            unidentified_relics: None,
             stale: None,
         });
     }
@@ -1197,7 +1237,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rotation_list_with_gear_or_relics_nobody_could_match_is_partial() {
+    fn a_rotation_names_the_relics_nobody_could_match_and_other_gear_makes_it_partial() {
         const HALO: &str = "Upgrades/Skins/Crowns/PrimeSevagothHaloCrown";
         const PROTEA: &str = "Powersuits/Protea/ProteaPrime";
         const SPIRA: &str = "Weapons/Tenno/ThrowingWeapons/PrimeLiDagger/PrimeLiDagger";
@@ -1215,7 +1255,7 @@ mod tests {
                 .map(|path| format!("/Lotus/StoreItems/{path}"))
                 .chain([pack("ProteaPrime")])
                 .collect();
-            events(
+            let event = events(
                 Some(json!({
                     "calendar": { "resurgence_current": current, "primes": { "protea_prime_set": { "name": "Protea Prime" } } },
                     "de": { "vault_rotation": [{ "activation": "2026-10-01T18:00:00Z", "expiry": "2026-10-29T18:00:00Z", "items": items }] },
@@ -1223,23 +1263,48 @@ mod tests {
                 None,
                 Some(&[held]),
             )
-            .remove(0)
-            .reach
-            .unwrap()
+            .remove(0);
+            (event.reach.unwrap(), event.unidentified_relics)
         };
         let sets: &[&str] = &["protea_prime_set"];
         for offer in [None, Some((sets, &[][..]))] {
-            assert_eq!(reach(offer, &[PROTEA, HALO], "other"), EventReach::None);
-            assert_eq!(
-                reach(offer, &[PROTEA, HALO], "protea_prime_set"),
-                EventReach::Hits
-            );
-            for unmatched in [SPIRA, RELIC] {
-                let paths = [PROTEA, HALO, unmatched];
-                assert_eq!(reach(offer, &paths, "other"), EventReach::Unknown);
+            for (paths, none, hits, relics) in [
+                (
+                    &[PROTEA, HALO][..],
+                    EventReach::None,
+                    EventReach::Hits,
+                    None,
+                ),
+                (
+                    &[PROTEA, RELIC],
+                    EventReach::None,
+                    EventReach::Hits,
+                    Some(1),
+                ),
+                (
+                    &[PROTEA, RELIC, OTHER_RELIC],
+                    EventReach::None,
+                    EventReach::Hits,
+                    Some(2),
+                ),
+                (
+                    &[PROTEA, SPIRA],
+                    EventReach::Unknown,
+                    EventReach::PartialHits,
+                    None,
+                ),
+                (
+                    &[PROTEA, SPIRA, RELIC],
+                    EventReach::Unknown,
+                    EventReach::PartialHits,
+                    None,
+                ),
+            ] {
+                assert_eq!(reach(offer, paths, "other"), (none, relics), "{paths:?}");
                 assert_eq!(
-                    reach(offer, &paths, "protea_prime_set"),
-                    EventReach::PartialHits
+                    reach(offer, paths, "protea_prime_set"),
+                    (hits, relics),
+                    "{paths:?}"
                 );
             }
         }
@@ -1248,15 +1313,21 @@ mod tests {
         let relics: &[&str] = &["neo_h5_relic"];
         let offer = Some((sets, relics));
         let paths = [PROTEA, SPIRA, RELIC];
-        assert_eq!(reach(offer, &paths, "other"), EventReach::None);
-        assert_eq!(reach(offer, &paths, "spira_prime_set"), EventReach::Hits);
+        assert_eq!(reach(offer, &paths, "other"), (EventReach::None, None));
+        assert_eq!(
+            reach(offer, &paths, "spira_prime_set"),
+            (EventReach::Hits, None)
+        );
         // A held copy of a relic she sells is in the same fresh supply.
-        assert_eq!(reach(offer, &paths, "neo_h5_relic"), EventReach::Hits);
-        let paths = [PROTEA, SPIRA, RELIC, OTHER_RELIC];
-        assert_eq!(reach(offer, &paths, "other"), EventReach::Unknown);
         assert_eq!(
             reach(offer, &paths, "neo_h5_relic"),
-            EventReach::PartialHits
+            (EventReach::Hits, None)
+        );
+        let paths = [PROTEA, SPIRA, RELIC, OTHER_RELIC];
+        assert_eq!(reach(offer, &paths, "other"), (EventReach::None, Some(1)));
+        assert_eq!(
+            reach(offer, &paths, "neo_h5_relic"),
+            (EventReach::Hits, Some(1))
         );
     }
 
@@ -1345,27 +1416,51 @@ mod tests {
         assert_eq!(held.reach, Some(EventReach::Hits));
         assert_eq!(first(&stock, None).reach, Some(EventReach::Scan));
         assert_eq!(first(&stock, Some(&[])).reach, Some(EventReach::None));
-        for (path, partial) in [
-            ("Upgrades/Skins/Weapons/Staff/TnRibbonStaffSkin", false),
-            ("Types/Items/ShipDecos/TarotCardTennoConA", false),
+        let relic = "Types/Game/Projections/T3VoidProjectionVoltOdonataPrimeBronze";
+        let (known, partial) = (
+            [EventReach::None, EventReach::Hits],
+            [EventReach::Unknown, EventReach::PartialHits],
+        );
+        for (paths, [none, hits], relics) in [
             (
-                "Types/Game/Projections/T3VoidProjectionVoltOdonataPrimeBronze",
-                true,
+                &["Upgrades/Skins/Weapons/Staff/TnRibbonStaffSkin"][..],
+                known,
+                None,
             ),
-            ("Weapons/VoidTrader/PrismaNew", true),
-            ("Upgrades/Mods/Rifle/Expert/WeaponNewModExpert", true),
+            (
+                &["Weapons/Tenno/Melee/Swords/TnShinaiSword/TnShinaiSwordSkin"],
+                known,
+                None,
+            ),
+            (&["Types/Items/ShipDecos/TarotCardTennoConA"], known, None),
+            (&[relic], known, Some(1)),
+            (&[relic, relic], known, Some(2)),
+            (&["Weapons/VoidTrader/PrismaNew"], partial, None),
+            (
+                &["Upgrades/Mods/Rifle/Expert/WeaponNewModExpert"],
+                partial,
+                None,
+            ),
+            (&[relic, "Weapons/VoidTrader/PrismaNew"], partial, None),
         ] {
             let mut stock = stock.clone();
-            stock[1]["unique"] = json!(format!("/Lotus/StoreItems/{path}"));
-            let (none, hits) = if partial {
-                (EventReach::Unknown, EventReach::PartialHits)
-            } else {
-                (EventReach::None, EventReach::Hits)
-            };
+            stock.as_array_mut().unwrap().extend(
+                paths.iter().map(
+                    |path| json!({ "item": "x", "unique": format!("/Lotus/StoreItems/{path}") }),
+                ),
+            );
             let missed = first(&stock, Some(&["other"]));
-            assert_eq!(missed.reach, Some(none), "{path}");
+            assert_eq!(
+                (missed.reach, missed.unidentified_relics),
+                (Some(none), relics),
+                "{paths:?}"
+            );
             let held = first(&stock, Some(&["primed_fury"]));
-            assert_eq!(held.reach, Some(hits), "{path}");
+            assert_eq!(
+                (held.reach, held.unidentified_relics),
+                (Some(hits), relics),
+                "{paths:?}"
+            );
         }
         let unpublished = first(&json!([]), Some(&["primed_fury"]));
         assert_eq!(

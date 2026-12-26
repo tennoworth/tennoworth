@@ -63,7 +63,7 @@ test('What is coming is listed only in Calendar, and Baro and Routines link to i
   for (const view of [/^Baro/, /^Routines/]) {
     await nav(view).click();
     const pane = page.locator('.view-pane:not([hidden])');
-    await expect(pane.getByText('What’s coming')).toHaveCount(1);
+    await expect(pane.getByText('On the calendar', { exact: true })).toHaveCount(1);
     await expect(pane.getByText(/Darvo|Prime Vault rotation/)).toHaveCount(0);
     const link = pane.getByRole('button', { name: 'Open calendar' });
     await link.focus();
@@ -109,7 +109,7 @@ test('Baro and Routines count the calendar dates that touch held items', async (
   // A kind hidden in the Calendar is not counted beside its link either.
   await page.getByRole('checkbox', { name: 'Prime Resurgence' }).uncheck();
   await nav(/^Baro/).click();
-  await expect(pane.getByText('What’s coming', { exact: true })).toBeVisible();
+  await expect(pane.getByText('On the calendar', { exact: true })).toBeVisible();
 });
 
 test('dates that touch nothing held add no count', async ({ page }) => {
@@ -118,7 +118,7 @@ test('dates that touch nothing held add no count', async ({ page }) => {
   await page.getByRole('button', { name: /Prime Resurgence: Nidus Prime/ }).click();
   await expect(page.getByText('Nothing you hold is affected.')).toBeVisible();
   await nav(/^Routines/).click();
-  await expect(pane.getByText('What’s coming', { exact: true })).toBeVisible();
+  await expect(pane.getByText('On the calendar', { exact: true })).toBeVisible();
 });
 
 test('before any scan the calendar asks for one instead of saying nothing is held', async ({ page }) => {
@@ -133,7 +133,7 @@ test('before any scan the calendar asks for one instead of saying nothing is hel
   await expect(page.getByText('No scanned inventory, so we can’t say what this touches.')).toBeVisible();
   await expect(page.getByText('Nothing you hold is affected.')).toHaveCount(0);
   await nav(/^Routines/).click();
-  await expect(page.locator('.view-pane:not([hidden])').getByText('What’s coming', { exact: true })).toBeVisible();
+  await expect(page.locator('.view-pane:not([hidden])').getByText('On the calendar', { exact: true })).toBeVisible();
 });
 
 test('Meta Drift sits in Library and is found the ways it was before', async ({ page }) => {

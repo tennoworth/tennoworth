@@ -1278,10 +1278,10 @@ site never offers the kind. A routine reset and Darvo's daily deal are always
 about a day away, so they never take Next up from the market.
 
 Calendar is the only place that lists what is coming. Baro and Routines end
-their live content with one muted "What's coming" beside an Open calendar button
+their live content with one muted "On the calendar" beside an Open calendar button
 (`CalendarLink.svelte`) and never copy a date; Routines keeps its own reset and
 Baro clocks. When dates running or ahead are known to touch held items the label
-counts them instead ("On the calendar · 2 dates affect items you hold").
+adds their count ("On the calendar · 2 dates affect items you hold").
 Estimates, dates whose reach is unknown, kinds hidden in the Calendar and, on the
 Baro page, the visit it already shows are not counted, and with none
 to count it says nothing rather than "none". A `.ui-segmented`
@@ -1322,8 +1322,13 @@ Prime Resurgence included, on its tile and in its detail. "Nothing you hold is
 affected" is said only when the whole list could be read: otherwise the tile says
 "affects at least N", "scan to check" or "reach unknown" and the detail says why.
 A rotation known only by its Warframes counts as an unread list, and a list from
-DE with gear or a relic the app cannot match to an item is a partial one, for
-Baro and for a rotation alike; cosmetics on it do not count. The relics Varzia
+DE with gear the app cannot match to an item is a partial one, for Baro and for a
+rotation alike; cosmetics on it, weapon skins included, do not count. When relics
+are all it could not match, the event says what is known and names the gap:
+"Nothing you hold is affected, apart from a relic we could not identify", or the
+certain count with "That leaves out a relic we could not identify" under it. The
+rotation's text says what fresh supply does while she sells, never that prices
+recover afterwards. The relics Varzia
 sells touch held copies of the same relics. An event DE left
 unnamed is listed, as "In-game event", only when it rewards something held.
 Filters are labelled checkboxes. Darvo changes daily and never touches tradeable

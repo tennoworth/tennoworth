@@ -16569,8 +16569,8 @@ msgstr "Resurgence · {names}"
 #, fuzzy
 #| msgid "Varzia sells {names} relics. Fresh supply tends to keep their parts cheap until the rotation ends; prices usually recover afterwards."
 msgctxt "cal.resurgence.detail"
-msgid "Varzia sells {names} relics. Fresh supply tends to keep those relics and their parts cheap until the rotation ends; prices usually recover afterwards."
-msgstr "Varzia ขายเรลิกของ {names} ของใหม่ที่เข้ามามักทำให้เรลิกเหล่านั้นและชิ้นส่วนราคาถูกจนกว่ารอบจะจบ ราคามักฟื้นตัวหลังจากนั้น"
+msgid "Varzia sells {names} relics. Fresh supply tends to keep those relics and their parts cheap until the rotation ends."
+msgstr "Varzia ขายเรลิกของ {names} ของใหม่ที่เข้ามามักทำให้เรลิกเหล่านั้นและชิ้นส่วนราคาถูกจนกว่ารอบจะจบ"
 
 #. Event title.
 #, fuzzy
@@ -17027,6 +17027,18 @@ msgctxt "cal.noneHeld"
 msgid "Nothing you hold is affected."
 msgstr "ไม่มีของที่คุณมีได้รับผลกระทบ"
 
+#. Sentence: everything Baro or Varzia sells was checked against the inventory, except these relics, which matched no market item.
+#, fuzzy
+msgctxt "cal.noneHeldButRelics"
+msgid "{count, plural, one {Nothing you hold is affected, apart from a relic we could not identify.} other {Nothing you hold is affected, apart from # relics we could not identify.}}"
+msgstr "{count, plural, other {ไม่มีของที่คุณมีได้รับผลกระทบ ยกเว้นเรลิก # ชิ้นที่เราระบุไม่ได้}}"
+
+#. Under “You hold N affected items.”: relics on sale that matched no market item and are not in that count.
+#, fuzzy
+msgctxt "cal.leavesOutRelics"
+msgid "{count, plural, one {That leaves out a relic we could not identify.} other {That leaves out # relics we could not identify.}}"
+msgstr "{count, plural, other {ไม่นับรวมเรลิก # ชิ้นที่เราระบุไม่ได้}}"
+
 #. Screen reader name.
 #, fuzzy
 msgctxt "cal.lanes"
@@ -17230,11 +17242,12 @@ msgctxt "feed.titleAffects"
 msgid "{count, plural, one {On the calendar · # date affects items you hold} other {On the calendar · # dates affect items you hold}}"
 msgstr "{count, plural, other {ในปฏิทิน · # วันที่มีผลกับของที่คุณถือ}}"
 
-#. Beside the Open calendar button on Baro and Routines.
+#. Beside the Open calendar button on Baro and Routines, when no date is known to affect a held item.
 #, fuzzy
+#| msgid "What’s coming"
 msgctxt "feed.title"
-msgid "What’s coming"
-msgstr "สิ่งที่กำลังจะมา"
+msgid "On the calendar"
+msgstr "ในปฏิทิน"
 
 #. How many items Baro brings.
 #, fuzzy

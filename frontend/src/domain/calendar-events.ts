@@ -34,6 +34,8 @@ export interface CalendarEvent {
   affects?: string[];
   /** Whether `affects` can be trusted to be all of it. */
   reach?: DatedEvent['reach'];
+  /** Relics on sale that matched no market item, when they are all `reach` leaves out. */
+  unidentified_relics?: DatedEvent['unidentified_relics'];
   /** Set when the reward list was last read too long ago to rely on. */
   stale?: DatedEvent['stale'];
 }

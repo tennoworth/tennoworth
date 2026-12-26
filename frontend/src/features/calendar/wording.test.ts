@@ -46,6 +46,16 @@ describe('eventWords', () => {
     }
   });
 
+  it('names the relics that could not be identified beside what is known', () => {
+    const words = (reach: 'none' | 'hits' | 'scan', unidentified_relics: number) =>
+      reachWords({ id: 'x', kind: 'baro', from: 0, to: 1, text: { kind: 'baro', where: null, stock: 39 }, estimate: false, source: 'worldstate', reach, affects: reach === 'hits' ? ['primed_fury'] : [], unidentified_relics });
+    expect(words('none', 1)).toMatchObject({ short: null, full: 'Nothing you hold is affected, apart from a relic we could not identify.', why: null });
+    expect(words('none', 6)?.full).toBe('Nothing you hold is affected, apart from 6 relics we could not identify.');
+    expect(words('hits', 1)).toMatchObject({ short: 'You hold 1 affected item', full: 'You hold 1 affected item.', why: 'That leaves out a relic we could not identify.' });
+    expect(words('hits', 6)?.why).toBe('That leaves out 6 relics we could not identify.');
+    expect(words('scan', 1)?.why).toBeNull();
+  });
+
   it('words alerts by their rewards, boosters by what they raise, and Nightwave by its phase', () => {
     expect(eventWords({ kind: 'alert', rewards: [{ item: 'Kuva', count: 200000 }, { item: 'Exilus Warframe Adapter', count: 1 }], credits: 10000 }))
       .toEqual({ title: 'Alert: Kuva ×200,000 and Exilus Warframe Adapter', short: 'Alert · Kuva ×200,000 and Exilus Warframe Adapter', detail: 'A mission open for a limited time. Play it before it ends to collect the reward and 10,000 credits.' });

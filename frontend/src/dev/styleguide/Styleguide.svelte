@@ -111,7 +111,7 @@
   const calendarAt = (days: number) => new Date(Math.floor(calendarNow / 3_600_000) * 3_600_000 + days * 86_400_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
   const calendarSample = {
     updated_at: calendarAt(0), platform: 'pc', item_count: 0, catalog_count: 0, catalog: {}, items: {},
-    baro: { activation: calendarAt(3), expiry: calendarAt(5), location: 'Sample Relay', inventory: [{ item: 'Sample Mod', slug: 'sample_mod', ducats: 300, credits: 100000 }, { item: 'Sample Ornament', ducats: 100, credits: 50000 }], inventory_for: calendarAt(3) },
+    baro: { activation: calendarAt(3), expiry: calendarAt(5), location: 'Sample Relay', inventory: [{ item: 'Sample Mod', slug: 'sample_mod', ducats: 300, credits: 100000 }, { item: 'Sample Ornament', ducats: 100, credits: 50000 }, { item: 'Unidentified Relic', unique: '/Lotus/StoreItems/Types/Game/Projections/T3VoidProjectionSampleBronze', ducats: 50, credits: 45000 }], inventory_for: calendarAt(3) },
     calendar: { resurgence_current: { from: calendarAt(-12), to: calendarAt(16), frames: ['sample_prime_set', 'example_prime_set'], sets: ['sample_prime_set', 'example_prime_set', 'sample_blade_prime_set', 'sample_bow_prime_set'], relics: ['sample_s1_relic'] } },
     event_rewards: { goals: { sample: { id: 'sample', source: 'goal' as const, title: 'Sample Operation', starts_at: calendarAt(-6), ends_at: calendarAt(8), completeness: 'partial' as const, groups: [{ kind: 'final' as const, credits: 50000, rewards: [{ unique: '/sample', name: 'Sample Mod', slug: 'sample_mod', quantity: 1 }, { unique: '/other', name: 'Unmatched Reward', quantity: 1 }] }] } } },
     surface_provenance: { 'world.goals': { disposition: 'merged_partial' as const, attempted_at: calendarAt(0), data_fetched_at: calendarAt(-9) } },

@@ -181,13 +181,13 @@ describe('CalendarView on the desktop', () => {
     board({ market: selling(items), owned: holding('neo_h5_relic') });
     const rotation = await open(/Prime Resurgence: Protea Prime/);
     expect(rotation).toContain('You hold 1 affected item.');
-    expect(rotation).toContain('Fresh supply tends to keep those relics and their parts cheap');
+    expect(rotation).toContain('Fresh supply tends to keep those relics and their parts cheap until the rotation ends.');
+    expect(rotation).not.toMatch(/recover/);
     cleanup();
     board({ market: selling([...items, relic.replace('T3', 'T4')]), owned: holding('other') });
     const partial = await open(/Prime Resurgence: Protea Prime/);
-    expect(partial).toContain('reach unknown');
-    expect(partial).toContain('Some of what is on sale could not be matched to market items');
-    expect(partial).not.toContain('Nothing you hold is affected');
+    expect(partial).toContain('Nothing you hold is affected, apart from a relic we could not identify.');
+    expect(partial).not.toContain('reach unknown');
   });
 
   it('lists a rotation only DE has announced', () => {

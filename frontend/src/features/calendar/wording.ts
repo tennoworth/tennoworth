@@ -133,10 +133,11 @@ function unknownBecause({ kind, text }: CalendarEvent): string | null {
 export function reachWords(event: CalendarEvent): { held: boolean; short: string | null; full: string; why: string | null } | null {
   const count = event.affects?.length ?? 0;
   const why = unknownBecause(event);
+  const relics = event.unidentified_relics;
   switch (event.reach) {
-    case 'hits': return { held: true, short: t('cal.youHold', { count }), full: t('cal.youHoldStop', { count }), why: null };
+    case 'hits': return { held: true, short: t('cal.youHold', { count }), full: t('cal.youHoldStop', { count }), why: relics ? t('cal.leavesOutRelics', { count: relics }) : null };
     case 'partial-hits': return { held: true, short: t('feed.atLeast', { count }), full: t('feed.atLeast', { count }), why };
-    case 'none': return { held: false, short: null, full: t('cal.noneHeld'), why: null };
+    case 'none': return { held: false, short: null, full: relics ? t('cal.noneHeldButRelics', { count: relics }) : t('cal.noneHeld'), why: null };
     case 'scan': return { held: false, short: t('feed.scan'), full: t('feed.reachInventory'), why: null };
     case 'unknown': return { held: false, short: t('feed.reachUnknown'), full: t('feed.reachUnknown'), why };
     default: return null;

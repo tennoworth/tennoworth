@@ -16569,8 +16569,8 @@ msgstr "Resurgence · {names}"
 #, fuzzy
 #| msgid "Varzia sells {names} relics. Fresh supply tends to keep their parts cheap until the rotation ends; prices usually recover afterwards."
 msgctxt "cal.resurgence.detail"
-msgid "Varzia sells {names} relics. Fresh supply tends to keep those relics and their parts cheap until the rotation ends; prices usually recover afterwards."
-msgstr "A Varzia vende relíquias de {names}. A oferta nova tende a manter essas relíquias e suas partes baratas até o fim da rotação; os preços costumam se recuperar depois."
+msgid "Varzia sells {names} relics. Fresh supply tends to keep those relics and their parts cheap until the rotation ends."
+msgstr "A Varzia vende relíquias de {names}. A oferta nova tende a manter essas relíquias e suas partes baratas até o fim da rotação."
 
 #. Event title.
 #, fuzzy
@@ -17027,6 +17027,18 @@ msgctxt "cal.noneHeld"
 msgid "Nothing you hold is affected."
 msgstr "Nada do que você tem é afetado."
 
+#. Sentence: everything Baro or Varzia sells was checked against the inventory, except these relics, which matched no market item.
+#, fuzzy
+msgctxt "cal.noneHeldButRelics"
+msgid "{count, plural, one {Nothing you hold is affected, apart from a relic we could not identify.} other {Nothing you hold is affected, apart from # relics we could not identify.}}"
+msgstr "{count, plural, one {Nada do que você tem é afetado, exceto uma relíquia que não conseguimos identificar.} other {Nada do que você tem é afetado, exceto # relíquias que não conseguimos identificar.}}"
+
+#. Under “You hold N affected items.”: relics on sale that matched no market item and are not in that count.
+#, fuzzy
+msgctxt "cal.leavesOutRelics"
+msgid "{count, plural, one {That leaves out a relic we could not identify.} other {That leaves out # relics we could not identify.}}"
+msgstr "{count, plural, one {Não inclui uma relíquia que não conseguimos identificar.} other {Não inclui # relíquias que não conseguimos identificar.}}"
+
 #. Screen reader name.
 #, fuzzy
 msgctxt "cal.lanes"
@@ -17230,11 +17242,12 @@ msgctxt "feed.titleAffects"
 msgid "{count, plural, one {On the calendar · # date affects items you hold} other {On the calendar · # dates affect items you hold}}"
 msgstr "{count, plural, one {No calendário · # data afeta itens que você tem} many {No calendário · # datas afetam itens que você tem} other {No calendário · # datas afetam itens que você tem}}"
 
-#. Beside the Open calendar button on Baro and Routines.
+#. Beside the Open calendar button on Baro and Routines, when no date is known to affect a held item.
 #, fuzzy
+#| msgid "What’s coming"
 msgctxt "feed.title"
-msgid "What’s coming"
-msgstr "O que vem por aí"
+msgid "On the calendar"
+msgstr "No calendário"
 
 #. How many items Baro brings.
 #, fuzzy
