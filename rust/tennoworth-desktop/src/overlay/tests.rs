@@ -709,6 +709,7 @@ fn three_sellers_with_five_low_asks_are_a_fallen_price() {
         refreshed_by_sellers(&asks).1
     };
     assert_eq!(of(["A", "A", "B", "B", "C"]), Some(3), "1p, 3p and 5p");
+    assert_eq!(of(["A", "B", "B", "C", "D"]), Some(3), "1p, 2p, 4p and 5p");
     assert_eq!(of(["A", "A", "A", "B", "B"]), None);
     assert_eq!(of(["A"; 5]), None);
 }
