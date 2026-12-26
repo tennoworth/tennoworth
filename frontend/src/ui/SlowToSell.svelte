@@ -25,6 +25,6 @@
 {/if}
 
 <style>
-  .note { display: block; font: 400 var(--text-caption)/1rem var(--font-body); letter-spacing: 0; white-space: normal; color: var(--muted); }
+  .note { display: block; font: 400 var(--text-caption)/1rem var(--font-body); letter-spacing: 0; white-space: nowrap; color: var(--muted); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
