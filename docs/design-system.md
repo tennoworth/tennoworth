@@ -941,7 +941,8 @@ row states their trades and lists the unlisted ones in one review (“List these
 (the day holds as many as the mastery rank): filled for the picks, outlined
 for the rest still free, faint for trades already made. It sits on the title
 rail, so its cells are drawn in `--rail-fg`, never the accent, which disappears
-there in light. Without the rank there
+there in light. Planned and free cells reach 3:1 against the rail; those already
+made are a tint below that on purpose, and the count beside them is in words. Without the rank there
 is no gauge; without bulk status it draws only free and made. An unknown allowance shows neither the count nor the
 divider, never a guessed split; an estimated one says “about”. Bulk status
 comes from the warframe.market catalog, so while it is locked each pick shows
