@@ -1116,9 +1116,10 @@ of a column. Three marks on a header cell define its column, and
   Sell now, Wait, falling or reprint, each with its count. It reads the same
   answer as the cell (`answerOf`), so a kept row never contradicts it: a part
   whose copies all go into a set says "in set" and has no answer in either
-  place. The filter narrows the chips rather than adding to them, and each
-  counts the rows every other filter leaves, so nothing on offer leads to an
-  empty table. An answer no row gives is not offered, but a picked one stays,
+  place. The filter narrows the chips rather than adding to them, and the
+  list and the chips each count the rows every other filter leaves, so nothing
+  they offer leads to an empty table. The tag line's counts do not follow the
+  list, the chips or the name search. An answer no row gives is not offered, but a picked one stays,
   at 0, until it is cleared. "falling" and "reprint" say what they mean under
   the word in the open list. A set's answer comes from one native call,
   `sell_filter::set_advice`, on the calendar's verdict and the set's own
