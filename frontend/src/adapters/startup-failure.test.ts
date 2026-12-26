@@ -8,12 +8,14 @@ let answers: Answers;
 let calls: Array<[string, Record<string, unknown> | undefined]>;
 let settings: Record<string, string>;
 const reload = vi.fn();
+const report = vi.fn();
+let leaving: boolean;
 let leave: (() => void) | undefined;
 
 const none: UpdateStatus = { checked: true, outcome: 'ok', available: false, support: 'supported', current_version: '1.0.0', version: null, notes: null };
 const offered = (version = '1.0.1'): UpdateStatus => ({ ...none, available: true, version });
 const named = (command: string) => calls.filter(([name]) => name === command);
-const settle = () => vi.advanceTimersByTimeAsync(0);
+const settle = () => vi.advanceTimersByTimeAsync(300);
 const page = () => document.querySelector<HTMLElement>('[data-testid=startup-failure]')!;
 const button = (name: string) => [...page().querySelectorAll('button')].find((b) => b.textContent === name && !b.hidden);
 
@@ -21,13 +23,14 @@ function start(): void {
   const target = document.createElement('div');
   target.textContent = 'old page';
   document.body.append(target);
-  leave = showStartupFailure(target, reload);
+  leave = showStartupFailure(target, { leaving: () => leaving, report, reload });
 }
 
 beforeEach(() => {
   vi.useFakeTimers();
   calls = [];
   settings = {};
+  leaving = false;
   answers = {
     get_setting: (args) => settings[String(args?.key)] ?? null,
     set_setting: (args) => { settings[String(args?.key)] = String(args?.value); return null; },
@@ -44,6 +47,7 @@ afterEach(() => {
   leave?.();
   leave = undefined;
   reload.mockReset();
+  report.mockReset();
   vi.unstubAllGlobals();
   vi.useRealTimers();
   document.body.replaceChildren();
@@ -70,6 +74,18 @@ it('remembers which page the start failed on, and leaves the stored page alone',
   start();
   await settle();
   expect(settings).toEqual({ view: 'meta', 'failed-start': 'meta' });
+  expect(report).toHaveBeenCalledTimes(1);
+});
+
+it('marks and reports nothing when a quit or a reload cut the start off', async () => {
+  settings.view = 'meta';
+  start();
+  leaving = true;
+  await settle();
+  expect(settings).toEqual({ view: 'meta' });
+  expect(report).not.toHaveBeenCalled();
+  // The way out stays on screen should the page not leave after all.
+  expect(button('Try again')).toBeDefined();
 });
 
 it('has nothing to skip when the start failed on Sell or with no stored page', async () => {

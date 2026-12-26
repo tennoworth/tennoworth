@@ -221,14 +221,24 @@ for (const [layout, query, width, height] of [['desktop', '', 320, 480], ['deskt
 
 test('closing, reloading or failing after the start keeps the stored page', async ({ page }) => {
   await page.goto('/?preview-desktop');
+  await expect(page.getByTestId('desktop-mode')).toBeVisible();
   await page.evaluate(() => localStorage.setItem('view', 'ledger'));
   for (let i = 0; i < 2; i++) {
     await page.reload();
     await expect(page.locator('main h2:visible').first()).toHaveText('Ledger');
     await page.evaluate(() => { setTimeout(() => { throw new Error('broke while running'); }); });
-    // A start that is cut off before it finished is not a failed one.
-    await page.goto('/?preview-desktop', { waitUntil: 'commit' });
   }
+  // A start that is cut off while it still loads is not a failed one, though
+  // WebKit then reports its loads as failed.
+  let held = 0;
+  const hold = /DesktopShell\.svelte(\?.*)?$/;
+  await page.route(hold, () => { held++; });
+  for (let i = 1; i <= 3; i++) {
+    await page.reload({ waitUntil: 'commit' });
+    await expect.poll(() => held).toBe(i);
+  }
+  await page.unroute(hold);
+  await page.reload();
   await expect(page.locator('main h2:visible').first()).toHaveText('Ledger');
   expect(await stored(page, 'failed-start')).toBeNull();
   await expect(page.getByTestId('skipped-page-notice')).toHaveCount(0);

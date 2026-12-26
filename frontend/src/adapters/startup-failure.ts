@@ -6,8 +6,21 @@ const REPORT_URL = 'https://github.com/tennoworth/tennoworth/issues/new?template
 
 const setting = (key: string) => resolveInvoke()<string | null>('get_setting', { key });
 
-/** Mark the page this start failed on, so the next start opens Sell instead. */
-async function rememberFailedPage(): Promise<void> {
+interface Failure {
+  /** The page is being closed or reloaded, which can cut its loads short. */
+  leaving: () => boolean;
+  report: () => void;
+  reload?: () => void;
+}
+
+const LEAVE_MS = 300;
+
+/** Mark the page this start failed on, so the next start opens Sell instead.
+ *  A start cut off by a quit or a reload did not fail. */
+async function rememberFailedPage({ leaving, report }: Failure): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, LEAVE_MS));
+  if (leaving()) return;
+  report();
   try {
     const view = await setting('view');
     if (view && view !== 'sell') await resolveInvoke()('set_setting', { key: 'failed-start', value: view });
@@ -105,8 +118,8 @@ const SAVE_LIMIT_MS = 1500;
 /** Shown when the app could not start, so it needs no Svelte, WASM, text
  *  catalog or stylesheet, and still reads right when the app cannot be reached.
  *  Always in English, as no catalog may have loaded. Returns its cleanup. */
-export function showStartupFailure(target: HTMLElement, reload: () => void = () => location.reload()): () => void {
-  const remembered = rememberFailedPage();
+export function showStartupFailure(target: HTMLElement, failure: Failure): () => void {
+  const remembered = rememberFailedPage(failure);
   const page = document.createElement('main');
   page.lang = 'en';
   page.dataset.testid = 'startup-failure';
@@ -119,7 +132,7 @@ export function showStartupFailure(target: HTMLElement, reload: () => void = () 
   add(page, 'p', 'Part of the app did not load. Try again. If that does not help, quit TennoWorth from its tray icon or end it in your system’s task manager, then open it again.')
     .setAttribute('role', 'alert');
   const retry = addButton(page, 'Try again', () => {
-    void Promise.race([remembered, new Promise((resolve) => setTimeout(resolve, SAVE_LIMIT_MS))]).then(reload);
+    void Promise.race([remembered, new Promise((resolve) => setTimeout(resolve, SAVE_LIMIT_MS))]).then(failure.reload ?? (() => location.reload()));
   }, 'btn primary');
   const stop = offerUpdate(page);
   addAddress(page, 'To install the newest version by hand, copy this address into your browser. Your data stays:', LATEST_RELEASE_URL);

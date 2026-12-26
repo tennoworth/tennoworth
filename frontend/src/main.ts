@@ -104,10 +104,11 @@ const app = styleguideSurface && !overlaySurface && !noticeSurface
   });
 // The hosted site keeps its prerendered page instead.
 if (store.mode === 'tauri' && surface === null) {
+  let leaving = false;
+  window.addEventListener('beforeunload', () => { leaving = true; });
   app.catch((error: unknown) => {
     console.error(error);
-    showStartupFailure(target);
-    reportPageFailure('startup_failed');
+    showStartupFailure(target, { leaving: () => leaving, report: () => reportPageFailure('startup_failed') });
   });
 }
 export default app;

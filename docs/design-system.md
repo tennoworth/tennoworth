@@ -776,7 +776,7 @@ restarts only on a click.
 A start that fails marks the page it was opening. The next start opens Sell
 instead and says so once (`SkippedPageNotice.svelte`, a `general-banner` with
 Dismiss, in both layouts), and only then is the stored page replaced. A quit, a
-crash while running or a slow start marks nothing. Select Skipped page in the
+crash while running, a slow start or one cut off by a reload marks nothing. Select Skipped page in the
 living styleguide's Data state control. `failure-recovery.spec.ts` covers all
 of this, and starts the app on every page it can store.
 
