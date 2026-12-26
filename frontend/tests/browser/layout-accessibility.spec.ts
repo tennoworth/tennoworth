@@ -98,6 +98,14 @@ test('focus on the current view is drawn clear of the edge of its fill', async (
   expect(ring, 'the fill shows around the ring').toBeLessThanOrEqual(-2);
 });
 
+/** How far a view is inside its list, clear of the fade; negative when cut. */
+const roomInList = (item: Locator) => item.evaluate((node) => {
+  const list = node.closest('nav')!;
+  const [own, box] = [node.getBoundingClientRect(), list.getBoundingClientRect()];
+  const fade = parseFloat(getComputedStyle(list).getPropertyValue('--scroll-fade-b')) || 0;
+  return Math.min(own.top - box.top, box.bottom - fade - own.bottom);
+});
+
 for (const [width, height] of [[1280, 800], [1200, 480]] as const) {
   test(`the current view stays in sight in the sidebar at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -109,15 +117,20 @@ for (const [width, height] of [[1280, 800], [1200, 480]] as const) {
       await page.keyboard.press('Enter');
       const current = page.locator('.sidebar [aria-current="page"]');
       await expect(current).toContainText(view);
-      await expect.poll(() => current.evaluate((node) => {
-        const list = node.closest('nav')!;
-        const [item, box] = [node.getBoundingClientRect(), list.getBoundingClientRect()];
-        const fade = parseFloat(getComputedStyle(list).getPropertyValue('--scroll-fade-b')) || 0;
-        return Math.min(item.top - box.top, box.bottom - fade - item.bottom);
-      }), view).toBeGreaterThanOrEqual(-0.5);
+      await expect.poll(() => roomInList(current), view).toBeGreaterThanOrEqual(-0.5);
     }
   });
 }
+
+test('the current view stays in sight in the sidebar when the window shrinks', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto('/?preview-desktop&sample');
+  await open(page, 'Settings');
+  const current = page.locator('.sidebar [aria-current="page"]');
+  await expect(current).toContainText('Settings');
+  await page.setViewportSize({ width: 1200, height: 480 });
+  await expect.poll(() => roomInList(current)).toBeGreaterThanOrEqual(-0.5);
+});
 
 for (const [lang, width] of [['en', 1200], ['de', 1360]] as const) {
   test(`Own shows the listed copies whole in ${lang} at ${width}`, async ({ page }) => {

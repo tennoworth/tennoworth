@@ -144,10 +144,16 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   const sidebar = untrack(() => new SidebarLayout(store));
   let shellElement = $state<HTMLElement>();
   /** The view list scrolls on a short window, and a view can open from
-   *  anywhere, so the list follows it. */
+   *  anywhere, so the list follows it, and again when the window shrinks. */
   const showCurrentView = (list: HTMLElement) => {
     void effectiveView;
-    list.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+    const show = () => {
+      if (list.scrollHeight > list.clientHeight) list.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+    };
+    show();
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(show);
+    resize?.observe(list);
+    return () => resize?.disconnect();
   };
   function startResize(event: PointerEvent) {
     if (event.button !== 0 || !shellElement) return;
