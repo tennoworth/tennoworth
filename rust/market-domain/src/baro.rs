@@ -232,16 +232,16 @@ pub fn baro_value(request: &BaroRequest) -> Result<BaroValue, String> {
             .filter(|r| r.subtype.as_deref().is_none_or(str::is_empty))
         {
             let item = entry(&request.market, &rec.slug);
+            // Baro takes parts, not sets.
+            if rec.slug.ends_with("_set") {
+                continue;
+            }
             if let Some(value) = positive(item, "ducats") {
                 ducats += value * rec.count;
                 count += rec.count;
-                // Baro takes parts, not sets, and one low ask over dearer
-                // sales is no reason to scrap.
+                // One low ask over dearer sales is no reason to scrap.
                 let under = |price: Option<f64>| price.is_some_and(|p| p < 4.0);
-                if !rec.slug.ends_with("_set")
-                    && under(entry_value(item))
-                    && under(positive(item, "avg"))
-                {
+                if under(entry_value(item)) && under(positive(item, "avg")) {
                     cheap += rec.count;
                 }
             }
@@ -521,7 +521,7 @@ mod tests {
     /// dearer sales does not earn it, and Baro takes no whole set: Bronco Prime
     /// had one 3p ask over 9p sales.
     #[test]
-    fn the_cheap_count_needs_cheap_sales_and_leaves_sets_out() {
+    fn sets_earn_no_ducats_and_the_cheap_count_needs_cheap_sales() {
         let part = |avg: f64| json!({"ducats":45,"low_sell":3,"avg":avg,"median_now":3,"median_90d":3,"vol":30});
         let result = value(
             json!([]),
@@ -535,7 +535,8 @@ mod tests {
             ]),
         );
         assert_eq!(result.cheap_fodder, Some(2.0));
-        assert_eq!(result.fodder_items, Some(1112.0));
+        assert_eq!(result.fodder_items, Some(1012.0));
+        assert_eq!(result.fodder_ducats, Some(45.0 * 1012.0));
     }
     #[test]
     fn the_browser_lists_stock_in_the_board_order() {

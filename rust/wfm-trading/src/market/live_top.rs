@@ -293,11 +293,10 @@ pub fn parse_top(q: &LiveTopQuery, body: &serde_json::Value, me: Option<&str>) -
     })
 }
 
-/// See [`LiveTop::seller_asks`]. An order without a named seller counts as its
-/// own.
+/// See [`LiveTop::seller_asks`]. Orders without a named seller count as one
+/// seller: nothing shows that they are more.
 fn seller_asks(data: &serde_json::Value, me: Option<&str>) -> Vec<f64> {
-    let mut named = std::collections::BTreeMap::<&str, f64>::new();
-    let mut asks = Vec::new();
+    let mut cheapest = std::collections::BTreeMap::<Option<&str>, f64>::new();
     for order in data
         .get("sell")
         .and_then(|v| v.as_array())
@@ -316,17 +315,12 @@ fn seller_asks(data: &serde_json::Value, me: Option<&str>) -> Vec<f64> {
             .get("user")
             .and_then(|user| user.get("ingameName"))
             .and_then(|name| name.as_str());
-        match seller {
-            Some(name) => {
-                named
-                    .entry(name)
-                    .and_modify(|held| *held = held.min(price))
-                    .or_insert(price);
-            }
-            None => asks.push(price),
-        }
+        cheapest
+            .entry(seller)
+            .and_modify(|held| *held = held.min(price))
+            .or_insert(price);
     }
-    asks.extend(named.into_values());
+    let mut asks: Vec<f64> = cheapest.into_values().collect();
     asks.sort_unstable_by(f64::total_cmp);
     asks
 }

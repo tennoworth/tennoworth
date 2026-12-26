@@ -1,5 +1,6 @@
 use super::super::{RelicOverlaySlot, RECOMMENDATION_CONFIDENCE};
-use crate::services::market::sellables::OverlayCatalogItem;
+use crate::services::market::sellables::{LiveReward, OverlayCatalogItem};
+use wfm_trading::market::live_top::LiveTop;
 
 #[derive(Debug, Clone)]
 pub(in crate::overlay) struct FoundMatch {
@@ -170,20 +171,30 @@ pub(in crate::overlay) fn match_ocr_lines(
 }
 
 /// Replaces the snapshot's asks with the live ones and ranks the rewards again.
-/// A live ask is one player's listing: `value` reads the cheapest ones against
-/// what the item has sold for, so a 1p listing neither prices a 38p part nor
-/// takes its BEST, and the next seller's ask does. With no live price to
-/// believe the slot keeps its saved one, which reads as saved.
+/// `value` reads the live ones against what the item has sold for, so a 1p
+/// listing neither prices a 38p part nor takes its BEST, and the next seller's
+/// ask does. With no live price to believe the slot keeps its saved one, which
+/// reads as saved.
 pub(in crate::overlay) fn apply_live_asks(
     slots: &mut [RelicOverlaySlot],
-    live: &[wfm_trading::market::live_top::LiveTop],
-    value: impl Fn(&str, &[f64]) -> Option<u32>,
+    live: &[LiveTop],
+    value: impl Fn(&str, &LiveTop) -> LiveReward,
 ) {
     for slot in slots.iter_mut() {
-        slot.live_platinum = slot.slug.as_deref().and_then(|slug| {
-            let asks = &live.iter().find(|row| row.slug == slug)?.seller_asks;
-            value(slug, asks)
-        });
+        slot.live_platinum = None;
+        let Some(slug) = slot.slug.as_deref() else {
+            continue;
+        };
+        let Some(asks) = live.iter().find(|row| row.slug == slug) else {
+            continue;
+        };
+        match value(slug, asks) {
+            LiveReward::Price(price) => slot.live_platinum = Some(price),
+            LiveReward::SavedUpTo(usual) => {
+                slot.cached_platinum = slot.cached_platinum.map(|saved| saved.min(usual));
+            }
+            LiveReward::Unknown => {}
+        }
     }
     mark_bests(slots);
 }

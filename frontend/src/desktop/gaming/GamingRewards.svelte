@@ -46,6 +46,7 @@
         <li class={['gm-card', { best: slot.bestPlatinum || slot.bestDucats }]}>
           <span class="gm-name">{slot.name ?? t('gaming.unread')}</span>
           <span class="gm-big mono">{plat != null ? plat : '-'}<span class="unit">p</span></span>
+          {#if plat != null}<span class="gm-sub">{t(slot.livePlatinum == null ? 'overlay.cached' : 'overlay.live')}</span>{/if}
           {#if slot.ducats != null}<span class="gm-sub">{t('gaming.ducats', { count: slot.ducats })}</span>{/if}
           {#if slot.owned != null}<span class="gm-sub">{t('gaming.owned', { count: slot.owned })}</span>{/if}
           <span class="gm-tags">

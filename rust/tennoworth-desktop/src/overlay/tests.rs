@@ -641,52 +641,105 @@ fn a_lone_live_troll_ask_neither_prices_a_reward_nor_takes_its_best_mark() {
     );
 }
 
-/// One seller with five cheap listings is one opinion, not a fallen price.
-#[test]
-fn five_low_asks_by_one_seller_leave_the_saved_price() {
+/// The saved and live price of a reward worth 38p, after a reply of `asks`.
+fn refreshed_by_sellers(asks: &[(f64, Option<&str>)]) -> (Option<u32>, Option<u32>) {
+    refreshed_item(
+        &serde_json::json!({"low_sell": 38, "avg": 38, "median_now": 38, "median_90d": 38, "vol": 20}),
+        asks,
+    )
+}
+
+fn refreshed_item(
+    entry: &serde_json::Value,
+    asks: &[(f64, Option<&str>)],
+) -> (Option<u32>, Option<u32>) {
     let market: crate::services::market::sellables::MarketData =
-        serde_json::from_value(serde_json::json!({"items": {
-            "good": {"low_sell": 38, "avg": 38, "median_now": 38, "median_90d": 38, "vol": 20},
-        }}))
-        .unwrap();
-    let live = |sellers: [&str; 5]| {
-        let sell: Vec<_> = (1..=5)
-            .zip(sellers)
-            .map(|(p, name)| serde_json::json!({"platinum": p, "user": {"ingameName": name}}))
-            .collect();
-        let query = wfm_trading::market::live_top::LiveTopQuery {
-            slug: "good".into(),
-            rank: None,
-            subtype: None,
-        };
-        let body = serde_json::json!({"data": {"sell": sell, "buy": []}});
-        let top = wfm_trading::market::live_top::parse_top(&query, &body, None).unwrap();
-        let mut slots = vec![RelicOverlaySlot {
-            index: 0,
-            box_: OverlayBox {
-                x: 0.0,
-                y: 0.0,
-                width: 1.0,
-                height: 1.0,
-            },
-            raw_text: "good".into(),
-            name: Some("good".into()),
-            slug: Some("good".into()),
-            confidence: 1.0,
-            cached_platinum: Some(38),
-            live_platinum: None,
-            ducats: None,
-            owned: None,
-            best_platinum: false,
-            best_ducats: false,
-        }];
-        apply_live_asks(&mut slots, &[top], |slug, asks| {
-            market.overlay_live_value(slug, asks)
-        });
-        slots[0].live_platinum
+        serde_json::from_value(serde_json::json!({"items": {"part": entry}})).unwrap();
+    let sell: Vec<_> = asks
+        .iter()
+        .map(|(platinum, seller)| match seller {
+            Some(name) => serde_json::json!({"platinum": platinum, "user": {"ingameName": name}}),
+            None => serde_json::json!({"platinum": platinum}),
+        })
+        .collect();
+    let query = wfm_trading::market::live_top::LiveTopQuery {
+        slug: "part".into(),
+        rank: None,
+        subtype: None,
     };
-    assert_eq!(live(["Tenno"; 5]), None);
-    assert_eq!(live(["A", "B", "C", "D", "E"]), Some(3));
+    let body = serde_json::json!({"data": {"sell": sell, "buy": []}});
+    let top = wfm_trading::market::live_top::parse_top(&query, &body, None).unwrap();
+    let mut slots = vec![RelicOverlaySlot {
+        index: 0,
+        box_: OverlayBox {
+            x: 0.0,
+            y: 0.0,
+            width: 1.0,
+            height: 1.0,
+        },
+        raw_text: "part".into(),
+        name: Some("part".into()),
+        slug: Some("part".into()),
+        confidence: 1.0,
+        cached_platinum: market.overlay_market_facts(Some("part")).cached_platinum,
+        live_platinum: None,
+        ducats: None,
+        owned: None,
+        best_platinum: false,
+        best_ducats: false,
+    }];
+    apply_live_asks(&mut slots, &[top], |slug, asks| {
+        market.overlay_live_value(slug, asks)
+    });
+    (slots[0].cached_platinum, slots[0].live_platinum)
+}
+
+#[test]
+fn three_sellers_with_five_low_asks_are_a_fallen_price() {
+    let four = [
+        (9.0, Some("A")),
+        (9.0, Some("A")),
+        (10.0, Some("B")),
+        (10.0, Some("C")),
+        (11.0, Some("D")),
+    ];
+    assert_eq!(refreshed_by_sellers(&four), (Some(38), Some(10)));
+    let of = |sellers: [&'static str; 5]| {
+        let asks: Vec<_> = (1..=5u32).map(f64::from).zip(sellers.map(Some)).collect();
+        refreshed_by_sellers(&asks).1
+    };
+    assert_eq!(of(["A", "A", "B", "B", "C"]), Some(3), "1p, 3p and 5p");
+    assert_eq!(of(["A", "A", "A", "B", "B"]), None);
+    assert_eq!(of(["A"; 5]), None);
+}
+
+#[test]
+fn asks_without_a_seller_count_as_one_seller() {
+    let named = |a, b| [(1.0, None), (2.0, None), (3.0, None), (4.0, a), (5.0, b)];
+    assert_eq!(refreshed_by_sellers(&named(None, None)).1, None);
+    assert_eq!(refreshed_by_sellers(&named(Some("A"), None)).1, None);
+    assert_eq!(
+        refreshed_by_sellers(&named(Some("A"), Some("B"))).1,
+        Some(4)
+    );
+}
+
+/// Both of A's listings are on offer: the 5p one is a mistake, the 30p one is
+/// the price to beat.
+#[test]
+fn a_low_ask_does_not_hide_the_same_sellers_fair_one() {
+    let asks = [(5.0, Some("A")), (30.0, Some("A")), (45.0, Some("B"))];
+    assert_eq!(refreshed_by_sellers(&asks).1, Some(30));
+}
+
+/// Two 3p asks say nothing for a saved 45p on an item that sells for 30p.
+#[test]
+fn a_saved_price_kept_over_low_asks_is_at_most_the_usual_one() {
+    let entry = serde_json::json!({"low_sell": 45, "avg": 30, "median_now": 30, "median_90d": 30, "vol": 20});
+    assert_eq!(refreshed_item(&entry, &[]), (Some(45), None));
+    let low = [(3.0, Some("A")), (4.0, Some("B"))];
+    assert_eq!(refreshed_item(&entry, &low), (Some(30), None));
+    assert_eq!(refreshed_by_sellers(&low), (Some(38), None));
 }
 
 #[test]

@@ -501,10 +501,13 @@ value and its total, the change since the last scan, Set picks, Trade Session,
 relic values, the relic overlay, Gaming Mode's picks, Baro's board and notice, the
 site's list of his stock, the tray and the digest all state that value. The
 overlay's live refresh replaces the snapshot's lowest ask with the cheapest live
-one within reason and runs the same rule again, so a 1p listing neither prices a 38p part nor takes
-its BEST. Five sellers all far under past sales are a fall, read by the middle
-ask; fewer leave the saved price, marked as saved. Set or parts is decided on it too: the muted figure under a set row's
-Low ask is what its parts would sell for, not what they ask.
+one within reason and runs the same rule again, so a 1p listing neither prices a
+38p part nor takes its BEST. Five asks from three sellers or more, all far under
+past sales, are a fall, read by the middle seller; fewer leave the saved price,
+no higher than the usual sale price. The overlay and Gaming Mode's Last reward
+both mark a price "live" or "cached". Set or parts is decided on it too: the
+muted figure under a set row's Low ask is what its parts would sell for, not
+what they ask.
 A different figure says what it is: a listing review totals "at these prices", a
 Gaming Mode pick "lists at" the player's price rule beside its value, and the
 Watches search says "Avg". Trade Session plans listings, which are whole
