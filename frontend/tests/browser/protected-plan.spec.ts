@@ -145,6 +145,34 @@ test('scrolling over a focused number moves the dialog, not the number', async (
   }
 });
 
+// Chromium sends wheels that cannot be cancelled while the page still scrolls;
+// on Sell a turn straight back is one.
+test('turning the wheel back and forth over a number leaves it alone, and keeps what is typed', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 480 });
+  await page.goto('/?preview-desktop&sample=protection');
+  await page.locator('.sidebar').getByRole('button', { name: /^(Sell|Opportunities)/ }).click();
+  await page.getByRole('region', { name: 'What I’m keeping', exact: true }).getByRole('button', { name: 'Change what I keep' }).click();
+  const dialog = page.getByRole('dialog', { name: 'What I’m keeping', exact: true });
+  await pickOption(dialog.getByRole('combobox', { name: 'Item to keep', exact: true }), 'akbolto_prime_barrel');
+  const rule = dialog.getByRole('spinbutton', { name: 'Copies of Akbolto Prime Barrel to keep', exact: true });
+  await expect(rule).toBeFocused();
+  for (const [field, first] of [[dialog.getByLabel('Copies of every item'), 1], [rule, -1]] as const) {
+    const turn = async (typed?: string) => {
+      await field.evaluate(node => node.scrollIntoView({ block: 'center' }));
+      await field.hover();
+      await Promise.all([...[1, -1, 1, -1, 1, -1].map(way => page.mouse.wheel(0, way * first * 20)), ...(typed ? [page.keyboard.type(typed)] : [])]);
+      // The scroll has run out, and any step with it.
+      await page.waitForTimeout(400);
+    };
+    await field.fill('10');
+    for (let times = 0; times < 3; times++) await turn();
+    await expect(field).toHaveValue('10');
+    await field.press('End');
+    await turn('5');
+    await expect(field).toHaveValue('105');
+  }
+});
+
 test('scrolling over a number in a dialog that fits leaves the page behind it still', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 1000 });
   await page.goto('/?preview-desktop&sample=protection-nothing-kept');
