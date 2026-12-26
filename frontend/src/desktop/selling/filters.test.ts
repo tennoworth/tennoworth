@@ -26,7 +26,7 @@ describe('the Sell / Wait preset beside the Advice filter', () => {
   const store = (saved: Record<string, string>) => ({ getSetting: (key: string) => saved[key] ?? null, setSetting: vi.fn(async () => {}) }) as unknown as SettingsStore;
 
   it('opens with its own rows and the columns the player saved for it', () => {
-    const filters = new FilterController(store({ 'sell-columns': '{"holdsell":["name","advice","owned"]}' }), 0, async (n) => n);
+    const filters = new FilterController(store({ 'sell-columns': '{"holdsell":["name","advice","owned"]}' }), 0);
     filters.applyPreset('holdsell');
     expect(filters.columnChoice[filters.columnKey]).toEqual(['name', 'advice', 'owned']);
     expect(PRESETS[filters.activePreset!].adviceOnly).toBe(true);
