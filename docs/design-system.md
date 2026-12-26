@@ -770,15 +770,21 @@ what happened, Try again with the focus, the update when one is known, and the
 download and report addresses, always there as selectable text. The update is
 one button that reads Install update, Installing… and then Restart now, beside
 a polite status line, so it never drops the focus or takes it from Try again.
-It downloads on a click, or by itself when Automatic updates is on, and
-restarts only on a click.
+It downloads on a click, or by itself when Automatic updates is on. On Windows
+the installer then closes the app and opens it again, so the page says so before
+and during the install; on Linux it restarts only on a click. An update that a
+later check no longer finds is taken away.
 
-A start that fails marks the page it was opening. The next start opens Sell
-instead and says so once (`SkippedPageNotice.svelte`, a `general-banner` with
-Dismiss, in both layouts), and only then is the stored page replaced. A quit, a
-crash while running, a slow start or one cut off by a reload marks nothing. Select Skipped page in the
-living styleguide's Data state control. `failure-recovery.spec.ts` covers all
-of this, and starts the app on every page it can store.
+A start fails when the shell cannot be drawn, or when one of the effects that
+run right after drawing throws. An error after that is an ordinary one: it never
+brings up this page or marks anything. A failed start marks the page it was
+opening. The next start opens Sell instead and says so once
+(`SkippedPageNotice.svelte`, a `general-banner` with Dismiss, in both layouts),
+and only then is the stored page replaced. Try again skips the page even when
+the mark could not be saved. A quit, a crash while running, a slow start or one
+cut off by a reload marks nothing. Select Skipped page in the living
+styleguide's Data state control. `failure-recovery.spec.ts` covers all of this,
+and starts the app on every page it can store.
 
 The inbox's settings link opens the page at Notifications. Category
 preferences are a table with Inbox, Popup and In game columns, and each

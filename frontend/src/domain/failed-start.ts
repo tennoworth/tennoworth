@@ -1,19 +1,31 @@
 import type { SettingsStore } from '../contracts/state-store';
 
+const CARRIED = 'tennoworth:failed-start';
+
+/** Keep the skip for Try again, should saving it fail. */
+export function carryFailedPage(page: string): void {
+  try { sessionStorage.setItem(CARRIED, page); } catch { /* The saved mark still stands. */ }
+}
+
+function carriedPage(): string | null {
+  try { return sessionStorage.getItem(CARRIED); } catch { return null; }
+}
+
 /** The stored page, when the last start failed while opening it. */
 export function failedStartPage(store: SettingsStore): string | null {
-  const failed = store.getSetting('failed-start');
+  const failed = store.getSetting('failed-start') || carriedPage();
   return failed && failed === store.getSetting('view') ? failed : null;
 }
 
 /** After a start that worked. The player's stored page is replaced only when
  *  this start skipped it; otherwise it would fail again on the start after. */
 export async function settleFailedStart(store: SettingsStore): Promise<void> {
-  if (!store.getSetting('failed-start')) return;
+  const skipped = failedStartPage(store);
+  try { sessionStorage.removeItem(CARRIED); } catch { /* It could not have been kept either. */ }
   try {
-    if (failedStartPage(store)) await store.setSetting('view', 'sell');
-    await store.setSetting('failed-start', '');
+    if (skipped) await store.setSetting('view', 'sell');
+    if (store.getSetting('failed-start')) await store.setSetting('failed-start', '');
   } catch (error) {
-    console.error('The failed start is still marked, so the next start opens Sell too:', error);
+    console.error('The skipped page could not be saved, so the next start may fail or skip it again:', error);
   }
 }

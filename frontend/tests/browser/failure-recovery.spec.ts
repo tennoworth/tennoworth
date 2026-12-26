@@ -219,6 +219,39 @@ for (const [layout, query, width, height] of [['desktop', '', 320, 480], ['deskt
   });
 }
 
+/** Add an effect to the shell, which runs right after it is drawn. */
+const shellEffect = (page: Page, body: string) => page.route(/DesktopShell\.svelte(\?.*)?$/, async (route) => {
+  const response = await route.fetch();
+  const source = await response.text();
+  const at = source.lastIndexOf('$.user_effect(');
+  expect(at).toBeGreaterThan(0);
+  await route.fulfill({ response, body: `${source.slice(0, at)}$.user_effect(() => { ${body} });\n${source.slice(at)}` });
+});
+
+test('an error in the first moments after drawing is a failed start too', async ({ page }) => {
+  await shellEffect(page, "if (filters.view === 'meta') throw new Error('broke right after drawing');");
+  await page.goto('/?preview-desktop');
+  await expect(page.getByTestId('desktop-mode')).toBeVisible();
+  await page.evaluate(() => localStorage.setItem('view', 'meta'));
+  await page.reload();
+  const failure = page.getByTestId('startup-failure');
+  await expect(failure).toBeVisible();
+  await expect(page.getByTestId('desktop-mode')).toHaveCount(0);
+  await expect.poll(() => stored(page, 'failed-start')).toBe('meta');
+  await failure.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByTestId('skipped-page-notice')).toBeVisible();
+});
+
+test('an error on a page opened later is not a failed start', async ({ page }) => {
+  await shellEffect(page, "if (filters.view === 'ledger') { window.__broke = true; throw new Error('broke while running'); }");
+  await page.goto('/?preview-desktop&sample');
+  await page.locator('.nav-item', { hasText: 'Ledger' }).click();
+  await expect.poll(() => page.evaluate(() => '__broke' in window)).toBe(true);
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId('startup-failure')).toHaveCount(0);
+  await expect(page.getByTestId('desktop-mode')).toBeVisible();
+});
+
 test('closing, reloading or failing after the start keeps the stored page', async ({ page }) => {
   await page.goto('/?preview-desktop');
   await expect(page.getByTestId('desktop-mode')).toBeVisible();

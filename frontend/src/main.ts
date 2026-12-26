@@ -1,5 +1,5 @@
 import { DESKTOP_CONTEXT } from './contracts/services';
-import { mount, hydrate } from 'svelte';
+import { flushSync, mount, hydrate, unmount } from 'svelte';
 // Shared theme rules follow shell layout rules so existing specificity ties
 // retain the production cascade.
 import './shell.css';
@@ -94,6 +94,13 @@ const app = styleguideSurface && !overlaySurface && !noticeSurface
           ]);
           target.replaceChildren();
           const shell = mount(DesktopShell, { target, props: { store, theme, keepCopies }, context: new Map([[DESKTOP_CONTEXT, services]]) });
+          // Its first effects are part of the start: one that throws stops the rest.
+          try {
+            flushSync();
+          } catch (error) {
+            try { void unmount(shell).catch(() => {}); } catch { /* The failure page replaces it. */ }
+            throw error;
+          }
           void settleFailedStart(store);
           return shell;
         })

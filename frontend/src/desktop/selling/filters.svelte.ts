@@ -26,7 +26,7 @@ export class FilterController {
     this.filtersOpen = (() => this.store.getSetting('filters-open') === '1')();
     const saved = this.store.getSetting('view') as View | null;
     const stored = saved && VALID_VIEWS.has(saved) ? saved : 'sell';
-    this.skippedView = failedStartPage(this.store) ? stored : null;
+    this.skippedView = stored !== 'sell' && failedStartPage(this.store) ? stored : null;
     this.view = this.skippedView ? 'sell' : stored;
     this.sellOnboardingDismissed = (() => this.store.getSetting('sell-onboarding-dismissed') === '1')();
     this.keepCopiesNudgeDismissed = (() => this.store.getSetting('keep-copies-nudge-dismissed') === '1')();

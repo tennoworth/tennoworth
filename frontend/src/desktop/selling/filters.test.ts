@@ -15,6 +15,8 @@ describe('the page the app opens on', () => {
     // The mark is for another page, so this one never failed.
     expect(open(memory({ view: 'baro', 'failed-start': 'meta' }))).toMatchObject({ view: 'baro', skippedView: null });
     expect(open(memory({ view: 'meta', 'failed-start': 'meta' }))).toMatchObject({ view: 'sell', skippedView: 'meta' });
+    // A page this version does not have opens Sell anyway, so nothing was skipped.
+    expect(open(memory({ view: 'future', 'failed-start': 'future' }))).toMatchObject({ view: 'sell', skippedView: null });
   });
 
   it('is replaced once a start on Sell worked, and skipped only that once', async () => {

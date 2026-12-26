@@ -1,5 +1,6 @@
 import { asError, humanError } from '../contracts/errors';
 import { LATEST_RELEASE_URL, UPDATE_CHECK_INTERVAL_MS, type UpdateStatus } from '../contracts/update';
+import { carryFailedPage } from '../domain/failed-start';
 import { resolveInvoke } from './runtime';
 
 const REPORT_URL = 'https://github.com/tennoworth/tennoworth/issues/new?template=bug-report.yml';
@@ -23,7 +24,9 @@ async function rememberFailedPage({ leaving, report }: Failure): Promise<void> {
   report();
   try {
     const view = await setting('view');
-    if (view && view !== 'sell') await resolveInvoke()('set_setting', { key: 'failed-start', value: view });
+    if (!view || view === 'sell') return;
+    carryFailedPage(view);
+    await resolveInvoke()('set_setting', { key: 'failed-start', value: view });
   } catch (error) {
     console.error(error);
   }
@@ -52,8 +55,10 @@ function addAddress(parent: HTMLElement, text: string, url: string): void {
 }
 
 /** The update in this page's own words. Downloads on a click, or by itself when
- *  the player turned automatic updates on, and restarts only on a click. */
-function offerUpdate(parent: HTMLElement): () => void {
+ *  the player turned automatic updates on. On Windows the installer then closes
+ *  and reopens the app; elsewhere it restarts only on a click. */
+function offerUpdate(parent: HTMLElement, fallback: HTMLElement): () => void {
+  const closes = /Windows/.test(navigator.userAgent) ? ' TennoWorth closes to install it, then opens again.' : '';
   const status = add(parent, 'p');
   status.setAttribute('role', 'status');
   let version: string | null = null;
@@ -66,7 +71,7 @@ function offerUpdate(parent: HTMLElement): () => void {
     try {
       await resolveInvoke()('restart_app');
     } catch (error) {
-      status.textContent = `TennoWorth could not restart itself: ${humanError(asError(error))}. Quit it and open it again.`;
+      status.textContent = `TennoWorth could not restart itself: ${humanError(asError(error)).replace(/\.$/, '')}. Quit it and open it again.`;
     }
   }
 
@@ -76,14 +81,14 @@ function offerUpdate(parent: HTMLElement): () => void {
     state = 'installing';
     button.setAttribute('aria-disabled', 'true');
     button.textContent = 'Installing…';
-    status.textContent = `Downloading and installing version ${wanted}. This can take a few minutes.`;
+    status.textContent = `Downloading and installing version ${wanted}. This can take a few minutes.${closes}`;
     try {
       await resolveInvoke()('install_update');
       state = 'installed';
       button.textContent = 'Restart now';
       status.textContent = `Version ${wanted} is installed. Restart TennoWorth to use it.`;
     } catch (error) {
-      const reason = humanError(asError(error));
+      const reason = humanError(asError(error)).replace(/\.$/, '');
       state = 'waiting';
       button.textContent = 'Install update';
       status.textContent = /signature/i.test(reason)
@@ -95,10 +100,19 @@ function offerUpdate(parent: HTMLElement): () => void {
   }
 
   async function offer(update: UpdateStatus): Promise<void> {
-    if (!update.available || state !== 'waiting') return;
+    if (state !== 'waiting') return;
+    if (!update.available) {
+      // Only a check that worked can say the update is gone.
+      if (update.outcome !== 'ok' || version === null) return;
+      version = null;
+      status.textContent = '';
+      if (document.activeElement === button) fallback.focus();
+      button.hidden = true;
+      return;
+    }
     if (update.version !== version) {
       version = update.version ?? '';
-      status.textContent = `Version ${version} is available and may fix this. You have version ${update.current_version}.`;
+      status.textContent = `Version ${version} is available and may fix this. You have version ${update.current_version}.${closes}`;
       button.hidden = false;
     }
     if (attempted === version || (await setting('auto-update')) !== 'on') return;
@@ -134,7 +148,7 @@ export function showStartupFailure(target: HTMLElement, failure: Failure): () =>
   const retry = addButton(page, 'Try again', () => {
     void Promise.race([remembered, new Promise((resolve) => setTimeout(resolve, SAVE_LIMIT_MS))]).then(failure.reload ?? (() => location.reload()));
   }, 'btn primary');
-  const stop = offerUpdate(page);
+  const stop = offerUpdate(page, retry);
   addAddress(page, 'To install the newest version by hand, copy this address into your browser. Your data stays:', LATEST_RELEASE_URL);
   addAddress(page, 'If it keeps happening, copy this address into your browser to report it:', REPORT_URL);
   target.replaceChildren(page);
