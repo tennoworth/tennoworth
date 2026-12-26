@@ -2,6 +2,8 @@
 
 export const UPDATE_CHECK_INTERVAL_MS = 30 * 60 * 1000;
 
+export const LATEST_RELEASE_URL = 'https://github.com/tennoworth/tennoworth/releases/latest';
+
 
 export const UPDATE_SUPPORT = [
   'supported',

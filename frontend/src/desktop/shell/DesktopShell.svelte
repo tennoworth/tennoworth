@@ -38,6 +38,7 @@ import type { ItemResult, PlanResponse, TradeAllowance } from '../../contracts/d
   import { affectingCount } from '../../domain/calendar-events';
   import { savedCalendar } from '../../features/calendar/saved';
   import CrashNotice from './CrashNotice.svelte';
+  import SkippedPageNotice from './SkippedPageNotice.svelte';
   import { TauriTransport, parseScanPayload } from '../../adapters/desktop';
   import { useDesktopServices } from './desktop-context';
   const { desktopAccessStatus, desktopWfmStatus, desktopWfmLogout, listenForTauriEvent, desktopProtectionState, desktopSaveProtectionPlan, desktopKeepSettings, normalizeInventoryNative } = useDesktopServices();
@@ -720,7 +721,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     });
   });
 
-
   // Steam Gaming Mode opens the controller layout unless the player chose the
   // desktop one; the choice persists either way.
   let layoutChoice = $state(untrack(() => store.getSetting('layout')));
@@ -794,6 +794,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   onauth={(code) => wfmAuthDialogsRef?.open(code)}
   onsignout={() => listing.handleWfmLogout()}
   ondesktop={() => chooseLayout('desktop')}
+  {filters}
 />
 {:else}
 <!-- Keep the banner region mounted while navigation or a scan changes the content. -->
@@ -1141,6 +1142,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 {/snippet}
 
 {#snippet generalBanners()}
+  <SkippedPageNotice {filters} />
   {#if marketAccess.message}
     <div class="ui-notice" data-tone="warn" role="status">{marketAccess.message}</div>
   {/if}

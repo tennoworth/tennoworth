@@ -19,7 +19,8 @@
   import { AUTO_SCAN_CADENCE_CHOICES, OVERLAY_CARD_SCALE_MAX, OVERLAY_CARD_SCALE_MIN, type AutoScanSettings, type AutoScanStatus } from '../../contracts/desktop';
   import type { AutoScanController } from '../inventory/auto-scan.svelte';
   import { OVERLAY_LANGUAGES, type OverlayLanguage, type OverlaySettings, type OverlayStatus } from '../../contracts/data';
-  import { LATEST_RELEASE_URL, type UpdateController } from '../updates/update-controller.svelte';
+  import type { UpdateController } from '../updates/update-controller.svelte';
+  import { LATEST_RELEASE_URL } from '../../contracts/update';
   import UpdateProgress from '../updates/UpdateProgress.svelte';
   import { humanError } from '../../contracts/errors';
   import { formatLocale, i18n, t } from '../../i18n/i18n.svelte';
