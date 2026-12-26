@@ -41,6 +41,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   import type { Market, MarketItemEntry, OwnedRecord, TradeSessionState } from '../../contracts/data';
   import type { ScoredInventoryFact } from '../../contracts/generated/domain';
   import type { PriceOff, Verdict } from '../../contracts/generated/domain';
+  import { steadyNumber } from '../../ui/steady-number';
 
   let { owned, market, advice, scanning, onscan, onreview, nativeFacts = new Map(), factsPhase = 'done', factsError = null, onretryFacts, availability, listingBlockReason = null, onrecheck, listingActionLabel, marketNotice, keep, pending, batchSaved = false, waitingSlugs = new Set(), active = true, sessionEpoch = 0 }: {
     keep?: Snippet;
@@ -288,7 +289,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
         </div>
       </div>
       <label class="ui-field budget-field">{t('session.budget')}
-        <input class="ui-input" aria-label={t('session.budget')} type="number" min="1" max={cap} step="1"
+        <input class="ui-input" aria-label={t('session.budget')} type="number" {@attach steadyNumber} min="1" max={cap} step="1"
           bind:value={budget} disabled={cap === 0} aria-describedby={cap > 0 ? 'budget-limit' : undefined}
           aria-invalid={cap > 0 && !budgetFits(budget, cap) ? 'true' : undefined}
           onchange={() => { if (budget != null) budget = clampBudget(budget, cap); }} />
@@ -300,7 +301,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
       <summary>{t('session.targetAndSets')}</summary>
       <div class="ui-toolbar">
         <label class="ui-field">{t('session.target')}
-          <input class="ui-input" aria-label={t('session.targetLabel')} type="number" min="1" step="1" bind:value={target} placeholder={t('session.noTarget')} disabled={cap === 0 && !!retained} />
+          <input class="ui-input" aria-label={t('session.targetLabel')} type="number" {@attach steadyNumber} min="1" step="1" bind:value={target} placeholder={t('session.noTarget')} disabled={cap === 0 && !!retained} />
         </label>
         <label class="sets-check"><input type="checkbox" bind:checked={includeSets} disabled={cap === 0 && !!retained} /> {t('session.includeSets')}</label>
       </div>

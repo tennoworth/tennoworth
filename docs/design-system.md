@@ -268,7 +268,12 @@ and the Alt+Space system menu are not offered. Below 900px (the browser
 preview only) the buttons take a row of their own above the stacked strip.
 The desktop window opens 880px tall, so every view in the sidebar and its foot
 show without scrolling, and shrinks to the screen's usable height on a shorter
-screen. In the shell only the workspace scrolls: the page itself never does, so content
+screen. There the view list scrolls and keeps the current view in sight, clear
+of its fade, however the view was opened and when the window gets shorter; otherwise it stays
+where the player scrolled it, and the page never moves with it. The focus ring on the current view is
+drawn inside its ink fill. At 600px tall or less the workspace draws its gaps and
+notices closer, and Sell drops its subtitle, the ranking line and the weekend
+line, so the first pick is on screen at 1200×480 with two notices above it. In the shell only the workspace scrolls: the page itself never does, so content
 inside the workspace is positioned against it, never against the page.
 The desktop window's minimum width is 1200px: the widest view, Sell, fits
 beside the full sidebar from 1360px and beside the icon rail from 1200px,
@@ -580,7 +585,10 @@ A hidden listing cannot sell, so Sell says so in one line above the keep strip:
 hidden. It is a `.ui-notice.action-banner` at control size with plain buttons,
 so Top picks stays the loudest thing on the page, and Gaming Mode's Sell now
 shows it as a `.gm-notice` above the picks without moving the cursor; when the
-line goes with the cursor on it, the cursor goes to the first pick. Make
+line goes with the cursor on it, the cursor goes to the first pick, or with no
+picks to the section's next step (Back to Default). While Make visible works,
+the line stays and names what it named at the press, although a changed listing
+is being checked again. Make
 visible is offered only when the line names every listing with its copies and
 price, up to three ("Primed Flow ×6 at 30p"), and the scan has nothing against
 any of them. Past three it names two, counts the rest, and in place of Make
@@ -972,7 +980,10 @@ without reordering them; the picks below it are muted, stay listable, and the
 row states their trades and lists the unlisted ones in one review (“List these
 2 now”). Beside the head count, a gauge draws the day as one cell per trade
 (the day holds as many as the mastery rank): filled for the picks, outlined
-for the rest still free, faint for trades already made. Without the rank there
+for the rest still free, faint for trades already made. It sits on the title
+rail, so its cells are drawn in `--rail-fg`, never the accent, which disappears
+there in light. Planned and free cells reach 3:1 against the rail; those already
+made are a tint below that on purpose, and the count beside them is in words. Without the rank there
 is no gauge; without bulk status it draws only free and made. An unknown allowance shows neither the count nor the
 divider, never a guessed split; an estimated one says “about”. Bulk status
 comes from the warframe.market catalog, so while it is locked each pick shows
@@ -1184,9 +1195,7 @@ unrated), keeps weapon order within a verdict, and offers the verdicts as a
 rivens. Every cell starts at the top so the weapon, verdict, first stat and
 numbers share a line, stats list one per line with the sign in its own
 gutter, and Comps and Check offer sit under the weapon and open drawers under
-the row. Its rows grow with their stats, so their rule is a snapped border
-rather than the shared background tile, which Chromium blurs when a row edge
-lands on a half pixel. The columns widen to their header, so a longer language is
+the row. The columns widen to their header, so a longer language is
 neither cut nor split inside a word; `word-break: keep-all` holds Japanese,
 Korean and Chinese labels together too. The table keeps the class `fixed` though
 its layout is automatic: without it the shared item-column rule would widen all
@@ -1201,7 +1210,13 @@ DE's range in ink, labelled "Players", so it never reads as DE's figure.
 
 Check offer says where the offer sits in DE's range, that the range covers every
 roll of the weapon, and to open Comps before accepting; Comps there is a button
-that opens that riven's Comps and moves focus to them, and never closes them. It
+that opens that riven's Comps and moves focus to them, and never closes them.
+The open Comps are a region named after the weapon ("Comps for Acceltra"), and
+one status line says what they are doing: loading, the sample, or that nothing
+matched. The button and focus keep working while they load; only another
+riven's fetch holds it. Refresh sample, and a Try again that works, move focus to
+the region, since the button pressed goes; a load that ends after the player has
+scrolled away does not scroll back. It
 never calls an offer fair, low or good; for a sellable roll it adds that the
 roll may sell for more, wherever the offer sits. Players' prices follow as a
 separate line (sellers, median, week, that reports are not checked, and whether
@@ -1212,8 +1227,7 @@ Check it in `?preview-desktop&sample`, `sample=riven-prices-none` and
 ### Row cursor and button hover
 
 A hovered or focus-holding table row shows a 6px `--fg` square in its first
-cell's gutter, drawn as a background layer so nothing moves; `table.tw` keeps
-its row rule as the second layer. Secondary `.btn` controls invert to the
+cell's gutter, drawn as a background layer so nothing moves. Secondary `.btn` controls invert to the
 ink pair on hover, matching the selected state, except on a title rail, where
 the inversion is the light bar itself and hover is `--rail-hover` instead.
 
@@ -1304,11 +1318,12 @@ stays text. The line is a labelled footer, reserves scroll padding so focus is
 never hidden under it, and is hidden below 900px wide or 420px tall, where the
 sidebar foot's Keyboard shortcuts row takes over.
 
-Dense tables scroll often, so in `table.tw` the row rule is a 1px
-background tile on each cell instead of a border; it looks the same and
-costs a fraction of the raster time. Cell fills therefore
+In `table.tw` the row rule is a solid 1px `--hairline` border. A border snaps to
+whole pixels; a 1px background image does not, and Chromium drops it wherever a
+row edge lands between two. A dotted rule costs about three times the raster
+time on a dense table, so the rule stays solid. Cell fills
 set `background-color`, never the `background` shorthand, which would erase the
-rule on that row.
+row cursor on that row.
 
 ## Private announcement dashboard
 

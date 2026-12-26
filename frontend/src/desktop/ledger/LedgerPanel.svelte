@@ -24,6 +24,7 @@ import type { LedgerSet, LedgerTotals, TradeReading } from '../../contracts/gene
   import { pageWindow } from '../../ui/paging';
   import { plat, shortStamp } from '../../ui/format';
   import { createToastQueue } from '../../ui/toast-queue.svelte';
+  import { steadyNumber } from '../../ui/steady-number';
 
   interface Props {
     /** The snapshot names the prime sets, so a set traded as its parts reads
@@ -452,7 +453,7 @@ import type { LedgerSet, LedgerTotals, TradeReading } from '../../contracts/gene
                       <div class="shares" role="group" aria-labelledby="ledger-shares-{t.id}">
                         <span class="k" id="ledger-shares-{t.id}">{tr('ledger.shares')}</span>
                         {#each draft.shares as share (share.name)}
-                          <label class="share"><span>{share.name}</span><input type="number" min="0" step="1" bind:value={share.plat} aria-label={tr('ledger.shareFor', { item: share.name })} /><span class="unit">p</span></label>
+                          <label class="share"><span>{share.name}</span><input type="number" {@attach steadyNumber} min="0" step="1" bind:value={share.plat} aria-label={tr('ledger.shareFor', { item: share.name })} /><span class="unit">p</span></label>
                         {/each}
                         <span class={['left mono', { bad: left !== 0 }]} aria-live="polite">{left > 0 ? tr('ledger.sharesLeft', { plat: plat(left) }) : left < 0 ? tr('ledger.sharesOver', { plat: plat(-left) }) : tr('ledger.sharesDone', { plat: plat(t.plat) })}</span>
                       </div>

@@ -97,7 +97,7 @@
   // nearest the line. Read before the line leaves the page: showing a listing
   // takes a while, and the player may have moved on.
   let hiddenLine = $state<HTMLElement>();
-  let hiddenShown = $derived(!!hidden?.waiting.length);
+  let hiddenShown = $derived(!!hidden?.line.length);
   $effect.pre(() => {
     if (hiddenShown || !hiddenLine?.contains(document.activeElement)) return;
     void tick().then(() => (section?.querySelector<HTMLElement>('.gm-list .gm-row') ?? section?.querySelector<HTMLElement>('[data-pad-default]'))?.focus());
@@ -140,7 +140,7 @@
   {/if}
   {#if hidden && hiddenShown}
     <div class="gm-notice" bind:this={hiddenLine} role="group" aria-label={t('sell.hiddenListings')} data-tone={hidden.problem === null ? undefined : 'bad'}>
-      <p>{t('sell.hiddenFromBuyers', { count: hidden.waiting.length })} <span class="muted">· {hiddenNames(hidden.waiting)}</span>{#if hidden.problem !== null}{' '}<span role="alert">{t('sell.hiddenFailed', { error: hidden.problem })}</span>{/if}</p>
+      <p>{t('sell.hiddenFromBuyers', { count: hidden.line.length })} <span class="muted">· {hiddenNames(hidden.line)}</span>{#if hidden.problem !== null}{' '}<span role="alert">{t('sell.hiddenFailed', { error: hidden.problem })}</span>{/if}</p>
       {#if hidden.showable || hidden.busy}<button type="button" class="gm-action" {@attach busy(() => hidden.busy)} onclick={() => void hidden.makeVisible()}>{t(hidden.busy ? 'review.makingVisible' : 'sell.makeVisible')}</button>
       {:else}<button type="button" class="gm-action" onclick={onopenhidden}>{t('gaming.orders')}</button>{/if}
       <button type="button" class="gm-action" {@attach busy(() => hidden.busy)} onclick={() => hidden.keep(hidden.waiting.map((o) => o.id))}>{t('sell.keepHidden')}</button>

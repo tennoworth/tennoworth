@@ -12,6 +12,7 @@
   import { busy, focusLater, focusView } from '../../ui/keyboard-actions';
   import Rich from '../../ui/Rich.svelte';
   import { t } from '../../i18n/i18n.svelte';
+  import { steadyNumber } from '../../ui/steady-number';
   let { open = $bindable(false), rows, transport, onauthrequired, onclose, onsent, onvisible, sendThrough = (send) => send(), listingBlockReason = null, onrecheck, listingActionLabel, currentSnapshotId, sessionEpoch = 0, priceRule, priceTolerance = 0, market = null, sessionRequest = null }: Omit<ListingReviewInput, 'open' | 'sendThrough'> & { open?: boolean; sendThrough?: ListingReviewInput['sendThrough'] } = $props();
 
   const controller = createListingReview({ get transport() { return transport; }, get open() { return open; }, set open(value) { open = value; }, get rows() { return rows; }, get listingBlockReason() { return listingBlockReason; }, get currentSnapshotId() { return currentSnapshotId; }, get sessionEpoch() { return sessionEpoch; }, get priceRule() { return priceRule; }, get priceTolerance() { return priceTolerance; }, get market() { return market; }, get sessionRequest() { return sessionRequest; }, get onauthrequired() { return onauthrequired; }, get onclose() { return onclose; }, get onsent() { return onsent; }, get onvisible() { return onvisible; }, get sendThrough() { return sendThrough; } }, useDesktopServices());
@@ -188,6 +189,7 @@
                   <td>
                     <input
                       type="number"
+                      {@attach steadyNumber}
                       aria-label={t('review.quantityFor', { item: label })}
                       min="1"
                       max={row.sellable}
@@ -200,7 +202,7 @@
                     {#if why.quantity}<span id="review-{i}-quantity" class="visually-hidden">{why.quantity}</span>{/if}
                   </td>
                   {#if controller.hasSession}
-                    <td><input type="number" aria-label={t('review.unitsFor', { item: label })} min="1" max={maxLot(row.bulk)}
+                    <td><input type="number" {@attach steadyNumber} aria-label={t('review.unitsFor', { item: label })} min="1" max={maxLot(row.bulk)}
                       aria-invalid={why.lot ? 'true' : undefined} aria-describedby={why.lot ? `review-${i}-lot` : undefined} title={why.lot}
                       step="1" bind:value={controller.plan[i].per_trade} disabled={!row.include} />
                       {#if why.lot}<span id="review-{i}-lot" class="visually-hidden">{why.lot}</span>{/if}</td>
@@ -227,6 +229,7 @@
                   <td>
                     <input
                       type="number"
+                      {@attach steadyNumber}
                       class={['price', { off: !!off && !why.price }]}
                       aria-label={t('review.priceFor', { item: label })}
                       min={MIN_PLATINUM}

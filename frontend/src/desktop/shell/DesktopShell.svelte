@@ -143,6 +143,32 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   const routines = untrack(() => new RoutineController(store));
   const sidebar = untrack(() => new SidebarLayout(store));
   let shellElement = $state<HTMLElement>();
+  /** A view can open from anywhere, so the list of views follows it, and again
+   *  when the window gets shorter; otherwise it stays where the player scrolled it. */
+  const showCurrentView = (list: HTMLElement) => {
+    void effectiveView;
+    const nudge = (before: number, after: number) => (before < 0 ? before : Math.max(after, 0));
+    const show = () => {
+      const current = list.querySelector('[aria-current="page"]')?.getBoundingClientRect();
+      if (!current) return;
+      const box = list.getBoundingClientRect();
+      const fade = parseFloat(getComputedStyle(list).scrollPaddingBottom) || 0;
+      list.scrollTop += nudge(current.top - box.top - fade, current.bottom - box.bottom + fade);
+      list.scrollLeft += nudge(current.left - box.left, current.right - box.right);
+    };
+    show();
+    let height = list.clientHeight, frame = 0;
+    const settle = () => {
+      if (list.clientHeight < height) show();
+      height = list.clientHeight;
+    };
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(settle);
+    });
+    resize?.observe(list);
+    return () => { resize?.disconnect(); cancelAnimationFrame(frame); };
+  };
   function startResize(event: PointerEvent) {
     if (event.button !== 0 || !shellElement) return;
     event.preventDefault();
@@ -771,7 +797,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   {#if isDesktopRuntime() && !/Windows/.test(navigator.userAgent)}<ResizeEdges chrome={windowChrome} inset={!previewWindow} />{/if}
   {#if showWorkspace}
   <aside data-shell class="sidebar" onpointerover={showTip} onpointerleave={hideTip} onfocusin={showTip} onfocusout={hideTip}>
-    <nav data-shell aria-label={t('shell.views')}>
+    <nav data-shell aria-label={t('shell.views')} {@attach showCurrentView}>
       <div data-shell class="nav-group">
         <div data-shell class="nav-label">{t('shell.group.trade')}</div>
         <button data-shell type="button" class={['nav-item', { active: effectiveView === 'sell' }]} data-testid="nav-sell" aria-current={effectiveView === 'sell' ? 'page' : undefined} onclick={() => filters.setView('sell')}>

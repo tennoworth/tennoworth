@@ -1087,9 +1087,9 @@
   /* One cell per trade of the day: filled = the picks, outlined = free, faint = already traded. */
   .trade-gauge { display: inline-flex; flex-wrap: wrap; gap: 2px; }
   .trade-gauge i { display: block; width: 0.25rem; height: 0.75rem; }
-  .trade-gauge i.plan { background: var(--accent); }
-  .trade-gauge i.free { box-shadow: inset 0 0 0 1px var(--accent); }
-  .trade-gauge i.spent { background: var(--hairline); }
+  .trade-gauge i.plan { background: var(--rail-fg); }
+  .trade-gauge i.free { box-shadow: inset 0 0 0 1px var(--rail-fg); }
+  .trade-gauge i.spent { background: color-mix(in srgb, var(--rail-fg) 35%, var(--rail-bg)); }
   .cut-list { margin-left: var(--s3); }
   .pick-trade-count { display: block; font-family: var(--font-mono); font-size: var(--text-caption); color: var(--muted); }
   .cut-label { font-family: var(--font-ui); font-size: var(--text-caption); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; margin-right: var(--s3); }
@@ -1118,6 +1118,11 @@
   .pick-snooze:hover { color: var(--bad); }
   .card.empty.flush { border: none; padding: var(--s2) 0; background: transparent; }
 
+  /* What the view, the ranking and the weekend are about gives way to the
+     first pick. */
+  @media (min-width: 901px) and (max-height: 600px) {
+    .view-header > .lede, .picks-exp:not(.picks-blocked) { display: none; }
+  }
   @media (max-width: 35rem) {
     .cell.since { flex-basis: 100%; }
     .card.empty { align-items: flex-start; flex-direction: column; }

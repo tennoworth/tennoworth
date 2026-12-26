@@ -1099,9 +1099,10 @@
     padding: 0 var(--s3);
     font-size: var(--text-control);
   }
-  /* Beside the count on the same line, so rows keep one height; missing quantities are unavailable, not errors. */
+  /* Missing quantities are unavailable, not errors. */
   .quantity-note { font: var(--text-caption)/var(--leading-control) var(--font-body); color: var(--muted); white-space: nowrap; }
   .formula { color: var(--muted); font-size: var(--text-caption); white-space: normal; }
+  .col-owned { white-space: normal; }
   .quantity-note.listed { color: var(--fg); }
   .pending-title { margin: 0; }
   /* Placeholder cells: static hairline bars at the real row height, no shimmer. */

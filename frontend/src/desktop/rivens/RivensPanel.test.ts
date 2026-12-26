@@ -95,6 +95,9 @@ function makeInvoke() {
   });
 }
 
+/** Focus after a load moves in an animation frame; two are surely past it. */
+const frame = () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+
 describe('RivensPanel', () => {
   it('renders each riven with weapon, stats, band and disposition move', async () => {
     const invoke = makeInvoke();
@@ -476,6 +479,75 @@ describe('RivensPanel offer check', () => {
     await fireEvent.click(comps);
     expect(screen.getByTestId('comps-drawer')).toBe(drawer);
     expect(invoke.mock.calls.filter((call) => call[0] === 'riven_comps')).toHaveLength(1);
+  });
+
+  // Focus lands on the comps before warframe.market answers, so what follows
+  // has to be said, and the button still leads there meanwhile.
+  it('says what the comps are doing, and keeps the answer’s Comps button working while they load', async () => {
+    let answer!: (auctions: unknown[]) => void;
+    const invoke = vi.fn((cmd: string) => cmd === 'riven_comps' ? new Promise((done) => { answer = done; }) : Promise.reject(new Error(`unexpected ${cmd}`)));
+    installTauri(invoke as never, undefined);
+    render(RivensPanel, { props: { market: DE, rivens: resolveRivens([sellable, RAW_RIVENS[0]!], DE) } });
+    const status = screen.getByTestId('comps-status');
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.textContent).toBe('');
+    await fireEvent.click((await screen.findAllByRole('button', { name: /^Check offer / }))[1]!);
+    await fireEvent.input(within(screen.getByTestId('offer-check')).getByRole('spinbutton'), { target: { value: '160' } });
+    const comps = within(screen.getByTestId('offer-answer')).getByRole('button', { name: 'Comps' });
+    await fireEvent.click(comps);
+    const region = await screen.findByRole('region', { name: 'Comps for Acceltra' });
+    expect(document.activeElement).toBe(region);
+    expect(status.textContent).toBe('Fetching the cheapest buyouts for Acceltra…');
+    comps.focus();
+    await fireEvent.click(comps);
+    await vi.waitFor(() => expect(document.activeElement).toBe(region));
+    expect(comps.getAttribute('aria-disabled')).toBeNull();
+
+    answer(AUCTIONS);
+    await waitFor(() => expect(status.textContent).toBe(screen.getByTestId('comps-sample').textContent));
+    // The choice pressed keeps the focus while its own fetch runs.
+    const all = screen.getByRole('button', { name: 'All on weapon' });
+    all.focus();
+    await fireEvent.click(all);
+    expect((all as HTMLButtonElement).disabled).toBe(false);
+    expect(document.activeElement).toBe(all);
+    answer([]);
+    await waitFor(() => expect(status.textContent).toBe('No buyout auctions for this weapon right now.'));
+  });
+
+  it('moves focus to the comps when Try again loads them', async () => {
+    let fail = true;
+    const invoke = vi.fn(async (_cmd: string) => { if (fail) throw new Error('offline'); return AUCTIONS; });
+    installTauri(invoke as never, undefined);
+    render(RivensPanel, { props: { market: DE, rivens: resolveRivens([sellable, RAW_RIVENS[0]!], DE) } });
+    await fireEvent.click((await screen.findAllByRole('button', { name: /^Comps / }))[1]!);
+    const again = await screen.findByRole('button', { name: 'Try again' });
+    again.focus();
+    await fireEvent.click(again);
+    await waitFor(() => expect(invoke.mock.calls.filter(([cmd]) => cmd === 'riven_comps')).toHaveLength(2));
+    await waitFor(() => expect(again.textContent).toBe('Try again'));
+    await frame();
+    expect(document.activeElement).toBe(again);
+    fail = false;
+    await fireEvent.click(again);
+    await screen.findByTestId('comps-sample');
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Comps for Acceltra' })));
+  });
+
+  it('leaves focus where the player has moved it while Try again loads the comps', async () => {
+    let answer: ((auctions: unknown[]) => void) | undefined;
+    let asked = 0;
+    const invoke = vi.fn((cmd: string) => (cmd !== 'riven_comps' || ++asked === 1 ? Promise.reject(new Error('offline')) : new Promise((done) => { answer = done; })));
+    installTauri(invoke as never, undefined);
+    render(RivensPanel, { props: { market: DE, rivens: resolveRivens([sellable, RAW_RIVENS[0]!], DE) } });
+    await fireEvent.click((await screen.findAllByRole('button', { name: /^Comps / }))[1]!);
+    await fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+    const elsewhere = screen.getAllByRole('button', { name: /^Check offer / })[0]!;
+    elsewhere.focus();
+    answer!(AUCTIONS);
+    await screen.findByTestId('comps-sample');
+    await frame();
+    expect(document.activeElement).toBe(elsewhere);
   });
 
   it('prints players’ prices as a labelled figure with the sellers and the week', async () => {
