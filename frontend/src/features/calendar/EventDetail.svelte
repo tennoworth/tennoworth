@@ -4,12 +4,13 @@
   import { OPEN_ROUTINES } from './kinds';
   import { t } from '../../i18n/i18n.svelte';
   import { utcDay, utcTime, localTime } from './time';
-  import { factsOf, reachWords, wordsOf } from './wording';
+  import { caveatsOf, factsOf, reachWords, wordsOf } from './wording';
 
   let { event, surface }: { event: CalendarEvent; surface: 'desktop' | 'hosted' } = $props();
   const openRoutines = getContext<(() => void) | undefined>(OPEN_ROUTINES);
   const detail = $derived(wordsOf(event).detail);
   const facts = $derived(factsOf(event));
+  const stale = $derived(caveatsOf(event).stale);
   const reach = $derived(reachWords(event));
 </script>
 
@@ -19,11 +20,12 @@
     {:else}{utcDay(event.from)} {utcTime(event.from)} → {utcDay(event.to)} {utcTime(event.to)} UTC{/if}
   </p>
   {#if detail}<p>{detail}</p>{/if}
-  {#if facts || event.stale}
-    <p class="facts">{facts}{#if event.stale}<span class="stale">{facts ? ' · ' : ''}{event.stale.days === null ? t('feed.ageUnknown') : t('feed.ageDays', { n: event.stale.days })}</span>{/if}</p>
+  {#if facts || stale}
+    <p class="facts">{facts}{#if stale}<span class="stale">{facts ? ' · ' : ''}{stale}</span>{/if}</p>
   {/if}
   {#if surface === 'desktop' && reach}
     <p class={{ affects: reach.held || event.reach === 'none' }}>{reach.full}</p>
+    {#if reach.why}<p class="facts">{reach.why}</p>{/if}
   {/if}
   <p class="source">
     <span class="who">{t(`cal.source.${event.source}`)}</span>

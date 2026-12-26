@@ -1,10 +1,12 @@
 <script lang="ts">
   import { t } from '../../i18n/i18n.svelte';
-  let { onopen }: { onopen: () => void } = $props();
+  /** `affecting` is 0 when nothing is known to touch the player's items, which
+   *  is not the same as knowing that nothing does, so it says nothing. */
+  let { onopen, affecting = 0 }: { onopen: () => void; affecting?: number } = $props();
 </script>
 
 <div class="ui-toolbar">
-  <span>{t('feed.title')}</span>
+  <span>{affecting ? t('feed.titleAffects', { count: affecting }) : t('feed.title')}</span>
   <button type="button" class="btn" data-opens-view onclick={onopen}>{t('cal.open')}</button>
 </div>
 

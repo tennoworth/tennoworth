@@ -12,11 +12,14 @@
     market,
     now = Date.now(),
     onopencalendar,
+    affecting = 0,
   }: {
     routine: RoutineController;
     market: Market | null;
     now?: number;
     onopencalendar: () => void;
+    /** Coming dates known to touch held items, said beside the calendar link. */
+    affecting?: number;
   } = $props();
 
   let baro = $derived(market?.baro ? { ...market.baro, location: baroLocation(market.baro.location) } : null);
@@ -340,7 +343,7 @@
   </div>
 </section>
 
-<CalendarLink onopen={onopencalendar} />
+<CalendarLink onopen={onopencalendar} {affecting} />
 
 <details class="wrap tw routine-advice">
   <summary>{t('routine.notes')}</summary>

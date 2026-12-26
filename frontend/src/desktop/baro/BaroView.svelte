@@ -8,7 +8,7 @@ import { formatLocale, t } from '../../i18n/i18n.svelte';
 import Rich from '../../ui/Rich.svelte';
 import BaroBoard from './BaroBoard.svelte';
 import CalendarLink from '../../features/calendar/CalendarLink.svelte';
-  let { inventory, baroSurfaceAge, keepSection, guidanceUnavailable, voidTrader, ducatStats, baroState, guidanceOwned, guidanceAvailability, unknownSlugs, onducats, minOwned = 1, onkeep, onopencalendar }: {
+  let { inventory, baroSurfaceAge, keepSection, guidanceUnavailable, voidTrader, ducatStats, baroState, guidanceOwned, guidanceAvailability, unknownSlugs, onducats, minOwned = 1, onkeep, onopencalendar, affecting }: {
     inventory: InventoryController;
     baroSurfaceAge: string | null;
     keepSection: Snippet;
@@ -25,6 +25,7 @@ import CalendarLink from '../../features/calendar/CalendarLink.svelte';
     /** Opens the Keep editor. */
     onkeep: () => void;
     onopencalendar: () => void;
+    affecting: number;
   } = $props();
 
 </script>
@@ -82,5 +83,5 @@ import CalendarLink from '../../features/calendar/CalendarLink.svelte';
         </section>
       {/if}
 
-      <CalendarLink onopen={onopencalendar} />
+      <CalendarLink onopen={onopencalendar} {affecting} />
 

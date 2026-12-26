@@ -16553,6 +16553,12 @@ msgctxt "cal.resurgence.title"
 msgid "Prime Resurgence: {names}"
 msgstr "Résurgence Prime : {names}"
 
+#. Last entry of the list of names in the title, for the weapons and companions sold beside the Warframes.
+#, fuzzy
+msgctxt "cal.resurgence.more"
+msgid "{count} more"
+msgstr "{count} de plus"
+
 #. Short label.
 #, fuzzy
 msgctxt "cal.resurgence.short"
@@ -16606,6 +16612,12 @@ msgstr "Darvo · {item}"
 msgctxt "cal.deal.detail"
 msgid "A store item for real-money Platinum. It does not touch tradeable holdings."
 msgstr "Un objet de la boutique contre de la platine achetée en argent réel. Il ne touche pas aux objets échangeables."
+
+#. Title of an event DE published without a name.
+#, fuzzy
+msgctxt "cal.event.untitled"
+msgid "In-game event"
+msgstr "Événement en jeu"
 
 #. Event description.
 #, fuzzy
@@ -16978,6 +16990,18 @@ msgctxt "cal.at"
 msgid "{day}, {time} UTC"
 msgstr "{day}, {time} UTC"
 
+#. Under “reach unknown” on a Baro visit.
+#, fuzzy
+msgctxt "cal.unknown.baro"
+msgid "His item list is not published yet, so we can’t say whether he brings something you hold."
+msgstr "Sa liste d’objets n’est pas encore publiée : impossible de dire s’il apporte un objet que vous possédez."
+
+#. Under “reach unknown” or “affects at least N you hold”.
+#, fuzzy
+msgctxt "cal.unknown.resurgence"
+msgid "We don’t have the full list of what Varzia sells in this rotation."
+msgstr "Nous n’avons pas la liste complète de ce que Varzia vend pendant cette rotation."
+
 #. Note.
 #, fuzzy
 msgctxt "cal.youHold"
@@ -17191,6 +17215,12 @@ msgstr "Aucun conseil tant que DE ne l’a pas confirmé."
 msgctxt "cal.open"
 msgid "Open calendar"
 msgstr "Ouvrir le calendrier"
+
+#. Beside the Open calendar button, when some of the coming dates touch what the player holds.
+#, fuzzy
+msgctxt "feed.titleAffects"
+msgid "{count, plural, one {What’s coming · # affects items you hold} other {What’s coming · # affect items you hold}}"
+msgstr "{count, plural, one {À venir · # concerne vos objets} many {À venir · # concernent vos objets} other {À venir · # concernent vos objets}}"
 
 #. Beside the Open calendar button on Baro and Routines.
 #, fuzzy

@@ -16553,6 +16553,12 @@ msgctxt "cal.resurgence.title"
 msgid "Prime Resurgence: {names}"
 msgstr "Prime 重生：{names}"
 
+#. Last entry of the list of names in the title, for the weapons and companions sold beside the Warframes.
+#, fuzzy
+msgctxt "cal.resurgence.more"
+msgid "{count} more"
+msgstr "另外 {count} 件"
+
 #. Short label.
 #, fuzzy
 msgctxt "cal.resurgence.short"
@@ -16606,6 +16612,12 @@ msgstr "Darvo · {item}"
 msgctxt "cal.deal.detail"
 msgid "A store item for real-money Platinum. It does not touch tradeable holdings."
 msgstr "商城物品，需花费白金（白金需用现实货币购买）。不影响你可交易的持有物品。"
+
+#. Title of an event DE published without a name.
+#, fuzzy
+msgctxt "cal.event.untitled"
+msgid "In-game event"
+msgstr "游戏内活动"
 
 #. Event description.
 #, fuzzy
@@ -16978,6 +16990,18 @@ msgctxt "cal.at"
 msgid "{day}, {time} UTC"
 msgstr "{day} {time} UTC"
 
+#. Under “reach unknown” on a Baro visit.
+#, fuzzy
+msgctxt "cal.unknown.baro"
+msgid "His item list is not published yet, so we can’t say whether he brings something you hold."
+msgstr "他的商品清单尚未公布，因此无法判断其中是否有你持有的物品。"
+
+#. Under “reach unknown” or “affects at least N you hold”.
+#, fuzzy
+msgctxt "cal.unknown.resurgence"
+msgid "We don’t have the full list of what Varzia sells in this rotation."
+msgstr "我们没有 Varzia 在本次轮换中出售物品的完整清单。"
+
 #. Note.
 #, fuzzy
 msgctxt "cal.youHold"
@@ -17191,6 +17215,12 @@ msgstr "在 DE 确认之前不提供建议。"
 msgctxt "cal.open"
 msgid "Open calendar"
 msgstr "打开日程"
+
+#. Beside the Open calendar button, when some of the coming dates touch what the player holds.
+#, fuzzy
+msgctxt "feed.titleAffects"
+msgid "{count, plural, one {What’s coming · # affects items you hold} other {What’s coming · # affect items you hold}}"
+msgstr "{count, plural, other {即将发生 · # 项影响你持有的物品}}"
 
 #. Beside the Open calendar button on Baro and Routines.
 #, fuzzy

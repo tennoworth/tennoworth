@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { i18n } from '../../i18n/i18n.svelte';
-import { eventWords } from './wording';
+import { eventWords, reachWords } from './wording';
 
 afterEach(() => i18n.use('en'));
 
@@ -12,7 +12,10 @@ describe('eventWords', () => {
   });
 
   it('lists names the way the English calendar always did', () => {
-    expect(eventWords({ kind: 'resurgence', names: ['Protea Prime', 'Ivara Prime'], packs: null }).title).toBe('Prime Resurgence: Protea Prime and Ivara Prime');
+    expect(eventWords({ kind: 'resurgence', names: ['Protea Prime', 'Ivara Prime'], others: 0, packs: null }).title).toBe('Prime Resurgence: Protea Prime and Ivara Prime');
+    const sells = eventWords({ kind: 'resurgence', names: ['Protea Prime', 'Ivara Prime'], others: 4, packs: 21 });
+    expect(sells).toMatchObject({ title: 'Prime Resurgence: Protea Prime, Ivara Prime and 4 more', short: 'Resurgence · Protea Prime and Ivara Prime' });
+    expect(eventWords({ kind: 'resurgence', names: [], others: 4, packs: 4 }).title).toBe('Prime Vault rotation');
     expect(eventWords({ kind: 'vault', names: ['Cedo Prime', 'Lavos Prime'] }).title).toBe('Cedo Prime and Lavos Prime may be vaulted');
   });
 
@@ -20,6 +23,20 @@ describe('eventWords', () => {
     expect(eventWords({ kind: 'event', title: 'Heat Fissure', rewards: ['Kuva', 'Ayatan Sculpture', 'Riven Mod', 'Forma'], count: 4, credits: 0, coverage: 'complete' }).detail)
       .toBe('In-game event. Rewards include Kuva, Ayatan Sculpture and Riven Mod and more.');
     expect(eventWords({ kind: 'event', title: 'Heat Fissure', rewards: [], count: 4, credits: 0, coverage: 'complete' }).detail).toBe('In-game event.');
+  });
+
+  it('names an event DE left unnamed', () => {
+    expect(eventWords({ kind: 'event', title: null, rewards: ['Primed Fury'], count: 1, credits: 0, coverage: 'complete' })).toMatchObject({ title: 'In-game event', short: 'In-game event' });
+  });
+
+  it('gives each unknown reach its own reason', () => {
+    const why = (kind: 'baro' | 'resurgence' | 'event', reach: 'unknown' | 'partial-hits' | 'none' = 'unknown') =>
+      reachWords({ id: 'x', kind, from: 0, to: 1, text: { kind: 'baro-estimate' }, estimate: false, source: 'worldstate', reach })?.why;
+    expect(why('baro')).toMatch(/item list is not published yet/);
+    expect(why('resurgence')).toMatch(/full list of what Varzia sells/);
+    expect(why('resurgence', 'partial-hits')).toMatch(/full list of what Varzia sells/);
+    expect(why('event')).toMatch(/could not be matched/);
+    expect(why('resurgence', 'none')).toBeNull();
   });
 
   it('words alerts by their rewards, boosters by what they raise, and Nightwave by its phase', () => {

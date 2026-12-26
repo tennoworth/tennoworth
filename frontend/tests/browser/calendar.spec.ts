@@ -74,6 +74,53 @@ test('What is coming is listed only in Calendar, and Baro and Routines link to i
   }
 });
 
+test('Baro and Routines count the coming dates that touch held items, and only those', async ({ page }) => {
+  await page.clock.install({ time: taken });
+  let held = 'akbolto_prime_set';
+  await page.route('**/market.json', async (route) => {
+    const response = await route.fetch();
+    const market = await response.json();
+    const from = new Date(taken.getTime() - 86_400_000).toISOString();
+    const to = new Date(taken.getTime() + 20 * 86_400_000).toISOString();
+    market.calendar.resurgence = [];
+    market.calendar.resurgence_current = { from, to, frames: [held], sets: [held] };
+    market.de.vault_rotation = [];
+    await route.fulfill({ response, json: market });
+  });
+  const nav = (name: RegExp) => page.locator('.sidebar').getByRole('button', { name });
+  const pane = page.locator('.view-pane:not([hidden])');
+  await page.goto('/?preview-desktop&sample=session-sets');
+  for (const view of [/^Baro/, /^Routines/]) {
+    await nav(view).click();
+    await expect(pane.getByText('What’s coming · 1 affects items you hold')).toBeVisible();
+  }
+  await pane.getByRole('button', { name: 'Open calendar' }).click();
+  await expect(page.getByRole('button', { name: /Prime Resurgence: Akbolto Prime/ })).toContainText(/You hold \d affected item/);
+  // A kind hidden in the Calendar is not counted beside its link either.
+  await page.getByRole('checkbox', { name: 'Prime Resurgence' }).uncheck();
+  await nav(/^Baro/).click();
+  await expect(pane.getByText('What’s coming', { exact: true })).toBeVisible();
+  held = 'nidus_prime_set';
+  await page.goto('/?preview-desktop&sample=session-sets');
+  await nav(/^Routines/).click();
+  await expect(pane.getByText('What’s coming', { exact: true })).toBeVisible();
+});
+
+test('before any scan the calendar asks for one instead of saying nothing is held', async ({ page }) => {
+  await page.clock.install({ time: taken });
+  await page.goto('/?preview-desktop');
+  await page.getByRole('button', { name: /Settings/ }).first().click();
+  const nav = (name: RegExp) => page.locator('.sidebar').getByRole('button', { name });
+  await nav(/^Calendar/).click();
+  const rotation = page.getByRole('button', { name: /Prime Resurgence/ }).first();
+  await expect(rotation).toContainText('scan to check');
+  await rotation.click();
+  await expect(page.getByText('No scanned inventory, so we can’t say what this touches.')).toBeVisible();
+  await expect(page.getByText('Nothing you hold is affected.')).toHaveCount(0);
+  await nav(/^Routines/).click();
+  await expect(page.locator('.view-pane:not([hidden])').getByText('What’s coming', { exact: true })).toBeVisible();
+});
+
 test('Meta Drift sits in Library and is found the ways it was before', async ({ page }) => {
   await page.goto('/?preview-desktop&sample');
   const groups = page.locator('.sidebar .nav-group');

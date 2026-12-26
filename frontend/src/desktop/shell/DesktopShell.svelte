@@ -35,6 +35,8 @@ import type { ItemResult, PlanResponse, TradeAllowance } from '../../contracts/d
   const previewWindow = new URLSearchParams(location.search).has('preview-desktop');
   import { isDesktopRuntime } from '../../adapters/runtime';
   import { reportPageFailure } from '../../adapters/page-failures';
+  import { affectingCount } from '../../domain/calendar-events';
+  import { savedCalendar } from '../../features/calendar/saved';
   import CrashNotice from './CrashNotice.svelte';
   import { TauriTransport, parseScanPayload } from '../../adapters/desktop';
   import { useDesktopServices } from './desktop-context';
@@ -446,6 +448,8 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let trayHint = $derived(session.trayHint);
   let unreadNotifications = $derived(session.unreadNotifications);
   let displayNow = $derived(session.displayNow);
+  // The Calendar's own kinds, so the count beside its link matches what it opens.
+  let affectingDates = $derived(effectiveView === 'baro' || effectiveView === 'routines' ? affectingCount(inventory.market, inventory.resolved.owned, displayNow, savedCalendar(store, 'desktop').hidden) : 0);
   // Bug reports ask for the version, so show it where people look for it.
   let versionLabel = $derived(desktopAppVersion ? `v${desktopAppVersion} · ${APP_COMMIT}` : APP_COMMIT);
 
@@ -993,12 +997,12 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('baro')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'baro')}>
-      <BaroView {inventory} {baroSurfaceAge} {keepSection} {guidanceUnavailable} {voidTrader} {ducatStats} {baroState} {guidanceOwned} {guidanceAvailability} {unknownSlugs} onkeep={openKeepEditor} onopencalendar={() => filters.setView('calendar')} minOwned={filters.minOwned} onducats={() => { filters.setView('sell'); filters.applyPreset('ducats'); filters.minOwned = 1; }} />
+      <BaroView {inventory} {baroSurfaceAge} {keepSection} {guidanceUnavailable} {voidTrader} {ducatStats} {baroState} {guidanceOwned} {guidanceAvailability} {unknownSlugs} onkeep={openKeepEditor} onopencalendar={() => filters.setView('calendar')} affecting={affectingDates} minOwned={filters.minOwned} onducats={() => { filters.setView('sell'); filters.applyPreset('ducats'); filters.minOwned = 1; }} />
     </div>
     {/if}
     {#if visited.has('routines')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'routines')}>
-      <RoutinesPanel routine={routines} market={inventory.market} now={displayNow} onopencalendar={() => filters.setView('calendar')} />
+      <RoutinesPanel routine={routines} market={inventory.market} now={displayNow} onopencalendar={() => filters.setView('calendar')} affecting={affectingDates} />
     </div>
     {/if}
     {#if visited.has('calendar')}

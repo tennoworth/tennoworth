@@ -50,8 +50,9 @@ export function remaining(event: CalendarEvent, now: number): string | null {
   if (!starts && event.to === null) return null;
   const ms = eventKey(event, now) - now;
   if (ms < 3_600_000) return ms > 0 ? countdown(ms) : null;
-  const hours = Math.round(ms / 3_600_000);
-  const days = Math.round(hours / 24);
+  // Rounded down like the countdown, so a deadline never looks further off.
+  const hours = Math.floor(ms / 3_600_000);
+  const days = Math.floor(hours / 24);
   if (starts) return hours >= 24 ? t('feed.inDays', { n: days }) : t('feed.inHours', { n: hours });
   return hours >= 24 ? t('feed.daysLeft', { n: days }) : t('feed.hoursLeft', { n: hours });
 }

@@ -74,7 +74,8 @@ describe('CalendarView', () => {
 
   it('says on desktop how many held items an event touches', async () => {
     const owned = new Map([['protea_prime_set|', { slug: 'protea_prime_set', count: 1, name: '', type: '', subtype: null, kept_lvl: null, leveled: 0 }]]);
-    render(CalendarView, { props: { market, owned, now: NOW, surface: 'desktop' } });
+    const listed = { ...market, calendar: { resurgence_current: { ...market.calendar!.resurgence_current!, sets: ['protea_prime_set'] } } } as Market;
+    render(CalendarView, { props: { market: listed, owned, now: NOW, surface: 'desktop' } });
     expect(screen.getByText('You hold 1 affected item')).toBeTruthy();
   });
 });
@@ -102,7 +103,7 @@ describe('CalendarView with routines', () => {
     await fireEvent.click(tile);
     expect(screen.getByText('Still open: Archon Hunt, Review Nightwave acts, Maroo’s Ayatan Treasure Hunt and 1 more.')).toBeTruthy();
     expect(screen.getByText('Your routines')).toBeTruthy();
-    expect(tile.textContent).toContain('in 6d');
+    expect(tile.textContent).toContain('in 5d');
     await fireEvent.click(screen.getByRole('button', { name: 'Open routines' }));
     expect(onopenroutines).toHaveBeenCalledOnce();
   });
@@ -160,6 +161,7 @@ describe('CalendarView on the desktop', () => {
     const baro = await open(/Baro Ki’Teer at Pluto Relay/);
     expect(baro).toContain('manifest not published yet');
     expect(baro).toContain('reach unknown');
+    expect(baro).toContain('His item list is not published yet');
     expect(baro).not.toContain('Nothing you hold is affected');
   });
 
@@ -180,6 +182,9 @@ describe('CalendarView on the desktop', () => {
     const sure = await open(/Goal sure/);
     expect(sure).toContain('2 item rewards · 50,000 credits');
     expect(sure).toContain('You hold 1 affected item');
+    expect(screen.getByRole('button', { name: /Goal part/ }).textContent).toContain('partial coverage');
+    expect(screen.getByRole('button', { name: /Goal blank/ }).textContent).toContain('fixed rewards unknown');
+    expect(screen.getByRole('button', { name: /Goal sure/ }).textContent).not.toMatch(/coverage|reward data/);
     const part = await open(/Goal part/);
     expect(part).toContain('partial coverage');
     expect(part).toContain('affects at least 1 you hold');
@@ -190,13 +195,41 @@ describe('CalendarView on the desktop', () => {
   });
 
   it('asks for a scan when there is no inventory', () => {
-    board({ owned: null });
-    expect(screen.getByRole('button', { name: /Goal sure/ }).textContent).toContain('scan to check');
+    // What the shell passes until the first scan.
+    board({ owned: new Map() });
+    for (const name of [/Goal sure/, /Baro Ki’Teer at/, /Prime Resurgence/]) expect(screen.getByRole('button', { name }).textContent).toContain('scan to check');
+    expect(screen.queryByText('Nothing you hold is affected.')).toBeNull();
+  });
+
+  it('does not say nothing is held when only a rotation’s Warframes are known', async () => {
+    board({ market: { ...full, de: undefined }, owned: holding('epitaph_prime_set') });
+    const rotation = await open(/Prime Resurgence: Protea Prime/);
+    expect(rotation).toContain('reach unknown');
+    expect(rotation).toContain('We don’t have the full list of what Varzia sells in this rotation.');
+    expect(rotation).not.toContain('Nothing you hold is affected');
+  });
+
+  it('agrees with Next up on the time left', () => {
+    const goals = { late: { ...goal('late', 'complete', 'primed_fury'), starts_at: '2026-10-12T00:00:00Z', ends_at: '2026-10-14T21:00:00Z' } };
+    board({ market: { ...full, event_rewards: { goals } } });
+    expect(screen.getByRole('region', { name: 'Next up' }).textContent).toContain('1d 12h');
+    expect(screen.getByRole('button', { name: /Goal late/ }).textContent).toContain('1d left');
+  });
+
+  it('lists an unnamed event that rewards something held', () => {
+    const goals = { mute: { ...goal('mute', 'complete', 'primed_fury'), title: '' } };
+    board({ market: { ...full, event_rewards: { goals } } });
+    expect(screen.getByRole('button', { name: /In-game event.*You hold 1 affected item/ })).toBeTruthy();
+    cleanup();
+    board({ market: { ...full, event_rewards: { goals } }, owned: holding('other') });
+    expect(screen.queryByRole('button', { name: /In-game event/ })).toBeNull();
   });
 
   it('says how old the reward data is once it is stale', async () => {
     const old = { 'world.goals': { ...full.surface_provenance!['world.goals'], data_fetched_at: '2026-09-22T00:00:00Z' } };
     board({ market: { ...full, surface_provenance: old } });
+    expect(screen.getByRole('button', { name: /Goal sure/ }).textContent).toContain('reward data 21d old');
+    expect(screen.getByRole('button', { name: /Baro Ki’Teer at/ }).textContent).not.toContain('reward data');
     expect(await open(/Goal sure/)).toContain('reward data 21d old');
   });
 

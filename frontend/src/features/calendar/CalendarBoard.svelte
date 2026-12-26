@@ -5,7 +5,7 @@
   import { t } from '../../i18n/i18n.svelte';
   import EventDetail from './EventDetail.svelte';
   import { DAY, countdown, remaining, utcDay, utcPart, utcTime, weekStart } from './time';
-  import { reachWords, wordsOf } from './wording';
+  import { caveatsOf, reachWords, wordsOf } from './wording';
 
   // Without the market its dates are unknown, so an empty board must not say
   // the market holds nothing.
@@ -51,6 +51,7 @@
           {const date = $derived(eventKey(event, now))}
           {const left = $derived(remaining(event, now))}
           {const reach = $derived(surface === 'desktop' ? reachWords(event) : null)}
+          {const caveats = $derived(caveatsOf(event))}
           <div class={['tile', { estimate: event.estimate }]} data-kind={event.kind}>
             <button type="button" class="tile-head" aria-expanded={open === event.id} onclick={() => { open = open === event.id ? null : event.id; }}>
               <span class="date" aria-hidden="true"><span class="m">{ongoing ? t('cal.until') : utcPart(date, 'month')}</span><b>{new Date(date).getUTCDate()}</b><span class="m">{utcPart(date, 'weekday')}</span></span>
@@ -58,6 +59,7 @@
                 <strong>{wordsOf(event).title}{#if event.estimate}<span class="tag">{t('cal.est')}</span>{/if}</strong>
                 <span class="meta">{t(ongoing ? 'cal.onNow' : 'cal.at', { day: utcDay(date), time: utcTime(date) })}{#if left}{' · '}{left}{/if}</span>
                 {#if reach?.short}<span class={reach.held ? 'held' : 'reach'}>{reach.short}</span>{/if}
+                {#if caveats.partial || caveats.stale}<span class="reach">{caveats.partial}{#if caveats.stale}<span class="stale">{caveats.partial ? ' · ' : ''}{caveats.stale}</span>{/if}</span>{/if}
               </span>
             </button>
             {#if open === event.id}<div class="tile-body"><EventDetail {event} {surface} /></div>{/if}
@@ -78,6 +80,7 @@
   .count .cap { font: 600 var(--text-caption)/1 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
   .held { font-size: var(--text-caption); font-weight: 600; }
   .reach { font-size: var(--text-caption); color: var(--muted); }
+  .stale { color: var(--warn); }
   .next-what { display: grid; gap: var(--s1); flex: 1 1 18rem; min-width: 0; }
   .next-what span { color: var(--muted); font-size: var(--text-control); }
   .columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4); align-items: start; }

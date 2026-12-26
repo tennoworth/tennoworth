@@ -16553,6 +16553,12 @@ msgctxt "cal.resurgence.title"
 msgid "Prime Resurgence: {names}"
 msgstr "Prime Resurgence: {names}"
 
+#. Last entry of the list of names in the title, for the weapons and companions sold beside the Warframes.
+#, fuzzy
+msgctxt "cal.resurgence.more"
+msgid "{count} more"
+msgstr "mais {count}"
+
 #. Short label.
 #, fuzzy
 msgctxt "cal.resurgence.short"
@@ -16606,6 +16612,12 @@ msgstr "Darvo · {item}"
 msgctxt "cal.deal.detail"
 msgid "A store item for real-money Platinum. It does not touch tradeable holdings."
 msgstr "Um item da loja por Platina comprada com dinheiro real. Não afeta os itens negociáveis."
+
+#. Title of an event DE published without a name.
+#, fuzzy
+msgctxt "cal.event.untitled"
+msgid "In-game event"
+msgstr "Evento do jogo"
 
 #. Event description.
 #, fuzzy
@@ -16978,6 +16990,18 @@ msgctxt "cal.at"
 msgid "{day}, {time} UTC"
 msgstr "{day}, {time} UTC"
 
+#. Under “reach unknown” on a Baro visit.
+#, fuzzy
+msgctxt "cal.unknown.baro"
+msgid "His item list is not published yet, so we can’t say whether he brings something you hold."
+msgstr "A lista de itens dele ainda não foi publicada, então não dá para dizer se ele traz algo que você tem."
+
+#. Under “reach unknown” or “affects at least N you hold”.
+#, fuzzy
+msgctxt "cal.unknown.resurgence"
+msgid "We don’t have the full list of what Varzia sells in this rotation."
+msgstr "Não temos a lista completa do que Varzia vende nesta rotação."
+
 #. Note.
 #, fuzzy
 msgctxt "cal.youHold"
@@ -17191,6 +17215,12 @@ msgstr "Sem conselho até a DE confirmar."
 msgctxt "cal.open"
 msgid "Open calendar"
 msgstr "Abrir calendário"
+
+#. Beside the Open calendar button, when some of the coming dates touch what the player holds.
+#, fuzzy
+msgctxt "feed.titleAffects"
+msgid "{count, plural, one {What’s coming · # affects items you hold} other {What’s coming · # affect items you hold}}"
+msgstr "{count, plural, one {O que vem por aí · # afeta itens que você tem} many {O que vem por aí · # afetam itens que você tem} other {O que vem por aí · # afetam itens que você tem}}"
 
 #. Beside the Open calendar button on Baro and Routines.
 #, fuzzy

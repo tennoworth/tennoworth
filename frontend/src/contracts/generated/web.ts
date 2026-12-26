@@ -250,7 +250,11 @@ export type DatedKind = "official" | "event" | "baro" | "resurgence" | "vault" |
 
 export type DatedSource = "worldstate" | "estimate" | "notice" | "official";
 
-export type DatedText = { "kind": "baro", where: string | null, stock: number, } | { "kind": "baro-estimate" } | { "kind": "resurgence", sets: Array<string>, packs: number | null, } | { "kind": "vault", sets: Array<string>, } | { "kind": "deal", item: string, discount: number | null, price: number | null, } | { "kind": "event", title: string,
+export type DatedText = { "kind": "baro", where: string | null, stock: number, } | { "kind": "baro-estimate" } | { "kind": "resurgence", sets: Array<string>, others: number, packs: number | null, } | { "kind": "vault", sets: Array<string>, } | { "kind": "deal", item: string, discount: number | null, price: number | null, } | { "kind": "event",
+/**
+ * None for one DE left unnamed, listed only when it rewards something held.
+ */
+title: string | null,
 /**
  * Each reward's name once; `count` counts every reward.
  */

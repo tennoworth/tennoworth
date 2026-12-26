@@ -1280,7 +1280,10 @@ about a day away, so they never take Next up from the market.
 Calendar is the only place that lists what is coming. Baro and Routines end
 their live content with one muted "What's coming" beside an Open calendar button
 (`CalendarLink.svelte`) and never copy a date; Routines keeps its own reset and
-Baro clocks. A `.ui-segmented`
+Baro clocks. When some of those dates are known to touch held items the label
+counts them ("What's coming · 2 affect items you hold"). Estimates, dates whose
+reach is unknown and kinds hidden in the Calendar are not counted, and with none
+to count it says nothing rather than "none". A `.ui-segmented`
 choice offers three views of the same events, remembered per device:
 
 - **Board** (default) leads with Next up: the soonest confirmed moment and a
@@ -1310,11 +1313,15 @@ notices). Times are
 UTC, with the reader's own time beside single moments; a Board tile adds how
 long is left ("in 3d", "18h left"). An event's detail says what the source lists:
 how many items Baro brings or that his manifest is not out, a rotation's packs,
-an event's rewards and credits, and in amber how old that reward data is once it
-is stale. On desktop an event says how many held items it touches, weapons in a
+an event's rewards and credits. A tile whose reward list is partial, unread or
+stale says so without being opened, the age in amber. Time left is rounded down,
+so a tile never shows more than Next up's countdown. A rotation's title names its
+Warframes and counts the rest ("and 4 more"). On desktop an event says how many held items it touches, weapons in a
 Prime Resurgence included, on its tile and in its detail. "Nothing you hold is
 affected" is said only when the whole list could be read: otherwise the tile says
 "affects at least N", "scan to check" or "reach unknown" and the detail says why.
+A rotation known only by its Warframes counts as an unread list. An event DE left
+unnamed is listed, as "In-game event", only when it rewards something held.
 Filters are labelled checkboxes. Darvo changes daily and never touches tradeable
 items, so he starts hidden on the site; the desktop shows him, since no other
 view does, and shows him once more to a player whose choice was saved while he

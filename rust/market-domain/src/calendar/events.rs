@@ -109,9 +109,11 @@ pub enum DatedText {
         stock: usize,
     },
     BaroEstimate,
-    /// `packs` is none when DE's own rotation list does not carry it.
+    /// `sets` are the rotation's Warframes and `others` how many more sets it is
+    /// known to sell. `packs` is none when DE's own rotation list does not carry it.
     Resurgence {
         sets: Vec<String>,
+        others: usize,
         packs: Option<usize>,
     },
     Vault {
@@ -123,7 +125,8 @@ pub enum DatedText {
         price: Option<f64>,
     },
     Event {
-        title: String,
+        /// None for one DE left unnamed, listed only when it rewards something held.
+        title: Option<String>,
         /// Each reward's name once; `count` counts every reward.
         rewards: Vec<String>,
         count: usize,
@@ -208,6 +211,20 @@ impl DatedEvent {
         self.affects = hits;
         self
     }
+
+    /// What it touches was read from a list known to be incomplete, so finding
+    /// nothing held means unknown and a hit means at least that much.
+    fn within_partial_list(mut self) -> Self {
+        match self.reach {
+            Some(EventReach::None) => {
+                self.affects = None;
+                self.reach = Some(EventReach::Unknown);
+            }
+            Some(EventReach::Hits) => self.reach = Some(EventReach::PartialHits),
+            _ => {}
+        }
+        self
+    }
 }
 
 /// Held slugs with a copy left; a short list, so a scan is cheaper in the module than a set.
@@ -254,10 +271,31 @@ fn held_parts(market: &Value, sets: &[&str], held: &Held) -> Option<Vec<String>>
 /// somebody their Nidus Prime is about to be unvaulted when it isn't is worse
 /// than saying nothing.
 fn vault_sets<'a>(rotation: &Value, market: &'a Value) -> Vec<&'a str> {
-    let skus: Vec<_> = rows(Some(rotation), "items")
-        .iter()
-        .map(|sku| words(sku.as_str().unwrap_or_default()))
-        .collect();
+    sets_named_in(
+        rows(Some(rotation), "items")
+            .iter()
+            .filter_map(Value::as_str),
+        market,
+    )
+}
+
+/// The rotation's Warframes: DE sells them in Prime packs (`MPV…Pack`), while
+/// weapons and companions are listed on their own.
+fn pack_sets<'a>(rotation: &Value, market: &'a Value) -> Vec<&'a str> {
+    sets_named_in(
+        rows(Some(rotation), "items")
+            .iter()
+            .filter_map(Value::as_str)
+            .filter(|sku| {
+                let name = sku.rsplit('/').next().unwrap_or_default();
+                name.starts_with("MPV") && name.ends_with("Pack")
+            }),
+        market,
+    )
+}
+
+fn sets_named_in<'a, 'b>(skus: impl Iterator<Item = &'b str>, market: &'a Value) -> Vec<&'a str> {
+    let skus: Vec<_> = skus.map(words).collect();
     entries(field(market, "calendar"), "primes")
         .filter(|(_, prime)| {
             filled(prime, "name").is_some_and(|name| {
@@ -322,6 +360,17 @@ fn baro(market: &Value, now: f64, held: &Held, out: &mut Vec<DatedEvent>) {
     }
 }
 
+/// How many different sets of `listed` are not among `named`.
+fn beyond(named: &[&str], listed: &[&str]) -> usize {
+    let mut others: Vec<&str> = Vec::new();
+    for set in listed {
+        if !named.contains(set) && !others.contains(set) {
+            others.push(set);
+        }
+    }
+    others.len()
+}
+
 fn resurgence(market: &Value, now: f64, held: &Held, out: &mut Vec<DatedEvent>) {
     let calendar = field(market, "calendar");
     let current = calendar.and_then(|c| field(c, "resurgence_current"));
@@ -346,24 +395,28 @@ fn resurgence(market: &Value, now: f64, held: &Held, out: &mut Vec<DatedEvent>) 
         let manifest = packs
             .iter()
             .find(|p| at(p, "activation").is_some_and(|start| same(start, from)));
-        let mut sold = frames.clone();
+        let mut listed: Vec<&str> = Vec::new();
         if let Some(current) = current.filter(|c| at(c, "from") == Some(from)) {
-            sold.extend(rows(Some(current), "sets").iter().filter_map(Value::as_str));
+            listed.extend(rows(Some(current), "sets").iter().filter_map(Value::as_str));
         }
-        sold.extend(manifest.iter().flat_map(|m| vault_sets(m, market)));
-        out.push(
-            DatedEvent::confirmed(
-                format!("resurgence-{from}"),
-                DatedKind::Resurgence,
-                from,
-                Some(to),
-                DatedText::Resurgence {
-                    sets: frames.iter().map(|f| (*f).to_owned()).collect(),
-                    packs: manifest.map(|m| rows(Some(m), "items").len()),
-                },
-            )
-            .touching(held_parts(market, &sold, held)),
-        );
+        listed.extend(manifest.iter().flat_map(|m| vault_sets(m, market)));
+        let sold: Vec<&str> = frames.iter().chain(&listed).copied().collect();
+        let mut event = DatedEvent::confirmed(
+            format!("resurgence-{from}"),
+            DatedKind::Resurgence,
+            from,
+            Some(to),
+            DatedText::Resurgence {
+                sets: frames.iter().map(|f| (*f).to_owned()).collect(),
+                others: beyond(&frames, &listed),
+                packs: manifest.map(|m| rows(Some(m), "items").len()),
+            },
+        )
+        .touching(held_parts(market, &sold, held));
+        if listed.is_empty() {
+            event = event.within_partial_list();
+        }
+        out.push(event);
     }
     for manifest in packs {
         let Some(from) = at(manifest, "activation") else {
@@ -375,13 +428,15 @@ fn resurgence(market: &Value, now: f64, held: &Held, out: &mut Vec<DatedEvent>) 
         }
         seen.push(from);
         let sets = vault_sets(manifest, market);
+        let frames = pack_sets(manifest, market);
         let mut event = DatedEvent::confirmed(
             format!("resurgence-{from}"),
             DatedKind::Resurgence,
             from,
             to,
             DatedText::Resurgence {
-                sets: sets.iter().map(|s| (*s).to_owned()).collect(),
+                sets: frames.iter().map(|s| (*s).to_owned()).collect(),
+                others: beyond(&frames, &sets),
                 packs: Some(rows(Some(manifest), "items").len()),
             },
         )
@@ -458,10 +513,7 @@ fn deals(market: &Value, now: f64, out: &mut Vec<DatedEvent>) {
 
 fn game_events(market: &Value, now: f64, held: &Held, out: &mut Vec<DatedEvent>) {
     for entry in reward_rows(market) {
-        // DE publishes some goals with no name; an unnamed row tells the reader nothing.
-        let Some(title) = text(entry, "title").filter(|t| !js_trim(t).is_empty()) else {
-            continue;
-        };
+        let title = text(entry, "title").filter(|t| !js_trim(t).is_empty());
         let Some((from, to)) = window(entry, "starts_at", "ends_at", now) else {
             continue;
         };
@@ -484,7 +536,7 @@ fn game_events(market: &Value, now: f64, held: &Held, out: &mut Vec<DatedEvent>)
             from,
             Some(to),
             DatedText::Event {
-                title: title.to_owned(),
+                title: title.map(str::to_owned),
                 rewards,
                 count: listed().count(),
                 credits: groups
@@ -495,14 +547,24 @@ fn game_events(market: &Value, now: f64, held: &Held, out: &mut Vec<DatedEvent>)
             },
         )
         .touching(held_among(listed().filter_map(|r| filled(r, "slug")), held));
-        event.reach = match (coverage, event.reach) {
-            (RewardCoverage::Unknown, _) | (RewardCoverage::Partial, Some(EventReach::None)) => {
+        match coverage {
+            RewardCoverage::Complete => {}
+            RewardCoverage::Partial => event = event.within_partial_list(),
+            RewardCoverage::Unknown => {
                 event.affects = None;
-                Some(EventReach::Unknown)
+                event.reach = Some(EventReach::Unknown);
             }
-            (RewardCoverage::Partial, Some(EventReach::Hits)) => Some(EventReach::PartialHits),
-            (_, reach) => reach,
-        };
+        }
+        // DE publishes some goals with no name; such a row says something only
+        // when it rewards an item the player holds.
+        if title.is_none()
+            && !matches!(
+                event.reach,
+                Some(EventReach::Hits | EventReach::PartialHits)
+            )
+        {
+            continue;
+        }
         event.stale = stale_rewards(market, entry, now);
         out.push(event);
     }
@@ -755,6 +817,7 @@ mod tests {
             rows[0].text,
             DatedText::Resurgence {
                 sets: vec!["protea_prime_set".into(), "ivara_prime_set".into()],
+                others: 0,
                 packs: None,
             }
         );
@@ -899,7 +962,7 @@ mod tests {
         assert_eq!(
             rows.iter().map(|e| &e.text).collect::<Vec<_>>(),
             [&DatedText::Event {
-                title: "Heat Fissure".into(),
+                title: Some("Heat Fissure".into()),
                 rewards: vec!["Kuva".into(), "Ayatan Sculpture".into(), "Forma".into()],
                 count: 4,
                 credits: 0.0,
@@ -1025,8 +1088,101 @@ mod tests {
         );
         assert!(matches!(
             rows[0].text,
-            DatedText::Resurgence { packs: Some(2), .. }
+            DatedText::Resurgence {
+                others: 2,
+                packs: Some(2),
+                ..
+            }
         ));
+    }
+
+    #[test]
+    fn a_rotation_known_only_by_its_warframes_never_says_nothing_is_held() {
+        let reach = |calendar: Value, owned| {
+            let row = events(Some(json!({ "calendar": calendar })), None, owned).remove(0);
+            (row.reach, row.affects)
+        };
+        let mut unlisted = rotation();
+        unlisted["sets"] = json!([]);
+        for calendar in [
+            json!({ "resurgence": [rotation()] }),
+            json!({ "resurgence_current": unlisted }),
+        ] {
+            assert_eq!(
+                reach(calendar.clone(), Some(&["velox_prime_set"])),
+                (Some(EventReach::Unknown), None)
+            );
+            assert_eq!(
+                reach(calendar.clone(), Some(&["ivara_prime_set"])),
+                (
+                    Some(EventReach::PartialHits),
+                    Some(vec!["ivara_prime_set".into()])
+                )
+            );
+            assert_eq!(reach(calendar, None), (Some(EventReach::Scan), None));
+        }
+        let mut listed = rotation();
+        listed["sets"] = json!(["protea_prime_set", "velox_prime_set"]);
+        let listed = json!({ "resurgence_current": listed });
+        assert_eq!(
+            reach(listed.clone(), Some(&["other"])).0,
+            Some(EventReach::None)
+        );
+        assert_eq!(
+            reach(listed, Some(&["ivara_prime_set"])).0,
+            Some(EventReach::Hits)
+        );
+    }
+
+    #[test]
+    fn a_rotation_only_de_lists_names_its_warframes_and_counts_the_rest() {
+        let item = |path: &str| format!("/Lotus/StoreItems/{path}");
+        let rows = events(
+            Some(json!({
+                "calendar": { "primes": {
+                    "epitaph_prime_set": { "name": "Epitaph Prime" }, "hydroid_prime_set": { "name": "Hydroid Prime" },
+                    "nautilus_prime_set": { "name": "Nautilus Prime" }, "sevagoth_prime_set": { "name": "Sevagoth Prime" },
+                } },
+                "de": { "vault_rotation": [{ "activation": "2026-10-01T18:00:00Z", "expiry": "2026-10-29T18:00:00Z", "items": [
+                    pack("SevagothPrime"), pack("HydroidPrime"),
+                    "/Lotus/Types/StoreItems/Packages/MegaPrimeVault/MPVNautilusPrimeSentAccessories",
+                    item("Powersuits/Wraith/SevagothPrime"), item("Weapons/Tenno/Pistols/PrimeEpitaph/EpitaphPrimeSidearm"),
+                    item("Types/Sentinels/SentinelPowersuits/NautilusPrimeSentinelPowerSuit"),
+                ] }] },
+            })),
+            None,
+            Some(&["epitaph_prime_set"]),
+        );
+        assert_eq!(
+            rows[0].text,
+            DatedText::Resurgence {
+                sets: vec!["hydroid_prime_set".into(), "sevagoth_prime_set".into()],
+                others: 2,
+                packs: Some(6)
+            }
+        );
+        assert_eq!(rows[0].affects, Some(vec!["epitaph_prime_set".into()]));
+    }
+
+    #[test]
+    fn an_unnamed_goal_shows_only_when_it_rewards_something_held() {
+        let rows = |completeness: &str, owned| {
+            let mut market = goal(
+                completeness,
+                json!("published_fresh"),
+                "2026-10-13T00:00:00Z",
+            );
+            market["event_rewards"]["goals"]["g"]["title"] = json!(" ");
+            events(Some(market), None, owned)
+        };
+        for completeness in ["complete", "partial"] {
+            let held = rows(completeness, Some(&["primed_fury"]));
+            assert_eq!(held.len(), 1);
+            assert!(matches!(held[0].text, DatedText::Event { title: None, .. }));
+            assert!(rows(completeness, Some(&["other"])).is_empty());
+            assert!(rows(completeness, None).is_empty());
+        }
+        assert!(rows("unknown", Some(&["primed_fury"])).is_empty());
     }
 
     #[test]
@@ -1043,6 +1199,7 @@ mod tests {
             rows[1].text,
             DatedText::Resurgence {
                 sets: vec!["okina_prime_set".into()],
+                others: 0,
                 packs: Some(1)
             }
         );

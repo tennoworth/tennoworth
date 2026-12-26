@@ -24,7 +24,8 @@ export function eventWords(text: CalendarText): EventWords {
     case 'resurgence': {
       if (!text.names.length) return { title: t('feed.vault'), short: t('feed.vault'), detail: '' };
       const names = listNames(text.names);
-      return { title: t('cal.resurgence.title', { names }), short: t('cal.resurgence.short', { names }), detail: t('cal.resurgence.detail', { names }) };
+      const sold = text.others ? listNames([...text.names, t('cal.resurgence.more', { count: text.others })]) : names;
+      return { title: t('cal.resurgence.title', { names: sold }), short: t('cal.resurgence.short', { names }), detail: t('cal.resurgence.detail', { names }) };
     }
     case 'vault': {
       const names = listNames(text.names);
@@ -41,7 +42,8 @@ export function eventWords(text: CalendarText): EventWords {
     case 'event': {
       const rewards = listNames(text.rewards.slice(0, 3));
       const detail = !text.rewards.length ? t('cal.event.detail') : t(text.rewards.length > 3 ? 'cal.event.rewardsMore' : 'cal.event.rewards', { rewards });
-      return { title: text.title, short: text.title, detail };
+      const title = text.title ?? t('cal.event.untitled');
+      return { title, short: title, detail };
     }
     case 'alert': {
       const rewards = text.rewards.length
@@ -105,16 +107,31 @@ export function factsOf({ text }: CalendarEvent): string | null {
   }
 }
 
+/** Why a tile's reward list cannot be relied on in full, or null when it can. */
+export function caveatsOf({ text, stale }: CalendarEvent): { partial: string | null; stale: string | null } {
+  const coverage = text.kind === 'event' ? text.coverage : 'complete';
+  return {
+    partial: coverage === 'partial' ? t('feed.partial') : coverage === 'unknown' ? t('feed.rewardsUnknown') : null,
+    stale: !stale ? null : stale.days === null ? t('feed.ageUnknown') : t('feed.ageDays', { n: stale.days }),
+  };
+}
+
+const UNKNOWN_BECAUSE: Partial<Record<CalendarEvent['kind'], MessageKey>> = {
+  baro: 'cal.unknown.baro', resurgence: 'cal.unknown.resurgence', event: 'feed.reachRewards',
+};
+
 /** What an event touches in the inventory, in a tile's few words and in full.
  *  "Nothing you hold" is said only in full, and only when it is known. */
-export function reachWords(event: CalendarEvent): { held: boolean; short: string | null; full: string } | null {
+export function reachWords(event: CalendarEvent): { held: boolean; short: string | null; full: string; why: string | null } | null {
   const count = event.affects?.length ?? 0;
+  const because = UNKNOWN_BECAUSE[event.kind];
+  const why = because ? t(because) : null;
   switch (event.reach) {
-    case 'hits': return { held: true, short: t('cal.youHold', { count }), full: t('cal.youHoldStop', { count }) };
-    case 'partial-hits': return { held: true, short: t('feed.atLeast', { count }), full: t('feed.atLeast', { count }) };
-    case 'none': return { held: false, short: null, full: t('cal.noneHeld') };
-    case 'scan': return { held: false, short: t('feed.scan'), full: t('feed.reachInventory') };
-    case 'unknown': return { held: false, short: t('feed.reachUnknown'), full: t(event.kind === 'event' ? 'feed.reachRewards' : 'feed.reachUnknown') };
+    case 'hits': return { held: true, short: t('cal.youHold', { count }), full: t('cal.youHoldStop', { count }), why: null };
+    case 'partial-hits': return { held: true, short: t('feed.atLeast', { count }), full: t('feed.atLeast', { count }), why };
+    case 'none': return { held: false, short: null, full: t('cal.noneHeld'), why: null };
+    case 'scan': return { held: false, short: t('feed.scan'), full: t('feed.reachInventory'), why: null };
+    case 'unknown': return { held: false, short: t('feed.reachUnknown'), full: t('feed.reachUnknown'), why };
     default: return null;
   }
 }
