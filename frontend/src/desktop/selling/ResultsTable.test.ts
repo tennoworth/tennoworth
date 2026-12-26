@@ -564,6 +564,39 @@ describe('one answer per row', () => {
     } finally { vi.useRealTimers(); }
   });
 
+  // A chip another filter left with no rows goes away once it is off.
+  it('keeps keyboard focus beside a chip that disappears when it is switched off', async () => {
+    const rows = listed([
+      { slug: 'vault-wait', row_advice: calendar('wait'), vault_status: 'vaulted' },
+      { slug: 'aug-sell', row_advice: calendar('sell_now'), is_augment: true },
+      { slug: 'aug-crowded', row_advice: calendar('sell_now'), is_augment: true, crowded: true },
+    ]);
+    const { getByRole, queryByRole } = render(ResultsTable, { results: rows, deltas: new Map(), visibleColumns: ['name', 'advice'] });
+    const chip = (name: RegExp) => getByRole('button', { name });
+    const press = async (el: HTMLElement) => { el.focus(); await fireEvent.click(el); await new Promise((done) => requestAnimationFrame(done)); };
+    await press(chip(/^vaulted/));
+    await press(chip(/^aug/));
+    await pick(getByRole, /^Sell now/);
+    await press(chip(/^vaulted 0/));
+    expect(queryByRole('button', { name: /^vaulted/ })).toBeNull();
+    expect(document.activeElement).toBe(chip(/^aug/));
+    // A chip that stays keeps its focus.
+    await press(chip(/^aug/));
+    expect(document.activeElement).toBe(chip(/^aug/));
+  });
+
+  it('hands focus to the Advice list when no chip is left', async () => {
+    const rows = listed([{ slug: 'a', row_advice: calendar('wait'), is_augment: true }, { slug: 'b', row_advice: calendar('sell_now'), is_augment: true }, { slug: 'c', row_advice: calendar('sell_now') }]);
+    const { getByRole, rerender } = render(ResultsTable, { results: rows, deltas: new Map(), visibleColumns: ['name', 'advice'] });
+    const aug = () => getByRole('button', { name: /^aug/ });
+    await fireEvent.click(aug());
+    await rerender({ results: rows.slice(2) });
+    aug().focus();
+    await fireEvent.click(aug());
+    await new Promise((done) => requestAnimationFrame(done));
+    expect(document.activeElement).toBe(getByRole('combobox', { name: 'Advice' }));
+  });
+
   it('gives a part whose copies all go into a set no answer, in the filter and beside its name', async () => {
     const used = { slug: 'used', row_advice: calendar('sell_now'), in_sets: 2, sellable: 0 };
     const rows = listed([used, { ...used, slug: 'spare', sellable: 1 }]);

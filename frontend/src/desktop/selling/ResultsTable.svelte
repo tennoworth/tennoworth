@@ -1,6 +1,6 @@
 <script lang="ts">
   import { offeredCopies } from '../../domain/sell-priority';
-  import { roving } from '../../ui/keyboard-actions';
+  import { focusLater, roving } from '../../ui/keyboard-actions';
   import { columnCursor, fitNote, fitStep, fitTable, hidesAt, MAX_DROP_RANK, paneWidth as watchPaneWidth } from '../../ui/table-fit';
   import { keyboard, searchShortcut, tableNavigation } from '../../ui/keyboard.svelte';
   import DemandCell from './DemandCell.svelte';
@@ -178,12 +178,20 @@
     return out;
   }
 
-  function togglePill(key: PillKey): void {
+  function togglePill(key: PillKey, chip: HTMLElement): void {
     heldOrder = null;
     const next = new Set(activePills);
     if (next.has(key)) next.delete(key); else next.add(key);
     activePills = next;
     page = 0;
+    // A chip with no rows goes once it is off; the next one, or the Advice
+    // list, takes focus.
+    const bar = chip.parentElement;
+    const at = [...(bar?.querySelectorAll('.pill-chip') ?? [])].indexOf(chip);
+    focusLater(() => {
+      const left = [...(bar?.querySelectorAll<HTMLElement>('.pill-chip') ?? [])];
+      return left[Math.min(at, left.length - 1)] ?? bar?.querySelector<HTMLElement>('[role="combobox"]');
+    }, { ifDropped: true });
   }
 
   function setAdviceFilter(answer: Answer | 'any'): void {
@@ -862,7 +870,7 @@
             type="button"
             class={['tag pill-chip', p.cls, { on: activePills.has(p.key) }]}
             aria-pressed={activePills.has(p.key)}
-            onclick={() => togglePill(p.key)}
+            onclick={(e) => togglePill(p.key, e.currentTarget)}
             title={t(activePills.has(p.key) ? 'table.pillStop' : 'table.pillShow', { what: t(p.what) })}
           >{t(p.label)} <span class="pill-n">{n}</span></button>
         {/if}
