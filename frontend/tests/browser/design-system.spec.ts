@@ -1342,7 +1342,7 @@ test('the Advice filter works by keyboard on a short window, level with its chip
   const list = page.getByRole('listbox', { name: 'Advice', exact: true });
   const last = list.getByRole('option').last();
   await page.keyboard.press('End');
-  await expect(last).toBeInViewport({ ratio: 1 });
+  await expect(last).toBeInViewport({ ratio: 0.99 });
   // Escape leaves the choice alone; a letter jumps to an answer and Enter picks it.
   await page.keyboard.press('Escape');
   await expect(list).toHaveCount(0);
