@@ -11,7 +11,7 @@ afterEach(() => { cleanup(); removeTauri(); });
 it('says whether each reward price is live or cached, and nothing without a price', async () => {
   const slot = (index: number, name: string, cachedPlatinum: number | null, livePlatinum: number | null) =>
     ({ ...fixture.slots[0]!, index, name, cachedPlatinum, livePlatinum });
-  installTauri(vi.fn(async () => ({ ...fixture, slots: [slot(0, 'Saved', 38, null), slot(1, 'Fresh', 38, 12), slot(2, 'Unpriced', null, null)] })));
+  installTauri(vi.fn(async () => ({ ...fixture, slots: [slot(0, 'Saved', 38, null), slot(1, 'Fresh', 38, 12), slot(2, 'Unpriced', null, null)] })), undefined);
   render(GamingRewards, { props: { settings: null, status: null, onenable: () => {} } });
   const card = (name: string) => screen.getByText(name).closest('li')!.textContent;
   await waitFor(() => expect(card('Saved')).toContain('cached'));
