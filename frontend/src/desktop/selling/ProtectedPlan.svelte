@@ -30,6 +30,7 @@
   let copiesInput = $state<HTMLInputElement>();
   let searchInput = $state<HTMLInputElement>();
   let suggested = $state(false);
+  let suggestion: number | null = null;
   let changeButton = $state<HTMLButtonElement>();
   let names = $derived(new Map([...owned.values()].map(row => [row.slug, row.name])));
   // An item the market data dropped has no name here, but its rule stays.
@@ -90,7 +91,8 @@
     if (!section || section.checkVisibility?.() === false) editing = false;
     else dialog.showModal();
   }
-  async function read(suggest: number | null = null) {
+  async function read(suggest: number | null) {
+    suggestion = suggest;
     saved = await controller.readSettings();
     // Only over a stored 0: a count the player chose, or one that cannot be
     // read, is theirs to change.
@@ -103,17 +105,18 @@
     formError = null;
   }
   async function retry() {
-    await read();
+    await read(suggestion);
     if (saved) focusLater(() => copiesInput);
   }
   const ruleField = (slug: string) => dialog?.querySelector<HTMLInputElement>(`[data-rule="${CSS.escape(slug)}"]`);
   const itemField = () => dialog?.querySelector<HTMLElement>(`.ui-select[aria-label="${CSS.escape(t('keep.itemToKeep'))}"]`);
   // Choosing an item is the rule: it joins the list keeping one more than
-  // Copies of every item, the smallest number sure to change anything, and the
-  // cursor goes to its quantity. An item that has a rule keeps its quantity.
+  // Copies of every item, the smallest number sure to change anything, unless
+  // the player owns too few: keeping more than is owned reads as a conflict.
+  // The cursor goes to its quantity. An item that has a rule keeps its own.
   function choose(slug: string) {
     if (!slug) return;
-    if (!rules.some(rule => rule.slug === slug)) rules = [{ slug, count: Math.min((keepCopies(copies) ?? saved?.keep_copies ?? 0) + 1, MAX_PROTECTED) }, ...rules];
+    if (!rules.some(rule => rule.slug === slug)) rules = [{ slug, count: Math.max(1, Math.min((keepCopies(copies) ?? saved?.keep_copies ?? 0) + 1, unranked(slug, row => row.count) - onTop(slug), MAX_PROTECTED)) }, ...rules];
     focusLater(() => {
       const field = ruleField(slug);
       field?.select();
@@ -127,12 +130,13 @@
     searchInput?.focus();
     searchInput?.select();
   }
-  // What the item keeps on top of its own rule.
-  const leveled = (slug: string) => [...owned.values()].reduce((sum, row) => row.slug === slug && row.rank == null ? sum + Math.min(row.leveled ?? 0, row.count) : sum, 0);
+  const unranked = (slug: string, copiesOf: (row: OwnedRecord) => number) => [...owned.values()].reduce((sum, row) => row.slug === slug && row.rank == null ? sum + copiesOf(row) : sum, 0);
+  // What the item keeps on top of its own rule: leveled copies and set parts.
+  const onTop = (slug: string) => unranked(slug, row => Math.min(row.leveled ?? 0, row.count)) + setNeeds(slug);
   const setNeeds = (slug: string) => (market?.set_to_parts?.[goal]?.parts ?? []).reduce((sum, part) => part.slug === slug ? sum + (part.quantity ?? 0) : sum, 0);
   function covered(slug: string, count: number | null | undefined): boolean {
     const every = keepCopies(copies), rule = keepCopies(count);
-    return !!every && !!rule && coveredByEvery(every, leveled(slug) + setNeeds(slug), rule);
+    return !!every && !!rule && coveredByEvery(every, onTop(slug), rule);
   }
   // An item the market data dropped: native keeps its rule as it is and
   // refuses a new quantity for it, so the row offers only Remove.
@@ -228,6 +232,7 @@
     </label>
     {#if formError?.at === 'copies'}{@render problem()}{:else if suggested}<p id="keep-suggested">{t('keep.suggested')}</p>{:else if saved.keep_copies === null}<p class="ui-notice" data-tone="bad">{t('keep.countUnread')}</p>{/if}
     <p class="muted">{t('keep.everyNote')}</p>
+    <p>{t('keep.rankedNote')}</p>
     {#if !saved.plan}
       <div class="ui-notice ui-stack" data-tone="bad">
         <p>{t('keep.notLoaded')}</p>

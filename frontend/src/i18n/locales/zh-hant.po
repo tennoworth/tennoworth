@@ -3842,11 +3842,12 @@ msgctxt "keep.copiesRule"
 msgid "{count, plural, one {# copy of each item} other {# copies of each item}}"
 msgstr "{count, plural, other {每種物品 # 個}}"
 
-#. Keep rule summary: ranked-up copies are never sold.
+#. Keep rule summary: weapons, companions and other gear with XP are never sold. Not about ranked mods or arcanes.
 #, fuzzy
+#| msgid "Leveled copies stay out"
 msgctxt "keep.leveledOut"
-msgid "Leveled copies stay out"
-msgstr "已升級的副本不列入"
+msgid "Leveled gear stays out"
+msgstr "已升級的裝備不列入"
 
 #. Keep rule summary.
 #, fuzzy
@@ -4120,9 +4121,16 @@ msgstr "每種物品的副本數"
 
 #. Note under the Copies of every item field.
 #, fuzzy
+#| msgid "Leveled copies are never sold and count toward this number."
 msgctxt "keep.everyNote"
-msgid "Leveled copies are never sold and count toward this number."
-msgstr "已升級的副本絕不會出售，並計入此數量。"
+msgid "Leveled gear is never sold and counts toward this number."
+msgstr "已升級的裝備絕不會出售，並計入此數量。"
+
+#. Under the Copies of every item field. "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
+#, fuzzy
+msgctxt "keep.rankedNote"
+msgid "Neither this number nor an item rule protects ranked mods and arcanes. Sell can offer any that are not in use."
+msgstr "此數量和物品規則都不保護已升級的 MOD 和賦能。未在使用中的都可能出現在「出售」中。"
 
 #. Line under the Copies of every item field, filled in with 1 from the suggestion card. "Save keep rules" is the button (keep.save).
 #, fuzzy
@@ -4180,11 +4188,12 @@ msgctxt "keep.itemToKeep"
 msgid "Item to keep"
 msgstr "要保留的物品"
 
-#. Note above the item rules. "Copies of every item" is a field (keep.copiesOfEvery).
+#. Note above the item rules. The example: Copies of every item (keep.copiesOfEvery) is 2 and the item’s own rule is 3.
 #, fuzzy
+#| msgid "The larger number applies: Copies of every item or the item’s own rule. They are not added together. Leveled copies and parts for your set are kept on top of an item’s own rule."
 msgctxt "keep.largerNumber"
-msgid "The larger number applies: Copies of every item or the item’s own rule. They are not added together. Leveled copies and parts for your set are kept on top of an item’s own rule."
-msgstr "以較大的數量為準：「每種物品的副本數」或物品自己的規則，兩者不會相加。已升級的副本和套裝所需部件會在物品自己的規則之外另行保留。"
+msgid "The larger number applies, not the sum: 2 of every item and a rule of 3 keep 3, plus leveled gear and parts for your set."
+msgstr "以較大的數量為準，而不是相加：每種物品 2 個、規則 3 個，則保留 3 個，另外再保留已升級的裝備和套裝所需部件。"
 
 #. Field label on an item rule: the number kept of that item, not added to Copies of every item.
 #, fuzzy

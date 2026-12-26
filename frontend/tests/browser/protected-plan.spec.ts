@@ -126,6 +126,48 @@ test('scrolling over a focused number moves the dialog, not the number', async (
   }
 });
 
+test('scrolling over a number in a dialog that fits leaves the page behind it still', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 1000 });
+  await page.goto('/?preview-desktop&sample=protection-nothing-kept');
+  await page.locator('.sidebar').getByRole('button', { name: /^(Sell|Opportunities)/ }).click();
+  const behind = page.locator('#workspace');
+  await page.locator('.keep-nudge').getByRole('button', { name: 'Change what I keep' }).click();
+  const dialog = page.getByRole('dialog', { name: 'What I’m keeping', exact: true });
+  const copies = dialog.getByLabel('Copies of every item');
+  await copies.focus();
+  expect(await dialog.evaluate(node => node.scrollHeight <= node.clientHeight)).toBe(true);
+  const from = await behind.evaluate(node => node.scrollTop);
+  expect(await behind.evaluate(node => node.scrollHeight - node.clientHeight)).toBeGreaterThan(from + 80);
+  await copies.hover();
+  await page.mouse.wheel(0, 40);
+  // Two frames, so a scroll would have landed.
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  expect(await behind.evaluate(node => node.scrollTop)).toBe(from);
+  await expect(copies).toHaveValue('1');
+});
+
+test('the card stays away from a player who keeps an item or the parts of a set', async ({ page }) => {
+  await page.goto('/?preview-desktop&sample=protection-nothing-kept');
+  await page.locator('.sidebar').getByRole('button', { name: /^(Sell|Opportunities)/ }).click();
+  const card = page.locator('.keep-nudge');
+  const summary = page.getByRole('region', { name: 'What I’m keeping', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'What I’m keeping', exact: true });
+  const change = async (edit: () => Promise<void>) => {
+    await summary.getByRole('button', { name: 'Change what I keep' }).click();
+    await edit();
+    await dialog.getByRole('button', { name: 'Save keep rules', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(summary).toContainText('0 copies of each item');
+  };
+  await expect(card).toBeVisible();
+  await change(() => pickOption(dialog.getByRole('combobox', { name: 'Item to keep', exact: true }), 'akbolto_prime_barrel'));
+  await expect(card).toHaveCount(0);
+  await change(() => dialog.getByRole('button', { name: 'Remove Akbolto Prime Barrel' }).click());
+  await expect(card).toBeVisible();
+  await change(() => pickOption(dialog.getByRole('combobox', { name: 'Keep parts for a set', exact: true }), 'akbolto_prime_set'));
+  await expect(card).toHaveCount(0);
+});
+
 for (const theme of ['light', 'dark'] as const) {
   test(`${theme} the suggestion says nothing is kept, and stores 1 only on Save`, async ({ page }, info) => {
     await page.emulateMedia({ colorScheme: theme });

@@ -3842,11 +3842,12 @@ msgctxt "keep.copiesRule"
 msgid "{count, plural, one {# copy of each item} other {# copies of each item}}"
 msgstr "{count, plural, one {# Exemplar jedes Gegenstands} other {# Exemplare jedes Gegenstands}}"
 
-#. Keep rule summary: ranked-up copies are never sold.
+#. Keep rule summary: weapons, companions and other gear with XP are never sold. Not about ranked mods or arcanes.
 #, fuzzy
+#| msgid "Leveled copies stay out"
 msgctxt "keep.leveledOut"
-msgid "Leveled copies stay out"
-msgstr "Aufgelevelte Exemplare bleiben außen vor"
+msgid "Leveled gear stays out"
+msgstr "Gelevelte Ausrüstung bleibt außen vor"
 
 #. Keep rule summary.
 #, fuzzy
@@ -4120,9 +4121,16 @@ msgstr "Exemplare jedes Gegenstands"
 
 #. Note under the Copies of every item field.
 #, fuzzy
+#| msgid "Leveled copies are never sold and count toward this number."
 msgctxt "keep.everyNote"
-msgid "Leveled copies are never sold and count toward this number."
-msgstr "Gelevelte Exemplare werden nie verkauft und zählen zu dieser Zahl."
+msgid "Leveled gear is never sold and counts toward this number."
+msgstr "Gelevelte Ausrüstung wird nie verkauft und zählt zu dieser Zahl."
+
+#. Under the Copies of every item field. "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
+#, fuzzy
+msgctxt "keep.rankedNote"
+msgid "Neither this number nor an item rule protects ranked mods and arcanes. Sell can offer any that are not in use."
+msgstr "Weder diese Zahl noch eine Gegenstandsregel schützt Mods und Arkana mit Rang. „Verkaufen“ kann alle anbieten, die nicht in Benutzung sind."
 
 #. Line under the Copies of every item field, filled in with 1 from the suggestion card. "Save keep rules" is the button (keep.save).
 #, fuzzy
@@ -4180,11 +4188,12 @@ msgctxt "keep.itemToKeep"
 msgid "Item to keep"
 msgstr "Zu behaltender Gegenstand"
 
-#. Note above the item rules. "Copies of every item" is a field (keep.copiesOfEvery).
+#. Note above the item rules. The example: Copies of every item (keep.copiesOfEvery) is 2 and the item’s own rule is 3.
 #, fuzzy
+#| msgid "The larger number applies: Copies of every item or the item’s own rule. They are not added together. Leveled copies and parts for your set are kept on top of an item’s own rule."
 msgctxt "keep.largerNumber"
-msgid "The larger number applies: Copies of every item or the item’s own rule. They are not added together. Leveled copies and parts for your set are kept on top of an item’s own rule."
-msgstr "Es gilt die größere Zahl: „Exemplare jedes Gegenstands“ oder die eigene Regel des Gegenstands. Sie werden nicht addiert. Gelevelte Exemplare und Teile für dein Set kommen zur eigenen Regel eines Gegenstands hinzu."
+msgid "The larger number applies, not the sum: 2 of every item and a rule of 3 keep 3, plus leveled gear and parts for your set."
+msgstr "Es gilt die größere Zahl, nicht die Summe: 2 von jedem Gegenstand und eine Regel mit 3 behalten 3, dazu gelevelte Ausrüstung und Teile für dein Set."
 
 #. Field label on an item rule: the number kept of that item, not added to Copies of every item.
 #, fuzzy

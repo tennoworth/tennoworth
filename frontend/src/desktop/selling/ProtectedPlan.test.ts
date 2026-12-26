@@ -102,13 +102,13 @@ describe('ProtectedPlan choices and details', () => {
   // quantities or shows less than what is stored.
   describe('saved settings', () => {
     type Settings = { plan: { reserves: Record<string, number>; goal: string | null } | null; keep_copies: number | null };
-    async function editor(read: () => Promise<Settings>, market: Record<string, unknown> = { items: { barrel: {}, murkray: {} } }) {
+    async function editor(read: () => Promise<Settings>, market: Record<string, unknown> = { items: { barrel: {}, murkray: {} } }, rows = owned) {
       HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
       HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
       const save = vi.fn(async () => {});
       // The quantities never arrive: warframe.market is slow or unreachable.
       const controller = new ProtectionController({ desktopProtectionState: () => new Promise(() => {}), desktopKeepSettings: read, desktopSaveProtectionPlan: save });
-      const view = open({ controller, reserveCopies: 0, market });
+      const view = open({ controller, reserveCopies: 0, market, owned: rows });
       const press = async (name: string) => fireEvent.click(await view.findByRole('button', { name }));
       const pick = async (name: string) => {
         await fireEvent.click(await view.findByRole('combobox', { name: 'Item to keep' }));
@@ -137,7 +137,7 @@ describe('ProtectedPlan choices and details', () => {
         await fireEvent.input(extra('Primed Flow'), { target: { value: '7' } });
         await fireEvent.input(view.getByLabelText('Copies of every item'), { target: { value: '3' } });
         await press('Save keep rules');
-        expect(save).toHaveBeenLastCalledWith({ ...released.settings.plan, reserves: { ...released.settings.plan.reserves, barrel: 3, primed_flow: 7 } }, 3);
+        expect(save).toHaveBeenLastCalledWith({ ...released.settings.plan, reserves: { ...released.settings.plan.reserves, barrel: 2, primed_flow: 7 } }, 3);
       });
     });
 
@@ -166,6 +166,48 @@ describe('ProtectedPlan choices and details', () => {
       expect([note('Barrel'), note('Murkray')]).toEqual([true, true]);
       await press('Save keep rules');
       expect(save).toHaveBeenLastCalledWith({ reserves: { barrel: 1, murkray: 2 }, goal: null }, 4);
+    });
+
+    // Keeping more than is owned reads as a conflict, so a new rule never asks
+    // for it: the cap is what is owned less what is kept on top of the rule.
+    it.each([
+      ['one copy, already kept', 1, { count: 1 }, '1', true],
+      ['two copies of three kept', 3, { count: 2 }, '2', true],
+      ['a leveled copy', 1, { count: 2, leveled: 1 }, '1', false],
+      ['parts the chosen set needs', 2, { count: 4, slug: 'set_part' }, '2', false],
+      ['every copy leveled', 1, { count: 1, leveled: 1 }, '1', false],
+      ['room for one more', 1, { count: 5 }, '2', false],
+    ])('starts a new rule no higher than the copies owned allow: %s', async (_, every, held, start, covered) => {
+      const slug = 'slug' in held ? held.slug : 'barrel';
+      const goal = slug === 'set_part' ? 'test_set' : null;
+      const market = { items: { [slug]: {} }, set_to_parts: { test_set: { name: 'Test', parts: [{ slug: 'set_part', component_name: 'Part', quantity: 2 }] } } };
+      const { pick, extra } = await editor(async () => ({ plan: { reserves: {}, goal }, keep_copies: every }), market,
+        new Map([[`${slug}|`, row(slug, 'Part', held)], [`${slug}||5`, row(slug, 'Part', { rank: 5, count: 9 })]]));
+      await pick('Part');
+      expect(extra('Part').value).toBe(start);
+      expect(extra('Part').closest('li')!.textContent!.includes('this rule changes nothing now')).toBe(covered);
+    });
+
+    it('says that neither number protects ranked mods and arcanes', async () => {
+      const { view } = await editor(async () => ({ plan: { reserves: {}, goal: null }, keep_copies: 1 }));
+      const note = view.getByText('Neither this number nor an item rule protects ranked mods and arcanes. Sell can offer any that are not in use.');
+      expect(view.getByLabelText('Copies of every item').compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(note.compareDocumentPosition(view.getByRole('combobox', { name: 'Item to keep' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(view.queryByText(/Leveled copies/)).toBeNull();
+    });
+
+    it('keeps the suggestion through Try again', async () => {
+      let answer: Settings | null = { plan: { reserves: {}, goal: null }, keep_copies: 0 };
+      const { view, press, controller } = await editor(async () => { if (!answer) throw new Error('database is locked'); return answer; });
+      const settings = answer;
+      await press('Cancel');
+      answer = null;
+      controller.requestEdit(1);
+      await view.findByRole('button', { name: 'Try again' });
+      answer = settings;
+      await press('Try again');
+      expect((await view.findByLabelText('Copies of every item') as HTMLInputElement).value).toBe('1');
+      expect(view.getByText(/A suggestion, not saved yet/)).toBeTruthy();
     });
 
     it('goes from a quantity back to the search on Enter, and saves nothing', async () => {
