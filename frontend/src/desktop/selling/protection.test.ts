@@ -101,14 +101,16 @@ it('a save reports a refusal, and a stored one succeeds even when the reread fai
   await c.setInventory(inventory(1), 1);
   const before = c.savedPlan;
   const plan = { reserves: { part: 1 }, goal: null };
-  expect(await c.save(plan, 2)).toBe('Wait for the current listing operation.');
+  expect(await c.save(plan, 2, true)).toBe('Wait for the current listing operation.');
   expect(c.savedPlan).toEqual(before);
+  expect(c.savedRanked).toBe(false);
   expect(c.error).toBeNull();
   expect(c.state).not.toBeNull();
   port.desktopProtectionState.mockRejectedValue(new Error('offline'));
-  expect(await c.save(plan, 2)).toBeNull();
-  expect(port.desktopSaveProtectionPlan).toHaveBeenLastCalledWith(plan, 2);
+  expect(await c.save(plan, 2, true)).toBeNull();
+  expect(port.desktopSaveProtectionPlan).toHaveBeenLastCalledWith(plan, 2, true);
   expect(c.savedPlan).toEqual(plan);
+  expect(c.savedRanked).toBe(true);
   await vi.waitFor(() => expect(c.error).toBe('offline'));
 });
 
@@ -122,7 +124,7 @@ it('a save does not wait for the quantities, and offers nothing until they answe
   await c.setInventory(inventory(1), 1);
   void c.refresh();
   await vi.waitFor(() => expect(answers).toHaveLength(1));
-  expect(await c.save({ reserves: { part: 1 }, goal: null }, null)).toBeNull();
+  expect(await c.save({ reserves: { part: 1 }, goal: null }, null, null)).toBeNull();
   expect([c.saving, c.loading, c.state]).toEqual([false, true, null]);
   answers[0]!(allocation(1));
   await vi.waitFor(() => expect(answers).toHaveLength(2));

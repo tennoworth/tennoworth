@@ -1,5 +1,5 @@
 {
-  "note": "The number a new item rule starts at: the smallest that keeps one more copy than native keeps without it, or, when every copy owned is kept already, the most copies a rule can keep without a conflict, so the item stays kept if the other numbers drop. native is what holdings answers before the rule.",
+  "note": "The number a new item rule starts at: the smallest that keeps one more copy than native keeps without it, or, when every copy owned is kept already, the most copies a rule can keep without a conflict, so the item stays kept if the other numbers drop. native is what holdings answers before the rule. ranked: spare top-rank copies owned beside count, with Copies of every item covering ranked copies.",
   "cases": [
     { "name": "nothing kept", "every": 0, "count": 3, "leveled": 0, "set_parts": 0, "traded": false, "native": { "owned": 3, "protected": 0 }, "start": 1 },
     { "name": "1 of everything", "every": 1, "count": 3, "leveled": 0, "set_parts": 0, "traded": false, "native": { "owned": 3, "protected": 1 }, "start": 2 },
@@ -12,6 +12,8 @@
     { "name": "a set that needs every copy", "every": 0, "count": 2, "leveled": 0, "set_parts": 2, "traded": false, "native": { "owned": 2, "protected": 2 }, "start": 0 },
     { "name": "one leveled weapon owned once", "every": 0, "count": 1, "leveled": 1, "set_parts": 0, "traded": false, "native": { "owned": 1, "protected": 1 }, "start": 0 },
     { "name": "three owned with one leveled", "every": 1, "count": 3, "leveled": 1, "set_parts": 0, "traded": false, "native": { "owned": 3, "protected": 1 }, "start": 1 },
-    { "name": "traded since the scan", "every": 0, "count": 2, "leveled": 0, "set_parts": 0, "traded": true, "native": { "owned": 2, "protected": 2 }, "start": 0 }
+    { "name": "traded since the scan", "every": 0, "count": 2, "leveled": 0, "set_parts": 0, "traded": true, "native": { "owned": 2, "protected": 2 }, "start": 0 },
+    { "name": "a ranked copy is one of the copies of every item", "every": 2, "count": 3, "leveled": 0, "set_parts": 0, "traded": false, "ranked": 1, "native": { "owned": 3, "protected": 1 }, "start": 2 },
+    { "name": "ranked copies are all of the copies of every item", "every": 1, "count": 1, "leveled": 0, "set_parts": 0, "traded": false, "ranked": 2, "native": { "owned": 1, "protected": 0 }, "start": 1 }
   ]
 }

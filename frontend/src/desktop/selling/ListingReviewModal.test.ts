@@ -52,6 +52,15 @@ describe('ListingReviewModal', () => {
     ));
   });
 
+  it('names the ranked spares the player keeps beside the copies in use', () => {
+    const ranked = (in_use: number) => ({ slug: 'arcane_energize', name: 'Arcane Energize', rank: 5, in_use, owned: 3, sellable: 1, low_sell: 100, avg_price: 100, clearing_price: 100 });
+    openModal({ rows: [ranked(1)] });
+    expect([...document.querySelectorAll('.kept-note')].map(note => note.textContent)).toEqual(['1 in use', '1 kept']);
+    cleanup();
+    openModal({ rows: [ranked(2)] });
+    expect([...document.querySelectorAll('.kept-note')].map(note => note.textContent)).toEqual(['2 in use']);
+  });
+
   it('says a row Sell waits on is left out only while it is', async () => {
     const wait = { act: 'wait' as const, basis: 'calendar' as const, overruled: false };
     openModal({ rows: [{ ...rows[0], row_advice: wait }, { ...rows[1], row_advice: wait, chosen: true }] });

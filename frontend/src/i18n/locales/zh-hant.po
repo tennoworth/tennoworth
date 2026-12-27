@@ -3862,6 +3862,12 @@ msgctxt "keep.copiesRule"
 msgid "{count, plural, one {# copy of each item} other {# copies of each item}}"
 msgstr "{count, plural, other {每種物品 # 個}}"
 
+#. Keep rule summary, as keep.copiesRule, while keep.rankedToo is ticked.
+#, fuzzy
+msgctxt "keep.copiesRuleRanked"
+msgid "{count, plural, one {# copy of each item, ranked mods and arcanes included} other {# copies of each item, ranked mods and arcanes included}}"
+msgstr "{count, plural, other {每種物品 # 個，包括已升級的 MOD 和賦能}}"
+
 #. Keep rule summary: weapons, companions and other gear with XP are never sold. Not about ranked mods or arcanes.
 #, fuzzy
 #| msgid "Leveled copies stay out"
@@ -4146,11 +4152,29 @@ msgctxt "keep.everyNote"
 msgid "Leveled gear is never sold and counts toward this number."
 msgstr "已升級的裝備絕不會出售，並計入此數量。"
 
-#. Under the Copies of every item field. "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
+#. Checkbox under the Copies of every item field. Ranked means above rank 0. Off unless the player ticks it.
+#, fuzzy
+msgctxt "keep.rankedToo"
+msgid "Also keep ranked mods and arcanes"
+msgstr "同時保留已升級的 MOD 和賦能"
+
+#. Under the keep.rankedToo checkbox while it is not ticked. "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
 #, fuzzy
 msgctxt "keep.rankedNote"
 msgid "Neither this number nor an item rule protects ranked mods and arcanes. Sell can offer any that are not in use."
 msgstr "此數量和物品規則都不保護已升級的 MOD 和賦能。未在使用中的都可能出現在「出售」中。"
+
+#. Under the keep.rankedToo checkbox while it is ticked, in place of keep.rankedNote. "The number" is Copies of every item (keep.copiesOfEvery); "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
+#, fuzzy
+msgctxt "keep.rankedCovered"
+msgid "The number counts all copies of a mod or arcane, at any rank. Copies in use count first, then the highest ranks are kept. Unranked copies only make up the rest, so Sell can offer more of those. An item rule still keeps unranked copies only, on top of the ranked ones."
+msgstr "此數量計入同一 MOD 或賦能的所有等級。先計入使用中的，再保留等級最高的。未升級的只用來補足剩餘數量，因此「出售」可能會提供更多未升級的。物品規則仍然只保留未升級的，與已升級的分開計算。"
+
+#. Error under the keep.rankedToo checkbox in the keep editor.
+#, fuzzy
+msgctxt "keep.rankedUnread"
+msgid "Your saved choice for ranked mods and arcanes cannot be read, and listing waits until you save it again. It is ticked here so no copy is offered by mistake."
+msgstr "無法讀取你為已升級的 MOD 和賦能儲存的選擇，在你重新儲存之前將暫停上架。此處已勾選，以免誤將任何一個列入出售。"
 
 #. Line under the Copies of every item field, filled in with 1 from the suggestion card. "Save keep rules" is the button (keep.save).
 #, fuzzy

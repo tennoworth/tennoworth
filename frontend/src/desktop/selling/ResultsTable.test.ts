@@ -348,6 +348,23 @@ describe('rank and size', () => {
     });
     expect([...container.querySelectorAll('.quantity-note')].map((note) => note.textContent?.trim())).toEqual(['/ sell 6', '/ sell 2']);
   });
+
+  // The spare is held by the player's own number, not by a loadout.
+  it.each([
+    [{ keep_ranked: true }, 1, 2, 'sell 1, 1 in use · keep 1'],
+    [{ keep_ranked: true }, 0, 1, 'sell 2, keep 1'],
+    [{ keep_ranked: true }, 1, 1, 'sell 2, 1 in use'],
+    [{}, 1, 1, 'sell 2, 1 in use'],
+  ])('tells ranked spares the player keeps from copies in use: %o, %i in use, %i held', (ranked, in_use, held, label) => {
+    const { container } = render(ResultsTable, {
+      results: [{ ...ROW, key: 'arcane_energize||5', slug: 'arcane_energize', name: 'Arcane Energize', advice: null, rank: 5, in_use, owned: 3, sellable: 3 - held }],
+      allocation: { plan: { reserves: {}, goal: null }, ...ranked, snapshot_id: 1, issues: [], conflicts: false, rows: {}, protectable: [], unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false, listings_checked: { count: 0, of: 0 }, unchecked_why: null, own_sets: {},
+        items: {}, ranked: { arcane_energize: { 5: { owned: 3, protected: held, estimated: 3 - held, listed: 0, available: 3 - held } } } },
+      quantityStatus: true,
+      deltas: new Map(),
+    });
+    expect(container.querySelector('.quantity-note')!.getAttribute('aria-label')).toBe(label);
+  });
 });
 
 describe('Top picks', () => {
