@@ -701,8 +701,8 @@ view’s title and stale-data notices (Sell, Trade Session, Set picks, Baro);
 failures surface as notices above it rather than by expanding it. The editor is
 a keyboard-contained dialog, and the complete quantity table is opt-in. The
 editor has one save model: nothing applies until Save keep rules, which stores
-the copies of every item, the crafting goal and the item rules together or not
-at all, and Cancel or Escape discards all of them. It is the only place that
+the copies of every item, whether they cover ranked copies, the crafting goal and
+the item rules together or not at all, and Cancel or Escape discards all of them. It is the only place that
 changes what is kept: the Sell filters, the keep suggestion and every blocked
 listing lead to it with Change what I keep or their own button, and no filter
 chip clears a rule. Choosing an item is the rule: it joins the top of the list
@@ -718,11 +718,16 @@ Copies of every item. Choosing one that has a rule only leads to that quantity,
 unchanged. The number is what is kept of that item, not an addition: the larger
 of it and Copies of every item applies, the editor says so with one example
 above the list, and a rule the every-item count already covers says so on its
-row. Neither number protects ranked mods and arcanes, of which only the copies
-in use are kept; the editor says that in full ink under Copies of every item,
-never as a muted aside. 0 or Remove lets a rule go. Enter in a rule’s quantity
-goes back to the item search for the next one and never saves; a held Enter does
-nothing. A quantity that is not whole keeps the dialog open with the reason
+row. Under Copies of every item sits one checkbox, Also keep ranked mods and
+arcanes, off until the player ticks it. Off, neither number protects ranked
+copies, of which only those in use are kept. On, Copies of every item counts an
+item's copies at every rank together: the ones in use first, then the highest
+ranks, and unranked copies make up what is left; an item rule still keeps
+unranked copies only, on top of the ranked ones. The sentence under the box says
+which holds, in full ink, never as a muted aside, and the strip adds "ranked
+mods and arcanes included" while it is on. 0 or Remove lets a rule go. Enter in
+a rule’s quantity goes back to the item search for the next one and never saves; a
+held Enter does nothing. A quantity that is not whole keeps the dialog open with the reason
 under its row and focus on it; a save the app refuses scrolls its reason into
 view. Save closes the editor once the rules are stored and does not wait for the
 quantities, which read Checking quantities while nothing is offered. A saved
@@ -734,12 +739,14 @@ opens on the stored settings themselves, not on the quantities, so it is
 complete while warframe.market is slow or unreachable, and one unreadable
 setting never hides the other. If the store does not answer it shows only a
 retry and Cancel. A stored count that cannot be read shows as blank, never 0,
-until the player enters one, with that reason under it. Item rules and a
+until the player enters one, with that reason under it. A stored choice for
+ranked copies that cannot be read holds listing the same way and opens ticked, the
+side that keeps them, with its reason under it. Item rules and a
 crafting goal that cannot be read give way to a bad-toned notice that names
 both; saving leaves them alone, and only its checkbox shows empty fields to
 replace them. Each is said once in the dialog, not again as the quantities' own
-error. Check them in `?preview-desktop&sample=protection-count-unreadable` and
-`sample=protection-rules-unreadable`, the dropped item in
+error. Check them in `?preview-desktop&sample=protection-count-unreadable`,
+`sample=protection-ranked-unreadable` and `sample=protection-rules-unreadable`, the dropped item in
 `sample=protection-item-dropped`, and the editor itself under Keep editor in the
 living styleguide's Data state control. Show actual saved minimum-copy settings,
 automatic leveled exclusions, and crafting/item rules. Never advertise a
@@ -880,7 +887,8 @@ snapshot prices are a row of their own ("· rank 5"), priced by that rank and
 listed at it; the listing review shows that rank after the name as text, with
 no edit and no Rank column, so a send never names a rank the scan does not hold. Their Own cell says how many are in use ("1 in use": equipped
 in a loadout, or the scan could not tell), and those are never offered; the
-keep rules apply to unranked copies only. A muted line under the
+keep rules apply to unranked copies only, unless the player lets Copies of every
+item cover ranked ones, and a spare it then holds reads as kept beside them. A muted line under the
 name says where they are, so nobody searches the arsenal to trust it: "In use
 on Saryn Prime, Wisp and 4 more", the operator's and drifter's loadouts by
 those words, and "1 copy the scan couldn't place" for the rest. Past three

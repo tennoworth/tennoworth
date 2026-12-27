@@ -184,6 +184,7 @@ its own migration for data already on users' machines or the host.
 | `app.tennoworth.desktop` | Tauri identifier, which names the app data directory holding the SQLite database |
 | `crash.json`, `session.marker` | the last panic, imported and deleted at the next start, and the sign that a run has not ended (both schema 1), in the app data directory |
 | `diagnostics.json`, `diagnostics-enabled` | the problem history (schema 1, with its area and code names) and its on/off choice, in the app data directory; a missing choice means on, so renaming that file would turn the history back on for people who turned it off |
+| `reserve-copies`, `reserve-ranked-copies`, `protected-selling-plan-v1` | what the player keeps, in the database's settings: copies of every item, whether they cover ranked mods and arcanes (`true` or `false`), and the item rules and crafting goal. A missing `reserve-ranked-copies` means off, so renaming it would offer ranked copies the player chose to keep |
 | IPC command and event names | `tauri::generate_handler!` registrations and the generated event constants |
 | `desktop-v*`, `*-latest` | release tags and rolling artifacts the updater and host pullers fetch |
 | `/srv/wfm`, user `wfm` | host layout and service account; live data under `/srv/wfm/data/{scrape,public}` |
