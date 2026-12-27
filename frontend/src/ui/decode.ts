@@ -3,13 +3,14 @@
 // text, so every script decodes in its own letters.
 import { tick } from 'svelte';
 
-/** `text` with the first `progress` share settled and the rest scrambled. */
-export function scramble(text: string, progress: number, frame: number): string {
+/** `text` with the first `progress` share settled and the rest scrambled;
+ *  only characters that match `mix` ever change. */
+export function scramble(text: string, progress: number, frame: number, mix = /\S/): string {
   const chars = [...text];
-  const pool = chars.filter((c) => c.trim());
+  const pool = chars.filter((c) => mix.test(c));
   if (progress >= 1 || !pool.length) return text;
   const settled = Math.floor(chars.length * Math.max(0, progress));
-  return chars.map((c, i) => (i < settled || !c.trim() ? c : pool[(i * 7 + frame) % pool.length])).join('');
+  return chars.map((c, i) => (i < settled || !mix.test(c) ? c : pool[(i * 7 + frame) % pool.length])).join('');
 }
 
 /**
@@ -18,7 +19,7 @@ export function scramble(text: string, progress: number, frame: number): string 
  * of a node the moment something else rewrites it (a clock, a status), so the
  * page's own updates always win. Returns a cancel function.
  */
-export function decodePage(root: Element, ms: number, limit = 400, only: (node: Text) => boolean = () => true): () => void {
+export function decodePage(root: Element, ms: number, limit = 400, only: (node: Text) => boolean = () => true, mix?: RegExp): () => void {
   if (ms <= 0) return () => {};
   const walker = textWalker(root, only);
   const nodes: { node: Text; text: string; written: string }[] = [];
@@ -32,7 +33,7 @@ export function decodePage(root: Element, ms: number, limit = 400, only: (node: 
     const frame = Math.floor(now / 40);
     for (const entry of nodes) {
       if (entry.node.nodeValue !== entry.written) continue;
-      entry.written = scramble(entry.text, progress, frame);
+      entry.written = scramble(entry.text, progress, frame, mix);
       entry.node.nodeValue = entry.written;
     }
     if (progress < 1) raf = requestAnimationFrame(step);

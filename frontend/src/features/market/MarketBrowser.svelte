@@ -1,12 +1,11 @@
 <script lang="ts">
   import { fitTable } from '../../ui/table-fit';
-  import { pilotItems, itemPath } from './pages';
   import { keyboard, searchShortcut, tableNavigation } from '../../ui/keyboard.svelte';
   import { buildMetaDrift } from '../../domain/meta-drift';
   import { baroLocation, humanWindow, per100Ducats, plat, wfmItemUrl } from '../../ui/format';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import Rich from '../../ui/Rich.svelte';
-  import { onMount, onDestroy, type Snippet } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
   import type { Market } from '../../contracts/data';
   import {
     buildBrowseIndex,
@@ -14,10 +13,8 @@
     topMovers,
     vaultedTop,
     dispositionChanges,
-    handoffSample,
     baroStockList,
     type BrowseRow,
-    type HandoffRow,
   } from '../../domain/market-browse';
   import Sparkline from '../../ui/Sparkline.svelte';
   import AvgPrice from '../../ui/AvgPrice.svelte';
@@ -28,6 +25,7 @@
   import { yearViews, type History, type HistorySeries } from '../../domain/history';
   import { baroPhase, stockIsCurrent } from '../../domain/baro-board';
   import type { YearStats } from '../../contracts/generated/web';
+  import DispositionsPanel from './DispositionsPanel.svelte';
   import MetaDriftPanel from './MetaDriftPanel.svelte';
   import { shimmer, type ShimmerMode } from '../../ui/shimmer';
 
@@ -38,49 +36,20 @@
   //
   // Every list is a table on the workspace's row anatomy
   // (28px head · 32px rows · mono numbers · same column names), so a visitor
-  // reads the same columns here that the app ranks their inventory by. Own,
-  // Priority and Stack value need the desktop scan; `handoff` renders sample
-  // rows with them filled.
+  // reads the same columns here that the app ranks their inventory by.
   let {
     market,
     staleness = null,
     freshness = 'unknown',
     loadHistory = null,
-    handoff = undefined,
-    syncUrl = false,
   }: {
     market: Market;
     staleness?: string | null;
     freshness?: 'fresh' | 'aging' | 'stale' | 'unknown';
     loadHistory?: (() => Promise<History | null>) | null;
-    /** Hosted only: the hand-off panel (same rows, completed + install). */
-    handoff?: Snippet<[HandoffRow[]]>;
-    /** Hosted only: mirror the search in `?q=` so Back from an item restores it. */
-    syncUrl?: boolean;
   } = $props();
 
-  // svelte-ignore state_referenced_locally
-  let query = $state(syncUrl ? new URLSearchParams(window.location.search).get('q') ?? '' : '');
-  // Rewrites the current entry rather than pushing one per keystroke. Debounced
-  // because Safari throws once a page calls replaceState 100 times in 10 seconds,
-  // which a held Backspace reaches; blur flushes so a clicked result never
-  // leaves before its query is in the URL.
-  let urlTimer: ReturnType<typeof setTimeout> | undefined;
-  function writeQueryUrl(): void {
-    clearTimeout(urlTimer);
-    urlTimer = undefined;
-    const url = new URL(window.location.href);
-    const next = query.trim() ? query : null;
-    if (url.searchParams.get('q') === next) return;
-    if (next === null) url.searchParams.delete('q');
-    else url.searchParams.set('q', next);
-    window.history.replaceState(window.history.state, '', url);
-  }
-  function scheduleQueryUrl(): void {
-    if (!syncUrl) return;
-    clearTimeout(urlTimer);
-    urlTimer = setTimeout(writeQueryUrl, 250);
-  }
+  let query = $state('');
   let searchFocused = $state(false);
   // Quietly shimmers at rest; in full while focused and waiting for a query, and
   // quiet again once results show so the eye moves to the table.
@@ -130,7 +99,6 @@
   let dispoChanges = $derived(dispositionChanges(market, 12));
   const CONTEXT_PREVIEW = 10;
   const BARO_PREVIEW = 5;
-  let dispoAll = $state(false);
   let baroStockAll = $state(false);
   let hasMeta = $derived(!!buildMetaDrift(market));
   let contextTab = $state<'meta' | 'dispo'>('meta');
@@ -148,7 +116,6 @@
     contextTab = ids[next];
     document.getElementById(`ctx-tab-${ids[next]}`)?.focus();
   }
-  let sample = $derived(handoff ? handoffSample(market, index) : []);
   // One native call for every row the 1-year columns show.
   let years = $derived.by(() => {
     const out = new Map<string, { stats: YearStats; spark: number[] }>();
@@ -166,15 +133,6 @@
   function yearFor(slug: string) {
     return years.get(slug) ?? null;
   }
-  function dispoDelta(from: number, to: number): string {
-    const d = to - from;
-    return `${d > 0 ? '+' : ''}${d.toFixed(2)}`;
-  }
-  function seenDate(iso: string): string {
-    const at = Date.parse(iso);
-    return Number.isFinite(at) ? new Date(at).toLocaleDateString(formatLocale(), { month: 'short', day: 'numeric' }) : '';
-  }
-
   // Baro schedule and the last captured stock. market.json
   // carries activation/expiry/location and, when the scrape saw a visit, his
   // inventory - joined to prices through the catalog so the card can say what
@@ -196,7 +154,6 @@
   });
   onDestroy(() => {
     if (timer) clearInterval(timer);
-    clearTimeout(urlTimer);
   });
 
   const PHASE_LABEL = { here: 'market.leavesIn', incoming: 'market.arrivesIn', unknown: 'market.nextVisit' } as const;
@@ -212,7 +169,7 @@
 </script>
 
 {#snippet itemCell(r: BrowseRow, vaultTag = true)}
-  <a href={handoff && pilotItems.includes(r.slug) ? itemPath(r.slug) : wfmItemUrl(r.slug)} target={handoff && pilotItems.includes(r.slug) ? undefined : "_blank"} rel="noopener noreferrer" title={r.name}>{r.name}</a>
+  <a href={wfmItemUrl(r.slug)} target="_blank" rel="noopener noreferrer" title={r.name}>{r.name}</a>
   {#if r.vault === 'vaulted' && vaultTag}
     <span class="tag vaulted" title={t('market.vaultedHelp')}>{t('market.vaulted')}</span>
   {:else if r.vault === 'vaulting-soon'}
@@ -319,16 +276,13 @@
           type="text"
           placeholder={t('market.searchHint')}
           bind:value={query}
-          oninput={() => { resultsAll = false; resultsPage = 0; scheduleQueryUrl(); }}
+          oninput={() => { resultsAll = false; resultsPage = 0; }}
           {@attach searchShortcut()}
           id="item-search"
           aria-label={t('market.search')}
           onkeydown={onSearchKey}
           onfocus={() => (searchFocused = true)}
-          onblur={() => {
-            searchFocused = false;
-            if (urlTimer) writeQueryUrl();
-          }}
+          onblur={() => (searchFocused = false)}
         />
       </span>
       <span class="exp">{t('market.searchAbout')}{#if keyboard.enabled}<span class="key-hint">{' · '}<Rich text={t('market.toFocus', { key: keyboard.search })} /></span>{/if}</span>
@@ -380,13 +334,7 @@
         {#if resultsAll}<Pager window={resultsWindow} total={search.total} label={t('market.searchPages')} target={firstResult} onpage={(next) => (resultsPage = next)} />{/if}
         <div class="line">
           {#if search.total > SEARCH_PREVIEW}<button type="button" class="btn xs" aria-expanded={resultsAll} onclick={() => { resultsAll = !resultsAll; resultsPage = 0; }}>{resultsAll ? t('market.showTop', { count: SEARCH_PREVIEW }) : t('market.browseAll', { count: search.total })}</button>{/if}
-          {#if handoff}
-            <span class="exp">{t('market.handoffBefore')}<a href="#desktop">{t('market.desktopApp')}</a>{t('market.handoffAfter')}</span>
-            <span class="grow"></span>
-            <a href="#desktop">{t('market.seeCompleted')}</a>
-          {:else}
             <span class="exp">{t('market.fillOnScan')}</span>
-          {/if}
         </div>
       {:else}
         <div class="line"><span class="exp">{t('market.noMatch', { query: query.trim() })}</span></div>
@@ -464,17 +412,10 @@
         {/if}
         <div class="line">
           {#if baroStock.length > BARO_PREVIEW}<button type="button" class="btn xs" aria-expanded={baroStockAll} onclick={() => (baroStockAll = !baroStockAll)}>{baroStockAll ? t('market.showTop', { count: BARO_PREVIEW }) : t('market.allItems', { count: baroStock.length })}</button>{/if}
-          {#if handoff}<a href="#desktop">{t('market.ducatMath')}</a>{/if}
         </div>
       </div>
     {/if}
   </section>
-
-  <!-- Hand-off: the same rows, completed by the desktop app (hosted only),
-       straight after the lists a visitor came for. -->
-  {#if handoff}
-    {@render handoff(sample)}
-  {/if}
 
   {#if hasMeta || dispoChanges.length}
     <section class="context" aria-label={t('market.context')}>
@@ -487,36 +428,7 @@
         <div role="tabpanel" id="ctx-panel-meta" aria-labelledby="ctx-tab-meta"><MetaDriftPanel {market} limit={CONTEXT_PREVIEW} embedded /></div>
       {:else if dispoChanges.length}
         <div role="tabpanel" id="ctx-panel-dispo" aria-labelledby="ctx-tab-dispo">
-        <section class="wrap tw dispo" data-testid="dispo-changes">
-          <div class="rail">
-            <h3>{t('market.dispoTitle')}</h3>
-            <span class="exp">{t('market.dispoAbout')}</span>
-          </div>
-      <div class="scroll" {@attach fitTable} {@attach tableNavigation(() => t('market.dispoTable'))}>
-      <table class="tw fixed dispo-table">
-        <colgroup><col /><col style="width:8rem" /><col style="width:4rem" /><col style="width:5rem" /></colgroup>
-        <thead><tr>
-          <th class="l">{t('market.col.weapon')}</th>
-          <th title={t('market.col.dispositionHelp')}>{t('market.col.disposition')}</th>
-          <th>Δ</th>
-          <th title={t('market.col.seenHelp')}>{t('market.col.seen')}</th>
-        </tr></thead>
-        <tbody>
-          {#each dispoAll ? dispoChanges : dispoChanges.slice(0, CONTEXT_PREVIEW) as c (c.slug + c.seen_at)}
-            <tr>
-              <td class="l">{c.name}</td>
-              <td class={{ up: c.to > c.from, down: c.to < c.from }} title={t('market.dispoMove', { from: c.from.toFixed(2), to: c.to.toFixed(2) })}>{c.from.toFixed(2)} → <strong>{c.to.toFixed(2)}</strong></td>
-              <td class={{ up: c.to > c.from, down: c.to < c.from }}>{dispoDelta(c.from, c.to)}</td>
-              <td>{seenDate(c.seen_at)}</td>
-            </tr>
-          {/each}
-        </tbody>
-      </table>
-      </div>
-          {#if dispoChanges.length > CONTEXT_PREVIEW}
-            <div class="line"><span class="exp">{dispoAll ? t('market.all', { count: dispoChanges.length }) : t('market.topOf', { shown: CONTEXT_PREVIEW, total: dispoChanges.length })}</span><span class="grow"></span><button type="button" class="btn xs" aria-expanded={dispoAll} onclick={() => (dispoAll = !dispoAll)}>{dispoAll ? t('market.showTop', { count: CONTEXT_PREVIEW }) : t('market.showAll', { count: dispoChanges.length })}</button></div>
-          {/if}
-        </section>
+        <DispositionsPanel {market} />
         </div>
       {/if}
     </section>
@@ -546,10 +458,6 @@
   @media (pointer: coarse) { .key-hint { display: none; } }
   .stale-note { color: var(--warn); }
   .thin-hist { font-size: var(--text-caption); color: var(--muted); font-family: var(--font-body); }
-  /* Narrower, Ducats drops first (Now and the ratio give it back), so the
-     price and the ratio the list is ranked by stay in view. */
-  .dispo-table { min-width: 34rem; }
-  .dispo-table strong { font-weight: 600; }
   .context { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; }
   .context-tabs { align-self: flex-start; }
   .context-tabs .n { font-family: var(--font-mono); font-size: var(--text-caption); }
@@ -581,6 +489,4 @@
     margin-right: var(--s2);
   }
   .baro .line { margin-top: auto; }
-  .baro .line a { color: var(--accent); }
-  .lookup .line a { color: var(--accent); }
 </style>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { decodeChange } from './decode';
+import { decodeChange, scramble } from './decode';
 
 let frames: FrameRequestCallback[] = [];
 let now = 0;
@@ -61,4 +61,11 @@ it('only switches under reduced motion', async () => {
   await decodeChange(root, 0, async () => { title.textContent = 'Einstellungen'; });
   expect(frames).toEqual([]);
   expect(title.textContent).toBe('Einstellungen');
+});
+
+it('mixes only the characters it is given, so a rolling figure keeps its words and separators', () => {
+  const mixed = scramble('1,234 of 9p', 0, 3, /\d/);
+  expect(mixed.replace(/\d/g, '#')).toBe('#,### of #p');
+  expect(mixed).not.toBe('1,234 of 9p');
+  expect(scramble('1,234 of 9p', 1, 3, /\d/)).toBe('1,234 of 9p');
 });

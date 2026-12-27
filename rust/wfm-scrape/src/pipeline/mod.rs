@@ -830,6 +830,7 @@ pub fn build(
     );
     snapshot.de = Some(de_surface);
     snapshot.handoff_sample = handoff::sample(&snapshot);
+    snapshot.sell_board = sell_board(&snapshot, &json_out.with_file_name("history.json"), now)?;
     snapshot.surface_provenance = surface_provenance;
     snapshot.surface_key_fetched_at = key_stamps;
     snapshot.event_rewards = render::EventRewardsSurface {
@@ -862,6 +863,31 @@ pub fn build(
     publish::snapshot(&snapshot, &json_out)?;
 
     Ok(())
+}
+
+/// The board reads the history the previous `history` run left beside the
+/// output: it is a day of medians behind at most, which is what the desktop
+/// has too. Without one it answers as a desktop without history does: prices
+/// must not wait on it.
+fn sell_board(
+    snapshot: &render::Snapshot,
+    history: &std::path::Path,
+    now: Timestamp,
+) -> Result<market_domain::board::SellBoard, String> {
+    let history = history::read_prior(history)
+        .unwrap_or_else(|e| {
+            eprintln!("  sell board: {e} - answering without the year of prices");
+            None
+        })
+        .map(|h| serde_json::to_value(h).map_err(|e| format!("history for the sell board: {e}")))
+        .transpose()?;
+    let market =
+        serde_json::to_value(snapshot).map_err(|e| format!("snapshot for the sell board: {e}"))?;
+    Ok(market_domain::board::sell_board(
+        &market,
+        history.as_ref(),
+        now.as_millisecond() as f64,
+    ))
 }
 
 #[cfg(test)]

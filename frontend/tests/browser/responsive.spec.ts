@@ -129,13 +129,13 @@ test.describe('hosted responsive layout', () => {
     const release = await holdMarket(page);
     await page.goto('/');
     await expect(page.getByRole('status').filter({ hasText: 'Loading market prices' })).toBeVisible();
-    // A refresh used to show Community usage at the top, then drop it ~3000px.
-    await expect(page.locator('#community-usage')).toHaveCount(0);
+    // A refresh used to show later sections at the top, then drop it ~3000px.
+    await expect(page.locator('#desktop')).toHaveCount(0);
     const footer = await page.locator('.sitefoot').boundingBox();
     expect(footer!.y, 'the footer waits below the fold').toBeGreaterThanOrEqual(page.viewportSize()!.height);
     release();
-    await expect(page.getByTestId('market-browser')).toBeVisible();
-    await expect(page.locator('#community-usage')).toBeVisible();
+    await expect(page.getByTestId('market-desk')).toBeVisible();
+    await expect(page.locator('#desktop')).toBeVisible();
     if (browserName === 'chromium') {
       expect(await page.evaluate(() => (window as unknown as { shift: number }).shift), 'cumulative layout shift').toBeLessThan(0.1);
     }
@@ -151,7 +151,7 @@ test.describe('hosted responsive layout', () => {
 
   test('reflows continuously without losing table labels', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByTestId('market-browser')).toBeVisible();
+    await expect(page.getByTestId('market-desk')).toBeVisible();
 
     for (const width of SWEEP_WIDTHS) {
       await page.setViewportSize({ width, height: width <= 560 ? 480 : 800 });
@@ -163,29 +163,28 @@ test.describe('hosted responsive layout', () => {
   test('search results fit a phone by hiding ranked columns, and say which', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 480 });
     await page.goto('/');
-    await expect(page.getByTestId('market-browser')).toBeVisible();
+    await expect(page.getByTestId('market-desk')).toBeVisible();
     await page.getByRole('textbox', { name: 'Search items' }).fill('prime');
-    await expect(page.locator('.lookup .results')).toBeVisible();
+    await expect(page.getByText(/^Item · 14 of \d+ matches$/)).toBeVisible();
     await assertDocumentFits(page);
     await assertReadableTableLabels(page);
 
     const results = page.getByRole('region', { name: /^Search results table/ });
     await expect(results).toBeVisible();
     expect(await results.evaluate((region) => region.scrollWidth <= region.clientWidth + 1)).toBe(true);
-    await expect(results).toHaveAttribute('data-fit-note', /^Hidden to fit this window: .*Trend/);
-    // The page's price, Avg, stays beside the change; the book hides before it.
-    for (const kept of ['Avg', 'Δ 90d']) await expect(results.getByRole('columnheader', { name: new RegExp(`^${kept}`) })).toBeVisible();
+    await expect(results).toHaveAttribute('data-fit-note', /^Hidden to fit this window: .*7 days/);
+    for (const kept of ['Price', 'vs usual']) await expect(results.getByRole('columnheader', { name: new RegExp(`^${kept}`) })).toBeVisible();
   });
 
-  test('movers show the price on a phone without scrolling the table', async ({ page }) => {
+  test('every price list shows its price on a phone without scrolling the table', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 });
     await page.goto('/');
-    for (const name of ['Rising prices table', 'Falling prices table', 'Vaulted items table']) {
-      const region = page.getByRole('region', { name: new RegExp(`^${name};`) });
-      await region.scrollIntoViewIfNeeded();
+    for (const name of ['Rising', 'Falling', 'Vaulted', 'Baro’s stock']) {
+      await page.getByRole('tab', { name, exact: true }).click();
+      const region = page.getByRole('region', { name: new RegExp(`^${name} table`) });
       const visible = (await region.boundingBox())!;
-      const avg = (await region.getByRole('columnheader', { name: 'Avg', exact: true }).boundingBox())!;
-      expect(avg.x + avg.width, `${name} Avg column`).toBeLessThanOrEqual(visible.x + visible.width);
+      const price = (await region.getByRole('columnheader', { name: 'Price', exact: true }).boundingBox())!;
+      expect(price.x + price.width, `${name} Price column`).toBeLessThanOrEqual(visible.x + visible.width);
     }
   });
 });

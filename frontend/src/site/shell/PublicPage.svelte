@@ -2,6 +2,7 @@
   import { tableNavigation } from '../../ui/keyboard.svelte';
   import { fitTable } from '../../ui/table-fit';
   import { onMount } from 'svelte';
+  import { followSelection, rowGlide, startMotion } from '../../ui/motion';
   import Sparkline from '../../ui/Sparkline.svelte';
   import { per100Ducats, plat } from '../../ui/format';
   import type { PublicData } from '../pages/model';
@@ -36,6 +37,12 @@
   let item = $derived(data.items.find(i => i.slug === slug));
   let decision = $derived(decisionAnswer(data, slug));
   let rows = $derived(ducatParts(data).filter(i => i.name.toLowerCase().includes(query.toLowerCase())).sort((a,b) => sort === 'cost' ? a.price! / a.ducats! - b.price! / b.ducats! : a.name.localeCompare(b.name)).slice(0, 60));
+  // The words are readable from the first paint, so nothing covers them on arrival.
+  onMount(startMotion);
+  let ducatRows = $state<HTMLElement>();
+  const glide = rowGlide();
+  $effect.pre(() => { void query; void sort; glide.before(ducatRows); });
+  $effect(() => { void query; void sort; glide.after(ducatRows); });
   onMount(() => {
     now = Date.now();
     const clock = window.setInterval(() => { now = Date.now(); }, 60_000);
@@ -69,7 +76,7 @@
   });
 </script>
 <a class="skip-navigation" href="#public-content">Skip to content</a>
-<main data-shell class="landing public-page" id="public-content" tabindex="-1">
+<main data-shell class="landing public-page" id="public-content" tabindex="-1" {@attach followSelection()}>
   <SiteHeader stamp={data.stamp} {now} />
   {#if !decision}<Links />{/if}
   <section class="ui-panel public-prose">
@@ -107,7 +114,7 @@
       <h2>What stays local?</h2>
       <p>The desktop app reads the running game’s memory to obtain short-lived credentials, then requests inventory from Digital Extremes. It does not write game memory or inject gameplay input. Optional warframe.market operations make network requests. Usage and price sharing are optional.</p>
       <p>No third-party tool can promise freedom from bans. Read the <a href="https://github.com/tennoworth/tennoworth/blob/main/SECURITY.md">security and privacy explanation</a> before scanning. This website has no inventory uploads or visitor analytics.</p>
-      <p><a href="/#desktop">See the interactive product demonstration</a> · <a href="/">Try public market search first</a></p>
+      <p><a href="/">Try public market search first</a></p>
     {:else if kind !== 'troubleshooting'}
       {#if kind === 'decisions'}
         <p>Start with spare tradeable items you can afford to let go, then compare the price with reported activity. Check whether parts complete a set before listing them separately, and protect anything you still need for crafting.</p>
@@ -157,7 +164,7 @@
           <th class="l" aria-sort={sort === 'name' ? 'ascending' : 'none'}>{@render sortBy('name', 'Prime part')}</th>
           <th aria-sort={sort === 'cost' ? 'ascending' : 'none'} title="Platinum per 100 ducats">{@render sortBy('cost', 'p/100d')}</th>
           <th>Daily median</th>
-        </tr></thead><tbody>{#each rows as row}<tr><td class="l">{@render itemLink(row.slug)}<span class="sub"><span class="ducat">{row.ducats}</span> ducats</span></td><td class="price">{per100Ducats(row.price! / row.ducats!)}<span class="unit">p</span></td><td>{@render plat_(row.price)}</td></tr>{:else}<tr><td class="l" colspan="3">No priced parts match this search.</td></tr>{/each}</tbody></table></div>
+        </tr></thead><tbody bind:this={ducatRows}>{#each rows as row (row.slug)}<tr><td class="l">{@render itemLink(row.slug)}<span class="sub"><span class="ducat">{row.ducats}</span> ducats</span></td><td class="price">{per100Ducats(row.price! / row.ducats!)}<span class="unit">p</span></td><td>{@render plat_(row.price)}</td></tr>{:else}<tr><td class="l" colspan="3">No priced parts match this search.</td></tr>{/each}</tbody></table></div>
       {/if}
       {#if kind === 'item'}
         <h2>How to read this comparison</h2>

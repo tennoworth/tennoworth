@@ -35,7 +35,8 @@ Warframe. Reduce decision time, not increase time spent managing the app.
   dark theme. Both are first-class; neither is a cosmetic afterthought.
 - Use compact analytical layouts, square edges, faded secondary dividers,
   and restrained filled title rails. Avoid ornamental card grids, rounded
-  pills, decorative gradients, glows, and entrance animations.
+  pills, decorative gradients and glows. Motion follows [Motion](#motion):
+  ink that travels, draws or stamps, never bounce, blur or parallax.
 - Depth is a flat offset: outer windows (panels, dialogs, menus) cast a 6px
   `--shadow-offset` shadow down and right, with no blur. A panel nested in
   another stays flat. A filled square is the one marker shape: it leads view
@@ -483,17 +484,20 @@ none that ends within the last five days, the picks show on the calendar and
 90-day prices alone, a plain notice above the view (in Gaming Mode, above the
 picks) says so, and they rank once more when the history lands. Check it in
 `?preview-desktop&sample=no-history`. Nav entries that depend on prices stay in
-place while the market snapshot loads. The hosted landing holds a screen of
+place while the market snapshot loads. At startup Sell holds its own shape: the
+heading and lede, the Top picks panel with the named wait, and a second panel
+of rows. The hosted landing holds a screen of
 placeholder rows under its loading notice, and the sections that follow the
 market (Community usage, Questions) wait for it, so a refresh never shows them
 at the top and then drops them below the market panels. A deep link into
 those sections lands once they render.
 
 Loading is not empty. A list or view that is still fetching (Watches, Ledger,
-notification history, the Sell layout at startup, the hosted landing) shows
+My orders, notification history, the Sell layout at startup, the hosted landing) shows
 `ui/LoadingRows.svelte`: a `role="status"` line naming what loads ("Loading
 your trades…") over static hairline rows, and no count, total or "No … yet"
-line until the answer is in. The views built on prices (Relics, Rivens,
+line until the answer is in; the My orders filters read `-` until then, and
+after a first load that failed. The views built on prices (Relics, Rivens,
 Calendar, Meta Drift) sit behind one market gate in the desktop shell. While
 a scan is loaded or loading and the market is on its way, the gate shows the
 view's title over loading rows; with no scan there is nothing of the
@@ -584,7 +588,7 @@ for a minute, and one the app cannot read stays listed; My orders and Gaming
 Mode's Orders say how many it cannot read, never "No active listings". Hiding a pick leaves an Undo receipt in its
 slot until the pick set changes. A scan that lands while the table is on
 screen updates values in place and keeps the row order; the count bar offers
-Re-sort, and sorting or filtering applies the new order. Nothing animates in. Empty inventory is not
+Re-sort, and sorting or filtering applies the new order. Empty inventory is not
 a failed request. Missing data is not zero. Estimates must be labeled as such,
 and background refresh must not silently replace user edits.
 
@@ -685,6 +689,59 @@ price with what the player's rule takes from the live asks, plus the My orders
 tolerance, so the price "Use live" sets is never marked ▲. Select Listing
 review in the living styleguide's Data state control for a row in each state.
 
+## Motion
+
+The desktop shell and the hosted site move the ink they already have. [motion.ts](../frontend/src/ui/motion.ts)
+owns all of it and `data-motion` on the root marks it as on. Gaming Mode, the
+reward overlay and the in-game notice stay still.
+
+The site uses the shared moments only: the waiting line, prices uncovered when
+they land, the ink block on tabs, row glide on the ducat table, dialogs and
+button ink. Prerendered words are readable at first paint, so nothing covers
+them, and no section waits for the reader to scroll to it.
+
+| Moment | What moves | Length |
+|---|---|---|
+| A visitor picks an item or a range on the market desk | Its chart draws from the first day to the last | 260 ms |
+| A choice changes (sidebar, `.ui-segmented`, tab lists) | The ink block stretches to the new place, front edge first; between wrapped rows it slides without stretching | 240 ms |
+| A view opens for the first time this session | The title decodes, rails draw, panels unroll; trend lines and bars draw with them | about 0.5 s |
+| A view opens again | A short fade | 130 ms |
+| Data replaces a placeholder | Rows are uncovered from the top behind one line | up to 340 ms |
+| A wait passes 400 ms | One thin line runs on the title rail | while it waits |
+| A scan changed something | One line crosses the view and the dot grid lights behind it; figures that changed roll and invert, then settle | 520 ms, marks up to 900 ms |
+| The player sorts, filters or turns the page | Rows glide to their new place; rows new to the page fade in | 240 ms |
+| A listing went out | Ink crosses the pick and leaves its receipt, once the review closes | 430 ms |
+| A dialog opens | The rail draws and the body unrolls | 260 ms |
+| Pointer over an inverting button | Ink fills from the left and drains to the right | 110 ms |
+
+- The screen holds its final state before anything plays. Each piece is an
+  overlay that ignores the pointer and removes itself, so a dropped animation
+  leaves the finished screen and every control works from the first instant.
+  A dialog's unroll is the one clip; a dialog that closes on a click outside
+  it (the item picture viewer) opens without it.
+- A panel on its way is covered by its outline and placeholder rows, never a
+  blank: a blank reads as "no data".
+- Changing the window's width settles everything at once.
+- A view hidden behind another never plays: its data is simply there on return.
+- Nothing new runs at rest. The app sits beside a game.
+- The block follows the saved mark (`aria-pressed`, `aria-checked`,
+  `aria-selected`, `aria-current`), never a click, focus or arrow key. A choice
+  that saves first moves once it is saved; a refused one does not move.
+- The scan sweep means new data and is used for nothing else. It compares the
+  figures once quantities are checked and prices are in, and a scan that
+  changed no figure plays nothing. Rows still keep their order until Re-sort.
+- Only a figure that changed rolls. Prices in a listing review, warnings,
+  errors, banners and toasts appear at once.
+- An empty or failed answer stops the waiting line and shows its message, with
+  no sweep, because no data arrived.
+- A report picture settles running motion first (`settleMotion`).
+- Reduced motion and forced colours play none of it.
+
+The living styleguide stays still because only the two shells turn motion on;
+see it in the desktop preview. `tests/browser/motion.spec.ts` and
+`site-motion.spec.ts` check these rules. A new moment needs a state it
+makes clearer; add it to the table, or leave it out.
+
 ## Keeping and quantity status
 
 These follow One meaning per colour: red (`--bad`) for invalid data and
@@ -763,7 +820,7 @@ hosted and first-run pages) show their top ten with an in-place Show all; a
 search lifts the limit, and the dedicated desktop view shows everything.
 
 The site's strip names its links in the order the landing runs (Desktop app,
-Calendar, FAQ). Below 35rem it keeps two rows: the brand beside the market's
+Guides, Questions). Below 35rem it keeps two rows: the brand beside the market's
 age, then Baro's countdown beside one Menu ▾ holding the links; the tagline
 gives way there. Below 23rem, where the brand and the age no longer share a
 row, it takes three: the brand beside Menu, the age, then Baro. The menu is a
@@ -774,23 +831,50 @@ writes the snapshot time as the desktop app does ("2026-12-15 09:29 UTC").
 
 Market search ranks a name holding the query as a whole word first, then one
 starting a word, then a match inside a word, each by volume, so "prime" lists
-Prime sets and parts before Primed mods. It shows the best twelve under a
-header that counts every match ("12 of N matches"); Browse all pages through
+Prime sets and parts before Primed mods. It shows the best twelve
+(14 on the hosted desk) under a header that counts every match ("12 of N
+matches"); Browse all pages through
 them 50 at a time, the header then counting every match. Enter in the field moves to the first result, and opens a
-lone match only when it has a page on this site. Its columns follow the
+lone match only when it has a page on this site; on the hosted desk, Enter
+opens the first result's price story instead. Its columns follow the
 movers' order (Item, Avg, Δ, Trend, then the book), and number columns size to
 their content so no figure is cut.
 
 The hosted landing opens on one statement in the reading face
-(`--text-statement`; no hero, image or display numerals), then search, the
-Rising and Falling movers as twin titled panels, and Vaulted beside Baro's top
-five. One desktop panel follows: the app's surfaces as tabs whose Sell tab is
-the visitor's own rows completed by the app, with the comparison and downloads
-beside them. Meta Drift and Riven dispositions are tabs of one Market context
-panel. FAQ and Trust & safety are one Questions panel with Trust answers in
-their own column; `#faq` and `#trust` both land there. Community usage is one
-line while counts are unavailable. A failed market load says so with Retry
-rather than substituting the install pitch.
+(`--text-statement`; no hero, image or display numerals), then a large search
+field, then the market desk, which is the page. The desk is one panel: tabs
+for its lists (Sell now, Better to wait, Rising, Falling, Vaulted, Baro's
+stock), a table on the left and the chosen item's price story on the right.
+Picking a row, or moving through the names with the arrow keys, changes the
+story. Below 48rem the story opens inside the table, under the row that was
+tapped, and nothing is open until then. Search results replace the list and
+open the same way; choosing a tab clears the search. Lists stop at 14 rows, about the
+height of the story beside them, and a list's note sits on the panel's foot. A list without rows has
+no tab.
+
+The story runs in one order: name, price beside its usual price, the advice in
+a sentence, the week or year against the 90-day median, the 90-day range, the
+book, the set against its parts, and one filled action that leaves for
+warframe.market. The advice and both advice lists are the desktop's own answer,
+published in the snapshot (`sell_board`); a snapshot without them shows neither
+rather than advice of the site's own. Once the prices are stale their age stands
+beside the advice, and after a week the advice is withdrawn: its reasons are
+dated. A mod or arcane is tagged unranked, and its story
+names the full-rank price when there is one, because every figure and the advice are for an unranked copy. Only "Sell now" is green: a rise is not a
+verdict. An untraded item shows its 90-day median, marked, and no change.
+
+Below the desk, each once and short: the desktop app (one claim, two download
+buttons, the ban question, a sample inventory at real prices, and Install &
+verify folded), Coming up beside Selling guides, and three questions with All
+questions. Coming up lists the next three dates that move prices; Baro's
+countdown stays in the strip, with the page's one general warning about old
+prices.
+Meta drift, Riven dispositions, the full calendar and Community usage fold into
+one More market data row that opens one panel at a time under it. A link to a
+folded section (`#calendar`, `#community-usage`, `#trust`) opens it, however
+often it is followed. Community usage is one line while counts are unavailable.
+A failed market load says so with Retry and leaves the app, guides and
+questions in place.
 
 Settings and FAQ use a bounded 64rem reading width. Every other view, Set
 picks, Relics and Routines included, uses the workspace width, so the right
@@ -1442,8 +1526,8 @@ These extend the existing review/continuity patterns without a new palette.
 
 ## Calendar
 
-The Calendar is a desktop view and a section of the hosted landing (`#calendar`,
-linked from the status strip). It shows dated things that move prices: official
+The Calendar is a desktop view and a folded section of the hosted landing
+(`#calendar`, opened from Coming up or More market data). It shows dated things that move prices: official
 DE announcements entered in the dashboard (devstreams, updates, Prime Access),
 DE's in-game events (operations, alerts and game-wide boosters, under one
 filter), the Nightwave season, Baro visits, Prime Resurgence rotations,
@@ -1599,8 +1683,8 @@ certification:
 - Modal surfaces contain keyboard focus and restore it on closing. Nonmodal
   popovers do not trap focus unnecessarily. Use established accessible behavior
   rather than duplicating incomplete dialog handlers.
-- Motion only clarifies state, never delays work or hides content. Respect
-  reduced-motion preferences and avoid unnecessary movement by default.
+- Motion only clarifies state and never delays work; the rules are under
+  [Motion](#motion).
 
 ## Surface variants and exceptions
 
@@ -1790,8 +1874,8 @@ language (following the game when they agree); both stay separately
 changeable in Settings. A failed save says so in place and lets the second
 press go on, and the next launch asks again.
 
-It is an exception to the rules against entrance animation and decorative
-motion, scoped to this one dialog, which appears once: the title rail draws
+It goes further than [Motion](#motion) allows elsewhere, in this one dialog,
+which appears once: the title rail draws
 across, the body scans in under a 2px line, the title cycles "Language" in
 every language until the player acts, changed text decodes character by
 character, and Continue collapses the dialog like a CRT switching off before
@@ -1808,13 +1892,13 @@ and a newer switch settles the running decode first (`decodeChange` in
 
 ### Landing strip tagline
 
-The landing strips' tagline beside the brand (hosted site and desktop first
-run) takes only the room the status cells leave and truncates with an
+The strips' tagline beside the brand (the site's guide pages and desktop first
+run; the landing's statement stands in for it) takes only the room the status cells leave and truncates with an
 ellipsis, an exception to "truncation needs an accessible full value". It
 repeats the page's statement, so nothing is lost. Sized by its full text, it
 used to wrap the site links onto a second row as soon as the market age
 loaded, dropping the page 40px after every load. Verified on the hosted
-landing in both themes from 320 to 1440px.
+pages in both themes from 320 to 1440px.
 
 Checked table rows use a restrained selected fill and a leading ink mark.
 Hover has its own selected fill, and keyboard focus adds an inset outline.

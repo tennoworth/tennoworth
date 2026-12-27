@@ -14,8 +14,8 @@ for (const theme of ['light', 'dark'] as const) {
     const slug = (await row.getAttribute('data-report-item'))!;
     const name = (await row.getAttribute('data-report-name'))!;
     await openReports(page, slug);
-    // The item link keeps the browser's own menu (open in a new tab, copy).
-    await row.locator('a').first().click({ button: 'right' });
+    // The market link keeps the browser's own menu (open in a new tab, copy).
+    await page.locator('.side .go a').first().click({ button: 'right' });
     await expect(page.locator('dialog.site-report')).toBeHidden();
     await row.locator('td').nth(1).click({ button: 'right' });
     const sheet = page.locator('dialog.site-report');
@@ -29,7 +29,7 @@ for (const theme of ['light', 'dark'] as const) {
     expect(link.searchParams.get('item')).toBe(`${name} (${slug})`);
     expect(link.searchParams.get('surface')).toBe('Website');
     expect(link.searchParams.get('expected')).toBe('sells for 7p');
-    expect(link.searchParams.get('shown')).toContain('| Avg |');
+    expect(link.searchParams.get('shown')).toContain('| Price |');
     for (const [width, height] of [[1440, 900], [390, 700], [320, 480]]) {
       await page.setViewportSize({ width, height });
       expect(await sheet.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
@@ -78,8 +78,8 @@ test('the footer opens the report for a typed item, for keyboard and screen-read
   const link = new URL((await sheet.getByRole('link', { name: 'Post on GitHub…' }).getAttribute('href'))!);
   expect(link.searchParams.get('item')).toBe(`${name} (${slug})`);
   // What goes into the issue is what the sheet shows, and can be unticked.
-  await expect(sheet.getByRole('checkbox', { name: /^Avg/ })).toBeChecked();
-  expect(link.searchParams.get('shown')).toContain('| Avg |');
+  await expect(sheet.getByRole('checkbox', { name: /^Price/ })).toBeChecked();
+  expect(link.searchParams.get('shown')).toContain('| Price |');
   expect(link.searchParams.get('shown')).not.toContain('Row · ');
   await sheet.getByRole('textbox', { name: 'Item' }).fill('Not an item');
   const loose = new URL((await sheet.getByRole('link', { name: 'Post on GitHub…' }).getAttribute('href'))!);
