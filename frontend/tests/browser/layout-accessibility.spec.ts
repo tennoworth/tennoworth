@@ -46,6 +46,8 @@ async function missingRules(page: Page) {
 }
 
 test('every table row keeps its rule wherever its edge falls', async ({ page }) => {
+  // A view draws in on its first visit; the picture is of the finished page.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   for (const [width, height, view] of [[1536, 864, 'Set picks'], [1360, 880, 'Relics'], [2560, 1440, 'Meta Drift']] as const) {
     await page.setViewportSize({ width, height });
     await page.goto(large);

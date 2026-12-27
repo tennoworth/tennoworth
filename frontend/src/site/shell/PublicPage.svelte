@@ -112,7 +112,7 @@
       <p>The same AppImage runs on Steam Deck. Download it in Desktop Mode and add it to Steam as a non-Steam game, then start it from Gaming Mode. There it opens a controller layout: what to sell now, relic rewards and your warframe.market orders, all on the controller, with Steam’s on-screen keyboard for the sign-in. Switch between Warframe and TennoWorth from the Steam menu.</p>
       <p><a href="https://github.com/tennoworth/tennoworth#steam-deck">Steam Deck setup</a></p>
       <h2>What stays local?</h2>
-      <p>The desktop app reads the running game’s memory to obtain short-lived credentials, then requests inventory from Digital Extremes. It does not write game memory or inject gameplay input. Optional warframe.market operations make network requests. Usage and price sharing are optional.</p>
+      <p>The desktop app reads the running game’s memory to obtain short-lived credentials, then requests inventory from Digital Extremes. It does not write game memory or inject gameplay input. Optional warframe.market operations make network requests. Sharing usage, prices or problem codes is off until you choose it, and a report leaves only when you send it.</p>
       <p>No third-party tool can promise freedom from bans. Read the <a href="https://github.com/tennoworth/tennoworth/blob/main/SECURITY.md">security and privacy explanation</a> before scanning. This website has no inventory uploads or visitor analytics.</p>
       <p><a href="/">Try public market search first</a></p>
     {:else if kind !== 'troubleshooting'}

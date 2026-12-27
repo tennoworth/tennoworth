@@ -2,6 +2,7 @@
 // removes itself. Overlays live for a fraction of a second, so the page records
 // each one as it is added rather than the test racing to catch it.
 import { expect, test, type Page } from '@playwright/test';
+import { rememberOrders } from './remembered-orders';
 
 const OVERLAYS = ['ink-travel', 'ink-cover', 'ink-edge', 'ink-stamp', 'ink-scan', 'ink-dots', 'ink-wait'];
 
@@ -204,9 +205,12 @@ test('sorting glides the rows to the same order it shows at rest', async ({ page
 });
 
 test('the receipt is stamped once the review closes, not behind it', async ({ page }) => {
+  await rememberOrders(page);
   await openSell(page);
   await page.locator('.picks .pick-list').first().click();
   const dialog = page.getByRole('dialog');
+  // A pick keeps its row, and so its receipt, while copies are left to sell.
+  await dialog.getByRole('spinbutton', { name: /^Quantity/ }).first().fill('2');
   await dialog.getByRole('button', { name: /^Send 1 listing/ }).click();
   await expect(dialog.getByRole('button', { name: 'Done' })).toBeVisible();
   expect(await seen(page)).not.toContain('ink-stamp');
@@ -222,10 +226,10 @@ test('My orders is unknown until its first answer, then the listings are uncover
   await nav(page, /^My orders/).click();
   const orders = page.locator('.view-pane .orders');
   await expect(orders.locator('.loading-rows')).toBeVisible();
-  await expect(orders.getByRole('button', { name: /^All [-\d]/ })).toHaveText('All -');
+  await expect(orders.locator('.order-filters button').first()).toHaveText(/^All\s+-/);
   await expect.poll(() => seen(page)).toContain('ink-wait');
   await expect(orders.locator('.ink-wait')).toHaveCount(1);
-  await expect(orders.getByRole('button', { name: /^All [-\d]/ })).toHaveText(/^All \d+$/, { timeout: 20_000 });
+  await expect(orders.locator('.order-filters button').first()).toHaveText(/^All \d+$/, { timeout: 20_000 });
   await expect(orders.locator('.loading-rows')).toHaveCount(0);
   await expect(orders.locator('.ink-wait')).toHaveCount(0);
 });
@@ -245,7 +249,7 @@ test('an empty or failed answer stops the wait without a sweep', async ({ page }
     await expect.poll(() => leftovers(page)).toBe(0);
     expect(await orders.evaluate((el) => el.closest('.view-pane')!.querySelectorAll('.ink-edge').length)).toBe(0);
     expect(await seen(page)).not.toContain('ink-edge');
-    if (sample === 'error') await expect(orders.getByRole('button', { name: /^All [-\d]/ })).toHaveText('All -');
+    if (sample === 'error') await expect(orders.locator('.order-filters button').first()).toHaveText(/^All\s+-/);
   }
 });
 

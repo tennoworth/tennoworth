@@ -32,8 +32,8 @@ describe('DesktopShowcase', () => {
     expect(container.querySelector('#panel-install pre.snippet code')?.textContent).toContain('SHA256SUMS.minisig');
   });
 
-  it('multiplies the sample copies, and drops the table without a snapshot', () => {
-    const row = { slug: 'busy', name: 'Busy', avg: 12, vol: 30, deltaPct: null, median90: 12, lowSell: 12, topBuy: 0, ratio: 0, ducats: null, price: 40, quiet: false, low90: null, high90: null, maxed: null, owned: 3 };
+  it('shows what the sample copies are worth, and drops the table without a snapshot', () => {
+    const row = { slug: 'busy', name: 'Busy', avg: 12, vol: 30, deltaPct: null, median90: 12, lowSell: 12, topBuy: 0, ratio: 0, ducats: null, price: 40, latest: 40, low90: null, high90: null, maxed: null, owned: 3, potential: 120 };
     const { unmount } = render(DesktopShowcase, { props: { rows: [row] } });
     expect(screen.getByRole('row', { name: 'Busy 3 40p 120p' })).toBeTruthy();
     unmount();

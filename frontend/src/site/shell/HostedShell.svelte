@@ -69,7 +69,7 @@ let displayNow = $state(Date.now());
 // Only a newer valid snapshot replaces the shown one, so search and other page
 // state carry over, and a failed check changes nothing.
 const index = $derived(buildBrowseIndex(market));
-const sample = $derived(market ? handoffSample(market, index).map(row => ({ ...deskRow(market!, row), owned: row.owned })) : []);
+const sample = $derived(market ? handoffSample(market, index).map(row => ({ ...deskRow(market!, row), owned: row.owned, potential: row.potential })) : []);
 // Links to a folded section open it first, from this page or another.
 let extra = $state<Extra | null>(null);
 let allQuestions = $state(false);

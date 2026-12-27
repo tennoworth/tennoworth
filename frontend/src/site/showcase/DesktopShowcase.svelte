@@ -6,7 +6,7 @@
 
   let { rows = [] }: {
     /** Items the pipeline picked for a sample inventory, at real prices. */
-    rows?: Array<DeskRow & { owned: number }>;
+    rows?: Array<DeskRow & { owned: number; potential: number | null }>;
   } = $props();
 
   // Two platforms, two tabs: Windows installer and Linux AppImage.
@@ -95,7 +95,7 @@
             <thead><tr><th class="l">Item</th><th>You own</th><th data-drop="1">Price</th><th>Worth</th></tr></thead>
             <tbody>
               {#each rows as row (row.slug)}
-                <tr><td class="l">{row.name}</td><td>{row.owned}</td><td class="price">{money(row.price)}</td><td class="price">{money(row.price == null ? null : row.price * row.owned)}</td></tr>
+                <tr><td class="l">{row.name}</td><td>{row.owned}</td><td class="price">{money(row.price)}</td><td class="price">{money(row.potential)}</td></tr>
               {/each}
             </tbody>
           </table>
@@ -174,7 +174,7 @@
         can verify what you download before running it. Updates are signed: the app
         verifies each one against a key compiled into the running binary before installing it. The
         Windows build is <strong>unsigned</strong> - no paid certificate - so SmartScreen warns once;
-        the app only ever reads the running game's memory and nothing leaves your machine. Full detail in
+        the app only ever reads the running game's memory, and your inventory stays on your machine. Full detail in
         <a href="https://github.com/tennoworth/tennoworth/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>.
       </p>
     </div>

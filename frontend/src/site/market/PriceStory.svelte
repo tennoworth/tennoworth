@@ -5,6 +5,8 @@
   import { itemPath, pilotItems } from '../../features/market/pages';
   import { formatLocale } from '../../i18n/i18n.svelte';
   import { plat, wfmItemUrl } from '../../ui/format';
+  import SlowToSell, { slowWhy } from '../../ui/SlowToSell.svelte';
+  import { slowToSell } from '../../domain/slow-to-sell';
   import { hasSparkline } from '../../ui/sparkline';
   import PriceChart from './PriceChart.svelte';
   import { answerText, money, partsSale, type DeskRow } from './desk';
@@ -38,9 +40,11 @@
 
 <div class="story">
   <h3>{row.name}{#if row.vault === 'vaulted'}{' '}<span class="tag vaulted">vaulted</span>{:else if row.vault === 'vaulting-soon'}{' '}<span class="tag soon">soon</span>{/if}</h3>
-  <p class="now"><strong>{money(row.price)}</strong>{#if row.median90 != null && !row.quiet}<span>usually {money(row.median90)}{#if change}{' · '}{change}{/if}</span>{:else if row.quiet && row.price != null}<span>90-day median</span>{/if}</p>
+  <p class="now"><strong>{money(row.price)}</strong>{#if row.price != null}<span>likely sale price</span>{/if}</p>
+  {#if row.latest != null && row.median90 != null}<p class="parts">{#if change}Sold for {money(row.latest)} lately, usually {money(row.median90)}{' · '}{change}{:else}Usually sells for {money(row.median90)}{/if}</p>{/if}
+  {#if slowToSell(row.vol)}<p class="parts"><SlowToSell volume={row.vol} tag />{' '}{slowWhy(row.vol)}</p>{/if}
   {#if answer}<p class={['answer', answer.act]}><strong>{answer.head}</strong> {answer.why}{#if age}{' '}<span class="age">From prices {age}.</span>{/if}</p>{/if}
-  {#if row.maxed}<p class="parts">All of this is for an unranked copy.{#if row.maxed.price != null}{' '}At rank {row.maxed.rank} {row.maxed.quiet ? 'its 90-day median is' : 'it sells for'} <b>{money(row.maxed.price)}</b>.{/if}</p>{/if}
+  {#if row.maxed}<p class="parts">All of this is for an unranked copy.{#if row.maxed.price != null}{' '}At rank {row.maxed.rank} a copy would likely sell for <b>{money(row.maxed.price)}</b>.{/if}</p>{/if}
 
   {#if week || span === 'year'}
     <div class="chart">
@@ -60,10 +64,10 @@
     </div>
   {/if}
 
-  {#if row.low90 != null && row.high90 != null && row.price != null && !row.quiet}
-    <div class="range" role="img" aria-label="Over 90 days it has sold between {money(row.low90)} and {money(row.high90)}. It is now {money(row.price)}.">
+  {#if row.low90 != null && row.high90 != null && row.latest != null}
+    <div class="range" role="img" aria-label="Over 90 days it has sold between {money(row.low90)} and {money(row.high90)}. Its latest daily median is {money(row.latest)}.">
       <span class="cap">Last 90 days, low to high</span>
-      <span class="bar">{#if row.median90 != null}<i class="usual" style:left={at(row.median90)}></i>{/if}<i class="here" style:left={at(row.price)}></i></span>
+      <span class="bar">{#if row.median90 != null}<i class="usual" style:left={at(row.median90)}></i>{/if}<i class="here" style:left={at(row.latest)}></i></span>
       <span class="ends"><span>{money(row.low90)}</span><span>{money(row.high90)}</span></span>
     </div>
   {/if}

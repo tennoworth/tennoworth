@@ -1,3 +1,4 @@
+import { DEAR_PLAT } from '../../domain/sell-priority';
 import type { SellRow } from '../../contracts/selling';
 import type { MarketItemEntry } from '../../contracts/data';
 import type { Cause, Verdict as CalendarVerdict } from '../../contracts/generated/domain';
@@ -50,10 +51,6 @@ export function answerOf(r: Pick<SellRow, 'row_advice'> & Placed): Answer | null
 const PRICE_WHY = { sell_now: 'peak', wait: 'hold', none: 'drop' } as const;
 const TIMING_WHY = { peak: 'table.why.peak', hold: 'table.why.hold', drop: 'table.why.drop' } as const;
 const TIMING_TITLE = { peak: 'table.badge.peak', hold: 'table.badge.hold', drop: 'table.badge.drop' } as const;
-
-/** The usual price from which a dip was followed by a lower price almost as
- *  often as a higher one, so its tooltip quotes no odds (timing.json). */
-const DEAR_PLAT = 100;
 
 /** A short calendar date in the reader's locale; the snapshot's ISO date is
  *  shown as is when it does not parse. */

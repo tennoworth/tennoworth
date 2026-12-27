@@ -41,8 +41,8 @@ msgstr "正在扫描游戏…"
 #. First-run page, privacy line under the button.
 #, fuzzy
 msgctxt "firstRun.trust"
-msgid "Reads the running game's memory only - nothing leaves your machine."
-msgstr "只读取正在运行的游戏内存，任何数据都不会离开你的电脑。"
+msgid "Reads the running game's memory only - your inventory stays on your machine."
+msgstr "只读取正在运行的游戏内存，你的库存数据留在你的电脑上。"
 
 #. First-run page, label above the market search. Shown in capitals.
 #. Max 32 characters.
@@ -16703,8 +16703,8 @@ msgstr "没有 TennoWorth 账户，也不上传库存：网站只下载公开的
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.local.a2"
-msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with."
-msgstr "没有网站分析。可选的桌面版使用统计共享在你启用之前是关闭的，价格共享也是如此；价格共享会发送你用白金进行的交易中的物品和价格，但绝不发送你的交易对象。"
+msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with. Sharing problem codes is off until you choose it, too."
+msgstr "没有网站分析。可选的桌面版使用统计共享在你启用之前是关闭的，价格共享也是如此；价格共享会发送你用白金进行的交易中的物品和价格，但绝不发送你的交易对象。问题代码的共享同样默认关闭，由你选择后才会开启。"
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy

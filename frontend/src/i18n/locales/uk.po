@@ -41,8 +41,8 @@ msgstr "Сканування гри…"
 #. First-run page, privacy line under the button.
 #, fuzzy
 msgctxt "firstRun.trust"
-msgid "Reads the running game's memory only - nothing leaves your machine."
-msgstr "Читає лише пам’ять запущеної гри - нічого не залишає ваш комп’ютер."
+msgid "Reads the running game's memory only - your inventory stays on your machine."
+msgstr "Читає лише пам’ять запущеної гри - ваш інвентар лишається на вашому комп’ютері."
 
 #. First-run page, label above the market search. Shown in capitals.
 #. Max 32 characters.
@@ -16703,8 +16703,8 @@ msgstr "Акаунтів TennoWorth немає, інвентар нікуди н
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.local.a2"
-msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with."
-msgstr "Жодної аналітики на сайті. Необов’язкове надсилання статистики використання з ПК вимкнене, доки ви його не ввімкнете, так само як і надсилання цін, яке передає предмет і ціну ваших обмінів на платину й ніколи - з ким ви обмінювалися."
+msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with. Sharing problem codes is off until you choose it, too."
+msgstr "Жодної аналітики на сайті. Необов’язкове надсилання статистики використання з ПК вимкнене, доки ви його не ввімкнете, так само як і надсилання цін, яке передає предмет і ціну ваших обмінів на платину й ніколи - з ким ви обмінювалися. Надсилання кодів проблем теж вимкнено, доки ви його не оберете."
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy

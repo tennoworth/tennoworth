@@ -47,6 +47,29 @@ pub extern "C" fn web_slow_to_sell(volume_48h: f64) -> bool {
     market_domain::math::sell_priority::slow_to_sell(volume_48h)
 }
 
+/// What one copy would likely sell for (`sell_priority::sale_value`), `NaN` when
+/// the snapshot has no figure for it.
+#[no_mangle]
+pub extern "C" fn web_sale_value(
+    low_sell: f64,
+    avg: f64,
+    volume_48h: f64,
+    median_now: f64,
+    median_90d: f64,
+    thin_median: f64,
+) -> f64 {
+    use market_domain::math::sell_priority::{sale_value, PricedEntry};
+    sale_value(&PricedEntry {
+        vol: volume_48h,
+        low_sell,
+        avg,
+        median_now,
+        median_90d,
+        thin_median,
+    })
+    .unwrap_or(f64::NAN)
+}
+
 /// Move vs the 90-day baseline in percent; `NaN` in either is "not a number" and
 /// `NaN` out is "no move to show".
 #[no_mangle]
@@ -218,6 +241,12 @@ mod tests {
     fn the_scalar_exports_are_the_domain_rules() {
         assert!(web_crowded_book(69.0, 70.0, 50.0));
         assert!(!web_crowded_book(50.0, 55.5, 40.0));
+        // One sale at 1,950p over an item that usually goes for 110p.
+        assert_eq!(
+            web_sale_value(300.0, 1950.0, 1.0, 1950.0, 110.0, 0.0),
+            165.0
+        );
+        assert!(web_sale_value(0.0, 0.0, 0.0, 0.0, 0.0, 0.0).is_nan());
         assert_eq!(web_delta_pct(60.0, 50.0), 20.0);
         assert!(web_delta_pct(f64::NAN, 50.0).is_nan());
         assert!(web_delta_pct(25.0, 0.0).is_nan());

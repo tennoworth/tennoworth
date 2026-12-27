@@ -41,8 +41,8 @@ msgstr "Escaneando el juego…"
 #. First-run page, privacy line under the button.
 #, fuzzy
 msgctxt "firstRun.trust"
-msgid "Reads the running game's memory only - nothing leaves your machine."
-msgstr "Solo lee la memoria del juego en ejecución: nada sale de tu equipo."
+msgid "Reads the running game's memory only - your inventory stays on your machine."
+msgstr "Solo lee la memoria del juego en ejecución: tu inventario se queda en tu equipo."
 
 #. First-run page, label above the market search. Shown in capitals.
 #. Max 32 characters.
@@ -16703,8 +16703,8 @@ msgstr "No hay cuentas de TennoWorth ni subida de inventario: el sitio solo desc
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.local.a2"
-msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with."
-msgstr "Sin analíticas en el sitio web. El envío opcional de uso del escritorio está desactivado hasta que lo actives, igual que el envío de precios, que manda el objeto y el precio de los intercambios que haces por platino y nunca con quién intercambiaste."
+msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with. Sharing problem codes is off until you choose it, too."
+msgstr "Sin analíticas en el sitio web. El envío opcional de uso del escritorio está desactivado hasta que lo actives, igual que el envío de precios, que manda el objeto y el precio de los intercambios que haces por platino y nunca con quién intercambiaste. Compartir códigos de problemas también está desactivado hasta que lo elijas."
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy

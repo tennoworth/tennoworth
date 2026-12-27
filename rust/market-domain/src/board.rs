@@ -5,7 +5,7 @@
 //! unranked copy, and the history can be one sweep behind the desktop's.
 
 use crate::advisor::{advise_slugs, AdvisorInput, Cause};
-use crate::browse::delta_pct;
+use crate::math::sell_priority::sale_value;
 use crate::scoring::{price_timing, ScoringMarketEntry};
 use crate::sell_filter::{row_advice, Act, Basis, RowAdvice};
 use serde::Serialize;
@@ -16,13 +16,8 @@ use ts_rs::TS;
 /// A listed row must trade this often in 48 hours: the board is for a player
 /// who wants to sell today.
 pub const BOARD_MIN_VOL: f64 = 100.0;
-/// And be worth one of the day's trades.
+/// And be worth one of the day's trades, at the price the page shows for it.
 pub const BOARD_MIN_PRICE: f64 = 20.0;
-/// How far over its 90-day median a price-based Sell now must be to make the
-/// list. Over the year to 2026-12, items trading this much were lower two to
-/// four weeks later 49% of the time and higher 22% when they were near their
-/// 90-day high and past this mark; for any item it was 36% and 28%.
-pub const BOARD_MIN_RISE_PCT: f64 = 10.0;
 pub const BOARD_ROWS: usize = 14;
 
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
@@ -79,15 +74,12 @@ pub fn sell_board(market: &Value, history: Option<&Value>, now_ms: f64) -> SellB
         ) else {
             continue;
         };
-        let (vol, price) = (entry.vol.unwrap_or(0.0), entry.median_now.unwrap_or(0.0));
+        let vol = entry.vol.unwrap_or(0.0);
+        let price = sale_value(&entry.priced()).unwrap_or(0.0);
         if vol >= BOARD_MIN_VOL && price >= BOARD_MIN_PRICE {
-            let risen = delta_pct(entry.median_now, entry.median_90d)
-                .is_some_and(|d| d >= BOARD_MIN_RISE_PCT);
             let has_buyer = entry.top_buy.is_some_and(|b| b > 0.0);
             match act {
-                Some(Act::SellNow) if has_buyer && (basis == Basis::Calendar || risen) => {
-                    sell.push((vol * price, slug));
-                }
+                Some(Act::SellNow) if has_buyer => sell.push((vol * price, slug)),
                 Some(Act::Wait) => wait.push((vol * price, slug)),
                 _ => {}
             }
@@ -132,15 +124,15 @@ mod tests {
     }
 
     #[test]
-    fn a_price_peak_lists_only_past_the_rise_and_still_answers_under_it() {
+    fn a_price_near_its_usual_one_is_no_peak() {
         let b = board(json!({
             "risen": item(60.0, 50.0, 40.0, 60.0, 200.0),
             "level": item(54.0, 50.0, 40.0, 54.0, 200.0),
         }));
         assert_eq!(b.sell_now, ["risen"]);
-        assert_eq!(b.answers["level"].act, Some(Act::SellNow));
-        assert_eq!(b.answers["level"].basis, Basis::Price);
-        assert!(b.answers["level"].cause.is_none());
+        assert_eq!(b.answers["risen"].basis, Basis::Price);
+        assert!(b.answers["risen"].cause.is_none());
+        assert!(!b.answers.contains_key("level"));
     }
 
     #[test]

@@ -5,6 +5,7 @@
   import type { Market } from '../../contracts/data';
   import type { History } from '../../domain/history';
   import { baroStockList, boardRows, searchMatches, topMovers, vaultedTop, type BrowseIndex, type BrowseRow } from '../../domain/market-browse';
+  import { slowToSell } from '../../domain/slow-to-sell';
   import { stockIsCurrent } from '../../domain/baro-board';
   import { formatLocale } from '../../i18n/i18n.svelte';
   import { ago, marketFreshness, per100Ducats, plat } from '../../ui/format';
@@ -12,6 +13,7 @@
   import Pager from '../../ui/Pager.svelte';
   import { pageWindow } from '../../ui/paging';
   import { shimmer, type ShimmerMode } from '../../ui/shimmer';
+  import SlowToSell from '../../ui/SlowToSell.svelte';
   import Sparkline from '../../ui/Sparkline.svelte';
   import { hasSparkline } from '../../ui/sparkline';
   import { fitTable } from '../../ui/table-fit';
@@ -39,7 +41,7 @@
   const PAGE = 50;
   const LISTS = {
     sell: { title: 'Sell now', about: 'What the app would tell an owner to sell today: 20p or more, at least 100 trades in 48 hours, most platinum traded first.' },
-    wait: { title: 'Better to wait', about: 'Low for now, or usually worth more later. Sell these only if you need the platinum today.' },
+    wait: { title: 'Better to wait', about: 'Low for now, or often worth more later. Sell these only if you need the platinum today.' },
     rising: { title: 'Rising', about: 'Furthest above their 90-day median, with 20 or more trades in 48 hours.' },
     falling: { title: 'Falling', about: 'Furthest below their 90-day median, with 20 or more trades in 48 hours.' },
     vaulted: { title: 'Vaulted', about: 'No longer drop, so supply is capped. Most valuable first.' },
@@ -50,10 +52,9 @@
   const board = $derived(currentBoard(market, now));
   const age = $derived(marketFreshness(market.updated_at, now) === 'stale' ? ago(market.updated_at, now) : null);
   const movers = $derived(topMovers(market, index, { minVol: 20, minPrice: 10, limit: TOP }));
-  // What Baro charges, and the ratio from the price the row shows.
-  const charges = $derived(new Map(baroStockList(market).flatMap(s => s.slug && s.ducats ? [[s.slug, s.ducats] as const] : [])));
-  const perDucat = (row: BrowseRow) => (deskRow(market, row).price ?? 0) / charges.get(row.slug)!;
-  const baroRows = $derived(boardRows(market, index, [...charges.keys()]).filter(row => perDucat(row) > 0).sort((a, b) => perDucat(b) - perDucat(a)));
+  // The Baro board's own order and ratio.
+  const stock = $derived(new Map(baroStockList(market).flatMap(s => s.slug && s.ducats && s.perDucat ? [[s.slug, { ducats: s.ducats, perDucat: s.perDucat }] as const] : [])));
+  const baroRows = $derived(boardRows(market, index, [...stock.keys()]));
   const lists = $derived.by((): Record<List, BrowseRow[]> => ({
     sell: boardRows(market, index, board?.sell_now ?? []),
     wait: boardRows(market, index, board?.wait ?? []),
@@ -185,8 +186,8 @@
             <table class="tw" bind:this={table}>
               <thead><tr>
                 <th class="l">{searching ? `Item · ${rows.length < total ? `${rows.length} of ` : ''}${total} ${total === 1 ? 'match' : 'matches'}` : 'Item'}</th>
-                <th title="Median of the latest day it traded">Price</th>
-                {#if baro}<th title="Platinum for every 100 ducats spent">p per 100 d</th>{:else}<th title="Against the 90-day median">vs usual</th>{/if}
+                <th title="What a copy would likely sell for, from the lowest ask and recent sales">Price</th>
+                {#if baro}<th title="Platinum for every 100 ducats spent">p per 100 d</th>{:else}<th title="Latest daily median against the 90-day median">vs usual</th>{/if}
                 <th data-drop="1" title="Daily medians. The dotted line is the 90-day median">7 days</th>
                 {#if baro}<th title="What Baro charges">Ducats</th>{:else}<th data-drop="2" title="Trades completed in the last 48 hours">Traded 48h</th>{/if}
               </tr></thead>
@@ -194,11 +195,11 @@
                 {#each rows as row (row.slug)}
                   {const on = $derived(open?.slug === row.slug)}
                   <tr class={['item', { on }]} data-report-item={row.slug} data-report-name={row.name}>
-                    <td class="l"><button type="button" class="pick" aria-expanded={phone.current ? on : undefined} aria-current={!phone.current && on ? 'true' : undefined} onclick={() => toggle(row.slug)}>{row.name}</button>{#if row.vault === 'vaulted' && tab !== 'vaulted'}{' '}<span class="tag vaulted">vaulted</span>{:else if row.vault === 'vaulting-soon'}{' '}<span class="tag soon">soon</span>{/if}{#if row.maxed}{' '}<span class="tag">unranked</span>{/if}</td>
-                    <td class="price">{plat(row.price)}{#if row.price != null}<span class="unit">p</span>{/if}{#if row.quiet && row.price != null}<span title="90-day median: no trade in the last 48 hours" aria-label="90-day median: no trade in the last 48 hours" role="note">*</span>{/if}</td>
-                    <td>{#if baro}{per100Ducats(perDucat(row))}{:else if row.deltaPct != null && Math.abs(row.deltaPct) >= 1}{row.deltaPct > 0 ? '▲' : '▼'}{Math.abs(row.deltaPct).toFixed(0)}%{:else}·{/if}</td>
+                    <td class="l"><button type="button" class="pick" aria-expanded={phone.current ? on : undefined} aria-current={!phone.current && on ? 'true' : undefined} onclick={() => toggle(row.slug)}>{row.name}</button>{#if row.vault === 'vaulted' && tab !== 'vaulted'}{' '}<span class="tag vaulted">vaulted</span>{:else if row.vault === 'vaulting-soon'}{' '}<span class="tag soon">soon</span>{/if}{#if row.maxed}{' '}<span class="tag">unranked</span>{/if}{#if slowToSell(row.vol)}{' '}{/if}<SlowToSell volume={row.vol} tag /></td>
+                    <td class="price">{plat(row.price)}{#if row.price != null}<span class="unit">p</span>{/if}</td>
+                    <td>{#if baro}{per100Ducats(stock.get(row.slug)!.perDucat)}{:else if row.deltaPct != null && Math.abs(row.deltaPct) >= 1}{row.deltaPct > 0 ? '▲' : '▼'}{Math.abs(row.deltaPct).toFixed(0)}%{:else}·{/if}</td>
                     <td>{#if hasSparkline(row.medians_7d)}<Sparkline series={row.medians_7d} baseline={row.median90} />{:else}-{/if}</td>
-                    <td>{baro ? charges.get(row.slug) : row.vol.toLocaleString(formatLocale())}</td>
+                    <td>{baro ? stock.get(row.slug)?.ducats : row.vol.toLocaleString(formatLocale())}</td>
                   </tr>
                   {#if phone.current && on}<tr class="under"><td colspan="5">{@render story(row)}</td></tr>{/if}
                 {/each}
@@ -206,7 +207,6 @@
             </table>
           </div>
           {/key}
-          {#if rows.some(row => row.quiet)}<div class="line"><span class="exp">* 90-day median: no trade in the last 48 hours</span></div>{/if}
           {#if searching && all}<Pager window={pageWindow(total, page, PAGE)} {total} label="Search result pages" target={table} onpage={(next) => (page = next)} />{/if}
           {#if !searching || total > TOP}<div class="line">
             {#if !searching && tab}<span class="exp">{baro && pastStock ? 'Stock from his last visit. ' : ''}{LISTS[tab].about}</span>{/if}

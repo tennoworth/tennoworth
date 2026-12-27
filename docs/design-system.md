@@ -852,8 +852,8 @@ open the same way; choosing a tab clears the search. Lists stop at 14 rows, abou
 height of the story beside them, and a list's note sits on the panel's foot. A list without rows has
 no tab.
 
-The story runs in one order: name, price beside its usual price, the advice in
-a sentence, the week or year against the 90-day median, the 90-day range, the
+The story runs in one order: name, likely sale price, what it sold for lately
+beside its usual price, the advice in a sentence, the week or year against the 90-day median, the 90-day range, the
 book, the set against its parts, and one filled action that leaves for
 warframe.market. The advice and both advice lists are the desktop's own answer,
 published in the snapshot (`sell_board`); a snapshot without them shows neither
@@ -861,7 +861,10 @@ rather than advice of the site's own. Once the prices are stale their age stands
 beside the advice, and after a week the advice is withdrawn: its reasons are
 dated. A mod or arcane is tagged unranked, and its story
 names the full-rank price when there is one, because every figure and the advice are for an unranked copy. Only "Sell now" is green: a rise is not a
-verdict. An untraded item shows its 90-day median, marked, and no change.
+verdict. The price is the app's value (`domain/sale-value.ts`), in the lists,
+the parts, Baro's ratio and the sample alike; an item under five sales in 48
+hours carries the slow-to-sell tag and shows no change, since one odd sale is
+no price move.
 
 Below the desk, each once and short: the desktop app (one claim, two download
 buttons, the ban question, a sample inventory at real prices, and Install &

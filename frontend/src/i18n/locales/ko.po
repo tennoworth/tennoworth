@@ -41,8 +41,8 @@ msgstr "게임 스캔 중…"
 #. First-run page, privacy line under the button.
 #, fuzzy
 msgctxt "firstRun.trust"
-msgid "Reads the running game's memory only - nothing leaves your machine."
-msgstr "실행 중인 게임의 메모리만 읽으며, 아무것도 PC 밖으로 보내지 않습니다."
+msgid "Reads the running game's memory only - your inventory stays on your machine."
+msgstr "실행 중인 게임의 메모리만 읽으며, 인벤토리는 내 컴퓨터에 남습니다."
 
 #. First-run page, label above the market search. Shown in capitals.
 #. Max 32 characters.
@@ -16703,8 +16703,8 @@ msgstr "TennoWorth 계정도, 인벤토리 업로드도 없습니다. 사이트�
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.local.a2"
-msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with."
-msgstr "웹사이트 분석 도구는 없습니다. 선택 사항인 데스크톱 사용 현황 공유는 직접 켜기 전까지 꺼져 있으며, 가격 공유도 마찬가지입니다. 가격 공유는 플래티넘 거래의 아이템과 가격만 보내고, 거래 상대는 절대 보내지 않습니다."
+msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with. Sharing problem codes is off until you choose it, too."
+msgstr "웹사이트 분석 도구는 없습니다. 선택 사항인 데스크톱 사용 현황 공유는 직접 켜기 전까지 꺼져 있으며, 가격 공유도 마찬가지입니다. 가격 공유는 플래티넘 거래의 아이템과 가격만 보내고, 거래 상대는 절대 보내지 않습니다. 문제 코드 공유도 직접 선택하기 전까지 꺼져 있습니다."
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy

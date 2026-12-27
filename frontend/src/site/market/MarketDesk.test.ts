@@ -139,15 +139,30 @@ describe('the desk search', () => {
 });
 
 describe('the figures', () => {
-  it('prices an untraded item at its 90-day median, without a change against it', () => {
-    expect(row('quiet_thing')).toMatchObject({ price: 40, quiet: true, deltaPct: null });
-    expect(row('ash_prime_set')).toMatchObject({ price: 60, quiet: false });
+  it('values an untraded item as the app does, without a change against its median', () => {
+    expect(row('quiet_thing')).toMatchObject({ price: 60, latest: null, deltaPct: null });
+    expect(row('ash_prime_set')).toMatchObject({ price: 60, latest: 60 });
+  });
+
+  it('values one odd sale as the app does, shows no move from it, and says the item is slow to sell', async () => {
+    const m = { ...market, items: { ...market.items, quiet_thing: item(1950, 110, { low_sell: 300, vol: 1 }) } } as unknown as Market;
+    expect(deskRow(m, boardRows(m, buildBrowseIndex(m), ['quiet_thing'])[0]!)).toMatchObject({ price: 165, latest: 1950, deltaPct: null });
+    mount(m);
+    await fireEvent.input(input(), { target: { value: 'quiet' } });
+    expect(story().getByText('165p')).toBeTruthy();
+    expect(story().getByText(/^slow to sell/)).toBeTruthy();
+  });
+
+  it('gives the odds a dip has, and none it does not', () => {
+    const wait = { act: 'wait', basis: 'price' } as const;
+    expect(answerText(wait, row('ash_prime_set')).why).toContain('About half');
+    expect(answerText(wait, { ...row('ash_prime_set'), median90: 110 }).why).toContain('coin flip');
   });
 
   it('never states an old full-rank trade as today\'s price, and tags a mod without one', () => {
     const at = (extra: object) => { const m = { ...market, items: { ...market.items, primed_flow: item(20, 30, extra) } } as unknown as Market; return deskRow(m, boardRows(m, buildBrowseIndex(m), ['primed_flow'])[0]!).maxed; };
-    expect(at({ ranked: { rank: 5, vol: 0, median_now: 115, median_90d: 28 } })).toEqual({ rank: 5, price: 28, quiet: true });
-    expect(at({ max_rank: 10 })).toEqual({ rank: 10, price: null, quiet: true });
+    expect(at({ ranked: { rank: 5, vol: 0, median_now: 115, median_90d: 28 } })).toEqual({ rank: 5, price: 28 });
+    expect(at({ max_rank: 10 })).toEqual({ rank: 10, price: null });
   });
 
   it('drops a Resurgence order at the rotation\'s own hour', () => {
