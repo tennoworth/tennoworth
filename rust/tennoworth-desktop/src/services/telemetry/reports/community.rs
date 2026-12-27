@@ -1,7 +1,7 @@
 //! What players' reported riven sales fetched, per weapon and verdict, shown
 //! beside DE's weekly band. Display only: contributor ids are free to make, so
-//! these prices never feed advice; tests/report_prices_unused.rs lists this
-//! file as the one display-only reader.
+//! these prices never feed advice; scripts/check-report-prices.ts lists the
+//! files that carry and show them.
 
 use crate::services::telemetry::usage;
 use serde::{Deserialize, Serialize};

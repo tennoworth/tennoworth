@@ -1,0 +1,39 @@
+{
+  "_comment": "How old the year of price history may be and still decide advice, read by market-domain advisor::advise_slugs. The host publishes one new day a night (its source posts a day once it is over), so a copy normally ends one or two days back. Replaying the year to 2026-12-22 for the primes the calendar dates, whether a price is falling over 30 days came out differently on a history 2 days late 7% of the time, 4 days late 12%, 7 days late 18%, 14 days late 30%. max_days 5 rides out three missed nights in a row and stops while about one answer in nine would be wrong; past it the falling and year-high answers are withheld and the player is told.",
+  "max_days": 5,
+  "now": "2026-08-20T12:00:00Z",
+  "cases": [
+    {
+      "name": "published last night",
+      "through": "2026-08-19",
+      "current": true
+    },
+    {
+      "name": "three nights missed",
+      "through": "2026-08-15",
+      "current": true
+    },
+    {
+      "name": "four nights missed",
+      "through": "2026-08-14",
+      "current": false
+    },
+    {
+      "name": "weeks old",
+      "through": "2026-07-01",
+      "current": false
+    },
+    {
+      "name": "no last day named, so the last entry's day counts",
+      "through": null,
+      "start": "2026-07-21",
+      "current": true
+    },
+    {
+      "name": "no last day named, and the last entry is old",
+      "through": null,
+      "start": "2026-06-21",
+      "current": false
+    }
+  ]
+}

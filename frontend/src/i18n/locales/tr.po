@@ -533,11 +533,12 @@ msgctxt "format.loadout.other"
 msgid "another loadout"
 msgstr ""
 
-#. "Keep copies" is a setting: how many copies of each item the player keeps instead of selling.
+#. “What I’m keeping” names the strip and editor of the keep rules (keep.title).
 #, fuzzy
+#| msgid "{count, plural, one {# copy held back by the Keep copies reserve - not counted as sellable.} other {# copies held back by the Keep copies reserve - not counted as sellable.}}"
 msgctxt "format.keptNote"
-msgid "{count, plural, one {# copy held back by the Keep copies reserve - not counted as sellable.} other {# copies held back by the Keep copies reserve - not counted as sellable.}}"
-msgstr "{count, plural, one {# kopya “Kopya sakla” rezervi nedeniyle tutuluyor - satılabilir sayılmaz.} other {# kopya “Kopya sakla” rezervi nedeniyle tutuluyor - satılabilir sayılmaz.}}"
+msgid "{count, plural, one {# copy held back by “What I’m keeping” - not counted as sellable.} other {# copies held back by “What I’m keeping” - not counted as sellable.}}"
+msgstr "{count, plural, one {# kopya “Sakladıklarım” rezervi nedeniyle tutuluyor - satılabilir sayılmaz.} other {# kopya “Sakladıklarım” rezervi nedeniyle tutuluyor - satılabilir sayılmaz.}}"
 
 #. Sell view heading.
 #, fuzzy
@@ -693,17 +694,19 @@ msgctxt "sell.dismiss"
 msgid "Dismiss"
 msgstr "Kapat"
 
-#. Suggestion card heading.
+#. Warning card heading: no copies are held back from selling.
 #, fuzzy
+#| msgid "Keep copies on by default."
 msgctxt "sell.keepNudgeTitle"
-msgid "Keep copies on by default."
-msgstr "Kopya saklamayı varsayılan olarak aç."
+msgid "Nothing is being kept"
+msgstr "Hiçbir şey saklanmıyor"
 
-#. Suggestion card. "Keep copies" and "Filters" are control names.
+#. Warning card, above a button that opens the keep editor.
 #, fuzzy
+#| msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy - set <code>Keep copies</code> to 1 in Filters."
 msgctxt "sell.keepNudgeBody"
-msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy - set <code>Keep copies</code> to 1 in Filters."
-msgstr "Her ögeden bir kopyayı ayır, böylece ucuza kapan biri son kopyanı elinden alamaz - Filtreler bölümünde <code>Keep copies</code> değerini 1 yap."
+msgid "TennoWorth may offer your last copy of anything. Dismissing this card leaves it that way."
+msgstr "TennoWorth herhangi bir ögenin son kopyasını satışa sunabilir. Bu kartı kapatmak bunu değiştirmez."
 
 #. Error banner; error is a technical message.
 #, fuzzy
@@ -753,6 +756,49 @@ msgctxt "sell.noPicksBody"
 msgid "Nothing owned is a pick today - check the table below for the rest."
 msgstr "Bugün sahip olduğun hiçbir şey öneri değil - geri kalanı için aşağıdaki tabloya bak."
 
+#. Card heading when the filters or preset hide the top picks.
+#, fuzzy
+msgctxt "sell.noPicksViewTitle"
+msgid "No picks in this view."
+msgstr "Bu görünümde seçim yok."
+
+#. Card text. Default is the preset name; translate it as the preset is.
+#, fuzzy
+msgctxt "sell.noPicksViewBody"
+msgid "These filters hide your picks. The Default preset shows them."
+msgstr "Bu filtreler seçimlerini gizliyor. Varsayılan ön ayarı onları gösterir."
+
+#. Card heading when keep rules or listings hold every item worth listing; cheaper items may still be free.
+#, fuzzy
+#| msgid "Nothing you own is free to sell."
+msgctxt "sell.noPicksHeldTitle"
+msgid "Nothing worth listing is free to sell."
+msgstr "Listelemeye değer hiçbir şey satışa açık değil."
+
+#. Card text.
+#, fuzzy
+msgctxt "sell.noPicksHeldBody"
+msgid "Your keep rules hold the items worth listing, or they are already listed."
+msgstr "Listelemeye değer olanları saklama kuralların tutuyor ya da zaten listedeler."
+
+#. Card text beside the Back to Default button. Min owned is the filter name; translate both as they are.
+#, fuzzy
+msgctxt "sell.noPicksMinOwnedBody"
+msgid "These filters hide your picks. Back to Default shows them and puts Min owned back to 1."
+msgstr "Bu filtreler seçimlerini gizliyor. Varsayılan ön ayarına dönmek onları gösterir ve Min. sahip olunan filtresini 1 yapar."
+
+#. Card heading while the copies that can be sold are unknown.
+#, fuzzy
+msgctxt "sell.noPicksUnknownTitle"
+msgid "Picks wait for your quantities."
+msgstr "Seçimler miktarlarını bekliyor."
+
+#. Card text.
+#, fuzzy
+msgctxt "sell.noPicksUnknownBody"
+msgid "How many copies you can sell is not known yet."
+msgstr "Kaç kopya satabileceğin henüz bilinmiyor."
+
 #. Heading of the best items to sell now.
 #, fuzzy
 msgctxt "sell.topPicks"
@@ -783,6 +829,13 @@ msgctxt "sell.restore"
 msgid "restore"
 msgstr "geri getir"
 
+#. After the explanation of “slow to sell”, on a Top pick.
+#, fuzzy
+#| msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
+msgctxt "sell.slowPick"
+msgid "Still a pick: Top picks need at least {minVol} sales in 48 hours and a Priority of {minScore}, and it has both."
+msgstr "Yine de bir öneri: En iyi öneriler 48 saatte en az {minVol} satış ve {minScore} öncelik ister; bunda ikisi de var."
+
 #. Line under "Top picks".
 #, fuzzy
 #| msgid "Best sells right now: sell-now advice first, then by priority."
@@ -806,8 +859,8 @@ msgstr "Hafta sonu: hafta içine göre yaklaşık dörtte bir daha fazla alıcı
 #, fuzzy
 #| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Rows the Advice column says to wait on, and slow sellers, are left out."
-msgstr "Aşağıdaki tabloyla aynı öncelik: fiyat × olası satış × sınırlı bir DE kullanım ağırlığı. Günlük beklenen platin değildir. Seçimler ayrıca en az 3 işlem/48 sa ve {minScore} öncelik puanı gerektirir. Tavsiye sütununun bekle dediği satırlar ve yavaş satanlar dışarıda kalır."
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Rows the Advice column says to wait on are left out."
+msgstr "Aşağıdaki tabloyla aynı öncelik: fiyat × olası satış × sınırlı bir DE kullanım ağırlığı. Günlük beklenen platin değildir. Seçimler ayrıca en az 3 işlem/48 sa ve {minScore} öncelik puanı gerektirir. Tavsiye sütununun bekle dediği satırlar dışarıda kalır."
 
 #. Tooltip on the trades-left line.
 #, fuzzy
@@ -996,19 +1049,6 @@ msgctxt "sell.tradeRangeTitle"
 msgid "Bulk items move up to 6 copies per trade, others one. warframe.market says which while you’re signed in."
 msgstr "Toplu eşyalar takas başına 6 adede kadar, diğerleri birer birer gider. Giriş yaptığın sürece hangisinin geçerli olduğunu warframe.market söyler."
 
-#. Tag: few trades, so a buyer may take a while.
-#. Max 8 characters.
-#, fuzzy
-msgctxt "sell.thin"
-msgid "thin"
-msgstr "az"
-
-#. Tooltip on the "thin" tag.
-#, fuzzy
-msgctxt "sell.thinTitle"
-msgid "Below the {floor}-trade/48h liquidity floor - expect to wait for a buyer."
-msgstr "{floor} takas/48sa likidite tabanının altında - alıcı için beklemen gerekebilir."
-
 #. Why a pick is suggested.
 #, fuzzy
 msgctxt "sell.reasonPeakUp"
@@ -1023,9 +1063,10 @@ msgstr "90 günlük zirvesine yakın - ilana koymak için iyi bir an"
 
 #. Why a pick is suggested although its price is low.
 #, fuzzy
+#| msgid "Near its 90-day low on heavy selling - about half of drops like this recover within a month, so waiting is a gamble"
 msgctxt "sell.reasonDrop"
-msgid "Near its 90-day low on heavy selling - about half of drops like this recover within a month, so waiting is a gamble"
-msgstr "Yoğun satış yüzünden 90 günlük en düşük seviyesine yakın - bunun gibi düşüşlerin yaklaşık yarısı bir ay içinde toparlanır, yani beklemek bir kumar"
+msgid "Near its 90-day low on heavy selling - fewer than half of drops like this recover within a month, so waiting is a gamble"
+msgstr "Yoğun satış yüzünden 90 günlük en düşük seviyesine yakın - bunun gibi düşüşlerin yarısından azı bir ay içinde toparlanır, yani beklemek bir kumar"
 
 #. Why a pick is suggested.
 #, fuzzy
@@ -1038,6 +1079,55 @@ msgstr "90 günlük ortalamasına göre %{pct} yukarıda"
 msgctxt "sell.reasonDown"
 msgid "Down {pct}% vs its 90-day baseline"
 msgstr "90 günlük ortalamasına göre %{pct} aşağıda"
+
+#. Why a pick is suggested: a new prime. d = days. Keep it short; a price move such as "down 14%" may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.released"
+msgid "Released {days} d ago: new primes lose value"
+msgstr "{days} g önce çıktı: yeni Prime'lar değer kaybeder"
+
+#. Why a pick is suggested: the prime returned to the drop tables for good. d = days. Keep it short; a price move may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.unvaulted"
+msgid "Unvaulted {days} d ago: supply is growing"
+msgstr "{days} g önce kasadan çıktı: arz artıyor"
+
+#. Why a pick is suggested: Prime Resurgence sells this prime until the date. Resurgence is a game event (Prime Resurgence). Keep it short; a price move may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.reprint"
+msgid "Resurgence until {date}: supply is growing"
+msgstr "Resurgence {date} kadar: arz artıyor"
+
+#. Why a pick is suggested: relics Prime Resurgence sells drop this item until the date. Keep it short; a price move may follow it.
+#. Max 54 characters.
+#, fuzzy
+msgctxt "sell.why.relicReprint"
+msgid "Resurgence relics until {date}: supply is growing"
+msgstr "Resurgence relikleri {date}: arz artıyor"
+
+#. Why a pick is suggested: the price is close to its highest in a year. A price move may follow it.
+#. Max 40 characters.
+#, fuzzy
+msgctxt "sell.why.yearHigh"
+msgid "At {pct}% of its 1-year high"
+msgstr "Yıllık zirvesinin %{pct} seviyesinde"
+
+#. After the reason a pick is suggested, joined by " · ": today's price against its 90-day median.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sell.move.up"
+msgid "up {pct}%"
+msgstr "%{pct} yukarıda"
+
+#. After the reason a pick is suggested, joined by " · ": today's price against its 90-day median.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sell.move.down"
+msgid "down {pct}%"
+msgstr "%{pct} aşağıda"
 
 #. Why a pick is suggested.
 #, fuzzy
@@ -1123,6 +1213,55 @@ msgctxt "sell.makeVisibleLabel"
 msgid "Make {item} visible to buyers"
 msgstr "Alıcılara görünür yap: {item}"
 
+#. Screen reader name of the line that says some listings are hidden.
+#, fuzzy
+msgctxt "sell.hiddenListings"
+msgid "Hidden listings"
+msgstr "Gizli ilanlar"
+
+#. Line in Sell. The names follow after " · ".
+#, fuzzy
+msgctxt "sell.hiddenFromBuyers"
+msgid "{count, plural, one {# listing is hidden from buyers} other {# listings are hidden from buyers}}"
+msgstr "{count, plural, one {# ilan alıcılardan gizli} other {# ilan alıcılardan gizli}}"
+
+#. One hidden listing in that line: how many copies, and the price buyers would see. " / 6 units" follows when copies sell in lots.
+#, fuzzy
+msgctxt "sell.hiddenNamed"
+msgid "{item} ×{quantity} at {price}p"
+msgstr "{item} ×{quantity}, {price}p"
+
+#. After "Could not make visible:": the listing no longer has the quantity or price shown.
+#, fuzzy
+msgctxt "sell.hiddenChanged"
+msgid "the listing changed. Check it, then press again."
+msgstr "ilan değişti. Kontrol edip yeniden bas."
+
+#. After "Could not make visible:": the listings are read and checked against the inventory again first, and that failed.
+#, fuzzy
+msgctxt "sell.hiddenUnchecked"
+msgid "your listings could not be checked just now."
+msgstr "ilanların şu anda kontrol edilemedi."
+
+#. After the hidden listings line when showing them failed; error is a technical message.
+#, fuzzy
+msgctxt "sell.hiddenFailed"
+msgid "Could not make visible: {error}"
+msgstr "Görünür yapılamadı: {error}"
+
+#. Button beside Make visible: leave these listings hidden and stop mentioning them.
+#. Max 18 characters.
+#, fuzzy
+msgctxt "sell.keepHidden"
+msgid "Keep hidden"
+msgstr "Gizli tut"
+
+#. Tooltip on Keep hidden.
+#, fuzzy
+msgctxt "sell.keepHiddenTitle"
+msgid "Leaves them hidden and stops mentioning them here. My orders still shows them."
+msgstr "Gizli bırakır ve burada bir daha anmaz. “Siparişlerim” onları göstermeye devam eder."
+
 #. Button: list one pick on warframe.market.
 #. Max 8 characters.
 #, fuzzy
@@ -1179,11 +1318,11 @@ msgctxt "sell.closeFilters"
 msgid "Close filters"
 msgstr "Filtreleri kapat"
 
-#. Filter: minimum average price.
+#. Filter: minimum price a copy would sell for.
 #, fuzzy
-msgctxt "sell.minAvgPrice"
-msgid "Min avg price"
-msgstr "Min. ort. fiyat"
+msgctxt "sell.minPrice"
+msgid "Min price"
+msgstr "En az fiyat"
 
 #. Filter: minimum copies owned.
 #, fuzzy
@@ -1193,21 +1332,16 @@ msgstr "Min. sahip olunan"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Hides items you own fewer copies of than this. Set to 2 to keep one of each for yourself."
 msgctxt "sell.minOwnedTitle"
-msgid "Hides items you own fewer copies of than this. Set to 2 to keep one of each for yourself."
-msgstr "Bundan daha az kopyasına sahip olduğun ögeleri gizler. Her birinden birini kendine ayırmak için 2 yap."
+msgid "Hides items you own fewer copies of than this. It holds no copies back from selling."
+msgstr "Bundan daha az kopyasına sahip olduğun ögeleri gizler. Hiçbir kopyayı satıştan ayırmaz."
 
-#. Filter: copies of each item held back from selling.
+#. Tooltip in Filters, on the button that opens the keep editor.
 #, fuzzy
-msgctxt "sell.keepCopies"
-msgid "Keep copies"
-msgstr "Kopya sakla"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "sell.keepCopiesTitle"
-msgid "Copies of each item to hold back from selling. Set to 1 to never list your last copy. Unlike Min owned (which only hides rows from this table), this changes what's actually listable."
-msgstr "Her ögeden satıştan ayrılacak kopya sayısı. Son kopyanı asla ilana koymamak için 1 yap. Min. sahip olunan filtresinin aksine (yalnızca bu tablodaki satırları gizler), bu ayar gerçekten neyin ilana konabileceğini değiştirir."
+msgctxt "sell.keepFromFilters"
+msgid "Copies to hold back from selling. Filters only hide rows from this table."
+msgstr "Satılmayacak kopyalar. Filtreler yalnızca bu tablodaki satırları gizler."
 
 #. Filter: item type.
 #, fuzzy
@@ -1358,21 +1492,16 @@ msgstr "Bu filtreyi kaldır"
 
 #. Filter chip.
 #, fuzzy
+#| msgid "min avg ≥ {price}p"
 msgctxt "sell.chipMinPrice"
-msgid "min avg ≥ {price}p"
-msgstr "min. ort. ≥ {price}p"
+msgid "price ≥ {price}p"
+msgstr "fiyat ≥ {price}p"
 
 #. Filter chip.
 #, fuzzy
 msgctxt "sell.chipMinOwned"
 msgid "min owned ≥ {count}"
 msgstr "min. sahip ≥ {count}"
-
-#. Filter chip.
-#, fuzzy
-msgctxt "sell.chipKeep"
-msgid "{count, plural, one {keep # copy} other {keep # copies}}"
-msgstr "{count, plural, one {# kopya sakla} other {# kopya sakla}}"
 
 #. Filter chip.
 #, fuzzy
@@ -1413,6 +1542,12 @@ msgctxt "sell.stillCalculating"
 msgid "Sale values are still calculating."
 msgstr "Satış değerleri hâlâ hesaplanıyor."
 
+#. Beside List on WFM in the Ducats preset, when every part belongs to a complete set worth more than its parts; each row has its own List button.
+#, fuzzy
+msgctxt "sell.onlySetParts"
+msgid "These parts make sets that sell better whole. List one from its row."
+msgstr "Bu parçalar bütün hâlde daha iyi satan setlerin parçası. Tekini kendi satırından listeleyebilirsin."
+
 #. Beside List on WFM.
 #, fuzzy
 msgctxt "sell.nothingToList"
@@ -1451,9 +1586,10 @@ msgstr "hiç güncellenmedi"
 
 #. Empty state heading.
 #, fuzzy
+#| msgid "{count} sellable items are under {price}p average."
 msgctxt "sell.emptyPriceTitle"
-msgid "{count} sellable items are under {price}p average."
-msgstr "Satılabilir ögelerden {count} tanesinin ortalaması {price}p altında."
+msgid "{count} sellable items would sell for under {price}p."
+msgstr "Satılabilir ögelerden {count} tanesi {price}p altına satılırdı."
 
 #. Empty state.
 #, fuzzy
@@ -1547,8 +1683,9 @@ msgstr "Sahip olduğun hiçbir şey Trend likidite tabanını geçmiyor."
 
 #. Empty state.
 #, fuzzy
+#| msgid "Trending hides thin-volume rows and penny items so the Δ-sort surfaces real movers."
 msgctxt "sell.emptyTrendingBody"
-msgid "Trending hides thin-volume rows and penny items so the Δ-sort surfaces real movers."
+msgid "Trending hides rows with few sales and penny items so the Δ-sort surfaces real movers."
 msgstr "Trend, düşük hacimli satırları ve kuruşluk ögeleri gizler; böylece Δ sıralaması gerçekten hareket edenleri öne çıkarır."
 
 #. Empty state heading.
@@ -1587,6 +1724,18 @@ msgstr "Ducat değeri olan Prime parçan yok."
 msgctxt "sell.emptyDucatsBody"
 msgid "Ducats are Baro Ki'Teer's currency - only prime parts and blueprints carry them."
 msgstr "Ducat, Baro Ki'Teer'in para birimidir - yalnızca Prime parçalar ve kalıplar Ducat değeri taşır."
+
+#. Empty state heading in the Ducats preset.
+#, fuzzy
+msgctxt "sell.emptyReservedTitle"
+msgid "{count, plural, one {Nothing free to scrap: # ducat item is held back.} other {Nothing free to scrap: # ducat items are held back.}}"
+msgstr "{count, plural, one {Verecek bir şey yok: # ducat eşyası tutuluyor.} other {Verecek bir şey yok: # ducat eşyası tutuluyor.}}"
+
+#. Empty state.
+#, fuzzy
+msgctxt "sell.emptyReservedBody"
+msgid "Your keep rules hold every copy, or they are already listed."
+msgstr "Saklama kuralların tüm kopyaları tutuyor ya da zaten listedeler."
 
 #. Empty state heading.
 #, fuzzy
@@ -1759,9 +1908,10 @@ msgstr "Varsayılan"
 
 #. Preset explanation.
 #, fuzzy
+#| msgid "averaging 5p or more, best first · items you keep are dimmed"
 msgctxt "sell.preset.default.hint"
-msgid "averaging 5p or more, best first · items you keep are dimmed"
-msgstr "ortalaması 5p veya üzeri, en iyisi önce · sakladığın ögeler soluk görünür"
+msgid "selling for 5p or more, best first · items you keep are dimmed"
+msgstr "5p veya üzerine satılanlar, en iyisi önce · sakladığın ögeler soluk görünür"
 
 #. Preset button: duplicate mods and arcanes.
 #. Max 12 characters.
@@ -1970,9 +2120,10 @@ msgstr "warframe.market'teki görünen ad. İlanı açmak için tıkla."
 
 #. Column guide: Own.
 #, fuzzy
+#| msgid "How many copies you own in your inventory. When the \"Keep copies\" reserve is set above 0, the sellable count (owned minus the reserve) shows alongside it. Leveled copies (any XP) can’t be traded in-game at all, so they’re held back the same way - shown as \"leveled\" rather than \"kept\"."
 msgctxt "table.help.owned"
-msgid "How many copies you own in your inventory. When the \"Keep copies\" reserve is set above 0, the sellable count (owned minus the reserve) shows alongside it. Leveled copies (any XP) can’t be traded in-game at all, so they’re held back the same way - shown as \"leveled\" rather than \"kept\"."
-msgstr "Envanterinde sahip olduğun kopya sayısı. “Kopya sakla” rezervi 0'ın üzerindeyse, satılabilir sayı (sahip olunan eksi rezerv) yanında gösterilir. Seviye atlatılmış kopyalar (herhangi bir XP) oyunda hiç takas edilemez, bu yüzden aynı şekilde ayrılır - “saklanan” yerine “seviyeli” olarak gösterilir."
+msgid "How many copies you own in your inventory. When “What I’m keeping” holds copies back, the sellable count (owned minus those) shows alongside it. Leveled copies (any XP) can’t be traded in-game at all, so they’re held back the same way - shown as \"leveled\" rather than \"kept\"."
+msgstr "Envanterinde sahip olduğun kopya sayısı. “Sakladıklarım” rezervi 0'ın üzerindeyse, satılabilir sayı (sahip olunan eksi rezerv) yanında gösterilir. Seviye atlatılmış kopyalar (herhangi bir XP) oyunda hiç takas edilemez, bu yüzden aynı şekilde ayrılır - “saklanan” yerine “seviyeli” olarak gösterilir."
 
 #. Column guide: Δ.
 #, fuzzy
@@ -2007,9 +2158,10 @@ msgstr "En düşük güncel satış fiyatı: oyunda / çevrimiçi oyunculardan g
 
 #. Column guide: how to read Low ask.
 #, fuzzy
+#| msgid "what you can realistically clear at right now"
 msgctxt "table.help.low_sell.dir"
-msgid "what you can realistically clear at right now"
-msgstr "şu an gerçekçi olarak satabileceğin fiyat"
+msgid "the price to match to sell first"
+msgstr "ilk satan olmak için eşitlenecek fiyat"
 
 #. Column guide: Top buy.
 #, fuzzy
@@ -2025,9 +2177,10 @@ msgstr "anında satış tavanı"
 
 #. Column guide: Vol 48h.
 #, fuzzy
+#| msgid "Trades closed in the last 48 h."
 msgctxt "table.help.volume_48h"
-msgid "Trades closed in the last 48 h."
-msgstr "Son 48 saatte kapanan takaslar."
+msgid "Trades closed in the last 48 h. Under {volume}, the item is slow to sell: expect to wait for a buyer, and treat the price as a guess."
+msgstr "Son 48 saatte kapanan takaslar. {volume} altında eşya yavaş satılır: alıcı beklemen gerekebilir; fiyatı tahmin olarak gör."
 
 #. Column guide: how to read Vol 48h.
 #, fuzzy
@@ -2051,14 +2204,15 @@ msgstr "> 1 = alıcılar satıcılardan fazla"
 #, fuzzy
 #| msgid "Sellable copies × the 48 h average trade price. Optimistic - selling many copies usually clears below the average."
 msgctxt "table.help.potential_plat"
-msgid "Sellable copies × the Avg price (the 48 h average, or the 90-day median for an item with no trade in 48 h). Optimistic - selling many copies usually clears below the average."
-msgstr "Satılabilir kopyalar × 48 saatlik ortalama takas fiyatı (48 saatte takası olmayan eşyada 90 günlük medyan). İyimser - çok sayıda kopya satmak genelde ortalamanın altında kapanır."
+msgid "Sellable copies × the clearing price, what each copy would likely sell for: the lowest ask, corrected when a lone listing is far from the usual price, or the recent median when nobody is selling. Selling many copies takes time and can push the price down."
+msgstr "Satılabilir kopya × satış fiyatı, yani bir kopyanın muhtemelen satılacağı fiyat: en düşük satış ilanı; tek bir ilan olağan fiyattan çok uzaksa düzeltilir, satan yoksa son medyan kullanılır. Çok sayıda kopya satmak zaman alır ve fiyatı düşürebilir."
 
 #. Column guide: how to read Stack value.
 #, fuzzy
+#| msgid "upper bound, not realistic"
 msgctxt "table.help.potential_plat.dir"
-msgid "upper bound, not realistic"
-msgstr "üst sınır, gerçekçi değil"
+msgid "what the copies would likely bring, not what buyers offer now"
+msgstr "kopyaların muhtemelen getireceği tutar, alıcıların şu anki teklifi değil"
 
 #. Column guide: Raw value.
 #, fuzzy
@@ -2075,10 +2229,10 @@ msgstr "aktif satış ilanı yoksa Satılabilir × Ort. değerine döner"
 
 #. Column guide: Priority. Keep the formula as written.
 #, fuzzy
-#| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
+#| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
-msgstr "Öncelik sıralaması, günlük beklenen platin değil. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; ardından DE kullanımı 0,75×–1,25× sınırlı bir ağırlık uygular. Eksik ya da geçersiz kullanım nötrdür. Satış fiyatı en düşük canlı tekliftir; bu teklif tek başına bir trol kırması ise 90 günlük medyana çekilir, böylece 1p'lik bir ilan satırı batırmaz. 48 saatte 3 işlemin altındaki öğeler önceliğini korur ve \"yavaş satar\" etiketi alır, ama en iyi seçimlerin dışında kalır."
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority but stay out of Top Picks."
+msgstr "Öncelik sıralaması, günlük beklenen platin değil. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; ardından DE kullanımı 0,75×–1,25× sınırlı bir ağırlık uygular. Eksik ya da geçersiz kullanım nötrdür. Satış fiyatı, öğenin son dönemde satıldığı fiyatla karşılaştırılan en düşük canlı tekliftir: bunun üçte birinin altındaki teklifin yerine bu fiyat geçer, 1,5× üzerindeki teklif orada sınırlanır; böylece tek bir trol ya da hayali ilan satırı oynatmaz. 48 saatte 3 işlemin altındaki öğeler önceliğini korur, ama en iyi seçimlerin dışında kalır."
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -2129,12 +2283,18 @@ msgctxt "table.help.delta_90d_pct.dir"
 msgid "▲ = price rising into a peak (sell now); ▼ = sliding"
 msgstr "▲ = fiyat zirveye doğru çıkıyor (şimdi sat); ▼ = düşüyor"
 
+#. Column guide: Played. fast, cheap, niche and slow are the words the column shows.
+#, fuzzy
+msgctxt "table.help.usage"
+msgid "How much players use the item: its share of all use in its category over the latest year Digital Extremes has published. ↑ marks a part, which shows the share of its set. The word sets that against sales: “{fast}” is played and selling, “{cheap}” is also priced under its usual level, “{niche}” sells though few players used it that year, and “{slow}” has under {volume} sales in 48 hours. A prime that came out during that year with a low share gets no word, because the share covers only part of the year."
+msgstr "Oyuncuların eşyayı ne kadar kullandığı: Digital Extremes'in yayımladığı son yılda kategorisindeki kullanım payı. ↑ bir parçayı gösterir ve setinin payını verir. Kelime bunu satışlarla karşılaştırır: “{fast}” kullanılıyor ve satılıyor, “{cheap}” ayrıca olağan düzeyinin altında, “{niche}” o yıl az kişi kullansa da satılıyor, “{slow}” ise 48 saatte {volume} satıştan az. O yıl çıkan ve payı düşük bir Prime kelime almaz, çünkü pay yılın yalnızca bir bölümünü kapsar."
+
 #. Column guide: Advice. "Sell now" and "Wait" are the two verdicts the column shows.
 #, fuzzy
 #| msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
 msgctxt "table.help.advice"
-msgid "One answer per row, with its reason under it. For primes with dated events (release decay, Resurgence reprints, post-vault ramps) the prime calendar decides first, because it knows what supply is coming. Otherwise the price's place in its 90-day range decides: near the high says sell now, a dip near the low says wait. A price falling on heavy selling gets no verdict, because only about half of those recover, and neither does a Resurgence reprint while its price holds below its high: the row names the reprint instead. Hover the advice for the numbers behind it. Advice only - nothing is automated."
-msgstr "Her satıra tek yanıt, nedeni altında. Tarihli olayları olan primelarda (çıkış sonrası düşüş, Resurgence yeniden basımları, kasa sonrası yükseliş) önce prime takvimi karar verir, çünkü hangi arzın geleceğini bilir. Aksi halde fiyatın 90 günlük aralıktaki yeri karar verir: zirveye yakınsa şimdi sat, dibe yakın bir düşüşse bekle. Yoğun satışla düşen bir fiyat karar almaz, çünkü bunların yalnızca yarısı kadarı toparlanır; fiyatı zirvesinin altında tutunan bir Resurgence yeniden basımı da almaz: satır bunun yerine yeniden basımı belirtir. Rakamlar için tavsiyenin üzerine gelin. Yalnızca tavsiyedir; hiçbir şey otomatik yapılmaz."
+msgid "One answer per row, with its reason under it. For primes with dated events (release decay, Resurgence reprints, post-vault ramps) the prime calendar decides first, because it knows what supply is coming. Otherwise the price's place in its 90-day range decides: near the high says sell now, a dip near the low says wait. A price falling on heavy selling gets no verdict, because fewer than half of those recover, and neither does a Resurgence reprint while its price holds below its high: the row names the reprint instead. Hover the advice for the numbers behind it. Advice only - nothing is automated."
+msgstr "Her satıra tek yanıt, nedeni altında. Tarihli olayları olan primelarda (çıkış sonrası düşüş, Resurgence yeniden basımları, kasa sonrası yükseliş) önce prime takvimi karar verir, çünkü hangi arzın geleceğini bilir. Aksi halde fiyatın 90 günlük aralıktaki yeri karar verir: zirveye yakınsa şimdi sat, dibe yakın bir düşüşse bekle. Yoğun satışla düşen bir fiyat karar almaz, çünkü bunların yarısından azı toparlanır; fiyatı zirvesinin altında tutunan bir Resurgence yeniden basımı da almaz: satır bunun yerine yeniden basımı belirtir. Rakamlar için tavsiyenin üzerine gelin. Yalnızca tavsiyedir; hiçbir şey otomatik yapılmaz."
 
 #. Column guide: how to read Advice.
 #, fuzzy
@@ -2191,48 +2351,13 @@ msgctxt "table.unit.platPer100Ducats"
 msgid "plat / 100 ducats"
 msgstr "plat / 100 Ducat"
 
-#. Filter chip: price near its 90-day high, the reason the Advice column says "Sell now".
-#. Max 10 characters.
-#, fuzzy
-#| msgid "peak"
-msgctxt "table.pill.peak"
-msgid "near high"
-msgstr "zirvede"
-
-#. Tooltip of the near high filter chip.
-#, fuzzy
-msgctxt "table.pill.peak.what"
-msgid "Price near its 90-day high - a good moment to sell"
-msgstr "Fiyat 90 günlük zirvesine yakın - satmak için iyi bir an"
-
-#. Filter chip: price in a dip near its 90-day low, the reason the Advice column says "Wait".
-#. Max 10 characters.
-#, fuzzy
-#| msgid "hold"
-msgctxt "table.pill.hold"
-msgid "dip"
-msgstr "dipte"
-
-#. Tooltip of the dip filter chip.
-#, fuzzy
-#| msgid "Price near its 90-day low (e.g. Baro just flooded it) - usually recovers, consider waiting"
-msgctxt "table.pill.hold.what"
-msgid "Price near its 90-day low on ordinary volume - about 9 in 10 dips like this recover within a month, consider waiting"
-msgstr "Fiyat 90 günlük dibine yakın (ör. Baro piyasayı yeni doldurdu) - genelde toparlanır, beklemeyi düşün"
-
-#. Filter chip, and a muted word in a narrow Advice column: price near its 90-day low on heavy selling, waiting may not pay.
+#. Choice in the Advice filter, and a muted word in a narrow Advice column: price near its 90-day low on heavy selling, waiting may not pay.
 #. Max 10 characters.
 #, fuzzy
 #| msgid "drop"
 msgctxt "table.pill.drop"
 msgid "falling"
 msgstr "düşüyor"
-
-#. Tooltip of the falling filter chip.
-#, fuzzy
-msgctxt "table.pill.drop.what"
-msgid "Price near its 90-day low while it sells at 3x its normal pace - only about half of these recover within a month"
-msgstr "Fiyat 90 günlük en düşük seviyesine yakın ve normal hızının 3 katı hızla satılıyor - bunların yalnızca yaklaşık yarısı bir ay içinde toparlanır"
 
 #. Badge and filter chip: many sellers at almost the same price.
 #. Max 10 characters.
@@ -2247,19 +2372,24 @@ msgctxt "table.pill.crowded.what"
 msgid "20 or more sellers within 10% of each other - buyers take the cheapest, so match the lowest ask to sell first"
 msgstr "Birbirine %10 içinde 20 veya daha fazla satıcı var - alıcılar en ucuzunu alır, önce satmak için en düşük satış fiyatına eşitle"
 
-#. Tag beside an item name and filter chip: the item sells slowly. A fact about the item, not an instruction.
-#. Max 12 characters.
+#. Label on an item that rarely sells: under its sales figure, beside its name, and as a filter chip. A fact about the item, not an instruction.
+#. Max 14 characters.
 #, fuzzy
-#| msgid "patience"
-msgctxt "table.pill.patience"
-msgid "slow seller"
-msgstr "yavaş satar"
+msgctxt "table.slow"
+msgid "slow to sell"
+msgstr "yavaş satılır"
 
-#. Tooltip of the slow seller filter chip.
+#. Explanation of “slow to sell” for one item.
 #, fuzzy
-msgctxt "table.pill.patience.what"
-msgid "Barely trades (under 3 sales in 48h) - listing it works, selling it takes a while"
-msgstr "Neredeyse hiç takas edilmiyor (48 saatte 3'ten az satış) - ilana koymak işe yarar, satılması zaman alır"
+msgctxt "table.slow.why"
+msgid "{count, plural, =0 {No sales} one {# sale} other {# sales}} in 48 hours. Expect to wait for a buyer, and treat the price as a guess."
+msgstr "48 saatte {count, plural, =0 {satış yok} one {# satış} other {# satış}}. Alıcı beklemen gerekebilir; fiyatı tahmin olarak gör."
+
+#. Tooltip of the “slow to sell” filter chip.
+#, fuzzy
+msgctxt "table.slow.what"
+msgid "Under {volume} sales in 48 hours - expect to wait for a buyer"
+msgstr "48 saatte {volume} satıştan az - alıcı beklemen gerekebilir"
 
 #. Badge and filter chip: a prime no longer obtainable.
 #. Max 10 characters.
@@ -2279,7 +2409,7 @@ msgctxt "table.badge.set"
 msgid "A complete set your parts make: {parts}"
 msgstr ""
 
-#. Under a set price: what its parts ask for together.
+#. Under a set price: what its parts would sell for together.
 #. Max 12 characters.
 msgctxt "table.set.partsAsk"
 msgid "parts {plat}"
@@ -2287,7 +2417,7 @@ msgstr ""
 
 #. Tooltip.
 msgctxt "table.set.partsTitle"
-msgid "What one set's worth of parts asks for together, at each part's lowest ask"
+msgid "What one set's worth of parts would likely sell for together"
 msgstr ""
 
 #. Verdict tag: sell the complete set, not its parts.
@@ -2296,7 +2426,7 @@ msgctxt "table.set.set"
 msgid "set"
 msgstr ""
 
-#. Under the set verdict: how much more the winner asks.
+#. Under the set verdict: how much more the winner would sell for.
 #. Max 8 characters.
 msgctxt "table.set.gap"
 msgid "+{plat}p"
@@ -2304,7 +2434,7 @@ msgstr ""
 
 #. Tooltip of the parts verdict.
 msgctxt "table.set.partsWinTitle"
-msgid "Its parts ask {plat}p more than the set: sell the parts."
+msgid "Its parts would sell for {plat}p more than the set: sell the parts."
 msgstr ""
 
 #. Verdict tag: sell the parts, not the set.
@@ -2315,13 +2445,20 @@ msgstr ""
 
 #. Tooltip of the set verdict.
 msgctxt "table.set.winsTitle"
-msgid "The set asks {plat}p more than its parts and sold {vol} times in 48 hours, so its parts are offered as the set."
+msgid "The set would sell for {plat}p more than its parts and sold {vol} times in 48 hours, so its parts are offered as the set."
 msgstr ""
 
 #. Tooltip of the parts verdict.
 msgctxt "table.set.closeTitle"
-msgid "The set asks only {plat}p more than its parts, or sold {vol} times in 48 hours: not enough to be worth selling as a set."
+msgid "The set would sell for only {plat}p more than its parts, or sold {vol} times in 48 hours: not enough to be worth selling as a set."
 msgstr ""
+
+#. Under a part name in the Ducats preset: how many of its copies belong to a complete set worth more than its parts.
+#, fuzzy
+#| msgid "{count, plural, one {# makes a set that sells better whole} other {# make a set that sells better whole}}"
+msgctxt "table.breaksSet"
+msgid "{count, plural, one {# belongs to a set that sells better whole} other {# belong to a set that sells better whole}}"
+msgstr "{count, plural, one {# kopya, bütün hâlde daha iyi satan bir setin parçası} other {# kopya, bütün hâlde daha iyi satan bir setin parçası}}"
 
 #. Tag on a part a set row is selling.
 #. Max 10 characters.
@@ -2409,24 +2546,25 @@ msgctxt "table.badge.aug"
 msgid "Syndicate augment mod. Typically 25,000 standing to re-purchase from the issuing syndicate (6 mainline syndicates)."
 msgstr "Sendika augment modu. Genelde veren sendikadan yeniden almak için 25.000 itibar gerekir (6 ana sendika)."
 
-#. Tooltip of the slow seller tag.
-#, fuzzy
-msgctxt "table.badge.patience"
-msgid "Volume under 2 trades/48h - listing will sit a while before clearing."
-msgstr "Hacim 2 takas/48sa altında - ilan satılmadan önce bir süre bekler."
-
 #. Tooltip of the "Wait" advice when the price decides it.
 #, fuzzy
 #| msgid "Price is near its 90-day low - you'd be selling into a trough. Common right after a Baro visit floods the mod; it typically recovers over weeks. Consider holding."
 msgctxt "table.badge.hold"
-msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider waiting."
-msgstr "Fiyat normal hacimle 90 günlük dibine yakın - bir çukura satmış olursunuz. Geçen yıl bu tür düşüşlerin yaklaşık 10'da 9'u bir ay içinde olağan fiyata yakın döndü, çoğu birkaç günde. Beklemek daha iyi olabilir."
+msgid "Price is near its 90-day low, at least a tenth under its 90-day median, on ordinary volume. Over the past year about half of dips like this were followed by a higher price over the next month, and about 1 in 6 by a lower one. Consider waiting."
+msgstr "Fiyat normal hacimle 90 günlük dibine yakın ve 90 günlük medyanının en az onda bir altında. Geçen yıl bu tür düşüşlerin yaklaşık yarısını sonraki ay daha yüksek, yaklaşık 6'da 1'ini daha düşük bir fiyat izledi. Beklemek daha iyi olabilir."
+
+#. Tooltip of the "Wait" advice when the price decides it, for an item whose usual price is 100 platinum or more.
+#, fuzzy
+msgctxt "table.badge.holdDear"
+msgid "Price is near its 90-day low, at least a tenth under its 90-day median, on ordinary volume. At around 100p and over, dips like this went on to a lower price almost as often as to a higher one over the past year, so waiting is close to a coin flip."
+msgstr "Fiyat normal hacimle 90 günlük dibine yakın ve 90 günlük medyanının en az onda bir altında. Yaklaşık 100p ve üzerinde, geçen yıl bu tür düşüşleri neredeyse daha yüksek kadar sık daha düşük bir fiyat izledi; yani beklemek neredeyse yazı tura atmak gibi."
 
 #. Tooltip of the Advice cell when the price is falling on heavy selling.
 #, fuzzy
+#| msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
 msgctxt "table.badge.drop"
-msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
-msgstr "Fiyat 90 günlük en düşük seviyesine yakın ve satış normal hızının üç katında: pazar bu ögeyi yeniden fiyatlıyor. Geçen yıl bunun gibi düşüşlerin yalnızca yaklaşık yarısı bir ay içinde olağan fiyata yakın seviyeye döndü. Beklemek bir kumar; platini istiyorsan sat."
+msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year fewer than half of drops like this were followed by a higher price over the next month, and about a third by a lower one. Waiting is a gamble; sell if you want the platinum."
+msgstr "Fiyat 90 günlük en düşük seviyesine yakın ve satış normal hızının üç katında: pazar bu ögeyi yeniden fiyatlıyor. Geçen yıl bunun gibi düşüşlerin yarısından azını sonraki ay daha yüksek, yaklaşık üçte birini daha düşük bir fiyat izledi. Beklemek bir kumar; platini istiyorsan sat."
 
 #. Tooltip of the crowded badge.
 #, fuzzy
@@ -2532,7 +2670,7 @@ msgctxt "table.leveled"
 msgid "{count} leveled"
 msgstr "{count} seviyeli"
 
-#. Own column: copies held back by the Keep copies setting.
+#. Own column: copies held back by the keep rules.
 #. Max 10 characters.
 #, fuzzy
 msgctxt "table.kept"
@@ -2583,6 +2721,31 @@ msgstr ""
 msgctxt "table.listedCount"
 msgid " · listed {count}"
 msgstr " · ilanda {count}"
+
+#. Choice in the Advice filter: every row, whatever its advice.
+#. Max 8 characters.
+#, fuzzy
+msgctxt "table.advice.any"
+msgid "Any"
+msgstr "Hepsi"
+
+#. Choice in the Advice filter: an answer the Advice column gives, such as “Sell now”, and how many rows give it.
+#, fuzzy
+msgctxt "table.advice.option"
+msgid "{answer} · {count}"
+msgstr "{answer} · {count}"
+
+#. Line under “falling” in the Advice filter list.
+#, fuzzy
+msgctxt "table.advice.fallingHint"
+msgid "Near its low on heavy selling, so waiting may not pay"
+msgstr "Yoğun satışla en düşüğüne yakın, beklemek kazandırmayabilir"
+
+#. Line under “reprint” in the Advice filter list. Prime Resurgence is a game event that sells old primes again.
+#, fuzzy
+msgctxt "table.advice.reprintHint"
+msgid "Back in Prime Resurgence, so more copies are coming"
+msgstr "Prime Resurgence'ta yeniden satışta, daha fazla kopya geliyor"
 
 #. Advice verdict: list this item now.
 #. Max 10 characters.
@@ -2693,6 +2856,12 @@ msgstr "fırsat"
 msgctxt "table.dealTitle"
 msgid "Listing's plat value is at or below 100 ducats - Baro is the better outlet for this row."
 msgstr "İlanın plat değeri 100 Ducat veya altında - bu satır için Baro daha iyi bir seçenek."
+
+#. Tooltip of the @ price in the Stack value column.
+#, fuzzy
+msgctxt "table.clearingTitle"
+msgid "Clearing price: what each copy would likely sell for"
+msgstr "Satış fiyatı: bir kopyanın muhtemelen satılacağı fiyat"
 
 #. Tooltip of the @ price.
 #, fuzzy
@@ -2964,15 +3133,14 @@ msgstr "İncelemeyi kapat"
 #. Dialog introduction during a trade session.
 #, fuzzy
 msgctxt "review.leadSession"
-msgid "New listings start <b>hidden</b>. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
-msgstr "Yeni ilanlar <b>gizli</b> başlar. Mevcut ilanlar görünürlüklerini korur. Miktarlar mevcut ilan toplamlarının yerine geçer; rütbe doğrulanmış rütbesiz seviyede kalır."
+msgid "New listings start <b>hidden</b>. Default price is the lowest live ask, checked against recent sales, so an ask far above them can't pull it up. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
+msgstr "Yeni ilanlar <b>gizli</b> başlar. Varsayılan fiyat, son satışlarla karşılaştırılan en düşük canlı ilandır; bu yüzden çok üstündeki bir ilan onu yükseltemez. Mevcut ilanlar görünürlüklerini korur. Miktarlar mevcut ilan toplamlarının yerine geçer; rütbe doğrulanmış rütbesiz seviyede kalır."
 
 #. Dialog introduction. A troll listing is an absurdly low price meant to mislead.
 #, fuzzy
-#| msgid "Review every row. Default price is the estimated clearing price - the lowest live ask, sanity-clamped against the recent median so a lone troll listing can't set it (floored at 5p). Rank 0 = unranked; set a rank only if you're listing a leveled copy. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility."
 msgctxt "review.lead"
-msgid "Review every row. Default price is the estimated clearing price - the lowest live ask, sanity-clamped against the recent median so a lone troll listing can't set it (floored at 5p). Rank 0 = unranked; a row of ranked copies names its rank after the item. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility."
-msgstr "Her satırı gözden geçir. Varsayılan fiyat tahmini satış fiyatıdır - en düşük canlı satış ilanı, tek bir trol ilanın belirleyemeyeceği şekilde son medyana göre sınırlanır (en az 5p). Rütbe 0 = rütbesiz; yalnızca seviye atlatılmış bir kopyayı ilana koyuyorsan rütbe belirle. Yeni ilanlar <b>gizli</b> olarak açılır. Güncellemeler mevcut miktarın yerine geçer ve görünürlüğü korur."
+msgid "Review every row. Default price is the estimated clearing price - the lowest live ask, checked against recent sales so a lone troll listing can't drag it down and an ask far above recent sales can't pull it up (floored at 5p). Rank 0 = unranked; a row of ranked copies names its rank after the item. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility."
+msgstr "Her satırı gözden geçir. Varsayılan fiyat tahmini satış fiyatıdır - en düşük canlı satış ilanı, tek bir trol ilanın düşüremeyeceği ve son satışların çok üstündeki bir ilanın yükseltemeyeceği şekilde son satışlarla karşılaştırılır (en az 5p). Rütbe 0 = rütbesiz; rütbeli kopyaların satırı rütbeyi addan sonra gösterir. Yeni ilanlar <b>gizli</b> olarak açılır. Güncellemeler mevcut miktarın yerine geçer ve görünürlüğü korur."
 
 #. After the trade session line: the trades this batch may add.
 #, fuzzy
@@ -3152,6 +3320,12 @@ msgctxt "review.col.subtotal"
 msgid "Subtotal"
 msgstr "Ara toplam"
 
+#. The same note while the row is ticked.
+#, fuzzy
+msgctxt "review.adviceHoldTicked"
+msgid "Advice: wait. Ticked, so it will be listed."
+msgstr "Öneri: bekle. İşaretli, bu yüzden listelenecek."
+
 #. Note under an item name: the Advice column says to wait on this item, so its row starts unticked. "Wait" is the Advice column's verdict.
 #, fuzzy
 #| msgid "Advice: hold. Left out unless you tick it."
@@ -3255,6 +3429,18 @@ msgctxt "review.listedNote"
 msgid "{listed} already listed · the listing becomes {quantity}"
 msgstr "{listed} zaten ilanda · ilan {quantity} olur"
 
+#. Under an item name, while the quantity leaves those copies out.
+#, fuzzy
+msgctxt "review.breaksSet"
+msgid "{count, plural, one {# copy belongs to a set that sells better whole. Listing it breaks the set.} other {# copies belong to a set that sells better whole. Listing them breaks the set.}}"
+msgstr "{count, plural, one {# kopya, bütün hâlde daha iyi satan bir setin parçası. Listelemek seti bozar.} other {# kopya, bütün hâlde daha iyi satan bir setin parçası. Listelemek seti bozar.}}"
+
+#. The same line as a caution, once the quantity includes those copies.
+#, fuzzy
+msgctxt "review.takesSet"
+msgid "{count, plural, one {This quantity takes # copy from a set that sells better whole. Listing it breaks the set.} other {This quantity takes # copies from a set that sells better whole. Listing them breaks the set.}}"
+msgstr "{count, plural, one {Bu miktar, bütün hâlde daha iyi satan bir setten # kopya alıyor. Listelemek seti bozar.} other {Bu miktar, bütün hâlde daha iyi satan bir setten # kopya alıyor. Listelemek seti bozar.}}"
+
 #. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
 #, fuzzy
 msgctxt "review.lotNote"
@@ -3280,6 +3466,42 @@ msgctxt "review.priceOffSuggested"
 msgid "More than {pct}% off the suggested price ({price}p) - double-check before sending"
 msgstr "Önerilen fiyattan ({price}p) %{pct} üzeri sapma - göndermeden önce kontrol et"
 
+#. Tooltip on a price that sits far below the cheapest seller.
+#, fuzzy
+msgctxt "review.underAsk"
+msgid "Your price ({price}p) is well under the lowest ask ({ask}p): you may be able to ask for more."
+msgstr "Fiyatın ({price}p) en düşük satış fiyatının ({ask}p) çok altında: daha fazlasını isteyebilirsin."
+
+#. Tooltip on a price that sits far below the cheapest seller; the average lets the player judge whether that ask is realistic.
+#, fuzzy
+msgctxt "review.underAskSold"
+msgid "Your price ({price}p) is well under the lowest ask ({ask}p), while the item sold for {sold}p on average in the last 48h: you may be able to ask for more."
+msgstr "Fiyatın ({price}p) en düşük satış fiyatının ({ask}p) çok altında; son 48 saatte ise ortalama {sold}p'ye satıldı: daha fazlasını isteyebilirsin."
+
+#. The same tooltip for an item with no trade in the last 48 hours.
+#, fuzzy
+msgctxt "review.underAskSoldMedian"
+msgid "Your price ({price}p) is well under the lowest ask ({ask}p), while its 90-day median sale is {sold}p: you may be able to ask for more."
+msgstr "Fiyatın ({price}p) en düşük satış fiyatının ({ask}p) çok altında; 90 günlük satış medyanı ise {sold}p: daha fazlasını isteyebilirsin."
+
+#. Tooltip on a price with two cautions. {first} is a sentence without its closing full stop and {second} a whole sentence; write what stands between two sentences in this language.
+#, fuzzy
+msgctxt "review.twoCautions"
+msgid "{first}. {second}"
+msgstr "{first}. {second}"
+
+#. Note under an item name: the cheapest seller, when the suggested price sits well under it.
+#, fuzzy
+msgctxt "review.lowestAsk"
+msgid "Lowest ask {ask}p: you may be able to ask more"
+msgstr "En düşük ilan {ask}p: daha fazlasını isteyebilirsin"
+
+#. Note under an item name: the cheapest seller beside what the item has recently sold for, when the suggested price sits well under that ask. Keep it short.
+#, fuzzy
+msgctxt "review.lowestAskSold"
+msgid "Lowest ask {ask}p, sold for about {sold}p: you may be able to ask more"
+msgstr "En düşük ilan {ask}p, yaklaşık {sold}p'ye satıldı: daha fazlasını isteyebilirsin"
+
 #. Why Send is off, on the price field.
 #, fuzzy
 msgctxt "review.refuse.price"
@@ -3289,8 +3511,8 @@ msgstr "Fiyat {min}p ile {max}p arasında bir tam sayı olmalı."
 #. Why Send is off, on the price field.
 #, fuzzy
 msgctxt "review.refuse.underReference"
-msgid "Far under the snapshot's lowest ask ({ask}p), so the send refuses it as a likely wrong item. {min}p or more passes."
-msgstr "Verideki en düşük satış fiyatının ({ask}p) çok altında; gönderim bunu muhtemelen yanlış eşya diye reddediyor. {min}p veya üstü geçer."
+msgid "Far under what this item goes for in the snapshot ({ask}p), so the send refuses it as a likely wrong item. {min}p or more passes."
+msgstr "Eşyanın verideki fiyatının ({ask}p) çok altında; gönderim bunu muhtemelen yanlış eşya diye reddediyor. {min}p veya üstü geçer."
 
 #. Why Send is off, on the price field; {lot} is units per trade.
 #, fuzzy
@@ -3362,8 +3584,8 @@ msgstr "yok"
 #. Tooltip sentence after the online asks, when the live price is too far under the snapshot.
 #, fuzzy
 msgctxt "review.liveUnderReference"
-msgid "The send refuses that price: it is under a third of the snapshot's lowest ask ({ask}p), which is how a wrong item looks. Check the item, or leave the row out. {min}p or more passes."
-msgstr "Gönderim bu fiyatı reddediyor: verideki en düşük satış fiyatının ({ask}p) üçte birinin altında; yanlış eşya böyle görünür. Eşyayı kontrol et ya da satırı dışarıda bırak. {min}p veya üstü geçer."
+msgid "The send refuses that price: it is under a third of what this item goes for in the snapshot ({ask}p), which is how a wrong item looks. Check the item, or leave the row out. {min}p or more passes."
+msgstr "Gönderim bu fiyatı reddediyor: eşyanın verideki fiyatının ({ask}p) üçte birinin altında; yanlış eşya böyle görünür. Eşyayı kontrol et ya da satırı dışarıda bırak. {min}p veya üstü geçer."
 
 #. Tooltip.
 #, fuzzy
@@ -3459,9 +3681,10 @@ msgstr "{count, plural, one {<b>{count}</b> öge} other {<b>{count}</b> öge}}"
 
 #. Footer total. Keep <b> around the number.
 #, fuzzy
+#| msgid "<b>{total}</b> plat total"
 msgctxt "review.platTotal"
-msgid "<b>{total}</b> plat total"
-msgstr "Toplam <b>{total}</b> plat"
+msgid "<b>{total}</b> plat at these prices"
+msgstr "bu fiyatlarla <b>{total}</b> platin"
 
 #. Footer warning.
 #, fuzzy
@@ -3609,11 +3832,17 @@ msgctxt "review.backToReview"
 msgid "Back to review"
 msgstr "İncelemeye dön"
 
-#. Option and summary: no set chosen to keep parts for.
+#. Summary: no set chosen to keep parts for.
 #, fuzzy
 msgctxt "keep.noGoal"
 msgid "No saved crafting goal"
 msgstr "Kayıtlı üretim hedefi yok"
+
+#. Option: choose no set to keep parts for.
+#, fuzzy
+msgctxt "keep.goalNone"
+msgid "No crafting goal"
+msgstr "Üretim hedefi yok"
 
 #. Option: a saved set whose parts are unknown.
 #, fuzzy
@@ -3633,11 +3862,12 @@ msgctxt "keep.copiesRule"
 msgid "{count, plural, one {# copy of each item} other {# copies of each item}}"
 msgstr "{count, plural, one {Her ögeden # kopya} other {Her ögeden # kopya}}"
 
-#. Keep rule summary: ranked-up copies are never sold.
+#. Keep rule summary: weapons, companions and other gear with XP are never sold. Not about ranked mods or arcanes.
 #, fuzzy
+#| msgid "Leveled copies stay out"
 msgctxt "keep.leveledOut"
-msgid "Leveled copies stay out"
-msgstr "Seviyeli kopyalar dışarıda kalır"
+msgid "Leveled gear stays out"
+msgstr "Seviyeli ekipman dışarıda kalır"
 
 #. Keep rule summary.
 #, fuzzy
@@ -3645,23 +3875,17 @@ msgctxt "keep.partsFor"
 msgid "Parts for {set}"
 msgstr "{set} için parçalar"
 
-#. Keep rule summary.
+#. Keep rule summary: items with a number of their own to keep.
 #, fuzzy
-msgctxt "keep.extraRules"
-msgid "{count, plural, one {# extra item rule} other {# extra item rules}}"
-msgstr "{count, plural, one {# ek öge kuralı} other {# ek öge kuralı}}"
+msgctxt "keep.itemRuleCount"
+msgid "{count, plural, one {# item rule} other {# item rules}}"
+msgstr "{count, plural, one {# öge kuralı} other {# öge kuralı}}"
 
 #. Error.
 #, fuzzy
 msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "Kopya kuralı kaydedilemedi. Tekrar dene."
-
-#. Error.
-#, fuzzy
-msgctxt "keep.quantityRange"
-msgid "Choose an item and a whole quantity from 0 to 1000000."
-msgstr "Bir öge ve 0 ile 1000000 arasında tam bir miktar seç."
 
 #. Error.
 #, fuzzy
@@ -3910,21 +4134,55 @@ msgstr "Bir kez seç. Tüm Envanterine uygula."
 
 #. Field label.
 #, fuzzy
+#| msgid "Copies of every item · applies immediately"
 msgctxt "keep.copiesOfEvery"
-msgid "Copies of every item · applies immediately"
-msgstr "Her ögeden kopya · hemen uygulanır"
+msgid "Copies of every item"
+msgstr "Her ögeden kopya"
 
-#. Field note.
+#. Note under the Copies of every item field.
 #, fuzzy
-msgctxt "keep.leveledNote"
-msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
-msgstr "Seviyeli kopyalar otomatik olarak hariç tutulur. Ek öge kuralları ve üretim ihtiyaçları bu minimumdan fazlasını saklayabilir."
+#| msgid "Leveled copies are never sold and count toward this number."
+msgctxt "keep.everyNote"
+msgid "Leveled gear is never sold and counts toward this number."
+msgstr "Seviyeli ekipman asla satılmaz ve bu sayıya dahildir."
 
-#. Warning.
+#. Under the Copies of every item field. "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
 #, fuzzy
+msgctxt "keep.rankedNote"
+msgid "Neither this number nor an item rule protects ranked mods and arcanes. Sell can offer any that are not in use."
+msgstr "Ne bu sayı ne de bir öge kuralı, rütbeli modları ve Arcane'leri korur. “Sat”, kullanımda olmayanları önerebilir."
+
+#. Line under the Copies of every item field, filled in with 1 from the suggestion card. "Save keep rules" is the button (keep.save).
+#, fuzzy
+msgctxt "keep.suggested"
+msgid "A suggestion, not saved yet. It applies once you press Save keep rules."
+msgstr "Bir öneri, henüz kaydedilmedi. “Saklama kurallarını kaydet” düğmesine bastığında geçerli olur."
+
+#. Error in the keep editor, beside Try again.
+#, fuzzy
+msgctxt "keep.readFailed"
+msgid "Your saved keep settings could not be read."
+msgstr "Kayıtlı saklama ayarların okunamadı."
+
+#. Warning in the keep editor, above a checkbox that replaces them.
+#, fuzzy
+#| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
-msgstr "Kayıtlı öge kuralları yüklenemedi. Kaydetmek onların yerine geçer; saklamak istediğin her ögeyi ve üretim hedefini yeniden gir."
+msgid "Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them."
+msgstr "Kayıtlı öge kuralların ve üretim hedefin okunamıyor; bunlar değiştirilene kadar ilan verme bekler. Sen değiştirmedikçe kaydetmek onları olduğu gibi bırakır."
+
+#. Error under the Copies of every item field in the keep editor, while it is blank.
+#, fuzzy
+msgctxt "keep.countUnread"
+msgid "Your saved number of copies cannot be read, and listing waits until you set it again."
+msgstr "Kayıtlı kopya sayın okunamıyor; yeniden belirleyene kadar listeleme bekler."
+
+#. Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.
+#, fuzzy
+#| msgid "Replace my saved rules with the ones entered here"
+msgctxt "keep.replaceSaved"
+msgid "Replace my saved item rules and crafting goal"
+msgstr "Kayıtlı öge kurallarımı ve üretim hedefimi değiştir"
 
 #. Field label.
 #, fuzzy
@@ -3950,23 +4208,60 @@ msgctxt "keep.itemToKeep"
 msgid "Item to keep"
 msgstr "Saklanacak öge"
 
-#. Field label.
+#. Note above the item rules. The example: Copies of every item (keep.copiesOfEvery) is 2 and the item’s own rule is 3.
 #, fuzzy
-msgctxt "keep.extraCopies"
-msgid "Extra copies"
-msgstr "Ek kopyalar"
+#| msgid "The larger number applies: Copies of every item or the item’s own rule. They are not added together. Leveled copies and parts for your set are kept on top of an item’s own rule."
+msgctxt "keep.largerNumber"
+msgid "The larger number applies, not the sum: 2 of every item and a rule of 3 keep 3, plus leveled gear and parts for your set."
+msgstr "Toplam değil, büyük olan sayı geçerlidir: her ögeden 2 ve 3'lük bir kural 3 kopya saklar; seviyeli ekipman ve setin için gereken parçalar buna eklenir."
 
-#. Button.
+#. Field label on an item rule: the number kept of that item, not added to Copies of every item.
 #, fuzzy
-msgctxt "keep.setQuantity"
-msgid "Set quantity"
-msgstr "Miktarı ayarla"
+msgctxt "keep.copiesToKeep"
+msgid "Copies to keep"
+msgstr "Saklanacak kopya"
 
-#. Button.
+#. Screen reader name of the quantity field on an item rule.
+#, fuzzy
+msgctxt "keep.copiesToKeepOf"
+msgid "Copies of {item} to keep"
+msgstr "Saklanacak kopya: {item}"
+
+#. Note on an item rule that is not larger than the Copies of every item field (keep.copiesOfEvery).
+#, fuzzy
+msgctxt "keep.covered"
+msgid "Copies of every item already keeps this many, so this rule changes nothing now."
+msgstr "“Her ögeden kopya” zaten bu kadarını saklıyor, bu yüzden bu kural şu anda bir şey değiştirmiyor."
+
+#. Note on an item rule when leveled gear and set parts already keep every copy, so a new rule starts at 0.
+#, fuzzy
+msgctxt "keep.allKept"
+msgid "Every copy you own is already kept."
+msgstr "Sahip olduğun tüm kopyalar zaten saklanıyor."
+
+#. Screen reader name of the list of items kept.
+#, fuzzy
+msgctxt "keep.itemRules"
+msgid "Item rules"
+msgstr "Öge kuralları"
+
+#. Button on an item rule.
+#, fuzzy
+msgctxt "keep.removeRule"
+msgid "Remove"
+msgstr "Kaldır"
+
+#. Screen reader name of the Remove button on an item rule.
 #, fuzzy
 msgctxt "keep.remove"
 msgid "Remove {item}"
 msgstr "Kaldır: {item}"
+
+#. Note on an item rule whose item left the market data.
+#, fuzzy
+msgctxt "keep.offMarket"
+msgid "Not on the market now, so there is nothing to list. The rule stays saved."
+msgstr "Şu anda pazarda yok, bu yüzden listelenecek bir şey yok. Kural kayıtlı kalır."
 
 #. Button while busy.
 #, fuzzy
@@ -4467,8 +4762,8 @@ msgstr "Set başına: {parts}"
 #. Under a set name; reference is a price such as "47p".
 #, fuzzy
 msgctxt "session.setWins"
-msgid "Sells better as a set: its parts ask {reference} together."
-msgstr "Set olarak daha kârlı: parçaları toplam {reference} istiyor."
+msgid "Sells better as a set: its parts would sell for {reference} together."
+msgstr "Set olarak daha kârlı: parçaları toplam {reference} fiyatına satılırdı."
 
 #. In place of a price.
 #, fuzzy
@@ -4523,6 +4818,12 @@ msgstr "Çevrimiçi rakipler kontrol edildi; kendi siparişlerin hariç."
 msgctxt "session.tradesNote"
 msgid "Estimated trades = quantity ÷ suggested units per trade, summed across the batch. Buyers may agree different quantities. Posting listings does not spend in-game trades."
 msgstr "Tahmini takaslar = miktar ÷ önerilen takas başına birim, grup genelinde toplanır. Alıcılar farklı miktarlarda anlaşabilir. İlan göndermek oyundaki takasları harcamaz."
+
+#. In place of the batch after its data failed to load; the Retry button is higher on the page.
+#, fuzzy
+msgctxt "session.notLoaded"
+msgid "No batch yet: Trade Session could not be loaded. Retry above."
+msgstr "Henüz parti yok: takas oturumu yüklenemedi. Yukarıdan yeniden dene."
 
 #. In place of the table.
 #, fuzzy
@@ -4652,13 +4953,19 @@ msgctxt "sets.col.value"
 msgid "Plat"
 msgstr "Plat"
 
+#. Tooltip of the Plat column header.
+#, fuzzy
+msgctxt "sets.valueHelp"
+msgid "At clearing prices, as in Sell: what the sets and parts would likely sell for. A + is the gain over selling the parts you own."
+msgstr "Sat sayfasındaki gibi satış fiyatlarıyla: setlerin ve parçaların muhtemelen satılacağı tutar. +, elindeki parçaları satmaya göre kazançtır."
+
 #. Column header: how many of what the row sells traded in 48 hours.
 #. Max 12 characters.
 #, fuzzy
 #| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
 msgid "Vol 48h"
-msgstr "Set hac. 48s"
+msgstr "Hac 48s"
 
 #. Column header.
 #. Max 16 characters.
@@ -4719,55 +5026,38 @@ msgctxt "sets.listParts"
 msgid "List parts"
 msgstr "Parça listele"
 
-#. Tooltip.
+#. Button under "Wait": list these items although the advice is to wait.
+#. Max 16 characters.
 #, fuzzy
-msgctxt "sets.rarelyTitle"
-msgid "The assembled set has traded under 1×/48h - a flip may sit unsold for a while."
-msgstr "Birleştirilmiş set 48 saatte 1 kezden az takas edildi - al-sat bir süre satılmadan bekleyebilir."
+msgctxt "sets.listAnyway"
+msgid "List anyway"
+msgstr "Yine de listele"
 
-#. Volume cell.
-#. Max 18 characters.
+#. Under the sales figure of a row listing several parts: the figure is that of the part that sells slowest.
+#. Max 16 characters.
 #, fuzzy
-msgctxt "sets.rarely"
-msgid "set rarely trades"
-msgstr "set nadir satılır"
+msgctxt "sets.slowestPart"
+msgid "slowest part"
+msgstr "en yavaş parça"
 
-#. Screen reader text after "set rarely trades". Keep the leading colon.
+#. Explanation of “slowest part”; part is a name such as "Neuroptics Blueprint".
 #, fuzzy
-msgctxt "sets.rarelySr"
-msgid ": under once in 48 hours"
-msgstr ": 48 saatte bir kezden az"
+msgctxt "sets.slowestWhy"
+msgid "{part} is the slowest of these parts: {count, plural, =0 {no sales} one {# sale} other {# sales}} in 48 hours. Expect to wait for a buyer for it, and treat its price as a guess."
+msgstr "Bu parçaların en yavaşı {part}: 48 saatte {count, plural, =0 {satış yok} one {# satış} other {# satış}}. Alıcı beklemen gerekebilir; fiyatını tahmin olarak gör."
 
-#. Tooltip.
+#. After the explanation of “slow to sell”, for a set the player would buy parts to finish.
 #, fuzzy
-msgctxt "sets.thinTitle"
-msgid "Thin set volume - expect to wait for a buyer before you recoup the plat."
-msgstr "Düşük set hacmi - platını geri almadan önce alıcı beklemen gerekebilir."
-
-#. Volume cell: few sets traded.
-#. Max 12 characters.
-#, fuzzy
-msgctxt "sets.thin"
-msgid "thin · {count}"
-msgstr "az · {count}"
-
-#. Screen reader text after the number. Keep the leading space.
-#, fuzzy
-msgctxt "sets.thinSr"
-msgid " sets in 48 hours; expect to wait for a buyer"
-msgstr " set, 48 saatte; alıcı beklemen gerekebilir"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "sets.healthy"
-msgid "Healthy set volume."
-msgstr "Sağlıklı set hacmi."
+msgctxt "sets.slowBuy"
+msgid "You pay for the missing parts before it sells."
+msgstr "Eksik parçaların parasını satılmadan önce ödersin."
 
 #. Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.
 #, fuzzy
+#| msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
 msgctxt "sets.buy"
-msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
-msgstr "{parts} parçalarını mevcut satış fiyatlarından <bad>{cost}p</bad> karşılığında al, sonra seti mevcut en düşük fiyattan, <good>{ask}p</good> ile ilana koy."
+msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then sell the set for about <good>{ask}p</good>."
+msgstr "{parts} parçalarını mevcut satış fiyatlarından <bad>{cost}p</bad> karşılığında al, sonra seti yaklaşık <good>{ask}p</good> karşılığında sat."
 
 #. Explanation. Keep <good> around the gain.
 #, fuzzy
@@ -4790,38 +5080,84 @@ msgstr "{bid}p olan en yüksek alış teklifine anında satmak, o parçalara gö
 #. Explanation. Keep <b>.
 #, fuzzy
 msgctxt "sets.sellWhole"
-msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
-msgstr "{count, plural, one {Tam seti <b>{ask}p</b> fiyatla sat: parçalarını yeterince geçiyor.} other {# tam seti tanesi <b>{ask}p</b> fiyatla sat: set parçalarını yeterince geçiyor.}}"
+msgid "{count, plural, one {The full set would sell for about <b>{ask}p</b>, enough over its parts to be worth selling whole.} other {The # full sets would sell for about <b>{ask}p</b> each, enough over their parts to be worth selling whole.}}"
+msgstr "{count, plural, one {Tam set yaklaşık <b>{ask}p</b> eder; parçalarını bütün satmaya değecek kadar geçiyor.} other {# tam setin tanesi yaklaşık <b>{ask}p</b> eder; parçalarını bütün satmaya değecek kadar geçiyor.}}"
 
-#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#. Explanation when the advice is to wait on the set: its parts are not offered singly either. Keep <b>.
 #, fuzzy
+msgctxt "sets.wholeWaits"
+msgid "{count, plural, one {The full set (<b>{ask}p</b>) sells better whole, so it waits.} other {The # full sets (<b>{ask}p</b> each) sell better whole, so they wait.}}"
+msgstr "{count, plural, one {Tam set (<b>{ask}p</b>) bütün hâlde daha iyi satar, bu yüzden bekliyor.} other {# tam set (tanesi <b>{ask}p</b>) bütün hâlde daha iyi satar, bu yüzden bekliyor.}}"
+
+#. Explanation after the full sets; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+#| msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
 msgctxt "sets.sparesBeside"
-msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
-msgstr "Yanlarında fazla parçaları <b>{plat}p</b> karşılığında listele: {parts}."
+msgid "Spares beside them, <b>{plat}p</b>: {parts}."
+msgstr "Yanlarında fazla parçalar, <b>{plat}p</b>: {parts}."
 
 #. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
 msgctxt "sets.partsBeatSet"
-msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
-msgstr "Set parçalarını geçmiyor, bu yüzden parçaları <b>{plat}p</b> karşılığında listele: {parts}."
+msgid "The set doesn't beat its parts. The parts, <b>{plat}p</b>: {parts}."
+msgstr "Set parçalarını geçmiyor. Parçalar, <b>{plat}p</b>: {parts}."
 
 #. Explanation when the market has no price for the whole set; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
 msgctxt "sets.noSetPrice"
-msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
-msgstr "Karşılaştırılacak set fiyatı yok; parçaları <b>{plat}p</b> karşılığında listele: {parts}."
+msgid "No set price to compare. The parts, <b>{plat}p</b>: {parts}."
+msgstr "Karşılaştırılacak set fiyatı yok. Parçalar, <b>{plat}p</b>: {parts}."
 
-#. Explanation. Keep <b>.
+#. Explanation: copies of parts past what the unfinished set needs; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "{count, plural, one {Duplicates of partial-set parts. List the # spare copy: <b>{plat}p</b>.} other {Duplicates of partial-set parts. List the # spare copies: <b>{plat}p</b>.}}"
 msgctxt "sets.duplicateParts"
-msgid "{count, plural, one {Duplicates of partial-set parts. List the # spare copy: <b>{plat}p</b>.} other {Duplicates of partial-set parts. List the # spare copies: <b>{plat}p</b>.}}"
-msgstr "{count, plural, one {Eksik set parçalarının fazla kopyaları. # yedek kopyayı ilana koy: <b>{plat}p</b>.} other {Eksik set parçalarının fazla kopyaları. # yedek kopyayı ilana koy: <b>{plat}p</b>.}}"
+msgid "{count, plural, one {# spare copy, <b>{plat}p</b>: {parts}.} other {# spare copies, <b>{plat}p</b>: {parts}.}}"
+msgstr "{count, plural, one {# fazla kopya, <b>{plat}p</b>: {parts}.} other {# fazla kopya, <b>{plat}p</b>: {parts}.}}"
+
+#. After the spare parts: the copies of those parts the row does not list, because the set still needs them.
+#, fuzzy
+msgctxt "sets.keptBack"
+msgid "{count, plural, one {# copy stays back for the set.} other {# copies stay back for the set.}}"
+msgstr "{count, plural, one {# kopya set için ayrılır.} other {# kopya set için ayrılır.}}"
+
+#. Explanation; the Advice column says to wait on these items. items is a list with reasons, such as "Barrel (dip near 90-day low), Blueprint (vaulted 5 d ago)".
+#, fuzzy
+msgctxt "sets.waits"
+msgid "Advice: wait on {items}."
+msgstr "Öneri: bekle: {items}."
 
 #. Disclosure that compares building with buying.
 #, fuzzy
 msgctxt "sets.buildOrBuy"
 msgid "build it or buy it"
 msgstr "üret ya da satın al"
+
+#. After the parts to buy: those the player owns, which the keep rules or a live listing hold back; parts is a list such as "Barrel, Blueprint".
+#, fuzzy
+msgctxt "sets.missingHeld"
+msgid "Already owned, but kept or listed: {parts}."
+msgstr "Zaten sende var, ama saklanıyor ya da listede: {parts}."
+
+#. Empty state heading: keep rules or listings hold every part.
+#, fuzzy
+msgctxt "sets.heldTitle"
+msgid "Your parts are held back."
+msgstr "Parçaların tutuluyor."
+
+#. Empty state.
+#, fuzzy
+msgctxt "sets.heldBody"
+msgid "You own parts Set picks could use, but your keep rules hold them or they are already listed."
+msgstr "Kullanılabilecek parçaların var, ama saklama kuralların onları tutuyor ya da zaten listedeler."
+
+#. Empty state without an inventory.
+#, fuzzy
+msgctxt "sets.scanBody"
+msgid "Scan the game to check your parts against prime sets."
+msgstr "Parçalarını Prime setleriyle karşılaştırmak için oyunu tara."
 
 #. Empty state heading.
 #, fuzzy
@@ -5485,19 +5821,19 @@ msgctxt "demand.cheap"
 msgid "cheap"
 msgstr "ucuz"
 
-#. Demand cell: trades rarely. Very tight space.
+#. Demand cell: it sells, but few players use it. Very tight space.
+#. Max 6 characters.
+#, fuzzy
+msgctxt "demand.niche"
+msgid "niche"
+msgstr "niş"
+
+#. Demand cell: short for “slow to sell”. Very tight space.
 #. Max 6 characters.
 #, fuzzy
 msgctxt "demand.slow"
 msgid "slow"
 msgstr "yavaş"
-
-#. Demand cell: too few trades to tell. Very tight space.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "demand.thin"
-msgid "thin"
-msgstr "az"
 
 #. Tooltip part.
 #, fuzzy
@@ -5513,15 +5849,22 @@ msgstr "oynanıyor ve takas ediliyor, ama kendi tabanının altında fiyatlı"
 
 #. Tooltip part.
 #, fuzzy
-msgctxt "demand.phrase.slow"
-msgid "played, but trades rarely"
-msgstr "oynanıyor, ama nadiren takas ediliyor"
+#| msgid "it sells, but few players use it"
+msgctxt "demand.phrase.few-players"
+msgid "it sells, but few players used it in {year}"
+msgstr "satılıyor ama {year} yılında az oyuncu kullandı"
+
+#. Tooltip part: a prime released during the year the usage covers.
+#, fuzzy
+msgctxt "demand.phrase.part-year"
+msgid "out for only part of {year}, so the share does not say how many play it"
+msgstr "{year} yılının yalnızca bir bölümünde vardı; pay kaç kişinin kullandığını göstermez"
 
 #. Tooltip part.
 #, fuzzy
-msgctxt "demand.phrase.thin"
-msgid "too few trades to read"
-msgstr "okumak için çok az takas var"
+msgctxt "demand.phrase.slow-to-sell"
+msgid "slow to sell: under {volume} sales in 48 hours"
+msgstr "yavaş satılır: 48 saatte {volume} satıştan az"
 
 #. Tooltip part.
 #, fuzzy
@@ -5967,6 +6310,18 @@ msgctxt "shell.colourMode"
 msgid "Colour mode"
 msgstr "Renk modu"
 
+#. Notice above Sell, Set picks and Trade Session. Price history is a year of daily prices.
+#, fuzzy
+msgctxt "shell.historyLoading"
+msgid "Price history is still loading. Until it arrives, advice uses the prime calendar and 90-day prices, so Top picks may change."
+msgstr "Fiyat geçmişi hâlâ yükleniyor. Gelene kadar öneriler Prime takvimine ve 90 günlük fiyatlara dayanır; bu yüzden en iyi seçimler değişebilir."
+
+#. Notice above Sell, Set picks and Trade Session. Price history is a year of daily prices.
+#, fuzzy
+msgctxt "shell.historyMissing"
+msgid "Price history is unavailable, so advice uses only the prime calendar and 90-day prices. It is used as soon as it can be downloaded."
+msgstr "Fiyat geçmişi kullanılamıyor, bu yüzden öneriler yalnızca Prime takvimine ve 90 günlük fiyatlara dayanıyor. İndirilebildiği anda kullanılacak."
+
 #. Warning; error is technical. The prime calendar advice is what the Advice column bases Sell now and Wait on for primes.
 #, fuzzy
 #| msgid "Hold/sell advice unavailable: {error}"
@@ -6162,6 +6517,12 @@ msgstr "Tarama hatasını kapat"
 msgctxt "shell.tray"
 msgid "Still running in your tray. Closing the window keeps TennoWorth in the background - use the tray icon's Quit to exit."
 msgstr "Hâlâ sistem tepsisinde çalışıyor. Pencereyi kapatmak TennoWorth'ü arka planda tutar - çıkmak için tepsi simgesindeki Çık seçeneğini kullan."
+
+#. Notice, shown once. {page} and {opened} are page names from the navigation.
+#, fuzzy
+msgctxt "shell.skippedPage"
+msgid "TennoWorth could not start last time with {page} open, so it opened {opened} instead."
+msgstr "TennoWorth geçen sefer “{page}” sayfası açıkken başlatılamadı, bu yüzden onun yerine “{opened}” sayfasını açtı."
 
 #. Screen reader name of ×.
 #, fuzzy
@@ -6910,6 +7271,18 @@ msgctxt "orders.show"
 msgid "Show"
 msgstr "Göster"
 
+#. Tooltip of a dash in place of a filter count.
+#, fuzzy
+msgctxt "orders.countUnknown"
+msgid "Unknown until your listings load"
+msgstr "İlanların yüklenene kadar bilinmiyor"
+
+#. Tooltip of a dash in place of the Issues count.
+#, fuzzy
+msgctxt "orders.issuesUnknown"
+msgid "Unknown until your listings are checked"
+msgstr "İlanların denetlenene kadar bilinmiyor"
+
 #. Filter button.
 #. Max 8 characters.
 #, fuzzy
@@ -7376,19 +7749,6 @@ msgstr "fiyat kuralının altında olabilir (veriye göre %{pct} artış)"
 
 #. Tooltip.
 #, fuzzy
-msgctxt "orders.thinTitle"
-msgid "Below the {volume}-trade/48h liquidity floor - thin books make this a weak signal."
-msgstr "{volume} takas/48sa likidite tabanının altında - az işlem bu sinyali zayıflatıyor."
-
-#. Tag: few trades.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "orders.thin"
-msgid "thin"
-msgstr "az"
-
-#. Tooltip.
-#, fuzzy
 msgctxt "orders.visUnknownTitle"
 msgid "Visibility unavailable; refresh orders"
 msgstr "Görünürlük bilinmiyor; siparişleri yenile"
@@ -7503,17 +7863,17 @@ msgctxt "orders.why.overRule"
 msgid "Your price rule ({rule}) puts it at {target}p (you: {price}p)."
 msgstr "Fiyat kuralın ({rule}) bunu {target}p yapıyor (sen: {price}p)."
 
-#. Tooltip: the market sits below the lowest price warframe.market accepts, so the fix is that minimum.
+#. Tooltip: other sellers ask less than the lowest price this app lists at, so the fix is that minimum.
 #, fuzzy
 msgctxt "orders.why.overFloor"
-msgid "Other asks are under warframe.market's {floor}p minimum (you: {price}p). Lower it to {floor}p to sell first."
-msgstr "Diğer satış fiyatları warframe.market'in {floor}p asgarisinin altında (sen: {price}p). İlk satmak için {floor}p'ye düşür."
+msgid "Other asks are under this app's {floor}p minimum (you: {price}p). Lower it to {floor}p, the least this app lists at."
+msgstr "Diğer satış fiyatları bu uygulamanın {floor}p asgarisinin altında (sen: {price}p). {floor}p'ye düşür; bu uygulamanın ilan verdiği en düşük fiyat budur."
 
 #. Tooltip; rule reads like "90-day median sale +1p".
 #, fuzzy
 msgctxt "orders.why.overRuleFloor"
-msgid "Your price rule ({rule}) puts it under warframe.market's {floor}p minimum, so {floor}p (you: {price}p)."
-msgstr "Fiyat kuralın ({rule}) warframe.market'in {floor}p asgarisinin altına düşüyor, bu yüzden {floor}p (sen: {price}p)."
+msgid "Your price rule ({rule}) puts it under this app's {floor}p minimum, so {floor}p (you: {price}p)."
+msgstr "Fiyat kuralın ({rule}) bu uygulamanın {floor}p asgarisinin altına düşüyor, bu yüzden {floor}p (sen: {price}p)."
 
 #. Tooltip.
 #, fuzzy
@@ -7614,15 +7974,9 @@ msgstr "Son verideki satış fiyatına ({price}p) eşitlemek satış fiyatını 
 
 #. Tooltip.
 #, fuzzy
-msgctxt "orders.drift.whyOverThin"
-msgid "Matching the last snapshot's clearing price ({price}p) cuts your ask by {pct}% - a starting point, not a quote (thin book)."
-msgstr "Son verideki satış fiyatına ({price}p) eşitlemek satış fiyatını %{pct} düşürür - bir başlangıç noktası, kesin fiyat değil (az işlem)."
-
-#. Tooltip.
-#, fuzzy
 msgctxt "orders.drift.whyFloor"
-msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
-msgstr "Son anlık görüntünün takas fiyatı warframe.market'in {floor}p asgarisinin altında, bu yüzden {price}p fiyatın en fazla {floor}p'ye inebilir - bir başlangıç noktası, kesin fiyat değil."
+msgid "The last snapshot's clearing price is under this app's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
+msgstr "Son anlık görüntünün takas fiyatı bu uygulamanın {floor}p asgarisinin altında, bu yüzden {price}p fiyatın en fazla {floor}p'ye inebilir - bir başlangıç noktası, kesin fiyat değil."
 
 #. Tooltip; rule reads like "90-day median sale +1p".
 #, fuzzy
@@ -7635,12 +7989,6 @@ msgstr "Son anlık görüntüde fiyat kuralın ({rule}) {target}p veriyor (sen: 
 msgctxt "orders.drift.whyUnder"
 msgid "The last snapshot's clearing price ({price}p) is {pct}% above your ask - you may be leaving plat on the table."
 msgstr "Son verideki satış fiyatı ({price}p) senin fiyatının %{pct} üzerinde - masada plat bırakıyor olabilirsin."
-
-#. Tooltip.
-#, fuzzy
-msgctxt "orders.drift.whyUnderThin"
-msgid "The last snapshot's clearing price ({price}p) is {pct}% above your ask - you may be leaving plat on the table (thin book)."
-msgstr "Son verideki satış fiyatı ({price}p) senin fiyatının %{pct} üzerinde - masada plat bırakıyor olabilirsin (az işlem)."
 
 #. Error.
 #, fuzzy
@@ -8295,6 +8643,18 @@ msgstr "Bu cihazda kalır. Kapatmak kaydı siler."
 msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "Defter yüklenemedi: {error}"
+
+#. Error above the trade history, which still shows.
+#, fuzzy
+msgctxt "ledger.totalsFailed"
+msgid "Couldn't add up your totals: {error}"
+msgstr "Toplamların hesaplanamadı: {error}"
+
+#. Tooltip of the dash shown in place of a total.
+#, fuzzy
+msgctxt "ledger.totalsUnknown"
+msgid "Unknown: your totals could not be added up"
+msgstr "Bilinmiyor: toplamların hesaplanamadı"
 
 #. Status while the trade record loads.
 #, fuzzy
@@ -10792,14 +11152,14 @@ msgstr "En iyi değer"
 #. After "Best value".
 #, fuzzy
 msgctxt "note.atStale"
-msgid "at last snapshot asking prices"
-msgstr "son verideki satış fiyatlarıyla"
+msgid "at likely sale prices in the last snapshot"
+msgstr "son anlık görüntüdeki olası satış fiyatlarıyla"
 
 #. After "Best value".
 #, fuzzy
 msgctxt "note.atSnapshot"
-msgid "at snapshot asking prices"
-msgstr "verideki satış fiyatlarıyla"
+msgid "at likely sale prices"
+msgstr "olası satış fiyatlarıyla"
 
 #. Note.
 #, fuzzy
@@ -10840,14 +11200,14 @@ msgstr "Tanesi 4p altında"
 #. Figure note.
 #, fuzzy
 msgctxt "note.atStalePrices"
-msgid "At last snapshot asking prices"
-msgstr "Son verideki satış fiyatlarıyla"
+msgid "Likely sale prices, last snapshot"
+msgstr "Olası satış fiyatları, son anlık görüntü"
 
 #. Figure note.
 #, fuzzy
 msgctxt "note.atSnapshotPrices"
-msgid "At snapshot asking prices"
-msgstr "Verideki satış fiyatlarıyla"
+msgid "At likely sale prices"
+msgstr "Olası satış fiyatlarıyla"
 
 #. Note.
 #, fuzzy
@@ -11792,6 +12152,12 @@ msgctxt "riven.dispoMove"
 msgid "Disposition {from} → {to} ({date})"
 msgstr "Disposition {from} → {to} ({date})"
 
+#. Screen reader name of the open comparable listings.
+#, fuzzy
+msgctxt "riven.compsFor"
+msgid "Comps for {weapon}"
+msgstr "{weapon} için karşılaştırma"
+
 #. Screen reader name.
 #, fuzzy
 msgctxt "riven.compareWith"
@@ -12137,29 +12503,80 @@ msgctxt "offer.place.above-observed"
 msgid "Over the dearest sale DE recorded"
 msgstr "DE'nin kaydettiği en pahalı satışın üzerinde"
 
-#. Offer verdict, after the placement.
+#. The weak roll verdict inside a sentence, as in “Weak rolls”, beside Sellable and Almost.
 #, fuzzy
-msgctxt "offer.verdict.below"
-msgid "below this weapon’s market"
-msgstr "bu silahın pazarının altında"
+msgctxt "offer.weakName"
+msgid "Weak"
+msgstr "Zayıf"
 
-#. Offer verdict.
+#. After the offer placement, such as “Below the median”.
 #, fuzzy
-msgctxt "offer.verdict.fair"
-msgid "about right for this weapon"
-msgstr "bu silah için makul"
+msgctxt "offer.basis"
+msgid "That is its place in DE’s range for every roll of this weapon, which says little about this one."
+msgstr "Bu, teklifin DE’nin bu silahın tüm atışlarını kapsayan aralığındaki yeridir; bu atış hakkında pek bir şey söylemez."
 
-#. Offer verdict.
+#. After the placement of an offer for a sellable roll.
 #, fuzzy
-msgctxt "offer.verdict.above"
-msgid "above this weapon’s market"
-msgstr "bu silahın pazarının üzerinde"
+msgctxt "offer.maySellHigher"
+msgid "Buyers look for this roll, so it may sell for more."
+msgstr "Alıcılar bu atışı arıyor; daha yükseğe satılabilir."
 
-#. Offer verdict.
+#. A fact beside the answer; verdict is a roll verdict such as Sellable, week an ISO week such as 2026-W47.
 #, fuzzy
-msgctxt "offer.verdict.outlier"
-msgid "above anything DE recorded this week"
-msgstr "DE'nin bu hafta kaydettiği her şeyin üzerinde"
+msgctxt "offer.players"
+msgid "{count, plural, one {# seller} other {# sellers}} reported a median of {price}p for {verdict} rolls in week {week}. Reports are not checked."
+msgstr "{week} haftasında {count, plural, one {# satıcı} other {# satıcı}} “{verdict}” atışlar için {price}p medyan bildirdi. Bildirimler doğrulanmaz."
+
+#. After the number of sellers.
+#, fuzzy
+msgctxt "offer.players.few"
+msgid "That is a small sample."
+msgstr "Bu küçük bir örneklem."
+
+#. After the week of players’ prices.
+#, fuzzy
+msgctxt "offer.players.old"
+msgid "That is not a recent price."
+msgstr "Güncel değil."
+
+#. After the answer. Keep <b>: it is the button that opens comparable listings.
+#, fuzzy
+msgctxt "offer.compare"
+msgid "Open <b>{comps}</b> to see what similar rivens are listed for before you accept."
+msgstr "Kabul etmeden önce <b>{comps}</b> bölümünü açıp benzer rivenlerin kaça listelendiğine bak."
+
+#. Shown when the offer is zero or less.
+#, fuzzy
+msgctxt "offer.aboveZero"
+msgid "Enter an offer above 0p."
+msgstr "0p üzerinde bir teklif gir."
+
+#. Label of a price range: DE’s weekly range for the weapon.
+#. Max 22 characters.
+#, fuzzy
+msgctxt "offer.row.weapon"
+msgid "DE, every roll"
+msgstr "DE, tüm atışlar"
+
+#. Label of a price range: what players reported for this roll verdict.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "offer.row.players"
+msgid "Players, {verdict}"
+msgstr "Oyuncular, {verdict}"
+
+#. Label of the offer’s mark on the price scale.
+#. Max 22 characters.
+#, fuzzy
+msgctxt "offer.row.yours"
+msgid "Your offer"
+msgstr "Teklifin"
+
+#. The range the middle half of the reported prices fall in.
+#, fuzzy
+msgctxt "offer.halfSold"
+msgid "half sold for {low}–{high}p"
+msgstr "yarısı {low}–{high}p"
 
 #. Field label.
 #, fuzzy
@@ -12225,14 +12642,8 @@ msgstr "DE bu hafta bu silah ve yeniden atış durumu için fiyat yayımlamadı.
 #. Caveat. Popularity is not a trade count.
 #, fuzzy
 msgctxt "offer.caveat.band"
-msgid "DE’s weekly band for the weapon’s market, not this riven’s stats. Popularity {pop}/100 is a relative score, not a count of trades."
-msgstr "Silahın pazarı için DE'nin haftalık aralığı, bu rivenin statları için değil. Popülerlik {pop}/100 göreli bir puandır, takas sayısı değildir."
-
-#. Caveat.
-#, fuzzy
-msgctxt "offer.caveat.desirability"
-msgid "Stat desirability is not modelled; a god roll and a junk roll sit in the same band."
-msgstr "Stat çekiciliği modellenmez; mükemmel bir atış ile çöp bir atış aynı aralıkta durur."
+msgid "Popularity {pop}/100 is a relative score, not a count of trades."
+msgstr "Popülerlik {pop}/100 göreli bir puandır, takas sayısı değildir."
 
 #. Caveat.
 #, fuzzy
@@ -12298,6 +12709,12 @@ msgctxt "relic.why.sell-intact"
 msgid "The relic clears more intact than its contents."
 msgstr "Relik, Sağlam satıldığında içeriğinden daha fazla getirir."
 
+#. Decision reason; rung is a refinement level.
+#, fuzzy
+msgctxt "relic.why.sell-after-traces"
+msgid "Selling intact brings more than refining to {rung} once its {traces} traces are counted at {threshold}p each."
+msgstr "{traces} İz'in her biri {threshold}p sayılınca, Sağlam satmak {rung} seviyesine geliştirmekten daha fazla getirir."
+
 #. Decision reason. EV = expected value.
 #, fuzzy
 msgctxt "relic.why.thin"
@@ -12362,6 +12779,13 @@ msgctxt "relic.lede"
 msgid "Ranked by expected plat per solo crack; the ladder shows what refining would add."
 msgstr "Tek başına açılış başına beklenen plata göre sıralı; basamaklar geliştirmenin ne katacağını gösterir."
 
+#. Line under the heading, when the player ranks by whole stack.
+#, fuzzy
+#| msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
+msgctxt "relic.ledeStack"
+msgid "Ranked by what your whole stack of each relic is worth when you follow its decision, less {threshold}p for each trace a refine takes."
+msgstr "Her reliğin kararına uyduğunda elindeki tüm kopyaların değerine göre sıralı; geliştirmenin harcadığı her İz için {threshold}p düşülür."
+
 #. Warning; age reads like "3d 4h".
 #, fuzzy
 msgctxt "relic.dropAge"
@@ -12383,9 +12807,10 @@ msgstr "Beklenen"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
 msgctxt "relic.expectedHelp"
-msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
-msgstr "Her reliğin kararına veya yine de açmayı seçtiğin yerde kendi kararına göre: daha fazla getirdiğinde Sağlam satmak, geri kalanı açmak. Geliştirme kazançları dahil değildir; tek bir açılış değişkenlik gösterir."
+msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, refining at the refined value less {threshold}p per trace, cracking the rest. Any single crack varies."
+msgstr "Her reliğin kararına veya yine de açmayı seçtiğin yerde kendi kararına göre: daha fazla getirdiğinde Sağlam satmak, geliştirileni geliştirilmiş değerinden İz başına {threshold}p düşerek saymak, geri kalanı açmak. Tek bir açılış değişkenlik gösterir."
 
 #. Status.
 #, fuzzy
@@ -12428,6 +12853,32 @@ msgstr "{count, plural, one {# relik} other {# relik}}"
 msgctxt "relic.perCrack"
 msgid "expected platinum per solo crack"
 msgstr "tek başına açılış başına beklenen platin"
+
+#. After the count, when the player ranks by whole stack.
+#, fuzzy
+msgctxt "relic.perStack"
+msgid "platinum for the whole stack"
+msgstr "tüm kopyalar için platin"
+
+#. Screen reader name of the choice between Per crack and Whole stack.
+#, fuzzy
+msgctxt "relic.order"
+msgid "Rank by"
+msgstr "Sırala"
+
+#. Choice: rank relics by what one solo crack is worth.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "relic.order.crack"
+msgid "Per crack"
+msgstr "Açış başına"
+
+#. Choice: rank relics by what all owned copies are worth together.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "relic.order.stack"
+msgid "Whole stack"
+msgstr "Tüm kopyalar"
 
 #. Column header.
 #. Max 10 characters.
@@ -12513,6 +12964,12 @@ msgctxt "relic.sellAll"
 msgid "Selling all {count} intact at {price}p each."
 msgstr "{count} reliğin tamamı Sağlam olarak tanesi {price}p fiyatla satılıyor."
 
+#. Tooltip; rung is a refinement level.
+#, fuzzy
+msgctxt "relic.refineAll"
+msgid "Expected value of refining every one you own to {rung} and cracking it, less {threshold}p for each of the {traces} traces; any single crack varies."
+msgstr "Sahip olduğun her birini {rung} seviyesine geliştirip açmanın beklenen değeri, {traces} İz'in her biri için {threshold}p düşülmüş; tek bir açılış değişkenlik gösterir."
+
 #. Tooltip.
 #, fuzzy
 msgctxt "relic.crackAll"
@@ -12591,9 +13048,10 @@ msgstr "Envanterinde relik yok."
 
 #. Empty state.
 #, fuzzy
+#| msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
 msgctxt "relic.emptyHelp"
-msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
-msgstr "Relik topladığında bu planlayıcı onları açılış başına beklenen plata göre sıralar."
+msgid "Once you pick up relics, this planner says whether to crack, refine or sell each."
+msgstr "Relik topladığında bu planlayıcı her birini açmayı, geliştirmeyi ya da satmayı önerir."
 
 #. Window title.
 #, fuzzy
@@ -13311,13 +13769,6 @@ msgstr "al · tut"
 #. Verdict tag.
 #. Max 14 characters.
 #, fuzzy
-msgctxt "baro.verdict.thin"
-msgid "thin market"
-msgstr "zayıf pazar"
-
-#. Verdict tag.
-#. Max 14 characters.
-#, fuzzy
 msgctxt "baro.verdict.skip"
 msgid "poor value"
 msgstr "düşük değer"
@@ -13340,12 +13791,6 @@ msgstr "Kendi 90 günlük tabanının üzerinde fiyatlı ve satmaya yetecek kada
 msgctxt "baro.hint.hold"
 msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
 msgstr "Taban seviyesinde veya altında - sebebi onun gelişi. Kâr, toparlanmayı beklemekte."
-
-#. Verdict explanation.
-#, fuzzy
-msgctxt "baro.hint.thin"
-msgid "Too few trades for the price to mean much. Treat it as a guess."
-msgstr "Fiyatın bir anlam taşıması için çok az takas var. Tahmin olarak gör."
 
 #. Verdict explanation.
 #, fuzzy
@@ -13479,7 +13924,7 @@ msgctxt "baro.col.credits"
 msgid "Credits"
 msgstr "Kredi"
 
-#. Column header: current price.
+#. Column header: likely sale price now.
 #. Max 6 characters.
 #, fuzzy
 msgctxt "baro.col.now"
@@ -13496,8 +13941,8 @@ msgstr "90g"
 #. Tooltip on the Now column header.
 #, fuzzy
 msgctxt "baro.col.nowHint"
-msgid "The average of up to five of the cheapest asks."
-msgstr "En ucuz satış fiyatlarından en fazla beşinin ortalaması."
+msgid "What one copy would likely sell for now: the lowest ask, checked against recent sales."
+msgstr "Bir kopyanın şu anda muhtemelen satılacağı fiyat: son satışlarla karşılaştırılan en düşük ilan."
 
 #. Tooltip on the p/100d column header.
 #, fuzzy
@@ -13602,11 +14047,42 @@ msgctxt "baro.scheduleAge"
 msgid "⚠ schedule data {age} - may be a rotation behind"
 msgstr "⚠ takvim verisi {age} - bir rotasyon geride olabilir"
 
-#. Summary; d = ducats.
+#. Summary; d = ducats. Copies the keep rules hold or that are listed are not counted.
 #, fuzzy
+#| msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
 msgctxt "baro.youHold"
-msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
-msgstr "{count, plural, one {Ducat kazandıran <b>#</b> ögede toplam <b>{ducats}d</b> var.} other {Ducat kazandıran <b>#</b> ögede toplam <b>{ducats}d</b> var.}}"
+msgid "{count, plural, one {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning item.} other {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning items.}}"
+msgstr "{count, plural, one {<b>#</b> eşyada verilebilecek <b>{ducats}d</b> var.} other {<b>#</b> eşyada verilebilecek <b>{ducats}d</b> var.}}"
+
+#. After the summary: ducat copies the player would rather sell as a complete set. Keep <b>.
+#, fuzzy
+msgctxt "baro.inSets"
+msgid "{count, plural, one {<b>#</b> of them is part of a set that sells better whole.} other {<b>#</b> of them are parts of sets that sell better whole.}}"
+msgstr "{count, plural, one {Bunların <b>#</b> tanesi, bütün hâlde daha iyi satan bir setin parçası.} other {Bunların <b>#</b> tanesi, bütün hâlde daha iyi satan setlerin parçası.}}"
+
+#. Beside Open Ducats preset, when the Min owned filter would hide some of the counted parts. Min owned is the filter name; translate it as the filter is.
+#, fuzzy
+msgctxt "baro.resetsMinOwned"
+msgid "Also sets Min owned back to 1."
+msgstr "Ayrıca Min. sahip olunan filtresini 1 yapar."
+
+#. Summary when no copy is free.
+#, fuzzy
+msgctxt "baro.allHeld"
+msgid "Every ducat-earning copy you own is held by your keep rules or already listed, so there is nothing to scrap."
+msgstr "Ducat kazandıran tüm kopyaların saklama kurallarınca tutuluyor ya da zaten listede; verecek bir şey yok."
+
+#. Summary when the inventory has no ducat items.
+#, fuzzy
+msgctxt "baro.noneHeld"
+msgid "You own nothing that earns ducats."
+msgstr "Ducat kazandıran hiçbir şeyin yok."
+
+#. In place of the summary without an inventory.
+#, fuzzy
+msgctxt "baro.noScan"
+msgid "Scan the game to see how many ducats your parts are worth."
+msgstr "Parçalarının kaç ducat ettiğini görmek için oyunu tara."
 
 #. Advice. Ducats is the preset name; translate it as the preset is.
 #, fuzzy
@@ -16103,6 +16579,12 @@ msgctxt "cal.resurgence.title"
 msgid "Prime Resurgence: {names}"
 msgstr "Prime Resurgence: {names}"
 
+#. Last entry of the list of names in the title, for the weapons and companions sold beside the Warframes.
+#, fuzzy
+msgctxt "cal.resurgence.more"
+msgid "{count} more"
+msgstr "{count} tane daha"
+
 #. Short label.
 #, fuzzy
 msgctxt "cal.resurgence.short"
@@ -16111,9 +16593,10 @@ msgstr "Resurgence · {names}"
 
 #. Event description.
 #, fuzzy
+#| msgid "Varzia sells {names} relics. Fresh supply tends to keep their parts cheap until the rotation ends; prices usually recover afterwards."
 msgctxt "cal.resurgence.detail"
-msgid "Varzia sells {names} relics. Fresh supply tends to keep their parts cheap until the rotation ends; prices usually recover afterwards."
-msgstr "Varzia, {names} reliklerini satıyor. Yeni arz, rotasyon bitene kadar parçalarını genelde ucuz tutar; fiyatlar genelde sonrasında toparlanır."
+msgid "Varzia sells {names} relics. Fresh supply tends to keep those relics and their parts cheap until the rotation ends."
+msgstr "Varzia, {names} reliklerini satıyor. Yeni arz, rotasyon bitene kadar bu relikleri ve parçalarını genelde ucuz tutar."
 
 #. Event title.
 #, fuzzy
@@ -16156,6 +16639,12 @@ msgstr "Darvo · {item}"
 msgctxt "cal.deal.detail"
 msgid "A store item for real-money Platinum. It does not touch tradeable holdings."
 msgstr "Gerçek parayla alınan Platin karşılığı bir mağaza ögesi. Takas edilebilir varlıklarını etkilemez."
+
+#. Title of an event DE published without a name.
+#, fuzzy
+msgctxt "cal.event.untitled"
+msgid "In-game event"
+msgstr "Oyun içi etkinlik"
 
 #. Event description.
 #, fuzzy
@@ -16528,6 +17017,24 @@ msgctxt "cal.at"
 msgid "{day}, {time} UTC"
 msgstr "{day}, {time} UTC"
 
+#. Under “reach unknown” on a Baro visit.
+#, fuzzy
+msgctxt "cal.unknown.baro"
+msgid "His item list is not published yet, so we can’t say whether he brings something you hold."
+msgstr "Eşya listesi henüz yayımlanmadı, bu yüzden sende olan bir şey getirip getirmediğini söyleyemeyiz."
+
+#. Under “reach unknown” or “affects at least N you hold”.
+#, fuzzy
+msgctxt "cal.unknown.resurgence"
+msgid "We don’t have the full list of what Varzia sells in this rotation."
+msgstr "Varzia’nın bu rotasyonda sattıklarının tam listesi elimizde yok."
+
+#. Under “reach unknown” or “affects at least N you hold”, when the list of what Baro or Varzia sells is known but not all of it could be identified.
+#, fuzzy
+msgctxt "cal.unknown.unmatched"
+msgid "Some of what is on sale could not be matched to market items, so it may include something you hold."
+msgstr "Satıştakilerin bir kısmı pazar ögeleriyle eşleştirilemedi, bu yüzden sendeki bir şey de aralarında olabilir."
+
 #. Note.
 #, fuzzy
 msgctxt "cal.youHold"
@@ -16545,6 +17052,18 @@ msgstr "{count, plural, one {Etkilenen # ögeye sahipsin.} other {Etkilenen # ö
 msgctxt "cal.noneHeld"
 msgid "Nothing you hold is affected."
 msgstr "Sahip olduğun hiçbir şey etkilenmiyor."
+
+#. Sentence: everything Baro or Varzia sells was checked against the inventory, except these relics, which matched no market item.
+#, fuzzy
+msgctxt "cal.noneHeldButRelics"
+msgid "{count, plural, one {Nothing you hold is affected, apart from a relic we could not identify.} other {Nothing you hold is affected, apart from # relics we could not identify.}}"
+msgstr "{count, plural, one {Tanımlayamadığımız bir relik dışında, sahip olduğun hiçbir şey etkilenmiyor.} other {Tanımlayamadığımız # relik dışında, sahip olduğun hiçbir şey etkilenmiyor.}}"
+
+#. Under “You hold N affected items.”: relics on sale that matched no market item and are not in that count.
+#, fuzzy
+msgctxt "cal.leavesOutRelics"
+msgid "{count, plural, one {That leaves out a relic we could not identify.} other {That leaves out # relics we could not identify.}}"
+msgstr "{count, plural, one {Tanımlayamadığımız bir relik buna dahil değil.} other {Tanımlayamadığımız # relik buna dahil değil.}}"
 
 #. Screen reader name.
 #, fuzzy
@@ -16736,23 +17255,25 @@ msgctxt "cal.noAdvice"
 msgid "No advice until DE confirms it."
 msgstr "DE doğrulayana kadar öneri yok."
 
-#. Panel heading on the selling view.
+#. Button on Baro and Routines.
 #, fuzzy
+msgctxt "cal.open"
+msgid "Open calendar"
+msgstr "Takvimi aç"
+
+#. Beside the Open calendar button: how many dates on the calendar, running or ahead, touch what the player holds.
+#, fuzzy
+#| msgid "{count, plural, one {What’s coming · # affects items you hold} other {What’s coming · # affect items you hold}}"
+msgctxt "feed.titleAffects"
+msgid "{count, plural, one {On the calendar · # date affects items you hold} other {On the calendar · # dates affect items you hold}}"
+msgstr "{count, plural, one {Takvimde · # tarih sendeki eşyaları etkiliyor} other {Takvimde · # tarih sendeki eşyaları etkiliyor}}"
+
+#. Beside the Open calendar button on Baro and Routines, when no date is known to affect a held item.
+#, fuzzy
+#| msgid "What’s coming"
 msgctxt "feed.title"
-msgid "What’s coming"
-msgstr "Yaklaşanlar"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.baro"
-msgid "Baro Ki’Teer"
-msgstr "Baro Ki’Teer"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.baroAt"
-msgid "Baro Ki’Teer · {where}"
-msgstr "Baro Ki’Teer · {where}"
+msgid "On the calendar"
+msgstr "Takvimde"
 
 #. How many items Baro brings.
 #, fuzzy
@@ -16766,7 +17287,7 @@ msgctxt "feed.baroNoStock"
 msgid "manifest not published yet"
 msgstr "liste henüz yayımlanmadı"
 
-#. Row title.
+#. Event title when the sets on sale are unknown.
 #, fuzzy
 msgctxt "feed.vault"
 msgid "Prime Vault rotation"
@@ -16777,18 +17298,6 @@ msgstr "Prime Vault rotasyonu"
 msgctxt "feed.packs"
 msgid "{count, plural, one {# pack} other {# packs}}"
 msgstr "{count, plural, one {# paket} other {# paket}}"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.deal"
-msgid "Darvo · {item}"
-msgstr "Darvo · {item}"
-
-#. Darvo’s discount and price.
-#, fuzzy
-msgctxt "feed.dealPrice"
-msgid "{discount}% off - {price}p"
-msgstr "%{discount} indirim - {price}p"
 
 #. Event rewards.
 #, fuzzy
@@ -16853,18 +17362,6 @@ msgstr "kontrol için tara"
 msgctxt "feed.atLeast"
 msgid "affects at least {count} you hold"
 msgstr "sahip olduklarından en az {count} tanesini etkiler"
-
-#. Items you hold.
-#, fuzzy
-msgctxt "feed.affects"
-msgid "affects {count} you hold"
-msgstr "sahip olduklarından {count} tanesini etkiler"
-
-#. Touches nothing you hold.
-#, fuzzy
-msgctxt "feed.none"
-msgid "none you hold"
-msgstr "sahip olduklarından hiçbiri"
 
 #. We cannot say what it touches.
 #, fuzzy
@@ -17120,10 +17617,11 @@ msgctxt "gaming.list"
 msgid "List"
 msgstr ""
 
-#. Price per copy.
-msgctxt "gaming.each"
-msgid "{price}p each"
-msgstr ""
+#. Beside a pick: the price per copy its listing starts at.
+#, fuzzy
+msgctxt "gaming.listsAt"
+msgid "lists at {price}p each"
+msgstr "tanesi {price}p ile ilana çıkar"
 
 #. Empty state title.
 msgctxt "gaming.noPicksTitle"
@@ -17307,6 +17805,25 @@ msgctxt "gaming.show"
 msgid "Show"
 msgstr ""
 
+#. Button while Orders shows only the hidden listings: shows every listing again.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "gaming.showAllOrders"
+msgid "Show all"
+msgstr "Tümünü göster"
+
+#. Orders, after the last listing waiting to be shown was shown. The Show all button follows; use its wording.
+#, fuzzy
+msgctxt "gaming.noneHidden"
+msgid "Nothing left here to show buyers. Any listing you kept hidden, or that needs a fix, is under Show all."
+msgstr "Burada alıcılara gösterilecek bir şey kalmadı. Gizli tuttuğun ya da düzeltilmesi gereken ilanlar “Tümünü göster” altında."
+
+#. Orders heading line while only the hidden listings are shown: why Fix all prices is not offered.
+#, fuzzy
+msgctxt "gaming.fixAllAfterShowAll"
+msgid "Show all to fix all prices"
+msgstr "Tüm fiyatları düzeltmek için tümünü göster"
+
 #. Order row facts.
 msgctxt "gaming.priceQty"
 msgid "{price}p · {quantity} listed"
@@ -17383,6 +17900,12 @@ msgstr ""
 msgctxt "gaming.tradeWith"
 msgid "with {player}"
 msgstr ""
+
+#. Under the Ledger list, before the tip, when there are more trades than it shows.
+#, fuzzy
+msgctxt "gaming.ledgerNewest"
+msgid "Showing the newest {count} trades; the desktop layout lists them all."
+msgstr "En yeni {count} takas gösteriliyor; masaüstü düzeni hepsini listeler."
 
 #. Ledger tip.
 msgctxt "gaming.ledgerTip"

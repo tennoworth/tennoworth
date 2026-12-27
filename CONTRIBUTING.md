@@ -52,6 +52,8 @@ build host, or maintainer configuration is not required.
 | `/?preview-desktop&sample=price-sharing` | Price sharing invitation (`price-sharing-error` refuses the save) |
 | `/?preview-desktop&sample=support-prompt` | Support invitation on the launch after an update, once What’s new is closed |
 | `/?preview-desktop&sample=long-history` | 250 rivens, trades and notifications, paged 100 at a time |
+| `/?preview-desktop&sample=ledger-totals-error` | The Ledger's history with totals that failed to load |
+| `/?preview-desktop&sample=no-history` | Advice without the year of price history, as before its first download |
 | `/?preview-desktop&sample=large` | A long-time player's inventory: 1,500 items from the bundled snapshot, for performance work |
 | `/?styleguide` | Living design reference, both themes, controls, and editable dialog |
 
@@ -482,6 +484,7 @@ bun scripts/sync-csp.ts --check
 bun test scripts/release.test.ts scripts/deploy-layout.test.ts scripts/probe-readiness.test.ts \
   scripts/ci-filters.test.ts scripts/cloudflare-web.test.ts scripts/third-party-notices.test.ts \
   scripts/check-public-endpoints.test.ts scripts/check-command-callers.test.ts scripts/gate-lock.test.ts \
+  scripts/check-report-prices.test.ts \
   scripts/check-attribution.test.ts scripts/check-pr-metadata.test.ts scripts/flaky-tests.test.ts \
   scripts/devctl.test.ts scripts/dev-desktop.test.ts
 bun scripts/check-public-surface.ts

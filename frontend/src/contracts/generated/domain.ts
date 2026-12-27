@@ -2,6 +2,8 @@
 
 export type Advice = "sell_now" | "hold" | "neutral";
 
+export type AdviceAnswer = { verdicts: { [key in string]: Verdict }, history: HistoryState, };
+
 export type AdvisorRequest = { slugs: Array<string>, market: unknown, history: unknown, now_ms: number, };
 
 export type BaroPick = { name: string, platPerDucat: number, };
@@ -38,13 +40,21 @@ export type CompleteSet = { set_slug: string, set_name: string,
 /**
  * Whole sets the owned parts make.
  */
-copies: number, parts: Array<SetRecoPart>, set_low_sell: number, set_vol: number, parts_low_sell: number, set_wins: boolean, };
+copies: number, parts: Array<SetRecoPart>,
+/**
+ * What the set would sell for: its clearing price.
+ */
+set_price: number, set_vol: number,
+/**
+ * What one set's worth of the parts would sell for together.
+ */
+parts_price: number, set_wins: boolean, };
 
 export type DemandRead = { usage: UsageEntry | null, inherited: boolean, liquidity: Liquidity, band: MasteryBand | null, };
 
 export type DomainRequest = { "operation": "normalize_inventory", "input": InventoryRequest } | { "operation": "score_inventory", "input": ScoreInventoryRequest } | { "operation": "trade_session", "input": SessionRequest } | { "operation": "advisor", "input": AdvisorRequest } | { "operation": "history", "input": HistoryRequest } | { "operation": "relic_plan", "input": PlannerRequest } | { "operation": "set_recos", "input": PlannerRequest } | { "operation": "complete_sets", "input": PlannerRequest } | { "operation": "ducat_plan", "input": DucatRequest } | { "operation": "baro_value", "input": BaroRequest } | { "operation": "build_plan", "input": BuildRequest };
 
-export type DomainResponse = { "operation": "normalize_inventory", "result": NormalizedInventory } | { "operation": "score_inventory", "result": Array<ScoredInventoryFact> } | { "operation": "trade_session", "result": SessionPlan } | { "operation": "advisor", "result": { [key in string]: Verdict } } | { "operation": "history", "result": HistoryAnalysis } | { "operation": "relic_plan", "result": Array<RelicPlanEntry> } | { "operation": "set_recos", "result": Array<SetReco> } | { "operation": "complete_sets", "result": Array<CompleteSet> } | { "operation": "ducat_plan", "result": DucatResult } | { "operation": "baro_value", "result": BaroValue } | { "operation": "build_plan", "result": BuildResult };
+export type DomainResponse = { "operation": "normalize_inventory", "result": NormalizedInventory } | { "operation": "score_inventory", "result": Array<ScoredInventoryFact> } | { "operation": "trade_session", "result": SessionPlan } | { "operation": "advisor", "result": AdviceAnswer } | { "operation": "history", "result": HistoryAnalysis } | { "operation": "relic_plan", "result": Array<RelicPlanEntry> } | { "operation": "set_recos", "result": Array<SetReco> } | { "operation": "complete_sets", "result": Array<CompleteSet> } | { "operation": "ducat_plan", "result": DucatResult } | { "operation": "baro_value", "result": BaroValue } | { "operation": "build_plan", "result": BuildResult };
 
 export type DucatPlan = { picks: Array<ScrapCandidate>, ducats: number, platGivenUp: number, short: number, heldBack: Array<ScrapCandidate>, };
 
@@ -64,6 +74,8 @@ export type HistoryRequest = { series: HistorySeries, min_days: number | null, b
 
 export type HistorySeries = { median: Array<number | null>, volume: Array<number>, subtype: string | null, };
 
+export type HistoryState = "current" | "loading" | "missing";
+
 export type InventoryMarket = { catalog: { [key in string]: string }, path_to_info: { [key in string]: InventoryPathInfo },
 /**
  * Slug → the variants the snapshot prices apart (`subtypes` of its
@@ -76,7 +88,7 @@ export type InventoryPathInfo = { name: string, slug: string, category: string |
 
 export type InventoryRequest = { inventory: unknown, catalog: Array<[string, CatalogItem]>, market: InventoryMarket, };
 
-export type Liquidity = "sells-today" | "underpriced" | "slow" | "thin" | "unknown";
+export type Liquidity = "sells-today" | "underpriced" | "few-players" | "part-year" | "slow-to-sell" | "unknown";
 
 export type LoadoutName = {
 /**
@@ -172,7 +184,13 @@ export type RelicDecision = { ladder: Array<RelicEv>, best: RelicEv | null, sell
 
 export type RelicEv = { refinement: Refinement, ev: number, traces: number, gainOverIntact: number, platPerTrace: number | null, };
 
-export type RelicPlanEntry = { relic_slug: string, relic_name: string, owned: number, epp: number, epp_owned: number, sell_now: number, moving_count: number, total_rewards: number, rewards: Array<RelicPlanReward>, decision?: RelicDecision, };
+export type RelicPlanEntry = { relic_slug: string, relic_name: string, owned: number, epp: number, epp_owned: number,
+/**
+ * What following the decision brings for every owned copy: the sale where
+ * it says to sell, the refined crack less its traces where it says to
+ * refine, otherwise the plain crack.
+ */
+stack_value: number, sell_now: number, moving_count: number, total_rewards: number, rewards: Array<RelicPlanReward>, decision?: RelicDecision, };
 
 export type RelicPlanReward = { slug: string, name: string, rarity: string, chance: number, low_sell: number, vol_48h: number, };
 
@@ -188,7 +206,11 @@ availability?: { [key in string]: number }, };
 
 export type ScoredInventoryFact = { key: string, sellable: number, clearing_price: number, sell_score: number, patience: boolean, ducats: number | null, plat_per_100d: number | null, potential_plat: number, raw_value: number, medians_7d: Array<number>, median_90d: number | null, delta_90d_pct: number | null, timing: Timing, demand: DemandRead, };
 
-export type ScoringMarket = { items: { [key in string]: ScoringMarketEntry }, usage: Record<string, unknown>, set_to_parts: { [key in string]: UsageSet }, };
+export type ScoringMarket = { items: { [key in string]: ScoringMarketEntry }, usage: Record<string, unknown>, set_to_parts: { [key in string]: UsageSet },
+/**
+ * The day each prime came out, by set (the calendar's `released`).
+ */
+released: { [key in string]: string }, };
 
 export type ScoringMarketEntry = { vol: number | null, low_sell: number | null, avg: number | null, median_now: number | null, median_90d: number | null, thin_median: number | null, low5_avg: number | null, ducats: number | null, donch_top_90d: number | null, donch_bot_90d: number | null, top_buy: number | null, medians_7d: Array<number>, vol_28d: number | null, };
 
@@ -277,7 +299,8 @@ listings?: number, };
 export type SessionRow = { component_limits: { [key in string]: number }, quantity: number, per_trade: number, platinum: number, trades: number, reason: string, bid: number | null,
 /**
  * The listing review's caution, when the row's price is more than the
- * band off the 48h average, under or over it. The row lists at the
+ * band off the 48h average, under or over it (over it only when some
+ * seller asks no more than that price). The row lists at the
  * market's price either way and says so before the review does; the
  * player decides.
  */
@@ -320,7 +343,20 @@ waiting?: boolean, };
 
 export type SetPart = { slug: string, component_name: string, };
 
-export type SetReco = { kind: SetRecoKind, set_slug: string, set_name: string, set_low_sell?: number, set_top_buy?: number, set_vol?: number, parts: Array<SetRecoPart>, parts_low_sell?: number, missing?: Array<MissingSetPart>, missing_cost?: number, instant_uplift?: number, extras?: number, extras_plat?: number,
+export type SetReco = { kind: SetRecoKind, set_slug: string, set_name: string,
+/**
+ * What one set would sell for: its clearing price, as Sell values it.
+ */
+set_price?: number, set_top_buy?: number, set_vol?: number, parts: Array<SetRecoPart>,
+/**
+ * What the owned parts would sell for on their own, at their clearing
+ * prices.
+ */
+parts_price?: number, missing?: Array<MissingSetPart>,
+/**
+ * What buying the missing parts costs: their lowest asks.
+ */
+missing_cost?: number, instant_uplift?: number, extras?: number, extras_plat?: number,
 /**
  * Whole sets the owned parts make, on a row whose parts make one.
  */
@@ -337,13 +373,9 @@ set_wins?: boolean,
  */
 spares?: Array<SpareCopies>,
 /**
- * Sales in 48h of what the row sells: the set's when it sells sets,
- * otherwise the slowest of the parts it lists.
- */
-sell_vol?: number,
-/**
- * What the row is worth: the uplift over the owned parts for a set to
- * complete, otherwise what its sets and spares sell for.
+ * What the row is worth at clearing prices: the uplift over the owned
+ * parts for a set to complete, otherwise what its sets and spares sell
+ * for.
  */
 net_plat: number, };
 
@@ -351,7 +383,15 @@ export type SetRecoKind = "near-complete" | "complete-with-extras" | "extras";
 
 export type SetRecoPart = { slug: string, name: string, count: number, required: number, low_sell: number, };
 
-export type SpareCopies = { slug: string, name: string, count: number, low_sell: number, };
+export type SpareCopies = { slug: string, name: string, count: number,
+/**
+ * What one copy would sell for: its clearing price.
+ */
+price: number,
+/**
+ * Its sales in 48h.
+ */
+vol: number, };
 
 export type Timing = "hold" | "drop" | "peak" | "neutral";
 

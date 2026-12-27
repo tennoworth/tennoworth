@@ -76,6 +76,28 @@ impl ProgressPacer {
 /// invoke (or the launch task) open indefinitely.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// How long a download may receive nothing before it counts as stopped. There is
+/// no limit on the whole download, as a slow connection may need many minutes.
+const DOWNLOAD_STALL: Duration = Duration::from_secs(60);
+
+fn with_limits(
+    builder: tauri_plugin_updater::UpdaterBuilder,
+    stall: Duration,
+) -> tauri_plugin_updater::UpdaterBuilder {
+    builder
+        .timeout(CHECK_TIMEOUT)
+        .configure_client(move |client| client.read_timeout(stall))
+}
+
+/// What the player reads when an install failed.
+fn install_failure(error: &tauri_plugin_updater::Error) -> String {
+    if classify_install_error(error).0 == ErrorCategory::Timeout {
+        return "Update could not be installed: the connection stopped responding. Try again."
+            .into();
+    }
+    format!("Update could not be installed: {error}")
+}
+
 /// What the SPA sees. `checked` means an attempt finished (the launch task may
 /// still be in flight when the SPA boots); `outcome` says how. `available` can
 /// be true beside a failed outcome: that update was found by an earlier check.
@@ -217,6 +239,25 @@ pub struct UpdateState {
     pending: Mutex<Option<Update>>,
     check_fault: Fault,
     install_fault: Fault,
+    installs: Installs,
+}
+
+#[derive(Default)]
+struct Installs(tokio::sync::Mutex<Option<String>>);
+
+impl Installs {
+    async fn once<E>(
+        &self,
+        version: &str,
+        install: impl std::future::Future<Output = Result<(), E>>,
+    ) -> Result<(), E> {
+        let mut installed = self.0.lock().await;
+        if installed.as_deref() != Some(version) {
+            install.await?;
+            *installed = Some(version.to_string());
+        }
+        Ok(())
+    }
 }
 
 impl UpdateState {
@@ -316,9 +357,7 @@ fn update_support() -> UpdateSupport {
 
 fn build_updater(app: &AppHandle) -> Option<tauri_plugin_updater::Updater> {
     let exiting = app.clone();
-    let mut builder = app
-        .updater_builder()
-        .timeout(CHECK_TIMEOUT)
+    let mut builder = with_limits(app.updater_builder(), DOWNLOAD_STALL)
         // Windows: the updater exits without `RunEvent::Exit`, so this hook does that cleanup.
         .on_before_exit(move || {
             diagnostics::end_session();
@@ -408,17 +447,19 @@ pub async fn install_pending(app: &AppHandle) -> Result<(), CmdError> {
             tracing::warn!("update-progress emit failed: {e}");
         }
     };
-    update
-        .download_and_install(
-            |len, content_length| {
-                *guard(&total) = content_length;
-                let progress = guard(&pacer).chunk(len, content_length, Instant::now());
-                if let Some(progress) = progress {
-                    report(progress);
-                }
-            },
-            || report(guard(&pacer).finished(*guard(&total))),
-        )
+    let install = update.download_and_install(
+        |len, content_length| {
+            *guard(&total) = content_length;
+            let progress = guard(&pacer).chunk(len, content_length, Instant::now());
+            if let Some(progress) = progress {
+                report(progress);
+            }
+        },
+        || report(guard(&pacer).finished(*guard(&total))),
+    );
+    app.state::<UpdateState>()
+        .installs
+        .once(&update.version, install)
         .await
         .map_err(|e| {
             // The installer can fail to launch after `on_before_exit` ran.
@@ -431,7 +472,7 @@ pub async fn install_pending(app: &AppHandle) -> Result<(), CmdError> {
             let (category, http_status) = classify_install_error(&e);
             CmdError::diagnostic(
                 "update_install_failed",
-                format!("Update could not be installed: {e}"),
+                install_failure(&e),
                 category,
                 http_status,
             )
@@ -509,6 +550,30 @@ mod tests {
         );
     }
 
+    #[tokio::test]
+    async fn a_reloaded_page_waits_for_the_running_install_and_never_repeats_it() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let installs = Installs::default();
+        let runs = AtomicUsize::new(0);
+        let install = |result: Result<(), ()>| {
+            let runs = &runs;
+            async move {
+                tokio::task::yield_now().await;
+                runs.fetch_add(1, Ordering::SeqCst);
+                result
+            }
+        };
+        assert_eq!(installs.once("2.0.0", install(Err(()))).await, Err(()));
+        let (first, second) = tokio::join!(
+            installs.once("2.0.0", install(Ok(()))),
+            installs.once("2.0.0", install(Ok(()))),
+        );
+        assert_eq!((first, second), (Ok(()), Ok(())));
+        assert_eq!(runs.load(Ordering::SeqCst), 2, "one failure, one install");
+        installs.once("2.0.1", install(Ok(()))).await.unwrap();
+        assert_eq!(runs.load(Ordering::SeqCst), 3, "a newer version installs");
+    }
+
     #[test]
     fn an_unsized_download_finishes_at_what_arrived() {
         let mut pacer = ProgressPacer::default();
@@ -550,6 +615,10 @@ mod tests {
     }
 
     fn check_against(url: &str) -> Result<Option<Update>, UpdateCheckOutcome> {
+        check_with(url, DOWNLOAD_STALL)
+    }
+
+    fn check_with(url: &str, stall: Duration) -> Result<Option<Update>, UpdateCheckOutcome> {
         let mut context = tauri::test::mock_context(tauri::test::noop_assets());
         context
             .config_mut()
@@ -560,11 +629,9 @@ mod tests {
             .plugin(tauri_plugin_updater::Builder::new().build())
             .build(context)
             .unwrap();
-        let updater = app
-            .updater_builder()
+        let updater = with_limits(app.updater_builder(), stall)
             .target("test-target")
             .no_proxy()
-            .timeout(Duration::from_secs(5))
             .endpoints(vec![url.parse().unwrap()])
             .unwrap()
             .build()
@@ -616,6 +683,88 @@ mod tests {
         assert_eq!(
             classify_check_error(&tauri_plugin_updater::Error::EmptyEndpoints),
             UpdateCheckOutcome::Unavailable
+        );
+    }
+
+    /// A bundle sent in pieces, then left hanging or ended.
+    fn bundle(pieces: usize, every: Duration, hang: bool) -> String {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/app", listener.local_addr().unwrap());
+        std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let _ = stream.read(&mut [0; 4096]).unwrap();
+            let length = pieces * 4 + usize::from(hang);
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: {length}\r\n\r\n"
+            )
+            .unwrap();
+            for _ in 0..pieces {
+                std::thread::sleep(every);
+                let _ = stream.write_all(b"data");
+            }
+            if hang {
+                std::thread::sleep(Duration::from_secs(30));
+            }
+        });
+        url
+    }
+
+    fn download(url: String, stall: Duration) -> (usize, tauri_plugin_updater::Error) {
+        let body = manifest("99.0.0", "test-target").replace("https://example.invalid/app", &url);
+        let update = check_with(&respond("200 OK", &body), stall)
+            .unwrap()
+            .unwrap();
+        let mut received = 0;
+        let error =
+            tauri::async_runtime::block_on(update.download(|len, _| received += len, || {}))
+                .expect_err("the test bundle is not signed");
+        (received, error)
+    }
+
+    #[test]
+    fn a_download_that_goes_quiet_fails_and_can_be_tried_again() {
+        let started = Instant::now();
+        let quiet = bundle(1, Duration::ZERO, true);
+        let (received, error) = download(quiet, Duration::from_millis(300));
+        assert!(started.elapsed() < Duration::from_secs(10));
+        assert_eq!(received, 4);
+        assert_eq!(classify_install_error(&error).0, ErrorCategory::Timeout);
+        assert_eq!(
+            install_failure(&error),
+            "Update could not be installed: the connection stopped responding. Try again."
+        );
+        let installs = Installs::default();
+        tauri::async_runtime::block_on(async {
+            assert!(installs.once("99.0.0", async { Err(error) }).await.is_err());
+            assert!(installs
+                .once("99.0.0", async { Ok::<_, ()>(()) })
+                .await
+                .is_ok());
+        });
+    }
+
+    #[test]
+    fn a_download_that_never_begins_reads_the_same_as_one_that_went_quiet() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let silent = format!("http://{}/app", listener.local_addr().unwrap());
+        let (received, error) = download(silent, Duration::from_millis(300));
+        assert_eq!(received, 0);
+        assert_eq!(
+            install_failure(&error),
+            "Update could not be installed: the connection stopped responding. Try again."
+        );
+    }
+
+    #[test]
+    fn a_slow_download_that_keeps_moving_is_not_cut_off() {
+        let slow = bundle(8, Duration::from_millis(150), false);
+        let (received, error) = download(slow, Duration::from_millis(600));
+        assert_eq!(received, 32, "it took twice the limit and still arrived");
+        assert_eq!(
+            classify_install_error(&error).0,
+            ErrorCategory::SignatureError
         );
     }
 

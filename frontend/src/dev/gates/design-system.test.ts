@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { parse, type AST } from 'svelte/compiler';
 import { describe, expect, it } from 'vitest';
 
 const files = import.meta.glob<string>('../../**/*.svelte', { query: '?raw', import: 'default', eager: true });
@@ -119,6 +120,62 @@ describe('component design contract', () => {
 const isException = (file: string, { selector, decl }: { selector: string; decl: string }) =>
   scaleExceptions.some((e) => e.file === file && e.selector === selector && e.decl === decl);
 
+describe('number fields', () => {
+  type Tag = AST.RegularElement | AST.SvelteElement;
+  type Expression = AST.SvelteElement['tag'];
+  /** Every value written out for an expression, with ? for one known only at run time. */
+  const values = (of: Expression): string[] => (of.type === 'Literal' ? [String(of.value)]
+    : of.type === 'ConditionalExpression' ? [...values(of.consequent), ...values(of.alternate)] : ['?']);
+  const typesOf = (value: AST.Attribute['value']) => (value === true ? [] : [value].flat())
+    .flatMap((part) => (part.type === 'Text' ? [part.data] : values(part.expression)));
+  /** Number fields that the wheel can change. A type only known at run time, or
+   *  one a spread may bring, counts, since it may be a number. */
+  const looseFields = (source: string) => {
+    const found: string[] = [];
+    const visit = (node: unknown): void => {
+      if (Array.isArray(node)) { node.forEach(visit); return; }
+      if (!node || typeof node !== 'object') return;
+      const tag = node as Tag;
+      const input = tag.type === 'RegularElement' ? tag.name === 'input' : tag.type === 'SvelteElement' && values(tag.tag).some((name) => /^(input|\?)$/.test(name));
+      if (input) {
+        const type = tag.attributes.find((a): a is AST.Attribute => a.type === 'Attribute' && a.name.toLowerCase() === 'type');
+        const types = type ? typesOf(type.value) : tag.attributes.some((a) => a.type === 'SpreadAttribute') ? ['?'] : [];
+        const steady = tag.attributes.some((a) => a.type === 'AttachTag' && a.expression.type === 'Identifier' && a.expression.name === 'steadyNumber');
+        if (types.some((name) => /number|\?/i.test(name)) && !steady) found.push(source.slice(tag.start, tag.start + 60));
+      }
+      Object.values(node).forEach(visit);
+    };
+    visit(parse(source, { modern: true }).fragment);
+    return found;
+  };
+  const looseIn = (sources: Record<string, string>) => Object.entries(sources)
+    .flatMap(([file, source]) => looseFields(source).map((field) => `${file.split('/').at(-1)}: ${field}`));
+  it('hold their value under the mouse wheel', () => {
+    expect(looseIn(files)).toEqual([]);
+  });
+  it.each([
+    ['a handler before the type', '<input oninput={(e) => x(e)} type="number">'],
+    ['a type given as an expression', '<input type={"number"} />'],
+    ['a type known only at run time', '<input type={kind} />'],
+    ['a field inside a block', '{#if on}{#each rows as r}<label><input type="number" value={r}></label>{/each}{/if}'],
+    ['a type that may be a number', '<input type={on ? "text" : "number"} />'],
+    ['a type that may come with a spread', '<input {...props}>'],
+    ['a spread on an input made by svelte:element', '<svelte:element this="input" {...props} />'],
+    ['a spread on an element chosen at run time', '<svelte:element this={tag} {...props} />'],
+    ['a number field made by svelte:element', '<svelte:element this="input" type="number" />'],
+    ['an attachment of another name', '<input type="number" {@attach busy(() => on)}>'],
+  ])('sees %s', (_, source) => {
+    expect(looseIn({ '../../site/Sample.svelte': source })).toHaveLength(1);
+    expect(looseIn({ '../../desktop/Sample.svelte': source.replace(/<(input|svelte:element)/, '<$1 {@attach steadyNumber}') })).toEqual([]);
+  });
+  it.each([
+    '<input>', '<input type="checkbox" {...props}>', "<input type={shown ? 'text' : 'password'} {...props}>",
+    '<svelte:element this="div" {...props} />', '<svelte:element this={heading} id="title" />',
+  ])('passes %s', (source) => {
+    expect(looseIn({ '../../site/Sample.svelte': source })).toEqual([]);
+  });
+});
+
 describe('type and spacing scale', () => {
   for (const [file, css] of scaleSheets) {
     it(`${file.split('/').at(-1)} takes text sizes and spacing over 2px from tokens`, () => {
@@ -155,9 +212,9 @@ describe('type and spacing scale', () => {
   });
 });
 
-describe('table.tw row rules', () => {
-  // yorha draws the table.tw row rule as a cell background image, so a fill
-  // written with the background shorthand silently erases that row's rule.
+describe('table.tw row cursor', () => {
+  // yorha draws the row cursor as a cell background image, so a fill written
+  // with the background shorthand silently erases that row's cursor.
   const sheets = [
     ...Object.entries(sharedSheets),
     ...Object.entries(files)
@@ -170,7 +227,7 @@ describe('table.tw row rules', () => {
       const shorthand = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
         .filter(([, selector, body]) => selector.split(',').some((part) => /(^|[\s>+~])td\b[^\s>+~]*$/.test(part.trim())) && /(^|[;\s])background\s*:/.test(body))
         .map(([, selector]) => selector.trim());
-      expect(shorthand, 'use background-color so the row rule survives').toEqual([]);
+      expect(shorthand, 'use background-color so the row cursor survives').toEqual([]);
     });
   }
 });

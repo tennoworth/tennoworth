@@ -2,7 +2,7 @@ import { DesktopCmdError } from '../contracts/errors';
 import type { PingResponse, PlanItemInput, OrderPatch, PendingPlan, PlanResponse, ItemResult, Market, OverlaySettings, OverlayStatus } from '../contracts/data';
 import { historyProblem, type History } from '../domain/history';
 import { isMarket } from '../domain/market';
-import type { MarketRefreshResult, DesktopCapabilities, DesktopWfmStatus, LiveTopQuery, LiveTop, RivenAuction, RivenStatFilter, Watch, NewWatch, WatchOutcome, TradeRow, EeLogStatus, ListingOutcomes, NotificationEntry, NotificationPreferences, AutoScanSettings, AutoScanStatus, AppIconColour, ItemText, AppIconOutcome, PresenceChoice, PresenceSettings, PresenceStatus, WatchOffer, GameNotice, SavedReport, OpenReports } from '../contracts/desktop';
+import type { MarketRefreshResult, DesktopCapabilities, DesktopWfmStatus, LiveTopQuery, LiveTop, RivenAuction, RivenStatFilter, Watch, NewWatch, WatchOutcome, TradeRow, EeLogStatus, LedgerSummary, ListingOutcomes, NotificationEntry, NotificationPreferences, AutoScanSettings, AutoScanStatus, AppIconColour, ItemText, AppIconOutcome, PresenceChoice, PresenceSettings, PresenceStatus, WatchOffer, GameNotice, SavedReport, OpenReports } from '../contracts/desktop';
 import { resolveInvoke, rethrowInvoke } from './runtime';
 
 export async function desktopAnnouncements(): Promise<import('../contracts/generated/desktop').AnnouncementFeed | null> {
@@ -42,17 +42,19 @@ export async function desktopProtectionState(inventory: import('../contracts/pro
   try { return await resolveInvoke()('protection_state', { inventory }); } catch (error) { return rethrowInvoke(error); }
 }
 
-export async function desktopSaveProtectionPlan(plan: import('../contracts/protection').ProtectionPlan): Promise<void> {
-  try { await resolveInvoke()('save_protection_plan', { plan }); } catch (error) { rethrowInvoke(error); }
+/** Saves the Keep editor's rules and its copies of every item together; null leaves that part as stored. */
+export async function desktopSaveProtectionPlan(plan: import('../contracts/protection').ProtectionPlan | null, keepCopies: number | null): Promise<void> {
+  try { await resolveInvoke()('save_protection_plan', { plan, keepCopies }); } catch (error) { rethrowInvoke(error); }
+}
+
+/** The saved keep settings as the Keep editor opens on them; null marks one that cannot be read. */
+export async function desktopKeepSettings(): Promise<import('../contracts/protection').KeepSettings> {
+  try { return await resolveInvoke()('get_keep_settings'); } catch (error) { return rethrowInvoke(error); }
 }
 
 /** The global keep-copies count; rejects with the reason a stored one is unreadable. */
 export async function desktopKeepCopies(): Promise<number> {
   try { return await resolveInvoke()<number>('get_keep_copies'); } catch (error) { return rethrowInvoke(error); }
-}
-
-export async function desktopSetKeepCopies(count: number): Promise<number> {
-  try { return await resolveInvoke()<number>('set_keep_copies', { count }); } catch (error) { return rethrowInvoke(error); }
 }
 
 /** Native operations preserve command error codes for authentication routing. */
@@ -217,16 +219,21 @@ export class TauriTransport implements DesktopCapabilities {
       console.warn(`history.json from the ${from} rejected: ${problem}`);
       return null;
     };
-    let best: History | null = null;
+    const cached = async (): Promise<History | null> => {
+      try {
+        const raw = await resolveInvoke()<string | null>('cached_history');
+        return raw ? usable(raw, 'cache') : null;
+      } catch {
+        return null; // corrupt/absent cache → refresh decides
+      }
+    };
+    let best = await cached();
     try {
-      const raw = await resolveInvoke()<string | null>('cached_history');
-      if (raw) best = usable(raw, 'cache');
-    } catch {
-      // corrupt/absent cache → refresh decides
-    }
-    try {
-      const r = await resolveInvoke()<{ updated: boolean; body: string | null }>('refresh_history');
+      const r = await resolveInvoke()<{ updated: boolean; updated_at?: string | null; body: string | null }>('refresh_history');
       if (r.updated && r.body) best = usable(r.body, 'refresh') ?? best;
+      // The app refreshes the file itself too, so the copy this refresh found
+      // current can be newer than the one read above.
+      else if (r.updated_at && r.updated_at !== best?.generated_at) best = await cached() ?? best;
     } catch {
       // IPC fault: keep whatever the cache gave us
     }
@@ -425,8 +432,12 @@ export async function desktopCheckWatchesNow(): Promise<WatchOutcome[]> {
   try { return await resolveInvoke()<WatchOutcome[]>('check_watches_now'); } catch (e) { rethrowInvoke(e); }
 }
 
-export async function desktopListTrades(limit = 200): Promise<TradeRow[]> {
-  try { return await resolveInvoke()<TradeRow[]>('list_trades', { limit }); } catch (e) { rethrowInvoke(e); }
+export async function desktopListTrades(limit?: number): Promise<TradeRow[]> {
+  try { return await resolveInvoke()<TradeRow[]>('list_trades', { limit: limit ?? null }); } catch (e) { rethrowInvoke(e); }
+}
+
+export async function desktopLedgerSummary(bounds: number[], sets: import('../contracts/generated/web').LedgerSet[]): Promise<LedgerSummary> {
+  try { return await resolveInvoke()<LedgerSummary>('ledger_summary', { bounds, sets }); } catch (e) { rethrowInvoke(e); }
 }
 
 /** Every own order's verdict for the latest scan, and how far the app

@@ -4,7 +4,8 @@ import type { ReadStart } from '../orders/controller.svelte';
 import type { DesktopServices } from '../../contracts/services';
 import type { AccountOrders } from '../../contracts/generated/desktop';
 import { t } from '../../i18n/i18n.svelte';
-import type { Allocation, ProtectionPlan, ProtectionState, ProtectionInventory } from '../../contracts/protection';
+import type { Allocation, KeepSettings, ProtectionPlan, ProtectionState, ProtectionInventory } from '../../contracts/protection';
+import { changedItems } from './previous-scan.svelte';
 import { humanError } from '../../contracts/errors';
 import { type AccessStatus, ALLOWANCE_CHANGED_EVENT, INVENTORY_CHANGED_EVENT, TRADE_DETECTED_EVENT, WFM_ACCESS_EVENT } from '../../contracts/generated/desktop';
 
@@ -64,6 +65,14 @@ export function keepable(owned: Iterable<{ slug: string; rank?: number | null }>
 const sellableItem = (slug: string, market: { items: Record<string, unknown> } | null | undefined) =>
   !slug.endsWith('_set') && !slug.endsWith('_relic') && !!market?.items[slug];
 
+/** Whether Copies of every item already keeps what an item's own rule asks
+ *  for. The larger number applies, and `onTop` (its leveled copies and the
+ *  parts the set needs) adds to the rule alone: native's `allocate`, pinned by
+ *  tests/fixtures/keep-settings/larger-number.json. */
+export function coveredByEvery(every: number, onTop: number, rule: number): boolean {
+  return onTop + rule <= every;
+}
+
 /** The owned rows native holdings will name listable, by native's own rule
  *  (`market_domain::holdings::row_identities`). Before holdings answer, only
  *  these count as rows whose copies are not known yet. */
@@ -88,7 +97,7 @@ export interface OrdersSink {
 }
 
 export class ProtectionController {
-  constructor(private port: Pick<DesktopServices, 'desktopProtectionState' | 'desktopSaveProtectionPlan'>, private orders?: OrdersSink) {}
+  constructor(private port: Pick<DesktopServices, 'desktopProtectionState' | 'desktopKeepSettings' | 'desktopSaveProtectionPlan'>, private orders?: OrdersSink) {}
   state = $state<ProtectionState | null>(null);
   savedPlan = $state<ProtectionPlan | null>(null);
   loading = $state(false);
@@ -97,6 +106,7 @@ export class ProtectionController {
   /** Counts requests to open the Keep editor from outside it (a listing
    *  blocked on the goal); the editor on screen opens for each one. */
   editRequests = $state(0);
+  suggestCopies: number | null = null;
   private input = $state.raw<{ owned: Map<string, OwnedRecord>; snapshotId: number | null; request: ProtectionInventory } | null>(null);
   private request = 0;
   /** The last read could not reach the orders of an unlocked session. */
@@ -106,19 +116,25 @@ export class ProtectionController {
     return this.input?.owned === owned && this.input.snapshotId === snapshotId;
   }
 
-  requestEdit() {
+  /** `suggestCopies` fills in Copies of every item, unsaved. */
+  requestEdit(suggestCopies: number | null = null) {
+    this.suggestCopies = suggestCopies;
     this.editRequests++;
   }
 
-  async setInventory(owned: Map<string, OwnedRecord>, snapshotId: number | null) {
+  /** `previous` is the scan before, whose changed items native values beside
+   *  the current rows. */
+  async setInventory(owned: Map<string, OwnedRecord>, snapshotId: number | null, previous: Map<string, OwnedRecord> | null = null) {
     this.request++;
     // Row by row, keyed as the Sell view keys them: native shares each
     // item's copies among its rows (a fish's sizes) and confirms the rows are
     // its scan's.
-    const rows: ProtectionInventory['rows'] = [...owned].filter(([, row]) => !row.slug.endsWith('_set') && !row.slug.endsWith('_relic'))
+    const held = (rows: Map<string, OwnedRecord>): ProtectionInventory['rows'] => [...rows].filter(([, row]) => !row.slug.endsWith('_set') && !row.slug.endsWith('_relic'))
       .map(([key, row]) => ({ key, slug: row.slug, subtype: row.subtype ?? null, rank: row.rank ?? null, count: row.count,
         leveled: row.rank != null ? 0 : row.leveled ?? 0, in_use: row.rank != null ? row.in_use ?? row.count : 0 }));
-    this.input = { owned, snapshotId, request: { snapshot_id: snapshotId, rows } };
+    const changed = previous ? changedItems(owned, previous) : null;
+    const before = previous && changed?.size ? held(new Map([...previous].filter(([, row]) => changed.has(row.slug)))) : [];
+    this.input = { owned, snapshotId, request: { snapshot_id: snapshotId, rows: held(owned), ...(before.length ? { previous: before } : {}) } };
     this.state = null;
     await this.refresh();
   }
@@ -187,18 +203,26 @@ export class ProtectionController {
     } finally { if (request === this.request && !this.disposed) this.loading = false; }
   }
 
-  async save(plan: ProtectionPlan): Promise<boolean> {
+  /** The saved settings the Keep editor opens on, or null when the store does
+   *  not answer. */
+  async readSettings(): Promise<KeepSettings | null> {
+    try { return await this.port.desktopKeepSettings(); }
+    catch (error) { console.warn('Keep settings unreadable:', error); return null; }
+  }
+
+  /** Saves the Keep editor's rules and its copies of every item together (null
+   *  leaves that part as stored). Returns why nothing was saved, or null once
+   *  it was: the quantities are read again behind it, and until they answer
+   *  nothing is offered. */
+  async save(plan: ProtectionPlan | null, keepCopies: number | null): Promise<string | null> {
     this.saving = true;
-    this.error = null;
     try {
-      await this.port.desktopSaveProtectionPlan(plan);
-      this.savedPlan = plan;
-      // Invalidate old availability before the refresh; the saved protection
-      // already governs native submission even if reading orders now fails.
+      await this.port.desktopSaveProtectionPlan(plan, keepCopies);
+      if (plan) this.savedPlan = plan;
       this.state = null;
-      await this.refresh();
-      return this.error == null;
-    } catch (error) { this.error = humanError(error); return false; }
+      void this.refresh();
+      return null;
+    } catch (error) { return humanError(error) || t('keep.saveFailed'); }
     finally { this.saving = false; }
   }
 

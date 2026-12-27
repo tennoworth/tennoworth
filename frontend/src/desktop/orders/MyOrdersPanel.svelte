@@ -9,10 +9,11 @@
   import Toast from '../../ui/Toast.svelte';
   import ItemArt from '../../ui/ItemArt.svelte';
   import RetryNotice from '../../ui/RetryNotice.svelte';
-  import { LIQUID_VOL } from '../../domain/sell-priority';
+  import SlowToSell from '../../ui/SlowToSell.svelte';
   import { MAX_PLATINUM } from '../../domain/limits';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import Missing from '../../ui/Missing.svelte';
+  import { steadyNumber } from '../../ui/steady-number';
   let { controller, marketStaleness = null, banner, activity }: {
     /** The shell's orders, which outlive this view and are read before it opens. */
     controller: OrdersController;
@@ -107,6 +108,10 @@
 <!-- One table for every listing, with each fix beside the item it repairs.
      Live ask and bid are always reserved, so a live check fills cells instead
      of moving controls. -->
+{#snippet tally(count: number, known: boolean, reason: 'orders.countUnknown' | 'orders.issuesUnknown')}
+  <span class="n">{#if known}{count}{:else}<Missing reason={t(reason)} />{/if}</span>
+{/snippet}
+
 <section class="view-header">
   <h2>{t('orders.title')}</h2>
   <p class="lede">{t('orders.lede')}</p>
@@ -172,11 +177,11 @@
   {/if}
   <div class="bar order-filters">
     <span class="ui-segmented" role="group" aria-label={t('orders.show')} {@attach roving()}>
-      <button type="button" aria-pressed={controller.show === 'all'} onclick={() => (controller.show = 'all')}>{t('orders.filter.all')} <span class="n">{controller.counts.all}</span></button>
-      <button type="button" aria-pressed={controller.show === 'sell'} onclick={() => (controller.show = 'sell')}>{t('orders.filter.sell')} <span class="n">{controller.counts.sell}</span></button>
-      <button type="button" aria-pressed={controller.show === 'buy'} onclick={() => (controller.show = 'buy')}>{t('orders.filter.buy')} <span class="n">{controller.counts.buy}</span></button>
-      <button type="button" aria-pressed={controller.show === 'hidden'} onclick={() => (controller.show = 'hidden')}>{t('orders.filter.hidden')} <span class="n">{controller.counts.hidden}</span></button>
-      <button type="button" class={{ issues: controller.counts.issues > 0 }} aria-pressed={controller.show === 'issues'} onclick={() => (controller.show = 'issues')}>{t('orders.filter.issues')} <span class="n">{controller.counts.issues}</span></button>
+      <button type="button" aria-pressed={controller.show === 'all'} onclick={() => (controller.show = 'all')}>{t('orders.filter.all')} {@render tally(controller.counts.all, controller.counted, 'orders.countUnknown')}</button>
+      <button type="button" aria-pressed={controller.show === 'sell'} onclick={() => (controller.show = 'sell')}>{t('orders.filter.sell')} {@render tally(controller.counts.sell, controller.counted, 'orders.countUnknown')}</button>
+      <button type="button" aria-pressed={controller.show === 'buy'} onclick={() => (controller.show = 'buy')}>{t('orders.filter.buy')} {@render tally(controller.counts.buy, controller.counted, 'orders.countUnknown')}</button>
+      <button type="button" aria-pressed={controller.show === 'hidden'} onclick={() => (controller.show = 'hidden')}>{t('orders.filter.hidden')} {@render tally(controller.counts.hidden, controller.counted, 'orders.countUnknown')}</button>
+      <button type="button" class={{ issues: controller.counts.issues > 0 }} aria-pressed={controller.show === 'issues'} onclick={() => (controller.show = 'issues')}>{t('orders.filter.issues')} {@render tally(controller.counts.issues, controller.issuesCounted, 'orders.issuesUnknown')}</button>
     </span>
     <input class="input order-search" {@attach searchShortcut()} type="text" placeholder={t('orders.filterPlaceholder')} aria-label={t('orders.filterLabel')} bind:value={controller.nameFilter} />
     <button
@@ -269,7 +274,7 @@
               <td>{o.quantity ?? '?'}</td>
               <td class="price">
                 {#if controller.editingId === o.id}
-                  <input type="number" class="price-input" data-order={o.id} bind:value={controller.editValue} min="1" max={MAX_PLATINUM} aria-label={t('orders.newPrice', { item: controller.itemLabel(o) })}
+                  <input type="number" {@attach steadyNumber} class="price-input" data-order={o.id} bind:value={controller.editValue} min="1" max={MAX_PLATINUM} aria-label={t('orders.newPrice', { item: controller.itemLabel(o) })}
                     {@attach waiting(() => busy)}
                     onkeydown={(event) => {
                       if (event.isComposing) return;
@@ -294,7 +299,7 @@
                       {#if q.h.kind === 'overpriced' || q.h.kind === 'underbid' || q.h.kind === 'underpriced'}
                         <span class="to">{Number(q.h.current.toFixed(2))}p → <b>{Number(q.h.suggested.toFixed(2))}p</b></span>
                         {q.h.kind === 'overpriced' ? controller.overpricedText : q.h.kind === 'underpriced' ? controller.underpricedText : t('orders.health.underbid')}
-                        {#if q.h.thin}<span class="tag thin" title={t('orders.thinTitle', { volume: LIQUID_VOL })}>{t('orders.thin')}</span>{/if}
+                        {#if q.h.slowVol != null}<SlowToSell volume={q.h.slowVol} tag />{/if}
                       {:else if q.h.kind === 'excess-qty'}
                         <span class="to">×{q.h.current} → <b>×{q.h.suggested}</b></span>
                         {t(may ? 'orders.health.mayExcess' : 'orders.health.excess')}
@@ -316,7 +321,7 @@
                     <span class="issue may" title={controller.driftWhy(q.d)}>
                       <span class="to">{Number(q.d.listed.toFixed(2))}p → <b>{Number(q.d.suggested.toFixed(2))}p</b></span>
                       {controller.driftText(q.d)}
-                      {#if q.d.thin}<span class="tag thin" title={t('orders.thinTitle', { volume: LIQUID_VOL })}>{t('orders.thin')}</span>{/if}
+                      {#if q.d.slow_vol != null}<SlowToSell volume={q.d.slow_vol} tag />{/if}
                     </span>
                   {/if}
                 {:else}<span class="muted">-</span>{/each}
@@ -388,8 +393,6 @@
   td.health-cell { font-family: var(--font-body); font-size: var(--text-caption); white-space: normal; color: var(--muted); }
   td.health-cell .issue { display: block; }
   td.health-cell .issue.fix { color: var(--fg); }
-  /* The dashed amber edge carries the doubt; the words stay muted so a thin
-     tag inside the line still stands out as its own caution. */
   td.health-cell .issue.may { padding-left: var(--s1); border-left: 2px dashed var(--warn); }
   td.health-cell .issue.bad { color: var(--bad); }
   td.health-cell .to { font-family: var(--font-mono); color: var(--muted); margin-right: var(--s1); }

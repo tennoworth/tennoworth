@@ -1,4 +1,5 @@
-use crate::math::sell_priority::{clearing_price, PricedEntry};
+use crate::math::sell_priority::{sale_value, PricedEntry};
+use crate::scoring::ScoringMarketEntry;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
@@ -53,19 +54,18 @@ fn entry<'a>(market: &'a Value, slug: &str) -> &'a Value {
         .unwrap_or(&Value::Null)
 }
 fn price(market: &Value, slug: &str) -> Option<f64> {
-    let m = entry(market, slug);
-    let p = PricedEntry {
+    entry_value(entry(market, slug))
+}
+/// What one copy of a snapshot entry is worth, as every page values it.
+pub(crate) fn entry_value(m: &Value) -> Option<f64> {
+    sale_value(&PricedEntry {
         low_sell: field(m, "low_sell"),
         median_now: field(m, "median_now"),
         median_90d: field(m, "median_90d"),
         avg: field(m, "avg"),
         vol: field(m, "vol"),
         thin_median: field(m, "thin_median"),
-    };
-    [p.low_sell, p.median_now, p.median_90d, p.avg]
-        .iter()
-        .any(|n| *n > 0.0)
-        .then(|| clearing_price(&p))
+    })
 }
 fn count(owned: &[PlannerOwned], slug: &str) -> f64 {
     owned

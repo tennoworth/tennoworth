@@ -533,11 +533,12 @@ msgctxt "format.loadout.other"
 msgid "another loadout"
 msgstr ""
 
-#. "Keep copies" is a setting: how many copies of each item the player keeps instead of selling.
+#. “What I’m keeping” names the strip and editor of the keep rules (keep.title).
 #, fuzzy
+#| msgid "{count, plural, one {# copy held back by the Keep copies reserve - not counted as sellable.} other {# copies held back by the Keep copies reserve - not counted as sellable.}}"
 msgctxt "format.keptNote"
-msgid "{count, plural, one {# copy held back by the Keep copies reserve - not counted as sellable.} other {# copies held back by the Keep copies reserve - not counted as sellable.}}"
-msgstr "{count, plural, other {# 個副本由「保留副本」設定保留，不計入可出售數量。}}"
+msgid "{count, plural, one {# copy held back by “What I’m keeping” - not counted as sellable.} other {# copies held back by “What I’m keeping” - not counted as sellable.}}"
+msgstr "{count, plural, other {# 個副本由「我要保留的物品」設定保留，不計入可出售數量。}}"
 
 #. Sell view heading.
 #, fuzzy
@@ -693,17 +694,19 @@ msgctxt "sell.dismiss"
 msgid "Dismiss"
 msgstr "關閉"
 
-#. Suggestion card heading.
+#. Warning card heading: no copies are held back from selling.
 #, fuzzy
+#| msgid "Keep copies on by default."
 msgctxt "sell.keepNudgeTitle"
-msgid "Keep copies on by default."
-msgstr "預設開啟保留副本。"
+msgid "Nothing is being kept"
+msgstr "目前沒有保留任何物品"
 
-#. Suggestion card. "Keep copies" and "Filters" are control names.
+#. Warning card, above a button that opens the keep editor.
 #, fuzzy
+#| msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy - set <code>Keep copies</code> to 1 in Filters."
 msgctxt "sell.keepNudgeBody"
-msgid "Hold back one copy of every item so an underpriced snipe can't strip your last copy - set <code>Keep copies</code> to 1 in Filters."
-msgstr "每種物品保留一個副本，避免被低價搶購拿走你的最後一個——在「篩選」中把 <code>Keep copies</code> 設為 1。"
+msgid "TennoWorth may offer your last copy of anything. Dismissing this card leaves it that way."
+msgstr "TennoWorth 可能會建議出售你任何物品的最後一個。關閉此卡片不會改變這一點。"
 
 #. Error banner; error is a technical message.
 #, fuzzy
@@ -753,6 +756,49 @@ msgctxt "sell.noPicksBody"
 msgid "Nothing owned is a pick today - check the table below for the rest."
 msgstr "今天你持有的物品中沒有推薦項目——其餘物品請看下方表格。"
 
+#. Card heading when the filters or preset hide the top picks.
+#, fuzzy
+msgctxt "sell.noPicksViewTitle"
+msgid "No picks in this view."
+msgstr "此檢視中沒有推薦。"
+
+#. Card text. Default is the preset name; translate it as the preset is.
+#, fuzzy
+msgctxt "sell.noPicksViewBody"
+msgid "These filters hide your picks. The Default preset shows them."
+msgstr "這些篩選隱藏了推薦。「預設」模式會顯示它們。"
+
+#. Card heading when keep rules or listings hold every item worth listing; cheaper items may still be free.
+#, fuzzy
+#| msgid "Nothing you own is free to sell."
+msgctxt "sell.noPicksHeldTitle"
+msgid "Nothing worth listing is free to sell."
+msgstr "值得上架的物品目前都不能自由出售。"
+
+#. Card text.
+#, fuzzy
+msgctxt "sell.noPicksHeldBody"
+msgid "Your keep rules hold the items worth listing, or they are already listed."
+msgstr "值得上架的物品被保留規則留住，或已上架。"
+
+#. Card text beside the Back to Default button. Min owned is the filter name; translate both as they are.
+#, fuzzy
+msgctxt "sell.noPicksMinOwnedBody"
+msgid "These filters hide your picks. Back to Default shows them and puts Min owned back to 1."
+msgstr "這些篩選隱藏了推薦。返回預設會顯示它們，並將「最少持有」恢復為 1。"
+
+#. Card heading while the copies that can be sold are unknown.
+#, fuzzy
+msgctxt "sell.noPicksUnknownTitle"
+msgid "Picks wait for your quantities."
+msgstr "推薦正在等待你的數量。"
+
+#. Card text.
+#, fuzzy
+msgctxt "sell.noPicksUnknownBody"
+msgid "How many copies you can sell is not known yet."
+msgstr "尚不清楚你能出售多少副本。"
+
 #. Heading of the best items to sell now.
 #, fuzzy
 msgctxt "sell.topPicks"
@@ -783,6 +829,13 @@ msgctxt "sell.restore"
 msgid "restore"
 msgstr "還原"
 
+#. After the explanation of “slow to sell”, on a Top pick.
+#, fuzzy
+#| msgid "Still a pick: its Priority already counts how rarely it sells, and still reaches the {minScore} a pick needs."
+msgctxt "sell.slowPick"
+msgid "Still a pick: Top picks need at least {minVol} sales in 48 hours and a Priority of {minScore}, and it has both."
+msgstr "仍是首選推薦：首選推薦需要 48 小時內至少 {minVol} 次成交且優先度達到 {minScore}，它兩項都符合。"
+
 #. Line under "Top picks".
 #, fuzzy
 #| msgid "Best sells right now: sell-now advice first, then by priority."
@@ -806,8 +859,8 @@ msgstr "週末：買家比平日多約四分之一，上架的物品賣得更快
 #, fuzzy
 #| msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Anything the Advice column says to hold and patience listings are left out."
 msgctxt "sell.picksExplainTitle"
-msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Rows the Advice column says to wait on, and slow sellers, are left out."
-msgstr "與下表相同的優先度：價格 × 可能成交 × 有界的 DE 使用率權重。不是每日預期白金。首選還需要至少 3 筆交易/48 小時和 {minScore} 優先度分。建議欄說等待的列和滯銷品不包含在內。"
+msgid "Same Priority as the table below - price × likely sell-through × a bounded DE usage weight. It is not expected plat/day. Picks also need at least 3 trades/48h and {minScore} priority points to clear the bar. Rows the Advice column says to wait on are left out."
+msgstr "與下表相同的優先度：價格 × 可能成交 × 有界的 DE 使用率權重。不是每日預期白金。首選還需要至少 3 筆交易/48 小時和 {minScore} 優先度分。建議欄說等待的列不包含在內。"
 
 #. Tooltip on the trades-left line.
 #, fuzzy
@@ -996,19 +1049,6 @@ msgctxt "sell.tradeRangeTitle"
 msgid "Bulk items move up to 6 copies per trade, others one. warframe.market says which while you’re signed in."
 msgstr "批量物品每次交易最多 6 件，其他物品每次 1 件。登入期間由 warframe.market 告知屬於哪種。"
 
-#. Tag: few trades, so a buyer may take a while.
-#. Max 8 characters.
-#, fuzzy
-msgctxt "sell.thin"
-msgid "thin"
-msgstr "冷門"
-
-#. Tooltip on the "thin" tag.
-#, fuzzy
-msgctxt "sell.thinTitle"
-msgid "Below the {floor}-trade/48h liquidity floor - expect to wait for a buyer."
-msgstr "低於每 48 小時 {floor} 筆成交的流動性門檻——預計要等一陣子才有買家。"
-
 #. Why a pick is suggested.
 #, fuzzy
 msgctxt "sell.reasonPeakUp"
@@ -1023,9 +1063,10 @@ msgstr "接近 90 天高點——正是上架好時機"
 
 #. Why a pick is suggested although its price is low.
 #, fuzzy
+#| msgid "Near its 90-day low on heavy selling - about half of drops like this recover within a month, so waiting is a gamble"
 msgctxt "sell.reasonDrop"
-msgid "Near its 90-day low on heavy selling - about half of drops like this recover within a month, so waiting is a gamble"
-msgstr "接近 90 天最低價且正遭大量拋售——這類下跌約有一半會在一個月內回升，所以等待是一場賭注"
+msgid "Near its 90-day low on heavy selling - fewer than half of drops like this recover within a month, so waiting is a gamble"
+msgstr "接近 90 天最低價且正遭大量拋售——這類下跌只有不到一半會在一個月內回升，所以等待是一場賭注"
 
 #. Why a pick is suggested.
 #, fuzzy
@@ -1038,6 +1079,55 @@ msgstr "比 90 天基準上漲 {pct}%"
 msgctxt "sell.reasonDown"
 msgid "Down {pct}% vs its 90-day baseline"
 msgstr "比 90 天基準下跌 {pct}%"
+
+#. Why a pick is suggested: a new prime. d = days. Keep it short; a price move such as "down 14%" may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.released"
+msgid "Released {days} d ago: new primes lose value"
+msgstr "{days}天前推出：新 Prime 會貶值"
+
+#. Why a pick is suggested: the prime returned to the drop tables for good. d = days. Keep it short; a price move may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.unvaulted"
+msgid "Unvaulted {days} d ago: supply is growing"
+msgstr "{days}天前解除入庫：供應正在增加"
+
+#. Why a pick is suggested: Prime Resurgence sells this prime until the date. Resurgence is a game event (Prime Resurgence). Keep it short; a price move may follow it.
+#. Max 48 characters.
+#, fuzzy
+msgctxt "sell.why.reprint"
+msgid "Resurgence until {date}: supply is growing"
+msgstr "復興至{date}：供應正在增加"
+
+#. Why a pick is suggested: relics Prime Resurgence sells drop this item until the date. Keep it short; a price move may follow it.
+#. Max 54 characters.
+#, fuzzy
+msgctxt "sell.why.relicReprint"
+msgid "Resurgence relics until {date}: supply is growing"
+msgstr "復興遺物至{date}：供應正在增加"
+
+#. Why a pick is suggested: the price is close to its highest in a year. A price move may follow it.
+#. Max 40 characters.
+#, fuzzy
+msgctxt "sell.why.yearHigh"
+msgid "At {pct}% of its 1-year high"
+msgstr "處於一年高點的{pct}%"
+
+#. After the reason a pick is suggested, joined by " · ": today's price against its 90-day median.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sell.move.up"
+msgid "up {pct}%"
+msgstr "上漲 {pct}%"
+
+#. After the reason a pick is suggested, joined by " · ": today's price against its 90-day median.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "sell.move.down"
+msgid "down {pct}%"
+msgstr "下跌 {pct}%"
 
 #. Why a pick is suggested.
 #, fuzzy
@@ -1123,6 +1213,55 @@ msgctxt "sell.makeVisibleLabel"
 msgid "Make {item} visible to buyers"
 msgstr "讓買家看見 {item}"
 
+#. Screen reader name of the line that says some listings are hidden.
+#, fuzzy
+msgctxt "sell.hiddenListings"
+msgid "Hidden listings"
+msgstr "隱藏的上架單"
+
+#. Line in Sell. The names follow after " · ".
+#, fuzzy
+msgctxt "sell.hiddenFromBuyers"
+msgid "{count, plural, one {# listing is hidden from buyers} other {# listings are hidden from buyers}}"
+msgstr "{count, plural, other {# 筆上架單對買家隱藏}}"
+
+#. One hidden listing in that line: how many copies, and the price buyers would see. " / 6 units" follows when copies sell in lots.
+#, fuzzy
+msgctxt "sell.hiddenNamed"
+msgid "{item} ×{quantity} at {price}p"
+msgstr "{item} ×{quantity}，{price}p"
+
+#. After "Could not make visible:": the listing no longer has the quantity or price shown.
+#, fuzzy
+msgctxt "sell.hiddenChanged"
+msgid "the listing changed. Check it, then press again."
+msgstr "上架單已變更。請核對後再按一次。"
+
+#. After "Could not make visible:": the listings are read and checked against the inventory again first, and that failed.
+#, fuzzy
+msgctxt "sell.hiddenUnchecked"
+msgid "your listings could not be checked just now."
+msgstr "目前無法核對你的上架單。"
+
+#. After the hidden listings line when showing them failed; error is a technical message.
+#, fuzzy
+msgctxt "sell.hiddenFailed"
+msgid "Could not make visible: {error}"
+msgstr "無法設為可見：{error}"
+
+#. Button beside Make visible: leave these listings hidden and stop mentioning them.
+#. Max 18 characters.
+#, fuzzy
+msgctxt "sell.keepHidden"
+msgid "Keep hidden"
+msgstr "保持隱藏"
+
+#. Tooltip on Keep hidden.
+#, fuzzy
+msgctxt "sell.keepHiddenTitle"
+msgid "Leaves them hidden and stops mentioning them here. My orders still shows them."
+msgstr "保持隱藏，此處不再提示。「我的訂單」中仍會顯示。"
+
 #. Button: list one pick on warframe.market.
 #. Max 8 characters.
 #, fuzzy
@@ -1179,11 +1318,11 @@ msgctxt "sell.closeFilters"
 msgid "Close filters"
 msgstr "關閉篩選"
 
-#. Filter: minimum average price.
+#. Filter: minimum price a copy would sell for.
 #, fuzzy
-msgctxt "sell.minAvgPrice"
-msgid "Min avg price"
-msgstr "最低均價"
+msgctxt "sell.minPrice"
+msgid "Min price"
+msgstr "最低價格"
 
 #. Filter: minimum copies owned.
 #, fuzzy
@@ -1193,21 +1332,16 @@ msgstr "最少持有"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Hides items you own fewer copies of than this. Set to 2 to keep one of each for yourself."
 msgctxt "sell.minOwnedTitle"
-msgid "Hides items you own fewer copies of than this. Set to 2 to keep one of each for yourself."
-msgstr "隱藏持有數量少於此值的物品。設為 2 可為自己保留每種一個。"
+msgid "Hides items you own fewer copies of than this. It holds no copies back from selling."
+msgstr "隱藏持有數量少於此值的物品。不會保留任何副本不出售。"
 
-#. Filter: copies of each item held back from selling.
+#. Tooltip in Filters, on the button that opens the keep editor.
 #, fuzzy
-msgctxt "sell.keepCopies"
-msgid "Keep copies"
-msgstr "保留副本"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "sell.keepCopiesTitle"
-msgid "Copies of each item to hold back from selling. Set to 1 to never list your last copy. Unlike Min owned (which only hides rows from this table), this changes what's actually listable."
-msgstr "每種物品要保留不賣的副本數。設為 1 就永遠不會上架你的最後一個。與「最少持有」（只在此表格中隱藏列）不同，這會改變實際可上架的數量。"
+msgctxt "sell.keepFromFilters"
+msgid "Copies to hold back from selling. Filters only hide rows from this table."
+msgstr "不出售的副本數。篩選只會隱藏此表格中的列。"
 
 #. Filter: item type.
 #, fuzzy
@@ -1358,21 +1492,16 @@ msgstr "移除此篩選"
 
 #. Filter chip.
 #, fuzzy
+#| msgid "min avg ≥ {price}p"
 msgctxt "sell.chipMinPrice"
-msgid "min avg ≥ {price}p"
-msgstr "最低均價 ≥ {price}p"
+msgid "price ≥ {price}p"
+msgstr "價格 ≥ {price}p"
 
 #. Filter chip.
 #, fuzzy
 msgctxt "sell.chipMinOwned"
 msgid "min owned ≥ {count}"
 msgstr "最少持有 ≥ {count}"
-
-#. Filter chip.
-#, fuzzy
-msgctxt "sell.chipKeep"
-msgid "{count, plural, one {keep # copy} other {keep # copies}}"
-msgstr "{count, plural, other {保留 # 個}}"
 
 #. Filter chip.
 #, fuzzy
@@ -1413,6 +1542,12 @@ msgctxt "sell.stillCalculating"
 msgid "Sale values are still calculating."
 msgstr "仍在計算出售數據。"
 
+#. Beside List on WFM in the Ducats preset, when every part belongs to a complete set worth more than its parts; each row has its own List button.
+#, fuzzy
+msgctxt "sell.onlySetParts"
+msgid "These parts make sets that sell better whole. List one from its row."
+msgstr "這些部件可組成整套出售更划算的套裝。可在所在列單獨上架。"
+
 #. Beside List on WFM.
 #, fuzzy
 msgctxt "sell.nothingToList"
@@ -1451,9 +1586,10 @@ msgstr "從未更新"
 
 #. Empty state heading.
 #, fuzzy
+#| msgid "{count} sellable items are under {price}p average."
 msgctxt "sell.emptyPriceTitle"
-msgid "{count} sellable items are under {price}p average."
-msgstr "有 {count} 個可出售物品的均價低於 {price}p。"
+msgid "{count} sellable items would sell for under {price}p."
+msgstr "有 {count} 個可出售物品預計只能賣到 {price}p 以下。"
 
 #. Empty state.
 #, fuzzy
@@ -1547,8 +1683,9 @@ msgstr "你持有的物品都沒有達到「熱門」的流動性門檻。"
 
 #. Empty state.
 #, fuzzy
+#| msgid "Trending hides thin-volume rows and penny items so the Δ-sort surfaces real movers."
 msgctxt "sell.emptyTrendingBody"
-msgid "Trending hides thin-volume rows and penny items so the Δ-sort surfaces real movers."
+msgid "Trending hides rows with few sales and penny items so the Δ-sort surfaces real movers."
 msgstr "「熱門」會隱藏成交量低的列和便宜小物，讓 Δ 排序呈現真正有漲跌的物品。"
 
 #. Empty state heading.
@@ -1587,6 +1724,18 @@ msgstr "你沒有具杜卡德金幣價值的 Prime 部件。"
 msgctxt "sell.emptyDucatsBody"
 msgid "Ducats are Baro Ki'Teer's currency - only prime parts and blueprints carry them."
 msgstr "杜卡德金幣是 Baro Ki'Teer 的貨幣——只有 Prime 部件和藍圖才有。"
+
+#. Empty state heading in the Ducats preset.
+#, fuzzy
+msgctxt "sell.emptyReservedTitle"
+msgid "{count, plural, one {Nothing free to scrap: # ducat item is held back.} other {Nothing free to scrap: # ducat items are held back.}}"
+msgstr "{count, plural, one {沒有可兌換的：# 件杜卡德物品被保留。} other {沒有可兌換的：# 件杜卡德物品被保留。}}"
+
+#. Empty state.
+#, fuzzy
+msgctxt "sell.emptyReservedBody"
+msgid "Your keep rules hold every copy, or they are already listed."
+msgstr "你的保留規則留住了所有副本，或它們已上架。"
 
 #. Empty state heading.
 #, fuzzy
@@ -1759,9 +1908,10 @@ msgstr "預設"
 
 #. Preset explanation.
 #, fuzzy
+#| msgid "averaging 5p or more, best first · items you keep are dimmed"
 msgctxt "sell.preset.default.hint"
-msgid "averaging 5p or more, best first · items you keep are dimmed"
-msgstr "均價 5p 以上，最好的排前面 · 你保留的物品會變暗"
+msgid "selling for 5p or more, best first · items you keep are dimmed"
+msgstr "能賣 5p 以上，最好的排前面 · 你保留的物品會變暗"
 
 #. Preset button: duplicate mods and arcanes.
 #. Max 12 characters.
@@ -1970,9 +2120,10 @@ msgstr "warframe.market 上的顯示名稱。點擊即可開啟該物品頁面�
 
 #. Column guide: Own.
 #, fuzzy
+#| msgid "How many copies you own in your inventory. When the \"Keep copies\" reserve is set above 0, the sellable count (owned minus the reserve) shows alongside it. Leveled copies (any XP) can’t be traded in-game at all, so they’re held back the same way - shown as \"leveled\" rather than \"kept\"."
 msgctxt "table.help.owned"
-msgid "How many copies you own in your inventory. When the \"Keep copies\" reserve is set above 0, the sellable count (owned minus the reserve) shows alongside it. Leveled copies (any XP) can’t be traded in-game at all, so they’re held back the same way - shown as \"leveled\" rather than \"kept\"."
-msgstr "你倉庫中持有的副本數。當「保留副本」設定大於 0 時，會一併顯示可出售數量（持有數減去保留數）。已升級的副本（有任何經驗值）完全無法在遊戲內交易，因此也會以同樣方式保留——顯示為「已升級」而非「保留」。"
+msgid "How many copies you own in your inventory. When “What I’m keeping” holds copies back, the sellable count (owned minus those) shows alongside it. Leveled copies (any XP) can’t be traded in-game at all, so they’re held back the same way - shown as \"leveled\" rather than \"kept\"."
+msgstr "你倉庫中持有的副本數。當「我要保留的物品」設定大於 0 時，會一併顯示可出售數量（持有數減去保留數）。已升級的副本（有任何經驗值）完全無法在遊戲內交易，因此也會以同樣方式保留——顯示為「已升級」而非「保留」。"
 
 #. Column guide: Δ.
 #, fuzzy
@@ -2007,9 +2158,10 @@ msgstr "目前最低賣價：遊戲中／線上玩家最便宜的出售單。"
 
 #. Column guide: how to read Low ask.
 #, fuzzy
+#| msgid "what you can realistically clear at right now"
 msgctxt "table.help.low_sell.dir"
-msgid "what you can realistically clear at right now"
-msgstr "你現在實際能賣出的價格"
+msgid "the price to match to sell first"
+msgstr "想最先賣出就要符合的價格"
 
 #. Column guide: Top buy.
 #, fuzzy
@@ -2025,9 +2177,10 @@ msgstr "立即賣出的價格上限"
 
 #. Column guide: Vol 48h.
 #, fuzzy
+#| msgid "Trades closed in the last 48 h."
 msgctxt "table.help.volume_48h"
-msgid "Trades closed in the last 48 h."
-msgstr "過去 48 小時的成交筆數。"
+msgid "Trades closed in the last 48 h. Under {volume}, the item is slow to sell: expect to wait for a buyer, and treat the price as a guess."
+msgstr "最近 48 小時完成的交易數。低於 {volume} 即賣得慢：需要等待買家，價格僅供估算。"
 
 #. Column guide: how to read Vol 48h.
 #, fuzzy
@@ -2051,14 +2204,15 @@ msgstr "> 1 = 買家多於賣家"
 #, fuzzy
 #| msgid "Sellable copies × the 48 h average trade price. Optimistic - selling many copies usually clears below the average."
 msgctxt "table.help.potential_plat"
-msgid "Sellable copies × the Avg price (the 48 h average, or the 90-day median for an item with no trade in 48 h). Optimistic - selling many copies usually clears below the average."
-msgstr "可出售副本數 × 48 小時平均成交價（48 小時內無成交的物品為 90 天中位數）。偏樂觀——大量出售通常會低於均價成交。"
+msgid "Sellable copies × the clearing price, what each copy would likely sell for: the lowest ask, corrected when a lone listing is far from the usual price, or the recent median when nobody is selling. Selling many copies takes time and can push the price down."
+msgstr "可出售數量 × 預計成交價，即每件大概能賣出的價格：取最低賣價；若孤立賣單與平常價格相差過大則修正；無人出售時取近期中位數。大量出售需要時間，也可能壓低價格。"
 
 #. Column guide: how to read Stack value.
 #, fuzzy
+#| msgid "upper bound, not realistic"
 msgctxt "table.help.potential_plat.dir"
-msgid "upper bound, not realistic"
-msgstr "上限值，不切實際"
+msgid "what the copies would likely bring, not what buyers offer now"
+msgstr "這些物品大概能賣得的金額，而非買家目前的出價"
 
 #. Column guide: Raw value.
 #, fuzzy
@@ -2075,10 +2229,10 @@ msgstr "沒有在售賣單時，改用 可出售 × 均價"
 
 #. Column guide: Priority. Keep the formula as written.
 #, fuzzy
-#| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"patience\" tag, but stay out of Top Picks."
+#| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, clamped up to the 90-day median when that ask is a lone troll undercut, so one 1p listing cannot sink a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
-msgstr "優先度排序，不是每日預期白金。Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price；之後 DE 使用率套用 0.75×–1.25× 的有界權重。缺少或無效的使用率視為中性。成交價是最低的線上賣單，若該賣單是孤立的惡意壓價，則拉到 90 天中位數，這樣一個 1p 賣單不會拖垮一列。48 小時內少於 3 筆交易的物品保留優先度並帶「滯銷」標籤，但不進入首選。"
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority but stay out of Top Picks."
+msgstr "優先度排序，不是每日預期白金。Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price；之後 DE 使用率套用 0.75×–1.25× 的有界權重。缺少或無效的使用率視為中性。成交價是最低的線上賣單，並與該物品近期的實際售價對照：低於其三分之一的賣單改用該售價，高於 1.5× 的賣單以此為上限，這樣單一惡意低價或離譜高價的賣單不會影響一列。48 小時內少於 3 筆交易的物品保留優先度，但不進入首選。"
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -2129,12 +2283,18 @@ msgctxt "table.help.delta_90d_pct.dir"
 msgid "▲ = price rising into a peak (sell now); ▼ = sliding"
 msgstr "▲ = 價格正往高點上漲（現在賣）；▼ = 下滑中"
 
+#. Column guide: Played. fast, cheap, niche and slow are the words the column shows.
+#, fuzzy
+msgctxt "table.help.usage"
+msgid "How much players use the item: its share of all use in its category over the latest year Digital Extremes has published. ↑ marks a part, which shows the share of its set. The word sets that against sales: “{fast}” is played and selling, “{cheap}” is also priced under its usual level, “{niche}” sells though few players used it that year, and “{slow}” has under {volume} sales in 48 hours. A prime that came out during that year with a low share gets no word, because the share covers only part of the year."
+msgstr "玩家使用該物品的程度：在 Digital Extremes 公布的最近一年裡，它占所屬類別使用量的比例。↑ 表示部件，顯示其套裝的比例。旁邊的詞結合了成交情況：「{fast}」有人用且賣得動，「{cheap}」價格還低於平常，「{niche}」有成交但那一年使用者很少，「{slow}」48 小時內成交少於 {volume} 次。那一年推出且占比低的 Prime 不標詞，因為占比只涵蓋了部分年份。"
+
 #. Column guide: Advice. "Sell now" and "Wait" are the two verdicts the column shows.
 #, fuzzy
 #| msgid "Hold-or-sell call from the prime calendar (release decay, Resurgence reprints, post-vault ramps) plus the year of price history. Hover a chip for the exact numbers behind it. Advice only - nothing is automated."
 msgctxt "table.help.advice"
-msgid "One answer per row, with its reason under it. For primes with dated events (release decay, Resurgence reprints, post-vault ramps) the prime calendar decides first, because it knows what supply is coming. Otherwise the price's place in its 90-day range decides: near the high says sell now, a dip near the low says wait. A price falling on heavy selling gets no verdict, because only about half of those recover, and neither does a Resurgence reprint while its price holds below its high: the row names the reprint instead. Hover the advice for the numbers behind it. Advice only - nothing is automated."
-msgstr "每列一個答案，原因寫在下方。對有日期事件的 Prime（推出後下跌、復興復刻、入庫後上漲），Prime 日曆先做決定，因為它知道將有哪些供應。否則由價格在 90 天區間中的位置決定：接近高點就現在賣，接近低點的回檔就等待。在大量拋售中下跌的價格沒有結論，因為只有約一半會回升；價格在高點以下守住時的復興復刻也沒有結論，該列會改為標出復刻。將游標移到建議上查看背後的數字。僅為建議，不會自動執行任何操作。"
+msgid "One answer per row, with its reason under it. For primes with dated events (release decay, Resurgence reprints, post-vault ramps) the prime calendar decides first, because it knows what supply is coming. Otherwise the price's place in its 90-day range decides: near the high says sell now, a dip near the low says wait. A price falling on heavy selling gets no verdict, because fewer than half of those recover, and neither does a Resurgence reprint while its price holds below its high: the row names the reprint instead. Hover the advice for the numbers behind it. Advice only - nothing is automated."
+msgstr "每列一個答案，原因寫在下方。對有日期事件的 Prime（推出後下跌、復興復刻、入庫後上漲），Prime 日曆先做決定，因為它知道將有哪些供應。否則由價格在 90 天區間中的位置決定：接近高點就現在賣，接近低點的回檔就等待。在大量拋售中下跌的價格沒有結論，因為只有不到一半會回升；價格在高點以下守住時的復興復刻也沒有結論，該列會改為標出復刻。將游標移到建議上查看背後的數字。僅為建議，不會自動執行任何操作。"
 
 #. Column guide: how to read Advice.
 #, fuzzy
@@ -2191,48 +2351,13 @@ msgctxt "table.unit.platPer100Ducats"
 msgid "plat / 100 ducats"
 msgstr "白金 / 100 杜卡德"
 
-#. Filter chip: price near its 90-day high, the reason the Advice column says "Sell now".
-#. Max 10 characters.
-#, fuzzy
-#| msgid "peak"
-msgctxt "table.pill.peak"
-msgid "near high"
-msgstr "接近高點"
-
-#. Tooltip of the near high filter chip.
-#, fuzzy
-msgctxt "table.pill.peak.what"
-msgid "Price near its 90-day high - a good moment to sell"
-msgstr "價格接近 90 天高點——正是出售好時機"
-
-#. Filter chip: price in a dip near its 90-day low, the reason the Advice column says "Wait".
-#. Max 10 characters.
-#, fuzzy
-#| msgid "hold"
-msgctxt "table.pill.hold"
-msgid "dip"
-msgstr "回檔"
-
-#. Tooltip of the dip filter chip.
-#, fuzzy
-#| msgid "Price near its 90-day low (e.g. Baro just flooded it) - usually recovers, consider waiting"
-msgctxt "table.pill.hold.what"
-msgid "Price near its 90-day low on ordinary volume - about 9 in 10 dips like this recover within a month, consider waiting"
-msgstr "價格接近 90 天低點（例如 Baro 剛讓它大量湧入市場）——通常會回升，可考慮等待"
-
-#. Filter chip, and a muted word in a narrow Advice column: price near its 90-day low on heavy selling, waiting may not pay.
+#. Choice in the Advice filter, and a muted word in a narrow Advice column: price near its 90-day low on heavy selling, waiting may not pay.
 #. Max 10 characters.
 #, fuzzy
 #| msgid "drop"
 msgctxt "table.pill.drop"
 msgid "falling"
 msgstr "下跌中"
-
-#. Tooltip of the falling filter chip.
-#, fuzzy
-msgctxt "table.pill.drop.what"
-msgid "Price near its 90-day low while it sells at 3x its normal pace - only about half of these recover within a month"
-msgstr "價格接近 90 天最低，且成交速度達平常的 3 倍——這類情況只有約一半會在一個月內回升"
 
 #. Badge and filter chip: many sellers at almost the same price.
 #. Max 10 characters.
@@ -2247,19 +2372,24 @@ msgctxt "table.pill.crowded.what"
 msgid "20 or more sellers within 10% of each other - buyers take the cheapest, so match the lowest ask to sell first"
 msgstr "20 個以上賣家的價格彼此相差在 10% 以內——買家會挑最便宜的，所以對齊最低賣價才能最先賣出"
 
-#. Tag beside an item name and filter chip: the item sells slowly. A fact about the item, not an instruction.
-#. Max 12 characters.
+#. Label on an item that rarely sells: under its sales figure, beside its name, and as a filter chip. A fact about the item, not an instruction.
+#. Max 14 characters.
 #, fuzzy
-#| msgid "patience"
-msgctxt "table.pill.patience"
-msgid "slow seller"
-msgstr "滯銷"
+msgctxt "table.slow"
+msgid "slow to sell"
+msgstr "賣得慢"
 
-#. Tooltip of the slow seller filter chip.
+#. Explanation of “slow to sell” for one item.
 #, fuzzy
-msgctxt "table.pill.patience.what"
-msgid "Barely trades (under 3 sales in 48h) - listing it works, selling it takes a while"
-msgstr "幾乎沒有成交（48 小時內少於 3 筆）——可以上架，但要賣出得花點時間"
+msgctxt "table.slow.why"
+msgid "{count, plural, =0 {No sales} one {# sale} other {# sales}} in 48 hours. Expect to wait for a buyer, and treat the price as a guess."
+msgstr "48 小時內{count, plural, =0 {沒有成交} other {成交 # 次}}。需要等待買家，價格僅供估算。"
+
+#. Tooltip of the “slow to sell” filter chip.
+#, fuzzy
+msgctxt "table.slow.what"
+msgid "Under {volume} sales in 48 hours - expect to wait for a buyer"
+msgstr "48 小時內成交少於 {volume} 次，需要等待買家"
 
 #. Badge and filter chip: a prime no longer obtainable.
 #. Max 10 characters.
@@ -2279,7 +2409,7 @@ msgctxt "table.badge.set"
 msgid "A complete set your parts make: {parts}"
 msgstr ""
 
-#. Under a set price: what its parts ask for together.
+#. Under a set price: what its parts would sell for together.
 #. Max 12 characters.
 msgctxt "table.set.partsAsk"
 msgid "parts {plat}"
@@ -2287,7 +2417,7 @@ msgstr ""
 
 #. Tooltip.
 msgctxt "table.set.partsTitle"
-msgid "What one set's worth of parts asks for together, at each part's lowest ask"
+msgid "What one set's worth of parts would likely sell for together"
 msgstr ""
 
 #. Verdict tag: sell the complete set, not its parts.
@@ -2296,7 +2426,7 @@ msgctxt "table.set.set"
 msgid "set"
 msgstr ""
 
-#. Under the set verdict: how much more the winner asks.
+#. Under the set verdict: how much more the winner would sell for.
 #. Max 8 characters.
 msgctxt "table.set.gap"
 msgid "+{plat}p"
@@ -2304,7 +2434,7 @@ msgstr ""
 
 #. Tooltip of the parts verdict.
 msgctxt "table.set.partsWinTitle"
-msgid "Its parts ask {plat}p more than the set: sell the parts."
+msgid "Its parts would sell for {plat}p more than the set: sell the parts."
 msgstr ""
 
 #. Verdict tag: sell the parts, not the set.
@@ -2315,13 +2445,20 @@ msgstr ""
 
 #. Tooltip of the set verdict.
 msgctxt "table.set.winsTitle"
-msgid "The set asks {plat}p more than its parts and sold {vol} times in 48 hours, so its parts are offered as the set."
+msgid "The set would sell for {plat}p more than its parts and sold {vol} times in 48 hours, so its parts are offered as the set."
 msgstr ""
 
 #. Tooltip of the parts verdict.
 msgctxt "table.set.closeTitle"
-msgid "The set asks only {plat}p more than its parts, or sold {vol} times in 48 hours: not enough to be worth selling as a set."
+msgid "The set would sell for only {plat}p more than its parts, or sold {vol} times in 48 hours: not enough to be worth selling as a set."
 msgstr ""
+
+#. Under a part name in the Ducats preset: how many of its copies belong to a complete set worth more than its parts.
+#, fuzzy
+#| msgid "{count, plural, one {# makes a set that sells better whole} other {# make a set that sells better whole}}"
+msgctxt "table.breaksSet"
+msgid "{count, plural, one {# belongs to a set that sells better whole} other {# belong to a set that sells better whole}}"
+msgstr "{count, plural, one {# 件可組成整套出售更划算的套裝} other {# 件可組成整套出售更划算的套裝}}"
 
 #. Tag on a part a set row is selling.
 #. Max 10 characters.
@@ -2409,24 +2546,25 @@ msgctxt "table.badge.aug"
 msgid "Syndicate augment mod. Typically 25,000 standing to re-purchase from the issuing syndicate (6 mainline syndicates)."
 msgstr "集團強化 MOD。向發放的集團再次購買通常需要 25,000 聲望（共 6 個主要集團）。"
 
-#. Tooltip of the slow seller tag.
-#, fuzzy
-msgctxt "table.badge.patience"
-msgid "Volume under 2 trades/48h - listing will sit a while before clearing."
-msgstr "成交量低於每 48 小時 2 筆——上架後要等一陣子才會賣出。"
-
 #. Tooltip of the "Wait" advice when the price decides it.
 #, fuzzy
 #| msgid "Price is near its 90-day low - you'd be selling into a trough. Common right after a Baro visit floods the mod; it typically recovers over weeks. Consider holding."
 msgctxt "table.badge.hold"
-msgid "Price is near its 90-day low on ordinary volume - you'd be selling into a trough. Over the past year about 9 in 10 dips like this were back near the usual price within a month, most within days. Consider waiting."
-msgstr "價格在正常成交量下接近 90 天低點——你會賣在低谷。過去一年裡，這類回檔約有十分之九在一個月內回到常見價格附近，大多數只用了幾天。建議等待。"
+msgid "Price is near its 90-day low, at least a tenth under its 90-day median, on ordinary volume. Over the past year about half of dips like this were followed by a higher price over the next month, and about 1 in 6 by a lower one. Consider waiting."
+msgstr "價格在正常成交量下接近 90 天低點，且比 90 天中位數低至少一成。過去一年裡，這類回檔約有一半在接下來一個月價格更高，約六分之一更低。建議等待。"
+
+#. Tooltip of the "Wait" advice when the price decides it, for an item whose usual price is 100 platinum or more.
+#, fuzzy
+msgctxt "table.badge.holdDear"
+msgid "Price is near its 90-day low, at least a tenth under its 90-day median, on ordinary volume. At around 100p and over, dips like this went on to a lower price almost as often as to a higher one over the past year, so waiting is close to a coin flip."
+msgstr "價格在正常成交量下接近 90 天低點，且比 90 天中位數低至少一成。對約 100p 以上的物品，過去一年這類回檔之後價格更低的次數幾乎與更高的一樣多，等待近乎擲硬幣。"
 
 #. Tooltip of the Advice cell when the price is falling on heavy selling.
 #, fuzzy
+#| msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
 msgctxt "table.badge.drop"
-msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year only about half of drops like this were back near the usual price within a month. Waiting is a gamble; sell if you want the platinum."
-msgstr "價格接近 90 天最低，且成交速度是平常的三倍：市場正在重新定價。過去一年，這類下跌只有約一半在一個月內回到接近平常的價格。等待是一場賭注；想拿到白金就賣吧。"
+msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year fewer than half of drops like this were followed by a higher price over the next month, and about a third by a lower one. Waiting is a gamble; sell if you want the platinum."
+msgstr "價格接近 90 天最低，且成交速度是平常的三倍：市場正在重新定價。過去一年，這類下跌不到一半在接下來一個月價格更高，約三分之一更低。等待是一場賭注；想拿到白金就賣吧。"
 
 #. Tooltip of the crowded badge.
 #, fuzzy
@@ -2532,7 +2670,7 @@ msgctxt "table.leveled"
 msgid "{count} leveled"
 msgstr "{count} 已升級"
 
-#. Own column: copies held back by the Keep copies setting.
+#. Own column: copies held back by the keep rules.
 #. Max 10 characters.
 #, fuzzy
 msgctxt "table.kept"
@@ -2583,6 +2721,31 @@ msgstr ""
 msgctxt "table.listedCount"
 msgid " · listed {count}"
 msgstr " · 已上架 {count}"
+
+#. Choice in the Advice filter: every row, whatever its advice.
+#. Max 8 characters.
+#, fuzzy
+msgctxt "table.advice.any"
+msgid "Any"
+msgstr "全部"
+
+#. Choice in the Advice filter: an answer the Advice column gives, such as “Sell now”, and how many rows give it.
+#, fuzzy
+msgctxt "table.advice.option"
+msgid "{answer} · {count}"
+msgstr "{answer} · {count}"
+
+#. Line under “falling” in the Advice filter list.
+#, fuzzy
+msgctxt "table.advice.fallingHint"
+msgid "Near its low on heavy selling, so waiting may not pay"
+msgstr "大量成交且接近低點，等待未必划算"
+
+#. Line under “reprint” in the Advice filter list. Prime Resurgence is a game event that sells old primes again.
+#, fuzzy
+msgctxt "table.advice.reprintHint"
+msgid "Back in Prime Resurgence, so more copies are coming"
+msgstr "重回 Prime 復興，供應會增加"
 
 #. Advice verdict: list this item now.
 #. Max 10 characters.
@@ -2693,6 +2856,12 @@ msgstr "划算"
 msgctxt "table.dealTitle"
 msgid "Listing's plat value is at or below 100 ducats - Baro is the better outlet for this row."
 msgstr "此上架的白金價值不超過 100 杜卡德金幣——這列交給 Baro 更划算。"
+
+#. Tooltip of the @ price in the Stack value column.
+#, fuzzy
+msgctxt "table.clearingTitle"
+msgid "Clearing price: what each copy would likely sell for"
+msgstr "預計成交價：每件大概能賣出的價格"
 
 #. Tooltip of the @ price.
 #, fuzzy
@@ -2964,15 +3133,14 @@ msgstr "關閉確認"
 #. Dialog introduction during a trade session.
 #, fuzzy
 msgctxt "review.leadSession"
-msgid "New listings start <b>hidden</b>. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
-msgstr "新上架的訂單預設為<b>隱藏</b>。現有上架單會維持原本的可見狀態。數量會取代目前上架單的總數；等級維持在已確認的未升級級別。"
+msgid "New listings start <b>hidden</b>. Default price is the lowest live ask, checked against recent sales, so an ask far above them can't pull it up. Existing listings keep their visibility. Quantities replace current listing totals; rank stays at the verified unranked tier."
+msgstr "新上架的訂單預設為<b>隱藏</b>。預設價格為最低線上賣價，並與近期成交對照，遠高於近期成交的賣價不會抬高它。現有上架單會維持原本的可見狀態。數量會取代目前上架單的總數；等級維持在已確認的未升級級別。"
 
 #. Dialog introduction. A troll listing is an absurdly low price meant to mislead.
 #, fuzzy
-#| msgid "Review every row. Default price is the estimated clearing price - the lowest live ask, sanity-clamped against the recent median so a lone troll listing can't set it (floored at 5p). Rank 0 = unranked; set a rank only if you're listing a leveled copy. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility."
 msgctxt "review.lead"
-msgid "Review every row. Default price is the estimated clearing price - the lowest live ask, sanity-clamped against the recent median so a lone troll listing can't set it (floored at 5p). Rank 0 = unranked; a row of ranked copies names its rank after the item. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility."
-msgstr "請逐列確認。預設價格為預估成交價——即最低線上賣價，並參照近期中位數做合理性修正，避免單一惡意低價單左右價格（最低 5p）。等級 0 = 未升級；只有在上架已升級的副本時才需設定等級。新上架的訂單會以<b>隱藏</b>狀態送出。更新會取代現有數量，並保留可見狀態。"
+msgid "Review every row. Default price is the estimated clearing price - the lowest live ask, checked against recent sales so a lone troll listing can't drag it down and an ask far above recent sales can't pull it up (floored at 5p). Rank 0 = unranked; a row of ranked copies names its rank after the item. New listings go up <b>hidden</b>. Updates replace the existing quantity and preserve visibility."
+msgstr "請逐列確認。預設價格為預計成交價——即最低線上賣價，並與近期成交對照，避免單一惡意低價拉低價格，或遠高於近期成交的賣價抬高價格（最低 5p）。等級 0 = 未升級；已升級副本的列會在名稱後顯示等級。新上架的訂單會以<b>隱藏</b>狀態送出。更新會取代現有數量，並保留可見狀態。"
 
 #. After the trade session line: the trades this batch may add.
 #, fuzzy
@@ -3152,6 +3320,12 @@ msgctxt "review.col.subtotal"
 msgid "Subtotal"
 msgstr "小計"
 
+#. The same note while the row is ticked.
+#, fuzzy
+msgctxt "review.adviceHoldTicked"
+msgid "Advice: wait. Ticked, so it will be listed."
+msgstr "建議：等待。已勾選，將會上架。"
+
 #. Note under an item name: the Advice column says to wait on this item, so its row starts unticked. "Wait" is the Advice column's verdict.
 #, fuzzy
 #| msgid "Advice: hold. Left out unless you tick it."
@@ -3255,6 +3429,18 @@ msgctxt "review.listedNote"
 msgid "{listed} already listed · the listing becomes {quantity}"
 msgstr "已上架 {listed} · 上架將變為 {quantity}"
 
+#. Under an item name, while the quantity leaves those copies out.
+#, fuzzy
+msgctxt "review.breaksSet"
+msgid "{count, plural, one {# copy belongs to a set that sells better whole. Listing it breaks the set.} other {# copies belong to a set that sells better whole. Listing them breaks the set.}}"
+msgstr "{count, plural, one {# 件可組成整套出售更划算的套裝。上架會拆散套裝。} other {# 件可組成整套出售更划算的套裝。上架會拆散套裝。}}"
+
+#. The same line as a caution, once the quantity includes those copies.
+#, fuzzy
+msgctxt "review.takesSet"
+msgid "{count, plural, one {This quantity takes # copy from a set that sells better whole. Listing it breaks the set.} other {This quantity takes # copies from a set that sells better whole. Listing them breaks the set.}}"
+msgstr "{count, plural, one {此數量會從整套出售更划算的套裝中取走 # 件。上架會拆散套裝。} other {此數量會從整套出售更划算的套裝中取走 # 件。上架會拆散套裝。}}"
+
 #. Under an item name: how many copies each warframe.market trade moves, and the price of that lot.
 #, fuzzy
 msgctxt "review.lotNote"
@@ -3280,6 +3466,42 @@ msgctxt "review.priceOffSuggested"
 msgid "More than {pct}% off the suggested price ({price}p) - double-check before sending"
 msgstr "與建議價格（{price}p）相差超過 {pct}%——送出前請再確認"
 
+#. Tooltip on a price that sits far below the cheapest seller.
+#, fuzzy
+msgctxt "review.underAsk"
+msgid "Your price ({price}p) is well under the lowest ask ({ask}p): you may be able to ask for more."
+msgstr "你的價格（{price}p）遠低於最低賣價（{ask}p）：或許可以賣得更高。"
+
+#. Tooltip on a price that sits far below the cheapest seller; the average lets the player judge whether that ask is realistic.
+#, fuzzy
+msgctxt "review.underAskSold"
+msgid "Your price ({price}p) is well under the lowest ask ({ask}p), while the item sold for {sold}p on average in the last 48h: you may be able to ask for more."
+msgstr "你的價格（{price}p）遠低於最低賣價（{ask}p），而過去 48 小時平均售出 {sold}p：或許可以賣得更高。"
+
+#. The same tooltip for an item with no trade in the last 48 hours.
+#, fuzzy
+msgctxt "review.underAskSoldMedian"
+msgid "Your price ({price}p) is well under the lowest ask ({ask}p), while its 90-day median sale is {sold}p: you may be able to ask for more."
+msgstr "你的價格（{price}p）遠低於最低賣價（{ask}p），而 90 天售價中位數為 {sold}p：或許可以賣得更高。"
+
+#. Tooltip on a price with two cautions. {first} is a sentence without its closing full stop and {second} a whole sentence; write what stands between two sentences in this language.
+#, fuzzy
+msgctxt "review.twoCautions"
+msgid "{first}. {second}"
+msgstr "{first}。{second}"
+
+#. Note under an item name: the cheapest seller, when the suggested price sits well under it.
+#, fuzzy
+msgctxt "review.lowestAsk"
+msgid "Lowest ask {ask}p: you may be able to ask more"
+msgstr "最低賣價 {ask}p：或許可以賣得更高"
+
+#. Note under an item name: the cheapest seller beside what the item has recently sold for, when the suggested price sits well under that ask. Keep it short.
+#, fuzzy
+msgctxt "review.lowestAskSold"
+msgid "Lowest ask {ask}p, sold for about {sold}p: you may be able to ask more"
+msgstr "最低賣價 {ask}p，成交約 {sold}p：或許可以賣得更高"
+
 #. Why Send is off, on the price field.
 #, fuzzy
 msgctxt "review.refuse.price"
@@ -3289,8 +3511,8 @@ msgstr "價格必須是 {min}p 到 {max}p 之間的整數。"
 #. Why Send is off, on the price field.
 #, fuzzy
 msgctxt "review.refuse.underReference"
-msgid "Far under the snapshot's lowest ask ({ask}p), so the send refuses it as a likely wrong item. {min}p or more passes."
-msgstr "遠低於快照最低賣價（{ask}p），送出會將其視為可能選錯的物品而拒絕。{min}p 或以上即可通過。"
+msgid "Far under what this item goes for in the snapshot ({ask}p), so the send refuses it as a likely wrong item. {min}p or more passes."
+msgstr "遠低於快照中該物品的價格（{ask}p），送出會將其視為可能選錯的物品而拒絕。{min}p 或以上即可通過。"
 
 #. Why Send is off, on the price field; {lot} is units per trade.
 #, fuzzy
@@ -3362,8 +3584,8 @@ msgstr "無"
 #. Tooltip sentence after the online asks, when the live price is too far under the snapshot.
 #, fuzzy
 msgctxt "review.liveUnderReference"
-msgid "The send refuses that price: it is under a third of the snapshot's lowest ask ({ask}p), which is how a wrong item looks. Check the item, or leave the row out. {min}p or more passes."
-msgstr "送出會拒絕此價格：它低於快照最低賣價（{ask}p）的三分之一，這通常表示物品選錯了。請檢查物品，或不包含此列。{min}p 或以上即可通過。"
+msgid "The send refuses that price: it is under a third of what this item goes for in the snapshot ({ask}p), which is how a wrong item looks. Check the item, or leave the row out. {min}p or more passes."
+msgstr "送出會拒絕此價格：它低於快照中該物品的價格（{ask}p）的三分之一，這通常表示物品選錯了。請檢查物品，或不包含此列。{min}p 或以上即可通過。"
 
 #. Tooltip.
 #, fuzzy
@@ -3459,9 +3681,10 @@ msgstr "{count, plural, one {<b>{count}</b> 個物品} other {<b>{count}</b> 個
 
 #. Footer total. Keep <b> around the number.
 #, fuzzy
+#| msgid "<b>{total}</b> plat total"
 msgctxt "review.platTotal"
-msgid "<b>{total}</b> plat total"
-msgstr "總計 <b>{total}</b> 白金"
+msgid "<b>{total}</b> plat at these prices"
+msgstr "按這些價格共 <b>{total}</b> 白金"
 
 #. Footer warning.
 #, fuzzy
@@ -3609,11 +3832,17 @@ msgctxt "review.backToReview"
 msgid "Back to review"
 msgstr "返回確認"
 
-#. Option and summary: no set chosen to keep parts for.
+#. Summary: no set chosen to keep parts for.
 #, fuzzy
 msgctxt "keep.noGoal"
 msgid "No saved crafting goal"
 msgstr "沒有已儲存的製作目標"
+
+#. Option: choose no set to keep parts for.
+#, fuzzy
+msgctxt "keep.goalNone"
+msgid "No crafting goal"
+msgstr "無製作目標"
 
 #. Option: a saved set whose parts are unknown.
 #, fuzzy
@@ -3633,11 +3862,12 @@ msgctxt "keep.copiesRule"
 msgid "{count, plural, one {# copy of each item} other {# copies of each item}}"
 msgstr "{count, plural, other {每種物品 # 個}}"
 
-#. Keep rule summary: ranked-up copies are never sold.
+#. Keep rule summary: weapons, companions and other gear with XP are never sold. Not about ranked mods or arcanes.
 #, fuzzy
+#| msgid "Leveled copies stay out"
 msgctxt "keep.leveledOut"
-msgid "Leveled copies stay out"
-msgstr "已升級的副本不列入"
+msgid "Leveled gear stays out"
+msgstr "已升級的裝備不列入"
 
 #. Keep rule summary.
 #, fuzzy
@@ -3645,23 +3875,17 @@ msgctxt "keep.partsFor"
 msgid "Parts for {set}"
 msgstr "{set} 的部件"
 
-#. Keep rule summary.
+#. Keep rule summary: items with a number of their own to keep.
 #, fuzzy
-msgctxt "keep.extraRules"
-msgid "{count, plural, one {# extra item rule} other {# extra item rules}}"
-msgstr "{count, plural, other {# 條額外物品規則}}"
+msgctxt "keep.itemRuleCount"
+msgid "{count, plural, one {# item rule} other {# item rules}}"
+msgstr "{count, plural, other {# 條物品規則}}"
 
 #. Error.
 #, fuzzy
 msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "無法儲存副本規則。請再試一次。"
-
-#. Error.
-#, fuzzy
-msgctxt "keep.quantityRange"
-msgid "Choose an item and a whole quantity from 0 to 1000000."
-msgstr "請選擇物品，並輸入 0 到 1000000 之間的整數數量。"
 
 #. Error.
 #, fuzzy
@@ -3910,21 +4134,55 @@ msgstr "選擇一次，套用到整個倉庫。"
 
 #. Field label.
 #, fuzzy
+#| msgid "Copies of every item · applies immediately"
 msgctxt "keep.copiesOfEvery"
-msgid "Copies of every item · applies immediately"
-msgstr "每種物品的副本數 · 立即生效"
+msgid "Copies of every item"
+msgstr "每種物品的副本數"
 
-#. Field note.
+#. Note under the Copies of every item field.
 #, fuzzy
-msgctxt "keep.leveledNote"
-msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
-msgstr "已升級的副本會自動排除。額外物品規則和製作需求可以保留比此最低值更多的數量。"
+#| msgid "Leveled copies are never sold and count toward this number."
+msgctxt "keep.everyNote"
+msgid "Leveled gear is never sold and counts toward this number."
+msgstr "已升級的裝備絕不會出售，並計入此數量。"
 
-#. Warning.
+#. Under the Copies of every item field. "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
 #, fuzzy
+msgctxt "keep.rankedNote"
+msgid "Neither this number nor an item rule protects ranked mods and arcanes. Sell can offer any that are not in use."
+msgstr "此數量和物品規則都不保護已升級的 MOD 和賦能。未在使用中的都可能出現在「出售」中。"
+
+#. Line under the Copies of every item field, filled in with 1 from the suggestion card. "Save keep rules" is the button (keep.save).
+#, fuzzy
+msgctxt "keep.suggested"
+msgid "A suggestion, not saved yet. It applies once you press Save keep rules."
+msgstr "這是建議，尚未儲存。按下「儲存保留規則」後才會生效。"
+
+#. Error in the keep editor, beside Try again.
+#, fuzzy
+msgctxt "keep.readFailed"
+msgid "Your saved keep settings could not be read."
+msgstr "無法讀取你已儲存的保留設定。"
+
+#. Warning in the keep editor, above a checkbox that replaces them.
+#, fuzzy
+#| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
-msgstr "無法載入已儲存的物品規則。儲存會取代它們；請重新輸入所有你想保留的物品和製作目標。"
+msgid "Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them."
+msgstr "無法讀取你已儲存的物品規則和製作目標，取代之前將暫停上架。除非你取代它們，否則儲存不會更動它們。"
+
+#. Error under the Copies of every item field in the keep editor, while it is blank.
+#, fuzzy
+msgctxt "keep.countUnread"
+msgid "Your saved number of copies cannot be read, and listing waits until you set it again."
+msgstr "無法讀取你儲存的副本數，在你重新設定之前將暫停上架。"
+
+#. Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.
+#, fuzzy
+#| msgid "Replace my saved rules with the ones entered here"
+msgctxt "keep.replaceSaved"
+msgid "Replace my saved item rules and crafting goal"
+msgstr "取代我已儲存的物品規則和製作目標"
 
 #. Field label.
 #, fuzzy
@@ -3950,23 +4208,60 @@ msgctxt "keep.itemToKeep"
 msgid "Item to keep"
 msgstr "要保留的物品"
 
-#. Field label.
+#. Note above the item rules. The example: Copies of every item (keep.copiesOfEvery) is 2 and the item’s own rule is 3.
 #, fuzzy
-msgctxt "keep.extraCopies"
-msgid "Extra copies"
-msgstr "額外副本"
+#| msgid "The larger number applies: Copies of every item or the item’s own rule. They are not added together. Leveled copies and parts for your set are kept on top of an item’s own rule."
+msgctxt "keep.largerNumber"
+msgid "The larger number applies, not the sum: 2 of every item and a rule of 3 keep 3, plus leveled gear and parts for your set."
+msgstr "以較大的數量為準，而不是相加：每種物品 2 個、規則 3 個，則保留 3 個，另外再保留已升級的裝備和套裝所需部件。"
 
-#. Button.
+#. Field label on an item rule: the number kept of that item, not added to Copies of every item.
 #, fuzzy
-msgctxt "keep.setQuantity"
-msgid "Set quantity"
-msgstr "設定數量"
+msgctxt "keep.copiesToKeep"
+msgid "Copies to keep"
+msgstr "保留副本數"
 
-#. Button.
+#. Screen reader name of the quantity field on an item rule.
+#, fuzzy
+msgctxt "keep.copiesToKeepOf"
+msgid "Copies of {item} to keep"
+msgstr "{item} 的保留副本數"
+
+#. Note on an item rule that is not larger than the Copies of every item field (keep.copiesOfEvery).
+#, fuzzy
+msgctxt "keep.covered"
+msgid "Copies of every item already keeps this many, so this rule changes nothing now."
+msgstr "「每種物品的副本數」已經保留了這麼多，因此此規則目前不會改變任何內容。"
+
+#. Note on an item rule when leveled gear and set parts already keep every copy, so a new rule starts at 0.
+#, fuzzy
+msgctxt "keep.allKept"
+msgid "Every copy you own is already kept."
+msgstr "你擁有的所有副本都已保留。"
+
+#. Screen reader name of the list of items kept.
+#, fuzzy
+msgctxt "keep.itemRules"
+msgid "Item rules"
+msgstr "物品規則"
+
+#. Button on an item rule.
+#, fuzzy
+msgctxt "keep.removeRule"
+msgid "Remove"
+msgstr "移除"
+
+#. Screen reader name of the Remove button on an item rule.
 #, fuzzy
 msgctxt "keep.remove"
 msgid "Remove {item}"
 msgstr "移除 {item}"
+
+#. Note on an item rule whose item left the market data.
+#, fuzzy
+msgctxt "keep.offMarket"
+msgid "Not on the market now, so there is nothing to list. The rule stays saved."
+msgstr "目前不在市場上，因此沒有可上架的內容。規則仍會保存。"
 
 #. Button while busy.
 #, fuzzy
@@ -4467,8 +4762,8 @@ msgstr "每套：{parts}"
 #. Under a set name; reference is a price such as "47p".
 #, fuzzy
 msgctxt "session.setWins"
-msgid "Sells better as a set: its parts ask {reference} together."
-msgstr "整套賣更划算：部件合計要價 {reference}。"
+msgid "Sells better as a set: its parts would sell for {reference} together."
+msgstr "整套賣更划算：部件合計約可賣 {reference}。"
 
 #. In place of a price.
 #, fuzzy
@@ -4523,6 +4818,12 @@ msgstr "已查詢線上競爭者；不含你自己的訂單。"
 msgctxt "session.tradesNote"
 msgid "Estimated trades = quantity ÷ suggested units per trade, summed across the batch. Buyers may agree different quantities. Posting listings does not spend in-game trades."
 msgstr "預估交易次數 = 數量 ÷ 建議的每次交易數量，再加總整批。買家可能會議定不同的數量。送出上架單不會消耗遊戲內交易次數。"
+
+#. In place of the batch after its data failed to load; the Retry button is higher on the page.
+#, fuzzy
+msgctxt "session.notLoaded"
+msgid "No batch yet: Trade Session could not be loaded. Retry above."
+msgstr "尚無批次：無法載入交易時段。請在上方重試。"
 
 #. In place of the table.
 #, fuzzy
@@ -4652,13 +4953,19 @@ msgctxt "sets.col.value"
 msgid "Plat"
 msgstr "Plat"
 
+#. Tooltip of the Plat column header.
+#, fuzzy
+msgctxt "sets.valueHelp"
+msgid "At clearing prices, as in Sell: what the sets and parts would likely sell for. A + is the gain over selling the parts you own."
+msgstr "按預計成交價計算，與出售頁相同：整套和部件大概能賣出的金額。+ 表示比直接賣出你已有的部件多賺的部分。"
+
 #. Column header: how many of what the row sells traded in 48 hours.
 #. Max 12 characters.
 #, fuzzy
 #| msgid "Set vol 48h"
 msgctxt "sets.col.volume"
 msgid "Vol 48h"
-msgstr "套裝48h量"
+msgstr "48h量"
 
 #. Column header.
 #. Max 16 characters.
@@ -4719,55 +5026,38 @@ msgctxt "sets.listParts"
 msgid "List parts"
 msgstr "上架部件"
 
-#. Tooltip.
+#. Button under "Wait": list these items although the advice is to wait.
+#. Max 16 characters.
 #, fuzzy
-msgctxt "sets.rarelyTitle"
-msgid "The assembled set has traded under 1×/48h - a flip may sit unsold for a while."
-msgstr "組好的套裝 48 小時內成交不到 1 次——轉賣可能要放一陣子才賣得掉。"
+msgctxt "sets.listAnyway"
+msgid "List anyway"
+msgstr "仍然上架"
 
-#. Volume cell.
-#. Max 18 characters.
+#. Under the sales figure of a row listing several parts: the figure is that of the part that sells slowest.
+#. Max 16 characters.
 #, fuzzy
-msgctxt "sets.rarely"
-msgid "set rarely trades"
-msgstr "套裝很少成交"
+msgctxt "sets.slowestPart"
+msgid "slowest part"
+msgstr "最慢部件"
 
-#. Screen reader text after "set rarely trades". Keep the leading colon.
+#. Explanation of “slowest part”; part is a name such as "Neuroptics Blueprint".
 #, fuzzy
-msgctxt "sets.rarelySr"
-msgid ": under once in 48 hours"
-msgstr "：48 小時內不到一次"
+msgctxt "sets.slowestWhy"
+msgid "{part} is the slowest of these parts: {count, plural, =0 {no sales} one {# sale} other {# sales}} in 48 hours. Expect to wait for a buyer for it, and treat its price as a guess."
+msgstr "這些部件中 {part} 賣得最慢：48 小時內{count, plural, =0 {沒有成交} other {成交 # 次}}。需要等待買家，其價格僅供估算。"
 
-#. Tooltip.
+#. After the explanation of “slow to sell”, for a set the player would buy parts to finish.
 #, fuzzy
-msgctxt "sets.thinTitle"
-msgid "Thin set volume - expect to wait for a buyer before you recoup the plat."
-msgstr "套裝成交量低——要等一陣子才有買家，才能回收白金。"
-
-#. Volume cell: few sets traded.
-#. Max 12 characters.
-#, fuzzy
-msgctxt "sets.thin"
-msgid "thin · {count}"
-msgstr "冷門 · {count}"
-
-#. Screen reader text after the number. Keep the leading space.
-#, fuzzy
-msgctxt "sets.thinSr"
-msgid " sets in 48 hours; expect to wait for a buyer"
-msgstr " 套於 48 小時內成交；預計要等待買家"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "sets.healthy"
-msgid "Healthy set volume."
-msgstr "套裝成交量健康。"
+msgctxt "sets.slowBuy"
+msgid "You pay for the missing parts before it sells."
+msgstr "在賣出之前，你要先付缺少部件的錢。"
 
 #. Explanation. Keep <bad> and <good> around the prices; they mark the cost and the gain.
 #, fuzzy
+#| msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
 msgctxt "sets.buy"
-msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then list the set at the current lowest ask, <good>{ask}p</good>."
-msgstr "以目前賣價購買 {parts}，花費 <bad>{cost}p</bad>，再以目前最低賣價 <good>{ask}p</good> 上架整套。"
+msgid "Buy {parts} at current asks for <bad>{cost}p</bad>, then sell the set for about <good>{ask}p</good>."
+msgstr "以目前賣價購買 {parts}，花費 <bad>{cost}p</bad>，再以約 <good>{ask}p</good> 賣出整套。"
 
 #. Explanation. Keep <good> around the gain.
 #, fuzzy
@@ -4790,38 +5080,84 @@ msgstr "直接賣給 {bid}p 的最高買價，相較於這些部件會<bad>−{a
 #. Explanation. Keep <b>.
 #, fuzzy
 msgctxt "sets.sellWhole"
-msgid "{count, plural, one {Sell the full set at <b>{ask}p</b>: it beats its parts by enough to be worth it.} other {Sell the # full sets at <b>{ask}p</b> each: the set beats its parts by enough to be worth it.}}"
-msgstr "{count, plural, one {以 <b>{ask}p</b> 出售整套：比拆開賣部件划算得多。} other {以每套 <b>{ask}p</b> 出售 # 整套：整套比拆開賣部件划算得多。}}"
+msgid "{count, plural, one {The full set would sell for about <b>{ask}p</b>, enough over its parts to be worth selling whole.} other {The # full sets would sell for about <b>{ask}p</b> each, enough over their parts to be worth selling whole.}}"
+msgstr "{count, plural, one {整套預計售價約 <b>{ask}p</b>，比部件高出不少，值得整套出售。} other {# 整套每套預計售價約 <b>{ask}p</b>，比部件高出不少，值得整套出售。}}"
 
-#. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#. Explanation when the advice is to wait on the set: its parts are not offered singly either. Keep <b>.
 #, fuzzy
+msgctxt "sets.wholeWaits"
+msgid "{count, plural, one {The full set (<b>{ask}p</b>) sells better whole, so it waits.} other {The # full sets (<b>{ask}p</b> each) sell better whole, so they wait.}}"
+msgstr "{count, plural, one {整套（<b>{ask}p</b>）整體出售更划算，因此等待。} other {# 整套（每套 <b>{ask}p</b>）整體出售更划算，因此等待。}}"
+
+#. Explanation after the full sets; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
+#, fuzzy
+#| msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
 msgctxt "sets.sparesBeside"
-msgid "List the spares beside them for <b>{plat}p</b>: {parts}."
-msgstr "同時以 <b>{plat}p</b> 上架多餘部件：{parts}。"
+msgid "Spares beside them, <b>{plat}p</b>: {parts}."
+msgstr "另有多餘部件，<b>{plat}p</b>：{parts}。"
 
 #. Explanation; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
 msgctxt "sets.partsBeatSet"
-msgid "The set doesn't beat its parts, so list the parts for <b>{plat}p</b>: {parts}."
-msgstr "整套不比部件划算，因此以 <b>{plat}p</b> 上架部件：{parts}。"
+msgid "The set doesn't beat its parts. The parts, <b>{plat}p</b>: {parts}."
+msgstr "整套不比部件划算。部件，<b>{plat}p</b>：{parts}。"
 
 #. Explanation when the market has no price for the whole set; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
 msgctxt "sets.noSetPrice"
-msgid "No set price to compare; list the parts for <b>{plat}p</b>: {parts}."
-msgstr "沒有整套價格可比較；以 <b>{plat}p</b> 上架部件：{parts}。"
+msgid "No set price to compare. The parts, <b>{plat}p</b>: {parts}."
+msgstr "沒有整套價格可比較。部件，<b>{plat}p</b>：{parts}。"
 
-#. Explanation. Keep <b>.
+#. Explanation: copies of parts past what the unfinished set needs; parts is a list such as "Barrel ×3, Blueprint". Keep <b>.
 #, fuzzy
+#| msgid "{count, plural, one {Duplicates of partial-set parts. List the # spare copy: <b>{plat}p</b>.} other {Duplicates of partial-set parts. List the # spare copies: <b>{plat}p</b>.}}"
 msgctxt "sets.duplicateParts"
-msgid "{count, plural, one {Duplicates of partial-set parts. List the # spare copy: <b>{plat}p</b>.} other {Duplicates of partial-set parts. List the # spare copies: <b>{plat}p</b>.}}"
-msgstr "{count, plural, one {未完成套裝的重複部件。上架 # 個多餘副本：<b>{plat}p</b>。} other {未完成套裝的重複部件。上架 # 個多餘副本：<b>{plat}p</b>。}}"
+msgid "{count, plural, one {# spare copy, <b>{plat}p</b>: {parts}.} other {# spare copies, <b>{plat}p</b>: {parts}.}}"
+msgstr "{count, plural, one {# 個多餘副本，<b>{plat}p</b>：{parts}。} other {# 個多餘副本，<b>{plat}p</b>：{parts}。}}"
+
+#. After the spare parts: the copies of those parts the row does not list, because the set still needs them.
+#, fuzzy
+msgctxt "sets.keptBack"
+msgid "{count, plural, one {# copy stays back for the set.} other {# copies stay back for the set.}}"
+msgstr "{count, plural, one {保留 # 份用於整套。} other {保留 # 份用於整套。}}"
+
+#. Explanation; the Advice column says to wait on these items. items is a list with reasons, such as "Barrel (dip near 90-day low), Blueprint (vaulted 5 d ago)".
+#, fuzzy
+msgctxt "sets.waits"
+msgid "Advice: wait on {items}."
+msgstr "建議等待：{items}。"
 
 #. Disclosure that compares building with buying.
 #, fuzzy
 msgctxt "sets.buildOrBuy"
 msgid "build it or buy it"
 msgstr "自己製作還是直接購買"
+
+#. After the parts to buy: those the player owns, which the keep rules or a live listing hold back; parts is a list such as "Barrel, Blueprint".
+#, fuzzy
+msgctxt "sets.missingHeld"
+msgid "Already owned, but kept or listed: {parts}."
+msgstr "已擁有，但被保留或已上架：{parts}。"
+
+#. Empty state heading: keep rules or listings hold every part.
+#, fuzzy
+msgctxt "sets.heldTitle"
+msgid "Your parts are held back."
+msgstr "你的部件被保留。"
+
+#. Empty state.
+#, fuzzy
+msgctxt "sets.heldBody"
+msgid "You own parts Set picks could use, but your keep rules hold them or they are already listed."
+msgstr "你有可用的部件，但被保留規則留住或已上架。"
+
+#. Empty state without an inventory.
+#, fuzzy
+msgctxt "sets.scanBody"
+msgid "Scan the game to check your parts against prime sets."
+msgstr "掃描遊戲，將你的部件與 Prime 套裝比對。"
 
 #. Empty state heading.
 #, fuzzy
@@ -5485,19 +5821,19 @@ msgctxt "demand.cheap"
 msgid "cheap"
 msgstr "便宜"
 
-#. Demand cell: trades rarely. Very tight space.
+#. Demand cell: it sells, but few players use it. Very tight space.
+#. Max 6 characters.
+#, fuzzy
+msgctxt "demand.niche"
+msgid "niche"
+msgstr "小眾"
+
+#. Demand cell: short for “slow to sell”. Very tight space.
 #. Max 6 characters.
 #, fuzzy
 msgctxt "demand.slow"
 msgid "slow"
 msgstr "慢"
-
-#. Demand cell: too few trades to tell. Very tight space.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "demand.thin"
-msgid "thin"
-msgstr "冷門"
 
 #. Tooltip part.
 #, fuzzy
@@ -5513,15 +5849,22 @@ msgstr "有人使用也有成交，但價格低於自身基準"
 
 #. Tooltip part.
 #, fuzzy
-msgctxt "demand.phrase.slow"
-msgid "played, but trades rarely"
-msgstr "有人使用，但很少成交"
+#| msgid "it sells, but few players use it"
+msgctxt "demand.phrase.few-players"
+msgid "it sells, but few players used it in {year}"
+msgstr "有成交，但 {year} 年使用的玩家很少"
+
+#. Tooltip part: a prime released during the year the usage covers.
+#, fuzzy
+msgctxt "demand.phrase.part-year"
+msgid "out for only part of {year}, so the share does not say how many play it"
+msgstr "{year} 年只推出了一部分時間，因此該占比不能說明有多少人使用"
 
 #. Tooltip part.
 #, fuzzy
-msgctxt "demand.phrase.thin"
-msgid "too few trades to read"
-msgstr "成交太少，無法判斷"
+msgctxt "demand.phrase.slow-to-sell"
+msgid "slow to sell: under {volume} sales in 48 hours"
+msgstr "賣得慢：48 小時內成交少於 {volume} 次"
 
 #. Tooltip part.
 #, fuzzy
@@ -5967,6 +6310,18 @@ msgctxt "shell.colourMode"
 msgid "Colour mode"
 msgstr "色彩模式"
 
+#. Notice above Sell, Set picks and Trade Session. Price history is a year of daily prices.
+#, fuzzy
+msgctxt "shell.historyLoading"
+msgid "Price history is still loading. Until it arrives, advice uses the prime calendar and 90-day prices, so Top picks may change."
+msgstr "價格歷史仍在載入。在此之前，建議依據 Prime 日曆和 90 天價格給出，因此首選項目可能會改變。"
+
+#. Notice above Sell, Set picks and Trade Session. Price history is a year of daily prices.
+#, fuzzy
+msgctxt "shell.historyMissing"
+msgid "Price history is unavailable, so advice uses only the prime calendar and 90-day prices. It is used as soon as it can be downloaded."
+msgstr "價格歷史無法使用，因此建議僅依據 Prime 日曆和 90 天價格。一旦可以下載便會使用。"
+
 #. Warning; error is technical. The prime calendar advice is what the Advice column bases Sell now and Wait on for primes.
 #, fuzzy
 #| msgid "Hold/sell advice unavailable: {error}"
@@ -6162,6 +6517,12 @@ msgstr "關閉掃描錯誤"
 msgctxt "shell.tray"
 msgid "Still running in your tray. Closing the window keeps TennoWorth in the background - use the tray icon's Quit to exit."
 msgstr "仍在系統匣中執行。關閉視窗後 TennoWorth 會在背景執行——請使用系統匣圖示的「結束」來離開。"
+
+#. Notice, shown once. {page} and {opened} are page names from the navigation.
+#, fuzzy
+msgctxt "shell.skippedPage"
+msgid "TennoWorth could not start last time with {page} open, so it opened {opened} instead."
+msgstr "TennoWorth 上次開啟「{page}」頁面時無法啟動，因此改為開啟「{opened}」。"
 
 #. Screen reader name of ×.
 #, fuzzy
@@ -6910,6 +7271,18 @@ msgctxt "orders.show"
 msgid "Show"
 msgstr "顯示"
 
+#. Tooltip of a dash in place of a filter count.
+#, fuzzy
+msgctxt "orders.countUnknown"
+msgid "Unknown until your listings load"
+msgstr "載入你的掛單後才知道"
+
+#. Tooltip of a dash in place of the Issues count.
+#, fuzzy
+msgctxt "orders.issuesUnknown"
+msgid "Unknown until your listings are checked"
+msgstr "檢查你的掛單後才知道"
+
 #. Filter button.
 #. Max 8 characters.
 #, fuzzy
@@ -7376,19 +7749,6 @@ msgstr "可能低於你的定價規則（依快照漲 {pct}%）"
 
 #. Tooltip.
 #, fuzzy
-msgctxt "orders.thinTitle"
-msgid "Below the {volume}-trade/48h liquidity floor - thin books make this a weak signal."
-msgstr "低於每 48 小時 {volume} 筆成交的流動性門檻——訂單稀少，此訊號參考價值低。"
-
-#. Tag: few trades.
-#. Max 6 characters.
-#, fuzzy
-msgctxt "orders.thin"
-msgid "thin"
-msgstr "冷門"
-
-#. Tooltip.
-#, fuzzy
 msgctxt "orders.visUnknownTitle"
 msgid "Visibility unavailable; refresh orders"
 msgstr "無法取得可見狀態；請重新整理訂單"
@@ -7503,17 +7863,17 @@ msgctxt "orders.why.overRule"
 msgid "Your price rule ({rule}) puts it at {target}p (you: {price}p)."
 msgstr "你的定價規則（{rule}）定為 {target}p（你：{price}p）。"
 
-#. Tooltip: the market sits below the lowest price warframe.market accepts, so the fix is that minimum.
+#. Tooltip: other sellers ask less than the lowest price this app lists at, so the fix is that minimum.
 #, fuzzy
 msgctxt "orders.why.overFloor"
-msgid "Other asks are under warframe.market's {floor}p minimum (you: {price}p). Lower it to {floor}p to sell first."
-msgstr "其他賣價低於 warframe.market 的最低價 {floor}p（你：{price}p）。降到 {floor}p 就能最先賣出。"
+msgid "Other asks are under this app's {floor}p minimum (you: {price}p). Lower it to {floor}p, the least this app lists at."
+msgstr "其他賣價低於此應用程式的最低價 {floor}p（你：{price}p）。降到 {floor}p，這是此應用程式上架的最低價。"
 
 #. Tooltip; rule reads like "90-day median sale +1p".
 #, fuzzy
 msgctxt "orders.why.overRuleFloor"
-msgid "Your price rule ({rule}) puts it under warframe.market's {floor}p minimum, so {floor}p (you: {price}p)."
-msgstr "你的定價規則（{rule}）低於 warframe.market 的最低價 {floor}p，因此為 {floor}p（你：{price}p）。"
+msgid "Your price rule ({rule}) puts it under this app's {floor}p minimum, so {floor}p (you: {price}p)."
+msgstr "你的定價規則（{rule}）低於此應用程式的最低價 {floor}p，因此為 {floor}p（你：{price}p）。"
 
 #. Tooltip.
 #, fuzzy
@@ -7614,15 +7974,9 @@ msgstr "對齊上次快照的成交價（{price}p）會讓你的賣價降低 {pc
 
 #. Tooltip.
 #, fuzzy
-msgctxt "orders.drift.whyOverThin"
-msgid "Matching the last snapshot's clearing price ({price}p) cuts your ask by {pct}% - a starting point, not a quote (thin book)."
-msgstr "對齊上次快照的成交價（{price}p）會讓你的賣價降低 {pct}%——僅供參考，並非報價（訂單稀少）。"
-
-#. Tooltip.
-#, fuzzy
 msgctxt "orders.drift.whyFloor"
-msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
-msgstr "上次快照的成交價低於 warframe.market 的最低價 {floor}p，因此你的 {price}p 賣價最低只能到 {floor}p——僅供參考，並非報價。"
+msgid "The last snapshot's clearing price is under this app's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
+msgstr "上次快照的成交價低於此應用程式的最低價 {floor}p，因此你的 {price}p 賣價最低只能到 {floor}p——僅供參考，並非報價。"
 
 #. Tooltip; rule reads like "90-day median sale +1p".
 #, fuzzy
@@ -7635,12 +7989,6 @@ msgstr "依上次快照，你的定價規則（{rule}）得出 {target}p（你�
 msgctxt "orders.drift.whyUnder"
 msgid "The last snapshot's clearing price ({price}p) is {pct}% above your ask - you may be leaving plat on the table."
 msgstr "上次快照的成交價（{price}p）比你的賣價高 {pct}%——你可能白白少賺了白金。"
-
-#. Tooltip.
-#, fuzzy
-msgctxt "orders.drift.whyUnderThin"
-msgid "The last snapshot's clearing price ({price}p) is {pct}% above your ask - you may be leaving plat on the table (thin book)."
-msgstr "上次快照的成交價（{price}p）比你的賣價高 {pct}%——你可能白白少賺了白金（訂單稀少）。"
 
 #. Error.
 #, fuzzy
@@ -8295,6 +8643,18 @@ msgstr "只保存在此裝置上。關閉後會刪除紀錄。"
 msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "無法載入交易紀錄：{error}"
+
+#. Error above the trade history, which still shows.
+#, fuzzy
+msgctxt "ledger.totalsFailed"
+msgid "Couldn't add up your totals: {error}"
+msgstr "無法計算總計：{error}"
+
+#. Tooltip of the dash shown in place of a total.
+#, fuzzy
+msgctxt "ledger.totalsUnknown"
+msgid "Unknown: your totals could not be added up"
+msgstr "未知：無法計算總計"
 
 #. Status while the trade record loads.
 #, fuzzy
@@ -10792,14 +11152,14 @@ msgstr "最划算"
 #. After "Best value".
 #, fuzzy
 msgctxt "note.atStale"
-msgid "at last snapshot asking prices"
-msgstr "以上次快照的賣價計算"
+msgid "at likely sale prices in the last snapshot"
+msgstr "按上次快照的預計成交價"
 
 #. After "Best value".
 #, fuzzy
 msgctxt "note.atSnapshot"
-msgid "at snapshot asking prices"
-msgstr "以快照賣價計算"
+msgid "at likely sale prices"
+msgstr "按預計成交價"
 
 #. Note.
 #, fuzzy
@@ -10840,14 +11200,14 @@ msgstr "每個低於 4p"
 #. Figure note.
 #, fuzzy
 msgctxt "note.atStalePrices"
-msgid "At last snapshot asking prices"
-msgstr "以上次快照的賣價計算"
+msgid "Likely sale prices, last snapshot"
+msgstr "預計成交價（上次快照）"
 
 #. Figure note.
 #, fuzzy
 msgctxt "note.atSnapshotPrices"
-msgid "At snapshot asking prices"
-msgstr "以快照賣價計算"
+msgid "At likely sale prices"
+msgstr "按預計成交價"
 
 #. Note.
 #, fuzzy
@@ -11792,6 +12152,12 @@ msgctxt "riven.dispoMove"
 msgid "Disposition {from} → {to} ({date})"
 msgstr "傾向 {from} → {to}（{date}）"
 
+#. Screen reader name of the open comparable listings.
+#, fuzzy
+msgctxt "riven.compsFor"
+msgid "Comps for {weapon}"
+msgstr "{weapon} 比較"
+
 #. Screen reader name.
 #, fuzzy
 msgctxt "riven.compareWith"
@@ -12137,29 +12503,80 @@ msgctxt "offer.place.above-observed"
 msgid "Over the dearest sale DE recorded"
 msgstr "高於 DE 紀錄中最貴的成交"
 
-#. Offer verdict, after the placement.
+#. The weak roll verdict inside a sentence, as in “Weak rolls”, beside Sellable and Almost.
 #, fuzzy
-msgctxt "offer.verdict.below"
-msgid "below this weapon’s market"
-msgstr "低於此武器的行情"
+msgctxt "offer.weakName"
+msgid "Weak"
+msgstr "較差"
 
-#. Offer verdict.
+#. After the offer placement, such as “Below the median”.
 #, fuzzy
-msgctxt "offer.verdict.fair"
-msgid "about right for this weapon"
-msgstr "符合此武器的行情"
+msgctxt "offer.basis"
+msgid "That is its place in DE’s range for every roll of this weapon, which says little about this one."
+msgstr "這是報價在 DE 對此武器所有屬性的區間中的位置，對這一張的參考意義不大。"
 
-#. Offer verdict.
+#. After the placement of an offer for a sellable roll.
 #, fuzzy
-msgctxt "offer.verdict.above"
-msgid "above this weapon’s market"
-msgstr "高於此武器的行情"
+msgctxt "offer.maySellHigher"
+msgid "Buyers look for this roll, so it may sell for more."
+msgstr "買家在找這種屬性，可能賣得更高。"
 
-#. Offer verdict.
+#. A fact beside the answer; verdict is a roll verdict such as Sellable, week an ISO week such as 2026-W47.
 #, fuzzy
-msgctxt "offer.verdict.outlier"
-msgid "above anything DE recorded this week"
-msgstr "高於 DE 本週紀錄的任何成交"
+msgctxt "offer.players"
+msgid "{count, plural, one {# seller} other {# sellers}} reported a median of {price}p for {verdict} rolls in week {week}. Reports are not checked."
+msgstr "{week} 週有 {count, plural, other {# 位賣家}}回報「{verdict}」屬性的中位數為 {price}p。回報內容未經查證。"
+
+#. After the number of sellers.
+#, fuzzy
+msgctxt "offer.players.few"
+msgid "That is a small sample."
+msgstr "樣本較少。"
+
+#. After the week of players’ prices.
+#, fuzzy
+msgctxt "offer.players.old"
+msgid "That is not a recent price."
+msgstr "這不是近期價格。"
+
+#. After the answer. Keep <b>: it is the button that opens comparable listings.
+#, fuzzy
+msgctxt "offer.compare"
+msgid "Open <b>{comps}</b> to see what similar rivens are listed for before you accept."
+msgstr "接受前請開啟「<b>{comps}</b>」，看看類似裂罅 MOD 的掛牌價。"
+
+#. Shown when the offer is zero or less.
+#, fuzzy
+msgctxt "offer.aboveZero"
+msgid "Enter an offer above 0p."
+msgstr "請輸入高於 0p 的報價。"
+
+#. Label of a price range: DE’s weekly range for the weapon.
+#. Max 22 characters.
+#, fuzzy
+msgctxt "offer.row.weapon"
+msgid "DE, every roll"
+msgstr "DE，所有屬性"
+
+#. Label of a price range: what players reported for this roll verdict.
+#. Max 28 characters.
+#, fuzzy
+msgctxt "offer.row.players"
+msgid "Players, {verdict}"
+msgstr "玩家，{verdict}"
+
+#. Label of the offer’s mark on the price scale.
+#. Max 22 characters.
+#, fuzzy
+msgctxt "offer.row.yours"
+msgid "Your offer"
+msgstr "你收到的報價"
+
+#. The range the middle half of the reported prices fall in.
+#, fuzzy
+msgctxt "offer.halfSold"
+msgid "half sold for {low}–{high}p"
+msgstr "半數售價 {low}–{high}p"
 
 #. Field label.
 #, fuzzy
@@ -12225,14 +12642,8 @@ msgstr "DE 本週未公布此武器在此循環狀態下的價格。"
 #. Caveat. Popularity is not a trade count.
 #, fuzzy
 msgctxt "offer.caveat.band"
-msgid "DE’s weekly band for the weapon’s market, not this riven’s stats. Popularity {pop}/100 is a relative score, not a count of trades."
-msgstr "這是 DE 針對此武器行情的每週區間，並非依此裂罅 MOD 的屬性計算。熱門度 {pop}/100 是相對分數，不是成交筆數。"
-
-#. Caveat.
-#, fuzzy
-msgctxt "offer.caveat.desirability"
-msgid "Stat desirability is not modelled; a god roll and a junk roll sit in the same band."
-msgstr "未考慮屬性好壞；神級屬性和垃圾屬性落在同一個區間。"
+msgid "Popularity {pop}/100 is a relative score, not a count of trades."
+msgstr "熱門度 {pop}/100 是相對分數，不是成交筆數。"
 
 #. Caveat.
 #, fuzzy
@@ -12298,6 +12709,12 @@ msgctxt "relic.why.sell-intact"
 msgid "The relic clears more intact than its contents."
 msgstr "完整出售此遺物比其內容物更值錢。"
 
+#. Decision reason; rung is a refinement level.
+#, fuzzy
+msgctxt "relic.why.sell-after-traces"
+msgid "Selling intact brings more than refining to {rung} once its {traces} traces are counted at {threshold}p each."
+msgstr "將 {traces} 單位虛空光體以每單位 {threshold}p 計入後，完整出售比精煉至{rung}賺得更多。"
+
 #. Decision reason. EV = expected value.
 #, fuzzy
 msgctxt "relic.why.thin"
@@ -12362,6 +12779,13 @@ msgctxt "relic.lede"
 msgid "Ranked by expected plat per solo crack; the ladder shows what refining would add."
 msgstr "依單人開啟的預期白金排序；階梯顯示精煉能增加多少價值。"
 
+#. Line under the heading, when the player ranks by whole stack.
+#, fuzzy
+#| msgid "Ranked by what your whole stack of each relic is worth when you follow its decision; the ladder shows what refining would add."
+msgctxt "relic.ledeStack"
+msgid "Ranked by what your whole stack of each relic is worth when you follow its decision, less {threshold}p for each trace a refine takes."
+msgstr "依照每種遺物的建議處理時，你全部存貨的總價值排序；精煉每消耗一單位虛空光體扣除 {threshold}p。"
+
 #. Warning; age reads like "3d 4h".
 #, fuzzy
 msgctxt "relic.dropAge"
@@ -12383,9 +12807,10 @@ msgstr "預期值"
 
 #. Tooltip.
 #, fuzzy
+#| msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
 msgctxt "relic.expectedHelp"
-msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
-msgstr "依照每個遺物的建議（或你選擇直接開啟的判斷）：完整出售較划算的就出售，其餘開啟。不含精煉收益；每次開啟的結果都會有差異。"
+msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, refining at the refined value less {threshold}p per trace, cracking the rest. Any single crack varies."
+msgstr "依照每個遺物的建議（或你選擇直接開啟的判斷）：完整出售較划算的就出售，精煉的以精煉後價值減去每單位虛空光體 {threshold}p 計算，其餘開啟。每次開啟的結果都會有差異。"
 
 #. Status.
 #, fuzzy
@@ -12428,6 +12853,32 @@ msgstr "{count, plural, other {# 個遺物}}"
 msgctxt "relic.perCrack"
 msgid "expected platinum per solo crack"
 msgstr "單人開啟的預期白金"
+
+#. After the count, when the player ranks by whole stack.
+#, fuzzy
+msgctxt "relic.perStack"
+msgid "platinum for the whole stack"
+msgstr "全部存貨的白金"
+
+#. Screen reader name of the choice between Per crack and Whole stack.
+#, fuzzy
+msgctxt "relic.order"
+msgid "Rank by"
+msgstr "排序方式"
+
+#. Choice: rank relics by what one solo crack is worth.
+#. Max 12 characters.
+#, fuzzy
+msgctxt "relic.order.crack"
+msgid "Per crack"
+msgstr "每次開啟"
+
+#. Choice: rank relics by what all owned copies are worth together.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "relic.order.stack"
+msgid "Whole stack"
+msgstr "全部存貨"
 
 #. Column header.
 #. Max 10 characters.
@@ -12513,6 +12964,12 @@ msgctxt "relic.sellAll"
 msgid "Selling all {count} intact at {price}p each."
 msgstr "以每個 {price}p 完整出售全部 {count} 個。"
 
+#. Tooltip; rung is a refinement level.
+#, fuzzy
+msgctxt "relic.refineAll"
+msgid "Expected value of refining every one you own to {rung} and cracking it, less {threshold}p for each of the {traces} traces; any single crack varies."
+msgstr "將你持有的全部精煉至{rung}並開啟的預期值，減去 {traces} 單位虛空光體每單位 {threshold}p；每次開啟的結果都會有差異。"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "relic.crackAll"
@@ -12591,9 +13048,10 @@ msgstr "你的倉庫中沒有遺物。"
 
 #. Empty state.
 #, fuzzy
+#| msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
 msgctxt "relic.emptyHelp"
-msgid "Once you pick up relics, this planner ranks them by expected plat per crack."
-msgstr "取得遺物後，此規劃器會依每次開啟的預期白金為它們排序。"
+msgid "Once you pick up relics, this planner says whether to crack, refine or sell each."
+msgstr "獲得遺物後，此規劃器會告訴你每個該開啟、精煉還是出售。"
 
 #. Window title.
 #, fuzzy
@@ -13311,13 +13769,6 @@ msgstr "買進 · 持有"
 #. Verdict tag.
 #. Max 14 characters.
 #, fuzzy
-msgctxt "baro.verdict.thin"
-msgid "thin market"
-msgstr "市場冷門"
-
-#. Verdict tag.
-#. Max 14 characters.
-#, fuzzy
 msgctxt "baro.verdict.skip"
 msgid "poor value"
 msgstr "不划算"
@@ -13340,12 +13791,6 @@ msgstr "價格高於自身的 90 天基準，且成交量足以賣出。"
 msgctxt "baro.hint.hold"
 msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
 msgstr "等於或低於基準——正是因為他來了。利潤在於持有等待回升。"
-
-#. Verdict explanation.
-#, fuzzy
-msgctxt "baro.hint.thin"
-msgid "Too few trades for the price to mean much. Treat it as a guess."
-msgstr "成交太少，價格參考價值不高。僅供參考。"
 
 #. Verdict explanation.
 #, fuzzy
@@ -13479,7 +13924,7 @@ msgctxt "baro.col.credits"
 msgid "Credits"
 msgstr "現金"
 
-#. Column header: current price.
+#. Column header: likely sale price now.
 #. Max 6 characters.
 #, fuzzy
 msgctxt "baro.col.now"
@@ -13496,8 +13941,8 @@ msgstr "90天"
 #. Tooltip on the Now column header.
 #, fuzzy
 msgctxt "baro.col.nowHint"
-msgid "The average of up to five of the cheapest asks."
-msgstr "最低的至多五個賣價的平均值。"
+msgid "What one copy would likely sell for now: the lowest ask, checked against recent sales."
+msgstr "單件現在大概能賣到的價格：最低賣價，並與近期成交對照。"
 
 #. Tooltip on the p/100d column header.
 #, fuzzy
@@ -13602,11 +14047,42 @@ msgctxt "baro.scheduleAge"
 msgid "⚠ schedule data {age} - may be a rotation behind"
 msgstr "⚠ 時程資料 {age}——可能落後一輪"
 
-#. Summary; d = ducats.
+#. Summary; d = ducats. Copies the keep rules hold or that are listed are not counted.
 #, fuzzy
+#| msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
 msgctxt "baro.youHold"
-msgid "{count, plural, one {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning item.} other {You hold <b>{ducats}d</b> across <b>#</b> ducat-earning items.}}"
-msgstr "{count, plural, one {你在 <b>#</b> 個可換杜卡德的物品中共持有 <b>{ducats}d</b>。} other {你在 <b>#</b> 個可換杜卡德的物品中共持有 <b>{ducats}d</b>。}}"
+msgid "{count, plural, one {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning item.} other {You have <b>{ducats}d</b> free to scrap across <b>#</b> ducat-earning items.}}"
+msgstr "{count, plural, one {你有 <b>#</b> 件可兌換物品，共 <b>{ducats}d</b>。} other {你有 <b>#</b> 件可兌換物品，共 <b>{ducats}d</b>。}}"
+
+#. After the summary: ducat copies the player would rather sell as a complete set. Keep <b>.
+#, fuzzy
+msgctxt "baro.inSets"
+msgid "{count, plural, one {<b>#</b> of them is part of a set that sells better whole.} other {<b>#</b> of them are parts of sets that sell better whole.}}"
+msgstr "{count, plural, one {其中 <b>#</b> 件屬於整套出售更划算的套裝。} other {其中 <b>#</b> 件屬於整套出售更划算的套裝。}}"
+
+#. Beside Open Ducats preset, when the Min owned filter would hide some of the counted parts. Min owned is the filter name; translate it as the filter is.
+#, fuzzy
+msgctxt "baro.resetsMinOwned"
+msgid "Also sets Min owned back to 1."
+msgstr "同時將「最少持有」恢復為 1。"
+
+#. Summary when no copy is free.
+#, fuzzy
+msgctxt "baro.allHeld"
+msgid "Every ducat-earning copy you own is held by your keep rules or already listed, so there is nothing to scrap."
+msgstr "你所有可換杜卡德的副本都被保留規則留住或已上架，沒有可兌換的。"
+
+#. Summary when the inventory has no ducat items.
+#, fuzzy
+msgctxt "baro.noneHeld"
+msgid "You own nothing that earns ducats."
+msgstr "你沒有可換杜卡德的物品。"
+
+#. In place of the summary without an inventory.
+#, fuzzy
+msgctxt "baro.noScan"
+msgid "Scan the game to see how many ducats your parts are worth."
+msgstr "掃描遊戲以查看你的部件值多少杜卡德。"
 
 #. Advice. Ducats is the preset name; translate it as the preset is.
 #, fuzzy
@@ -16103,6 +16579,12 @@ msgctxt "cal.resurgence.title"
 msgid "Prime Resurgence: {names}"
 msgstr "Prime 重生：{names}"
 
+#. Last entry of the list of names in the title, for the weapons and companions sold beside the Warframes.
+#, fuzzy
+msgctxt "cal.resurgence.more"
+msgid "{count} more"
+msgstr "另外 {count} 件"
+
 #. Short label.
 #, fuzzy
 msgctxt "cal.resurgence.short"
@@ -16111,9 +16593,10 @@ msgstr "重生 · {names}"
 
 #. Event description.
 #, fuzzy
+#| msgid "Varzia sells {names} relics. Fresh supply tends to keep their parts cheap until the rotation ends; prices usually recover afterwards."
 msgctxt "cal.resurgence.detail"
-msgid "Varzia sells {names} relics. Fresh supply tends to keep their parts cheap until the rotation ends; prices usually recover afterwards."
-msgstr "Varzia 販售 {names} 的遺物。新的供給通常會讓其部件維持低價直到輪替結束；之後價格通常會回升。"
+msgid "Varzia sells {names} relics. Fresh supply tends to keep those relics and their parts cheap until the rotation ends."
+msgstr "Varzia 販售 {names} 的遺物。新的供給通常會讓這些遺物及其部件維持低價直到輪替結束。"
 
 #. Event title.
 #, fuzzy
@@ -16156,6 +16639,12 @@ msgstr "Darvo · {item}"
 msgctxt "cal.deal.detail"
 msgid "A store item for real-money Platinum. It does not touch tradeable holdings."
 msgstr "以真實貨幣購買的白金所販售的商店物品。不影響可交易的持有物品。"
+
+#. Title of an event DE published without a name.
+#, fuzzy
+msgctxt "cal.event.untitled"
+msgid "In-game event"
+msgstr "遊戲內活動"
 
 #. Event description.
 #, fuzzy
@@ -16528,6 +17017,24 @@ msgctxt "cal.at"
 msgid "{day}, {time} UTC"
 msgstr "{day} {time} UTC"
 
+#. Under “reach unknown” on a Baro visit.
+#, fuzzy
+msgctxt "cal.unknown.baro"
+msgid "His item list is not published yet, so we can’t say whether he brings something you hold."
+msgstr "他的商品清單尚未公布，因此無法判斷其中是否有你持有的物品。"
+
+#. Under “reach unknown” or “affects at least N you hold”.
+#, fuzzy
+msgctxt "cal.unknown.resurgence"
+msgid "We don’t have the full list of what Varzia sells in this rotation."
+msgstr "我們沒有 Varzia 在本次輪換中販售物品的完整清單。"
+
+#. Under “reach unknown” or “affects at least N you hold”, when the list of what Baro or Varzia sells is known but not all of it could be identified.
+#, fuzzy
+msgctxt "cal.unknown.unmatched"
+msgid "Some of what is on sale could not be matched to market items, so it may include something you hold."
+msgstr "部分販售物品無法對應到市場物品，因此其中可能有你持有的物品。"
+
 #. Note.
 #, fuzzy
 msgctxt "cal.youHold"
@@ -16545,6 +17052,18 @@ msgstr "{count, plural, other {你持有 # 個受影響的物品。}}"
 msgctxt "cal.noneHeld"
 msgid "Nothing you hold is affected."
 msgstr "你持有的物品都不受影響。"
+
+#. Sentence: everything Baro or Varzia sells was checked against the inventory, except these relics, which matched no market item.
+#, fuzzy
+msgctxt "cal.noneHeldButRelics"
+msgid "{count, plural, one {Nothing you hold is affected, apart from a relic we could not identify.} other {Nothing you hold is affected, apart from # relics we could not identify.}}"
+msgstr "{count, plural, other {除了 # 個我們無法識別的遺物外，你持有的物品都不受影響。}}"
+
+#. Under “You hold N affected items.”: relics on sale that matched no market item and are not in that count.
+#, fuzzy
+msgctxt "cal.leavesOutRelics"
+msgid "{count, plural, one {That leaves out a relic we could not identify.} other {That leaves out # relics we could not identify.}}"
+msgstr "{count, plural, other {其中不包括 # 個我們無法識別的遺物。}}"
 
 #. Screen reader name.
 #, fuzzy
@@ -16736,23 +17255,25 @@ msgctxt "cal.noAdvice"
 msgid "No advice until DE confirms it."
 msgstr "DE 確認前不提供建議。"
 
-#. Panel heading on the selling view.
+#. Button on Baro and Routines.
 #, fuzzy
+msgctxt "cal.open"
+msgid "Open calendar"
+msgstr "開啟日曆"
+
+#. Beside the Open calendar button: how many dates on the calendar, running or ahead, touch what the player holds.
+#, fuzzy
+#| msgid "{count, plural, one {What’s coming · # affects items you hold} other {What’s coming · # affect items you hold}}"
+msgctxt "feed.titleAffects"
+msgid "{count, plural, one {On the calendar · # date affects items you hold} other {On the calendar · # dates affect items you hold}}"
+msgstr "{count, plural, other {日曆 · # 個日期影響你持有的物品}}"
+
+#. Beside the Open calendar button on Baro and Routines, when no date is known to affect a held item.
+#, fuzzy
+#| msgid "What’s coming"
 msgctxt "feed.title"
-msgid "What’s coming"
-msgstr "即將到來"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.baro"
-msgid "Baro Ki’Teer"
-msgstr "Baro Ki’Teer"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.baroAt"
-msgid "Baro Ki’Teer · {where}"
-msgstr "Baro Ki’Teer · {where}"
+msgid "On the calendar"
+msgstr "日曆"
 
 #. How many items Baro brings.
 #, fuzzy
@@ -16766,7 +17287,7 @@ msgctxt "feed.baroNoStock"
 msgid "manifest not published yet"
 msgstr "商品清單尚未公布"
 
-#. Row title.
+#. Event title when the sets on sale are unknown.
 #, fuzzy
 msgctxt "feed.vault"
 msgid "Prime Vault rotation"
@@ -16777,18 +17298,6 @@ msgstr "Prime 寶庫輪替"
 msgctxt "feed.packs"
 msgid "{count, plural, one {# pack} other {# packs}}"
 msgstr "{count, plural, other {# 個組合包}}"
-
-#. Row title.
-#, fuzzy
-msgctxt "feed.deal"
-msgid "Darvo · {item}"
-msgstr "Darvo · {item}"
-
-#. Darvo’s discount and price.
-#, fuzzy
-msgctxt "feed.dealPrice"
-msgid "{discount}% off - {price}p"
-msgstr "{discount}% 折扣——{price}p"
 
 #. Event rewards.
 #, fuzzy
@@ -16853,18 +17362,6 @@ msgstr "掃描以查看"
 msgctxt "feed.atLeast"
 msgid "affects at least {count} you hold"
 msgstr "影響你持有的至少 {count} 項"
-
-#. Items you hold.
-#, fuzzy
-msgctxt "feed.affects"
-msgid "affects {count} you hold"
-msgstr "影響你持有的 {count} 項"
-
-#. Touches nothing you hold.
-#, fuzzy
-msgctxt "feed.none"
-msgid "none you hold"
-msgstr "不影響你持有的物品"
 
 #. We cannot say what it touches.
 #, fuzzy
@@ -17120,10 +17617,11 @@ msgctxt "gaming.list"
 msgid "List"
 msgstr ""
 
-#. Price per copy.
-msgctxt "gaming.each"
-msgid "{price}p each"
-msgstr ""
+#. Beside a pick: the price per copy its listing starts at.
+#, fuzzy
+msgctxt "gaming.listsAt"
+msgid "lists at {price}p each"
+msgstr "每件以 {price}p 上架"
 
 #. Empty state title.
 msgctxt "gaming.noPicksTitle"
@@ -17307,6 +17805,25 @@ msgctxt "gaming.show"
 msgid "Show"
 msgstr ""
 
+#. Button while Orders shows only the hidden listings: shows every listing again.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "gaming.showAllOrders"
+msgid "Show all"
+msgstr "顯示全部"
+
+#. Orders, after the last listing waiting to be shown was shown. The Show all button follows; use its wording.
+#, fuzzy
+msgctxt "gaming.noneHidden"
+msgid "Nothing left here to show buyers. Any listing you kept hidden, or that needs a fix, is under Show all."
+msgstr "這裡已沒有可對買家顯示的上架單。你保持隱藏或需要修正的上架單在「顯示全部」中。"
+
+#. Orders heading line while only the hidden listings are shown: why Fix all prices is not offered.
+#, fuzzy
+msgctxt "gaming.fixAllAfterShowAll"
+msgid "Show all to fix all prices"
+msgstr "顯示全部後可修正所有價格"
+
 #. Order row facts.
 msgctxt "gaming.priceQty"
 msgid "{price}p · {quantity} listed"
@@ -17383,6 +17900,12 @@ msgstr ""
 msgctxt "gaming.tradeWith"
 msgid "with {player}"
 msgstr ""
+
+#. Under the Ledger list, before the tip, when there are more trades than it shows.
+#, fuzzy
+msgctxt "gaming.ledgerNewest"
+msgid "Showing the newest {count} trades; the desktop layout lists them all."
+msgstr "顯示最近的 {count} 筆交易；桌面版面會列出全部交易。"
 
 #. Ledger tip.
 msgctxt "gaming.ledgerTip"

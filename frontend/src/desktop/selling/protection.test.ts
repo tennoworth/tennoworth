@@ -1,8 +1,9 @@
+import larger from '../../../../tests/fixtures/keep-settings/larger-number.json';
 import { expect, it, vi } from 'vitest';
 import defaults from '../../../../tests/fixtures/pacing.json';
 import { type AccessStatus, WFM_ACCESS_EVENT } from '../../contracts/generated/desktop';
 
-import { keepable, ProtectionController, PROTECTION_BACKSTOP_MS, PROTECTION_RETRY_MS, PROTECTION_REVIEW_MS, type ProtectionSchedule } from './protection.svelte';
+import { keepable, ProtectionController, PROTECTION_BACKSTOP_MS, PROTECTION_RETRY_MS, PROTECTION_REVIEW_MS, type ProtectionSchedule, coveredByEvery } from './protection.svelte';
 import type { OwnedRecord } from '../../contracts/data';
 import type { HoldingsRead } from '../../contracts/protection';
 
@@ -20,7 +21,7 @@ const allocation = (count: number): HoldingsRead => ({ account: { status: 'read'
 
 it('a replacement inventory cannot reuse an outstanding allocation response', async () => {
   let finish!: (value: HoldingsRead) => void;
-  const port = { desktopProtectionState: vi.fn().mockImplementationOnce(() => new Promise<HoldingsRead>(resolve => { finish = resolve; })).mockResolvedValue(allocation(1)), desktopSaveProtectionPlan: vi.fn() };
+  const port = { desktopProtectionState: vi.fn().mockImplementationOnce(() => new Promise<HoldingsRead>(resolve => { finish = resolve; })).mockResolvedValue(allocation(1)), desktopKeepSettings: vi.fn(), desktopSaveProtectionPlan: vi.fn() };
   const c = new ProtectionController(port);
   const old = inventory(6);
   const newer = inventory(1);
@@ -37,7 +38,7 @@ it('a replacement inventory cannot reuse an outstanding allocation response', as
 });
 
 it('malformed quantities invalidate a previous valid allocation and retry restores it', async () => {
-  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(2)), desktopSaveProtectionPlan: vi.fn() };
+  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(2)), desktopKeepSettings: vi.fn(), desktopSaveProtectionPlan: vi.fn() };
   const c = new ProtectionController(port);
   await c.setInventory(inventory(2), 1);
   const invalid = allocation(2);
@@ -53,7 +54,7 @@ it('malformed quantities invalidate a previous valid allocation and retry restor
 });
 
 it('keeps a native missing row absent for the shell to mark unavailable', async () => {
-  const port = { desktopProtectionState: vi.fn().mockResolvedValue({ ...allocation(0), items: {} }), desktopSaveProtectionPlan: vi.fn() };
+  const port = { desktopProtectionState: vi.fn().mockResolvedValue({ ...allocation(0), items: {} }), desktopKeepSettings: vi.fn(), desktopSaveProtectionPlan: vi.fn() };
   const c = new ProtectionController(port);
   await c.setInventory(inventory(2), null);
   expect(c.state?.items.part).toBeUndefined();
@@ -63,7 +64,7 @@ it('keeps a native missing row absent for the shell to mark unavailable', async 
 it('a failed quantity refresh retains saved keep rules for editing without retaining sale permission', async () => {
   const state = allocation(5);
   state.plan = { reserves: { part: 2 }, goal: null };
-  const port = { desktopProtectionState: vi.fn().mockResolvedValueOnce(state).mockRejectedValue(new Error('Inventory quantities are invalid')), desktopSaveProtectionPlan: vi.fn() };
+  const port = { desktopProtectionState: vi.fn().mockResolvedValueOnce(state).mockRejectedValue(new Error('Inventory quantities are invalid')), desktopKeepSettings: vi.fn(), desktopSaveProtectionPlan: vi.fn() };
   const c = new ProtectionController(port);
   await c.setInventory(inventory(5), 1);
   await c.refresh();
@@ -94,8 +95,45 @@ function schedule(hidden: boolean) {
   return { env, doc, state, listeners, docListeners, advance };
 }
 
+it('a save reports a refusal, and a stored one succeeds even when the reread fails', async () => {
+  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(1)), desktopKeepSettings: vi.fn(), desktopSaveProtectionPlan: vi.fn().mockRejectedValueOnce(new Error('Wait for the current listing operation.')).mockResolvedValue(undefined) };
+  const c = new ProtectionController(port);
+  await c.setInventory(inventory(1), 1);
+  const before = c.savedPlan;
+  const plan = { reserves: { part: 1 }, goal: null };
+  expect(await c.save(plan, 2)).toBe('Wait for the current listing operation.');
+  expect(c.savedPlan).toEqual(before);
+  expect(c.error).toBeNull();
+  expect(c.state).not.toBeNull();
+  port.desktopProtectionState.mockRejectedValue(new Error('offline'));
+  expect(await c.save(plan, 2)).toBeNull();
+  expect(port.desktopSaveProtectionPlan).toHaveBeenLastCalledWith(plan, 2);
+  expect(c.savedPlan).toEqual(plan);
+  await vi.waitFor(() => expect(c.error).toBe('offline'));
+});
+
+// Reading the orders can take minutes while warframe.market is slow, and the
+// rules are stored already. Until quantities counted under them arrive,
+// nothing may be offered: neither what was shown nor an older read's answer.
+it('a save does not wait for the quantities, and offers nothing until they answer', async () => {
+  const answers: Array<(state: unknown) => void> = [];
+  const port = { desktopProtectionState: vi.fn().mockResolvedValueOnce(allocation(1)).mockImplementation(() => new Promise(resolve => answers.push(resolve))), desktopKeepSettings: vi.fn(), desktopSaveProtectionPlan: vi.fn().mockResolvedValue(undefined) };
+  const c = new ProtectionController(port);
+  await c.setInventory(inventory(1), 1);
+  void c.refresh();
+  await vi.waitFor(() => expect(answers).toHaveLength(1));
+  expect(await c.save({ reserves: { part: 1 }, goal: null }, null)).toBeNull();
+  expect([c.saving, c.loading, c.state]).toEqual([false, true, null]);
+  answers[0]!(allocation(1));
+  await vi.waitFor(() => expect(answers).toHaveLength(2));
+  expect(c.state).toBeNull();
+  answers[1]!(allocation(1));
+  await vi.waitFor(() => expect(c.state).not.toBeNull());
+  expect(c.loading).toBe(false);
+});
+
 async function started(hidden: boolean) {
-  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(1)), desktopSaveProtectionPlan: vi.fn() };
+  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(1)), desktopKeepSettings: vi.fn(), desktopSaveProtectionPlan: vi.fn() };
   const c = new ProtectionController(port);
   await c.setInventory(inventory(1), 1);
   port.desktopProtectionState.mockClear();
@@ -148,7 +186,7 @@ it.each([['wfm', true], ['needs_unlock', false], ['needs_login', false]])('asks 
 });
 
 it.each([[false, true], [true, false]])('asks again sooner when neither holdings nor the orders alone could be read (orders read: %s)', async (read, sooner) => {
-  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(1)), desktopSaveProtectionPlan: vi.fn() };
+  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(1)), desktopKeepSettings: vi.fn(), desktopSaveProtectionPlan: vi.fn() };
   const c = new ProtectionController(port, { begin: () => ({ mark: 1, at: 0 }), adopt: vi.fn(), refresh: vi.fn().mockResolvedValue(read) });
   await c.setInventory(inventory(1), 1);
   const s = schedule(false);
@@ -164,7 +202,7 @@ it.each([[false, true], [true, false]])('asks again sooner when neither holdings
 it('hands every read’s orders on, marked from before it was asked, and keeps an unchanged state', async () => {
   let clock = 0;
   const orders = { begin: () => ({ mark: ++clock, at: 0 }), adopt: vi.fn(), refresh: vi.fn().mockResolvedValue(true) };
-  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(2)), desktopSaveProtectionPlan: vi.fn() };
+  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(2)), desktopKeepSettings: vi.fn(), desktopSaveProtectionPlan: vi.fn() };
   const c = new ProtectionController(port, orders);
   await c.setInventory(inventory(2), 1);
   const state = c.state;
@@ -286,7 +324,7 @@ it('coalesces synchronous refresh events and bounds an in-flight burst to one fo
 });
 
 it('sends each size of a fish as its own row, and no relics or sets', async () => {
-  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(1)), desktopSaveProtectionPlan: vi.fn() };
+  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(1)), desktopKeepSettings: vi.fn(), desktopSaveProtectionPlan: vi.fn() };
   const c = new ProtectionController(port);
   const row = (slug: string, subtype: string | null, count: number, leveled = 0): OwnedRecord => ({ slug, name: slug, count, leveled, subtype, kept_lvl: null, type: 'Fish' });
   await c.setInventory(new Map([
@@ -301,7 +339,7 @@ it('sends each size of a fish as its own row, and no relics or sets', async () =
 });
 
 it('sends ranked copies per rank, apart from the unranked count', async () => {
-  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(1)), desktopSaveProtectionPlan: vi.fn() };
+  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(1)), desktopKeepSettings: vi.fn(), desktopSaveProtectionPlan: vi.fn() };
   const c = new ProtectionController(port);
   const row = (count: number, rank?: number, in_use?: number): OwnedRecord => ({ slug: 'arcane', name: 'Arcane', count, leveled: 0, subtype: null, kept_lvl: null, type: 'Arcanes', rank, in_use });
   await c.setInventory(new Map([['arcane|', row(4)], ['arcane||5', row(3, 5, 1)], ['arcane||2', row(1, 2)]]), 1);
@@ -320,4 +358,23 @@ const holdingsCases = import.meta.glob('../../../../tests/fixtures/holdings/*.js
 }>;
 it.each(Object.values(holdingsCases).filter(c => c.input.scan !== 'missing').map(c => [c.name, c] as const))('offers what native can keep: %s', (_, c) => {
   expect(keepable(c.input.rows, c.input)).toEqual(c.expect.protectable);
+});
+
+// The scan before is valued by the same listings and keep rules, so native is
+// asked about the copies that differ; an item's rows share its copies.
+it('sends the previous rows of the items that changed, and none when nothing did', async () => {
+  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(1)), desktopKeepSettings: vi.fn(), desktopSaveProtectionPlan: vi.fn() };
+  const c = new ProtectionController(port);
+  const row = (slug: string, count: number, rank?: number): OwnedRecord => ({ slug, name: slug, count, type: 'Mod', subtype: null, kept_lvl: null, leveled: 0, ...(rank ? { rank, in_use: 0 } : {}) });
+  const now = new Map([['flow|', row('flow', 2)], ['flow||10', row('flow', 1, 10)], ['reach|', row('reach', 3)]]);
+  const before = new Map([['flow|', row('flow', 4)], ['flow||10', row('flow', 1, 10)], ['reach|', row('reach', 3)], ['gone|', row('gone', 1)]]);
+  await c.setInventory(now, 2, before);
+  expect(port.desktopProtectionState.mock.lastCall![0].previous.map((sent: { key: string; count: number }) => [sent.key, sent.count])).toEqual([['flow|', 4], ['flow||10', 1], ['gone|', 1]]);
+  await c.setInventory(now, 3, new Map(now));
+  expect(port.desktopProtectionState.mock.lastCall![0]).not.toHaveProperty('previous');
+});
+
+// Native's rule (market_domain::holdings::allocate) tests the same cases.
+it.each(larger.cases.map(c => [c.name, c] as const))('knows when a rule changes nothing: %s', (_, c) => {
+  expect(coveredByEvery(c.every, c.leveled + c.goal_parts, c.rule)).toBe(c.covered);
 });

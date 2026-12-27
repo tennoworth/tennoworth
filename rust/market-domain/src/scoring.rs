@@ -35,6 +35,19 @@ pub struct ScoringMarketEntry {
     pub vol_28d: Option<f64>,
 }
 
+impl ScoringMarketEntry {
+    pub fn priced(&self) -> PricedEntry {
+        PricedEntry {
+            vol: self.vol.unwrap_or(0.0),
+            low_sell: self.low_sell.unwrap_or(0.0),
+            avg: self.avg.unwrap_or(0.0),
+            median_now: self.median_now.unwrap_or(0.0),
+            median_90d: self.median_90d.unwrap_or(0.0),
+            thin_median: self.thin_median.unwrap_or(0.0),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 pub struct UsageSetPart {
     pub slug: String,
@@ -52,6 +65,9 @@ pub struct ScoringMarket {
     pub usage: BTreeMap<String, Value>,
     #[serde(default)]
     pub set_to_parts: BTreeMap<String, UsageSet>,
+    /// The day each prime came out, by set (the calendar's `released`).
+    #[serde(default)]
+    pub released: BTreeMap<String, String>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 pub struct ScoreInventoryRequest {
@@ -85,8 +101,12 @@ pub struct MasteryBand {
 pub enum Liquidity {
     SellsToday,
     Underpriced,
-    Slow,
-    Thin,
+    /// Sells, though few players use it.
+    FewPlayers,
+    /// Sells, but was out for only part of the usage year, so a low annual
+    /// share does not say how many play it.
+    PartYear,
+    SlowToSell,
     Unknown,
 }
 /// Demand from DE's own telemetry. Spread and volume say what is traded, not
@@ -187,14 +207,20 @@ impl<'a> UsageIndex<'a> {
         if let Some(value) = self.usage.get(slug) {
             return (valid_usage(value), false);
         }
-        let usage = self
-            .parents
-            .get(slug)
-            .and_then(|p| p.as_ref())
-            .and_then(|parent| self.usage.get(parent))
-            .and_then(valid_usage);
+        let usage = self.usage.get(self.measured_on(slug)).and_then(valid_usage);
         let inherited = usage.is_some();
         (usage, inherited)
+    }
+
+    /// The item `slug`'s usage is measured on: itself, or the one set it is in.
+    fn measured_on<'k>(&'k self, slug: &'k str) -> &'k str {
+        if self.usage.contains_key(slug) {
+            return slug;
+        }
+        match self.parents.get(slug) {
+            Some(Some(parent)) => parent,
+            _ => slug,
+        }
     }
 }
 
@@ -257,13 +283,23 @@ pub fn mastery_band(by_mr: &[f64]) -> Option<MasteryBand> {
 }
 
 /// A dip's daily volume against its 28-day normal at which it stops reading as
-/// a dip. Over a year of history, Hold-band days on under 1.5x normal volume
-/// were back near the 90-day median within 30 days 94% of the time; on 3x or
-/// more, 52% (`tests/fixtures/sell-priority/timing.json`).
+/// a dip. Over a year of history, 60% of dips on less were followed by a higher
+/// price over the next month and 13% by a lower one; on 3x or more, 45% and
+/// 33% (`tests/fixtures/sell-priority/timing.json`).
 pub const FLOOD_RATIO: f64 = 3.0;
 /// The measurement covered items trading at least 5 a day; below that, three
 /// times normal is a handful of trades, not a flood.
 pub const FLOOD_MIN_DAILY: f64 = 5.0;
+
+/// How far today's price must be from the 90-day median before its place in
+/// the range means anything. Over a year of history a low price within 5% of
+/// its median rose no more often than any other price; from about 10% down,
+/// most were higher over the next month (figures and limits in
+/// `tests/fixtures/sell-priority/timing.json`).
+pub const MIN_GAP_PCT: f64 = 10.0;
+/// Prices are whole platinum, so on a cheap item 10% is under one step: 7p and
+/// 8p are the same price a trade apart.
+pub const MIN_GAP_PLAT: f64 = 2.0;
 
 fn flooded(m: &ScoringMarketEntry) -> bool {
     let normal = m.vol_28d.unwrap_or(0.0);
@@ -271,16 +307,29 @@ fn flooded(m: &ScoringMarketEntry) -> bool {
     normal >= FLOOD_MIN_DAILY && daily >= normal * FLOOD_RATIO
 }
 
-/// Where `price` sits in the 90-day channel. Top picks drop a `Hold` row, and
-/// the desktop digest reads this so it drops the same rows.
+/// Whether two prices are far enough apart to be a move rather than an item's
+/// ordinary back and forth.
+fn moved(from: f64, to: f64) -> bool {
+    let gap = (to - from).abs();
+    gap >= MIN_GAP_PLAT && gap * 100.0 >= from * MIN_GAP_PCT
+}
+
+/// Where `price` sits in the 90-day channel, when it has moved from the 90-day
+/// median at all. Top picks drop a `Hold` row, and the desktop digest reads
+/// this so it drops the same rows.
 pub fn timing(price: f64, m: &ScoringMarketEntry) -> Timing {
     let top = m.donch_top_90d.unwrap_or(0.0);
     let bot = m.donch_bot_90d.unwrap_or(0.0);
     if price <= 0.0 || top <= 0.0 || bot <= 0.0 || top <= bot {
         return Timing::Neutral;
     }
+    // An item with no 90-day median has no usual price to be under or over.
+    let median = m.median_90d.unwrap_or(0.0);
+    if median <= 0.0 || !moved(median, price) {
+        return Timing::Neutral;
+    }
     let position = (price - bot) / (top - bot);
-    if position <= 0.2 {
+    if position <= 0.2 && price < median {
         return if flooded(m) {
             Timing::Drop
         } else {
@@ -289,7 +338,10 @@ pub fn timing(price: f64, m: &ScoringMarketEntry) -> Timing {
     }
     let ask = m.low_sell.unwrap_or(0.0);
     let buy = m.top_buy.unwrap_or(0.0);
-    if position >= 0.8 && ((ask > 0.0 && price <= ask * 2.0) || (buy > 0.0 && price <= buy * 2.0)) {
+    if position >= 0.8
+        && price > median
+        && ((ask > 0.0 && price <= ask * 2.0) || (buy > 0.0 && price <= buy * 2.0))
+    {
         Timing::Peak
     } else {
         Timing::Neutral
@@ -321,6 +373,13 @@ pub fn price_timing(m: &ScoringMarketEntry) -> Timing {
     timing(current_median(m), m)
 }
 
+/// Whether an ISO `day` falls in `year` or later.
+fn released_since(day: &str, year: f64) -> bool {
+    day.get(..4)
+        .and_then(|y| y.parse::<f64>().ok())
+        .is_some_and(|y| y >= year)
+}
+
 pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInventoryFact>, String> {
     if !request.reserve_copies.is_finite() || request.reserve_copies < 0.0 {
         return Err("Reserve must be a nonnegative number".into());
@@ -347,14 +406,7 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
         }) else {
             continue;
         };
-        let priced = PricedEntry {
-            vol: m.vol.unwrap_or(0.0),
-            low_sell: m.low_sell.unwrap_or(0.0),
-            avg: m.avg.unwrap_or(0.0),
-            median_now: m.median_now.unwrap_or(0.0),
-            median_90d: m.median_90d.unwrap_or(0.0),
-            thin_median: m.thin_median.unwrap_or(0.0),
-        };
+        let priced = m.priced();
         // Ranked copies keep the ones in use instead of the keep-copy reserve,
         // which protects unranked copies. Given each row's share of native
         // holdings, the reserve is already in it, applied once per item: a
@@ -387,11 +439,19 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
         };
         let clearing_price = sell_priority::clearing_price(&priced);
         let (usage, inherited) = usage_index.resolve(&owned.slug);
-        let liquidity = if priced.vol < sell_priority::LIQUID_VOL {
-            Liquidity::Thin
+        let liquidity = if sell_priority::slow_to_sell(priced.vol) {
+            Liquidity::SlowToSell
         } else if let Some(usage) = &usage {
             if usage.share < sell_priority::DEAD_SHARE {
-                Liquidity::Slow
+                let released = request
+                    .market
+                    .released
+                    .get(usage_index.measured_on(&owned.slug));
+                if released.is_some_and(|day| released_since(day, usage.year)) {
+                    Liquidity::PartYear
+                } else {
+                    Liquidity::FewPlayers
+                }
             } else if priced.median_90d > 0.0 && clearing_price < priced.median_90d * 0.9 {
                 Liquidity::Underpriced
             } else {
@@ -429,7 +489,7 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
             plat_per_100d: ducats
                 .filter(|d| *d > 0.0 && clearing_price > 0.0)
                 .map(|d| clearing_price * 100.0 / d),
-            potential_plat: sellable * priced.avg,
+            potential_plat: sellable * sell_priority::sale_value(&priced).unwrap_or(0.0),
             raw_value: sellable * m.low5_avg.filter(|v| *v > 0.0).unwrap_or(priced.avg),
             medians_7d: m.medians_7d.iter().copied().filter(|v| *v > 0.0).collect(),
             median_90d,
@@ -504,6 +564,68 @@ mod tests {
         }
     }
 
+    // DE's share is a whole year's play. Gyre Prime came out on 10 December
+    // 2025, so its 0.11% covers three weeks and says nothing about how many
+    // play it. Volnus Prime was out all year: its share does.
+    #[test]
+    fn a_low_share_gets_no_usage_word_when_the_prime_came_out_that_year() {
+        let read = |released: Value, share: f64, vol: f64, slug: &str| {
+            let request: ScoreInventoryRequest = serde_json::from_value(serde_json::json!({
+                "owned": [[slug, { "count": 1, "name": "x", "type": "Misc", "slug": slug, "subtype": null, "kept_lvl": null, "leveled": 0 }]],
+                "market": {
+                    "items": { slug: { "vol": vol, "low_sell": 20, "avg": 20, "median_now": 20, "median_90d": 20 } },
+                    "usage": { "x_prime_set": { "name": "X Prime", "category": "Warframe", "year": 2025, "share": share, "peak_mr": 10, "by_mr": [1.0] } },
+                    "set_to_parts": { "x_prime_set": { "parts": [{ "slug": "x_prime_systems" }] } },
+                    "released": released,
+                },
+                "reserve_copies": 0, "spares_only": false,
+            }))
+            .unwrap();
+            let fact = score_inventory(request).unwrap().remove(0);
+            (fact.demand.liquidity, fact.sell_score)
+        };
+        let on = |day: &str| serde_json::json!({ "x_prime_set": day });
+        for slug in ["x_prime_set", "x_prime_systems"] {
+            assert_eq!(
+                read(on("2025-12-10"), 0.11, 408.0, slug).0,
+                Liquidity::PartYear
+            );
+            assert_eq!(
+                read(on("2025-01-01"), 0.11, 408.0, slug).0,
+                Liquidity::PartYear
+            );
+            assert_eq!(
+                read(on("2026-03-01"), 0.11, 408.0, slug).0,
+                Liquidity::PartYear
+            );
+            assert_eq!(
+                read(on("2024-12-31"), 0.13, 59.0, slug).0,
+                Liquidity::FewPlayers
+            );
+            // No known day, as for every item that is not a prime.
+            assert_eq!(
+                read(serde_json::json!({}), 0.11, 59.0, slug).0,
+                Liquidity::FewPlayers
+            );
+            assert_eq!(read(on("bad"), 0.11, 59.0, slug).0, Liquidity::FewPlayers);
+        }
+        // A part year only understates, so a share that is high anyway counts,
+        // and few sales are few whatever the year.
+        assert_eq!(
+            read(on("2025-12-10"), 0.4, 408.0, "x_prime_set").0,
+            Liquidity::SellsToday
+        );
+        assert_eq!(
+            read(on("2025-12-10"), 0.11, 4.0, "x_prime_set").0,
+            Liquidity::SlowToSell
+        );
+        // The word only: Priority weighs the share as before.
+        assert_eq!(
+            read(on("2025-12-10"), 0.11, 408.0, "x_prime_set").1,
+            read(on("2020-01-01"), 0.11, 408.0, "x_prime_set").1
+        );
+    }
+
     #[test]
     fn an_item_with_no_48h_trade_has_no_price_timing() {
         let trough = |vol: f64| ScoringMarketEntry {
@@ -527,6 +649,8 @@ mod tests {
         .unwrap();
         assert_eq!(fixture["flood_ratio"].as_f64(), Some(FLOOD_RATIO));
         assert_eq!(fixture["flood_min_daily"].as_f64(), Some(FLOOD_MIN_DAILY));
+        assert_eq!(fixture["min_gap_pct"].as_f64(), Some(MIN_GAP_PCT));
+        assert_eq!(fixture["min_gap_plat"].as_f64(), Some(MIN_GAP_PLAT));
         for c in fixture["cases"].as_array().unwrap() {
             let f = |k: &str| c[k].as_f64();
             let m = ScoringMarketEntry {
@@ -536,6 +660,7 @@ mod tests {
                 top_buy: f("top_buy"),
                 donch_top_90d: f("top"),
                 donch_bot_90d: f("bot"),
+                median_90d: f("median"),
                 ..Default::default()
             };
             let got = serde_json::to_value(timing(f("price").unwrap(), &m)).unwrap();
@@ -554,7 +679,7 @@ mod tests {
             let priced = PricedEntry {
                 vol: f("vol"),
                 low_sell: f("low_sell"),
-                avg: 0.0,
+                avg: f("avg"),
                 median_now: 0.0,
                 median_90d: f("median_90d"),
                 thin_median: 0.0,

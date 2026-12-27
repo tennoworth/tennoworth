@@ -1,6 +1,6 @@
 import type { SettingsStore } from '../../contracts/state-store';
 import { PRESETS, presetFilterValues, type PresetName } from '../../domain/presets';
-import { keepCopies } from '../../domain/limits';
+import { failedStartPage } from '../../domain/failed-start';
 const VALID_VIEWS: ReadonlySet<View> = new Set(['sell', 'session', 'sets', 'relics', 'rivens', 'baro', 'routines', 'calendar', 'meta', 'orders', 'watches', 'ledger', 'notifications', 'install', 'settings']);
 export type View = 'sell' | 'session' | 'sets' | 'relics' | 'rivens' | 'baro' | 'routines' | 'calendar' | 'meta' | 'orders' | 'watches' | 'ledger' | 'notifications' | 'install' | 'settings';
 /** A malformed or hand-edited value falls back to the presets' own columns. */
@@ -15,18 +15,16 @@ export function parseColumnChoice(raw: string | null): Record<string, string[]> 
     return {};
   }
 }
-/** Why a keep-copies change was not saved: out of range before the round trip,
- *  or the native refusal (busy with a listing, a failed write). */
-export type KeepFailure = { kind: 'range' } | { kind: 'refused'; message: string };
 export class FilterController {
-  /** `reserveCopies` is the native count, read before mount. */
-  constructor(private store: SettingsStore, reserveCopies: number, private saveKeep: (count: number) => Promise<number>) {
+  /** `reserveCopies` is the native count, read before mount; null when the
+   *  stored one cannot be read. */
+  constructor(private store: SettingsStore, reserveCopies: number | null) {
     this.reserveCopies = reserveCopies;
     this.filtersOpen = (() => this.store.getSetting('filters-open') === '1')();
-    this.view = (() => {
-      const saved = this.store.getSetting('view') as View | null;
-      return saved && VALID_VIEWS.has(saved) ? saved : 'sell';
-    })();
+    const saved = this.store.getSetting('view') as View | null;
+    const stored = saved && VALID_VIEWS.has(saved) ? saved : 'sell';
+    this.skippedView = stored !== 'sell' && failedStartPage(this.store) ? stored : null;
+    this.view = this.skippedView ? 'sell' : stored;
     this.sellOnboardingDismissed = (() => this.store.getSetting('sell-onboarding-dismissed') === '1')();
     this.keepCopiesNudgeDismissed = (() => this.store.getSetting('keep-copies-nudge-dismissed') === '1')();
     this.columnChoice = parseColumnChoice(this.store.getSetting('sell-columns'));
@@ -35,9 +33,9 @@ export class FilterController {
   /** Counts preset presses, so pressing the active preset again restores its sort. */
   presetPresses = $state(0);
   minOwned = $state(1);
-  reserveCopies = $state(
-    0
-  );
+  /** Copies kept of every item, which only the Keep editor changes; null
+   *  while the stored count cannot be read. */
+  reserveCopies = $state<number | null>(null);
   typeFilter = $state('all');
   hideAtLvl = $state(5);
   activeTags = $state<Set<string>>(new Set());
@@ -45,6 +43,8 @@ export class FilterController {
   view = $state<View>(
     'sell'
   );
+  /** The stored page this start did not open, because the last start failed on it. */
+  skippedView = $state<View | null>(null);
   sellOnboardingDismissed = $state(false);
   keepCopiesNudgeDismissed = $state(false);
   activePreset = $state<PresetName | null>('default');
@@ -58,17 +58,9 @@ export class FilterController {
     this.columnChoice = next;
     void this.store.setSetting('sell-columns', JSON.stringify(next));
   }
-  /** The one writer of the keep-copies count (raw input text or a number). A
-   *  refused change leaves the stored and shown count alone. */
-  async setReserveCopies(raw: string | number): Promise<KeepFailure | null> {
-    const n = keepCopies(raw);
-    if (n === null) return { kind: 'range' };
-    try {
-      this.reserveCopies = await this.saveKeep(n);
-      return null;
-    } catch (error) {
-      return { kind: 'refused', message: error instanceof Error ? error.message : String(error) };
-    }
+  /** The count native now stores. */
+  keepSaved(count: number): void {
+    this.reserveCopies = count;
   }
   toggleFiltersOpen(e: Event): void {
     const isOpen = (e.currentTarget as HTMLDetailsElement).open;

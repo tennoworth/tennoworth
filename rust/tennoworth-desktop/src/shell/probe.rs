@@ -19,8 +19,8 @@ use crate::shell::tray::{post_scan_surfaces, TrayState};
 
 // A minimal DE inventory: four distinct tradeable-category paths (so
 // extract_items -> item_count == 4), three of which resolve to WFM slugs with
-// market stats (so the drop flips to the sell view and the reserve input
-// renders). Kept in sync with the categories snapshot::extract_items walks.
+// market stats (so the drop flips to the sell view and its Filters
+// render). Kept in sync with the categories snapshot::extract_items walks.
 const PROBE_FIXTURE: &str = r#"{
   "RawUpgrades": [
     { "ItemType": "/Lotus/Upgrades/Mods/Shotgun/DualStat/AcceleratedBlastMod", "ItemCount": 3 },
@@ -188,20 +188,28 @@ const PROBE_JS: &str = r#"(function(){
       return 'IMPORTED:' + v;
     });
   }
-  // Drive the REAL reserve input if the sell view rendered; else fall back to
-  // the raw command so the scenario still records evidence.
+  // The way a player sets what to keep: Filters opens the Keep editor, and
+  // Save stores the count.
   function setReserve(){
-    try {
-      var el = document.querySelector('[data-testid="reserve-copies"]');
-      if (el) {
-        var setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-        setter.call(el, '4');
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        el.dispatchEvent(new Event('change', { bubbles: true }));
-        return delay(300).then(function(){ return 'UI'; });
-      }
-    } catch(e){ return Promise.resolve('UI_ERR:'+(e && e.message || e)); }
-    return invk('set_keep_copies', { count: 4 }).then(function(){ return 'INVOKE'; });
+    var button = function(root, text){ return Array.from(root.querySelectorAll('button')).find(function(b){ return b.textContent.trim() === text; }); };
+    var filters = document.querySelector('.filter-disclosure');
+    if (filters) filters.open = true;
+    var open = filters && button(filters, 'Change what I keep');
+    if (!open) return Promise.reject(new Error('Filters does not lead to the Keep editor'));
+    var until = function(find, why, tries){
+      var found = find();
+      if (found) return Promise.resolve(found);
+      if (!tries) return Promise.reject(new Error(why));
+      return delay(100).then(function(){ return until(find, why, tries - 1); });
+    };
+    open.click();
+    return until(function(){ return document.querySelector('dialog.keep-dialog[open] input[type=number]'); }, 'The Keep editor did not open from Filters', 50).then(function(field){
+      var editor = field.closest('dialog');
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(field, '4');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      button(editor, 'Save keep rules').click();
+      return until(function(){ return !editor.open; }, 'The Keep editor did not save', 50).then(function(){ filters.open = false; return 'UI'; });
+    });
   }
   function run(){
     try {
@@ -280,7 +288,15 @@ const PROBE_JS: &str = r#"(function(){
     // Across launches this shows 200 -> cache written, then 304 -> cache kept.
     .then(function(){ return invk('cached_market').then(function(v){ R.cachedMarketBefore = (typeof v === 'string' && v.length > 0); R.cachedMarketBeforeLen = (typeof v === 'string') ? v.length : 0; }); })
     .then(function(){ return invk('refresh_market').then(function(v){ R.marketRefresh = (v && typeof v === 'object') ? { updated: v.updated, updated_at: v.updated_at, etag: v.etag, bodyLen: v.body ? v.body.length : 0 } : v; }); })
-    .then(function(){ return invk('cached_market').then(function(v){ R.cachedMarketAfter = (typeof v === 'string' && v.length > 0); R.cachedMarketAfterLen = (typeof v === 'string') ? v.length : 0; }); })
+    .then(function(){ return invk('cached_market').then(function(v){ R.cachedMarketAfter = (typeof v === 'string' && v.length > 0); R.cachedMarketAfterLen = (typeof v === 'string') ? v.length : 0; return v; }); })
+    // Advice on the snapshot the page would show: the cache, else the bundle.
+    .then(function(v){ return typeof v === 'string' && v.indexOf('ERR:') !== 0 ? JSON.parse(v) : fetch('/market.json').then(function(r){ return r.json(); }); })
+    .then(function(market){
+      var slugs = Object.keys(market.calendar.primes).slice(0, 20);
+      return invk('sell_advice', { slugs: slugs, snapshot: market.updated_at }).then(function(v){
+        R.sellAdvice = v && v.verdicts ? { asked: slugs.length, answered: Object.keys(v.verdicts).length, history: v.history } : v;
+      });
+    })
     // Cross-restart persistence: the value a PRIOR run wrote.
     .then(function(){ return invk('get_keep_copies').then(function(v){ R.reserveAtStart = v; }); })
     .then(function(){ return invk('list_snapshots', { limit: 50 }).then(function(v){ R.snapshotsAtStart = v; }); })
@@ -369,7 +385,13 @@ const PROBE_JS: &str = r#"(function(){
         return invkE('save_protection_plan', { plan: { reserves: { accelerated_blast: -1 }, goal: null } });
       }).then(function(invalid){
         if (invalid.ok) throw new Error('Native protection accepted a negative reserve');
-        return invkE('save_protection_plan', { plan: { reserves: {}, goal: null } });
+        return invkE('save_protection_plan', { plan: null, keepCopies: 3 });
+      }).then(function(copies){
+        if (!copies.ok) throw new Error('Copies of every item did not save with the keep rules');
+        return invk('get_keep_settings');
+      }).then(function(saved){
+        if (saved.keep_copies !== 3 || !saved.plan || saved.plan.goal !== null) throw new Error('The keep rules save did not store the copies of every item');
+        return invkE('save_protection_plan', { plan: { reserves: {}, goal: null }, keepCopies: 0 });
       }).then(function(cleared){ if (!cleared.ok) throw new Error('Probe protection cleanup failed'); });
     }); })
     // Rank the imported snapshot x bundled market; clean data dir = deterministic 3-item ranking.
@@ -403,9 +425,9 @@ const PROBE_JS: &str = r#"(function(){
     })
     // The labels the rebuild actually pushed + stored payload.
     .then(function(){ return invk('tray_state').then(function(v){ R.trayState = v; }); })
-    // Set reserve via the REAL input (now rendered) -> set_keep_copies.
+    // Set the copies of every item through the Keep editor.
     .then(function(){ return setReserve().then(function(via){ R.reserveSetVia = via; }); })
-    .then(function(){ return invk('get_keep_copies').then(function(v){ R.reserveAfterSet = v; }); })
+    .then(function(){ return invk('get_keep_copies').then(function(v){ R.reserveAfterSet = v; if (v !== 4) throw new Error('The Keep editor did not store the copies of every item'); }); })
     // WFM listing session: the full lock-state machine, hermetic (no WFM network -
     // TENNOWORTH_JWT_PATH/TENNOWORTH_PENDING_PATH point at scratch, and every plan
     // item fails validation before any HTTP).

@@ -1,6 +1,5 @@
-//! The dated rows the calendar views show, from the snapshot and the curated
-//! feed: the trader feed ([`feed`], the site's and desktop's "what is coming"
-//! list) and the month and lane calendar ([`events`]). Dates are read as the
+//! The dated rows the calendar views show ([`events`]), from the snapshot and
+//! the curated feed. Dates are read as the
 //! page's `Date.parse` reads them ([`date`]) and `now` comes from the page.
 //!
 //! The snapshot surfaces arrive as the JSON `contracts/data.ts` describes and
@@ -11,7 +10,6 @@
 
 pub mod date;
 pub mod events;
-pub mod feed;
 
 use date::parse_ms;
 use serde::Deserialize;
@@ -38,7 +36,7 @@ pub struct CalendarHolding {
     pub count: Option<f64>,
 }
 
-/// What both calendar rules read.
+/// What the calendar rule reads.
 #[derive(Debug, Clone, Deserialize, TS)]
 pub struct CalendarRequest {
     /// The snapshot's `baro`, `calendar`, `set_to_parts`, `de`,
@@ -46,7 +44,7 @@ pub struct CalendarRequest {
     #[ts(type = "unknown")]
     pub market: Value,
     /// The curated announcement feed, already validated by the page's
-    /// reader; only the month and lane calendar shows it.
+    /// reader.
     #[serde(default)]
     #[ts(optional, type = "unknown")]
     pub feed: Value,

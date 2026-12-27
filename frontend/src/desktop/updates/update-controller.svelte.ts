@@ -26,8 +26,6 @@ export interface DownloadProgress extends UpdateProgress {
 // change in speed.
 const RATE_WINDOW_MS = 3000;
 
-export const LATEST_RELEASE_URL = 'https://github.com/tennoworth/tennoworth/releases/latest';
-
 export class UpdateController {
   info = $state<UpdateStatus | null>(null);
   /** Read at start, unlike `info`, which waits for an update or a check. */

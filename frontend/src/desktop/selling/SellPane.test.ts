@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { screen, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
+import { screen, fireEvent, waitFor, within, cleanup } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import SellPane from './SellPane.svelte';
 import { createRawSnippet, type ComponentProps } from 'svelte';
@@ -32,10 +32,10 @@ function renderPane(props: Partial<ComponentProps<typeof SellPane>> = {}) {
     availableTags: [['prime', 1]],
     availableTypes: ['RawUpgrades', 'Misc'],
     visibleColumns: null, presetSort: null, emptyReason: null,
-    activePreset: null, reserveCopies: 0, filtersOpen: false,
+    activePreset: null, keepsNothing: false, filtersOpen: false,
     sellOnboardingDismissed: true, keepCopiesNudgeDismissed: true,
 
-    applyPreset: vi.fn(), setReserveCopies: vi.fn(), toggleFiltersOpen: vi.fn(),
+    applyPreset: vi.fn(), toggleFiltersOpen: vi.fn(),
     dismissSellOnboarding: vi.fn(), dismissKeepCopiesNudge: vi.fn(),
     openListingFlow: vi.fn(), pendingBanner: createRawSnippet(() => ({ render: () => '<span></span>' })),
     ...props,
@@ -46,6 +46,28 @@ function renderPane(props: Partial<ComponentProps<typeof SellPane>> = {}) {
 afterEach(cleanup);
 
 describe('SellPane', () => {
+  // What to keep is set in the Keep editor alone; Filters and the suggestion
+  // lead there, and no filter chip clears a keep rule.
+  it('leads from Filters and the keep suggestion to the Keep editor', async () => {
+    const onkeep = vi.fn();
+    const { container, rerender } = renderPane({ onkeep, filtersOpen: true });
+    const filters = container.querySelector<HTMLElement>('.filter-disclosure')!;
+    expect(filters.textContent).not.toContain('Keep copies');
+    expect(screen.queryByText(/keep 2 copies/)).toBeNull();
+    await fireEvent.click(within(filters).getByRole('button', { name: 'Change what I keep' }));
+    expect(onkeep).toHaveBeenCalledTimes(1);
+    const card = () => container.querySelector<HTMLElement>('.keep-nudge');
+    await rerender({ keepCopiesNudgeDismissed: false, keepsNothing: false });
+    expect(card()).toBeNull();
+    const onsuggestkeep = vi.fn();
+    await rerender({ keepsNothing: true, onsuggestkeep });
+    expect(card()!.textContent).toContain('Nothing is being kept');
+    expect(card()!.textContent).toContain('TennoWorth may offer your last copy of anything. Dismissing this card leaves it that way.');
+    await fireEvent.click(within(card()!).getByRole('button', { name: 'Change what I keep' }));
+    expect(onsuggestkeep).toHaveBeenCalledOnce();
+    expect(onkeep).toHaveBeenCalledOnce();
+  });
+
   // A failed price snapshot offers Reload market, busy while the reload runs.
   it('reloads a market that failed to load, and ignores a press while the reload runs', async () => {
     const onreloadmarket = vi.fn();
@@ -58,6 +80,36 @@ describe('SellPane', () => {
     expect(busy.getAttribute('aria-disabled')).toBe('true');
     await fireEvent.click(busy);
     expect(onreloadmarket).toHaveBeenCalledOnce();
+  });
+
+  it('says why a pick that is slow to sell is one all the same', () => {
+    renderPane({ results: [row({ volume_48h: 4 }), row({ key: 'k2', slug: 'b', name: 'B', volume_48h: 5 })] });
+    const tags = [...document.querySelectorAll('.picks-table .tag.slow')];
+    expect(tags.map((tag) => tag.getAttribute('title'))).toEqual(['4 sales in 48 hours. Expect to wait for a buyer, and treat the price as a guess. Still a pick: Top picks need at least 3 sales in 48 hours and a Priority of 20, and it has both.']);
+  });
+
+  // A preset that hides the picks is not a day without any.
+  it('says why no pick shows and offers what brings them back', async () => {
+    const waiting = [row({ sellable: 0 })];
+    const applyPreset = vi.fn(), onkeep = vi.fn(), oncheckListings = vi.fn();
+    const { rerender } = renderPane({ results: waiting, noPicks: 'view', applyPreset });
+    expect(screen.getByText('No picks in this view.')).toBeTruthy();
+    expect(screen.queryByText(/Nothing owned is a pick today/)).toBeNull();
+    await fireEvent.click(screen.getByRole('button', { name: 'Back to Default' }));
+    expect(applyPreset).toHaveBeenCalledWith('default');
+    await rerender({ results: waiting, noPicks: 'min-owned', applyPreset });
+    expect(screen.getByText(/puts Min owned back to 1/)).toBeTruthy();
+    await rerender({ results: waiting, noPicks: 'held', onkeep });
+    // Cheaper items may still be free in the table below, so it claims no more
+    // than the items worth listing.
+    expect(screen.getByText('Nothing worth listing is free to sell.')).toBeTruthy();
+    expect(screen.queryByText(/hold every copy/)).toBeNull();
+    await fireEvent.click(within(screen.getByText('Nothing worth listing is free to sell.').closest<HTMLElement>('.card')!).getByRole('button', { name: 'Change what I keep' }));
+    expect(onkeep).toHaveBeenCalled();
+    await rerender({ results: waiting, noPicks: 'unknown', oncheckListings, listingActionLabel: 'Scan game' });
+    expect(screen.getByText('Picks wait for your quantities.')).toBeTruthy();
+    await rerender({ results: waiting, noPicks: 'none' });
+    expect(screen.getByText('No picks clear the bar right now.')).toBeTruthy();
   });
 
   it('labels the bulk listing action without a batch size and states the staged count in its title', () => {
@@ -200,7 +252,7 @@ describe('SellPane', () => {
 
   it('explains a drop pick instead of hiding it like a hold', () => {
     renderPane({ results: [row({ timing: 'drop', delta_90d_pct: -40 })] });
-    expect(screen.getByText(/on heavy selling - about half of drops like this recover/)).toBeTruthy();
+    expect(screen.getByText(/on heavy selling - fewer than half of drops like this recover/)).toBeTruthy();
   });
 
   it('hides a pick behind an Undo receipt that keeps its slot', async () => {

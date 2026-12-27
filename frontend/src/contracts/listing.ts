@@ -20,6 +20,11 @@ export interface ListingCandidate {
   /** Where those copies are equipped. */
   used_by?: import('./generated/domain').UsedBy | null;
   low_sell: number;
+  /** The average of the five cheapest asks; absent when the snapshot has none. */
+  low5_avg?: number;
+  /** The asks in that book, at the row's own rank or size; absent when the
+   *  snapshot does not say. */
+  sells?: number;
   avg_price: number;
   /** The 48h volume of the entry `avg_price` comes from (its rank or size):
    *  0 means that average is the 90-day median. */
@@ -27,6 +32,8 @@ export interface ListingCandidate {
   clearing_price: number;
   kept_lvl?: number | null;
   proposed_quantity?: number;
+  /** Of `sellable`, the copies that make a set which sells better whole. */
+  breaks_set?: number;
   /** Copies on the open order a send for this row replaces. `sellable`
    *  leaves them out, so the review starts at both together. */
   listed?: number;
@@ -39,4 +46,7 @@ export interface ListingCandidate {
   /** The Sell table's answer for the row: a row it says to wait on starts
    *  left out of a batch, for the player to tick back in. */
   row_advice?: import('./generated/web').RowAdvice | null;
+  /** The player asked for this row although Sell says to wait, so it starts
+   *  ticked in a batch too. */
+  chosen?: boolean;
 }

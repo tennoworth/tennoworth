@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { pinSampleMarket } from './sample-market';
+import { PINNED, pinSampleMarket } from './sample-market';
 
 test.beforeEach(async ({ page }) => { await pinSampleMarket(page); });
 
@@ -199,8 +199,15 @@ for (const scenario of ['zero-trades', 'unknown-trades']) {
 // An empty batch leads with the reason that kept the items out, where the
 // player is looking, instead of a list of things to try.
 test('an empty batch says what kept the items out', async ({ page }) => {
-  // The shipped snapshot, where nothing in this sample can be listed.
+  // The shipped snapshot, with the two items that could be listed at lows the
+  // default mode waits out.
   await page.unrouteAll();
+  await page.route('**/market.json', async route => {
+    const market = await (await route.fetch()).json();
+    market.items.arcane_energize = PINNED.arcane_energize;
+    Object.assign(market.items.ivara_prime_neuroptics_blueprint, { median_now: 5, median_90d: 8, donch_top_90d: 9, donch_bot_90d: 5 });
+    await route.fulfill({ json: market });
+  });
   await page.goto('/?preview-desktop&sample=few-trades');
   await page.locator('.sidebar').getByRole('button', { name: 'Trade Session', exact: true }).click();
   const batch = page.locator('.session-batch');

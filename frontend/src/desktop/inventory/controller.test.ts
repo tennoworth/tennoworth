@@ -170,8 +170,7 @@ describe('listing lifecycle', () => {
 });
 
 it('restores filter preferences and preserves reserves when changing presets', async () => {
-  const save = vi.fn(async (count: number) => count);
-  const c = new FilterController(store(null, { view: 'orders' }), 3, save);
+  const c = new FilterController(store(null, { view: 'orders' }), 3);
   expect(c.reserveCopies).toBe(3);
   expect(c.view).toBe('orders');
   c.applyPreset('default');
@@ -179,19 +178,9 @@ it('restores filter preferences and preserves reserves when changing presets', a
   // Every preset lookup reads the active name as a key of PRESETS, so a name
   // outside the table must not type-check.
   expectTypeOf(c.activePreset).toEqualTypeOf<PresetName | null>();
-  for (const raw of ['-1', '1000001', '2abc', '1.5', '']) expect(await c.setReserveCopies(raw), raw).toEqual({ kind: 'range' });
-  expect(save).not.toHaveBeenCalled();
-  expect(c.reserveCopies).toBe(3);
-  expect(await c.setReserveCopies('0')).toBeNull();
-  expect(save).toHaveBeenCalledWith(0);
+  c.keepSaved(0);
   expect(c.reserveCopies).toBe(0);
-});
-
-it('keeps the count and reports the native reason when a save is refused', async () => {
-  const save = vi.fn(async (): Promise<number> => { throw new Error('Wait for the current listing operation before changing protection.'); });
-  const c = new FilterController(store(), 2, save);
-  expect(await c.setReserveCopies(5)).toEqual({ kind: 'refused', message: 'Wait for the current listing operation before changing protection.' });
-  expect(c.reserveCopies).toBe(2);
+  expect(new FilterController(store(), null).reserveCopies).toBeNull();
 });
 
 it('preserves the saved inventory when native normalization fails', async () => {
@@ -516,5 +505,30 @@ describe('background market refresh', () => {
     c.market = market('2099-01-01T00:00:00Z');
     await c.refreshMarketInBackground();
     expect(c.market?.updated_at).toBe('2026-07-20T10:00:00Z');
+  });
+});
+
+// The refresh starts with the app, so it can bring newer prices while the
+// bundled ones are still loading. Those must not then replace them.
+describe('a bundled load that lands after a refresh', () => {
+  const bundled = { updated_at: '2026-10-01T00:00:00Z', items: { a: {} } } as unknown as Market;
+  const newer = { updated_at: '2026-10-02T00:00:00Z', items: { a: {} } } as unknown as Market;
+  const late = (snapshot: Snapshot | null = null) => {
+    const load = deferred<Market>();
+    const c = new InventoryController(store(snapshot), { fetchInventory: vi.fn(), loadCachedMarket: async () => null, refreshMarket: async () => ({ updated: true, updatedAt: newer.updated_at, etag: null, market: newer }) }, { ...sources, loadMarket: () => load.promise });
+    return { c, load };
+  };
+  it.each([
+    ['first run', null, (c: InventoryController) => c.preloadMarket()],
+    ['a restored scan', { invName: 'Saved', ts: 1, owned: new Map(), rivens: [], nativeSnapshotId: 1 } as unknown as Snapshot, (c: InventoryController) => c.restore()],
+    ['a new scan', null, (c: InventoryController) => c.adoptScan({} as never, 1)],
+  ])('keeps the newer prices on %s', async (_, snapshot, start) => {
+    const { c, load } = late(snapshot);
+    const started = start(c);
+    await c.refreshMarketInBackground();
+    expect(c.market).toBe(newer);
+    load.resolve(bundled);
+    await started;
+    expect(c.market).toBe(newer);
   });
 });

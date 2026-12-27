@@ -308,13 +308,14 @@ test('README-only changes run the release parity test, and frontend changes run 
   expect(filters.frontend_runtime.some(pattern => new Bun.Glob(pattern).match('frontend/src/site/showcase/install-command.ts'))).toBe(true);
 });
 
-test('the command-caller check runs on every change, and cargo shear on every Rust code change', () => {
+test('the command-caller and reported-price checks run on every change, and cargo shear on every Rust code change', () => {
   const { workflow, filters } = load('audit.yml');
   // The callers are in frontend/src and the commands in rust/: a diff to
   // either side alone must reach the check, so it lives in the job with no condition.
   const always = workflow.jobs['instruction-check'];
   expect(always.if).toBeUndefined();
   expect(always.steps.map((step: any) => step.run)).toContain('bun test scripts/check-command-callers.test.ts');
+  expect(always.steps.map((step: any) => step.run)).toContain('bun test scripts/check-report-prices.test.ts');
   expect(workflow.jobs['audit-gate'].needs).toContain('instruction-check');
   // A code change can drop the last use of a dependency without touching a manifest.
   const code = classify(filters, ['rust/wfm-trading/src/lib.rs'], { unlisted: 'run-all' })!;

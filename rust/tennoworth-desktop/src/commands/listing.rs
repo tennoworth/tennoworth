@@ -1036,6 +1036,54 @@ mod tests {
         );
     }
 
+    /// The Keep editor may save other rules around a goal that stopped
+    /// resolving, so the send itself has to hold: nothing goes out, an item
+    /// the goal never named included, until the goal is reviewed.
+    #[test]
+    fn no_send_passes_while_the_saved_goal_does_not_resolve() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let market = serde_json::from_value(serde_json::json!({
+            "items":{"spare":{},"arcane":{"tags":["mod"]}},
+            "path_to_info":{"/Lotus/Spare":{"name":"Spare","slug":"spare"},"/Lotus/Arcane":{"name":"Arcane","slug":"arcane"}},
+            "set_to_parts":{"test_set":{"parts":[{"slug":"dropped_part","quantity":1}]}}
+        }))
+        .unwrap();
+        let item = |slug: &str| crate::persistence::SnapshotItem {
+            slug: slug.into(),
+            count: 5,
+            leveled: 0,
+        };
+        db.record_snapshot(
+            "memory",
+            None,
+            &[item("/Lotus/Spare"), item("/Lotus/Arcane")],
+            &[crate::persistence::SnapshotRank {
+                slug: "/Lotus/Arcane".into(),
+                rank: 5,
+                count: 3,
+                in_use: 0,
+            }],
+        )
+        .unwrap();
+        let orders = serde_json::json!({"data":{"sell":[],"buy":[]}});
+        let send = |slug: &str, rank: Option<u32>| {
+            let item: PlanItem = serde_json::from_value(serde_json::json!({"slug":slug,"rank":rank,"quantity":1,"platinum":10,"order_type":"sell","visible":false})).unwrap();
+            validate_send_contents(&db, &market, &orders, &[item])
+        };
+        let goal = |goal: &str| {
+            db.set_setting(
+                "protected-selling-plan-v1",
+                &serde_json::json!({"reserves":{"spare":1},"goal":goal}).to_string(),
+            )
+            .unwrap();
+        };
+        assert_eq!(send("spare", None), Ok(()));
+        assert_eq!(send("arcane", Some(5)), Ok(()));
+        goal("test_set");
+        assert!(send("spare", None).is_err());
+        assert!(send("arcane", Some(5)).is_err());
+    }
+
     #[test]
     fn protection_counts_ranked_copies_apart_and_keeps_the_ones_in_use() {
         let db = Db::open(std::path::Path::new(":memory:")).unwrap();
@@ -1075,8 +1123,9 @@ mod tests {
         assert!(validate_send_contents(&db, &market, &listed, &[sell(3, 1)]).is_err());
         // Another listing of rank 5 already holds one of the two.
         let both = serde_json::json!({"data":{"sell":[{"id":"r5","itemId":"arcane","platinum":130,"item":{"slug":"arcane_energize"},"quantity":1,"rank":5}],"buy":[]}});
-        let state = crate::services::trading::protection::state(&db, &market, Ok(both), &watched())
-            .unwrap();
+        let state =
+            crate::services::trading::protection::state(&db, &market, Ok(both), &watched(), vec![])
+                .unwrap();
         let row = &state.ranked["arcane_energize"][&5];
         assert_eq!(
             (row.owned, row.protected, row.listed, row.available),
@@ -1098,9 +1147,14 @@ mod tests {
             book_at_scan: Some([(id.to_owned(), 3)].into()),
             ..watched()
         };
-        let state =
-            crate::services::trading::protection::state(&db, &market, Ok(over), &held_then("r5"))
-                .unwrap();
+        let state = crate::services::trading::protection::state(
+            &db,
+            &market,
+            Ok(over),
+            &held_then("r5"),
+            vec![],
+        )
+        .unwrap();
         assert!(
             !state.conflicts && state.may_conflict,
             "a ranked listing past the copies owned may conflict: the scan may miss ranked copies"
@@ -1114,6 +1168,7 @@ mod tests {
             &market,
             Ok(unranked),
             &held_then("r0"),
+            vec![],
         )
         .unwrap();
         assert!(!state.conflicts && !state.may_conflict);
@@ -1205,9 +1260,14 @@ mod tests {
             {"id":"m","itemId":"murkray","platinum":20,"item":{"slug":"murkray"},"quantity":2,"subtype":"medium"},
             {"id":"r","itemId":"relic","platinum":20,"item":{"slug":"lith_a1_relic"},"quantity":1,"subtype":"radiant"}
         ],"buy":[]}});
-        let state =
-            crate::services::trading::protection::state(&db, &market, Ok(orders), &watched())
-                .unwrap();
+        let state = crate::services::trading::protection::state(
+            &db,
+            &market,
+            Ok(orders),
+            &watched(),
+            vec![],
+        )
+        .unwrap();
         assert_eq!(
             (
                 state.rows["murkray|small"].own_listed,
@@ -1918,6 +1978,7 @@ mod tests {
                     &market,
                     Err("not read".into()),
                     crate::services::trading::protection::GuidanceInventory {
+                        previous: vec![],
                         snapshot_id: None,
                         rows: input.rows.clone(),
                     },
@@ -1934,6 +1995,7 @@ mod tests {
                         .map(orders)
                         .ok_or_else(|| "not read".to_string()),
                     &judge,
+                    vec![],
                 )
                 .unwrap()
             };

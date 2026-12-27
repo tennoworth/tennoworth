@@ -7,9 +7,9 @@ import { call } from '../../domain/native';
 export interface SetRowInfo {
   /** "Barrel ×2, Blueprint, Link, Receiver ×2". */
   parts: string;
-  /** One set's worth of parts at their lowest asks, together. */
-  partsLowSell: number;
-  /** Set ask minus parts; negative when the parts ask more. */
+  /** What one set's worth of parts would sell for, together. */
+  partsPrice: number;
+  /** Set price minus parts; negative when the parts sell for more. */
   gap: number;
   setWins: boolean;
   setVol: number;
@@ -53,15 +53,15 @@ export function withSets(
   const verdicts = new Map(sets.map((set) => [set.set_slug, set]));
   for (const allocated of allocation.sets) {
     const set = verdicts.get(allocated.slug)!;
-    if (!set.set_wins && !showLosers) continue;
+    if (!allocated.owned || (!set.set_wins && !showLosers)) continue;
     const key = `${set.set_slug}|`;
     const first = owned.get(partKey.get(set.parts[0]!.slug)!);
     out.sets.set(key, { slug: set.set_slug, name: setName(set.set_name), count: allocated.owned, type: first?.type ?? 'Misc', subtype: null, kept_lvl: null, leveled: 0 });
     out.availability.set(key, allocated.copies);
     out.info.set(set.set_slug, {
       parts: set.parts.map((part) => (part.required > 1 ? `${part.name} ×${part.required}` : part.name)).join(', '),
-      partsLowSell: set.parts_low_sell,
-      gap: set.set_low_sell - set.parts_low_sell,
+      partsPrice: set.parts_price,
+      gap: set.set_price - set.parts_price,
       setWins: set.set_wins,
       setVol: set.set_vol,
     });

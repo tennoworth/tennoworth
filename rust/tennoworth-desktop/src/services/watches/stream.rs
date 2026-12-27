@@ -355,6 +355,7 @@ mod tests {
                 rank: Some(0),
                 subtype: None,
                 sells: vec![7.2],
+                seller_asks: vec![7.2],
                 buys: vec![7.2],
                 low_sell: Some(7.2),
                 top_buy: Some(7.2),

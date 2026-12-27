@@ -77,7 +77,7 @@ describe('computeResults', () => {
     const second = owned(rec('a'), rec('b'));
     expect(computeResults(second, mkt, baseFilters(), factsFor(second)).map(r => r.slug)).toEqual(['a', 'b']);
     expect(computeResults(first, mkt, baseFilters(), factsFor(first, { a: { sell_score: 99, sellable: 3 } }))[0].sellable).toBe(3);
-    expect(computeResults(first, market({ a: item({ avg: 1 }) }), { ...baseFilters(), minPrice: 5 }, firstFacts)).toEqual([]);
+    expect(computeResults(first, market({ a: item({ low_sell: 1 }) }), { ...baseFilters(), minPrice: 5 }, firstFacts)).toEqual([]);
     // The same inputs again, under another filter, read the rows they put.
     expect(computeResults(first, mkt, { ...baseFilters(), minPrice: 60 }, firstFacts)).toEqual([]);
     expect(computeResults(first, mkt, baseFilters(), firstFacts).map(r => r.slug)).toEqual(['a']);
@@ -92,13 +92,23 @@ describe('computeResults', () => {
     expect(computeAvailableTags(inventories[7], market({ a: item({ tags: ['mod'] }) }), baseFilters())).toEqual([['mod', 1]]);
   });
 
-  it('excludes rows below minPrice', () => {
-    const out = results(
-      owned(rec('a')),
-      market({ a: item({ avg: 3 }) }),
-      { ...baseFilters(), minPrice: 5 },
-    );
-    expect(out).toHaveLength(0);
+  it('excludes rows whose copies would sell for less than minPrice, whatever they averaged', () => {
+    const floor = { ...baseFilters(), minPrice: 5 };
+    expect(results(owned(rec('a')), market({ a: item({ low_sell: 3 }) }), floor)).toHaveLength(0);
+    expect(results(owned(rec('a')), market({ a: item({ avg: 3 }) }), floor)).toHaveLength(1);
+  });
+
+  // The page hands native every figure the clearing price reads: a lone 1p ask
+  // is held to the current median, and a day-old item's 200p ask to 1.5x the
+  // median of its first trades.
+  it('values the stack at the clearing price', () => {
+    const recs = owned(rec('undercut', { count: 3 }), rec('fresh', { count: 2 }), rec('quiet', { count: 2 }));
+    const out = results(recs, market({
+      undercut: item({ avg: 60, low_sell: 1, median_now: 38, median_90d: 45 }),
+      fresh: item({ avg: 15, low_sell: 200, thin_median: 15, vol: 2 }),
+      quiet: item({ avg: 12, low_sell: 0, median_now: 0, median_90d: 12, vol: 0 }),
+    }), { ...baseFilters(), minPrice: 5 }, { undercut: { sellable: 3 }, fresh: { sellable: 2 }, quiet: { sellable: 2 } });
+    expect(Object.fromEntries(out.map((r) => [r.slug, r.potential_plat]))).toEqual({ undercut: 114, fresh: 45, quiet: 24 });
   });
 
   it('excludes rows the user owns fewer than minOwned copies of', () => {
@@ -157,7 +167,7 @@ describe('computeResults', () => {
   it('caps the native quantity at the protected allocation and revalues it', () => {
     const recs = owned(rec('a', { count: 5 }));
     const out = results(recs, market({ a: item({ avg: 50, low5_avg: 60 }) }), baseFilters(), { a: { sellable: 4 } }, undefined, new Map([['a', 2]]));
-    expect(out[0]).toMatchObject({ sellable: 2, potential_plat: 100, raw_value: 120 });
+    expect(out[0]).toMatchObject({ sellable: 2, potential_plat: 90, raw_value: 120 });
     const unknown = results(recs, market({ a: item() }), baseFilters(), { a: { sellable: 4 } }, undefined, new Map());
     expect(unknown[0].sellable).toBe(0);
   });

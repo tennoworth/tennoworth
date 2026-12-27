@@ -6,7 +6,7 @@ import type { BaroStock, Inventory, Market, MarketItemEntry, OwnedRecord } from 
 import type { Catalogs } from '../contracts/catalogs';
 import { resolveMarketTiers, scoringEntry, unrankedOwned } from '../domain/market';
 import type {
-  AdvisorRequest, BuildPath, BuildPlan, DomainRequest, DomainResponse, DucatPlan, OwnedItem, RecipeEntry,
+  AdviceAnswer, BuildPath, BuildPlan, DomainRequest, DomainResponse, DucatPlan, OwnedItem, RecipeEntry,
   RelicPlanEntry, ScoringMarketEntry, ScrapCandidate, SessionRequest, SetPart, SetReco, CompleteSet,
 } from '../contracts/generated/domain';
 import type { SessionCandidate, SessionPlan } from '../domain/trade-session';
@@ -39,23 +39,12 @@ function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-export function evaluateAdvisor(request: AdvisorRequest) {
-  const slugs = [...new Set(request.slugs)];
-  const select = (items: unknown, project: (value: unknown) => unknown = value => value) => object(items)
-    ? Object.fromEntries(slugs.filter(slug => Object.hasOwn(items, slug)).map(slug => [slug, project(items[slug])]))
-    : items;
-  // Advice only consumes these price/calendar fields and daily medians. Sending
-  // the whole public archive copies thousands of unrelated item histories.
-  const market = object(request.market) ? {
-    items: select(request.market.items),
-    calendar: request.market.calendar,
-    set_to_parts: request.market.set_to_parts,
-  } : request.market;
-  const history = object(request.history) ? {
-    start: request.history.start,
-    items: select(request.history.items, series => object(series) ? { median: series.median } : series),
-  } : request.history;
-  return callDomain('advisor', { ...request, slugs, market, history });
+/** The prime calendar's advice. Native reads the snapshot and the price history
+ *  itself, as it does for the tray, so only the snapshot's stamp is sent. */
+export async function evaluateAdvisor(request: { slugs: string[]; snapshot: string }): Promise<AdviceAnswer> {
+  try {
+    return await resolveInvoke()<AdviceAnswer>('sell_advice', { slugs: [...new Set(request.slugs)], snapshot: request.snapshot });
+  } catch (error) { rethrowInvoke(error); }
 }
 
 export async function normalizeInventoryNative(data: Inventory, catalogs: Catalogs, market: Market) {
@@ -92,7 +81,8 @@ export async function scoreInventoryNative(owned: Map<string, OwnedRecord>, mark
   });
   const rows = await callDomain('score_inventory', {
     owned: [...owned].map(([key, rec]): [string, OwnedItem] => [key, { ...rec, subtype: rec.subtype ?? null, kept_lvl: rec.kept_lvl ?? null, leveled: rec.leveled ?? 0 }]),
-    market: { items, usage: market.usage ?? {}, set_to_parts: Object.fromEntries(Object.entries(market.set_to_parts ?? {}).map(([slug, entry]) => [slug, { parts: Array.isArray(entry?.parts) ? entry.parts : [] }])) },
+    market: { items, usage: market.usage ?? {}, set_to_parts: Object.fromEntries(Object.entries(market.set_to_parts ?? {}).map(([slug, entry]) => [slug, { parts: Array.isArray(entry?.parts) ? entry.parts : [] }])),
+      released: Object.fromEntries(Object.entries(market.calendar?.primes ?? {}).flatMap(([slug, prime]) => market.usage?.[slug] && prime.released ? [[slug, prime.released]] : [])) },
     reserve_copies: reserveCopies,
     spares_only: sparesOnly,
     availability: availability ? Object.fromEntries(availability) : undefined,

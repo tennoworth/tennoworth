@@ -54,6 +54,8 @@ import type { DesktopServices } from '../../contracts/services';
     /** Fired after every fetch the player's view asked for and every change
      *  made here, so the parent re-reads native holdings for the Keep status. */
     onchanged?: () => void;
+    /** The player hid these listings here, so they are hidden on purpose. */
+    onhidden?: (ids: string[]) => void;
     /** Opens the Keep editor, for a listing that sells kept copies: keeping
      *  fewer is the other way to fix it. Absent while the keep rules cannot
      *  be edited to any effect (a crafting goal that does not resolve). */
@@ -69,6 +71,11 @@ export interface ReadStart { mark: number; at: number }
 /** The sell listings the account has open, and how many of them need a fix:
  *  the one count Sell, the navigation, My orders and Gaming Mode show. */
 export interface OrdersSummary { live: number; issues: number }
+
+/** What the scan says of one listing: `wrong` when it is certain the listing
+ *  sells copies the player lacks, or keeps; `unchecked` when the scan cannot
+ *  say, or only that it may be wrong, and `pending` until it answers for the listing as it now stands. */
+export type Judged = 'pending' | 'unchecked' | 'wrong' | 'fine';
 
 export type OrdersController = ReturnType<typeof createOrdersController>;
 
@@ -326,6 +333,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
 
   async function toggleVisible(o: OwnOrder): Promise<void> {
     if (o.visible == null) return;
+    if (o.visible) input.onhidden?.([o.id]);
     markBusy(o.id, true);
     try {
       assertOrderOk(await input.transport.updateOrder(o.id, { visible: !o.visible }));
@@ -395,6 +403,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     if (bulkBusy) return;
     const ids = orders.filter((o) => o.visible != null && o.visible !== visible).map((o) => o.id);
     if (ids.length === 0) return;
+    if (!visible) input.onhidden?.(ids);
     bulkBusy = true;
     try {
       const resp = await input.transport.bulkVisibility(ids, visible);
@@ -475,20 +484,42 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   // The last read failed or answered nothing readable, as against not read yet.
   let verdictsFailed = $state(false);
   let verdictGen = 0;
+  // The copies each order listed when the verdicts on hand were asked for.
+  let judgedAt = $state.raw<ReadonlyMap<string, number>>(new Map());
+  let verdictRead: Promise<void> = Promise.resolve();
   function loadVerdicts(): void {
     const gen = ++verdictGen;
-    services.desktopOrderVerdicts().then((found) => {
+    const asked = new Map(untrack(() => orders).map((o) => [o.id, o.quantity]));
+    verdictRead = services.desktopOrderVerdicts().then((found) => {
       if (gen !== verdictGen) return;
       // An answer of another shape is no verdict, never "nothing wrong".
       const readable = !!found?.evidence && typeof found.orders === 'object' && found.orders !== null;
       if (!readable) console.error('Order verdicts could not be read.', found);
       verdicts = readable ? found : null;
+      judgedAt = asked;
       verdictsFailed = !readable;
     }, () => {
       if (gen !== verdictGen) return;
       verdicts = null;
       verdictsFailed = true;
     });
+  }
+  function judged(o: OwnOrder): Judged {
+    if (!verdicts) return verdictsFailed ? 'unchecked' : 'pending';
+    if (judgedAt.get(o.id) !== o.quantity) return 'pending';
+    const verdict = verdicts.orders[o.id];
+    // Native gives every order a null kind when the scan vouches for nothing.
+    if (!verdict || verdicts.evidence.kind === 'none' || (verdict.kind && !verdict.certain)) return 'unchecked';
+    return verdict.kind === 'not_owned' || verdict.kind === 'excess' || verdict.kind === 'kept' ? 'wrong' : 'fine';
+  }
+  /** Reads the orders with `read` and waits for the verdicts on them; false
+   *  when either did not arrive. */
+  async function recheck(read: () => Promise<unknown>): Promise<boolean> {
+    const from = mark();
+    await read();
+    if (phase !== 'done' || readFrom < from) return false;
+    for (let gen = -1; gen !== verdictGen;) { gen = verdictGen; await verdictRead; }
+    return verdicts !== null;
   }
   $effect(() => {
     if (!(input.active ?? true)) return;
@@ -771,8 +802,8 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
       : t('orders.drift.whyRule', { rule: ownRule, target: plat(d.suggested), price: plat(d.listed) });
     if (d.floored) return t('orders.drift.whyFloor', { floor: MIN_PLATINUM, price: d.listed });
     const pct = Math.round(d.delta_pct * 100);
-    const key = d.kind === 'overpriced' ? (d.thin ? 'orders.drift.whyOverThin' : 'orders.drift.whyOver') : (d.thin ? 'orders.drift.whyUnderThin' : 'orders.drift.whyUnder');
-    return t(key, { price: plat(d.suggested), pct });
+    const why = t(d.kind === 'overpriced' ? 'orders.drift.whyOver' : 'orders.drift.whyUnder', { price: plat(d.suggested), pct });
+    return d.slow_vol == null ? why : `${why} ${t('table.slow.why', { count: d.slow_vol })}`;
   }
   function driftText(d: DriftRow): string {
     const pct = Math.round(d.delta_pct * 100);
@@ -794,6 +825,8 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     begin,
     adopt,
     confirmVisibility,
+    judged,
+    recheck,
     mark,
     asOf,
     /** Whether a read has shown this order, or the app took it down itself. */
@@ -870,6 +903,11 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     get nameFilter() { return nameFilter; },
     set nameFilter(value: typeof nameFilter) { nameFilter = value; },
     get counts() { return counts; },
+    /** The account's orders were read, so a count of 0 means none. */
+    get counted() { return readFrom > 0; },
+    /** Something judged the listings to sell, the only ones checked, or there
+     *  are none: no issue then means none found. */
+    get issuesCounted() { return readFrom > 0 && (counts.sell === 0 || (verdicts?.checked.count ?? 0) > 0 || liveTop.quotes.size > 0); },
     get shown() { return shown; },
     get listedValue() { return listedValue; },
     get queue() { return queue; },

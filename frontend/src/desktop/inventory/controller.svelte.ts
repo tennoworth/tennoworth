@@ -98,7 +98,7 @@ export class InventoryController {
     // A restore that already failed has said so in its own words.
     if (this.market || this.marketLoadError) return;
     try {
-      this.market = await this.loadBestMarket();
+      this.adoptMarket(await this.loadBestMarket());
     } catch (e) {
       console.error(e);
       if (!this.market) {
@@ -106,6 +106,13 @@ export class InventoryController {
         this.marketFailure = errorDetail(e);
       }
     }
+  }
+
+  /** Show `loaded` unless the refresh, which starts with the app, has already
+   *  brought newer prices. Returns the snapshot on screen. */
+  private adoptMarket(loaded: Market): Market {
+    if (!this.market || replacesMarket(this.market.updated_at, loaded.updated_at, Date.now())) this.market = loaded;
+    return this.market;
   }
 
   async loadBestMarket(): Promise<Market> {
@@ -173,7 +180,7 @@ export class InventoryController {
     this.pullError = null;
     this.pullFailure = null;
     try {
-      const [catalogs, market] = await Promise.all([
+      const [catalogs, loaded] = await Promise.all([
         this.catalogs ?? this.sources.loadCatalogs(),
         this.market ?? this.loadBestMarket().catch((e: unknown) => {
           // Kept even when a newer load superseded this one: with no market
@@ -187,7 +194,7 @@ export class InventoryController {
       ]);
       if (generation !== this.generation) return;
       this.catalogs = catalogs;
-      this.market = market;
+      const market = this.adoptMarket(loaded);
       this.marketLoadError = null;
       this.marketFailure = null;
       const { owned, unresolved, flatCount } = await this.sources.normalizeInventory(data, catalogs, market);
@@ -256,7 +263,7 @@ export class InventoryController {
       // The backup's rivens replace the previous scan's, even when it has none:
       // they must not stay on screen beside the imported inventory.
       this.ownedRivens = rivens;
-      this.market = market;
+      this.adoptMarket(market);
       this.error = null;
       this.pullError = null;
       this.phase = 'done';
@@ -325,7 +332,7 @@ export class InventoryController {
           try {
             const market = await this.loadBestMarket();
             if (generation !== this.generation) return;
-            this.market = market;
+            this.adoptMarket(market);
           } catch (e) {
             if (generation !== this.generation) return;
             // We already have the restored inventory in hand - a failed price

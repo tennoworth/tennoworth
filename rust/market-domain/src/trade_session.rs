@@ -1,6 +1,6 @@
 use crate::js::JsNumber;
 use crate::limits::{max_lot, MAX_PER_TRADE, MAX_PLAN_ITEMS, MAX_PLATINUM, MIN_PLATINUM};
-use crate::math::sell_priority::{clearing_price, PricedEntry, LIQUID_VOL};
+use crate::math::sell_priority::{clearing_price, slow_to_sell, PricedEntry, LIQUID_VOL};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -103,7 +103,8 @@ pub struct SessionRow {
     pub reason: String,
     pub bid: Option<f64>,
     /// The listing review's caution, when the row's price is more than the
-    /// band off the 48h average, under or over it. The row lists at the
+    /// band off the 48h average, under or over it (over it only when some
+    /// seller asks no more than that price). The row lists at the
     /// market's price either way and says so before the review does; the
     /// player decides.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -529,8 +530,7 @@ fn reserve_set_copies(
                 slug: candidate.slug.clone(),
                 parts: candidate.components.clone()?,
                 takes_copies: true,
-                set_low_sell: None,
-                set_vol: None,
+                market: None,
             })
         })
         .collect();
@@ -545,7 +545,7 @@ fn reserve_set_copies(
                 slug: slug.clone(),
                 owned: *copies,
                 available: *copies,
-                low_sell: None,
+                market: None,
             })
             .collect(),
     });
@@ -709,9 +709,11 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
             // because emptying the inventory or the plat total accepts that.
             Some("Near its 90-day low, so this mode waits for a recovery. Clear Inventory and Max Value can still include it.".to_owned())
         } else if matches!(request.mode, SessionMode::Fast | SessionMode::Clear)
-            && volume < LIQUID_VOL
+            && slow_to_sell(volume)
         {
-            Some("Not enough reported trading volume for this mode.".to_owned())
+            Some(format!(
+                "Slow to sell: under {LIQUID_VOL} sales in 48 hours, so this mode leaves it out."
+            ))
         } else {
             None
         };
@@ -811,7 +813,12 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
                 trades: 0,
                 reason: String::new(),
                 bid,
-                price_off: crate::review::off_average(price, priced.avg, priced.vol),
+                price_off: crate::review::off_average(
+                    price,
+                    priced.avg,
+                    priced.vol,
+                    priced.low_sell,
+                ),
             },
             score,
             volume,
@@ -917,8 +924,15 @@ pub fn select_session(request: SessionRequest) -> SessionPlan {
             }
             _ => "Prioritizes listing value within the budget.".into(),
         }];
-        if volume < LIQUID_VOL {
-            reasons.push("Thin market: patience may be needed.".into());
+        if slow_to_sell(volume) {
+            let sales = match volume {
+                0.0 => "no sales".to_owned(),
+                1.0 => "1 sale".to_owned(),
+                n => format!("{n} sales"),
+            };
+            reasons.push(format!(
+                "Slow to sell: {sales} in 48 hours, so expect to wait for a buyer."
+            ));
         }
         if row.candidate.hold {
             reasons.push("Hold advice lowers priority; protected copies remain excluded.".into());
@@ -1815,7 +1829,9 @@ mod tests {
         let chosen = plan(vec![thin], SessionMode::Max, 1.0, None);
         assert_eq!(chosen.rows[0].bid, None);
         assert_eq!(chosen.rows[0].platinum, 30.0);
-        assert!(chosen.rows[0].reason.contains("Thin market"));
+        assert!(chosen.rows[0]
+            .reason
+            .contains("Slow to sell: 1 sale in 48 hours"));
     }
     fn single(slug: &str, market: Value) -> SessionCandidate {
         serde_json::from_value(serde_json::json!({
@@ -1843,10 +1859,12 @@ mod tests {
         );
         // Just past the band (7p against 10.02p is 30.14% under), the
         // marker rounds away from it: "30%" would contradict "more than 30%".
-        let edge = crate::review::off_average(7.0, 10.02, 5.0).unwrap();
+        let edge = crate::review::off_average(7.0, 10.02, 5.0, 0.0).unwrap();
         assert_eq!(edge.off, Some(-31.0));
         assert_eq!(
-            crate::review::off_average(13.1, 10.0, 5.0).unwrap().off,
+            crate::review::off_average(13.1, 10.0, 5.0, 0.0)
+                .unwrap()
+                .off,
             Some(31.0)
         );
         // Far above the average the same caution shows.
@@ -1856,6 +1874,22 @@ mod tests {
         );
         let row = &plan(vec![above], SessionMode::Fast, 1.0, None).rows[0];
         assert_eq!(row.platinum, 60.0);
+        assert!(row.price_off.is_some());
+        // Athodai Receiver: 30p is over its 19.8p average but under every
+        // seller, so the plan does not argue it down, as the review does not.
+        let cheapest = single(
+            "cheapest",
+            serde_json::json!({"avg": 19.8, "low_sell": 50, "median_now": 20, "median_90d": 20, "vol": 21, "top_buy": 0}),
+        );
+        let row = &plan(vec![cheapest], SessionMode::Fast, 1.0, None).rows[0];
+        assert_eq!((row.platinum, row.price_off), (30.0, None));
+        // Meso C9: the one 180p ask is no market to sit under.
+        let wish = single(
+            "wish",
+            serde_json::json!({"avg": 6, "low_sell": 180, "median_now": 6, "median_90d": 6, "vol": 6, "top_buy": 0}),
+        );
+        let row = &plan(vec![wish], SessionMode::Fast, 1.0, None).rows[0];
+        assert_eq!(row.platinum, 9.0);
         assert!(row.price_off.is_some());
         // Within the band there is nothing to say.
         let steady = single(

@@ -80,6 +80,10 @@ for release preparation.
   change, because a frontend-only diff never starts the Rust jobs. The
   handler, `tennoworth-desktop/build.rs` and capability lists stay in
   `tennoworth-desktop/tests/command_acl.rs`.
+- `check-report-prices.ts` - fails when a client file outside its list reads
+  the prices players reported (docs/price-reports.md). Its test runs in
+  `instruction-check`, on every change, because a frontend-only diff never
+  starts the Rust jobs and a Rust-only one may skip the frontend's.
 - `check-attribution.ts` - refuses tool co-author trailers, generated-with
   lines and assistant links in a pull request's commit messages and body
   (`attribution-check` in audit.yml). Locally:

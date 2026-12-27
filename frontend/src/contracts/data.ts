@@ -685,6 +685,8 @@ interface PendingPlanItem {
   per_trade?: number | null;
   session?: SessionConstraint | null;
   reviewed_order?: ReviewedOrder | null;
+  /** The account's order as read just before an unconfirmed send. */
+  sent_against?: ReviewedOrder | null;
   order_type: 'sell' | 'buy';
   visible: boolean;
   rank?: number | null;

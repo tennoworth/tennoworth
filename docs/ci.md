@@ -59,8 +59,9 @@ tree. In `audit` and `ui-smoke`, `comment-only: 'true'` also builds and runs the
 `comment-only` binary from `rust/comment-only` against the pull request's or
 merge group's base and head; when every modified file is comment-only it stands
 every filter down,
-leaving the always-on instruction and attribution checks and the required
-gates. The detector is fail-closed: added, deleted, renamed or mode-changed
+leaving the always-on `instruction-check` (instruction files, public surface,
+command callers and readers of reported prices) and `attribution-check`, and the
+required gates. The detector is fail-closed: added, deleted, renamed or mode-changed
 files, binaries, unsupported file types, changes inside raw strings or
 heredocs (which are data), and changes to Rust doc comments (which the compiler
 and the generated TypeScript bindings read), tool directive lines or licence

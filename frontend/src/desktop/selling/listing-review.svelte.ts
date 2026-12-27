@@ -13,6 +13,7 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
   import type { PriceRule } from '../../domain/price-rule';
   import { listingPrice } from './listing-price';
   import { reviewPlan, reviewVerdicts, type PlanProblem, type RowBounds, type RowVerdict } from '../../domain/listing-plan';
+  import { offeredCopies } from '../../domain/sell-priority';
   import { isDefaultRule } from '../settings/pricing.svelte';
   import { ruleText } from '../settings/price-rule-text';
   import { MAX_PER_TRADE, MAX_PLAN_ITEMS, MAX_PLATINUM, MIN_PLATINUM } from '../../domain/limits';
@@ -42,7 +43,12 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     max_rank: number | null;
     in_use: number | null;
     used_by: UsedBy | null;
-    reference_low_sell: number;
+    /** The snapshot's clearing price, five-ask average and lowest ask. */
+    clearing_price: number;
+    low5_avg: number;
+    /** How many asks that average is over, at the row's own rank or size. */
+    sells: number | null;
+    low_sell: number;
     avg: number;
     vol: number | null;
     per_trade: number;
@@ -55,6 +61,8 @@ import { type LiveTop, type DesktopCapabilities } from '../../contracts/desktop'
     /** The quantity the row opened with, before any edit. */
     planned: number;
     session?: SessionConstraint;
+    /** Copies that make a set which sells better whole. */
+    breaks_set: number;
     /** The Advice column says to wait on this item. */
     held: boolean;
     /** The copies a session send may list now, once they fell below the
@@ -109,13 +117,17 @@ import { t } from '../../i18n/i18n.svelte';
  *  lets the review tell a stale inventory; bulk status lets it show the lot;
  *  copies on the row's own open order are added back, because a send
  *  replaces that order's quantity - for a fish size, that size's order.
- *  Native holdings report those copies per row (`own_listed`). */
+ *  Native holdings report those copies per row (`own_listed`). Copies that
+ *  make a set which sells better whole are left for the player to add. */
 export function reviewRow(row: InputRow, context: { snapshotId: number | null; bulkSlugs: ReadonlySet<string> | null; listedFor: (row: InputRow) => number }): InputRow {
+  const listed = row.components ? 0 : context.listedFor(row);
+  const offered = row.breaks_set ? offeredCopies(row) : 0;
   return {
     ...row,
+    ...(offered > 0 ? { proposed_quantity: offered + listed } : {}),
     inventory_snapshot_id: context.snapshotId ?? undefined,
     bulk: row.bulk ?? context.bulkSlugs?.has(row.slug) ?? false,
-    listed: row.components ? 0 : context.listedFor(row),
+    listed,
   };
 }
 
@@ -124,7 +136,7 @@ export function reviewRow(row: InputRow, context: { snapshotId: number | null; b
 export function sessionReviewRows(rows: readonly SessionRow[], context: { snapshotId: number | null; session: SessionConstraint }): InputRow[] {
   return rows.map((r) => ({
     ...r, inventory_snapshot_id: context.snapshotId ?? undefined, proposed_quantity: r.quantity, clearing_price: r.platinum,
-    low_sell: r.platinum, avg_price: r.market.avg, volume_48h: r.market.vol, listed: r.listed ?? 0, session: context.session,
+    low_sell: r.market.low_sell, low5_avg: r.market.low5_avg, sells: r.market.sells, avg_price: r.market.avg, volume_48h: r.market.vol, listed: r.listed ?? 0, session: context.session,
   }));
 }
 
@@ -159,9 +171,10 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     return rows.map((r) => {
       // A batch keeps the rows the Advice column says to wait on, so the
       // player can overrule it, but does not send them unless the player
-      // does. A row listed on its own was chosen, so it starts ticked.
+      // does. A row listed on its own, or chosen against that advice, starts
+      // ticked.
       const held = r.row_advice?.act === 'wait';
-      // Cap using sellable (owned minus the "Keep copies" reserve), not raw
+      // Cap using sellable (owned minus the copies kept), not raw
       // owned - this is the last line of defense against listing a copy the
       // user asked to hold back. Copies on the row's own open order count
       // again, read with sellable from one orders read (own_listed); a Trade
@@ -179,7 +192,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         subtype: r.subtype ?? null,
         variant: r.variant ?? null,
         name: r.name,
-        include: !held || rows.length === 1,
+        include: !held || rows.length === 1 || r.chosen === true,
         held,
         platinum,
         prefill: platinum,
@@ -196,6 +209,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         market: r.market,
         owned: r.owned,
         sellable,
+        breaks_set: r.breaks_set ?? 0,
         leveled: r.leveled ?? 0,
         // The scan row's rank: 0 for unranked copies, or the rank of a ranked
         // row's copies. The review never changes it, so the price it opened
@@ -204,7 +218,10 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         max_rank: (r.market ?? input.market?.items?.[r.slug])?.max_rank ?? null,
         in_use: r.in_use ?? null,
         used_by: r.used_by ?? null,
-        reference_low_sell: r.low_sell || 0,
+        clearing_price: r.clearing_price,
+        low5_avg: r.low5_avg ?? 0,
+        sells: r.sells ?? null,
+        low_sell: r.low_sell,
         avg: r.avg_price,
         vol: r.volume_48h ?? null,
       };
@@ -429,7 +446,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
       const m = r.session ? r.market : undefined;
       const item = r.market ?? input.market?.items?.[r.slug] ?? null;
       return {
-        platinum: r.platinum, prefill: r.prefill, avg: r.avg, vol: r.vol,
+        platinum: r.platinum, prefill: r.prefill, avg: r.avg, vol: r.vol, clearing_price: r.clearing_price, low_sell: r.low_sell,
         item, apply_variant: r.market == null, subtype: r.subtype ?? undefined, rank: r.rank ?? undefined,
         live: liveFor(r) ?? null, session: !!r.session,
         session_market: m ? { vol: m.vol, avg: m.avg, median_now: m.median_now, median_90d: m.median_90d, thin_median: m.thin_median ?? null } : null,
@@ -455,7 +472,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     rows: plan.map((r) => ({
       include: r.include, platinum: r.platinum, quantity: r.quantity, sellable: r.sellable, per_trade: r.per_trade,
       bulk: r.bulk, session: !!r.session, slug: r.slug, components: r.components ?? null,
-      component_limits: r.component_limits ?? null, reference_low_sell: r.reference_low_sell || null,
+      component_limits: r.component_limits ?? null, clearing_price: r.clearing_price, low5_avg: r.low5_avg, sells: r.sells,
       rank: r.rank, max_rank: r.max_rank, listed: r.listed,
     })),
     session: hasSession ? { remaining: sessionRemaining, budget: plan[0]?.session?.budget ?? 0 } : null,
@@ -474,7 +491,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     const b = bounds;
     switch (problem) {
       case 'price': return t('review.refuse.price', { min: MIN_PLATINUM, max: MAX_PLATINUM });
-      case 'under-reference': return t('review.refuse.underReference', { ask: row.reference_low_sell, min: b?.min_price ?? MIN_PLATINUM });
+      case 'under-reference': return t('review.refuse.underReference', { ask: b?.reference ?? 0, min: b?.min_price ?? MIN_PLATINUM });
       case 'lot-total': return t('review.refuse.lotTotal', { lot, cap: MAX_PLATINUM, max: b?.max_price ?? 0 });
       case 'quantity': return t('review.refuse.quantity');
       case 'over-sellable': return t('review.refuse.overSellable', { max: b?.max_quantity ?? 0 });
@@ -520,9 +537,32 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
   }
   let sendNote = $derived(problemText(review.problems, hasSession ? ['components-over', 'over-sellable'] : []));
 
-  /** A price that looks wrong, worded with what it was judged against. */
+  /** Why a price deserves a second look: far from what it was judged
+   *  against, or well under the cheapest seller. */
+  function cautionText(i: number): string | null {
+    const row = plan[i];
+    if (!row?.include) return null;
+    const off = priceOffText(i);
+    const under = underAskText(i, row.platinum);
+    return off && under ? t('review.twoCautions', { first: off, second: under }) : off ?? under;
+  }
+  /** The lowest ask beside what the item has sold for, when the price sits
+   *  well under that ask: shown in the row, so the choice is seen unasked. */
+  function lowestAskNote(i: number): string | null {
+    const under = plan[i]?.include ? verdicts[i]?.under_ask : null;
+    if (!under) return null;
+    if (under.sold == null) return t('review.lowestAsk', { ask: under.ask });
+    return t('review.lowestAskSold', { ask: under.ask, sold: Number(under.sold.toFixed(under.sold < 1 ? 1 : 0)) });
+  }
+  function underAskText(i: number, price: number): string | null {
+    const under = verdicts[i]?.under_ask;
+    if (!under) return null;
+    if (under.sold == null) return t('review.underAsk', { price, ask: under.ask });
+    return t(under.anchor === 'median-90d' ? 'review.underAskSoldMedian' : 'review.underAskSold',
+      { price, ask: under.ask, sold: Number(under.sold.toFixed(1)) });
+  }
   function priceOffText(i: number): string | null {
-    const off = plan[i]?.include ? verdicts[i]?.price_off : null;
+    const off = verdicts[i]?.price_off;
     if (!off) return null;
     if (off.anchor === 'suggested') return t('review.priceOffSuggested', { pct: off.percent, price: off.reference });
     return off.anchor === 'median-90d'
@@ -557,8 +597,8 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     networkError = null;
     const lots = review.lots;
     const items = plan
-      .flatMap((r, i) => r.include ? [{ r, lot: lots[i] }] : [])
-      .map(({ r, lot }) => ({
+      .flatMap((r, i) => r.include ? [{ r, lot: lots[i], reference: review.bounds[i]?.reference }] : [])
+      .map(({ r, lot, reference }) => ({
         inventory_snapshot_id: r.inventory_snapshot_id,
         slug: r.slug,
         platinum: r.platinum,
@@ -570,7 +610,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
         visible: false,
         rank: r.rank > 0 ? r.rank : undefined,
         subtype: r.subtype || undefined,
-        reference_low_sell: r.reference_low_sell || undefined,
+        reference_low_sell: reference ?? undefined,
       }));
     try {
       const resp = await input.sendThrough(() => input.transport.submitPlan(items));
@@ -690,7 +730,8 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     get review() { return review; },
     get sendNote() { return sendNote; },
     get refusals() { return refusals; },
-    priceOffText,
+    cautionText,
+    lowestAskNote,
     get updatedCount() { return updatedCount; },
     get okCount() { return okCount; },
     get pendingCount() { return pendingCount; },

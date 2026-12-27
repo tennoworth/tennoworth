@@ -1,4 +1,3 @@
-import type { History } from '../../domain/history';
 import type { Market, OwnedRecord } from '../../contracts/data';
 
 /**
@@ -14,18 +13,13 @@ type Owned = Map<string, OwnedRecord>;
 
 export interface CalcInputs {
   owned: Owned;
-  /** The inventory a previous scan produced, for the change comparison. */
-  previousOwned: Owned | null;
   /** The inventory with protected copies removed, used where a plan is built. */
   availableOwned: Owned;
   market: Market | null;
-  /** Copies the user asked to keep back from every calculation. */
-  reserve: number;
   /** Per-key quantities that may actually be listed. */
   available: ReadonlyMap<string, number>;
   sparesOnly: boolean;
   /** Loaded on demand; advice degrades to calendar-only rules without it. */
-  advisorHistory: History | null;
   /** The complete sets the owned parts make, which Sell can offer as rows. */
   setSlugs: readonly string[];
 }
@@ -40,7 +34,7 @@ export interface ScoreRun {
 
 /** Which of the inventory scorings is being asked for. Trade Session's
  *  brings its own availability, so it does not wait on Sell's. */
-export type ScoreKind = 'default' | 'spare' | 'previous' | 'session';
+export type ScoreKind = 'default' | 'spare' | 'session';
 
 /**
  * Scoring never needs a calendar or a plan's worth of metadata - only items and
@@ -50,19 +44,11 @@ export function scoreInput(inputs: CalcInputs, kind: ScoreKind): ScoreRun | null
   if (!inputs.market) return null;
   const market = inputs.market;
 
-  if (kind === 'previous') {
-    const previous = inputs.previousOwned;
-    if (!previous?.size) return null;
-    // No availability map: a previous scan has no allowance to apply, and the
-    // comparison is about what changed, not what may be listed.
-    return { owned: previous, market, reserve: inputs.reserve, sparesOnly: inputs.sparesOnly };
-  }
-
   if (!inputs.owned.size) return null;
   // Every current-scan run is given its copies by native holdings, which
   // already hold the keep reserve back once per item; native ignores the
   // per-row reserve then, so the request says 0 rather than a figure that
-  // does nothing, and a Keep copies change does not rescore stale copies.
+  // does nothing, and a change of keep rules does not rescore stale copies.
   if (kind === 'session') return { owned: inputs.owned, market, reserve: 0, sparesOnly: false };
   if (kind === 'spare') {
     // Withheld until asked for, so toggling the filter cannot disturb the full
@@ -88,7 +74,6 @@ export function scoreInput(inputs: CalcInputs, kind: ScoreKind): ScoreRun | null
 export interface AdvisorRun {
   slugs: string[];
   market: Market;
-  history: History | null;
 }
 
 /** Advice additionally needs a calendar to reason about; without one it cannot
@@ -102,7 +87,6 @@ export function advisorInput(inputs: CalcInputs): AdvisorRun | null {
     // set the calendar says to hold must not head the picks.
     slugs: [...[...inputs.owned.values()].map((row) => row.slug), ...inputs.setSlugs],
     market,
-    history: inputs.advisorHistory,
   };
 }
 

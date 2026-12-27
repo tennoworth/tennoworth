@@ -6,6 +6,7 @@ import { loadDomainEvaluator } from './domain-wasm';
 import type { DomainRequest } from '../../contracts/generated/domain';
 import type { UpdateStatus } from '../../contracts/update';
 import type { ComponentStates, ProblemEntry, ProblemHistory } from '../../contracts/diagnostics';
+import { previewAdvice } from './advice';
 import { previewProtection } from './protection-preview';
 import type { ProtectionInventory, ProtectionPlan } from '../../contracts/protection';
 import type { Market } from '../../contracts/data';
@@ -15,10 +16,19 @@ import type { CommunityRivenPrice, RollVote } from '../../contracts/price-report
 
 // Players' riven prices for the sample's Acceltra rivens, as the service
 // publishes them once five sellers have reported a verdict.
-const SAMPLE_COMMUNITY_RIVEN_PRICES: CommunityRivenPrice[] = [
-  { weapon: 'acceltra', verdict: 'sellable', week: '2026-W47', complete: true, contributors: 7, sales: 9, p25: 220, median: 260, p75: 340 },
-  { weapon: 'acceltra', verdict: 'weak', week: '2026-W47', complete: true, contributors: 5, sales: 6, p25: 20, median: 30, p75: 45 },
+const sampleRivenPrices = (week: string): CommunityRivenPrice[] => [
+  { weapon: 'acceltra', verdict: 'sellable', week, complete: true, contributors: 7, sales: 9, p25: 220, median: 260, p75: 340 },
+  { weapon: 'acceltra', verdict: 'weak', week, complete: true, contributors: 5, sales: 6, p25: 20, median: 30, p75: 45 },
 ];
+/** The ISO week `days` ago, as the service names it. */
+function isoWeek(days: number): string {
+  const day = new Date(Date.now() - days * 86_400_000);
+  // An ISO week belongs to the year its Thursday falls in.
+  day.setUTCDate(day.getUTCDate() + 4 - (day.getUTCDay() || 7));
+  const year = day.getUTCFullYear();
+  return `${year}-W${String(Math.ceil(((day.getTime() - Date.UTC(year, 0, 1)) / 86_400_000 + 1) / 7)).padStart(2, '0')}`;
+}
+const NO_TRADES = { sales: 0, purchases: 0, platIn: 0, platOut: 0, net: 0 };
 export async function installPreview() {
   const scenario = new URLSearchParams(location.search).get('sample');
   const loadAnnouncements = new HostedTransport().loadAnnouncements;
@@ -70,6 +80,7 @@ export async function installPreview() {
     refresh_history: { updated: false, body: null },
     refresh_market: { updated: false, status: 'offline' },
     fetch_orders: { orders: [], unread: [] }, list_watches: [], list_trades: [], list_notifications: [],
+    ledger_summary: { all_time: NO_TRADES, last_7_days: NO_TRADES, weeks: [], sold: [] },
     order_verdicts: { evidence: { kind: 'none', gap: 'no_scan' }, orders: {} },
     get_notification_preferences: { popups: true, copy_whisper: false, categories: Object.fromEntries(NOTIFICATION_CATEGORIES.map(k => [k, { enabled: true, native: true, in_game: false }])) },
     latest_watch_offer: null, current_game_notice: null,
@@ -187,6 +198,7 @@ export async function installPreview() {
     if (cmd === 'update_notes') return Promise.resolve(structuredClone(notes));
     if (cmd === 'update_notes_can_present') return Promise.resolve(true);
     if (cmd === 'acknowledge_update_notes') { notes.auto_show = false; return Promise.resolve(null); }
+    if (cmd === 'sell_advice') return Promise.all([domain, previewMarket()]).then(([evaluate, market]) => previewAdvice(evaluate, market, args?.slugs as string[], scenario !== 'no-history'));
     if (cmd === 'evaluate_domain') return domain.then(evaluate => evaluate(args?.request as DomainRequest));
     if (args?.key === 'routine-checklist') {
       if (cmd === 'get_setting') return Promise.resolve(localStorage.getItem('routine-checklist'));
@@ -207,8 +219,12 @@ export async function installPreview() {
     }
     // `sell-sizes` serves a snapshot whose fish sizes carry their own prices.
     if (preview && cmd === 'cached_market' && scenario === 'sell-sizes') return preview(cmd, args);
-    if (preview && ['protection_state', 'save_protection_plan', 'get_keep_copies', 'set_keep_copies', 'get_setting', 'set_setting', 'fetch_orders', 'list_watches', 'list_trades', 'order_verdicts', 'apply_quantity_fix', 'set_trade_reading', 'listing_outcomes', 'set_listing_outcomes', 'set_auto_close', 'get_pending_plan', 'eelog_status', 'riven_comps', 'wfm_auth_status', 'wfm_logout', 'unlock_jwt', 'live_top_prices', 'trade_session_state', 'submit_plan', 'bulk_visibility', 'list_notifications', 'mark_notifications_read', 'clear_notifications', 'get_notification_preferences', 'set_notification_preferences', 'test_notification', 'latest_watch_offer', 'dismiss_watch_offer', 'copy_watch_whisper', 'recheck_watch_offer', 'delete_watch', 'check_watches_now'].includes(cmd)) return preview(cmd, args);
-    if (cmd === 'save_protection_plan') { protectionPlan = JSON.parse(JSON.stringify(args?.plan)) as ProtectionPlan; return Promise.resolve(null); }
+    if (preview && ['protection_state', 'save_protection_plan', 'get_keep_copies', 'get_keep_settings', 'get_setting', 'set_setting', 'fetch_orders', 'list_watches', 'list_trades', 'ledger_summary', 'order_verdicts', 'apply_quantity_fix', 'set_trade_reading', 'listing_outcomes', 'set_listing_outcomes', 'set_auto_close', 'get_pending_plan', 'eelog_status', 'riven_comps', 'wfm_auth_status', 'wfm_logout', 'unlock_jwt', 'live_top_prices', 'trade_session_state', 'submit_plan', 'bulk_visibility', 'list_notifications', 'mark_notifications_read', 'clear_notifications', 'get_notification_preferences', 'set_notification_preferences', 'test_notification', 'latest_watch_offer', 'dismiss_watch_offer', 'copy_watch_whisper', 'recheck_watch_offer', 'delete_watch', 'check_watches_now'].includes(cmd)) return preview(cmd, args);
+    if (cmd === 'save_protection_plan') {
+      if (args?.plan) protectionPlan = JSON.parse(JSON.stringify(args.plan)) as ProtectionPlan;
+      if (args?.keepCopies != null) localStorage.setItem('reserve-copies', String(args.keepCopies));
+      return Promise.resolve(null);
+    }
     if (cmd === 'protection_state') {
       const snapshot = JSON.parse(localStorage.getItem('last-owned-v2') ?? '{"owned":[]}') as { owned: unknown[] };
       return Promise.all([domain, previewMarket()]).then(([evaluate, market]) => previewProtection(evaluate, market, {
@@ -228,7 +244,9 @@ export async function installPreview() {
       rollVotes = [...rollVotes.filter((v) => v.weapon !== vote.weapon), vote];
       return Promise.resolve([...rollVotes]);
     }
-    if (cmd === 'community_riven_prices') return Promise.resolve(SAMPLE_COMMUNITY_RIVEN_PRICES);
+    if (cmd === 'community_riven_prices') {
+      return Promise.resolve(scenario === 'riven-prices-none' ? [] : sampleRivenPrices(isoWeek(scenario === 'riven-prices-old' ? 70 : 7)));
+    }
     if (cmd === 'report_frontend_failure') return Promise.resolve(null);
     if (cmd === 'take_crash_notice') { const crashed = crashNotice; crashNotice = false; return Promise.resolve(crashed); }
     if (cmd === 'component_states') return Promise.resolve(structuredClone(componentStates));
@@ -249,7 +267,7 @@ export async function installPreview() {
     if (cmd === 'get_setting') return Promise.resolve(localStorage.getItem(String(args?.key)));
     if (cmd === 'set_setting') { localStorage.setItem(String(args?.key), String(args?.value)); return Promise.resolve(null); }
     if (cmd === 'get_keep_copies') return Promise.resolve(Number(localStorage.getItem('reserve-copies') ?? 0));
-    if (cmd === 'set_keep_copies') { localStorage.setItem('reserve-copies', String(args?.count)); return Promise.resolve(Number(args?.count)); }
+    if (cmd === 'get_keep_settings') return Promise.resolve({ plan: protectionPlan, keep_copies: Number(localStorage.getItem('reserve-copies') ?? 0) });
     if (cmd === 'set_notification_preferences') return Promise.resolve(args?.preferences);
     if (cmd === 'get_auto_scan_settings') return Promise.resolve({ ...autoScanSettings });
     if (cmd === 'update_auto_scan_settings') {

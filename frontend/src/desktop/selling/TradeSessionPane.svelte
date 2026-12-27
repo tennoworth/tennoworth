@@ -17,7 +17,7 @@
 import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   
   import { humanError } from '../../contracts/errors';
-  import { shortStamp } from '../../ui/format';
+  import { plat, shortStamp } from '../../ui/format';
   import { formatLocale, i18n, t } from '../../i18n/i18n.svelte';
   import type { MessageKey } from '../../i18n/en';
   const MODE_TEXT: Record<SessionMode, [MessageKey, MessageKey]> = {
@@ -41,8 +41,9 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   import type { Market, MarketItemEntry, OwnedRecord, TradeSessionState } from '../../contracts/data';
   import type { ScoredInventoryFact } from '../../contracts/generated/domain';
   import type { PriceOff, Verdict } from '../../contracts/generated/domain';
+  import { steadyNumber } from '../../ui/steady-number';
 
-  let { owned, market, advice, scanning, onscan, onreview, nativeFacts = new Map(), factsPhase = 'done', factsError = null, onretryFacts, availability, listingBlockReason = null, onrecheck, listingActionLabel, keep, pending, batchSaved = false, waitingSlugs = new Set(), active = true, sessionEpoch = 0 }: {
+  let { owned, market, advice, scanning, onscan, onreview, nativeFacts = new Map(), factsPhase = 'done', factsError = null, onretryFacts, availability, listingBlockReason = null, onrecheck, listingActionLabel, marketNotice, keep, pending, batchSaved = false, waitingSlugs = new Set(), active = true, sessionEpoch = 0 }: {
     keep?: Snippet;
     /** The interrupted-batch banner, shown here as on Sell. */
     pending?: Snippet;
@@ -70,6 +71,8 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     listingBlockReason?: string | null;
     onrecheck?: () => void;
     listingActionLabel?: string;
+    /** Shown in place of the batch while there are no prices to plan with. */
+    marketNotice?: Snippet;
   } = $props();
   let mode = $state<SessionMode>('fast');
   let budget = $state<number | undefined>();
@@ -173,6 +176,9 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     untrack(() => { if (buyerSelection) focusLater(() => document.querySelector<HTMLElement>('.buyer-alternatives h3'), { ifDropped: true }); });
   });
   let allowance = $derived(sessionData?.allowance);
+  // An empty batch counts as 0 listings only once something was planned from
+  // real quantities; a failed or pending read has no total to show.
+  let planKnown = $derived(display.rows.length > 0 || (!!sessionData && !planning && !planningError && !factsError && factsPhase !== 'loading'));
   // Why Review batch is off, said beside it. The listing block and a failed
   // plan have notices of their own; an empty batch says why below.
   let reviewBlock = $derived.by<string | null>(() => {
@@ -283,7 +289,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
         </div>
       </div>
       <label class="ui-field budget-field">{t('session.budget')}
-        <input class="ui-input" aria-label={t('session.budget')} type="number" min="1" max={cap} step="1"
+        <input class="ui-input" aria-label={t('session.budget')} type="number" {@attach steadyNumber} min="1" max={cap} step="1"
           bind:value={budget} disabled={cap === 0} aria-describedby={cap > 0 ? 'budget-limit' : undefined}
           aria-invalid={cap > 0 && !budgetFits(budget, cap) ? 'true' : undefined}
           onchange={() => { if (budget != null) budget = clampBudget(budget, cap); }} />
@@ -295,7 +301,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
       <summary>{t('session.targetAndSets')}</summary>
       <div class="ui-toolbar">
         <label class="ui-field">{t('session.target')}
-          <input class="ui-input" aria-label={t('session.targetLabel')} type="number" min="1" step="1" bind:value={target} placeholder={t('session.noTarget')} disabled={cap === 0 && !!retained} />
+          <input class="ui-input" aria-label={t('session.targetLabel')} type="number" {@attach steadyNumber} min="1" step="1" bind:value={target} placeholder={t('session.noTarget')} disabled={cap === 0 && !!retained} />
         </label>
         <label class="sets-check"><input type="checkbox" bind:checked={includeSets} disabled={cap === 0 && !!retained} /> {t('session.includeSets')}</label>
       </div>
@@ -326,8 +332,11 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     {#if factsError}<p class="ui-notice" data-tone="bad" role="alert">{t('shell.salesUnavailable', { error: factsError })} {#if onretryFacts}<button class="btn" onclick={onretryFacts}>{t('shell.retryCalculations')}</button>{/if}</p>
     {:else if factsPhase === 'loading'}<p class="ui-notice" role="status">{t('shell.calculating')}</p>{/if}
     {#if listingBlockReason}<p class="ui-notice" data-tone="warn" role="status">{listingBlockReason} {#if onrecheck}<button class="btn" onclick={onrecheck}>{listingActionLabel ?? t('sell.checkListings')}</button>{/if}</p>{/if}
+    {#if marketNotice}{@render marketNotice()}
+    {:else}
+    {#if !sessionData}<p class="muted" role="status">{t(error ? 'session.notLoaded' : 'session.updating')}</p>{/if}
     <div class="ui-toolbar">
-      <h3>{t('session.summary', { listings: display.rows.length, total: display.total.toLocaleString(formatLocale()) })}</h3>
+      {#if planKnown}<h3>{t('session.summary', { listings: display.rows.length, total: display.total.toLocaleString(formatLocale()) })}</h3>{/if}
       <button class="btn ghost" onclick={refreshPrices} disabled={planning || !!planningError || !plan.rows.length || cap === 0} {@attach busy(() => liveBusy)}>
         {t(liveBusy ? 'session.checkingPrices' : 'session.checkPrices')}
       </button>
@@ -336,10 +345,11 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
         onclick={() => !listingBlockReason && !batchSaved && sessionData && planned && onreview(plan, planned, sessionData)}>{t('session.review')}</button>
       {#if reviewBlock}<span class="muted" id="review-block">{reviewBlock}</span>{/if}
     </div>
-    <p class="trade-line">{sessionTradeLine(display.trades, display.listed_trades, allowance?.remaining ?? null)}</p>
-    {#if sessionData && !sessionData.orders_read}<p class="ui-notice" data-tone="warn" role="status">{t('session.ordersUnread')}</p>
+    {#if planKnown}<p class="trade-line">{sessionTradeLine(display.trades, display.listed_trades, allowance?.remaining ?? null)}</p>{/if}
+    {/if}
+    {#if !marketNotice && sessionData && !sessionData.orders_read}<p class="ui-notice" data-tone="warn" role="status">{t('session.ordersUnread')}</p>
     {:else if display.other_listings}<p class="muted">{t('session.otherListings', { count: display.other_listings })}</p>{/if}
-    <p class="muted">{t('session.potentialNote', { age: market?.updated_at ? shortStamp(market.updated_at) : t('session.unknownAge') })}</p>
+    {#if display.rows.length}<p class="muted">{t('session.potentialNote', { age: market?.updated_at ? shortStamp(market.updated_at) : t('session.unknownAge') })}</p>{/if}
     {#if planning}<p role="status">{t('session.updating')}</p>{/if}
     {#if planningError}<p class="ui-notice" data-tone="bad" role="alert">{t('session.planError', { error: planningError })}</p>{/if}
     {#if priceNote}<p role="status">{priceNote}</p>{/if}
@@ -363,13 +373,13 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
                     <small>{from != null && Number(from.toFixed(2)) !== row.platinum ? t('session.listedCut', { listed: row.listed, from: Number(from.toFixed(2)), to: row.platinum }) : t('session.listedNote', { listed: row.listed })}</small>
                   {/if}
                   {#if row.components}
-                    {const reference = $derived(setReferences.find(set => set.slug === row.slug)?.parts_low_sell ?? null)}
+                    {const reference = $derived(setReferences.find(set => set.slug === row.slug)?.parts_price ?? null)}
                     {const prefix = $derived(row.name.replace(/ Set$/, ' '))}
                     <small>{t('session.perSet', { parts: Object.entries(row.components).map(([slug, count]) => {
                       const name = parts.find(part => part.slug === slug)?.name ?? slug;
                       return `${name.startsWith(prefix) ? name.slice(prefix.length) : name}${count > 1 ? ` ×${count}` : ''}`;
                     }).join(', ') })}</small>
-                    {#if reference != null}<small>{t('session.setWins', { reference: `${Number(reference.toFixed(2))}p` })}</small>{/if}
+                    {#if reference != null}<small>{t('session.setWins', { reference: `${plat(reference)}p` })}</small>{/if}
                   {/if}
                   <button class="btn ghost xs compare-buyers" data-row={row.key} aria-expanded={buyerSelection?.key === row.key} aria-label={t('session.compareBuyersFor', { item: row.name })} onclick={() => compareBuyers(row)}>{t('session.compareBuyers')}</button>
                 </td>
@@ -394,7 +404,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
         </table></div>
       </div>
       <p class="muted">{t('session.tradesNote')}</p>
-    {:else if !loading && !planning && !planningError && factsPhase !== 'loading' && !factsError}
+    {:else if sessionData && !marketNotice && !loading && !planning && !planningError && factsPhase !== 'loading' && !factsError}
       <!-- The planner words its reasons in English, so other languages do not quote one in their headline; the list below still shows it. -->
       {#if topExclusion && topExclusion[1] === plan.excluded.length && i18n.language === 'en'}
         <p>{t('session.noBatchBecause', { reason: topExclusion[0], count: topExclusion[1] })}</p>

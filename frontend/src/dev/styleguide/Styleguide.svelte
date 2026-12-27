@@ -20,21 +20,26 @@
   import usageSample from '../../../../tests/fixtures/usage/daily.json';
   import UpdateNotes from '../../desktop/updates/UpdateNotes.svelte';
   import WfmTokenGuide from '../../desktop/account/WfmTokenGuide.svelte';
+  import KeepSample from './KeepSample.svelte';
   import ReviewSample from './ReviewSample.svelte';
   import notesSample from '../../../../tests/fixtures/update-notes/status.json';
   import type { UpdateNotesStatus } from '../../contracts/update';
   import ResultsTable from '../../desktop/selling/ResultsTable.svelte';
   import ItemArtViewer from '../../ui/ItemArtViewer.svelte';
   import type { SellRow, TableSort } from '../../contracts/selling';
+  import type { View } from '../../desktop/selling/filters.svelte';
   import PromptBanner from '../../desktop/prompts/PromptBanner.svelte';
   import CrashNotice from '../../desktop/shell/CrashNotice.svelte';
+  import SkippedPageNotice from '../../desktop/shell/SkippedPageNotice.svelte';
   import { captureDiagnostics } from '../../features/feedback/feedback';
   import PointAndReport from '../../features/report/PointAndReport.svelte';
   import type { SettingsStore } from '../../contracts/state-store';
   import { PromptSession } from '../../desktop/prompts/prompt-session.svelte';
   import AppIconSetting from '../../desktop/settings/AppIconSetting.svelte';
   import { shimmer } from '../../ui/shimmer';
+  import { steadyNumber } from '../../ui/steady-number';
   import { AppIconController } from '../../desktop/settings/app-icon.svelte';
+  import CalendarLink from '../../features/calendar/CalendarLink.svelte';
   import CalendarView from '../../features/calendar/CalendarView.svelte';
   import type { CalendarEvent } from '../../domain/calendar-events';
   import PresenceSettings from '../../desktop/presence/PresenceSettings.svelte';
@@ -57,7 +62,7 @@
   const sellRow = (name: string, slug: string, owned: number, low: number, vol: number, score: number, advice: Partial<SellRow> = {}): SellRow => ({
     key: slug, slug, subtype: null, name, owned, sellable: owned, leveled: 0, type: 'Upgrades', kept_lvl: null,
     ducats: null, plat_per_100d: null, avg_price: low + 1, low_sell: low, clearing_price: low, low5_avg: low, top_buy: low - 2,
-    volume_48h: vol, ratio: 1, potential_plat: owned * (low + 1), raw_value: owned * low, sell_score: score,
+    volume_48h: vol, ratio: 1, potential_plat: owned * low, raw_value: owned * low, sell_score: score,
     patience: false, crowded: false, timing: 'neutral', medians_7d: [low, low + 1, low], median_90d: low, delta_90d_pct: 0, tags: [],
     is_augment: false, vault_status: 'available', ...advice,
   });
@@ -65,7 +70,7 @@
     sellRow('Primed Flow', 'primed_flow', 6, 23, 107, 138, { timing: 'peak', row_advice: { act: 'sell_now', basis: 'price', overruled: false } }),
     sellRow('Arcane Energize', 'arcane_energize', 12, 7, 362, 84, { timing: 'hold', crowded: true, row_advice: { act: 'wait', basis: 'price', overruled: false } }),
     sellRow('Sample Prime Systems', 'sample_prime_systems', 2, 12, 41, 40, { vault_status: 'vaulted', advice: 'hold', advice_cause: { kind: 'post_vault', days: 21 }, advice_reasons: ['vaulted 21 d ago - the post-vault ramp typically runs for months', '30 d move +4%'], row_advice: { act: 'wait', basis: 'calendar', overruled: true } }),
-    sellRow('Sample long item name for wrapping', 'sample_long', 4, 4, 68, 18, { timing: 'drop', patience: true, row_advice: { act: null, basis: 'price', overruled: false } }),
+    sellRow('Sample long item name for wrapping', 'sample_long', 4, 4, 4, 18, { timing: 'drop', row_advice: { act: null, basis: 'price', overruled: false } }),
     // No trade in 48 hours: its Avg is the 90-day median, marked and footnoted.
     sellRow('Sample quiet mod', 'sample_quiet', 3, 15, 0, 9, { row_advice: null }),
   ];
@@ -110,15 +115,19 @@
   const calendarAt = (days: number) => new Date(Math.floor(calendarNow / 3_600_000) * 3_600_000 + days * 86_400_000).toISOString().replace(/\.\d{3}Z$/, 'Z');
   const calendarSample = {
     updated_at: calendarAt(0), platform: 'pc', item_count: 0, catalog_count: 0, catalog: {}, items: {},
-    baro: { activation: calendarAt(3), expiry: calendarAt(5), location: 'Sample Relay' },
-    calendar: { resurgence_current: { from: calendarAt(-12), to: calendarAt(16), frames: ['sample_prime_set', 'example_prime_set'] } },
-    event_rewards: { goals: { sample: { id: 'sample', source: 'goal' as const, title: 'Sample Operation', starts_at: calendarAt(-6), ends_at: calendarAt(8), completeness: 'complete' as const, groups: [] } } },
+    baro: { activation: calendarAt(3), expiry: calendarAt(5), location: 'Sample Relay', inventory: [{ item: 'Sample Mod', slug: 'sample_mod', ducats: 300, credits: 100000 }, { item: 'Sample Ornament', ducats: 100, credits: 50000 }, { item: 'Unidentified Relic', unique: '/Lotus/StoreItems/Types/Game/Projections/T3VoidProjectionSampleBronze', ducats: 50, credits: 45000 }], inventory_for: calendarAt(3) },
+    calendar: { resurgence_current: { from: calendarAt(-12), to: calendarAt(16), frames: ['sample_prime_set', 'example_prime_set'], sets: ['sample_prime_set', 'example_prime_set', 'sample_blade_prime_set', 'sample_bow_prime_set'], relics: ['sample_s1_relic'] } },
+    event_rewards: { goals: { sample: { id: 'sample', source: 'goal' as const, title: 'Sample Operation', starts_at: calendarAt(-6), ends_at: calendarAt(8), completeness: 'partial' as const, groups: [{ kind: 'final' as const, credits: 50000, rewards: [{ unique: '/sample', name: 'Sample Mod', slug: 'sample_mod', quantity: 1 }, { unique: '/other', name: 'Unmatched Reward', quantity: 1 }] }] } } },
+    surface_provenance: { 'world.goals': { disposition: 'merged_partial' as const, attempted_at: calendarAt(0), data_fetched_at: calendarAt(-9) } },
     de: {
+      vault_rotation: [{ activation: calendarAt(-12), expiry: calendarAt(16), items: ['Powersuits/Sample/SamplePrime', 'Powersuits/Example/ExamplePrime', 'Weapons/Sample/SampleBladePrime', 'Weapons/Sample/SampleBowPrime', 'Types/Game/Projections/T1VoidProjectionSampleBronze'].map((path) => `/Lotus/StoreItems/${path}`) }],
       alerts: [{ id: 'sample-alert', activation: calendarAt(-1), expiry: calendarAt(2), credits: 10000, rewards: [{ item: 'Sample Resource', count: 50000 }] }],
       boosters: [{ activation: calendarAt(1), expiry: calendarAt(4), upgrade: 'GAMEPLAY_PICKUP_AMOUNT', operation: 'MULTIPLY', value: 2 }],
+      deals: [{ item: 'Sample Store Item', expiry: calendarAt(1), discount: 40, sale_price: 114 }],
       nightwave: [{ activation: calendarAt(-40), expiry: calendarAt(60), intermission: false }],
     },
   };
+  const calendarOwned = new Map(['sample_mod', 'sample_prime_set'].map((slug) => [slug, { slug, count: 1, name: slug, type: '', subtype: null, kept_lvl: null, leveled: 0 }]));
   const calendarRoutines: CalendarEvent[] = [{
     id: 'sample-routine-weekly', kind: 'routine', from: Date.parse(calendarAt(3)), to: null, estimate: false, source: 'routine',
     text: { kind: 'routine', cadence: 'weekly', open: ['Archon Hunt', 'Review Nightwave acts'], total: 3 },
@@ -145,7 +154,8 @@
   let notificationRead = $state(false);
   let exampleEnabled = $state(true);
   let exampleShortcut = $state('Ctrl+Shift+O');
-  const DATA_STATES = [{ value: 'populated', label: 'Populated' }, { value: 'empty', label: 'Empty' }, { value: 'loading', label: 'Loading' }, { value: 'error', label: 'Error' }, { value: 'notifications', label: 'Alerts' }, { value: 'estimates', label: 'Estimates' }, { value: 'usage', label: 'Community usage' }, { value: 'meters', label: 'Meters' }, { value: 'updates', label: 'Update notes' }, { value: 'token', label: 'WFM token sign-in' }, { value: 'frame', label: 'View header' }, { value: 'sell', label: 'Sell table' }, { value: 'review', label: 'Listing review' }, { value: 'prompt', label: 'Prompt banner' }, { value: 'crash', label: 'Crash notice' }, { value: 'report', label: 'Point and report' }, { value: 'announcements', label: 'Market announcements' }, { value: 'app-icon', label: 'App icon' }, { value: 'shimmer', label: 'Field shimmer' }, { value: 'presence', label: 'Trade presence' }, { value: 'calendar', label: 'Calendar' }, { value: 'keyboard', label: 'Keyboard navigation' }, { value: 'rails', label: 'Controls on rails' }];
+  const skippedPage = $state<{ skippedView: View | null }>({ skippedView: 'meta' });
+  const DATA_STATES = [{ value: 'populated', label: 'Populated' }, { value: 'empty', label: 'Empty' }, { value: 'loading', label: 'Loading' }, { value: 'error', label: 'Error' }, { value: 'notifications', label: 'Alerts' }, { value: 'estimates', label: 'Estimates' }, { value: 'usage', label: 'Community usage' }, { value: 'meters', label: 'Meters' }, { value: 'updates', label: 'Update notes' }, { value: 'token', label: 'WFM token sign-in' }, { value: 'frame', label: 'View header' }, { value: 'sell', label: 'Sell table' }, { value: 'review', label: 'Listing review' }, { value: 'keep', label: 'Keep editor' }, { value: 'prompt', label: 'Prompt banner' }, { value: 'crash', label: 'Crash notice' }, { value: 'skipped', label: 'Skipped page' }, { value: 'report', label: 'Point and report' }, { value: 'announcements', label: 'Market announcements' }, { value: 'app-icon', label: 'App icon' }, { value: 'shimmer', label: 'Field shimmer' }, { value: 'presence', label: 'Trade presence' }, { value: 'calendar', label: 'Calendar' }, { value: 'keyboard', label: 'Keyboard navigation' }, { value: 'rails', label: 'Controls on rails' }];
   let dataState = $state('populated');
   let shimmerPulse = $state(0);
   let selected = $state('Fast Cash');
@@ -297,7 +307,7 @@
       <p class="ui-notice" data-tone="bad"><strong>Could not refresh prices.</strong> Last known values remain visible; check their age before listing.</p>
       <p class="ui-notice"><strong>Unknown is not zero.</strong> A missing market observation cannot support a price claim.</p>
       <div class="card ui-panel action-banner general-banner"><div class="gb-body"><strong>Update available.</strong> The ink action edge offers a next step; it is not a warning.</div></div>
-      <p class="meaning-row"><span class="k">Advice</span><span class="tag advice-sell_now">Sell now</span><span class="tag wait">Wait</span><span class="k">Facts</span><span class="tag vaulted">Vaulted</span><span class="tag soon">Soon</span><span class="k">Cautions</span><span class="tag stale">Stale</span><span class="tag thin">Thin</span></p>
+      <p class="meaning-row"><span class="k">Advice</span><span class="tag advice-sell_now">Sell now</span><span class="tag wait">Wait</span><span class="k">Facts</span><span class="tag vaulted">Vaulted</span><span class="tag soon">Soon</span><span class="tag slow">Slow to sell</span><span class="k">Cautions</span><span class="tag stale">Stale</span></p>
       <div class="edge-rows" role="list" aria-label="Row edges"><p role="listitem" class="action-edge">Pyrana Prime Set · 90p → 55p, above the lowest other ask. A fix the app vouches for takes the ink <code>.action-edge</code>.</p><p role="listitem" class="caution-edge">Saryn Prime Set · may be more than you own. A verdict the app can't vouch for takes the dashed <code>.caution-edge</code>.</p></div>
       <p class="meaning-row"><span class="k">Direction</span><span class="numeric">▲12%</span><span class="numeric">▼8%</span><span class="k">Money</span><span><span class="numeric gain">+45p</span> sold</span><span><span class="numeric">−20p</span> bought</span></p>
     </div>
@@ -323,6 +333,7 @@
   </section>
   {/if}
   {#if dataState === 'report'}<section class="ui-panel ui-stack" aria-labelledby="report-sample-title" oncontextmenu={(event) => reportRef?.rowMenu(event)}><h2 id="report-sample-title">Point and report</h2><p>Send feedback freezes the window as a picture. Point at a cell, a row or a panel, or right-click a row below; the review drawer shows the cropped picture with other players' names blacked out, what the app knew, and the GitHub hand-off. Nothing is posted from this reference.</p><table class="tw"><thead><tr><th>Item</th><th>Own</th><th>Low ask</th><th data-report-private>Seller</th><th>Vol 48h</th></tr></thead><tbody><tr data-report-item="arcane_energize" data-report-name="Arcane Energize"><td>Arcane Energize</td><td>12</td><td>5p</td><td data-report-private>Sample seller</td><td>355</td></tr><tr data-report-item="caustic_scope" data-report-name="Caustic Scope"><td>Caustic Scope</td><td>3</td><td>9p</td><td data-report-private>Sample seller</td><td>1,540</td></tr></tbody></table><div><button class="btn" onclick={() => reportRef?.start()}>Preview point and report</button></div></section><PointAndReport bind:this={reportRef} services={reportSample} context={() => [{ key: 'App', value: 'styleguide' }, { key: 'Window', value: `${innerWidth} × ${innerHeight}` }]} surface={() => ({ version: 'styleguide', os: null })} diagnostics={sampleDiagnostics} />{/if}
+  {#if dataState === 'skipped'}<SkippedPageNotice filters={skippedPage} />{/if}
   {#if dataState === 'crash'}<CrashNotice active take={async () => true} onreview={() => (message = 'Sample report opened.')} />{/if}
   {#if dataState === 'prompt'}<PromptBanner id="styleguide-prompt" session={samplePromptSession()} title="Help show what items really sell for"><p>Optional invitations use the neutral panel, never a toned edge, and say that ignoring them changes nothing. A long explanation wraps beside the actions and stacks above them in narrow windows.</p>{#snippet actions()}<button type="button" class="btn primary" onclick={() => (message = 'Sample prompt accepted.')}>Share sale prices</button><button type="button" class="btn">What is sent</button>{/snippet}</PromptBanner>{/if}
   {#if dataState === 'keyboard'}<section class="ui-panel ui-stack" aria-label="Keyboard navigation reference"><h2>Keyboard navigation</h2><p>Open the production help dialog, record a character, resize, and dismiss it. Choices in this reference do not persist.</p><KeyboardNavigation compact /></section>{/if}
@@ -332,7 +343,7 @@
   {#if dataState === 'rails'}<section class="wrap tw ui-reading" aria-labelledby="rails-title"><div class="rail"><h3 id="rails-title">Controls on a rail</h3><span class="grow"></span><button class="btn xs" onclick={() => message = 'Rail action selected. No account request was made.'}>Rail action</button></div><div class="body"><p>Hover the rail action: a control on a rail takes the rail's own tint and text, never the paper hover or the ink inversion, and Tab gives it a ring in the rail's text colour. Every rail surface is named once in app.css.</p></div></section>
     <section class="wrap tw ui-reading" aria-label="Gaming Mode tabs"><div class="rail" onclickcapture={(event) => { (event.target as HTMLElement).closest('button')?.focus(); }}><GamingTabs section="sell" onshow={() => undefined} /></div><div class="body"><p>Gaming Mode's sections: Sell now is selected, the rail's inversion as in every single-choice group. Click another tab to put the controller cursor on it: a thick outline and the cursor square, never a fill, so where you are never looks like what is chosen. The same cursor marks every pad-focused row and action.</p></div></section>{/if}
   {#if dataState === 'app-icon'}<section class="wrap tw ui-reading" aria-labelledby="app-icon-title"><div class="rail"><h3 id="app-icon-title">App icon setting</h3></div><AppIconSetting appIcon={sampleAppIcon} /></section>{/if}
-  {#if dataState === 'calendar'}<CalendarView market={calendarSample} now={calendarNow} surface="desktop" loadAnnouncements={async () => calendarFeed} extra={calendarRoutines} onopenroutines={() => {}} />{/if}
+  {#if dataState === 'calendar'}<CalendarView market={calendarSample} owned={calendarOwned} now={calendarNow} surface="desktop" loadAnnouncements={async () => calendarFeed} extra={calendarRoutines} onopenroutines={() => {}} /><CalendarLink onopen={() => {}} affecting={2} /><CalendarLink onopen={() => {}} />{/if}
   {#if dataState === 'presence'}<section class="wrap tw ui-reading" aria-labelledby="presence-title"><div class="rail"><h3 id="presence-title">Trade presence</h3></div><p class="presence-marks"><span><PresenceMark kind="ingame" />Online in game</span><span><PresenceMark kind="online" />Online</span><span><PresenceMark kind="invisible" />Invisible</span><span><PresenceMark kind="act" />Needs action</span></p><PresenceSettings presence={samplePresence} /></section>{/if}
   {#if dataState === 'frame'}
     <section class="ui-panel public-prose" aria-label="Public selling guide reference">
@@ -354,6 +365,7 @@
   </section>{/if}
   {#if dataState === 'sell'}<section class="ui-stack"><h2>Sortable analytical table</h2><p>Headers are sort buttons that announce their order; the Column guide explains every visible column. In Visual, an item's picture opens the picture viewer and its name opens warframe.market. An Avg that is the 90-day median (no trade in 48 hours) carries an asterisk in its gutter, and the footnote under the table says what it is.</p><ResultsTable results={sortedSellSample} visibleColumns={['name', 'owned', 'sell_score', 'avg_price', 'low_sell', 'volume_48h', 'advice', 'potential_plat']} bind:sort={sellSort} /><ItemArtViewer loadText={async () => ({ description: 'Reloading drains up to half your Health based on ammo created.', stats: ['+20% Critical Chance and Critical Damage for every 20 Health drained.', 'Capped at 360%.'], ranks: [10, 12, 14, 16, 18, 20].map((pct) => [`+${pct}% Critical Chance and Critical Damage for every 20 Health drained.`, 'Capped at 360%.']), drain: 2 })} /></section>{/if}
   {#if dataState === 'review'}<section class="ui-panel ui-stack"><h2>Listing review</h2><p>A caution keeps Send on: a dashed amber border, described but valid. A value the send would refuse is marked invalid in red, says what would pass, and the footer repeats the first reason beside the disabled Send.</p><div><button class="btn" onclick={() => (reviewOpen = true)}>Preview listing review</button></div></section><ReviewSample bind:open={reviewOpen} />{/if}
+  {#if dataState === 'keep'}<section class="ui-panel ui-stack"><h2>Keep editor</h2><p>The one place to set what is kept. Choosing an item adds it to the list at once, at the smallest number that keeps one more copy than is kept without it, or, when every copy owned is already kept, at the most copies a rule can keep; 0 with a note only when leveled copies and set parts take them all; nothing applies until Save keep rules. A rule whose item left the market data stays, with the reason under it and only Remove.</p><KeepSample /></section>{/if}
   {#if dataState === 'updates'}<section class="ui-panel ui-stack"><h2>Changes across installed versions</h2><p>One plain-English summary combines skipped releases, with a version history beneath it.</p><button class="btn" onclick={() => notesRef?.open()}>Preview what’s new</button></section>{/if}
   {#if dataState === 'updates'}<UpdateNotes bind:this={notesRef} services={notesServices} />{/if}
   {#if dataState === 'token'}<section class="ui-panel ui-stack"><h2>Fallback sign-in</h2><p>When the in-app window cannot load warframe.market, the sign-in dialog asks for the browser's session cookie and shows these steps.</p><div><button class="btn" onclick={() => tokenDialog.showModal()}>Preview token sign-in</button></div></section>{/if}
@@ -372,7 +384,7 @@
   <form method="dialog" onsubmit={() => message = 'Sample review closed. No listing was submitted.'}>
     <header><h3 id="review-title">Review sample listing</h3><p>Ivara Prime Neuroptics Blueprint</p></header>
     <p class="ui-notice" data-tone="warn">Existing visible order: 4 copies → {quantity ?? '—'} copies. This replaces the total; it does not add copies.</p>
-    <label class="ui-field">Total quantity<input type="number" min="1" max="4" step="1" bind:value={quantity} aria-invalid={invalidQuantity} aria-describedby="quantity-help" /></label>
+    <label class="ui-field">Total quantity<input type="number" {@attach steadyNumber} min="1" max="4" step="1" bind:value={quantity} aria-invalid={invalidQuantity} aria-describedby="quantity-help" /></label>
     <p id="quantity-help" class="muted">{invalidQuantity ? 'Enter a whole quantity from 1 to 4.' : 'Up to 4 safe copies. Resize while editing; your draft stays intact.'}</p>
     <footer><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="confirm" disabled={invalidQuantity}>Confirm sample</button></footer>
   </form>

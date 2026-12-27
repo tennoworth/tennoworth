@@ -23,13 +23,13 @@ owned: number,
  */
 copies: number,
 /**
- * What one set's worth of parts asks for together; null when a part
- * has no ask.
+ * What one set's worth of parts would sell for together; null when a
+ * part has no price.
  */
-parts_low_sell: number | null,
+parts_price: number | null,
 /**
- * [`sells_as_set`] on the set's and its parts' asks, when the request
- * gave the set's.
+ * [`sells_as_set`] on the set and its parts, when the request gave the
+ * set's market figures.
  */
 set_wins?: boolean, };
 
@@ -37,7 +37,7 @@ export type Appraisal = { dist: Distribution | null,
 /**
  * Set when DE published no usable price for this tier.
  */
-unavailable?: Unavailable, placement: Placement | null, verdict: PriceVerdict | null, reroll: RerollRead | null,
+unavailable?: Unavailable, placement: Placement | null, reroll: RerollRead | null,
 /**
  * True when the average is dragged well above the median - the average is
  * then not a typical price and the UI must lead with the median.
@@ -46,15 +46,25 @@ skewed: boolean,
 /**
  * Notes the UI must show alongside any number - the limits of the model.
  */
-caveats: Array<AppraisalCaveat>, };
+caveats: Array<AppraisalCaveat>,
+/**
+ * There is an offer and buyers look for this roll. DE's range counts weak
+ * rolls too, so a sellable one may go for more than any place in it
+ * suggests.
+ */
+maySellHigher: boolean, };
 
-export type AppraisalCaveat = "no-data" | "band" | "desirability" | "spliced" | "rare" | "skewed";
+export type AppraisalCaveat = "no-data" | "band" | "spliced" | "rare" | "skewed";
 
 export type AppraiseRequest = { price: number | null, tier: RivenTier | null,
 /**
  * Null reads as a fresh riven.
  */
-rerolls: number | null, locked: boolean, };
+rerolls: number | null, locked: boolean,
+/**
+ * Null for a riven the roll guide does not rate.
+ */
+roll?: RollVerdict, };
 
 export type AuctionStatSign = { url_name: string, positive: boolean, };
 
@@ -189,7 +199,7 @@ export type CalendarRequest = {
 market: unknown,
 /**
  * The curated announcement feed, already validated by the page's
- * reader; only the month and lane calendar shows it.
+ * reader.
  */
 feed?: unknown,
 /**
@@ -230,19 +240,30 @@ to: number | null, text: DatedText, estimate: boolean, source: DatedSource, sour
 /**
  * Held slugs this event touches; absent when that cannot be known.
  */
-affects?: Array<string>, };
+affects?: Array<string>,
+/**
+ * Absent for kinds that never touch a player's items.
+ */
+reach?: EventReach,
+/**
+ * How many relics on sale match no market item, when they are all that
+ * `reach` leaves out.
+ */
+unidentified_relics?: number, stale?: StaleRewards, };
 
 export type DatedKind = "official" | "event" | "baro" | "resurgence" | "vault" | "notice" | "deal" | "nightwave";
 
 export type DatedSource = "worldstate" | "estimate" | "notice" | "official";
 
-export type DatedText = { "kind": "baro", where: string | null, } | { "kind": "baro-estimate" } | { "kind": "resurgence", sets: Array<string>, } | { "kind": "vault", sets: Array<string>, } | { "kind": "deal", item: string, discount: number | null, price: number | null, } | { "kind": "event", title: string, rewards: Array<string>, } | { "kind": "alert", rewards: Array<AlertReward>, credits: number | null, } | { "kind": "booster", boost: Boost, factor: number | null, } | { "kind": "nightwave", intermission: boolean, } | { "kind": "official", title: string, note: string | null, type: string, } | { "kind": "given", title: string, detail: string, };
-
-export type DatedTrade = { kind: TradeKind, plat: number,
+export type DatedText = { "kind": "baro", where: string | null, stock: number, } | { "kind": "baro-estimate" } | { "kind": "resurgence", sets: Array<string>, others: number, packs: number | null, } | { "kind": "vault", sets: Array<string>, } | { "kind": "deal", item: string, discount: number | null, price: number | null, } | { "kind": "event",
 /**
- * Unix seconds.
+ * None for one DE left unnamed, listed only when it rewards something held.
  */
-at: number, reading?: TradeReading | null, };
+title: string | null,
+/**
+ * Each reward's name once; `count` counts every reward.
+ */
+rewards: Array<string>, count: number, credits: number, coverage: RewardCoverage, } | { "kind": "alert", rewards: Array<AlertReward>, credits: number | null, } | { "kind": "booster", boost: Boost, factor: number | null, } | { "kind": "nightwave", intermission: boolean, } | { "kind": "official", title: string, note: string | null, type: string, } | { "kind": "given", title: string, detail: string, };
 
 export type DescribeCompsRequest = { comps: Array<CompAsk>, now_ms: number | null, };
 
@@ -310,11 +331,10 @@ delta: number,
  */
 delta_pct: number, kind: DriftKind,
 /**
- * Below the liquidity floor the book is thin enough that the suggestion
- * is weak evidence: the view de-emphasises rather than hides, as the sell
- * picks treat the same threshold.
+ * The item's sales in 48 hours when it is slow to sell. The suggestion
+ * is weak evidence then, so the view says so rather than hiding it.
  */
-thin: boolean,
+slow_vol: number | null,
 /**
  * The rule's figure sits under `MIN_PLATINUM`, so the suggestion is
  * that minimum rather than the market.
@@ -341,9 +361,11 @@ coveredByScrapping: number,
  */
 resale: number, };
 
-export type EmptyKind = "no-market" | "price" | "owned" | "type" | "kept" | "tag" | "vault" | "ducats" | "vol" | "median" | "spares" | "advice";
+export type EmptyKind = "no-market" | "price" | "owned" | "type" | "kept" | "tag" | "vault" | "ducats" | "reserved" | "vol" | "median" | "spares" | "advice";
 
 export type EmptyReason = { kind: EmptyKind, excluded?: number, candidates: number, };
+
+export type EventReach = "scan" | "none" | "hits" | "partial-hits" | "unknown";
 
 export type ExtractRivensRequest = {
 /**
@@ -351,54 +373,20 @@ export type ExtractRivensRequest = {
  */
 upgrades: unknown, };
 
-export type FeedCoverage = "complete" | "partial" | "unknown";
-
-export type FeedItem = {
-/**
- * Stable upstream id where one exists.
- */
-id?: string, kind: FeedKind,
-/**
- * When it starts, as the snapshot gives it.
- */
-at: string,
-/**
- * When it ends, where there is an end.
- */
-until?: string, text: FeedText,
-/**
- * Held slugs this row affects.
- */
-affects: Array<string>,
-/**
- * False when the row's contents cannot be resolved to slugs, so an empty
- * `affects` must not read as "this doesn't touch you".
- */
-affectsKnown: boolean, reach?: FeedReach, stale?: boolean,
-/**
- * Whole days since the row's surface was observed; absent when unknown.
- */
-dataAgeDays?: number, };
-
-export type FeedKind = "baro" | "vault" | "deal" | "event";
-
-export type FeedReach = "scan" | "none" | "hits" | "partial-hits" | "unknown";
-
-export type FeedText = { "kind": "baro", where: string | null, stock: number, } | { "kind": "vault", packs: number, } | { "kind": "deal", item: string, discount: number | null, price: number | null, } | { "kind": "event", title: string, rewards: number, credits: number, coverage: FeedCoverage, };
-
 export type HandoffCandidate = {
 /**
  * Absent when the pick has none, which the page reads as `undefined`.
  */
 owned?: unknown, score?: unknown,
 /**
- * The entry's `avg` as `Number(avg)`.
+ * The entry's price fields, as the desktop's scorer reads them.
  */
-avg: number | null, };
+item: ScoringMarketEntry, };
 
 export type HandoffPick = { at: number, owned: number, score: number,
 /**
- * `owned` x `avg`, rounded as `Math.round` does; `null` when `avg` is `NaN`.
+ * The desktop's stack value for `owned` copies, rounded as `Math.round`
+ * does; `null` when the entry has no price.
  */
 potential: number | null, };
 
@@ -422,7 +410,7 @@ type: OrderSide,
  */
 perTrade?: number | null,
 /**
- * Snapshot 48-hour volume of the listing's rank, for the thin-book mark;
+ * Snapshot 48-hour volume of the listing's rank, for the slow to sell label;
  * `null` when the snapshot does not describe that rank.
  */
 vol?: number | null,
@@ -456,9 +444,10 @@ suggested: number,
  */
 suggestedLot?: number,
 /**
- * `underpriced` only: the book is too thin for the target to be firm.
+ * `underpriced` only: the item's sales in 48 hours when it is slow to
+ * sell, so the target is not firm.
  */
-thin?: boolean,
+slowVol?: number,
 /**
  * `overpriced` only: the cheapest live ask, skipped as an outlier.
  */
@@ -708,6 +697,8 @@ export type MetaDriftRequest = {
  */
 usage_history: unknown, };
 
+export type MissingSetPart = { slug: string, name: string, quantity: number, low_sell: number, };
+
 export type MoverItem = { avg: number | null,
 /**
  * As `Number(vol)`.
@@ -800,9 +791,9 @@ export type PartStock = { slug: string, owned: number,
  */
 available: number,
 /**
- * The part's lowest ask, for what a set's parts ask together.
+ * The part's market figures, for what a set's parts sell for together.
  */
-low_sell?: number, };
+market?: unknown, };
 
 export type PhaseRequest = {
 /**
@@ -862,9 +853,18 @@ components?: { [key in string]: number } | null,
  */
 component_limits?: { [key in string]: number } | null,
 /**
- * The snapshot's lowest ask, sent with the item for the slug check.
+ * The snapshot's clearing price for the row.
  */
-reference_low_sell?: number | null,
+clearing_price?: number | null,
+/**
+ * The average of its five cheapest asks; `0` when the snapshot has none.
+ */
+low5_avg?: number | null,
+/**
+ * How many asks that book holds, at the row's own rank or size; absent
+ * when the snapshot does not say.
+ */
+sells?: number | null,
 /**
  * The rank the copies are listed at.
  */
@@ -879,6 +879,22 @@ max_rank?: number | null,
  * leaves them out, so its row keeps them and adds its own on top.
  */
 listed: number, };
+
+export type PlayersSample = {
+/**
+ * Within [`MAX_PLAYERS_WEEKS`]; false when the age cannot be told.
+ */
+recent: boolean,
+/**
+ * Under [`FEW_SELLERS`].
+ */
+few: boolean, };
+
+export type PlayersSampleRequest = {
+/**
+ * ISO week, such as `2026-W47`.
+ */
+week: string, sellers: number, now_ms: number | null, };
 
 export type PriceAnchor = "suggested" | "average" | "median-90d";
 
@@ -917,8 +933,6 @@ basis: PriceBasis, offset: number, };
 
 export type PriceRuleRequest = { rule: PriceRule, evidence: PriceEvidence, };
 
-export type PriceVerdict = "below" | "fair" | "above" | "outlier";
-
 export type QuantityKind = "not_owned" | "excess" | "kept" | "over_listed" | "rank_short";
 
 export type RankedStock = {
@@ -948,6 +962,13 @@ copies: { [key in string]: SessionCopies },
  * The account's sell orders the review just read.
  */
 orders: Array<ReadOrder>, };
+
+export type RelicStack = { stack_value: number, epp_owned: number,
+/**
+ * The player cracks it unrefined whatever the advice, so it counts as
+ * the plain crack.
+ */
+crack_anyway: boolean, };
 
 export type RerollRead = {
 /**
@@ -1009,6 +1030,8 @@ bounds: Array<RowBounds>,
  * Every problem, once each, in this order; empty when Send can go.
  */
 problems: Array<PlanProblem>, };
+
+export type RewardCoverage = "complete" | "partial" | "unknown";
 
 export type RivenAttributeRef = { game_ref?: string, slug?: string, name?: string, };
 
@@ -1103,8 +1126,13 @@ overruled: boolean, };
 
 export type RowBounds = {
 /**
+ * The price the send checks the row's against, in whole platinum; sent
+ * with the item. `null` when the snapshot has none.
+ */
+reference: number | null,
+/**
  * The lowest price the send takes: the minimum listing price, or a third
- * of the snapshot's lowest ask when that is higher.
+ * of `reference` when that is higher.
  */
 min_price: number,
 /**
@@ -1130,6 +1158,14 @@ export type RowVerdict = {
  * with no rule of its own, from the 48-hour average; `null` otherwise.
  */
 price_off: PriceOff | null,
+/**
+ * The cheapest seller's ask, when the price sits far enough under it for
+ * My orders to call a listing underpriced; `null` otherwise. The
+ * suggestion follows what an item has sold for, so it can be the lowest
+ * price on offer by a distance, and only the player can say whether to
+ * ask for more. It never refuses the send.
+ */
+under_ask: UnderAsk | null,
 /**
  * The live asks as read: the one worth competing with, and a skipped
  * troll undercut. `null` before a check or when it failed.
@@ -1160,7 +1196,12 @@ export type SellFilterRow = { name: string, count: JsNumber, type: string | null
 /**
  * `null` is no individual copy at all, which always shows.
  */
-kept_lvl: JsNumber | null, leveled: JsNumber, subtype: string | null, avg: JsNumber, low_sell: JsNumber, top_buy: JsNumber, ratio: JsNumber, vol: JsNumber, median_90d: JsNumber, low5_avg: JsNumber, ducats: JsNumber | null,
+kept_lvl: JsNumber | null, leveled: JsNumber, subtype: string | null, avg: JsNumber, low_sell: JsNumber, top_buy: JsNumber, ratio: JsNumber, vol: JsNumber,
+/**
+ * With `median_90d` and `thin_median`, what the clearing price checks the
+ * ask against. Absent reads as no figure.
+ */
+median_now?: JsNumber, median_90d: JsNumber, thin_median?: JsNumber, low5_avg: JsNumber, ducats: JsNumber | null,
 /**
  * Indices into the request's `tags`.
  */
@@ -1386,7 +1427,8 @@ listings?: number, };
 export type SessionRow = { component_limits: { [key in string]: number }, quantity: number, per_trade: number, platinum: number, trades: number, reason: string, bid: number | null,
 /**
  * The listing review's caution, when the row's price is more than the
- * band off the 48h average, under or over it. The row lists at the
+ * band off the 48h average, under or over it (over it only when some
+ * seller asks no more than that price). The row lists at the
  * market's price either way and says so before the review does; the
  * player decides.
  */
@@ -1453,9 +1495,95 @@ in_sets: { [key in string]: number }, };
 
 export type SetLinePart = { component: string, qty: number, };
 
+export type SetPickAction = "complete_set" | "sell_sets" | "list_parts" | "list_spares" | "wait";
+
+export type SetPickAnswer = { set_slug: string, action: SetPickAction,
+/**
+ * Sell says to wait on all the row lists, or on the set it completes.
+ */
+waits: boolean,
+/**
+ * What the row says to list is worth; everything it holds when it says
+ * to wait; the gain of completing a set.
+ */
+plat: number,
+/**
+ * The parts' share of `plat`.
+ */
+parts_plat: number,
+/**
+ * Sales in 48h of the slowest part the row lists; absent on a row that
+ * sells or completes sets, which shows the set's.
+ */
+sell_vol?: number,
+/**
+ * That part, when the row lists more than one: the others sell at least
+ * as fast.
+ */
+slowest_part?: string, };
+
+export type SetPickPart = { slug: string, count: number, act: Act | null, };
+
+export type SetPickRequest = { reco: SetReco,
+/**
+ * Sell's answer on the set, for a row that sells or completes sets.
+ */
+set_act: Act | null, parts: Array<SetPickPart>, };
+
+export type SetPicks = {
+/**
+ * Most valuable first, the rows that wait after the rest.
+ */
+rows: Array<SetPickAnswer>,
+/**
+ * What the rows say to list now, together: no set to complete, nothing
+ * that waits.
+ */
+to_list: number, };
+
 export type SetRecipe = { name: string, parts: Array<SetRecipePart>, };
 
 export type SetRecipePart = { slug: string, component_name: string, quantity?: number, };
+
+export type SetReco = { kind: SetRecoKind, set_slug: string, set_name: string,
+/**
+ * What one set would sell for: its clearing price, as Sell values it.
+ */
+set_price?: number, set_top_buy?: number, set_vol?: number, parts: Array<SetRecoPart>,
+/**
+ * What the owned parts would sell for on their own, at their clearing
+ * prices.
+ */
+parts_price?: number, missing?: Array<MissingSetPart>,
+/**
+ * What buying the missing parts costs: their lowest asks.
+ */
+missing_cost?: number, instant_uplift?: number, extras?: number, extras_plat?: number,
+/**
+ * Whole sets the owned parts make, on a row whose parts make one.
+ */
+sets?: number,
+/**
+ * The set-or-parts answer ([`sells_as_set`]) on a row whose parts make
+ * a whole set: true sells those sets, false sells every part. Absent
+ * when a price is unknown, and then the parts are sold as parts.
+ */
+set_wins?: boolean,
+/**
+ * The part copies the row lists as parts: the spares past the sets it
+ * sells, or every copy when the parts sell better.
+ */
+spares?: Array<SpareCopies>,
+/**
+ * What the row is worth at clearing prices: the uplift over the owned
+ * parts for a set to complete, otherwise what its sets and spares sell
+ * for.
+ */
+net_plat: number, };
+
+export type SetRecoKind = "near-complete" | "complete-with-extras" | "extras";
+
+export type SetRecoPart = { slug: string, name: string, count: number, required: number, low_sell: number, };
 
 export type SetToAllocate = { slug: string,
 /**
@@ -1468,10 +1596,10 @@ parts: { [key in string]: number },
  */
 takes_copies: boolean,
 /**
- * The set's lowest ask and 48h volume, for its set-or-parts answer
+ * The set's market figures, for its set-or-parts answer
  * ([`AllocatedSet::set_wins`]).
  */
-set_low_sell?: number, set_vol?: number, };
+market?: unknown, };
 
 export type SetVerdict = { wins: boolean,
 /**
@@ -1493,14 +1621,15 @@ export type SetVsPartsRequest = { set_price: number, parts_total: number, set_vo
 
 export type SnapshotTiers = { subtypes: Array<string>, ranked: unknown, };
 
-export type SoldItemTotal = { name: string, qty: number,
+export type SpareCopies = { slug: string, name: string, count: number,
 /**
- * Plat attributed to this item: whole-trade plat when it was the only
- * item given, else split evenly by quantity across the given items (a
- * complete set counting as one) - an honest approximation, labelled as
- * such in the UI.
+ * What one copy would sell for: its clearing price.
  */
-plat: number, trades: number, };
+price: number,
+/**
+ * Its sales in 48h.
+ */
+vol: number, };
 
 export type SpliceChoice = { recipe: SpliceRecipe,
 /**
@@ -1522,6 +1651,12 @@ export type SpliceRecipe = { result: string,
 name: string, ingredients: [string, string], scope: SpliceScope, };
 
 export type SpliceScope = "ranged" | "melee" | "all";
+
+export type StaleRewards = {
+/**
+ * Whole days since DE's list was read; none when that is unknown.
+ */
+days: number | null, };
 
 export type StockRankRequest = { stock: Array<BaroStock>,
 /**
@@ -1617,6 +1752,16 @@ remaining: JsNumber | null, };
 
 export type Unavailable = "no-data";
 
+export type UnderAsk = { ask: number,
+/**
+ * The figure the row shows as its average; `null` when it has none.
+ */
+sold: number | null,
+/**
+ * What `sold` is: the 48-hour average or the 90-day median.
+ */
+anchor: PriceAnchor, };
+
 export type VaultedRequest = {
 /**
  * `vault_status` in snapshot order.
@@ -1669,6 +1814,15 @@ avg: number,
  */
 vol?: number | null,
 /**
+ * The clearing price the suggestion was worked out from.
+ */
+clearing_price: number,
+/**
+ * The snapshot's lowest ask at the row's rank or size, compared with until
+ * a live check answers.
+ */
+low_sell: number,
+/**
  * The snapshot figures of the row's rank the rule can start from.
  */
 evidence?: PriceEvidence | null,
@@ -1704,33 +1858,15 @@ item?: unknown, apply_variant?: boolean, subtype?: string, rank?: number, };
 
 export type VisitPhase = "here" | "incoming" | "unknown";
 
-export type WebRequest = { "op": "select_picks", "input": PicksRequest } | { "op": "best_by_score", "input": BestRequest } | { "op": "browse_index", "input": BrowseIndexRequest } | { "op": "slug_name", "input": string } | { "op": "search_items", "input": SearchRequest } | { "op": "top_movers", "input": MoversRequest } | { "op": "vaulted_top", "input": VaultedRequest } | { "op": "disposition_changes", "input": DispositionRequest } | { "op": "handoff_sample", "input": HandoffRequest } | { "op": "find_bargains", "input": BargainsRequest } | { "op": "meta_drift", "input": MetaDriftRequest } | { "op": "surface_age", "input": SurfaceStampRequest } | { "op": "set_verdict", "input": SetVsPartsRequest } | { "op": "allocate_sets", "input": AllocateSetsRequest } | { "op": "year_views", "input": YearViewsRequest } | { "op": "row_identities", "input": IdentityRequest } | { "op": "market_tiers", "input": MarketTierRequest } | { "op": "untiered_history", "input": Array<TierFacts> } | { "op": "price_from_rule", "input": PriceRuleRequest } | { "op": "listing_price", "input": ListingPriceRequest } | { "op": "review_verdicts", "input": VerdictRequest } | { "op": "review_plan", "input": PlanRequest } | { "op": "assess_listings", "input": HealthRequest } | { "op": "select_drifted", "input": DriftRequest } | { "op": "interrupted_batch", "input": BatchRequest } | { "op": "compare_buyers", "input": BuyerCompareRequest } | { "op": "calendar_feed", "input": CalendarRequest } | { "op": "calendar_events", "input": CalendarRequest } | { "op": "sell_rows_put", "input": SellRowSet } | { "op": "sell_rows_drop", "input": number } | { "op": "sell_results", "input": SellResultsQuery } | { "op": "set_advice", "input": SetAdviceQuery } | { "op": "sell_tags", "input": SellRowsQuery } | { "op": "sell_empty_reason", "input": SellRowsQuery } | { "op": "tag_groups", "input": Array<string> } | { "op": "top_tags", "input": TopTagsRequest } | { "op": "split_by_trades", "input": TradeSplitRequest } | { "op": "select_session", "input": SessionRequest } | { "op": "refresh_candidates", "input": RefreshRequest } | { "op": "session_budget", "input": SessionBudgetRequest } | { "op": "ledger_totals", "input": Array<LedgerTrade> } | { "op": "ledger_since", "input": LedgerSinceRequest } | { "op": "sold_by_item", "input": LedgerLinesRequest } | { "op": "ledger_sets", "input": LedgerSetsRequest } | { "op": "ledger_shares", "input": LedgerSharesRequest } | { "op": "ledger_lines", "input": LedgerLinesRequest } | { "op": "top_sellers", "input": TopSellersRequest } | { "op": "weekly_sales", "input": WeeklySalesRequest } | { "op": "median_week", "input": Array<WeekPlat> } | { "op": "ducat_basket", "input": BasketRequest } | { "op": "baro_phase", "input": PhaseRequest } | { "op": "baro_stock_rank", "input": StockRankRequest } | { "op": "diff_owned", "input": DiffOwnedRequest } | { "op": "extract_rivens", "input": ExtractRivensRequest } | { "op": "read_rivens", "input": ReadRivensRequest } | { "op": "resolve_rivens", "input": ResolveRivensRequest } | { "op": "riven_rows", "input": RivenRowsRequest } | { "op": "riven_similarity", "input": RivenSimilarityRequest } | { "op": "spliced_traits", "input": null } | { "op": "appraise_riven", "input": AppraiseRequest } | { "op": "describe_riven_comps", "input": DescribeCompsRequest };
+export type WebRequest = { "op": "select_picks", "input": PicksRequest } | { "op": "best_by_score", "input": BestRequest } | { "op": "browse_index", "input": BrowseIndexRequest } | { "op": "slug_name", "input": string } | { "op": "search_items", "input": SearchRequest } | { "op": "top_movers", "input": MoversRequest } | { "op": "vaulted_top", "input": VaultedRequest } | { "op": "disposition_changes", "input": DispositionRequest } | { "op": "handoff_sample", "input": HandoffRequest } | { "op": "find_bargains", "input": BargainsRequest } | { "op": "meta_drift", "input": MetaDriftRequest } | { "op": "surface_age", "input": SurfaceStampRequest } | { "op": "set_verdict", "input": SetVsPartsRequest } | { "op": "allocate_sets", "input": AllocateSetsRequest } | { "op": "set_picks", "input": Array<SetPickRequest> } | { "op": "rank_relic_stacks", "input": Array<RelicStack> } | { "op": "year_views", "input": YearViewsRequest } | { "op": "row_identities", "input": IdentityRequest } | { "op": "market_tiers", "input": MarketTierRequest } | { "op": "untiered_history", "input": Array<TierFacts> } | { "op": "price_from_rule", "input": PriceRuleRequest } | { "op": "listing_price", "input": ListingPriceRequest } | { "op": "review_verdicts", "input": VerdictRequest } | { "op": "review_plan", "input": PlanRequest } | { "op": "assess_listings", "input": HealthRequest } | { "op": "select_drifted", "input": DriftRequest } | { "op": "interrupted_batch", "input": BatchRequest } | { "op": "compare_buyers", "input": BuyerCompareRequest } | { "op": "calendar_events", "input": CalendarRequest } | { "op": "sell_rows_put", "input": SellRowSet } | { "op": "sell_rows_drop", "input": number } | { "op": "sell_results", "input": SellResultsQuery } | { "op": "set_advice", "input": SetAdviceQuery } | { "op": "sell_tags", "input": SellRowsQuery } | { "op": "sell_empty_reason", "input": SellRowsQuery } | { "op": "tag_groups", "input": Array<string> } | { "op": "top_tags", "input": TopTagsRequest } | { "op": "split_by_trades", "input": TradeSplitRequest } | { "op": "select_session", "input": SessionRequest } | { "op": "refresh_candidates", "input": RefreshRequest } | { "op": "session_budget", "input": SessionBudgetRequest } | { "op": "ledger_totals", "input": Array<LedgerTrade> } | { "op": "ledger_since", "input": LedgerSinceRequest } | { "op": "ledger_sets", "input": LedgerSetsRequest } | { "op": "ledger_shares", "input": LedgerSharesRequest } | { "op": "ledger_lines", "input": LedgerLinesRequest } | { "op": "top_sellers", "input": TopSellersRequest } | { "op": "median_week", "input": Array<WeekPlat> } | { "op": "ducat_basket", "input": BasketRequest } | { "op": "baro_phase", "input": PhaseRequest } | { "op": "baro_stock_rank", "input": StockRankRequest } | { "op": "diff_owned", "input": DiffOwnedRequest } | { "op": "extract_rivens", "input": ExtractRivensRequest } | { "op": "read_rivens", "input": ReadRivensRequest } | { "op": "resolve_rivens", "input": ResolveRivensRequest } | { "op": "riven_rows", "input": RivenRowsRequest } | { "op": "riven_similarity", "input": RivenSimilarityRequest } | { "op": "spliced_traits", "input": null } | { "op": "appraise_riven", "input": AppraiseRequest } | { "op": "describe_riven_comps", "input": DescribeCompsRequest } | { "op": "riven_players_sample", "input": PlayersSampleRequest };
 
-export type WebResponse = { "op": "select_picks", "result": Array<number> } | { "op": "best_by_score", "result": Array<number> } | { "op": "browse_index", "result": BrowseNames } | { "op": "slug_name", "result": string } | { "op": "search_items", "result": Array<number> } | { "op": "top_movers", "result": Movers } | { "op": "vaulted_top", "result": Array<number> } | { "op": "disposition_changes", "result": Array<number> } | { "op": "handoff_sample", "result": Array<HandoffPick> } | { "op": "find_bargains", "result": Array<BargainLead> } | { "op": "meta_drift", "result": MetaDrift | null } | { "op": "surface_age", "result": SurfaceAge | null } | { "op": "set_verdict", "result": SetVerdict } | { "op": "allocate_sets", "result": SetAllocation } | { "op": "year_views", "result": Array<YearView> } | { "op": "row_identities", "result": Array<Identity> } | { "op": "market_tiers", "result": Array<MarketTierAnswer> } | { "op": "untiered_history", "result": Array<boolean> } | { "op": "price_from_rule", "result": number | null } | { "op": "listing_price", "result": number } | { "op": "review_verdicts", "result": Array<RowVerdict> } | { "op": "review_plan", "result": ReviewPlan } | { "op": "assess_listings", "result": HealthReport } | { "op": "select_drifted", "result": Array<DriftRow> } | { "op": "interrupted_batch", "result": InterruptedBatch | null } | { "op": "compare_buyers", "result": BuyerComparison } | { "op": "calendar_feed", "result": Array<FeedItem> } | { "op": "calendar_events", "result": Array<DatedEvent> } | { "op": "sell_rows_put", "result": number } | { "op": "sell_rows_drop", "result": boolean } | { "op": "sell_results", "result": Array<SellResult> } | { "op": "set_advice", "result": RowAdvice | null } | { "op": "sell_tags", "result": Array<AvailableTag> } | { "op": "sell_empty_reason", "result": EmptyReason } | { "op": "tag_groups", "result": Array<TagGroup> } | { "op": "top_tags", "result": Array<string> } | { "op": "split_by_trades", "result": TradeSplit } | { "op": "select_session", "result": SessionPlan } | { "op": "refresh_candidates", "result": Array<SessionCandidate> } | { "op": "session_budget", "result": SessionBudget } | { "op": "ledger_totals", "result": LedgerTotals } | { "op": "ledger_since", "result": Array<number> } | { "op": "sold_by_item", "result": Array<SoldItemTotal> } | { "op": "ledger_sets", "result": Array<LedgerSet> } | { "op": "ledger_shares", "result": Array<ItemShare> } | { "op": "ledger_lines", "result": Array<Array<LedgerLine>> } | { "op": "top_sellers", "result": TopSellers } | { "op": "weekly_sales", "result": Array<WeekTotal> } | { "op": "median_week", "result": number | null } | { "op": "ducat_basket", "result": DucatBasket } | { "op": "baro_phase", "result": BaroPhase } | { "op": "baro_stock_rank", "result": Array<RankedStock> } | { "op": "diff_owned", "result": Array<[string, number]> } | { "op": "extract_rivens", "result": Array<OwnedRiven> } | { "op": "read_rivens", "result": Array<OwnedRiven> } | { "op": "resolve_rivens", "result": Array<number | null> } | { "op": "riven_rows", "result": Array<RivenRow> } | { "op": "riven_similarity", "result": Array<number | null> } | { "op": "spliced_traits", "result": Array<string> } | { "op": "appraise_riven", "result": Appraisal } | { "op": "describe_riven_comps", "result": CompsSampleRead };
+export type WebResponse = { "op": "select_picks", "result": Array<number> } | { "op": "best_by_score", "result": Array<number> } | { "op": "browse_index", "result": BrowseNames } | { "op": "slug_name", "result": string } | { "op": "search_items", "result": Array<number> } | { "op": "top_movers", "result": Movers } | { "op": "vaulted_top", "result": Array<number> } | { "op": "disposition_changes", "result": Array<number> } | { "op": "handoff_sample", "result": Array<HandoffPick> } | { "op": "find_bargains", "result": Array<BargainLead> } | { "op": "meta_drift", "result": MetaDrift | null } | { "op": "surface_age", "result": SurfaceAge | null } | { "op": "set_verdict", "result": SetVerdict } | { "op": "allocate_sets", "result": SetAllocation } | { "op": "set_picks", "result": SetPicks } | { "op": "rank_relic_stacks", "result": Array<number> } | { "op": "year_views", "result": Array<YearView> } | { "op": "row_identities", "result": Array<Identity> } | { "op": "market_tiers", "result": Array<MarketTierAnswer> } | { "op": "untiered_history", "result": Array<boolean> } | { "op": "price_from_rule", "result": number | null } | { "op": "listing_price", "result": number } | { "op": "review_verdicts", "result": Array<RowVerdict> } | { "op": "review_plan", "result": ReviewPlan } | { "op": "assess_listings", "result": HealthReport } | { "op": "select_drifted", "result": Array<DriftRow> } | { "op": "interrupted_batch", "result": InterruptedBatch | null } | { "op": "compare_buyers", "result": BuyerComparison } | { "op": "calendar_events", "result": Array<DatedEvent> } | { "op": "sell_rows_put", "result": number } | { "op": "sell_rows_drop", "result": boolean } | { "op": "sell_results", "result": Array<SellResult> } | { "op": "set_advice", "result": RowAdvice | null } | { "op": "sell_tags", "result": Array<AvailableTag> } | { "op": "sell_empty_reason", "result": EmptyReason } | { "op": "tag_groups", "result": Array<TagGroup> } | { "op": "top_tags", "result": Array<string> } | { "op": "split_by_trades", "result": TradeSplit } | { "op": "select_session", "result": SessionPlan } | { "op": "refresh_candidates", "result": Array<SessionCandidate> } | { "op": "session_budget", "result": SessionBudget } | { "op": "ledger_totals", "result": LedgerTotals } | { "op": "ledger_since", "result": Array<number> } | { "op": "ledger_sets", "result": Array<LedgerSet> } | { "op": "ledger_shares", "result": Array<ItemShare> } | { "op": "ledger_lines", "result": Array<Array<LedgerLine>> } | { "op": "top_sellers", "result": TopSellers } | { "op": "median_week", "result": number | null } | { "op": "ducat_basket", "result": DucatBasket } | { "op": "baro_phase", "result": BaroPhase } | { "op": "baro_stock_rank", "result": Array<RankedStock> } | { "op": "diff_owned", "result": Array<[string, number]> } | { "op": "extract_rivens", "result": Array<OwnedRiven> } | { "op": "read_rivens", "result": Array<OwnedRiven> } | { "op": "resolve_rivens", "result": Array<number | null> } | { "op": "riven_rows", "result": Array<RivenRow> } | { "op": "riven_similarity", "result": Array<number | null> } | { "op": "spliced_traits", "result": Array<string> } | { "op": "appraise_riven", "result": Appraisal } | { "op": "describe_riven_comps", "result": CompsSampleRead } | { "op": "riven_players_sample", "result": PlayersSample };
 
 export type WeekPlat = { plat: number,
 /**
  * The current week, still running.
  */
 partial: boolean, };
-
-export type WeekTotal = {
-/**
- * Local midnight on the Monday that starts the week, in ms.
- */
-start: number, plat: number, sales: number,
-/**
- * The current week, still running: a short bar is not a drop.
- */
-partial: boolean, };
-
-export type WeeklySalesRequest = { trades: Array<DatedTrade>,
-/**
- * The weeks' local boundaries in epoch ms, ascending: each week's start,
- * then the end of the current one. Only the page knows the time zone,
- * so it steps them by calendar date.
- */
-bounds: Array<number>, };
 
 export type YearStats = { latest: number, latestIdx: number, baseline: number, deltaPct: number | null, high: number, low: number, tradedDays: number, };
 
@@ -1773,6 +1909,8 @@ export const MAX_HEALTH_TOLERANCE = 100 as const;
 export const LIQUID_VOL = 5 as const;
 
 export const MIN_PICK_SCORE = 20 as const;
+
+export const MIN_PICK_VOL = 3 as const;
 
 export const REFINE_WORTH_IT = 0.15 as const;
 

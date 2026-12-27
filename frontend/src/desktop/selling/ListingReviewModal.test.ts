@@ -52,6 +52,52 @@ describe('ListingReviewModal', () => {
     ));
   });
 
+  it('says a row Sell waits on is left out only while it is', async () => {
+    const wait = { act: 'wait' as const, basis: 'calendar' as const, overruled: false };
+    openModal({ rows: [{ ...rows[0], row_advice: wait }, { ...rows[1], row_advice: wait, chosen: true }] });
+    expect(screen.getAllByText('Advice: wait. Left out unless you tick it.')).toHaveLength(1);
+    expect(screen.getAllByText('Advice: wait. Ticked, so it will be listed.')).toHaveLength(1);
+    await fireEvent.click(screen.getByLabelText('Include Accelerated Blast'));
+    expect(screen.queryByText(/Left out unless/)).toBeNull();
+    // Listed on its own, a row starts ticked too.
+    cleanup();
+    openModal({ rows: [{ ...rows[0], row_advice: wait }] });
+    expect(screen.getByText('Advice: wait. Ticked, so it will be listed.')).toBeTruthy();
+  });
+
+  // One set and five more Links: the review opens at five, says why, and says
+  // it plainer once the quantity reaches the set's own copy.
+  it('says how many copies a set needs, and when the quantity takes them', async () => {
+    const link = { slug: 'akjagara_prime_link', name: 'Akjagara Prime Link', owned: 6, sellable: 6, breaks_set: 1, proposed_quantity: 5, low_sell: 5, avg_price: 5, clearing_price: 5 };
+    openModal({ rows: [link] });
+    const spare = '1 copy belongs to a set that sells better whole. Listing it breaks the set.';
+    const taken = 'This quantity takes 1 copy from a set that sells better whole. Listing it breaks the set.';
+    const quantity = screen.getByLabelText(/Quantity for Akjagara Prime Link/) as HTMLInputElement;
+    expect(quantity.value).toBe('5');
+    expect(screen.getByText(spare)).toBeTruthy();
+    expect(document.getElementById(quantity.getAttribute('aria-describedby')!)?.textContent).toBe(spare);
+    await fireEvent.input(quantity, { target: { value: '6' } });
+    expect(screen.getByText(taken)).toBeTruthy();
+    expect(screen.queryByText(spare)).toBeNull();
+    cleanup();
+    // Two more copies on its own open order: six to list, two of them the sets'.
+    openModal({ rows: [{ ...link, sellable: 4, breaks_set: 2, listed: 2, proposed_quantity: 5 }] });
+    expect(screen.getByText('This quantity takes 1 copy from a set that sells better whole. Listing it breaks the set.')).toBeTruthy();
+    cleanup();
+    openModal();
+    expect(screen.queryByText(/sells better whole/)).toBeNull();
+  });
+
+  // What takes the copy comes first, then what it may earn, then the listing.
+  it('keeps every note of one row, in a fixed order', () => {
+    openModal({ rows: [{ slug: 'arcane_energize', name: 'Arcane Energize', owned: 9, sellable: 7, listed: 2, bulk: true, breaks_set: 1, proposed_quantity: 9,
+      low_sell: 50, avg_price: 20, clearing_price: 20, row_advice: { act: 'wait', basis: 'calendar' } }] });
+    const cell = screen.getByText(/takes 1 copy from a set/).closest('td')!;
+    const notes = [/^This quantity takes 1 copy/, /^Advice/, /^Lowest ask 50p, sold for about 20p/, /a lot$/, /^2 already listed/];
+    const lines = [...cell.querySelectorAll('br + span')].map(line => line.textContent ?? '');
+    expect(lines.map((line, i) => notes[i]?.test(line) ? 'ok' : line)).toEqual(notes.map(() => 'ok'));
+  });
+
   // A bulk listing goes out in the lot the Sell pane counted its trades with,
   // not one the order planner picks unseen: 9 copies, 3 a trade.
   it('shows and sends a bulk row in the lot its quantity divides into', async () => {
@@ -106,13 +152,49 @@ describe('ListingReviewModal', () => {
     await fireEvent.input(price, { target: { value: '9' } });
     expect((send as HTMLButtonElement).disabled).toBe(true);
     expect(price.getAttribute('aria-invalid')).toBe('true');
-    const why = "Far under the snapshot's lowest ask (30p), so the send refuses it as a likely wrong item. 10p or more passes.";
+    const why = "Far under what this item goes for in the snapshot (30p), so the send refuses it as a likely wrong item. 10p or more passes.";
     expect(document.getElementById(price.getAttribute('aria-describedby') ?? '')?.textContent).toBe(why);
     expect(price.getAttribute('title')).toBe(why);
     expect(screen.getByText(`Ash Prime Blueprint: ${why}`).classList.contains('refusal')).toBe(true);
     await fireEvent.input(price, { target: { value: '10' } });
     expect((send as HTMLButtonElement).disabled).toBe(false);
     expect(price.getAttribute('aria-invalid')).toBeNull();
+  });
+
+  // Athodai Receiver on 22 December: a player who never hovers the price field
+  // listed 20p under the cheapest seller without seeing there was a choice.
+  it('says in the row when the lowest ask is well over the price, until the price is not', async () => {
+    const row = { ...rows[1], low_sell: 50, avg_price: 19.8, volume_48h: 21, clearing_price: 29.7 };
+    openModal({ rows: [row] });
+    const line = 'Lowest ask 50p, sold for about 20p: you may be able to ask more';
+    expect(screen.getByText(line).closest('td')?.textContent).toContain('Ash Prime Blueprint');
+    const price = screen.getByLabelText('Price for Ash Prime Blueprint, platinum');
+    await fireEvent.input(price, { target: { value: '50' } });
+    expect(screen.queryByText(line)).toBeNull();
+    cleanup();
+    openModal({ rows: [{ ...row, avg_price: 0 }] });
+    expect(screen.getByText('Lowest ask 50p: you may be able to ask more')).toBeTruthy();
+    cleanup();
+    openModal({ rows: [{ ...row, low_sell: 30 }] });
+    expect(screen.queryByText(/^Lowest ask/)).toBeNull();
+  });
+
+  it("says why a Trade Session's price can sit under the asks", () => {
+    openModal({ rows: [{ ...rows[1], session: { snapshot_id: 1, utc_day: 20774, budget: 3 } }] });
+    expect(screen.getByText(/checked against recent sales, so an ask far above them can't pull it up/)).toBeTruthy();
+  });
+
+  // Arcane Swindle Helmet opens with both: far off its average, and well
+  // under the cheapest seller.
+  it('reads two cautions on one price as two sentences', () => {
+    openModal({ rows: [{ ...rows[1], low_sell: 599, avg_price: 799, volume_48h: 1, clearing_price: 450 }] });
+    expect(screen.getByLabelText('Price for Ash Prime Blueprint, platinum').getAttribute('title')).toBe(
+      'More than 30% off the 48h average (799p) - double-check before sending. Your price (450p) is well under the lowest ask (599p), while the item sold for 799p on average in the last 48h: you may be able to ask for more.');
+  });
+
+  it('introduces a suggested price as checked against a high ask as well as a low one', () => {
+    openModal();
+    expect(screen.getByText(/lone troll listing can't drag it down and an ask far above recent sales can't pull it up/)).toBeTruthy();
   });
 
   // The snapshot gives an item with no trade in 48 hours its 90-day median as
@@ -469,18 +551,18 @@ describe('ListingReviewModal under a price rule', () => {
     expect(screen.getByRole('button', { name: 'Price by my rule' }).getAttribute('title')).toContain('Lowest ask −1p');
   });
 
-  // The live book crashed under a third of the snapshot's ask: the click still
+  // The live book crashed under a third of the snapshot's price: the click still
   // sets it, and the tooltip says why the send will refuse it.
   it('says why a live price the send would refuse is refused', async () => {
     installTauri(vi.fn(async (cmd: string, args: { queries: Array<{ slug: string; rank: number; subtype: string | null }> }) => cmd === 'wfm_access_status' ? null
       : args.queries.map((q) => ({ slug: q.slug, rank: q.rank, subtype: q.subtype, sells: [9, 10], buys: [], low_sell: 9, top_buy: null, error: null }))), undefined);
-    openModal({ rows: [{ ...ruled[0], low_sell: 30 }] });
+    openModal({ rows: [{ ...ruled[0], low_sell: 30, clearing_price: 30 }] });
     await fireEvent.click(screen.getByRole('button', { name: /Check live prices/ }));
     const ask = await screen.findByRole('button', { name: '9p' });
-    expect(ask.getAttribute('title')).toContain("The send refuses that price: it is under a third of the snapshot's lowest ask (30p)");
+    expect(ask.getAttribute('title')).toContain("The send refuses that price: it is under a third of what this item goes for in the snapshot (30p)");
     expect(ask.getAttribute('title')).toContain('10p or more passes.');
     cleanup();
-    openModal({ rows: [{ ...ruled[0], low_sell: 12 }] });
+    openModal({ rows: [{ ...ruled[0], low_sell: 12, clearing_price: 12 }] });
     await fireEvent.click(screen.getByRole('button', { name: /Check live prices/ }));
     expect((await screen.findByRole('button', { name: '9p' })).getAttribute('title')).not.toContain('The send refuses');
   });

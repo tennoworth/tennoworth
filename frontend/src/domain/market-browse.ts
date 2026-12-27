@@ -5,6 +5,7 @@
 
 import type { Market, MarketItemEntry, RivenDispoChange, VaultStatus } from '../contracts/data';
 import { declaredMarket } from './declared-market';
+import { scoringEntry } from './market';
 import { call, native } from './native';
 
 /** A single item row rendered by the browser (search, movers, vaulted). */
@@ -190,11 +191,12 @@ export function dispositionChanges(market: Market | null | undefined, limit = 12
  *  fill (owned · priority · stack value), with SAMPLE owned counts so the
  *  landing can show what a completed row looks like. The pipeline picks the
  *  rows and scores them with the desktop's priority (`handoff_sample`); stack
- *  value remains owned × avg. */
+ *  value is owned × clearing price, as the desktop's is. */
 export interface HandoffRow extends BrowseRow {
   owned: number;
   score: number;
-  potential: number;
+  /** null when the item has no price. */
+  potential: number | null;
 }
 
 export function handoffSample(
@@ -206,11 +208,10 @@ export function handoffSample(
   if (!items || !Array.isArray(picks)) return [];
   const backed = picks.filter((pick) => pick && typeof pick.slug === 'string' && items[pick.slug]);
   const kept = call({ op: 'handoff_sample', input: {
-    picks: backed.map((pick) => ({ owned: pick.owned, score: pick.score, avg: toNumber(items[pick.slug]!.avg) })),
+    picks: backed.map((pick) => ({ owned: pick.owned, score: pick.score, item: scoringEntry(items[pick.slug]!) })),
   } });
   return kept.map(({ at, owned, score, potential }) => {
     const { slug } = backed[at]!;
-    // A non-numeric avg multiplies to NaN, which JSON carries as null.
-    return { ...toRow(index, slug, items[slug]!, market?.vault_status?.[slug]), owned, score, potential: potential ?? Number.NaN };
+    return { ...toRow(index, slug, items[slug]!, market?.vault_status?.[slug]), owned, score, potential };
   });
 }

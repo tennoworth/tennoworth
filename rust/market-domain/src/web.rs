@@ -15,7 +15,10 @@ use crate::listing::{
     PriceRuleRequest,
 };
 use crate::math::sell_priority::{self, PickCandidate};
-use crate::rivens::appraise::{Appraisal, AppraiseRequest, CompsSampleRead, DescribeCompsRequest};
+use crate::rivens::appraise::{
+    Appraisal, AppraiseRequest, CompsSampleRead, DescribeCompsRequest, PlayersSample,
+    PlayersSampleRequest,
+};
 use crate::rivens::{
     self, ExtractRivensRequest, OwnedRiven, ReadRivensRequest, ResolveRivensRequest, RivenRow,
     RivenRowsRequest, RivenSimilarityRequest,
@@ -226,6 +229,14 @@ web_operations! {
     AllocateSets: planners::AllocateSetsRequest => planners::SetAllocation = |input: planners::AllocateSetsRequest| Ok::<_, String>(
         planners::allocate_sets(&input)
     ),
+    #[cfg(feature = "desktop-views")]
+    SetPicks: Vec<planners::SetPickRequest> => planners::SetPicks = |input: Vec<planners::SetPickRequest>| Ok::<_, String>(
+        planners::set_picks(&input)
+    ),
+    #[cfg(feature = "desktop-views")]
+    RankRelicStacks: Vec<planners::RelicStack> => Vec<usize> = |input: Vec<planners::RelicStack>| Ok::<_, String>(
+        planners::rank_relic_stacks(&input)
+    ),
     YearViews: YearViewsRequest => Vec<YearView> = |input: YearViewsRequest| Ok::<_, String>(advisor::year_views(&input)),
     #[cfg(feature = "desktop-views")]
     RowIdentities: crate::holdings::IdentityRequest => Vec<crate::holdings::Identity> = |input: crate::holdings::IdentityRequest| Ok::<_, String>(
@@ -267,9 +278,6 @@ web_operations! {
     #[cfg(feature = "desktop-views")]
     CompareBuyers: BuyerCompareRequest => BuyerComparison = |input: BuyerCompareRequest| Ok::<_, String>(
         buyers::compare_buyers(&input)
-    ),
-    CalendarFeed: calendar::CalendarRequest => Vec<calendar::feed::FeedItem> = |input: calendar::CalendarRequest| Ok::<_, String>(
-        calendar::feed::build(&input.market, input.owned.as_deref(), input.now)
     ),
     CalendarEvents: calendar::CalendarRequest => Vec<calendar::events::DatedEvent> = |input: calendar::CalendarRequest| Ok::<_, String>(
         calendar::events::build(&input.market, &input.feed, input.owned.as_deref(), input.now)
@@ -328,10 +336,6 @@ web_operations! {
         ledger::since(&input)
     ),
     #[cfg(feature = "desktop-views")]
-    SoldByItem: ledger::LedgerLinesRequest => Vec<ledger::SoldItemTotal> = |input: ledger::LedgerLinesRequest| Ok::<_, String>(
-        ledger::sold_by_item(&input)
-    ),
-    #[cfg(feature = "desktop-views")]
     LedgerSets: ledger::LedgerSetsRequest => Vec<ledger::LedgerSet> = |input: ledger::LedgerSetsRequest| Ok::<_, String>(
         ledger::ledger_sets(&input)
     ),
@@ -346,10 +350,6 @@ web_operations! {
     #[cfg(feature = "desktop-views")]
     TopSellers: ledger::TopSellersRequest => ledger::TopSellers = |input: ledger::TopSellersRequest| Ok::<_, String>(
         ledger::top_sellers(&input)
-    ),
-    #[cfg(feature = "desktop-views")]
-    WeeklySales: ledger::WeeklySalesRequest => Vec<ledger::WeekTotal> = |input: ledger::WeeklySalesRequest| Ok::<_, String>(
-        ledger::weekly_sales(&input)
     ),
     #[cfg(feature = "desktop-views")]
     MedianWeek: Vec<ledger::WeekPlat> => Option<f64> = |input: Vec<ledger::WeekPlat>| Ok::<_, String>(
@@ -391,6 +391,10 @@ web_operations! {
     DescribeRivenComps: DescribeCompsRequest => CompsSampleRead = |input: DescribeCompsRequest| {
         Ok::<_, String>(rivens::appraise::describe_comps(&input.comps, input.now_ms))
     },
+    #[cfg(feature = "desktop-views")]
+    RivenPlayersSample: PlayersSampleRequest => PlayersSample = |input: PlayersSampleRequest| Ok::<_, String>(
+        rivens::appraise::players_sample(&input)
+    ),
 }
 
 #[cfg(test)]
@@ -430,7 +434,7 @@ mod tests {
         );
         // The page sends the snapshot's entry as is; fields the price position
         // does not read are ignored. A dip near the 90-day low says wait.
-        let dip = json!({ "vol": 20, "low_sell": 110, "median_now": 110, "donch_top_90d": 200,
+        let dip = json!({ "vol": 20, "low_sell": 110, "median_now": 110, "median_90d": 150, "donch_top_90d": 200,
             "donch_bot_90d": 100, "name": "Akbolto Prime Set", "trend": "up" });
         assert_eq!(
             answer("neutral", json!({ "kind": "settled" }), dip),
@@ -616,6 +620,7 @@ mod tests {
             ),
             ("LIQUID_VOL", sell_priority::LIQUID_VOL.to_string()),
             ("MIN_PICK_SCORE", sell_priority::MIN_PICK_SCORE.to_string()),
+            ("MIN_PICK_VOL", sell_priority::MIN_PICK_VOL.to_string()),
             (
                 "REFINE_WORTH_IT",
                 crate::planners::REFINE_WORTH_IT.to_string(),

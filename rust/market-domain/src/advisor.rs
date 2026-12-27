@@ -231,6 +231,22 @@ pub struct AdvisorRequest {
     pub history: Option<Value>,
     pub now_ms: f64,
 }
+/// Whether the year of price history stood behind an [`AdviceAnswer`].
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, TS, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum HistoryState {
+    Current,
+    /// Its first download since the app started has not finished.
+    Loading,
+    /// None, or none recent enough: advice rests on the calendar and the
+    /// snapshot's 90-day prices, and the player is told.
+    Missing,
+}
+#[derive(Clone, Debug, Deserialize, Serialize, TS, PartialEq)]
+pub struct AdviceAnswer {
+    pub verdicts: BTreeMap<String, Verdict>,
+    pub history: HistoryState,
+}
 /// What [`advise_slugs`] reads of an [`AdvisorRequest`], borrowed.
 #[derive(Clone, Copy, Debug)]
 pub struct AdvisorInput<'a> {
@@ -258,6 +274,29 @@ const VAULT_SOON_DAYS: f64 = 60.0;
 const UNVAULT_SELL_DAYS: f64 = 90.0;
 
 const YEAR_HIGH_PCT_CAP: f64 = 999.0;
+
+/// How many days back a price history may end and still decide advice; the
+/// measurements behind it are in `tests/fixtures/advisor/history-age.json`.
+pub const MAX_HISTORY_AGE_DAYS: i64 = 5;
+
+/// The history, unless it ends more than [`MAX_HISTORY_AGE_DAYS`] ago: an old
+/// one would report a fall that is over as the last 30 days.
+pub fn current_history(history: Option<&Value>, now_ms: f64) -> Option<&Value> {
+    let last_day_ms = |h: &Value| {
+        string(h, "through").and_then(date_ms).or_else(|| {
+            let entries = h.get("items")?.as_object()?.values();
+            let days = entries
+                .filter_map(|series| Some(series.get("median")?.as_array()?.len()))
+                .max()?;
+            Some(date_ms(string(h, "start")?)? + (days as f64 - 1.0) * 86_400_000.0)
+        })
+    };
+    history.filter(|h| {
+        last_day_ms(h).is_some_and(|last| {
+            ((now_ms - last) / 86_400_000.0).floor() <= MAX_HISTORY_AGE_DAYS as f64
+        })
+    })
+}
 
 fn days_since(date: Option<&str>, now: f64) -> Option<f64> {
     Some(((now - date_ms(date?)?) / 86_400_000.0).floor())
@@ -601,8 +640,48 @@ fn part_to_set(market: &Value) -> BTreeMap<String, String> {
     }
     mapping
 }
-pub fn advise_owned(request: AdvisorRequest) -> BTreeMap<String, Verdict> {
-    advise_slugs(
+/// The slugs among `slugs` the prime calendar can give a verdict on: price
+/// history is read for these alone, which is about a fifth of the items traded.
+pub fn dated_slugs<'a>(
+    market: &Value,
+    slugs: impl IntoIterator<Item = &'a String>,
+) -> BTreeSet<String> {
+    let mapping = part_to_set(market);
+    let primes = market.get("calendar").and_then(|c| c.get("primes"));
+    slugs
+        .into_iter()
+        .filter(|slug| {
+            mapping
+                .get(*slug)
+                .and_then(|set| primes?.get(set))
+                .is_some_and(Value::is_object)
+        })
+        .cloned()
+        .collect()
+}
+/// The part of a snapshot the advisor reads, for a caller that keeps it.
+pub fn advice_market(market: &Value) -> Value {
+    let items: serde_json::Map<String, Value> = market
+        .get("items")
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .map(|(slug, item)| {
+            let price = |key: &str| item.get(key).cloned().unwrap_or_default();
+            let prices = serde_json::json!({
+                "median_now": price("median_now"), "median_90d": price("median_90d"),
+            });
+            (slug.clone(), prices)
+        })
+        .collect();
+    let part = |key: &str| market.get(key).cloned().unwrap_or_default();
+    serde_json::json!({
+        "updated_at": part("updated_at"), "items": items, "calendar": part("calendar"),
+        "set_to_parts": part("set_to_parts"), "relic_rewards": part("relic_rewards"),
+    })
+}
+pub fn advise_owned(request: AdvisorRequest) -> AdviceAnswer {
+    advice(
         &request.slugs,
         AdvisorInput {
             market: &request.market,
@@ -611,9 +690,24 @@ pub fn advise_owned(request: AdvisorRequest) -> BTreeMap<String, Verdict> {
         },
     )
 }
-/// [`advise_owned`] over a borrowed snapshot, for a caller that holds the
+/// The verdicts, and whether the price history was recent enough to use.
+pub fn advice(slugs: &[String], request: AdvisorInput<'_>) -> AdviceAnswer {
+    AdviceAnswer {
+        history: if current_history(request.history, request.now_ms).is_some() {
+            HistoryState::Current
+        } else {
+            HistoryState::Missing
+        },
+        verdicts: advise_slugs(slugs, request),
+    }
+}
+/// The verdicts over a borrowed snapshot, for a caller that holds the
 /// market already and would otherwise copy all of it into a request.
 pub fn advise_slugs(slugs: &[String], request: AdvisorInput<'_>) -> BTreeMap<String, Verdict> {
+    let request = AdvisorInput {
+        history: current_history(request.history, request.now_ms),
+        ..request
+    };
     let mapping = part_to_set(request.market);
     let reprint = current_reprint(request.market, &mapping);
     let mut out = BTreeMap::new();
@@ -730,6 +824,84 @@ pub fn validate_advisor_request(request: &AdvisorRequest) -> Result<(), String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// A set its Resurgence is reprinting while its price falls: Sell now only
+    /// with a history recent enough to say so.
+    #[test]
+    fn a_history_past_the_age_limit_decides_nothing() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/advisor/history-age.json"
+        ))
+        .unwrap();
+        assert_eq!(fixture["max_days"], MAX_HISTORY_AGE_DAYS);
+        let now_ms = date_ms(string(&fixture, "now").unwrap()).unwrap();
+        let market = serde_json::json!({
+            "items": {"ash_prime_set": {"median_now": 70}},
+            "set_to_parts": {"ash_prime_set": {"parts": []}},
+            "calendar": {"primes": {"ash_prime_set": {"vaulted": true}},
+                "resurgence_current": {"sets": ["ash_prime_set"], "from": "2026-08-01", "to": "2026-09-30"}},
+        });
+        let median: Vec<u32> = [100; 15].into_iter().chain([70; 15]).collect();
+        for case in fixture["cases"].as_array().unwrap() {
+            let history = serde_json::json!({
+                "start": case.get("start").cloned().unwrap_or("2026-07-21".into()),
+                "through": case["through"],
+                "items": {"ash_prime_set": {"median": median}},
+            });
+            let input = AdvisorInput {
+                market: &market,
+                history: Some(&history),
+                now_ms,
+            };
+            let current = case["current"].as_bool().unwrap();
+            let name = &case["name"];
+            let verdict = &advise_slugs(&["ash_prime_set".into()], input)["ash_prime_set"];
+            assert_eq!(verdict.advice == Advice::SellNow, current, "{name}");
+            assert_eq!(
+                current_history(input.history, now_ms).is_some(),
+                current,
+                "{name}"
+            );
+        }
+    }
+
+    /// The desktop keeps this share of the snapshot between questions.
+    #[test]
+    fn the_advice_share_of_a_snapshot_answers_as_the_whole() {
+        let market: Value =
+            serde_json::from_str(include_str!("../../../frontend/public/market.json")).unwrap();
+        let slugs: Vec<String> = market["items"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect();
+        let now_ms = date_ms(string(&market, "updated_at").unwrap()).unwrap();
+        let ask = |market: &Value| {
+            advise_slugs(
+                &slugs,
+                AdvisorInput {
+                    market,
+                    history: None,
+                    now_ms,
+                },
+            )
+        };
+        let whole = ask(&market);
+        assert!(whole.len() > 100);
+        assert_eq!(ask(&advice_market(&market)), whole);
+        let mut relics = market.clone();
+        let (relic, table) = relics["relic_rewards"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .next()
+            .unwrap();
+        let relic = relic.clone();
+        assert_eq!(advice_market(&relics)["relic_rewards"][&relic], *table);
+        relics["relic_rewards"] = Value::Null;
+        assert!(advice_market(&relics)["relic_rewards"].is_null());
+    }
+
     #[test]
     fn numeric_boundary_contract() {
         let cases: Value = serde_json::from_str(include_str!(
@@ -755,7 +927,7 @@ mod tests {
                 validation.unwrap();
                 let result = advise_owned(serde_json::from_value(case["input"].clone()).unwrap());
                 assert_eq!(
-                    serde_json::to_value(result).unwrap(),
+                    serde_json::to_value(result.verdicts).unwrap(),
                     case["legacy"]["result"]
                 );
             }
@@ -790,8 +962,26 @@ mod tests {
         for case in cases.as_array().unwrap() {
             let request = serde_json::from_value(case["request"].clone()).unwrap();
             validate_advisor_request(&request).unwrap();
-            let actual = serde_json::to_value(advise_owned(request)).unwrap();
+            let actual = serde_json::to_value(advise_owned(request).verdicts).unwrap();
             assert_eq!(actual, case["expected"], "{}", case["name"]);
+        }
+    }
+    // Every item the advisor answers for is dated, so leaving out the history of
+    // the rest cannot change a verdict.
+    #[test]
+    fn the_dated_slugs_are_the_ones_with_a_verdict() {
+        let cases: Value = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/advisor/verdicts.json"
+        ))
+        .unwrap();
+        for case in cases.as_array().unwrap() {
+            let mut request: AdvisorRequest =
+                serde_json::from_value(case["request"].clone()).unwrap();
+            request.slugs.push("plain_mod".into());
+            let dated = dated_slugs(&request.market, &request.slugs);
+            let answered: BTreeSet<String> = advise_owned(request).verdicts.into_keys().collect();
+            assert!(dated.is_superset(&answered), "{}", case["name"]);
+            assert!(!dated.contains("plain_mod"), "{}", case["name"]);
         }
     }
     #[test]

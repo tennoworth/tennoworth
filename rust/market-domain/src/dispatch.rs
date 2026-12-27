@@ -1,7 +1,6 @@
 //! A single registry couples native operations with their input and output types.
 use crate::{advisor::*, baro::*, inventory::*, planners::*, scoring::*, trade_session::*};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 use ts_rs::TS;
 
 macro_rules! operations {
@@ -27,7 +26,7 @@ operations! {
     NormalizeInventory: InventoryRequest => NormalizedInventory = normalize_inventory,
     ScoreInventory: ScoreInventoryRequest => Vec<ScoredInventoryFact> = score_inventory,
     TradeSession: SessionRequest => SessionPlan = |input| Ok::<_, String>(select_session(input)),
-    Advisor: AdvisorRequest => BTreeMap<String, Verdict> = |input| Ok::<_, String>(advise_owned(input)),
+    Advisor: AdvisorRequest => AdviceAnswer = |input| Ok::<_, String>(advise_owned(input)),
     History: HistoryRequest => HistoryAnalysis = |input| Ok::<_, String>(analyze_history(input)),
     RelicPlan: PlannerRequest => Vec<RelicPlanEntry> = |input| Ok::<_, String>(relic_plan(&input)),
     SetRecos: PlannerRequest => Vec<SetReco> = |input| Ok::<_, String>(set_recos(&input)),

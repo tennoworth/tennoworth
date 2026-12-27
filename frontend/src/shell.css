@@ -304,6 +304,7 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    scroll-padding-block: 2rem;
     display: flex;
     flex-direction: column;
   }
@@ -342,7 +343,7 @@
   /* Drawn inside: the view list scrolls, and an outer ring was clipped to two
      lines that read as separators. */
   .nav-item:focus-visible[data-shell] { outline-offset: -2px; }
-  .nav-item.active:focus-visible[data-shell] { outline-color: var(--on-ink); }
+  .nav-item.active:focus-visible[data-shell] { outline-color: var(--on-ink); outline-offset: -4px; }
   .nav-item.active[data-shell] {
     color: var(--fg);
     border-left-color: var(--accent);
@@ -838,7 +839,9 @@
   .set-table td.set-name a[data-shell] { font-weight: 600; margin-right: var(--s2); }
   .set-table td.set-name .kind[data-shell], .set-table td.set-name .tag[data-shell] { margin-right: var(--s1); }
   .set-table td.verb[data-shell] { font-weight: 600; white-space: nowrap; }
-  table.tw.set-table th.verb[data-shell] { width: 7rem; }
+  .set-table .do-wait[data-shell] { display: block; margin-bottom: var(--s1); }
+  .set-table td.verb .btn { white-space: nowrap; }
+  table.tw.set-table th.verb[data-shell] { width: 9rem; }
   table.tw.set-table .reco-detail[data-shell] { width: 50%; min-width: 20rem; }
   .set-table td.reco-detail[data-shell] { color: var(--muted); }
   .kind[data-shell] {
@@ -854,15 +857,6 @@
     font-family: var(--font-mono);
   }
   :is(.kind-near-complete, .kind-complete-with-extras, .kind-extras)[data-shell] { color: var(--fg); }
-  .set-liq[data-shell] {
-    font-size: var(--text-caption);
-    letter-spacing: 0.04em;
-    border-radius: var(--radius-tag);
-    padding: 1px var(--s1);
-    font-family: var(--font-mono);
-  }
-  .set-liq.moving[data-shell] { color: var(--muted); }
-  .set-liq:is(.thin, .cold)[data-shell] { color: var(--warn); border: 1px dashed var(--warn); }
   .reco-detail[data-shell] { font-size: var(--text-control); margin: 0; line-height: 1.5; }
   .reco-detail strong[data-shell] { color: var(--fg); font-weight: 600; }
   .reco-detail b { color: var(--fg); font-weight: 600; }
@@ -1074,3 +1068,17 @@ dialog.feedback-dialog .feedback-check[data-shell] { flex-direction: row; font-f
    search, scroll and drafts); the pane carries the workspace rhythm. */
 .view-pane[data-shell] { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
 .view-pane[data-shell][hidden] { display: none; }
+/* The smallest desktop window is 480px tall: the notices and the keep strip
+   above Sell's first pick draw closer, so the pick is on screen with them. */
+@media (min-width: 901px) and (max-height: 600px) {
+  main.workspace[data-shell] { padding-top: var(--s2); }
+  main.workspace[data-shell], .view-pane[data-shell] { gap: var(--s2); }
+  .view-pane .view-header, .view-pane .view-header[data-shell] { margin-bottom: 0; }
+  .view-pane[data-shell] > .ui-notice { padding-block: var(--s1); font-size: var(--text-control); }
+}
+/* A little taller, only what comes and goes above the pick draws closer. */
+@media (min-width: 901px) and (max-height: 720px) {
+  main.workspace[data-shell] > .general-banner { align-items: center; padding-block: 2px; font-size: var(--text-control); line-height: var(--leading-control); }
+  /* The card already says that nothing is kept and has the button to change it. */
+  .view-pane:has(> .keep-nudge) .keeping > :is(.keep-rules, .change) { display: none; }
+}

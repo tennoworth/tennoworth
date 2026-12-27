@@ -15,13 +15,14 @@
 //! existing copy - a refresh must never leave the user with nothing, and must
 //! never block app start, so callers run it in the background and swallow errors.
 
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
-use crate::services::market::sellables::MarketData;
+use crate::services::market::sellables::{AdviceSource, MarketData};
 
 /// The one remote origin the desktop app talks to. Overridable via
 /// `TENNOWORTH_MARKET_URL` so the verification probe can point the fetch at a
@@ -86,8 +87,9 @@ pub const MARKET: ArtifactSpec = ArtifactSpec {
 };
 
 /// The year-long daily price history (relics.run-derived, built on the box -
-/// see wfm-scrape/src/pipeline/history.rs). ~1 MB gzipped; fetched on demand, not at
-/// boot, and there is no bundled floor: absent = the 1y surfaces simply hide.
+/// see wfm-scrape/src/pipeline/history.rs). ~1 MB gzipped. No bundled floor: until the
+/// first download the advisor answers from the prime calendar alone and the 1y
+/// surfaces hide.
 pub const HISTORY: ArtifactSpec = ArtifactSpec {
     cache_file: "history.json",
     etag_file: "history.etag",
@@ -132,7 +134,38 @@ pub struct RefreshResult {
 pub struct MarketCache {
     dir: PathBuf,
     announcements: std::sync::Mutex<Option<String>>,
-    parsed: std::sync::Mutex<Option<(Option<FileStamp>, Arc<MarketData>)>>,
+    parsed: std::sync::Mutex<Option<(SnapshotStamp, Arc<MarketData>)>>,
+    /// A newer snapshot than the file holds, when writing it failed.
+    unsaved: std::sync::Mutex<Option<Arc<str>>>,
+    handed: std::sync::Mutex<VecDeque<Handed>>,
+    page_advice: std::sync::Mutex<Option<PageAdvice>>,
+    history_check: HistoryCheck,
+    price_history: std::sync::Mutex<Option<HeldHistory>>,
+}
+
+/// The advisor's share of the cached history, with what it was read from.
+struct HeldHistory {
+    file: Option<FileStamp>,
+    market: Option<String>,
+    history: Option<Arc<serde_json::Value>>,
+}
+
+/// A snapshot the page was given, by its `updated_at`.
+type Handed = (String, Arc<str>);
+/// The page takes a snapshot only when it is newer than the one it shows, so
+/// it is always on one of the last two.
+const HANDED: usize = 2;
+/// The page's snapshot, the history file and the advice inputs read from both.
+type PageAdvice = (String, Option<FileStamp>, Arc<AdviceSource>);
+type SnapshotStamp = (Option<FileStamp>, Option<Arc<str>>);
+
+/// The first history download of this run, for an answer that would rather
+/// wait for it than rank without it.
+#[derive(Default)]
+struct HistoryCheck {
+    done: std::sync::Mutex<bool>,
+    changed: std::sync::Condvar,
+    waiting_since: std::sync::OnceLock<Instant>,
 }
 
 /// Size and modification time of the cached `market.json`. A refresh replaces
@@ -145,6 +178,11 @@ impl MarketCache {
             dir,
             announcements: std::sync::Mutex::new(None),
             parsed: std::sync::Mutex::new(None),
+            unsaved: std::sync::Mutex::new(None),
+            handed: std::sync::Mutex::new(VecDeque::new()),
+            page_advice: std::sync::Mutex::new(None),
+            history_check: HistoryCheck::default(),
+            price_history: std::sync::Mutex::new(None),
         }
     }
 
@@ -155,12 +193,16 @@ impl MarketCache {
         &self,
         parse: impl FnOnce(Option<String>) -> MarketData,
     ) -> Arc<MarketData> {
-        let stamp = std::fs::metadata(cache_path(&self.dir, &MARKET))
-            .and_then(|meta| Ok((meta.len(), meta.modified()?)))
-            .ok();
+        let unsaved = crate::poison::guard(&self.unsaved).clone();
+        let stamp = (file_stamp(&self.dir, &MARKET), unsaved);
         let mut parsed = crate::poison::guard(&self.parsed);
         if let Some((at, market)) = parsed.as_ref() {
-            if *at == stamp {
+            let same_unsaved = match (&at.1, &stamp.1) {
+                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+                (None, None) => true,
+                _ => false,
+            };
+            if at.0 == stamp.0 && same_unsaved {
                 return Arc::clone(market);
             }
         }
@@ -173,13 +215,118 @@ impl MarketCache {
     /// cache. No network - a fast local read the SPA does at boot to prefer the
     /// cache over the bundled floor.
     pub fn cached(&self) -> Option<String> {
-        read_valid_cache(&self.dir, &MARKET)
+        let unsaved = crate::poison::guard(&self.unsaved).clone();
+        unsaved
+            .map(|body| body.to_string())
+            .or_else(|| read_valid_cache(&self.dir, &MARKET))
+    }
+
+    /// Conditionally refresh the snapshot. One that could not be written is
+    /// kept in memory, so the tray and the digest rank on the prices the page
+    /// shows rather than on the older file.
+    pub fn refresh_market(&self) -> RefreshResult {
+        let result = refresh(&self.dir);
+        self.keep_unsaved(&result);
+        result
+    }
+
+    fn keep_unsaved(&self, result: &RefreshResult) {
+        if !result.updated {
+            return;
+        }
+        // Another refresh may have stored a newer one meanwhile.
+        let held = read_cache(&self.dir, &MARKET).and_then(|body| valid_stamp(&MARKET, &body));
+        let saved = held.is_some()
+            && result.updated_at.as_deref().is_none_or(|fetched| {
+                held.as_deref() == Some(fetched)
+                    || !stamp_replaces(held.as_deref(), fetched, jiff::Timestamp::now())
+            });
+        *crate::poison::guard(&self.unsaved) =
+            result.body.as_deref().filter(|_| !saved).map(Arc::from);
+    }
+
+    /// Remember a snapshot the page is being given, so its advice is worked out
+    /// from the same prices however the file moves on.
+    pub fn hand_over(&self, body: &str) {
+        let Some(stamp) = valid_stamp(&MARKET, body) else {
+            return;
+        };
+        let mut handed = crate::poison::guard(&self.handed);
+        if handed.iter().any(|(held, _)| *held == stamp) {
+            return;
+        }
+        handed.push_back((stamp, Arc::from(body)));
+        while handed.len() > HANDED {
+            handed.pop_front();
+        }
+    }
+
+    /// The snapshot stamped `stamp` that the page was given.
+    pub fn handed(&self, stamp: &str) -> Option<serde_json::Value> {
+        let body = crate::poison::guard(&self.handed)
+            .iter()
+            .find(|(held, _)| held == stamp)
+            .map(|(_, body)| Arc::clone(body))?;
+        serde_json::from_str(&body).ok()
+    }
+
+    /// The advisor's inputs for the page's snapshot, read again only for
+    /// another snapshot or a new history file.
+    pub fn page_advice(
+        &self,
+        stamp: &str,
+        read: impl FnOnce() -> Option<AdviceSource>,
+    ) -> Option<Arc<AdviceSource>> {
+        let history = file_stamp(&self.dir, &HISTORY);
+        let mut held = crate::poison::guard(&self.page_advice);
+        if let Some((at, file, source)) = held.as_ref() {
+            if at == stamp && *file == history {
+                return Some(Arc::clone(source));
+            }
+        }
+        let source = Arc::new(read()?);
+        *held = Some((stamp.to_owned(), history, Arc::clone(&source)));
+        Some(source)
+    }
+
+    /// Conditionally refresh the history, and let a waiting answer go on.
+    pub fn refresh_history(&self) -> RefreshResult {
+        let result = refresh_history(&self.dir);
+        self.finish_history_check();
+        result
+    }
+
+    /// Whether the first history download of this run has finished.
+    pub fn history_answered(&self) -> bool {
+        *crate::poison::guard(&self.history_check.done)
+    }
+
+    pub(crate) fn finish_history_check(&self) {
+        *crate::poison::guard(&self.history_check.done) = true;
+        self.history_check.changed.notify_all();
+    }
+
+    /// Whether the first history download of this run has finished, waiting
+    /// for it until `wait` after the first caller asked.
+    pub fn history_checked(&self, wait: Duration) -> bool {
+        let since = *self.history_check.waiting_since.get_or_init(Instant::now);
+        let left = wait.saturating_sub(since.elapsed());
+        let done = crate::poison::guard(&self.history_check.done);
+        *self
+            .history_check
+            .changed
+            .wait_timeout_while(done, left, |done| !*done)
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .0
     }
 
     /// The cached snapshot parsed once, under the same gate as [`Self::cached`],
     /// for a reader that wants the JSON rather than the text.
     pub fn cached_market_value(&self) -> Option<serde_json::Value> {
-        read_cache(&self.dir, &MARKET)
+        let unsaved = crate::poison::guard(&self.unsaved).clone();
+        unsaved
+            .map(|body| body.to_string())
+            .or_else(|| read_cache(&self.dir, &MARKET))
             .and_then(|body| serde_json::from_str(&body).ok())
             .filter(|value| market_stamp(value).is_some())
     }
@@ -188,6 +335,31 @@ impl MarketCache {
     /// accept. No network.
     pub fn cached_history(&self) -> Option<String> {
         read_valid_cache(&self.dir, &HISTORY)
+    }
+
+    /// The daily medians of the items `market`'s prime calendar dates, the only
+    /// ones the advisor reads. `None` when no usable history is cached.
+    pub fn price_history(&self, market: &serde_json::Value) -> Option<Arc<serde_json::Value>> {
+        let file = file_stamp(&self.dir, &HISTORY);
+        let snapshot = market
+            .get(MARKET.stamp_key)
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned);
+        let mut held = crate::poison::guard(&self.price_history);
+        if let Some(h) = held.as_ref() {
+            if h.file == file && h.market == snapshot {
+                return h.history.clone();
+            }
+        }
+        let history = read_cache(&self.dir, &HISTORY)
+            .and_then(|body| market_domain::history::dated_medians(&body, market))
+            .map(Arc::new);
+        *held = Some(HeldHistory {
+            file,
+            market: snapshot,
+            history: history.clone(),
+        });
+        history
     }
 
     pub fn cached_announcements(&self) -> Option<String> {
@@ -218,6 +390,11 @@ impl MarketCache {
 
 fn cache_path(dir: &Path, spec: &ArtifactSpec) -> PathBuf {
     dir.join(spec.cache_file)
+}
+fn file_stamp(dir: &Path, spec: &ArtifactSpec) -> Option<FileStamp> {
+    std::fs::metadata(cache_path(dir, spec))
+        .and_then(|meta| Ok((meta.len(), meta.modified()?)))
+        .ok()
 }
 fn etag_path(dir: &Path, spec: &ArtifactSpec) -> PathBuf {
     dir.join(spec.etag_file)
@@ -655,6 +832,85 @@ mod tests {
     const ETAG: &str = "\"test-etag-1\"";
     const BODY: &str = r#"{"updated_at":"2026-07-20T10:00:00Z","platform":"pc","items":{"a":{}}}"#;
 
+    /// A refresh that could not write the file still reaches every reader.
+    #[test]
+    fn a_snapshot_that_could_not_be_saved_is_the_one_every_reader_gets() {
+        let dir = temp_dir();
+        let cache = MarketCache::new(dir.clone());
+        std::fs::write(cache_path(&dir, &MARKET), BODY).unwrap();
+        let newer = BODY
+            .replace("2026-07-20", "2999-01-01")
+            .replace("\"a\"", "\"b\"");
+        let fetched = |body: &str| RefreshResult {
+            updated: true,
+            updated_at: valid_stamp(&MARKET, body),
+            etag: None,
+            body: Some(body.to_owned()),
+        };
+        cache.keep_unsaved(&fetched(&newer));
+        assert_eq!(cache.cached().as_deref(), Some(newer.as_str()));
+        assert!(cache.cached_market_value().unwrap()["items"]["b"].is_object());
+        assert!(MarketData::load(&cache).items_named("b"));
+        std::fs::write(cache_path(&dir, &MARKET), &newer).unwrap();
+        cache.keep_unsaved(&fetched(&newer));
+        assert!(
+            crate::poison::guard(&cache.unsaved).is_none(),
+            "the file has it now"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_first_history_download_is_waited_for_once_and_not_for_ever() {
+        let dir = temp_dir();
+        let cache = Arc::new(MarketCache::new(dir.clone()));
+        assert!(!cache.history_checked(Duration::from_millis(20)));
+        let asked = Instant::now();
+        assert!(!cache.history_checked(Duration::from_millis(20)));
+        assert!(
+            asked.elapsed() < Duration::from_millis(15),
+            "the wait is spent"
+        );
+        let waiting = Arc::clone(&cache);
+        let answer = std::thread::spawn(move || waiting.history_checked(Duration::from_secs(60)));
+        cache.finish_history_check();
+        assert!(answer.join().unwrap());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_price_history_holds_dated_items_and_follows_the_file() {
+        let dir = temp_dir();
+        let cache = MarketCache::new(dir.clone());
+        let market = serde_json::json!({"updated_at": "2026-09-10T00:00:00Z",
+            "set_to_parts": {"x_prime_set": {"parts": [{"slug": "x_prime_barrel"}]}},
+            "calendar": {"primes": {"x_prime_set": {"vaulted": false}}}});
+        assert!(cache.price_history(&market).is_none(), "nothing cached yet");
+        let body = |generated: &str, price: u32| {
+            serde_json::json!({"generated_at": generated, "start": "2026-09-01", "days": 2, "items": {
+                "x_prime_barrel": {"median": [price, null], "volume": [3, 0]},
+                "primed_flow": {"median": [40, 41], "volume": [9, 9]},
+            }})
+            .to_string()
+        };
+        std::fs::write(cache_path(&dir, &HISTORY), body("2026-09-03T00:00:00Z", 7)).unwrap();
+        assert_eq!(
+            *cache.price_history(&market).unwrap(),
+            serde_json::json!({"start": "2026-09-01", "through": "2026-09-02", "items": {"x_prime_barrel": {"median": [7.0, null]}}})
+        );
+        std::fs::write(cache_path(&dir, &HISTORY), body("2026-09-04T00:00:00Z", 12)).unwrap();
+        assert_eq!(
+            cache.price_history(&market).unwrap()["items"]["x_prime_barrel"]["median"][0],
+            12.0
+        );
+        std::fs::write(cache_path(&dir, &HISTORY), r#"{"items":{}}"#).unwrap();
+        assert!(
+            cache.price_history(&market).is_none(),
+            "a body Sell refuses is no history here either"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn announcements_refuse_invalid_siblings_and_keep_the_last_valid_cache() {
         let dir = temp_dir();
@@ -1022,11 +1278,7 @@ mod tests {
         handle.join().unwrap();
         assert!(!r.updated);
         assert_eq!(read_cache(&dir, &HISTORY).as_deref(), Some(good));
-        let cache = MarketCache {
-            dir: dir.clone(),
-            announcements: std::sync::Mutex::new(None),
-            parsed: std::sync::Mutex::new(None),
-        };
+        let cache = MarketCache::new(dir.clone());
         assert_eq!(cache.cached_history().as_deref(), Some(good));
         write_atomic(&cache_path(&dir, &HISTORY), refused.as_bytes()).unwrap();
         assert_eq!(

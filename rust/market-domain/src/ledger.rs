@@ -124,9 +124,9 @@ pub struct LedgerTotals {
     pub net: f64,
 }
 
-pub fn totals(trades: &[LedgerTrade]) -> LedgerTotals {
+pub fn totals<'a>(trades: impl IntoIterator<Item = &'a LedgerTrade>) -> LedgerTotals {
     let mut t = LedgerTotals::default();
-    for trade in trades.iter().filter(|t| !t.hidden()) {
+    for trade in trades.into_iter().filter(|t| !t.hidden()) {
         match trade.kind {
             TradeKind::Sale => {
                 t.sales += 1;
@@ -592,18 +592,17 @@ pub fn top_sellers(request: &TopSellersRequest) -> TopSellers {
 }
 
 /// A trade with its time, for the weekly chart.
-#[derive(Debug, Clone, Deserialize, TS)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct DatedTrade {
     pub kind: TradeKind,
     pub plat: f64,
     /// Unix seconds.
     pub at: f64,
     #[serde(default)]
-    #[ts(optional = nullable)]
     pub reading: Option<TradeReading>,
 }
 
-#[derive(Debug, Clone, Deserialize, TS)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct WeeklySalesRequest {
     pub trades: Vec<DatedTrade>,
     /// The weeks' local boundaries in epoch ms, ascending: each week's start,
@@ -662,6 +661,69 @@ pub fn weekly_sales(request: &WeeklySalesRequest) -> Vec<WeekTotal> {
             })
         })
         .collect()
+}
+
+/// A trade as the store keeps it.
+#[derive(Debug, Clone, Deserialize)]
+pub struct RecordedTrade {
+    /// Unix seconds.
+    pub at: f64,
+    #[serde(flatten)]
+    pub trade: LedgerTrade,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct LedgerSummaryRequest {
+    /// Every stored trade: a figure over part of the record is not a lifetime
+    /// figure.
+    pub trades: Vec<RecordedTrade>,
+    #[serde(default)]
+    pub sets: Vec<LedgerSet>,
+    /// As [`WeeklySalesRequest::bounds`].
+    pub bounds: Vec<f64>,
+    pub now_secs: f64,
+}
+
+/// The Ledger's figures over the whole record.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct LedgerSummary {
+    pub all_time: LedgerTotals,
+    pub last_7_days: LedgerTotals,
+    pub weeks: Vec<WeekTotal>,
+    /// Unranked, as [`sold_by_item`] leaves them.
+    pub sold: Vec<SoldItemTotal>,
+}
+
+pub fn summary(request: LedgerSummaryRequest) -> LedgerSummary {
+    let (at, trades): (Vec<f64>, Vec<LedgerTrade>) =
+        request.trades.into_iter().map(|t| (t.at, t.trade)).unzip();
+    let dated = at
+        .iter()
+        .zip(&trades)
+        .map(|(at, trade)| DatedTrade {
+            kind: trade.kind,
+            plat: trade.plat,
+            at: *at,
+            reading: trade.reading.clone(),
+        })
+        .collect();
+    let recent = since(&LedgerSinceRequest {
+        at,
+        days: 7.0,
+        now_secs: request.now_secs,
+    });
+    LedgerSummary {
+        all_time: totals(&trades),
+        last_7_days: totals(recent.into_iter().filter_map(|i| trades.get(i))),
+        weeks: weekly_sales(&WeeklySalesRequest {
+            trades: dated,
+            bounds: request.bounds,
+        }),
+        sold: sold_by_item(&LedgerLinesRequest {
+            trades,
+            sets: request.sets,
+        }),
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, TS)]
@@ -1116,6 +1178,59 @@ mod tests {
             }
         );
         assert_eq!(totals(&[]), LedgerTotals::default());
+    }
+
+    #[test]
+    fn the_summary_reads_each_figure_over_the_whole_record() {
+        let request = |now_secs: f64| {
+            serde_json::from_value(json!({
+                "trades": [
+                    {"at": 10, "kind": "sale", "plat": 40, "items": [{"name": "A", "qty": 1, "direction": "given"}]},
+                    {"at": 604_900, "kind": "purchase", "plat": 15, "items": []},
+                    {"at": 604_900, "kind": "trade", "plat": 0, "items": [{"name": "B", "qty": 1, "direction": "given"}]},
+                    {"at": 604_900, "kind": "sale", "plat": 9, "items": [{"name": "A", "qty": 1, "direction": "given"}], "reading": {"hidden": true}},
+                ],
+                "bounds": [0, 604_800_000, 1_209_600_000],
+                "now_secs": now_secs,
+            }))
+            .unwrap()
+        };
+        let whole = super::summary(request(604_810.0));
+        assert_eq!((whole.all_time.sales, whole.all_time.purchases), (1, 1));
+        assert_eq!(whole.all_time.net, 25.0);
+        // Exactly seven days old still counts; a second later it does not.
+        assert_eq!(whole.last_7_days.net, 25.0);
+        assert_eq!(super::summary(request(604_811.0)).last_7_days.net, -15.0);
+        let weeks: Vec<_> = whole.weeks.iter().map(|w| (w.plat, w.sales)).collect();
+        assert_eq!(weeks, [(40.0, 1), (0.0, 0)]);
+        assert_eq!((whole.sold.len(), whole.sold[0].plat), (1, 40.0));
+    }
+
+    #[test]
+    fn the_summary_names_a_set_from_the_sets_it_is_given() {
+        let sold = |sets: serde_json::Value| {
+            let request = serde_json::from_value(json!({
+                "trades": [{"at": 10, "kind": "sale", "plat": 40, "items": [
+                    {"name": "Lex Prime Barrel", "qty": 1, "direction": "given"},
+                    {"name": "Lex Prime Receiver", "qty": 1, "direction": "given"},
+                ]}],
+                "sets": sets,
+                "bounds": [0, 604_800_000],
+                "now_secs": 20,
+            }))
+            .unwrap();
+            super::summary(request)
+                .sold
+                .into_iter()
+                .map(|s| (s.name, s.plat))
+                .collect::<Vec<_>>()
+        };
+        let lex = json!([{"slug": "lex_prime_set", "name": "Lex Prime Set", "parts": [
+            {"names": ["lex prime barrel"], "component": "Barrel", "quantity": 1},
+            {"names": ["lex prime receiver"], "component": "Receiver", "quantity": 1},
+        ]}]);
+        assert_eq!(sold(lex), [("Lex Prime Set".to_string(), 40.0)]);
+        assert_eq!(sold(json!([])).len(), 2);
     }
 
     #[test]

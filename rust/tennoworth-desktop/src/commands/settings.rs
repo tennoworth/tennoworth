@@ -79,7 +79,8 @@ pub async fn protection_state(
 pub fn save_protection_plan(
     app: AppHandle,
     session: State<'_, Arc<WfmSession>>,
-    plan: ProtectionPlan,
+    plan: Option<ProtectionPlan>,
+    keep_copies: Option<u32>,
 ) -> Result<(), CmdError> {
     let _guard = session.begin_plan().ok_or_else(|| {
         CmdError::of(
@@ -90,35 +91,29 @@ pub fn save_protection_plan(
     let market = crate::services::market::sellables::MarketData::load(
         &app.state::<crate::services::market::cache::MarketCache>(),
     );
-    plan.save(&app.state::<Db>(), &market)
-        .map_err(CmdError::internal)?;
+    crate::services::trading::protection::save_keep_rules(
+        &app.state::<Db>(),
+        &market,
+        plan.as_ref(),
+        keep_copies,
+    )
+    .map_err(CmdError::internal)?;
     crate::shell::tray::rebuild_tray(&app);
     Ok(())
+}
+
+/// What the Keep editor opens on (`protection::keep_settings`).
+#[tauri::command]
+pub fn get_keep_settings(
+    db: State<'_, Db>,
+) -> Result<crate::services::trading::protection::KeepSettings, String> {
+    crate::services::trading::protection::keep_settings(&db)
 }
 
 /// The global keep-copies count, or the reason it cannot be read.
 #[tauri::command]
 pub fn get_keep_copies(db: State<'_, Db>) -> Result<u32, String> {
     crate::services::trading::protection::reserve_copies(&db)
-}
-
-#[tauri::command]
-pub fn set_keep_copies(
-    app: AppHandle,
-    session: State<'_, Arc<WfmSession>>,
-    count: u32,
-) -> Result<u32, CmdError> {
-    let _guard = session.begin_plan().ok_or_else(|| {
-        CmdError::of(
-            "busy",
-            "Wait for the current listing operation before changing protection.",
-        )
-    })?;
-    let db = app.state::<Db>();
-    crate::services::trading::protection::set_reserve_copies(&db, count)
-        .map_err(CmdError::internal)?;
-    crate::shell::tray::rebuild_tray(&app);
-    Ok(count)
 }
 
 /// The only rows the generic commands reach: the webview's own settings and its
@@ -134,14 +129,17 @@ const WEBVIEW_SETTINGS: &[&str] = &[
     "calendar",
     "dismissed-announcements",
     "display",
+    "failed-start",
     "filters-open",
     "keep-copies-nudge-dismissed",
+    "kept-hidden-listings",
     "keyboard",
     "layout",
     "listing-health",
     "price-rule",
     "prompts",
     "relic-crack-anyway",
+    "relic-order",
     "routine-checklist",
     "sell-columns",
     "sell-onboarding-dismissed",

@@ -16,10 +16,13 @@ import MarketAnnouncement from '../../features/announcements/MarketAnnouncement.
 import CalendarView from '../../features/calendar/CalendarView.svelte';
 import RelicPlannerView from '../relics/RelicPlannerView.svelte';
 import { CrackAnyway } from '../relics/crack-anyway.svelte';
+import { RelicOrder } from '../relics/relic-order.svelte';
 import SetPicksView from '../selling/SetPicksView.svelte';
+import { createSetPicks } from '../selling/set-picks.svelte';
 import { ActivityLog } from './activity.svelte';
 import { ListingReceipts, type ListingReceipt } from '../selling/receipts.svelte';
 import { createOrdersController } from '../orders/controller.svelte';
+import { HiddenListings } from '../orders/hidden-listings.svelte';
 import type { Section } from '../gaming/sections';
 import type { ItemResult, PlanResponse, TradeAllowance } from '../../contracts/data';
 
@@ -32,14 +35,18 @@ import type { ItemResult, PlanResponse, TradeAllowance } from '../../contracts/d
   const previewWindow = new URLSearchParams(location.search).has('preview-desktop');
   import { isDesktopRuntime } from '../../adapters/runtime';
   import { reportPageFailure } from '../../adapters/page-failures';
+  import { affectingCount } from '../../domain/calendar-events';
+  import { savedCalendar } from '../../features/calendar/saved';
   import CrashNotice from './CrashNotice.svelte';
+  import SkippedPageNotice from './SkippedPageNotice.svelte';
   import { TauriTransport, parseScanPayload } from '../../adapters/desktop';
   import { useDesktopServices } from './desktop-context';
-  const { desktopAccessStatus, desktopWfmStatus, desktopWfmLogout, listenForTauriEvent, desktopProtectionState, desktopSaveProtectionPlan, desktopSetKeepCopies, normalizeInventoryNative } = useDesktopServices();
+  const { desktopAccessStatus, desktopWfmStatus, desktopWfmLogout, listenForTauriEvent, desktopProtectionState, desktopSaveProtectionPlan, desktopKeepSettings, normalizeInventoryNative } = useDesktopServices();
   import { ProtectionController } from '../selling/protection.svelte';
   import ProtectedPlan from '../selling/ProtectedPlan.svelte';
   import { captureDiagnostics, webviewMajor, type WfmSession } from '../../features/feedback/feedback';
   import { humanError, DesktopCmdError } from '../../contracts/errors';
+  import type { OwnOrder } from '../../contracts/generated/desktop';
   import { humanWindow } from '../../ui/format';
   import { decodeChange } from '../../ui/decode';
   import { busy, focusLater } from '../../ui/keyboard-actions';
@@ -131,14 +138,40 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   // initializers below read synchronously with no first-paint flash. Snapshot
   // methods are async. `theme` is the boot-time ThemeController driven by
   // Settings → Appearance.
-  let { store, theme, keepCopies }: { store: StateStore; theme: ThemeController; keepCopies: number } = $props();
+  let { store, theme, keepCopies }: { store: StateStore; theme: ThemeController; keepCopies: number | null } = $props();
   const updates = untrack(() => new UpdateController(notesServices, store));
   onMount(() => updates.start());
-  const filters = untrack(() => new FilterController(store, keepCopies, desktopSetKeepCopies));
+  const filters = untrack(() => new FilterController(store, keepCopies));
   const prompts = untrack(() => new PromptSession(store, PROMPT_ORDER));
   const routines = untrack(() => new RoutineController(store));
   const sidebar = untrack(() => new SidebarLayout(store));
   let shellElement = $state<HTMLElement>();
+  /** A view can open from anywhere, so the list of views follows it, and again
+   *  when the window gets shorter; otherwise it stays where the player scrolled it. */
+  const showCurrentView = (list: HTMLElement) => {
+    void effectiveView;
+    const nudge = (before: number, after: number) => (before < 0 ? before : Math.max(after, 0));
+    const show = () => {
+      const current = list.querySelector('[aria-current="page"]')?.getBoundingClientRect();
+      if (!current) return;
+      const box = list.getBoundingClientRect();
+      const fade = parseFloat(getComputedStyle(list).scrollPaddingBottom) || 0;
+      list.scrollTop += nudge(current.top - box.top - fade, current.bottom - box.bottom + fade);
+      list.scrollLeft += nudge(current.left - box.left, current.right - box.right);
+    };
+    show();
+    let height = list.clientHeight, frame = 0;
+    const settle = () => {
+      if (list.clientHeight < height) show();
+      height = list.clientHeight;
+    };
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(settle);
+    });
+    resize?.observe(list);
+    return () => { resize?.disconnect(); cancelAnimationFrame(frame); };
+  };
   function startResize(event: PointerEvent) {
     if (event.button !== 0 || !shellElement) return;
     event.preventDefault();
@@ -165,33 +198,19 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   }
   const hideTip = () => { tip = null; };
   const inventory = untrack(() => new InventoryController(store, transport, { loadMarket, loadCatalogs, normalizeInventory: normalizeInventoryNative }));
-  // Each holdings read brings the orders it was counted with, so what may be
-  // listed and what is listed come from one answer.
-  const protection = new ProtectionController({ desktopProtectionState, desktopSaveProtectionPlan }, {
+  // The Keep editor is the one place that saves what the player keeps; every
+  // view's strip then reads the same count.
+  const protection = new ProtectionController({ desktopProtectionState, desktopKeepSettings, desktopSaveProtectionPlan: async (plan, copies) => {
+    await desktopSaveProtectionPlan(plan, copies);
+    if (copies !== null) filters.keepSaved(copies);
+  } }, {
+    // Each holdings read brings the orders it was counted with, so what may be
+    // listed and what is listed come from one answer.
     begin: () => orders.begin(), adopt: (read, began) => orders.adopt(read, began), refresh: () => orders.refresh(),
   });
-  // Both keep-copies inputs (Sell filters, keep panel) and the filter chip save
-  // here, so each rechecks the allocation and explains a refusal the same way:
-  // on the input that was typed in, cleared by the next keystroke, or in the
-  // keep panel for the chip, cleared by the next save.
-  let keepError = $state<string | null>(null);
-  async function changeKeep(source: number | HTMLInputElement): Promise<void> {
-    const failure = await filters.setReserveCopies(typeof source === 'number' ? source : source.value);
-    const reason = failure === null ? '' : failure.kind === 'range' ? t('keep.wholeQuantity') : failure.message || t('keep.saveFailed');
-    keepError = typeof source === 'number' && reason ? reason : null;
-    if (typeof source !== 'number') {
-      source.value = String(filters.reserveCopies);
-      source.setCustomValidity(reason);
-      if (reason) {
-        source.reportValidity();
-        source.addEventListener('input', () => source.setCustomValidity(''), { once: true });
-      }
-    }
-    if (failure === null) await protection.refresh();
-  }
-  const listing = new ListingController({ getPendingPlan: () => transport.getPendingPlan(), resumePendingPlan: () => transport.resumePendingPlan(), discardPendingPlan: () => transport.discardPendingPlan(), status: desktopWfmStatus, logout: desktopWfmLogout }, (code, next) => wfmAuthDialogsRef?.open(code, next));
+  const listing = new ListingController({ getPendingPlan: () => transport.getPendingPlan(), resumePendingPlan: resumeBatch, discardPendingPlan: () => transport.discardPendingPlan(), status: desktopWfmStatus, logout: desktopWfmLogout }, (code, next) => wfmAuthDialogsRef?.open(code, next));
   const activity = new ActivityLog();
-  const workspace = createSellWorkspace({ inventory, filters, protection, listing, transport, services: notesServices, getView: () => effectiveView, getNow: () => session.displayNow });
+  const workspace = createSellWorkspace({ inventory, filters, protection, listing, services: notesServices, getView: () => effectiveView, getNow: () => session.displayNow });
   let allocationMatches = $derived(workspace.allocationMatches);
   let unknownSlugs = $derived(workspace.unknownSlugs);
   let guidanceUnavailable = $derived(workspace.guidanceUnavailable);
@@ -227,6 +246,12 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let advisorResult = $derived(workspace.advisorResult);
   let defaultFacts = $derived(workspace.defaultFacts);
   let setResult = $derived(workspace.setResult);
+  const setPicks = createSetPicks({
+    get active() { return visited.has('sets'); }, get epoch() { return workspace.calculationEpoch; }, get market() { return inventory.market; },
+    get recos() { return workspace.setRecos; }, get completeSets() { return workspace.completeSets; }, get setsPhase() { return workspace.completeResult.phase; }, get setsError() { return workspace.completeResult.error; }, get sellable() { return workspace.availableOwned; },
+    get copies() { return workspace.guidanceAvailability; }, get facts() { return workspace.defaultFacts.value; }, get advice() { return workspace.adviceMap; },
+    listedFor: (row) => workspace.listedFor(row),
+  }, notesServices);
   let relicResult = $derived(workspace.relicResult);
   let voidTrader = $derived(workspace.voidTrader);
   let ducatStats = $derived(workspace.ducatStats);
@@ -251,6 +276,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   onMount(() => appIcon.start());
   const display = untrack(() => new DisplayController(store));
   const crackAnyway = untrack(() => new CrackAnyway(store));
+  const relicOrder = untrack(() => new RelicOrder(store));
   const pricing = untrack(() => new PricingController(store));
   provideDisplay(display);
   // The first launch asks for a language once; the game's own language, from
@@ -297,7 +323,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   $effect(() => {
     const owned = inventory.resolved.owned;
     const snapshotId = inventory.nativeSnapshotId;
-    untrack(() => void protection.setInventory(owned, snapshotId));
+    untrack(() => void protection.setInventory(owned, snapshotId, inventory.previousOwned));
   });
   // Today's trades left and which items trade in bulk, for the Top picks trade
   // split. A failed read leaves both unknown, which shows no split at all.
@@ -348,6 +374,16 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
   let resolvedRivens = $derived(resolveRivens(inventory.ownedRivens, inventory.market));
   
+  let hasInventory = $derived(inventory.resolved.owned.size > 0);
+  let restoring = $derived(!inventory.restored && !hasInventory);
+  // With no scan, saved or new, there is nothing of the player's to price, so
+  // the views built on prices neither wait for the market nor stand behind its
+  // failure: each shows its own empty state. Calendar shows a failure either
+  // way, since its market dates are missing for everyone.
+  let marketPending = $derived(!inventory.market && !inventory.marketLoadError && (restoring || hasInventory));
+  let marketFailed = $derived(!inventory.market && !!inventory.marketLoadError);
+  let marketBlocked = $derived(marketPending || (marketFailed && hasInventory));
+
   // If the persisted view is unavailable (Baro not visiting, orders on the
   // informational site), fall back to Sell rather than rendering an empty pane.
   let effectiveView = $derived.by<View>(() => {
@@ -376,7 +412,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     reset?.();
   }
 
-  const session = createDesktopSession({ inventory, listing, transport, store: untrack(() => store), services: notesServices });
+  const session = createDesktopSession({ inventory, listing, transport, store: untrack(() => store), services: notesServices, onHistoryRefreshed: () => workspace.reloadHistory() });
 
   let relicShowAll = $state(false);
   let relicPlan = $derived(relicResult.value);
@@ -388,9 +424,9 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     Object.values(inventory.resolved.unresolved).reduce((s, n) => s + n, 0)
   );
 
-  // Every owned row with ANY market match - no preset/filter applied. The
-  // sidebar Sell badge pins to this so it stays stable while filters change.
-  let sellableCount = $derived([...defaultFacts.value.values()].filter(row => row.sellable > 0 && (guidanceAvailability.get(row.key) ?? 0) > 0).length);
+  // Everything sellable - no preset/filter applied. The sidebar Sell badge
+  // pins to this so it stays stable while filters change.
+  let sellableCount = $derived(workspace.sellableCount);
   // When no owned row's copies are placed the count is unknown, not 0. It
   // reads every owned row, not the filtered ones, so a preset cannot turn it
   // into a number.
@@ -419,6 +455,8 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let trayHint = $derived(session.trayHint);
   let unreadNotifications = $derived(session.unreadNotifications);
   let displayNow = $derived(session.displayNow);
+  // The Calendar's own kinds, so the count beside its link matches what it opens.
+  let affectingDates = $derived(effectiveView === 'baro' || effectiveView === 'routines' ? affectingCount(inventory.market, inventory.resolved.owned, displayNow, savedCalendar(store, 'desktop').hidden, effectiveView === 'baro') : 0);
   // Bug reports ask for the version, so show it where people look for it.
   let versionLabel = $derived(desktopAppVersion ? `v${desktopAppVersion} · ${APP_COMMIT}` : APP_COMMIT);
 
@@ -472,16 +510,41 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     });
   });
   // Make visible from the row that was listed, without reopening the review.
+  async function showOrders(ids: string[]): Promise<ItemResult[]> {
+    const { results } = await activity.track(t('shell.makingVisible'), () => transport.bulkVisibility(ids, true).catch((error) => {
+      // A change that failed may still have reached the market.
+      if (!needsSignIn(error)) refreshHoldings();
+      throw error;
+    }), (r) => {
+      const count = r.results.filter((x) => x.status === 'ok').length;
+      return count > 1 ? t('shell.visibleCount', { count }) : t(count ? 'shell.nowVisible' : 'shell.visibilityUnchanged');
+    }, () => t('shell.visibilityUnchanged'));
+    madeVisible(results);
+    return results;
+  }
+  /** Before hidden listings are shown: as the account and the scan have them
+   *  now, not as they were when the line was drawn. */
+  async function recheckOrders(): Promise<void> {
+    if (await orders.recheck(() => (hasInventory ? protection.refresh() : orders.refresh()))) return;
+    if (orders.phase === 'locked') throw new DesktopCmdError(orders.authCode ?? 'needs_unlock', '');
+    throw new Error(t('sell.hiddenUnchecked'));
+  }
+  const needsSignIn = (error: unknown): error is DesktopCmdError => error instanceof DesktopCmdError && (error.code === 'needs_login' || error.code === 'needs_unlock');
+  async function resumeBatch(): Promise<PlanResponse> {
+    const before = orders.orders, plan = listing.pendingPlan;
+    const response = await transport.resumePendingPlan();
+    if (plan) hidden.resumed(before, plan, response?.results ?? []);
+    return response;
+  }
+  /** Asks for the sign-in a refused change needs; else says why it failed. */
+  function visibilityFailed(error: unknown): string | null {
+    if (needsSignIn(error)) { void wfmAuthDialogsRef?.open(error.code as 'needs_login' | 'needs_unlock'); return null; }
+    return humanError(error);
+  }
   async function makeReceiptVisible(shown: ListingReceipt): Promise<void> {
     const receipt = receipts.forRow(shown.slug, shown.subtype, shown.rank);
     if (!receipt?.orderId || receipt.orderId !== shown.orderId) return;
-    const id = receipt.orderId;
-    try {
-      const { results } = await activity.track(t('shell.makingVisible'), () => transport.bulkVisibility([id], true), (r) => t(r.results.some((x) => x.status === 'ok') ? 'shell.nowVisible' : 'shell.visibilityUnchanged'), () => t('shell.visibilityUnchanged'));
-      madeVisible(results);
-    } catch (error) {
-      if (error instanceof DesktopCmdError && (error.code === 'needs_login' || error.code === 'needs_unlock')) void wfmAuthDialogsRef?.open(error.code);
-    }
+    try { await showOrders([receipt.orderId]); } catch (error) { visibilityFailed(error); }
   }
   // Read back either way: an order warframe.market would not show may be gone.
   function madeVisible(results: ItemResult[]): void {
@@ -531,11 +594,14 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   // A listing that sells kept copies can also be fixed by keeping fewer,
   // except while the goal does not resolve: no saved rule changes that.
   let keepRulesAction = $derived(protection.state?.goal_unresolved ? undefined : () => void openKeepEditor());
-  async function openKeepEditor() {
+  // Only what is known to be 0: a count or rules that cannot be read may keep
+  // something, and a player with rules of their own has found the editor.
+  let keepsNothing = $derived(filters.reserveCopies === 0 && !!protection.savedPlan && !protection.savedPlan.goal && !Object.keys(protection.savedPlan.reserves).length);
+  async function openKeepEditor(suggestCopies: number | null = null) {
     if (gamingLayout) layoutChoice = 'desktop';
     if (!KEEP_VIEWS.has(effectiveView)) filters.setView('sell');
     await tick();
-    protection.requestEdit();
+    protection.requestEdit(suggestCopies);
   }
   async function connectForListings() {
     try {
@@ -612,7 +678,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     return state;
   }
 
-  let hasInventory = $derived(inventory.resolved.owned.size > 0);
   // Prompts measure use from the first launch with an inventory, and stay out
   // of trading, where they would compete with the task.
   let crashOutcome = $state<'waiting' | 'none' | 'offered'>('waiting');
@@ -656,15 +721,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     });
   });
 
-  let restoring = $derived(!inventory.restored && !hasInventory);
-  // With no scan, saved or new, there is nothing of the player's to price, so
-  // the views built on prices neither wait for the market nor stand behind its
-  // failure: each shows its own empty state. Calendar shows a failure either
-  // way, since its market dates are missing for everyone.
-  let marketPending = $derived(!inventory.market && !inventory.marketLoadError && (restoring || hasInventory));
-  let marketFailed = $derived(!inventory.market && !!inventory.marketLoadError);
-  let marketBlocked = $derived(marketPending || (marketFailed && hasInventory));
-
   // Steam Gaming Mode opens the controller layout unless the player chose the
   // desktop one; the choice persists either way.
   let layoutChoice = $state(untrack(() => store.getSetting('layout')));
@@ -687,11 +743,15 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     onsummary: (summary) => { listing.ordersSummary = summary; },
     get healthPrefs() { return pricing.healthPrefs; },
     onchanged: refreshHoldings,
+    onhidden: (ids) => hidden.keep(ids),
     get onkeeprules() { return keepRulesAction; },
     get active() { return gamingLayout ? gamingSection === 'orders' : effectiveView === 'orders'; },
   }, notesServices);
   onDestroy(() => orders.dispose());
   const receipts = new ListingReceipts(orders);
+  const hidden = untrack(() => new HiddenListings({ get orders() { return orders.summary ? orders.orders : null; }, judged: (o) => orders.judged(o), recheck: recheckOrders, store, show: showOrders, failed: visibilityFailed }));
+  let ordersBeforeSend: readonly OwnOrder[] = [];
+  function openHiddenOrders() { orders.nameFilter = ''; orders.show = 'hidden'; filters.setView('orders'); }
   $effect(() => { if (listing.accountEpoch) untrack(() => receipts.accountChanged()); });
   // A listing just created that no read shows yet is asked for once more when
   // its minute is up, so a row never says Listed on the send's word for longer.
@@ -713,6 +773,9 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
      its way they hold their place, and a failed load offers the reload. -->
 {#snippet marketGate(title: string)}
   <section data-shell class="view-header"><h2 data-shell>{title}</h2></section>
+  {@render marketNotice()}
+{/snippet}
+{#snippet marketNotice()}
   {#if marketFailed}{@render marketRetry()}
   {:else}<LoadingRows framed rows={6} label={restoring ? t('shell.loadingScan') : t('shell.loadingMarket')} />{/if}
 {/snippet}
@@ -721,16 +784,17 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 {/snippet}
 
 {#if gamingLayout}
-<GamingShell
-  ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} priceRule={pricing.rule} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} {results} ready={calculationsReady && !calculationError} pending={!guidanceUnavailable && (calculationPending || (hasInventory && !inventory.market && !inventory.marketLoadError))} {hasInventory} {restoring} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} adviceError={filterState.adviceOnly ? null : advisorResult.error} adviceRetrying={advisorResult.phase === 'loading'} calculationError={guidanceUnavailable ? null : calculationError} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} onreloadmarket={() => void inventory.reloadMarket()} onretry={() => workspace.calculationEpoch += 1} {tradeAllowance}
+<GamingShell noPicks={workspace.noPicks ?? 'none'} onkeep={() => openKeepEditor()} ondefaultview={() => { if (workspace.noPicks === 'min-owned') filters.minOwned = 1; filters.applyPreset('default'); }}
+  ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} priceRule={pricing.rule} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} {results} ready={calculationsReady && !calculationError && !workspace.picksPending} pending={!guidanceUnavailable && (workspace.picksPending || (hasInventory && !inventory.market && !inventory.marketLoadError))} {hasInventory} {restoring} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} adviceError={filterState.adviceOnly ? null : advisorResult.error} adviceRetrying={advisorResult.phase === 'loading'} historyNote={workspace.historyNote} calculationError={guidanceUnavailable ? null : calculationError} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} onreloadmarket={() => void inventory.reloadMarket()} onretry={() => workspace.calculationEpoch += 1} {tradeAllowance}
   scanning={inventory.pullingInventory} scanText={inventory.lastUpdated ? t('gaming.scannedAgo', { age: inventoryFreshness }) : restoring ? t('shell.loadingScan') : t('gaming.notScanned')}
   wfmStatus={listing.wfmStatus} {ordersUnlocking} {autoScan} overlayPort={transport}
-  {orders} bind:section={gamingSection}
+  {orders} {hidden} bind:section={gamingSection}
   onlist={(rows) => void listing.openListingFlow(rows ? (Array.isArray(rows) ? rows : [rows]).map(forReview) : null)}
   onscan={() => void inventory.pullInventory()}
   onauth={(code) => wfmAuthDialogsRef?.open(code)}
   onsignout={() => listing.handleWfmLogout()}
   ondesktop={() => chooseLayout('desktop')}
+  {filters}
 />
 {:else}
 <!-- Keep the banner region mounted while navigation or a scan changes the content. -->
@@ -739,7 +803,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   {#if isDesktopRuntime() && !/Windows/.test(navigator.userAgent)}<ResizeEdges chrome={windowChrome} inset={!previewWindow} />{/if}
   {#if showWorkspace}
   <aside data-shell class="sidebar" onpointerover={showTip} onpointerleave={hideTip} onfocusin={showTip} onfocusout={hideTip}>
-    <nav data-shell aria-label={t('shell.views')}>
+    <nav data-shell aria-label={t('shell.views')} {@attach showCurrentView}>
       <div data-shell class="nav-group">
         <div data-shell class="nav-label">{t('shell.group.trade')}</div>
         <button data-shell type="button" class={['nav-item', { active: effectiveView === 'sell' }]} data-testid="nav-sell" aria-current={effectiveView === 'sell' ? 'page' : undefined} onclick={() => filters.setView('sell')}>
@@ -793,12 +857,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
           <NavIcon name="calendar" />
           <span data-shell class="label">{t('shell.nav.calendar')}</span>
         </button>
-        {#if buildMetaDrift(inventory.market) || (hasInventory && !inventory.market && !inventory.marketLoadError)}
-          <button data-shell type="button" class={['nav-item', { active: effectiveView === 'meta' }]} aria-current={effectiveView === 'meta' ? 'page' : undefined} onclick={() => filters.setView('meta')}>
-          <NavIcon name="meta" />
-            <span data-shell class="label">{t('shell.nav.meta')}</span>
-          </button>
-        {/if}
       </div>
 
       <div data-shell class="nav-group">
@@ -824,6 +882,12 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
       <div data-shell class="nav-group">
         <div data-shell class="nav-label">{t('shell.group.library')}</div>
+        {#if buildMetaDrift(inventory.market) || (hasInventory && !inventory.market && !inventory.marketLoadError)}
+          <button data-shell type="button" class={['nav-item', { active: effectiveView === 'meta' }]} aria-current={effectiveView === 'meta' ? 'page' : undefined} onclick={() => filters.setView('meta')}>
+          <NavIcon name="meta" />
+            <span data-shell class="label">{t('shell.nav.meta')}</span>
+          </button>
+        {/if}
         <button data-shell type="button" class={['nav-item', { active: effectiveView === 'install' }]} aria-current={effectiveView === 'install' ? 'page' : undefined} onclick={() => filters.setView('install')}>
           <NavIcon name="faq" />
           <span data-shell class="label">{t('shell.nav.faq')}</span>
@@ -879,6 +943,10 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
       <div class="ui-notice" data-tone="bad" role="status">{t('shell.adviceUnavailable', { error: advisorResult.error })} <button class="btn" {@attach busy(() => advisorResult.phase === 'loading')} onclick={() => workspace.calculationEpoch += 1}>{advisorResult.phase === 'loading' ? t('shell.retryingCalculations') : t('shell.retryCalculations')}</button></div>
     {/if}
 
+    {#if hasInventory && workspace.historyNote && ['sell', 'sets', 'session'].includes(effectiveView)}
+      <div class="ui-notice" role="status">{t(workspace.historyNote === 'loading' ? 'shell.historyLoading' : 'shell.historyMissing')}</div>
+    {/if}
+
     <!-- Each view stays mounted once visited and is hidden while another is
          on screen, so a search, a page, a scroll position or a half-written
          draft is still there on return. -->
@@ -890,21 +958,21 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('sell') && !restoring}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'sell' && !restoring)}>
-      <SellPane keep={keepSection} {receipts} listedCopies={(r) => receipts.listedFor(r, workspace.countedFor(r))} allSellable={defaultFacts.phase === 'done' && !guidanceUnavailable && !sellableUnknown ? sellableCount : null} {tradeAllowance} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} priceRule={pricing.rule} market={inventory.market} onmakevisible={makeReceiptVisible} onopenorders={() => filters.setView('orders')}
+      <SellPane noPicks={workspace.noPicks ?? 'none'} keep={keepSection} {hidden} onopenhidden={openHiddenOrders} {receipts} listedCopies={(r) => receipts.listedFor(r, workspace.countedFor(r))} allSellable={defaultFacts.phase === 'done' && !guidanceUnavailable && !sellableUnknown ? sellableCount : null} {tradeAllowance} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} priceRule={pricing.rule} market={inventory.market} onmakevisible={makeReceiptVisible} onopenorders={() => filters.setView('orders')}
         bind:minPrice={filters.minPrice} bind:minOwned={filters.minOwned} bind:typeFilter={filters.typeFilter} bind:hideAtLvl={filters.hideAtLvl} bind:activeTags={filters.activeTags}
         bind:tableView={workspace.tableView} bind:sort={workspace.sort}
         resolved={inventory.resolved} allocation={allocationMatches ? protection.state : null} {results} deltas={inventory.deltas} {totalPotential}
         prevSummary={listingsUnknown ? null : prevSummary} {sinceScan} ordersSummary={listingsUnknown ? null : listing.ordersSummary}
-        {marketFreshness} {marketStaleness} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} onreloadmarket={() => void inventory.reloadMarket()}
+        picksPending={workspace.picksPending || (hasInventory && !inventory.market && !inventory.marketLoadError)} {marketFreshness} {marketStaleness} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} onreloadmarket={() => void inventory.reloadMarket()}
         {listableRows} {availableTags} {availableTypes}
         {visibleColumns} {presetSort} {emptyReason}
         columnsCustomized={filters.columnKey in filters.columnChoice} oncolumnschange={(columns) => filters.setColumns(columns)}
-        activePreset={filters.activePreset} reserveCopies={filters.reserveCopies} filtersOpen={filters.filtersOpen}
+        activePreset={filters.activePreset} {keepsNothing} filtersOpen={filters.filtersOpen}
         sellOnboardingDismissed={filters.sellOnboardingDismissed} keepCopiesNudgeDismissed={filters.keepCopiesNudgeDismissed}
-        applyPreset={(name) => filters.applyPreset(name)} setReserveCopies={(value) => void changeKeep(typeof value === 'number' ? value : value.currentTarget as HTMLInputElement)} toggleFiltersOpen={(event) => filters.toggleFiltersOpen(event)}
+        applyPreset={(name) => filters.applyPreset(name)} toggleFiltersOpen={(event) => filters.toggleFiltersOpen(event)}
         dismissSellOnboarding={() => filters.dismissSellOnboarding()} dismissKeepCopiesNudge={() => filters.dismissKeepCopiesNudge()}
         openListingFlow={(rows) => { if (calculationsReady && !estimatedGuidance) listing.openListingFlow((Array.isArray(rows) ? rows : rows ? [rows] : listableRows).map(forReview)); }}
-        {estimatedGuidance} oncheckListings={checkListingRequirements} canList={listingQuantitiesKnown} listBlock={listingBlockReason ? { reason: listingBlockReason, account: listingAction === 'listings' && !listing.wfmStatus?.unlocked ? (listing.wfmStatus?.logged_in ? 'locked' : 'signed-out') : null } : null} wfmState={!listing.wfmStatus ? null : listing.wfmStatus.unlocked ? 'unlocked' : listing.wfmStatus.logged_in ? 'locked' : 'signed-out'} {listingActionLabel} unavailableCount={unknownSlugs.size}
+        onkeep={() => openKeepEditor()} onsuggestkeep={() => openKeepEditor(1)} {estimatedGuidance} oncheckListings={checkListingRequirements} canList={listingQuantitiesKnown} listBlock={listingBlockReason ? { reason: listingBlockReason, account: listingAction === 'listings' && !listing.wfmStatus?.unlocked ? (listing.wfmStatus?.logged_in ? 'locked' : 'signed-out') : null } : null} wfmState={!listing.wfmStatus ? null : listing.wfmStatus.unlocked ? 'unlocked' : listing.wfmStatus.logged_in ? 'locked' : 'signed-out'} {listingActionLabel} unavailableCount={unknownSlugs.size}
         {pendingBanner}
         calculationPending={calculationPending || (hasInventory && !inventory.market && !inventory.marketLoadError)} {calculationError} calculationErrorShown={guidanceUnavailable} onretryCalculation={() => workspace.calculationEpoch += 1}
       />
@@ -912,7 +980,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('session')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'session')}>
-      <TradeSessionPane pending={pendingBanner} batchSaved={!!listing.pendingPlan} {waitingSlugs} active={effectiveView === 'session'} sessionEpoch={listing.sessionEpoch} keep={keepSection} {listingBlockReason} onrecheck={checkListingRequirements} {listingActionLabel} owned={inventory.resolved.owned} market={inventory.market} advice={adviceMap} nativeFacts={workspace.sessionFacts.value} factsPhase={workspace.sessionFacts.phase} factsError={workspace.sessionFacts.error} onretryFacts={() => workspace.calculationEpoch += 1} {availability}
+      <TradeSessionPane marketNotice={marketBlocked ? marketNotice : undefined} pending={pendingBanner} batchSaved={!!listing.pendingPlan} {waitingSlugs} active={effectiveView === 'session'} sessionEpoch={listing.sessionEpoch} keep={keepSection} {listingBlockReason} onrecheck={checkListingRequirements} {listingActionLabel} owned={inventory.resolved.owned} market={inventory.market} advice={adviceMap} nativeFacts={workspace.sessionFacts.value} factsPhase={workspace.sessionFacts.phase} factsError={workspace.sessionFacts.error} onretryFacts={() => workspace.calculationEpoch += 1} {availability}
         scanning={inventory.pullingInventory} onscan={async () => { await inventory.pullInventory(); await protection.refresh(); }} onreview={(plan, request, state) => { if (!listingQuantitiesKnown) return; listing.openListingFlow(sessionReviewRows(plan.rows, {
           snapshotId: inventory.nativeSnapshotId, session: { snapshot_id: state.allowance.snapshot_id!, utc_day: state.allowance.utc_day, budget: request.budget },
         }), request); }} />
@@ -920,13 +988,15 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('sets')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'sets')}>
-      <SetPicksView {inventory} {setSurfaceAge} {keepSection} {guidanceUnavailable} {setResult} {setRecos} {adviceMap} onretry={() => workspace.calculationEpoch += 1} />
+      <SetPicksView marketNotice={marketBlocked ? marketNotice : undefined} empty={workspace.noSets} onkeep={() => openKeepEditor()} onscan={() => void inventory.pullInventory()} {inventory} {setSurfaceAge} {keepSection} {guidanceUnavailable} {setResult} setRecos={[...setPicks.recos]} toList={setPicks.toList} {adviceMap} onretry={() => workspace.calculationEpoch += 1}
+        picks={setPicks.picks} picksPending={workspace.picksPending || defaultFacts.phase === 'loading' || !setPicks.settled} picksError={defaultFacts.error ?? setPicks.error ?? workspace.heldSetsError}
+        canList={listingQuantitiesKnown} blockReason={listingBlockReason} checkLabel={listingActionLabel} oncheck={checkListingRequirements} onlist={(rows) => { if (listingQuantitiesKnown) void listing.openListingFlow(rows.map(forReview)); }} />
     </div>
     {/if}
     {#if visited.has('relics')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'relics')}>
       {#if marketBlocked}{@render marketGate(t('relic.title'))}
-      {:else}<RelicPlannerView bind:relicShowAll {relicResult} {relicSurfaceAge} {relicPlan} {crackAnyway} onretry={() => workspace.calculationEpoch += 1} />{/if}
+      {:else}<RelicPlannerView shown={effectiveView === 'relics'} bind:relicShowAll {relicResult} {relicSurfaceAge} {relicPlan} {crackAnyway} order={relicOrder} onretry={() => workspace.calculationEpoch += 1} />{/if}
     </div>
     {/if}
     {#if visited.has('rivens')}
@@ -937,12 +1007,12 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('baro')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'baro')}>
-      <BaroView {inventory} {baroSurfaceAge} {keepSection} {guidanceUnavailable} {voidTrader} {ducatStats} {baroState} {guidanceOwned} {guidanceAvailability} {unknownSlugs} onducats={() => { filters.setView('sell'); filters.applyPreset('ducats'); }} />
+      <BaroView {inventory} {baroSurfaceAge} {keepSection} {guidanceUnavailable} {voidTrader} {ducatStats} {baroState} {guidanceOwned} {guidanceAvailability} {unknownSlugs} onkeep={() => openKeepEditor()} onopencalendar={() => filters.setView('calendar')} affecting={affectingDates} minOwned={filters.minOwned} onducats={() => { filters.setView('sell'); filters.applyPreset('ducats'); filters.minOwned = 1; }} />
     </div>
     {/if}
     {#if visited.has('routines')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'routines')}>
-      <RoutinesPanel routine={routines} market={inventory.market} owned={inventory.resolved.owned} now={displayNow} />
+      <RoutinesPanel routine={routines} market={inventory.market} now={displayNow} onopencalendar={() => filters.setView('calendar')} affecting={affectingDates} />
     </div>
     {/if}
     {#if visited.has('calendar')}
@@ -1041,7 +1111,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
 {#snippet keepSection()}
   <ProtectedPlan controller={protection} owned={inventory.resolved.owned} market={inventory.market} onconnect={connectForListings} account={!listing.wfmStatus || listing.wfmStatus.unlocked ? null : listing.wfmStatus.logged_in ? 'locked' : 'signed-out'}
-    reserveCopies={filters.reserveCopies} {keepError} onsetKeep={changeKeep}
+    reserveCopies={filters.reserveCopies}
     unavailableCount={unknownSlugs.size} unavailable={guidanceUnavailable} scanning={inventory.pullingInventory} onscan={() => inventory.pullInventory()} />
   <!-- Only while the listings are what is unchecked: with an unresolved goal
        the goal notice above says what to do, and this would contradict it. -->
@@ -1072,6 +1142,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 {/snippet}
 
 {#snippet generalBanners()}
+  <SkippedPageNotice {filters} />
   {#if marketAccess.message}
     <div class="ui-notice" data-tone="warn" role="status">{marketAccess.message}</div>
   {/if}
@@ -1153,8 +1224,8 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   sessionRequest={listing.reviewSessionRequest}
   {transport}
   onauthrequired={(code) => wfmAuthDialogsRef?.open(code, 'list')}
-  sendThrough={(send) => activity.track(t('shell.sendingListings'), () => listing.trackSend(send), (response) => sendSummary(response as PlanResponse), () => t('shell.listingFailed'))}
-  onsent={(sent, results) => { receipts.record(sent, results); refreshHoldings(); }}
+  sendThrough={(send) => { ordersBeforeSend = orders.orders; return activity.track(t('shell.sendingListings'), () => listing.trackSend(send), (response) => sendSummary(response as PlanResponse), () => t('shell.listingFailed')); }}
+  onsent={(sent, results) => { receipts.record(sent, results); hidden.sent(ordersBeforeSend, sent, results); refreshHoldings(); }}
   onvisible={(results) => { madeVisible(results); const shown = results.filter((r) => r.status === 'ok').length; if (shown) activity.finish(activity.begin(''), t('shell.visibleCount', { count: shown })); }}
   onclose={() => { listing.reviewRowsOverride = null; listing.reviewSessionRequest = null; void protection.refresh(); void listing.refreshPendingPlan(); }}
 />

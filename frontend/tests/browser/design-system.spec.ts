@@ -281,7 +281,7 @@ test('Sell headers sort by keyboard and the Column guide explains every visible 
   const terms = await guide.locator('dt').allInnerTexts();
   expect(terms.map(term => term.toLowerCase()), 'one entry per visible column with help').toEqual(headers.filter(h => h !== 'Played').map(h => h.toLowerCase()));
   await expect(guide).toContainText('Priority ranking, not expected plat/day');
-  await expect(guide).toContainText('Sellable copies × the Avg price (the 48 h average, or the 90-day median for an item with no trade in 48 h)');
+  await expect(guide).toContainText('Sellable copies × the clearing price, what each copy would likely sell for');
   await page.keyboard.press('Escape');
   await expect(guide).toBeHidden();
   await expect(opener).toBeFocused();
@@ -1264,6 +1264,45 @@ test('column groups draw one straight line from header to last row, and the poin
   await expect(table.locator('thead th[data-hot]')).toHaveCount(1);
 });
 
+test('the offer check draws each mark beside its own label, in price order, at any width', async ({ page }) => {
+  for (const width of [1920, 1200, 600, 320]) {
+    await page.setViewportSize({ width, height: 880 });
+    await page.goto('/?preview-desktop&sample');
+    await page.locator('.sidebar').getByRole('button', { name: /^Rivens/ }).click();
+    // The sample's sellable Acceltra, which players sell for a median of 260p.
+    await page.getByRole('button', { name: /^Check offer / }).first().click();
+    const check = page.getByTestId('offer-check');
+    const scale = check.getByTestId('offer-scale');
+    const mark = async (selector: string, row = 0) => {
+      const box = (await scale.locator(selector).nth(row).boundingBox())!;
+      return box.x + box.width / 2;
+    };
+    await check.getByRole('spinbutton').fill('200');
+    await expect(scale.locator('.you')).toBeVisible();
+    const median = Number((await scale.locator('.value').first().textContent())!.match(/median ([\d,]+)p/)![1]!.replace(',', ''));
+    expect(median).toBeLessThan(200);
+    expect(await mark('.mid'), `DE's median is left of the offer at ${width}px`).toBeLessThan(await mark('.you'));
+    expect(await mark('.you'), `the offer is left of the players' median at ${width}px`).toBeLessThan(await mark('.mid', 1));
+    await expect(check.getByTestId('offer-answer')).toContainText('it may sell for more');
+    await expect(check.getByTestId('offer-players')).toContainText('reported a median of 260p for Sellable rolls');
+    // No label runs into another or out of the window.
+    const boxes = await scale.locator('.name, .value').evaluateAll(all => all.map(el => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+    }));
+    boxes.forEach((a, i) => {
+      expect(a.right, `label ${i} at ${width}px`).toBeLessThanOrEqual(width);
+      for (const b of boxes.slice(i + 1)) {
+        expect(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5, `labels overlap at ${width}px`).toBe(true);
+      }
+    });
+    // An offer off the scale stays on it.
+    await check.getByRole('spinbutton').fill('250000');
+    const bar = (await scale.locator('.bar').last().boundingBox())!;
+    expect(Math.abs(await mark('.you') - (bar.x + bar.width))).toBeLessThan(2);
+  }
+});
+
 test('Sell filters popover closes on Escape and returns focus to its trigger', async ({ page }) => {
   await page.goto('/?preview-desktop&sample');
   await previewShell(page);
@@ -1289,6 +1328,42 @@ test('Sell filters popover closes on Escape and returns focus to its trigger', a
   await panel.getByRole('button', { name: 'Close filters', exact: true }).click();
   await expect(panel).toBeHidden();
   await expect(summary).toBeFocused();
+});
+
+test('the Advice filter works by keyboard on a short window, level with its chips', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 480 });
+  await page.goto('/?preview-desktop&sample=large');
+  await previewShell(page);
+  const advice = page.getByRole('combobox', { name: 'Advice', exact: true });
+  const chips = page.locator('.pill-filters .pill-chip');
+  expect((await advice.boundingBox())!.height).toBeCloseTo((await chips.first().boundingBox())!.height, 0);
+  await advice.focus();
+  await page.keyboard.press('Enter');
+  const list = page.getByRole('listbox', { name: 'Advice', exact: true });
+  const last = list.getByRole('option').last();
+  await page.keyboard.press('End');
+  await expect(last).toBeInViewport({ ratio: 0.99 });
+  // Escape leaves the choice alone; a letter jumps to an answer and Enter picks it.
+  await page.keyboard.press('Escape');
+  await expect(list).toHaveCount(0);
+  await expect(advice).toHaveAttribute('data-value', 'any');
+  await page.keyboard.press('r');
+  await page.keyboard.press('Enter');
+  await expect(advice).toHaveAttribute('data-value', 'reprint');
+  await expect(advice).toBeFocused();
+  const kept = Number((await advice.locator('.ui-select-current').textContent())!.split(' · ')[1]);
+  await expect(page.locator('.wrap.results .count')).toContainText(new RegExp(`^\\s*${kept} rows`));
+  // Each chip on offer keeps as many of those rows as it says.
+  for (const chip of await chips.all()) {
+    const count = Number(await chip.locator('.pill-n').textContent());
+    expect(count).toBeGreaterThan(0);
+    expect(count).toBeLessThanOrEqual(kept);
+  }
+  const chip = chips.first();
+  const count = await chip.locator('.pill-n').textContent();
+  await chip.focus();
+  await page.keyboard.press('Space');
+  await expect(page.locator('.wrap.results .count')).toContainText(new RegExp(`^\\s*${count} rows?`));
 });
 
 // A control measured against what it sits on: its text on its own fill, its

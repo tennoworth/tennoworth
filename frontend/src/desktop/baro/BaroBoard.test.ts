@@ -62,6 +62,22 @@ it('keeps plain rounded prices with a p suffix and missing prices without a suff
   expect(unpriced.textContent).not.toContain('-p');
 });
 
+// Sands of Inaros on 24 December read 22.5p while its one ask was 50p. The
+// reason is on the header, and in the Column guide for a player who cannot hover.
+it('says what Now and p/100d mean, by hover and by keyboard', async () => {
+  const now = 'What one copy would likely sell for now: the lowest ask, checked against recent sales.';
+  const per100 = 'Platinum the item sells for per 100 ducats it costs. The list is sorted by this.';
+  render(BaroBoard, { props: { market: null, baro: null }, context: new Map([[DESKTOP_CONTEXT, { ducatPlan: vi.fn(), baroValue }]]) });
+  expect((await screen.findByRole('columnheader', { name: 'Now' })).getAttribute('title')).toBe(now);
+  expect(screen.getByRole('columnheader', { name: 'p/100d' }).getAttribute('title')).toBe(per100);
+  const guide = screen.getByRole('button', { name: 'Column guide' });
+  guide.focus();
+  expect(document.activeElement).toBe(guide);
+  const dialog = document.getElementById(document.querySelector('dialog')!.getAttribute('aria-labelledby')!)!.closest('dialog')!;
+  expect(dialog.textContent).toContain(now);
+  expect(dialog.textContent).toContain(per100);
+});
+
 it('shows failed pricing without claiming an empty stock', async () => {
   render(BaroBoard, { props: { market: null, baro: null }, context: new Map([[DESKTOP_CONTEXT, { ducatPlan: vi.fn(), baroValue: vi.fn().mockRejectedValue(new Error('unavailable')) }]]) });
   expect((await screen.findByRole('alert')).textContent).toContain('Stock pricing unavailable');
@@ -80,4 +96,16 @@ it('plans the scrap basket once, after the stock is priced', async () => {
   await vi.waitFor(() => expect(ducatPlan).toHaveBeenCalledTimes(1));
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(ducatPlan).toHaveBeenCalledTimes(1);
+});
+
+it('labels his items that rarely sell as slow to sell, with their own sales', async () => {
+  const baro = {
+    activation: '2026-10-02T00:00:00Z', expiry: '2026-10-04T00:00:00Z', location: 'Relay',
+    inventory: [{ item: 'Sands Of Inaros', slug: 'sands_of_inaros', ducats: 100 }],
+  };
+  render(BaroBoard, { props: { market: null, baro }, context: new Map([[DESKTOP_CONTEXT, { ducatPlan: vi.fn(), baroValue: vi.fn().mockResolvedValue({ ...emptyValue, rows: [
+    { ...baro.inventory[0], price: 18, baseline: 15, vol: 1, platPerDucat: 0.18, verdict: 'thin' },
+  ] }) }]]) });
+  const row = await screen.findByRole('row', { name: /Sands Of Inaros/ });
+  expect(row.querySelector('.tag.slow')!.textContent).toBe('slow to sell: 1 sale in 48 hours. Expect to wait for a buyer, and treat the price as a guess.');
 });

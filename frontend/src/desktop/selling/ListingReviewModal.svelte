@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { setCopiesTaken } from '../../domain/sell-priority';
   import { fitTable } from '../../ui/table-fit';
   import { onMount, onDestroy } from 'svelte';
   import { fromAction } from 'svelte/attachments';
@@ -11,6 +12,7 @@
   import { busy, focusLater, focusView } from '../../ui/keyboard-actions';
   import Rich from '../../ui/Rich.svelte';
   import { t } from '../../i18n/i18n.svelte';
+  import { steadyNumber } from '../../ui/steady-number';
   let { open = $bindable(false), rows, transport, onauthrequired, onclose, onsent, onvisible, sendThrough = (send) => send(), listingBlockReason = null, onrecheck, listingActionLabel, currentSnapshotId, sessionEpoch = 0, priceRule, priceTolerance = 0, market = null, sessionRequest = null }: Omit<ListingReviewInput, 'open' | 'sendThrough'> & { open?: boolean; sendThrough?: ListingReviewInput['sendThrough'] } = $props();
 
   const controller = createListingReview({ get transport() { return transport; }, get open() { return open; }, set open(value) { open = value; }, get rows() { return rows; }, get listingBlockReason() { return listingBlockReason; }, get currentSnapshotId() { return currentSnapshotId; }, get sessionEpoch() { return sessionEpoch; }, get priceRule() { return priceRule; }, get priceTolerance() { return priceTolerance; }, get market() { return market; }, get sessionRequest() { return sessionRequest; }, get onauthrequired() { return onauthrequired; }, get onclose() { return onclose; }, get onsent() { return onsent; }, get onvisible() { return onvisible; }, get sendThrough() { return sendThrough; } }, useDesktopServices());
@@ -145,8 +147,8 @@
           <table>
             <thead>
               <tr>
-                <th><span class="visually-hidden">{t('review.include')}</span></th>
-                <th data-group>{t('review.col.item')}</th>
+                <th class="tick"><span class="visually-hidden">{t('review.include')}</span></th>
+                <th data-group class="item">{t('review.col.item')}</th>
                 <th data-group>{t('review.col.qty')}</th>
                 {#if controller.hasSession}<th>{t('review.col.unitsPerTrade')}</th><th>{t('review.col.change')}</th>{/if}
                 <th>{t('review.col.owned')}</th>
@@ -161,7 +163,7 @@
                 {const live = $derived(controller.liveFor(row))}
                 {const verdict = $derived(controller.verdicts[i])}
                 {const v = $derived(verdict?.live)}
-                {const off = $derived(controller.priceOffText(i))}
+                {const off = $derived(controller.cautionText(i))}
                 {const byRule = $derived(!!controller.ownRule && !row.session)}
                 {const why = $derived(controller.refusals[i] ?? {})}
                 <!-- A ranked item's rank follows its name, so two rows of one item at different ranks name their controls apart. -->
@@ -170,7 +172,13 @@
                 <tr class={{ dim: !row.include }}>
                   <td><input type="checkbox" aria-label={t('review.includeItem', { item: label })} bind:checked={controller.plan[i].include} /></td>
                   <td>{row.name}{#if rank}<span class={why.rank ? 'refused' : 'muted'} title={why.rank}>{' · '}{rank}{#if why.rank}<span class="visually-hidden">{' '}{why.rank}</span>{/if}</span>{/if}{#if row.variant}<span class="muted">{' · '}{row.variant}</span>{/if}
-                    {#if row.held}<br /><span class="muted">{t('review.adviceHold')}</span>{/if}
+                    {#if row.breaks_set}
+                      {const taken = $derived(setCopiesTaken(row))}
+                      <br /><span id="review-{i}-set" class={taken ? 'caution' : 'muted'}>{t(taken ? 'review.takesSet' : 'review.breaksSet', { count: taken || row.breaks_set })}</span>
+                    {/if}
+                    {#if row.held}<br /><span class="muted">{t(row.include ? 'review.adviceHoldTicked' : 'review.adviceHold')}</span>{/if}
+                    {const askNote = $derived(controller.lowestAskNote(i))}
+                    {#if askNote}<br /><span class="muted">{askNote}</span>{/if}
                     {#if !controller.hasSession}
                       {const lot = $derived(controller.review.lots[i] ?? 1)}
                       {#if lot > 1 || (row.bulk && row.listed > 0)}<br /><span class="muted">{t('review.lotNote', { units: lot, lot: row.platinum * lot })}</span>{/if}
@@ -181,11 +189,12 @@
                   <td>
                     <input
                       type="number"
+                      {@attach steadyNumber}
                       aria-label={t('review.quantityFor', { item: label })}
                       min="1"
                       max={row.sellable}
                       aria-invalid={why.quantity ? 'true' : undefined}
-                      aria-describedby={why.quantity ? `review-${i}-quantity` : undefined}
+                      aria-describedby={[why.quantity && `review-${i}-quantity`, row.breaks_set && `review-${i}-set`].filter(Boolean).join(' ') || undefined}
                       title={why.quantity}
                       bind:value={controller.plan[i].quantity}
                       disabled={!row.include}
@@ -193,7 +202,7 @@
                     {#if why.quantity}<span id="review-{i}-quantity" class="visually-hidden">{why.quantity}</span>{/if}
                   </td>
                   {#if controller.hasSession}
-                    <td><input type="number" aria-label={t('review.unitsFor', { item: label })} min="1" max={maxLot(row.bulk)}
+                    <td><input type="number" {@attach steadyNumber} aria-label={t('review.unitsFor', { item: label })} min="1" max={maxLot(row.bulk)}
                       aria-invalid={why.lot ? 'true' : undefined} aria-describedby={why.lot ? `review-${i}-lot` : undefined} title={why.lot}
                       step="1" bind:value={controller.plan[i].per_trade} disabled={!row.include} />
                       {#if why.lot}<span id="review-{i}-lot" class="visually-hidden">{why.lot}</span>{/if}</td>
@@ -220,6 +229,7 @@
                   <td>
                     <input
                       type="number"
+                      {@attach steadyNumber}
                       class={['price', { off: !!off && !why.price }]}
                       aria-label={t('review.priceFor', { item: label })}
                       min={MIN_PLATINUM}
@@ -244,7 +254,7 @@
                         {const read = $derived(verdict?.ask)}
                         <button class="linkish" onclick={() => controller.useLive(i)} disabled={!row.include}
                           title={[t('review.onlineAsks', { asks: live.sells.join(', '), price: verdict?.live_price ?? live.low_sell }), read?.ignored != null ? t('review.ignoredAsk', { ask: read.ignored }) : '',
-                            verdict?.live_price != null && verdict.live_price < (controller.review.bounds[i]?.min_price ?? 0) ? t('review.liveUnderReference', { ask: row.reference_low_sell, min: controller.review.bounds[i]?.min_price ?? 0 }) : ''].filter(Boolean).join(' ')}>{read?.ask ?? live.low_sell}p</button>{#if read?.ignored != null}<span class="muted skipped" aria-hidden="true">*</span>{/if}
+                            verdict?.live_price != null && verdict.live_price < (controller.review.bounds[i]?.min_price ?? 0) ? t('review.liveUnderReference', { ask: controller.review.bounds[i]?.reference ?? 0, min: controller.review.bounds[i]?.min_price ?? 0 }) : ''].filter(Boolean).join(' ')}>{read?.ask ?? live.low_sell}p</button>{#if read?.ignored != null}<span class="muted skipped" aria-hidden="true">*</span>{/if}
                       {:else}<span class="muted" title={t('review.noSellers')}>{t('review.noAsk')}</span>{/if}
                       <span class="muted"> / </span>
                       {#if live.top_buy != null}
@@ -443,6 +453,8 @@
     position: sticky;
     top: 0;
   }
+  th.tick { min-width: 0 !important; }
+  th.item { min-width: 11rem; }
   td.right { text-align: right; }
   td.muted { color: var(--muted); }
   tr.dim td { color: var(--muted); }
@@ -454,7 +466,7 @@
     margin-left: var(--s1);
   }
   /* Leveled gear cannot be traded at all (a game rule, not a preference like
-     Keep copies), so it reads in ink, above the muted kept note. */
+     Copies of every item), so it reads in ink, above the muted kept note. */
   .leveled-note { color: var(--fg); }
   .kept-note { color: var(--muted); }
   input[type="number"] {
@@ -472,6 +484,7 @@
   input[type="number"].off { border-color: var(--warn); border-style: dashed; }
   /* As .ui-field: a value the send would refuse is marked invalid. */
   input[type="number"][aria-invalid="true"] { border-color: var(--bad); }
+  input[type="number"]:is(.off, [aria-invalid="true"]):focus-visible { outline-offset: 1px; }
   footer {
     display: flex;
     justify-content: space-between;
@@ -495,6 +508,7 @@
   .totals :global(b) { color: var(--fg); font-weight: 600; }
   .totals .refusal { color: var(--bad); }
   .refused { color: var(--bad); }
+  .caution { color: var(--warn); }
   .actions { display: flex; gap: var(--s2); flex-wrap: wrap; }
   td.ok { color: var(--good); font-weight: 600; }
   td.bad { color: var(--bad); font-weight: 600; }

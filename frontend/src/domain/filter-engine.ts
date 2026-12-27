@@ -80,6 +80,7 @@ function join(owned: Map<string, OwnedRecord>, market: Market | null | undefined
       kept_lvl: rec.kept_lvl === null ? null : jsNumber(rec.kept_lvl), leveled: jsNumber(rec.leveled ?? 0),
       subtype: rec.subtype ?? null, avg: jsNumber(m.avg), low_sell: jsNumber(m.low_sell), top_buy: jsNumber(m.top_buy),
       ratio: jsNumber(m.ratio), vol: jsNumber(m.vol), median_90d: jsNumber(m.median_90d),
+      ...(m.median_now ? { median_now: jsNumber(m.median_now) } : {}), ...(m.thin_median ? { thin_median: jsNumber(m.thin_median) } : {}),
       low5_avg: jsNumber(m.low5_avg), ducats: m.ducats == null ? null : jsNumber(m.ducats), tags: (m.tags ?? []).map(intern),
       vault: market?.vault_status?.[rec.slug] ?? null, advice: advice?.get(rec.slug)?.advice ?? null,
       cause: advice?.get(rec.slug)?.cause,
@@ -94,8 +95,8 @@ function join(owned: Map<string, OwnedRecord>, market: Market | null | undefined
 // inventory (about 4 of 5.5 ms on 1,500 items). Every input is replaced, never
 // mutated, when it changes (the market is `$state.raw`, the maps are derived),
 // so identity says whether a held set still describes them. Room for the
-// workspace's three sets plus the trade-session pane's.
-const HELD_SETS = 4;
+// workspace's three sets plus the trade-session pane's and Set picks'.
+const HELD_SETS = 5;
 interface Held {
   module: object;
   inputs: readonly unknown[];
@@ -131,10 +132,12 @@ function rowSet(
           ducats: optional(fact.ducats), plat_per_100d: optional(fact.plat_per_100d), delta_90d_pct: optional(fact.delta_90d_pct),
         };
       }
-      if (availability) rows[i]!.allocation = jsNumber(availability.get(key) ?? 0);
-      if (unknown?.has(key)) rows[i]!.quantity_unknown = true;
     });
   }
+  joined.forEach(({ key }, i) => {
+    if (availability) rows[i]!.allocation = jsNumber(availability.get(key) ?? 0);
+    if (unknown?.has(key)) rows[i]!.quantity_unknown = true;
+  });
   const set: Held = { module, inputs, joined, id: call({ op: 'sell_rows_put', input: { tags, rows } }) };
   held.unshift(set);
   // A set from an earlier module instance went with it.
@@ -171,6 +174,7 @@ function buildRow({ key, rec, m, variant }: Joined, market: Market | null | unde
     // fantasy ask can't become the suggested price.
     clearing_price: row_price,
     low5_avg: m.low5_avg || 0,
+    sells: m.sells,
     top_buy: m.top_buy,
     volume_48h: m.vol,
     ratio: m.ratio,
@@ -246,8 +250,10 @@ export function computeAvailableTags(
   market: Market | null | undefined,
   filters: FilterState,
   advice?: Map<string, Verdict>,
+  availability?: ReadonlyMap<string, number>,
+  unknown?: ReadonlySet<string>,
 ): Array<[string, number]> {
-  const { joined, id } = rowSet(owned, market, advice);
+  const { joined, id } = rowSet(owned, market, advice, undefined, availability, unknown);
   if (joined.length === 0) return [];
   const available = call({ op: 'sell_tags', input: { rows: id, filters: filtersFor(filters) } });
   rememberTagGroups(available);
@@ -264,8 +270,10 @@ export function computeEmptyReason(
   resultsLength: number,
   activePreset: PresetName | null,
   advice?: Map<string, Verdict>,
+  availability?: ReadonlyMap<string, number>,
+  unknown?: ReadonlySet<string>,
 ): EmptyReason | null {
   if (resultsLength > 0 || !owned.size) return null;
-  const reason = call({ op: 'sell_empty_reason', input: { rows: rowSet(owned, market, advice).id, filters: filtersFor(filters) } });
+  const reason = call({ op: 'sell_empty_reason', input: { rows: rowSet(owned, market, advice, undefined, availability, unknown).id, filters: filtersFor(filters) } });
   return reason.kind === 'no-market' ? reason : { ...reason, preset: activePreset };
 }

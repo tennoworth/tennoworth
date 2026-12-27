@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import nativeCases from '../../../../tests/fixtures/order-verdict/cases.json';
 import { ordersRead } from '../../dev/testing/own-orders';
 import { flushSync } from 'svelte';
 import { controllerTestRoot, reactiveBox } from '../../dev/testing/controller-test-root.svelte';
@@ -568,7 +569,7 @@ it('leaves raising an underpriced listing out of Fix all prices', async () => {
   expect(updateOrder).toHaveBeenCalledWith('one', { platinum: 25 });
 });
 
-it('never fixes a price under the market minimum, and leaves a listing already there alone', async () => {
+it('never fixes a price under the app\'s minimum, and leaves a listing already there alone', async () => {
   const market = { items: { primed_flow: { price_basis: 'unit', low5_avg: 2, avg: 2, low_sell: 2, median_now: 2, median_90d: 2, top_buy: 0, vol: 40, ratio: 1, buys: 0, sells: 0 } } };
   const quote = { slug: 'primed_flow', rank: 0, low_sell: 2, top_buy: null, sells: [2, 3], buys: [] };
   const atFloor = priced([{ ...order, platinum: 5 }], [quote], market, { basis: 'lowest-ask', offset: 0 });
@@ -583,16 +584,16 @@ it('never fixes a price under the market minimum, and leaves a listing already t
   const above = priced([{ ...order, platinum: 20 }], [quote], market, { basis: 'lowest-ask', offset: 0 });
   await settle();
   expect(above.controller.drifted).toEqual([expect.objectContaining({ suggested: 5, floored: true })]);
-  expect(above.controller.driftWhy(above.controller.drifted[0]!)).toBe("The last snapshot's clearing price is under warframe.market's 5p minimum, so 5p is as low as your 20p ask can go - a starting point, not a quote.");
+  expect(above.controller.driftWhy(above.controller.drifted[0]!)).toBe("The last snapshot's clearing price is under this app's 5p minimum, so 5p is as low as your 20p ask can go - a starting point, not a quote.");
   await above.controller.checkLive();
   flushSync();
   expect(above.controller.health).toEqual([expect.objectContaining({ kind: 'overpriced', suggestedLot: 5, floored: true })]);
-  expect(above.controller.healthWhy(above.controller.health[0]!)).toBe("Other asks are under warframe.market's 5p minimum (you: 20p). Lower it to 5p to sell first.");
+  expect(above.controller.healthWhy(above.controller.health[0]!)).toBe("Other asks are under this app's 5p minimum (you: 20p). Lower it to 5p, the least this app lists at.");
   await above.controller.fixAllPrices();
   expect(above.updateOrder).toHaveBeenCalledWith('one', { platinum: 5 });
 });
 
-it('names the player rule when it, not the book, falls under the market minimum', async () => {
+it('names the player rule when it, not the book, falls under the app\'s minimum', async () => {
   const market = { items: { primed_flow: { price_basis: 'unit', low5_avg: 5, avg: 5, low_sell: 5, top_buy: 0, vol: 40, ratio: 1, buys: 0, sells: 0 } } };
   const quote = { slug: 'primed_flow', rank: 0, low_sell: 5, top_buy: null, sells: [5], buys: [] };
   const { controller: c } = priced([{ ...order, platinum: 6 }], [quote], market, { basis: 'lowest-ask', offset: -1 });
@@ -600,7 +601,7 @@ it('names the player rule when it, not the book, falls under the market minimum'
   await c.checkLive();
   flushSync();
   expect(c.health).toEqual([expect.objectContaining({ kind: 'overpriced', suggestedLot: 5, floored: true })]);
-  expect(c.healthWhy(c.health[0]!)).toMatch(/^Your price rule \(.+\) puts it under warframe.market's 5p minimum, so 5p \(you: 6p\)\.$/);
+  expect(c.healthWhy(c.health[0]!)).toMatch(/^Your price rule \(.+\) puts it under this app's 5p minimum, so 5p \(you: 6p\)\.$/);
 });
 
 // A price the player's own settings accept is never questioned: the snapshot
@@ -926,4 +927,90 @@ it('reports Fix all failures once, with their count and names', async () => {
     flushSync();
     expect(c.toasts.some((toast) => toast.kind === 'error')).toBe(id === 'one');
   }
+});
+
+it('reports what the player asked to hide, whatever the market answers, and nothing they show', async () => {
+  const onhidden = vi.fn();
+  let c!: ReturnType<typeof createOrdersController>;
+  const rows = [order, { ...order, id: 'two' }];
+  const transport = {
+    fetchOrders: vi.fn().mockResolvedValue(ordersRead(rows)),
+    updateOrder: vi.fn().mockResolvedValue({ status: 'ok' }),
+    bulkVisibility: vi.fn().mockResolvedValue({ results: [{ slug: '', status: 'ok', order_id: 'two' }, { slug: '', status: 'error', order_id: 'one' }] }),
+  } as unknown as DesktopCapabilities;
+  const stop = controllerTestRoot(() => {
+    c = createOrdersController({ transport, onhidden }, { desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts: vi.fn().mockResolvedValue(unchecked) });
+  });
+  cleanups.push(() => { c.dispose(); stop(); });
+  flushSync();
+  await settle();
+  await c.toggleVisible(c.orders[0]);
+  await c.toggleVisible(c.orders[0]);
+  expect(onhidden.mock.calls).toEqual([[['one']]]);
+  await c.bulkSetVisible(false);
+  expect(onhidden.mock.calls.slice(1)).toEqual([[['one', 'two']]]);
+  vi.mocked(transport.updateOrder).mockRejectedValue(new Error('timed out'));
+  await c.toggleVisible(c.orders[0]);
+  expect(onhidden.mock.calls.slice(2)).toEqual([[['one']]]);
+});
+
+it('judges each listing by the verdict asked for it as it stands', async () => {
+  const answers = [deferred<OrderVerdicts>(), deferred<OrderVerdicts>(), deferred<OrderVerdicts>()];
+  const desktopOrderVerdicts = vi.fn().mockImplementation(() => answers[desktopOrderVerdicts.mock.calls.length - 1].promise);
+  const quantity = (kind: OrderQuantity['kind'], certain: boolean): OrderQuantity => ({ kind, listed: 1, fits: 0, scanned: 0, given: 0, unsure: 0, certain });
+  const rows = ['sold', 'maybe', 'fine'].map((id) => ({ ...order, id }));
+  let c!: ReturnType<typeof createOrdersController>;
+  const stop = controllerTestRoot(() => {
+    c = createOrdersController({ transport: { fetchOrders: vi.fn().mockResolvedValue(ordersRead(rows)) } as unknown as DesktopCapabilities }, { desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts });
+  });
+  cleanups.push(() => { c.dispose(); stop(); });
+  flushSync();
+  await settle();
+  const judged = () => c.orders.map((o) => c.judged(o));
+  expect(judged()).toEqual(['pending', 'pending', 'pending']);
+  answers[0].resolve({ ...unchecked, evidence: { kind: 'watched' }, orders: { sold: quantity('not_owned', true), maybe: quantity('excess', false), fine: quantity(null, true) } });
+  await settle();
+  expect(judged()).toEqual(['wrong', 'unchecked', 'fine']);
+  // More copies than were judged wait for their own verdict; the rest stand.
+  expect(c.judged({ ...rows[2], quantity: 5 })).toBe('pending');
+
+  // A recheck answers once orders and verdicts asked after it are in.
+  let settled = false;
+  const again = c.recheck(async () => { await c.refresh(); }).then((ok) => { settled = true; return ok; });
+  await settle();
+  expect(settled).toBe(false);
+  answers[1].resolve({ ...unchecked, evidence: { kind: 'watched' }, orders: { sold: quantity(null, false), maybe: quantity(null, false) } });
+  expect(await again).toBe(true);
+  // One native did not judge is never taken as right.
+  expect(judged()).toEqual(['fine', 'fine', 'unchecked']);
+  expect(await c.recheck(async () => {})).toBe(false);
+  const failing = c.recheck(async () => { await c.refresh(); });
+  await settle();
+  answers[2].reject(new Error('offline'));
+  expect(await failing).toBe(false);
+  expect(judged()).toEqual(['unchecked', 'unchecked', 'unchecked']);
+});
+
+it.each([
+  ['a leveled copy is not a tradeable one', 'wrong'],
+  ['keeping 2 of 3 leaves a x3 listing room for 1', 'wrong'],
+  // A listing just sent: the scan is good and says nothing against it.
+  ['an order created after the walk began, with no book from before it, is not judged', 'fine'],
+  ["another account's inventory says nothing", 'unchecked'],
+  ['monitoring lost since the scan makes a verdict one to check', 'unchecked'],
+  ['a watched scan older than a day makes a verdict one to check', 'unchecked'],
+  ["a ranked listing above its rank's copies not in use is advice only", 'unchecked'],
+])('judges a native answer: %s', async (name, expected) => {
+  const native = nativeCases.cases.find((c) => c.name === name)!;
+  const evidence = { ...nativeCases.base, ...native.input }.evidence as OrderVerdicts['evidence'];
+  const verdicts = native.expect.orders as Record<string, OrderQuantity>;
+  const rows = native.input.orders!.map(({ id, slug, quantity }) => ({ ...order, id, slug, quantity }));
+  let c!: ReturnType<typeof createOrdersController>;
+  const stop = controllerTestRoot(() => {
+    c = createOrdersController({ transport: { fetchOrders: vi.fn().mockResolvedValue(ordersRead(rows)) } as unknown as DesktopCapabilities }, { desktopLiveTopPrices: vi.fn(), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts: vi.fn().mockResolvedValue({ ...unchecked, evidence, orders: verdicts }) });
+  });
+  cleanups.push(() => { c.dispose(); stop(); });
+  flushSync();
+  await settle();
+  expect(c.judged(c.orders[0])).toBe(expected);
 });

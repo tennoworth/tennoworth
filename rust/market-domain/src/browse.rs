@@ -8,6 +8,8 @@
 //! `NaN` as `null`.
 
 use crate::math::collate::{locale_cmp, sorted};
+use crate::math::sell_priority::sale_value;
+use crate::scoring::ScoringMarketEntry;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::cmp::Ordering;
@@ -330,8 +332,8 @@ pub struct HandoffCandidate {
     #[serde(default)]
     #[ts(type = "unknown", optional)]
     pub score: Value,
-    /// The entry's `avg` as `Number(avg)`.
-    pub avg: Option<f64>,
+    /// The entry's price fields, as the desktop's scorer reads them.
+    pub item: ScoringMarketEntry,
 }
 
 #[derive(Debug, Clone, Deserialize, TS)]
@@ -345,7 +347,8 @@ pub struct HandoffPick {
     pub at: usize,
     pub owned: f64,
     pub score: f64,
-    /// `owned` x `avg`, rounded as `Math.round` does; `null` when `avg` is `NaN`.
+    /// The desktop's stack value for `owned` copies, rounded as `Math.round`
+    /// does; `null` when the entry has no price.
     pub potential: Option<f64>,
 }
 
@@ -374,10 +377,7 @@ pub fn handoff_sample(request: &HandoffRequest) -> Vec<HandoffPick> {
                 .as_f64()
                 .filter(|o| o.fract() == 0.0 && o.abs() <= MAX_SAFE_INTEGER && *o > 0.0)?;
             let score = pick.score.as_f64().filter(|s| s.is_finite() && *s >= 0.0)?;
-            let potential = pick
-                .avg
-                .map(|avg| js_round(owned * avg))
-                .filter(|p| !p.is_nan());
+            let potential = sale_value(&pick.item.priced()).map(|price| js_round(owned * price));
             Some(HandoffPick {
                 at,
                 owned,
@@ -701,8 +701,16 @@ mod tests {
 
     #[test]
     fn handoff_keeps_counted_scored_picks_with_their_stack_value() {
-        let pick =
-            |owned: Value, score: Value, avg: Option<f64>| HandoffCandidate { owned, score, avg };
+        let pick = |owned: Value, score: Value, ask: Option<f64>| HandoffCandidate {
+            owned,
+            score,
+            item: ScoringMarketEntry {
+                low_sell: ask,
+                avg: ask.map(|ask| ask * 2.0),
+                vol: Some(20.0),
+                ..Default::default()
+            },
+        };
         let picks = vec![
             pick(json!(3), json!(75), Some(500.0)),
             pick(json!(0), json!(10), Some(500.0)),
@@ -719,7 +727,7 @@ mod tests {
             vec![(0, Some(1500.0)), (6, Some(5.0)), (7, None)]
         );
         let unread: HandoffRequest =
-            serde_json::from_value(json!({ "picks": [{ "avg": 4.0 }] })).unwrap();
+            serde_json::from_value(json!({ "picks": [{ "item": { "avg": 4.0 } }] })).unwrap();
         assert!(handoff_sample(&unread).is_empty());
         assert_eq!(js_round(2.5), 3.0);
         assert_eq!(js_round(-2.5), -2.0);

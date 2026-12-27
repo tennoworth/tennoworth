@@ -25,7 +25,7 @@ export const GAMING = {
   'gaming.sellSummary': m('{count, plural, one {# pick} other {# picks}} · {value}p', 'Sell now heading line. {value} is platinum.'),
   'gaming.listAll': m('List all picks', 'Button and X legend.', 24),
   'gaming.list': m('List', 'Row action.', 12),
-  'gaming.each': m('{price}p each', 'Price per copy.'),
+  'gaming.listsAt': m('lists at {price}p each', 'Beside a pick: the price per copy its listing starts at.'),
   'gaming.noPicksTitle': m('Nothing worth selling right now', 'Empty state title.'),
   'gaming.noPicksBody': m('Scan again after a few missions; new drops and price moves bring new picks.', 'Empty state.'),
   'gaming.calculating': m('Working out what sells…', 'Loading state.'),
@@ -61,6 +61,9 @@ export const GAMING = {
   'gaming.hidden': m('Hidden', 'Listing state.', 12),
   'gaming.hide': m('Hide', 'Row action: hide the listing on warframe.market.', 12),
   'gaming.show': m('Show', 'Row action: make the listing visible on warframe.market.', 12),
+  'gaming.showAllOrders': m('Show all', 'Button while Orders shows only the hidden listings: shows every listing again.', 16),
+  'gaming.noneHidden': m('Nothing left here to show buyers. Any listing you kept hidden, or that needs a fix, is under Show all.', 'Orders, after the last listing waiting to be shown was shown. The Show all button follows; use its wording.'),
+  'gaming.fixAllAfterShowAll': m('Show all to fix all prices', 'Orders heading line while only the hidden listings are shown: why Fix all prices is not offered.'),
   'gaming.priceQty': m('{price}p · {quantity} listed', 'Order row facts.'),
 
   'gaming.watchesCount': m('{count} of {max} watches', 'Watches heading line.'),
@@ -77,6 +80,7 @@ export const GAMING = {
   'gaming.tradeTo': m('to {player}', 'Ledger row: who bought.'),
   'gaming.tradeFrom': m('from {player}', 'Ledger row: who sold.'),
   'gaming.tradeWith': m('with {player}', 'Ledger row: a trade without platinum.'),
+  'gaming.ledgerNewest': m('Showing the newest {count} trades; the desktop layout lists them all.', 'Under the Ledger list, before the tip, when there are more trades than it shows.'),
   'gaming.ledgerTip': m('Corrections, like plat per item or leaving a trade out, are in the desktop layout.', 'Ledger tip.'),
 
   'gaming.scanNow': m('Scan inventory now', 'Setup button.', 28),

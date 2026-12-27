@@ -39,6 +39,10 @@ export type SettingKey =
   /** Desktop sidebar (JSON: width in px, collapsed to the icon rail). */
   | 'sidebar'
   | 'relic-crack-anyway'
+  /** Listings the player hid on purpose (JSON list of order ids), which Sell
+   *  does not bring up as hidden. */
+  | 'kept-hidden-listings'
+  | 'relic-order'
   /** Desktop app language: a code from i18n/languages.ts. Missing means English. */
   | 'app-language'
   /** Desktop Settings sections the user collapsed (JSON list of section ids). */
@@ -48,7 +52,10 @@ export type SettingKey =
   | 'layout'
   /** Desktop: install updates without asking ('on' | 'off'). Missing means off,
    *  so nothing downloads until the user clicks Install update. */
-  | 'auto-update';
+  | 'auto-update'
+  /** Desktop: the page the last start failed on, so the next one opens Sell.
+   *  Empty once a start has worked. */
+  | 'failed-start';
 
 
 /** The scalar settings every build persists. */

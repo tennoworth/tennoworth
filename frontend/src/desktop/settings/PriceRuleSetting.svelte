@@ -6,6 +6,7 @@
   import { DEFAULT_PRICE_RULE, MAX_PRICE_OFFSET, MIN_PRICE_OFFSET, priceFromRule, type PriceBasis, type PriceRule } from '../../domain/price-rule';
   import { isDefaultRule, type PricingController } from './pricing.svelte';
   import { basisName } from './price-rule-text';
+  import { steadyNumber } from '../../ui/steady-number';
 
   let { pricing }: { pricing: PricingController } = $props();
 
@@ -32,7 +33,7 @@
 
   function changeOffset(input: HTMLInputElement) {
     const value = Number(input.value);
-    if (!Number.isInteger(value) || value < MIN_PRICE_OFFSET || value > MAX_PRICE_OFFSET) {
+    if (input.value.trim() === '' || !Number.isInteger(value) || value < MIN_PRICE_OFFSET || value > MAX_PRICE_OFFSET) {
       offsetError = t('settings.priceOffsetRange', { min: String(MIN_PRICE_OFFSET), max: String(MAX_PRICE_OFFSET) });
       input.value = String(pricing.rule.offset);
       return;
@@ -54,7 +55,7 @@
     <Select id="price-rule-basis" labelledby="price-rule-label" value={pricing.rule.basis} {options} disabled={saving} onchange={(basis) => void save({ ...pricing.rule, basis })} />
     <label class="offset">
       <span>{t('settings.priceOffset')}</span>
-      <input id="price-rule-offset" class="ui-input" type="number" step="1" min={MIN_PRICE_OFFSET} max={MAX_PRICE_OFFSET} value={pricing.rule.offset} {@attach busy(() => saving)} onchange={(event) => changeOffset(event.currentTarget)} />
+      <input id="price-rule-offset" class="ui-input" type="number" {@attach steadyNumber} step="1" min={MIN_PRICE_OFFSET} max={MAX_PRICE_OFFSET} value={pricing.rule.offset} {@attach busy(() => saving)} oninput={() => { offsetError = ''; }} onchange={(event) => changeOffset(event.currentTarget)} />
       <span class="unit">p</span>
     </label>
     {#if !isDefaultRule(pricing.rule)}

@@ -110,6 +110,14 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+test('gaming layout: Ledger says it lists only the newest trades', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/?preview-desktop&sample=long-history&gaming');
+  await page.getByRole('tab', { name: 'Ledger' }).click();
+  await expect(page.locator('.gm-pane:not([hidden]) .gm-row')).toHaveCount(50);
+  await expect(page.getByText('Showing the newest 50 trades; the desktop layout lists them all.')).toBeVisible();
+});
+
 // A pick opened from the pad must be sendable as it stands: its rows once
 // lacked the inventory snapshot, so every review said the inventory had
 // changed and kept Send disabled. It starts at every copy the pick quoted.
@@ -117,7 +125,7 @@ test('gaming layout: a Sell pick opens a review that can send every copy', async
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?preview-desktop&gaming&sample');
   const pick = page.locator('.gm-row').first();
-  const each = /^(\d+) × (\d+)p each$/;
+  const each = /^×(\d+) · lists at (\d+)p each$/;
   await expect(pick.locator('.gm-figs .gm-sub')).toHaveText(each);
   const quote = (await pick.locator('.gm-figs .gm-sub').textContent())!.match(each)!;
   await pick.click();
@@ -141,7 +149,7 @@ async function refuseAdvice(page: Page) {
     w.__release = () => { for (const fail of held.splice(0)) fail(); };
     type Invoke = (cmd: string, args?: { request?: { operation?: string } }) => Promise<unknown>;
     const refuses = (cmd: string, args?: { request?: { operation?: string } }) =>
-      w.__refuseAdvice && cmd === 'evaluate_domain' && args?.request?.operation === 'advisor';
+      w.__refuseAdvice && cmd === 'sell_advice';
     const refusing = (invoke: Invoke): Invoke => (cmd, args) => {
       if (!refuses(cmd, args)) return invoke(cmd, args);
       w.__refused += 1;

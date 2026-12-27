@@ -1,0 +1,16 @@
+{
+  "_comment": "What a listing would clear at (market_domain::math::sell_priority::clearing_price), from measured market entries. rust/market-domain/src/math/sell_priority.rs checks the price; frontend/src/desktop/selling/listing-review.test.ts reviews each as a row and checks that its suggested price can be sent.",
+  "cases": [
+    {"name": "one 50p ask over 30 sales near 3p (Lith A6 Relic)", "vol": 30, "low_sell": 50, "avg": 3, "median_now": 3, "median_90d": 3, "clearing": 4.5},
+    {"name": "no ask, one odd last sale over a 22.5p quarter (Counterweight)", "vol": 0, "low_sell": 0, "avg": 22.5, "median_now": 1000, "median_90d": 22.5, "clearing": 22.5},
+    {"name": "live asks from 200p under a 999p last sale (Arcane Essence Helmet)", "vol": 1, "low_sell": 200, "avg": 179, "median_now": 999, "median_90d": 179, "clearing": 200},
+    {"name": "a rise the 48h average has and the medians do not yet", "vol": 12, "low_sell": 140, "avg": 95, "median_now": 60, "median_90d": 58, "clearing": 140},
+    {"name": "a rise in today's median alone", "vol": 12, "low_sell": 140, "avg": 60, "median_now": 95, "median_90d": 58, "clearing": 140},
+    {"name": "the same rise under a fantasy ask", "vol": 12, "low_sell": 400, "avg": 95, "median_now": 60, "median_90d": 58, "clearing": 142.5},
+    {"name": "no trade in 48h: the quarter, not the last day, caps the ask", "vol": 0, "low_sell": 100, "avg": 20, "median_now": 60, "median_90d": 20, "clearing": 30},
+    {"name": "a thin book: the lower of the last day and the quarter", "vol": 3, "low_sell": 100, "avg": 15, "median_now": 10, "median_90d": 20, "clearing": 15},
+    {"name": "a thin book that fell: a 9p ask is no troll", "vol": 3, "low_sell": 9, "avg": 12, "median_now": 12, "median_90d": 40, "clearing": 9},
+    {"name": "a lone 1p ask under a liquid 38p median", "vol": 54, "low_sell": 1, "avg": 30, "median_now": 38, "median_90d": 40, "clearing": 38},
+    {"name": "a thin series without a quarter", "vol": 2, "low_sell": 14, "avg": 11, "median_now": 10, "median_90d": 0, "clearing": 14}
+  ]
+}

@@ -46,10 +46,13 @@ export const LOCAL_SETTING_KEYS: Record<SettingKey, string> = {
   display: 'wfminv:display-v1',
   sidebar: 'wfminv:sidebar-v1',
   'relic-crack-anyway': 'wfminv:relic-crack-anyway-v1',
+  'kept-hidden-listings': 'wfminv:kept-hidden-listings-v1',
+  'relic-order': 'wfminv:relic-order-v1',
   'app-language': 'wfminv:app-language-v1',
   'settings-collapsed': 'wfminv:settings-collapsed-v1',
   layout: 'wfminv:layout-v1',
   'auto-update': 'wfminv:auto-update-v1',
+  'failed-start': 'wfminv:failed-start-v1',
 };
 
 // The SQLite `setting.key` the desktop store parks the reload-restore snapshot

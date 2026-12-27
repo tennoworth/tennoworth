@@ -84,8 +84,11 @@ pub struct PlanItem {
     /// rivens). Omitting the field for items that require it returns 400.
     #[serde(default)]
     pub subtype: Option<String>,
-    /// Reference low_sell from the market snapshot, used for slug-mismatch
-    /// detection. Caller is expected to populate this from market.json.
+    /// What the review compared the price with: the item's clearing price in
+    /// the market snapshot, or a full book's lower average
+    /// (`market_domain::review::RowBounds::reference`), used for slug-mismatch
+    /// detection. A pending plan from an earlier release holds the
+    /// raw lowest ask here. Caller is expected to populate this from market.json.
     #[serde(default)]
     pub reference_low_sell: Option<u32>,
 }
@@ -969,14 +972,14 @@ fn execute_one(
         if item.order_type == "buy" {
             if item.platinum > low.saturating_mul(SLUG_MISMATCH_RATIO) {
                 return mk_err(format!(
-                    "our {}p is more than {SLUG_MISMATCH_RATIO}× ref low_sell {low}p; \
+                    "our {}p is more than {SLUG_MISMATCH_RATIO}× the reference price {low}p; \
                      likely a slug mismatch - refusing",
                     item.platinum
                 ));
             }
         } else if low > item.platinum.saturating_mul(SLUG_MISMATCH_RATIO) {
             return mk_err(format!(
-                "ref low_sell {low}p is more than {SLUG_MISMATCH_RATIO}× our {}p; \
+                "the reference price {low}p is more than {SLUG_MISMATCH_RATIO}× our {}p; \
                  likely a slug mismatch - refusing",
                 item.platinum
             ));

@@ -137,6 +137,16 @@ describe('TauriTransport op → invoke mapping', () => {
     await expect(new TauriTransport().refreshMarket()).resolves.toEqual({ updated: false, updatedAt: '2026-07-21T10:00:00Z', etag: 'x', market: undefined });
   });
 
+  // The app's own background refresh can store a newer copy between the two
+  // calls; the refresh then answers "not updated" with that copy's stamp.
+  it('loadHistory() reads the cache again when it moved on meanwhile', async () => {
+    const fresh = '{"generated_at":"2026-08-17T06:00:00Z","start":"2025-08-17","days":365,"items":{}}';
+    let reads = 0;
+    installTauri(vi.fn(async (cmd: string) => cmd === 'cached_history' ? (reads++ ? fresh : null) : { updated: false, updated_at: '2026-08-17T06:00:00Z', body: null }));
+    await expect(new TauriTransport().loadHistory()).resolves.toMatchObject({ generated_at: '2026-08-17T06:00:00Z' });
+    expect(reads).toBe(2);
+  });
+
   it('loadHistory() prefers a refreshed body over the cache and survives IPC faults', async () => {
     const cached = '{"generated_at":"2026-08-16T06:00:00Z","start":"2025-08-16","days":365,"items":{}}';
     const fresh = '{"generated_at":"2026-08-17T06:00:00Z","start":"2025-08-17","days":365,"items":{}}';

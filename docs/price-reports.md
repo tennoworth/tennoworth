@@ -176,10 +176,18 @@ New contributor ids cost nothing, so one person can pose as five and get an
 item published, or move its median. The floor makes this deliberate work, not
 an accident, but it is not proof. Until there is evidence of how much that
 happens, reported prices are shown beside warframe.market data and are not
-used in sell scores; a desktop test fails if client code starts reading
-them. The Rivens view shows players' riven prices beside DE's band, labelled
-as players', and `report_prices_unused.rs` lists that one reader as display
-only.
+used in sell scores. The Rivens view shows players' riven prices beside DE's
+band, labelled as players'. Its Check offer shows them on their own line, with
+the sellers, the week and that reports are not checked; its answer rests on DE's
+band and the roll's verdict alone.
+
+Two checks keep it that way. `scripts/check-report-prices.ts` lists the only
+client files that may read reported prices and fails on any other, in Rust or
+the frontend; it runs on every pull request, in `instruction-check`. It cannot
+see what a listed file does with them, so a test of the Rivens view
+(`RivensPanel.test.ts`) compares the view with reports absent, low and high:
+everything but players' own line and mark, and the order of the rows, must be
+the same.
 
 HTTPS terminates at Cloudflare and the request passes through Caddy, as it
 does for the usage counter; see [SECURITY.md](../SECURITY.md) for what the

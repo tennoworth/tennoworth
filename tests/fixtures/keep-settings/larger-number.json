@@ -1,0 +1,12 @@
+{
+  "note": "How the copies kept of one item add up: Copies of every item, or its own rule on top of its leveled copies and the parts its set needs, whichever is larger. covered: the rule changes nothing.",
+  "cases": [
+    { "name": "a rule equal to every item adds nothing", "every": 1, "leveled": 0, "goal_parts": 0, "rule": 1, "kept": 1, "covered": true },
+    { "name": "one more than every item is the first that counts", "every": 1, "leveled": 0, "goal_parts": 0, "rule": 2, "kept": 2, "covered": false },
+    { "name": "a smaller rule never lowers what is kept", "every": 5, "leveled": 0, "goal_parts": 0, "rule": 2, "kept": 5, "covered": true },
+    { "name": "nothing kept of every item", "every": 0, "leveled": 0, "goal_parts": 0, "rule": 1, "kept": 1, "covered": false },
+    { "name": "a leveled copy comes on top of the rule", "every": 1, "leveled": 1, "goal_parts": 0, "rule": 1, "kept": 2, "covered": false },
+    { "name": "a leveled copy counts toward every item", "every": 3, "leveled": 1, "goal_parts": 0, "rule": 2, "kept": 3, "covered": true },
+    { "name": "the parts a set needs come on top of the rule", "every": 2, "leveled": 0, "goal_parts": 2, "rule": 1, "kept": 3, "covered": false }
+  ]
+}

@@ -1,9 +1,11 @@
 <script lang="ts">
   import ResultsTable from './ResultsTable.svelte';
+  import SlowToSell from '../../ui/SlowToSell.svelte';
   import Select from '../../ui/Select.svelte';
   import { HIDE_RANKED_OFF, PRESET_NAMES, type PresetName } from '../../domain/presets';
-  import { MAX_PLAN_ITEMS, MAX_PROTECTED } from '../../domain/limits';
-  import { selectPicks, MIN_PICK_SCORE, LIQUID_VOL } from '../../domain/sell-priority';
+  import { MAX_PLAN_ITEMS } from '../../domain/limits';
+  import type { NoPicks } from './sell-workspace.svelte';
+  import { offeredCopies, selectPicks, MIN_PICK_SCORE, MIN_PICK_VOL } from '../../domain/sell-priority';
 
 
   import type { Snippet } from 'svelte';
@@ -18,6 +20,8 @@
   import type { SellRow, TableSort } from '../../contracts/selling';
   import { pickReason } from './pick-reason';
   import type { ListingReceipt, ListingReceipts } from './receipts.svelte';
+  import type { HiddenListings } from '../orders/hidden-listings.svelte';
+  import HiddenListingsNotice from './HiddenListingsNotice.svelte';
   import { untrack } from 'svelte';
   import { busy, focusLater, roving } from '../../ui/keyboard-actions';
   import { TAG_GROUPS, tagGroup, topTags, type TagGroup } from '../../domain/tag-groups';
@@ -25,6 +29,7 @@
   import Rich from '../../ui/Rich.svelte';
   import Missing from '../../ui/Missing.svelte';
   import { shimmer } from '../../ui/shimmer';
+  import { steadyNumber } from '../../ui/steady-number';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import { weekendNudge } from '../../domain/weekend';
   import type { MessageKey } from '../../i18n/en';
@@ -47,21 +52,33 @@
     listableRows: SellRow[]; availableTags: Array<[string, number]>; availableTypes: string[];
     visibleColumns: string[] | null; presetSort: TableSort | null;
     columnsCustomized?: boolean; oncolumnschange?: (columns: string[] | null) => void;
-    emptyReason: EmptyReason | null; activePreset: PresetName | null; reserveCopies: number;
+    emptyReason: EmptyReason | null; activePreset: PresetName | null; keepsNothing: boolean;
     filtersOpen: boolean; sellOnboardingDismissed: boolean;
     keepCopiesNudgeDismissed: boolean;
     /** What this session listed, so a listed pick says so in its own row. */
     receipts?: ListingReceipts;
-    onmakevisible?: (receipt: ListingReceipt) => void;
+    onmakevisible?: (receipt: ListingReceipt) => Promise<void>;
+    /** Listings buyers cannot see yet, which the player has not kept hidden. */
+    hidden?: HiddenListings;
+    /** Opens My orders on the hidden listings. */
+    onopenhidden?: () => void;
     onopenorders?: () => void;
-    applyPreset(name: PresetName): void; setReserveCopies(value: number | Event): void;
+    applyPreset(name: PresetName): void;
     toggleFiltersOpen(event: Event): void;
     dismissSellOnboarding(): void; dismissKeepCopiesNudge(): void;
     openListingFlow(rows?: ListingCandidate | ListingCandidate[]): void;
+    /** Opens the Keep editor. */
+    onkeep?: () => void;
+    /** Opens the Keep editor with 1 copy of every item filled in, unsaved. */
+    onsuggestkeep?: () => void;
+    /** Why no pick shows, when none does. */
+    noPicks?: NoPicks;
     pendingBanner: Snippet;
     // The keep-rules strip: rendered under the view title, after stale-data notices.
     keep?: Snippet;
     calculationPending?: boolean;
+    /** Top picks are still being ranked, though the table may be ready. */
+    picksPending?: boolean;
     calculationError?: string | null;
     calculationErrorShown?: boolean;
     estimatedGuidance?: boolean;
@@ -103,13 +120,13 @@
     marketFreshness, marketStaleness, marketLoadError, onreloadmarket, marketReloading = false,
     listableRows, availableTags, availableTypes,
     visibleColumns, presetSort, emptyReason, columnsCustomized = false, oncolumnschange,
-    activePreset, reserveCopies, filtersOpen,
+    activePreset, keepsNothing, filtersOpen,
     sellOnboardingDismissed, keepCopiesNudgeDismissed,
 
-    applyPreset, setReserveCopies, toggleFiltersOpen, 
+    applyPreset, toggleFiltersOpen, 
     dismissSellOnboarding, dismissKeepCopiesNudge,
-    openListingFlow, receipts, onmakevisible, onopenorders,
-    pendingBanner, keep, estimatedGuidance = false, canList = true, listBlock = null, wfmState = null, unavailableCount = 0, listingActionLabel, oncheckListings, calculationPending = false, calculationError = null, onretryCalculation, calculationErrorShown = false,
+    openListingFlow, onkeep, onsuggestkeep, noPicks = 'none', receipts, onmakevisible, onopenorders, hidden, onopenhidden = () => {},
+    pendingBanner, keep, estimatedGuidance = false, canList = true, listBlock = null, wfmState = null, unavailableCount = 0, listingActionLabel, oncheckListings, calculationPending = false, picksPending = calculationPending, calculationError = null, onretryCalculation, calculationErrorShown = false,
   tradeAllowance = null, bulkSlugs = null, liveListed = () => 0, listedCopies, priceRule = null, market = null,
   }: Props = $props();
 
@@ -238,6 +255,12 @@
     receiptKeys = shown;
     focusLater(pickControl(key, 'pick-list'));
   }
+  // Once shown, its button is gone; focus stays in the row, on My orders.
+  async function showListed(p: SellRow, listed: ListingReceipt) {
+    await onmakevisible?.(listed);
+    const key = p.key ?? p.slug;
+    focusLater(() => [...document.querySelectorAll<HTMLElement>('.rs.receipt [data-pick]')].find((el) => el.dataset.pick === key), { ifDropped: true });
+  }
   const isSnoozed = (p: SellRow) => snoozedPicks.has(p.key ?? p.slug);
   // Trades: each pick's count under the lot rule, and where today's trades run
   // out. Hidden picks spend nothing; the split keeps rank order.
@@ -247,7 +270,7 @@
   // trades the copies could fit: 9 arcanes list 3 a trade, so 3 trades.
   // A pick's listing replaces its live order, so it is priced and counted for
   // the free and listed copies together, as its review sends them.
-  const pickCopies = (p: SellRow) => p.sellable + liveListed(p);
+  const pickCopies = (p: SellRow) => offeredCopies(p) + liveListed(p);
   const pickPrice = (p: SellRow, bulk = bulkSlugs?.has(p.slug) ?? false) => listingPrice(p, { quantity: pickCopies(p), bulk }, priceRule, market);
   const pickTrades = (p: SellRow) => listingTrades(pickCopies(p), bulkSlugs?.has(p.slug) ?? false, pickPrice(p));
   const pickTradeRange = (p: SellRow): [number, number] => bulkSlugs ? [pickTrades(p), pickTrades(p)] : [listingTrades(pickCopies(p), true, pickPrice(p, true)), pickCopies(p)];
@@ -269,6 +292,14 @@
     const h = Math.floor(left / 3_600_000), m = Math.floor(left / 60_000) % 60;
     return h ? t('sell.resetHoursMinutes', { h, m }) : t('sell.resetMinutes', { m });
   }
+  let picksOpen = $state(true);
+  let picksShown = $derived(calculationReady && !picksPending && results.length > 0 && allPicks.length > 0);
+  // A receipt already says its listing is hidden and offers to show it.
+  let onReceipts = $derived.by(() => {
+    if (!hidden || !picksShown || !picksOpen) return false;
+    const said = new Set(picks.filter((p) => !isSnoozed(p)).map(listedReceipt).filter((r) => r?.visible === false).map((r) => r?.orderId));
+    return hidden.waiting.every((o) => said.has(o.id));
+  });
   const listedReceipt = (p: SellRow) => receipts?.forRow(p.slug, p.subtype, p.rank);
   const clock = (at: number) => new Date(at).toLocaleTimeString(formatLocale(), { hour: '2-digit', minute: '2-digit' });
 
@@ -279,7 +310,6 @@
     const out = [];
     if (minPrice > 0) out.push({ key: 'price', label: t('sell.chipMinPrice', { price: minPrice }), clear: () => (minPrice = 0) });
     if (minOwned > 1) out.push({ key: 'owned', label: t('sell.chipMinOwned', { count: minOwned }), clear: () => (minOwned = 1) });
-    if (reserveCopies > 0) out.push({ key: 'reserve', label: t('sell.chipKeep', { count: reserveCopies }), clear: () => setReserveCopies(0) });
     if (typeFilter !== 'all') out.push({ key: 'type', label: t('sell.chipType', { type: typeLabel(typeFilter) }), clear: () => (typeFilter = 'all') });
     if (hideAtLvl < HIDE_RANKED_OFF) out.push({ key: 'kept', label: t('sell.chipRanked', { rank: hideAtLvl }), clear: () => (hideAtLvl = HIDE_RANKED_OFF) });
     return out;
@@ -287,6 +317,10 @@
 
   // Preset-driven empty states reset the preset; hand-filter ones relax the
   // offending slider. A price slider can't rescue a "no vaulted parts" empty.
+  const NO_PICKS = {
+    view: ['sell.noPicksViewTitle', 'sell.noPicksViewBody'], 'min-owned': ['sell.noPicksViewTitle', 'sell.noPicksMinOwnedBody'], held: ['sell.noPicksHeldTitle', 'sell.noPicksHeldBody'],
+    unknown: ['sell.noPicksUnknownTitle', 'sell.noPicksUnknownBody'], none: ['sell.noPicksTitle', 'sell.noPicksBody'],
+  } as const;
   const PRESET_EMPTY_KINDS = new Set(['tag', 'vault', 'ducats', 'vol', 'median', 'spares', 'advice']);
   function relaxFilters({ kind }: { kind: string }) {
     if (kind === 'price') minPrice = 1;
@@ -334,7 +368,7 @@
     </div>
     <div class="cell">
       <span class="k">{t(unavailableCount ? 'sell.knownEstimatedValue' : estimatedGuidance ? 'sell.estimatedValue' : 'sell.stackValue')}</span>
-      <span class="v">{#if calculationPending}<Missing mark="…" reason={t('sell.calculatingTotal')} />{:else if !calculationReady}{t('sell.unavailable')}{:else if quantitiesUnknown}<Missing reason={t('table.sellUnknown')} />{:else}{totalPotential.toLocaleString(formatLocale(), { maximumFractionDigits: 0 })}<span class="unit">p</span>{/if}</span>
+      <span class="v" title={t('table.help.potential_plat')}>{#if calculationPending}<Missing mark="…" reason={t('sell.calculatingTotal')} />{:else if !calculationReady}{t('sell.unavailable')}{:else if quantitiesUnknown}<Missing reason={t('table.sellUnknown')} />{:else}{totalPotential.toLocaleString(formatLocale(), { maximumFractionDigits: 0 })}<span class="unit">p</span>{/if}</span>
       {#if calculationReady && !quantitiesUnknown && fmtDelta(potentialDelta)}<span class={['d', { up: (potentialDelta ?? 0) > 0, down: (potentialDelta ?? 0) < 0 }]}>{fmtDelta(potentialDelta, 'p')}</span>{/if}
     </div>
     {#if ordersSummary}
@@ -375,11 +409,11 @@
   </div>
 {/if}
 
-{#if sellOnboardingDismissed && !keepCopiesNudgeDismissed && reserveCopies === 0}
+{#if sellOnboardingDismissed && !keepCopiesNudgeDismissed && keepsNothing}
   <div class="card action-banner keep-nudge">
     <div class="kn-body">
-      <strong>{t('sell.keepNudgeTitle')}</strong>
-      <span class="muted"><Rich text={t('sell.keepNudgeBody')} /></span>
+      <p><strong>{t('sell.keepNudgeTitle')}</strong> <span class="muted">{t('sell.keepNudgeBody')}</span></p>
+      {#if onsuggestkeep}<div class="ui-toolbar"><button class="btn" onclick={onsuggestkeep}>{t('keep.change')}</button></div>{/if}
     </div>
     <button class="dismiss" onclick={dismissKeepCopiesNudge} aria-label={t('sell.dismiss')}>×</button>
   </div>
@@ -403,14 +437,19 @@
   </p>
 {/if}
 
+{#if hidden && (!onReceipts || hidden.busy || hidden.problem !== null)}<HiddenListingsNotice {hidden} onopenorders={onopenhidden} />{/if}
+
 {@render keep?.()}
 
-{#if calculationReady && results.length > 0 && allPicks.length === 0}
+{#if calculationReady && !picksPending && results.length > 0 && allPicks.length === 0}
   <div class="card empty">
     <div>
-      <strong>{t('sell.noPicksTitle')}</strong>
-      <p class="muted">{t('sell.noPicksBody')}</p>
+      <strong>{t(NO_PICKS[noPicks][0])}</strong>
+      <p class="muted">{t(NO_PICKS[noPicks][1])}</p>
     </div>
+    {#if noPicks === 'view' || noPicks === 'min-owned'}<button onclick={() => { if (noPicks === 'min-owned') minOwned = 1; applyPreset('default'); }}>{t('sell.backToDefault')}</button>
+    {:else if noPicks === 'held' && onkeep}<button onclick={onkeep}>{t('keep.change')}</button>
+    {:else if noPicks === 'unknown' && oncheckListings}<button onclick={oncheckListings}>{listingActionLabel ?? t('sell.checkListings')}</button>{/if}
   </div>
 {/if}
 
@@ -459,8 +498,8 @@
     <div class="rs receipt">{t('sell.hiddenForSession')}</div>
   {:else if listed}
     <div class="rs receipt">
-      <Rich text={t(listed.action === 'updated' ? 'sell.updatedReceipt' : 'sell.listedReceipt', { quantity: listed.quantity, price: listed.platinum, time: clock(listed.at) })} />
-      {#if onopenorders}· <button type="button" class="link" data-opens-view data-pick={p.key ?? p.slug} onclick={onopenorders}>{t('sell.myOrdersLink')}</button>{/if}
+      <span class="tag" title={t(listed.visible === false ? 'sell.listedHiddenTitle' : listed.visible ? 'sell.listedVisibleTitle' : 'sell.listedUpdatedTitle')}>{t('sell.listedTag', { state: t(listed.visible === false ? 'sell.listedHidden' : listed.visible ? 'sell.listedVisible' : 'sell.listedUpdated') })}</span>
+      <span><Rich text={t(listed.action === 'updated' ? 'sell.updatedReceipt' : 'sell.listedReceipt', { quantity: listed.quantity, price: listed.platinum, time: clock(listed.at) })} />{#if onopenorders}{' · '}<button type="button" class="link" data-opens-view data-pick={p.key ?? p.slug} onclick={onopenorders}>{t('sell.myOrdersLink')}</button>{/if}</span>
     </div>
   {:else}
   {const [lo, hi] = $derived(pickTradeRange(p))}
@@ -473,9 +512,7 @@
         <span class="pick-trade-count" title={t('sell.tradeRangeTitle')}>{t('sell.tradeRange', { lo, hi })}</span>
       {/if}
     </span>
-    {#if p.volume_48h < LIQUID_VOL}
-      <span class="tag thin" title={t('sell.thinTitle', { floor: LIQUID_VOL })}>{t('sell.thin')}</span>
-    {/if}
+    <SlowToSell volume={p.volume_48h} tag more={t('sell.slowPick', { minVol: MIN_PICK_VOL, minScore: MIN_PICK_SCORE })} />
   </div>
   {/if}
 {/snippet}
@@ -486,8 +523,7 @@
     <span class="pick-actions"><button type="button" class="pick-list" data-pick={p.key ?? p.slug} onclick={() => undoSnooze(p.key ?? p.slug)} aria-label={t('sell.undoHiding', { item: p.name })}>{t('sell.undo')}</button></span>
   {:else if listed}
     <span class="pick-actions">
-      <span class="tag" title={t(listed.visible === false ? 'sell.listedHiddenTitle' : listed.visible ? 'sell.listedVisibleTitle' : 'sell.listedUpdatedTitle')}>{t('sell.listedTag', { state: t(listed.visible === false ? 'sell.listedHidden' : listed.visible ? 'sell.listedVisible' : 'sell.listedUpdated') })}</span>
-      {#if listed.visible === false && listed.orderId && onmakevisible}<button type="button" class="pick-list" data-pick={p.key ?? p.slug} onclick={() => onmakevisible(listed)} aria-label={t('sell.makeVisibleLabel', { item: p.name })}>{t('sell.makeVisible')}</button>{/if}
+      {#if listed.visible === false && listed.orderId && onmakevisible}<button type="button" class="pick-list" data-pick={p.key ?? p.slug} onclick={() => void showListed(p, listed)} aria-label={t('sell.makeVisibleLabel', { item: p.name })}>{t('sell.makeVisible')}</button>{/if}
     </span>
   {:else}
   <span class="pick-actions">
@@ -545,17 +581,13 @@
       </div>
       <div class="filters">
         <label>
-          {t('sell.minAvgPrice')}
-          <input type="number" bind:value={minPrice} min="0" step="1" style="width:60px" />
+          {t('sell.minPrice')}
+          <input type="number" {@attach steadyNumber} bind:value={minPrice} min="0" step="1" style="width:60px" />
           <span class="muted">p</span>
         </label>
         <label title={t('sell.minOwnedTitle')}>
           {t('sell.minOwned')}
-          <input type="number" bind:value={minOwned} min="1" step="1" style="width:50px" />
-        </label>
-        <label title={t('sell.keepCopiesTitle')}>
-          {t('sell.keepCopies')}
-          <input type="number" data-testid="reserve-copies" value={reserveCopies} onchange={setReserveCopies} min="0" max={MAX_PROTECTED} step="1" style="width:50px" />
+          <input type="number" {@attach steadyNumber} bind:value={minOwned} min="1" step="1" style="width:50px" />
         </label>
         <span class="field">
           {t('sell.type')}
@@ -563,8 +595,9 @@
         </span>
         <label title={t('sell.hideRankedTitle')}>
           {t('sell.hideRanked')}
-          <input type="number" bind:value={hideAtLvl} min="0" max={HIDE_RANKED_OFF} step="1" style="width:55px" />
+          <input type="number" {@attach steadyNumber} bind:value={hideAtLvl} min="0" max={HIDE_RANKED_OFF} step="1" style="width:55px" />
         </label>
+        {#if onkeep}<button type="button" class="btn" title={t('sell.keepFromFilters')} onclick={onkeep}>{t('keep.change')}</button>{/if}
       </div>
     </div>
   </details>
@@ -670,7 +703,7 @@
       aria-describedby="list-cta-scope"
       title={listTitle}
     >{t('sell.listOnWfm')}</button>
-    <span id="list-cta-scope" class="muted list-scope">{!calculationReady ? t('sell.stillCalculating') : listableRows.length === 0 ? t('sell.nothingToList') : t('sell.rowsToReview', { count: stagedCount })}</span>
+    <span id="list-cta-scope" class="muted list-scope">{!calculationReady ? t('sell.stillCalculating') : listableRows.length === 0 ? t(results.some((r) => r.sellable > 0 && offeredCopies(r) === 0) ? 'sell.onlySetParts' : 'sell.nothingToList') : t('sell.rowsToReview', { count: stagedCount })}</span>
   {/if}
 {/snippet}
 
@@ -740,6 +773,12 @@
         <p class="muted">{t('sell.emptyDucatsBody')}</p>
       </div>
       <button onclick={() => relaxFilters({ kind: 'ducats' })}>{t('sell.backToDefault')}</button>
+    {:else if emptyReason.kind === 'reserved'}
+      <div>
+        <strong>{t('sell.emptyReservedTitle', { count: emptyReason.excluded ?? 0 })}</strong>
+        <p class="muted">{t('sell.emptyReservedBody')}</p>
+      </div>
+      {#if onkeep}<button onclick={onkeep}>{t('keep.change')}</button>{/if}
     {:else if emptyReason.kind === 'tag' && activePreset === 'sets'}
       <div>
         <strong>{t('sell.emptySetsTitle')}</strong>
@@ -764,10 +803,11 @@
 <ResultsTable {allocation} quantityStatus {estimatedGuidance} results={tableRows} {deltas} {visibleColumns} {presetSort} bind:sort {columnsCustomized} {oncolumnschange}
   onfiltered={(rows, active) => (tableView = { rows, active: active || changesOnly })}
   scope={scopeRow} filters={filtersControl} categories={categoriesRow} narrow={narrowChips} cta={listCta}
-  picks={calculationReady && results.length > 0 && allPicks.length > 0 ? picks : null}
-  picksPending={calculationPending}
+  picks={picksShown ? picks : null} bind:picksOpen
+  {picksPending}
   pickReceipt={(p) => isSnoozed(p) || !!listedReceipt(p)}
   listedFor={(r) => listedCopies?.(r) || null}
+  onlistpart={calculationReady && canList ? (r) => openListingFlow(r) : undefined}
   {picksHead} {picksCut} {picksCutRow} pickActions={pickActionsCell} pickReason={pickReasonCell} {picksEmpty}
   empty={emptyState} />
 
@@ -938,7 +978,9 @@
     border-left: 3px solid var(--fg);
   }
   .keep-nudge .kn-body { min-width: 0; }
-  .keep-nudge strong { color: var(--fg); font-weight: 600; font-size: var(--text-control); }
+  .keep-nudge p { margin: 0; }
+  .keep-nudge .ui-toolbar { margin-top: var(--s2); }
+  .keep-nudge strong { display: block; color: var(--fg); font-weight: 600; font-size: var(--text-control); }
   .keep-nudge .muted { font-size: var(--text-control); line-height: 1.5; }
   .keep-nudge :global(code) { font-family: var(--font-mono); font-size: inherit; }
   .keep-nudge .dismiss {
@@ -1046,23 +1088,23 @@
   /* One cell per trade of the day: filled = the picks, outlined = free, faint = already traded. */
   .trade-gauge { display: inline-flex; flex-wrap: wrap; gap: 2px; }
   .trade-gauge i { display: block; width: 0.25rem; height: 0.75rem; }
-  .trade-gauge i.plan { background: var(--accent); }
-  .trade-gauge i.free { box-shadow: inset 0 0 0 1px var(--accent); }
-  .trade-gauge i.spent { background: var(--hairline); }
+  .trade-gauge i.plan { background: var(--rail-fg); }
+  .trade-gauge i.free { box-shadow: inset 0 0 0 1px var(--rail-fg); }
+  .trade-gauge i.spent { background: color-mix(in srgb, var(--rail-fg) 35%, var(--rail-bg)); }
   .cut-list { margin-left: var(--s3); }
   .pick-trade-count { display: block; font-family: var(--font-mono); font-size: var(--text-caption); color: var(--muted); }
   .cut-label { font-family: var(--font-ui); font-size: var(--text-caption); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; margin-right: var(--s3); }
   .picks-all-snoozed { margin: 0; }
   /* Reasons wrap while the adjacent actions retain their own space. */
   .rs { display: flex; align-items: center; gap: var(--s2); min-height: var(--row); font-size: var(--text-control); color: var(--muted); }
+  .rs.receipt { flex-wrap: wrap; row-gap: var(--s1); padding-block: var(--s1); }
   .rs .t { flex: 1 1 0; min-width: 0; white-space: normal; }
-  /* A pick near its 90-day high reads in Sell now's green, as the table's
-     "near high" chip does. */
+  /* A pick near its 90-day high reads in Sell now's green. */
   .rs.peak .t { color: var(--good); }
   /* Only the number is data; the unit reads as prose. */
   .rs > .tag { flex-shrink: 0; margin-inline-start: 0; }
-  .pick-actions { display: inline-flex; align-items: center; gap: var(--s1); flex-shrink: 0; }
-  .pick-list { font-size: var(--text-caption); height: var(--ctl-xs); padding: 0 var(--s2); }
+  .pick-actions { display: inline-flex; align-items: center; gap: var(--s1); max-width: 100%; }
+  .pick-list { font-size: var(--text-caption); line-height: var(--leading-control); min-height: var(--ctl-xs); padding: 0 var(--s2); white-space: normal; }
   .pick-snooze {
     background: transparent;
     border: none;
@@ -1077,6 +1119,17 @@
   .pick-snooze:hover { color: var(--bad); }
   .card.empty.flush { border: none; padding: var(--s2) 0; background: transparent; }
 
+  /* What the view, the ranking and the weekend are about gives way to the
+     first pick. */
+  @media (min-width: 901px) and (max-height: 600px) {
+    .view-header > .lede, .picks-exp:not(.picks-blocked) { display: none; }
+  }
+  @media (min-width: 901px) and (max-height: 720px) {
+    .keep-nudge { align-items: center; gap: var(--s2); padding-block: var(--s1); }
+    .keep-nudge .kn-body { display: flex; align-items: center; gap: var(--s3); flex: 1; }
+    .keep-nudge strong { display: inline; }
+    .keep-nudge .ui-toolbar { flex: none; margin: 0 0 0 auto; }
+  }
   @media (max-width: 35rem) {
     .cell.since { flex-basis: 100%; }
     .card.empty { align-items: flex-start; flex-direction: column; }
@@ -1090,7 +1143,7 @@
       width: auto;
       max-height: calc(100dvh - 2rem);
     }
-    .filters { align-items: stretch; flex-direction: column; }
+    .filters { align-items: stretch; flex-flow: column nowrap; }
     .filters label { justify-content: space-between; }
     .list-cta { width: 100%; }
     .rs { height: auto; min-height: var(--row); flex-wrap: wrap; padding: var(--s1) 0; }

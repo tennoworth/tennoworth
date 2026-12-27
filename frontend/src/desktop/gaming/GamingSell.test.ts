@@ -4,7 +4,11 @@ import { cleanup, fireEvent, screen } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import GamingSell from './GamingSell.svelte';
 import type { SellRow } from '../../contracts/selling';
-import type { Market } from '../../contracts/data';
+import type { ItemResult, Market } from '../../contracts/data';
+import type { OwnOrder } from '../../contracts/generated/desktop';
+import { reactiveBox } from '../../dev/testing/controller-test-root.svelte';
+import { HiddenListings } from '../orders/hidden-listings.svelte';
+import type { Judged } from '../orders/controller.svelte';
 
 afterEach(cleanup);
 
@@ -20,20 +24,21 @@ const row: SellRow = {
 
 const props = {
   results: [row], market: { items: {} } as unknown as Market, priceRule: { basis: 'lowest-ask' as const, offset: 0 }, bulkSlugs: null,
-  ready: true, pending: false, hasInventory: true, canList: true, blockReason: null as string | null, actionLabel: null, tradeAllowance: null, adviceError: null as string | null, adviceRetrying: false, calculationError: null as string | null, marketLoadError: null as string | null, marketReloading: false, onreloadmarket: vi.fn(),
+  ready: true, pending: false, hasInventory: true, canList: true, blockReason: null as string | null, actionLabel: null, tradeAllowance: null, adviceError: null as string | null, adviceRetrying: false, historyNote: null as 'loading' | 'missing' | null, calculationError: null as string | null, marketLoadError: null as string | null, marketReloading: false, onreloadmarket: vi.fn(),
   onlist: vi.fn(), oncheck: vi.fn(), onretry: vi.fn(),
 };
 
 // The review lists at the platinum floor after the player's rule, not at the
 // rounded clearing price: 3p clearing, 5p listed.
-it('quotes each pick at the price its listing starts at', () => {
+it('shows what each pick is worth and, apart from it, the price its listing starts at', () => {
   render(GamingSell, { props: {
     results: [row], market: { items: {} } as unknown as Market, priceRule: { basis: 'lowest-ask', offset: 0 }, bulkSlugs: null,
-    ready: true, pending: false, hasInventory: true, canList: true, blockReason: null, actionLabel: null, tradeAllowance: null, adviceError: null, adviceRetrying: false, calculationError: null, marketLoadError: null, marketReloading: false, onreloadmarket: vi.fn(),
+    ready: true, pending: false, hasInventory: true, canList: true, blockReason: null, actionLabel: null, tradeAllowance: null, adviceError: null, adviceRetrying: false, historyNote: null as 'loading' | 'missing' | null, calculationError: null, marketLoadError: null, marketReloading: false, onreloadmarket: vi.fn(),
     onlist: vi.fn(), oncheck: vi.fn(), onretry: vi.fn(),
   } });
-  expect(screen.getByText('2 × 5p each')).toBeTruthy();
-  expect(screen.getByRole('button', { name: /Cheap Mod/ }).textContent).toContain('10p');
+  expect(screen.getByText('×2 · lists at 5p each')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Cheap Mod/ }).textContent).toContain('6p');
+  expect(screen.getByText(/1 pick · 6p/)).toBeTruthy();
 });
 
 // A pick's listing replaces its live order, so it is priced for the copies
@@ -43,7 +48,15 @@ it('quotes a pick with listed copies at the price its review starts at', () => {
   const arcane = { ...row, slug: 'arcane', name: 'Arcane', sellable: 1, owned: 3, clearing_price: 30 };
   const market = { items: { arcane: { price_basis: 'unit', median_90d: 33.4, vol: 40 } } } as unknown as Market;
   render(GamingSell, { props: { ...props, results: [arcane], market, priceRule: { basis: 'median-90d' as const, offset: 0 }, bulkSlugs: new Set(['arcane']), liveListed: () => 2 } });
-  expect(screen.getByText('1 × 33p each')).toBeTruthy();
+  expect(screen.getByText('×1 · lists at 33p each')).toBeTruthy();
+});
+
+// One Akjagara Prime set and five more Links: the set keeps its own.
+it('quotes only the copies beyond a set that sells better whole', () => {
+  render(GamingSell, { props: { ...props, results: [{ ...row, sellable: 6, owned: 6, potential_plat: 18, breaks_set: 1 }] } });
+  expect(screen.getByText('×5 · lists at 5p each')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Cheap Mod/ }).textContent).toContain('15p');
+  expect(screen.getByText(/1 pick · 15p/)).toBeTruthy();
 });
 
 // Without the advisor, picks include rows it would hold; the pad layout says
@@ -137,4 +150,99 @@ it('reloads the market from its notice, and ignores a press while the reload run
   expect(busy.getAttribute('aria-disabled')).toBe('true');
   await fireEvent.click(busy);
   expect(onreloadmarket).toHaveBeenCalledOnce();
+});
+
+// The picks reorder when the history lands, so the layout says what they rest
+// on, as the desktop layout does.
+it.each([['loading', /still loading/], ['missing', /unavailable/]] as const)('says the price history is %s', (historyNote, text) => {
+  render(GamingSell, { props: { ...props, historyNote } });
+  expect(screen.getByText(/^Price history is/).textContent).toMatch(text);
+});
+
+// No picks has four causes, and only one of them is about what is owned.
+it('says why there are no picks and offers what the pad can do about it', async () => {
+  const ondefaultview = vi.fn(), onkeep = vi.fn();
+  const empty = { ...props, results: [], ondefaultview, onkeep };
+  const { rerender } = render(GamingSell, { props: { ...empty, noPicks: 'view' as const } });
+  expect(screen.getByText('No picks in this view.')).toBeTruthy();
+  const back = screen.getByRole('button', { name: 'Back to Default' });
+  expect(back.hasAttribute('data-pad-default')).toBe(true);
+  await fireEvent.click(back);
+  expect(ondefaultview).toHaveBeenCalledOnce();
+  await rerender({ ...empty, noPicks: 'min-owned' });
+  expect(screen.getByText(/puts Min owned back to 1/)).toBeTruthy();
+  await rerender({ ...empty, noPicks: 'held' });
+  expect(screen.getByText('Nothing worth listing is free to sell.')).toBeTruthy();
+  await fireEvent.click(screen.getByRole('button', { name: 'Change what I keep' }));
+  expect(onkeep).toHaveBeenCalledOnce();
+  // The notice above carries the check, so this one only explains.
+  await rerender({ ...empty, noPicks: 'unknown' });
+  expect(screen.getByText('Picks wait for your quantities.')).toBeTruthy();
+  expect(screen.queryByRole('button')).toBeNull();
+  await rerender({ ...empty, noPicks: 'none' });
+  expect(screen.queryByText('Picks wait for your quantities.')).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
+});
+
+// The line goes with its last listing, and the pick it stood above is what the
+// player came for. A player who moved on meanwhile keeps the cursor.
+it('gives the cursor to the first pick when the hidden listings line goes', async () => {
+  const order = { id: 'o1', slug: 'hidden_mod', name: 'Hidden Mod', quantity: 1, platinum: 5 };
+  const line = (waiting: unknown[]) => ({ waiting, line: waiting, showable: true, busy: false, problem: null, makeVisible: async () => {}, keep: () => {} }) as never;
+  const rows = [row, { ...row, key: 'k2', slug: 'other_mod', name: 'Other Mod' }];
+  const view = render(GamingSell, { props: { ...props, results: rows, hidden: line([order]) } });
+  const picks = () => [...view.container.querySelectorAll<HTMLElement>('.gm-row')];
+  for (const canList of [true, false]) for (const name of ['Make visible', 'Keep hidden']) {
+    await view.rerender({ canList, hidden: line([order]) });
+    screen.getByRole('button', { name }).focus();
+    await view.rerender({ hidden: line([]) });
+    await tick();
+    expect(document.activeElement, name).toBe(picks()[0]);
+  }
+  await view.rerender({ hidden: line([order]) });
+  picks()[1]!.focus();
+  await view.rerender({ hidden: line([]) });
+  await tick();
+  expect(document.activeElement).toBe(picks()[1]);
+});
+
+// Back to Default is the next step with no picks; Retry above it is not.
+it('gives the cursor to Back to Default when the hidden listings line goes and there are no picks', async () => {
+  const order = { id: 'o1', slug: 'hidden_mod', name: 'Hidden Mod', quantity: 1, platinum: 5 };
+  const line = (waiting: unknown[]) => ({ waiting, line: waiting, showable: true, busy: false, problem: null, makeVisible: async () => {}, keep: () => {} }) as never;
+  const view = render(GamingSell, { props: { ...props, results: [], noPicks: 'view' as const, ondefaultview: vi.fn(), adviceError: 'offline', hidden: line([order]) } });
+  expect(screen.getByRole('button', { name: /^Retry/ })).toBeTruthy();
+  screen.getByRole('button', { name: 'Keep hidden' }).focus();
+  await view.rerender({ hidden: line([]) });
+  await tick();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Back to Default' }));
+});
+
+// Make visible reads the orders again, and a changed listing waits for its
+// verdict in between: the line is still at work, so it stays.
+it('keeps the hidden listings line and its cursor while Make visible is busy', async () => {
+  const order = (quantity: number): OwnOrder => ({ id: 'o1', item_id: 'o1', slug: 'hidden_mod', name: 'Hidden Mod', platinum: 5, quantity, visible: false, rank: null, side: 'sell', per_trade: null, subtype: null });
+  const orders = reactiveBox([order(1)]);
+  const verdict = reactiveBox<Judged>('fine');
+  let answered = () => {};
+  const hidden = new HiddenListings({
+    get orders() { return orders.value; }, judged: () => verdict.value,
+    store: { getSetting: () => null, setSetting: async () => {} },
+    recheck: () => { orders.value = [order(3)]; verdict.value = 'pending'; return new Promise<void>((done) => { answered = () => { verdict.value = 'fine'; done(); }; }); },
+    show: async (): Promise<ItemResult[]> => [], failed: String,
+  });
+  render(GamingSell, { props: { ...props, hidden } });
+  const button = screen.getByRole('button', { name: 'Make visible' });
+  button.focus();
+  await fireEvent.click(button);
+  await tick();
+  const line = screen.getByRole('group', { name: 'Hidden listings' });
+  expect(line.textContent).toContain('1 listing is hidden from buyers');
+  expect(line.textContent).toContain('Hidden Mod');
+  expect(document.activeElement).toBe(button);
+  answered();
+  await vi.waitFor(() => expect(hidden.busy).toBe(false));
+  await tick();
+  expect(screen.getByRole('alert').textContent).not.toBe('');
+  expect(document.activeElement).toBe(button);
 });

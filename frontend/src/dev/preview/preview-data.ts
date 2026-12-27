@@ -1,6 +1,6 @@
 import { NOTIFICATION_CATEGORIES } from '../../contracts/desktop';
 import type { AnnouncementFeed } from '../../contracts/generated/desktop';
-import type { UsedBy } from '../../contracts/generated/domain';
+import type { DomainRequest, UsedBy } from '../../contracts/generated/domain';
 import baroNotice from '../../../../tests/fixtures/notifications/baro.json';
 import digestNotice from '../../../../tests/fixtures/notifications/digest.json';
 import type { NotificationEntry } from '../../contracts/desktop';
@@ -64,7 +64,14 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
   // `goal-unresolved`: a saved crafting goal whose set the market data no
   // longer names, so guidance estimates and listing waits for the goal.
   const retiredGoal = 'retired_prime_set';
-  let protectionPlan: ProtectionPlan = { reserves: {}, goal: scenario === 'goal-unresolved' ? retiredGoal : null };
+  // `protection-count-unreadable`: a stored copies count native refuses to
+  // read, so neither it nor the saved rules load until it is set again.
+  let countUnreadable = scenario === 'protection-count-unreadable';
+  // `protection-rules-unreadable`: the same for the stored item rules and goal.
+  let rulesUnreadable = scenario === 'protection-rules-unreadable';
+  // `protection-item-dropped`: a saved rule names an item the market data no
+  // longer has.
+  let protectionPlan: ProtectionPlan = { reserves: countUnreadable ? { primed_flow: 2 } : scenario === 'protection-item-dropped' ? { primed_flow: 1, retired_prime_barrel: 4 } : {}, goal: scenario === 'goal-unresolved' ? retiredGoal : null };
   const sampleRecipe = { akbolto_prime_barrel: 2, akbolto_prime_blueprint: 1, akbolto_prime_link: 1, akbolto_prime_receiver: 2 };
   // `orders-unowned` lists an Akbolto Prime Set: the scan holds its parts,
   // never the assembled set, and the parts make one.
@@ -129,6 +136,8 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     ['last-owned-v2', serializeSnapshot({ invName: 'Sample inventory with a deliberately long name', owned, rivens, nativeSnapshotId: 1 }, Date.now())],
     ['sell-onboarding-dismissed', '1'], ['keep-copies-nudge-dismissed', '1'],
   ]);
+  // `protection-nothing-kept`: the warning card, not dismissed yet.
+  if (scenario === 'protection-nothing-kept') settings.delete('keep-copies-nudge-dismissed');
   // A language already chosen, so the first-run language picker stays away;
   // `first-language` opens it.
   if (scenario !== 'first-language') settings.set('app-language', 'en');
@@ -299,7 +308,9 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     }
     if (command === 'save_protection_plan') {
       if (scenario === 'protection-save-error') throw new Error('Sample protection save failed. Your edits are retained.');
-      protectionPlan = JSON.parse(JSON.stringify(args?.plan)) as ProtectionPlan;
+      if (args?.plan) rulesUnreadable = false;
+      if (args?.plan) protectionPlan = JSON.parse(JSON.stringify(args.plan)) as ProtectionPlan;
+      if (args?.keepCopies != null) { settings.set('reserve-copies', String(args.keepCopies)); countUnreadable = false; }
       return null;
     }
     if (command === 'wfm_logout') { responses.wfm_auth_status = { logged_in: false, unlocked: false }; return null; }
@@ -317,6 +328,9 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       const unlocked = (responses.wfm_auth_status as { unlocked: boolean }).unlocked;
       return { ...structuredClone(responses.trade_session_state as object), supported_slugs: unlocked ? [...owned.keys(), 'arcane_energize'] : null };
     }
+    if (command === 'get_keep_settings') return { plan: rulesUnreadable ? null : structuredClone(protectionPlan), keep_copies: countUnreadable ? null : Number(settings.get('reserve-copies') ?? 0) };
+    if (countUnreadable && ['protection_state', 'get_keep_copies'].includes(command)) throw new Error('The keep-copy setting is invalid. Set how many copies to keep again.');
+    if (rulesUnreadable && command === 'protection_state') throw new Error('Protected plan could not be read. Review protection before selling.');
     if (command === 'protection_state' || command === 'order_verdicts') {
       if (!native) throw new Error('The preview has no native holdings.');
       const unknown = scenario === 'protection-error' || !(responses.wfm_auth_status as { unlocked: boolean }).unlocked;
@@ -374,6 +388,14 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
         satisfied: watch.last_price != null && (watch.side === 'sell' ? watch.last_price <= watch.threshold : watch.last_price >= watch.threshold), fire: false,
       }));
     }
+    // The native figures over the sample's trades.
+    if (command === 'ledger_summary') {
+      if (!native) throw new Error('The preview has no native ledger.');
+      if (scenario === 'ledger-totals-error') throw { code: 'internal', message: 'Sample totals failure. Retry when storage is available.' };
+      const evaluate = await native.evaluate;
+      const input = { trades: responses.list_trades, sets: args?.sets, bounds: args?.bounds, now_secs: Math.floor(Date.now() / 1000) };
+      return evaluate({ operation: 'ledger_summary', input } as unknown as DomainRequest);
+    }
     if (command === 'set_trade_reading') {
       responses.list_trades = (responses.list_trades as Array<{ id: number }>).map(row => row.id === args?.id ? { ...row, reading: args?.reading ?? null } : row);
       return null;
@@ -384,7 +406,6 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     if (command === 'get_setting') return settings.get(String(args?.key)) ?? null;
     if (command === 'set_setting') { settings.set(String(args?.key), String(args?.value)); return null; }
     if (command === 'get_keep_copies') return Number(settings.get('reserve-copies') ?? 0);
-    if (command === 'set_keep_copies') { settings.set('reserve-copies', String(args?.count)); return Number(args?.count); }
     if (command in responses) {
       if (scenario === 'loading') await new Promise(resolve => setTimeout(resolve, 1500));
       if (scenario === 'error' && ['fetch_orders', 'list_watches', 'list_trades', 'riven_comps', 'trade_session_state'].includes(command)) {

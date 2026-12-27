@@ -20,6 +20,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
   import RetryNotice from '../../ui/RetryNotice.svelte';
   import BargainsPanel from './BargainsPanel.svelte';
   import { createToastQueue } from '../../ui/toast-queue.svelte';
+  import { steadyNumber } from '../../ui/steady-number';
 
   interface Props {
     /** Price snapshot - powers the item search and the "now ~Xp" hint. */
@@ -259,7 +260,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
             <li id="watch-option-{i}" role="option" aria-selected={i === active} class={{ active: i === active }}
               onpointerdown={(event) => event.preventDefault()} onclick={() => pick(r)}>
               <span class="name">{r.name}</span>
-              <span class="muted">{plat(r.avg)}p · {r.vol}/48h</span>
+              <span class="muted">{t('market.col.avg')} {plat(r.avg)}p · {r.vol}/48h</span>
             </li>
           {/each}
         {/if}
@@ -271,7 +272,7 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
     </div>
     <label class="ui-field threshold">
       <span>{t('watches.target')}</span>
-      <input class="ui-input" type="number" min="1" bind:value={threshold} disabled={!picked} />
+      <input class="ui-input" type="number" {@attach steadyNumber} min="1" bind:value={threshold} disabled={!picked} />
     </label>
     <button type="submit" class="btn primary" disabled={!picked || threshold < 1 || atLimit} {@attach busy(() => adding)}
       aria-describedby={atLimit ? 'watch-limit' : undefined}>{t('watches.addButton')}</button>

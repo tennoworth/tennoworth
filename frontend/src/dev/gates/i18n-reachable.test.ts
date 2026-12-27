@@ -40,7 +40,6 @@ const TEMPLATES: Record<string, typeof FAMILY | readonly string[]> = {
   'notify.label.${}': FAMILY,
   'notify.timing.${}': FAMILY,
   'offer.place.${}': FAMILY,
-  'offer.verdict.${}': FAMILY,
   'presence.hint.${}': PRESENCE_CHOICES,
   'problems.failed.${}': FAMILY,
   'relic.rarity.${}': FAMILY,

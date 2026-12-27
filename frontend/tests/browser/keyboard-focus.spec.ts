@@ -187,6 +187,23 @@ test('Retry scan keeps focus while it scans, and Report a bug opens on the bug o
   await expect(page.getByRole('link', { name: /^Report a bug/ })).toBeFocused();
 });
 
+test('Comps in the offer’s answer opens them and takes focus there', async ({ page }) => {
+  await shell(page);
+  await openView(page, 'Rivens');
+  await page.getByRole('button', { name: /^Check offer / }).nth(1).click();
+  await page.getByTestId('offer-check').getByRole('spinbutton').fill('20');
+  const comps = page.getByTestId('offer-answer').getByRole('button', { name: 'Comps' });
+  await comps.focus();
+  await page.keyboard.press('Enter');
+  const drawer = page.getByTestId('comps-drawer');
+  await expect(drawer).toBeFocused();
+  await expect(drawer.getByTestId('comps-sample')).toBeVisible();
+  await expect(page.locator('tr:has([data-testid="offer-check"]) + tr [data-testid="comps-drawer"]')).toHaveCount(1);
+  await comps.focus();
+  await page.keyboard.press('Enter');
+  await expect(drawer).toBeFocused();
+});
+
 test('every riven row names its buttons after its own riven', async ({ page }) => {
   await shell(page);
   await openView(page, 'Rivens');

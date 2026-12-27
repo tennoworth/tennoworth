@@ -249,7 +249,7 @@ unresolved: number | null, };
 
 export type Identity = "listable" | "set" | "relic" | "not_in_market" | "unpriced_rank" | "unpriced_variant";
 
-export type Issue = { "kind": "goal", message: string, } | { "kind": "orders", message: string, } | { "kind": "no_scan" } | { "kind": "over_owned", slug: string, rank: number | null, } | { "kind": "missing_protected", slug: string, count: number, };
+export type Issue = { "kind": "goal", message: string, } | { "kind": "orders", message: string, } | { "kind": "no_scan" } | { "kind": "over_owned", slug: string, rank: number | null, } | { "kind": "missing_protected", slug: string, count: number, } | { "kind": "not_on_market", slug: string, count: number, };
 
 export type ItemFacts = {
 /**
@@ -315,6 +315,24 @@ reserves: { [key in string]: number },
  * A set whose recipe's parts are kept back.
  */
 goal: string | null, };
+
+export type KeepSettings = { plan: ProtectionPlan | null, keep_copies: number | null, };
+
+export type LedgerSummary = { all_time: LedgerTotals, last_7_days: LedgerTotals, weeks: Array<WeekTotal>,
+/**
+ * Unranked, as [`sold_by_item`] leaves them.
+ */
+sold: Array<SoldItemTotal>, };
+
+export type LedgerTotals = { sales: number, purchases: number,
+/**
+ * Plat received on sales.
+ */
+platIn: number,
+/**
+ * Plat spent on purchases.
+ */
+platOut: number, net: number, };
 
 export type Listing = {
 /**
@@ -511,6 +529,8 @@ saved: boolean,
  */
 entries: Array<ProblemEntry>, };
 
+export type ProtectionPlan = { reserves: { [key in string]: number }, goal: string | null, };
+
 export type QuantityKind = "not_owned" | "excess" | "kept" | "over_listed" | "rank_short";
 
 export type Recipe = { parts: { [key in string]: number }, error: string | null, };
@@ -585,6 +605,15 @@ hidden: boolean,
  */
 cap: number, };
 
+export type SoldItemTotal = { name: string, qty: number,
+/**
+ * Plat attributed to this item: whole-trade plat when it was the only
+ * item given, else split evenly by quantity across the given items (a
+ * complete set counting as one) - an honest approximation, labelled as
+ * such in the UI.
+ */
+plat: number, trades: number, };
+
 export type TradeWindow = { given: { [key in string]: TradedCopies },
 /**
  * Copies given in sales whose listing the next scan settles: the app
@@ -647,6 +676,16 @@ satisfied: boolean,
  */
 fire: boolean, };
 
+export type WeekTotal = {
+/**
+ * Local midnight on the Monday that starts the week, in ms.
+ */
+start: number, plat: number, sales: number,
+/**
+ * The current week, still running: a short bar is not a drop.
+ */
+partial: boolean, };
+
 export type WithinDeadline = { eligible: number, sold: number, };
 
 export const WATCH_FIRED_EVENT = "watch-fired" as const;
@@ -668,6 +707,8 @@ export const ALLOWANCE_CHANGED_EVENT = "trade-allowance-changed" as const;
 export const NOTIFICATIONS_EVENT = "notifications-changed" as const;
 
 export const MARKET_REFRESHED_EVENT = "market-refreshed" as const;
+
+export const HISTORY_REFRESHED_EVENT = "history-refreshed" as const;
 
 export const ANNOUNCEMENTS_CHANGED_EVENT = "announcements-changed" as const;
 

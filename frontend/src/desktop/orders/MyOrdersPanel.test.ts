@@ -3,7 +3,7 @@
 // the desktop, which judges it again before it changes anything.
 import { ordersRead } from '../../dev/testing/own-orders';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { screen, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
+import { screen, fireEvent, waitFor, within, cleanup } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import MyOrdersPanel from './MyOrdersPanel.svelte';
 import type { OrdersInput } from './controller.svelte';
@@ -239,6 +239,17 @@ describe('MyOrdersPanel listing health', () => {
     expect(screen.getAllByRole('button', { name: 'Check live' }).length).toBeGreaterThan(1);
     expect(screen.queryByText('Needs fixing')).toBeNull();
     expect(screen.getByText(/may be off the last market snapshot/)).toBeTruthy();
+  });
+
+  it('labels a drifted listing as slow to sell only under 5 sales in 48 hours', async () => {
+    const book = { vol: 3, low_sell: 50, avg: 50, median_now: 50, median_90d: 50 };
+    const market = { updated_at: '2026-10-02T12:00:00Z', items: { primed_flow: book, ash_prime_blueprint: { ...book, vol: 5 } } } as unknown as Market;
+    const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue(ordersRead([{ ...ORDERS[0], platinum: 90 }, { ...ORDERS[1], platinum: 90, quantity: 1 }])) });
+    renderPanel({ transport, market, marketStaleness: '3 d ago' });
+    expect(await screen.findAllByText(/may be above market/)).toHaveLength(2);
+    const tags = [...document.querySelectorAll('.orders .tag.slow')];
+    expect(tags.map((tag) => tag.getAttribute('title'))).toEqual(['3 sales in 48 hours. Expect to wait for a buyer, and treat the price as a guess.']);
+    expect(tags[0]!.closest('tr')!.textContent).toContain('Primed Flow');
   });
 
   it('reprices a bulk order with a lot total while comparing fractional unit prices', async () => {
@@ -482,4 +493,28 @@ it('gives each missing live price its own reason', async () => {
   await waitFor(() => expect(screen.getAllByTitle('The live check failed for this item')).toHaveLength(2));
   expect(screen.getByTitle('No other online sell orders right now')).toBeTruthy();
   expect(screen.getByTitle('No online buy orders right now')).toBeTruthy();
+});
+
+// A count of 0 says the player has none; a read that failed cannot say that.
+it('shows no filter count until the listings are read', async () => {
+  ledger();
+  const fetchOrders = vi.fn().mockRejectedValue(new Error('offline'));
+  renderPanel({ transport: { fetchOrders } as unknown as DesktopCapabilities, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market });
+  await screen.findByRole('button', { name: 'Try again' });
+  const filters = () => within(screen.getByRole('group', { name: 'Show' })).getAllByRole('button').map((b) => b.textContent!.replace(/\s+/g, ' ').trim());
+  expect(filters().join()).not.toMatch(/\d/);
+  expect(filters()[0]).toContain('Unknown until your listings load');
+  fetchOrders.mockResolvedValue(ordersRead([]));
+  await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(filters()).toEqual(['All 0', 'Sell 0', 'Buy 0', 'Hidden 0', 'Issues 0']));
+});
+
+// Only listings to sell are checked, so an account that only buys has none to
+// wait for.
+it('counts 0 issues for an account with only buy orders', async () => {
+  ledger();
+  const transport = { fetchOrders: vi.fn().mockResolvedValue(ordersRead([{ ...ORDERS[0], side: 'buy' }])) } as unknown as DesktopCapabilities;
+  renderPanel({ transport, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Buy 1' })).toBeTruthy());
+  expect(screen.getByRole('button', { name: 'Issues 0' })).toBeTruthy();
 });

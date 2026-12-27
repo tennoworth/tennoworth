@@ -13,6 +13,9 @@ export interface SellRow {
   set?: import('../desktop/selling/set-rows').SetRowInfo;
   /** Copies of this part a set row above is selling. */
   in_sets?: number;
+  /** In the Ducats preset, copies of this part that make a set which sells
+   *  better whole: free to scrap, but offered only by hand. */
+  breaks_set?: number;
   slug: string;
   subtype: string | null;
   /** The rank of the copies the row counts, for an item listed by rank (0
@@ -36,6 +39,8 @@ export interface SellRow {
   low_sell: number;
   clearing_price: number;
   low5_avg: number;
+  /** The asks in the book `low5_avg` comes from (the row's rank or size). */
+  sells?: number;
   top_buy: number;
   volume_48h: number;
   ratio: number;

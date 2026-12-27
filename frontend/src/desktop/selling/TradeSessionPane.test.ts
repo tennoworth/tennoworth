@@ -157,6 +157,23 @@ it.each([
   expect(services.desktopLiveTopPrices).toHaveBeenCalledWith([{ slug: 'Initial', rank: 0, subtype: null }], expect.any(Number));
 });
 
+// A failed read is neither an empty batch nor a reason to scan again.
+it('says Trade Session could not be loaded, without a total of 0', async () => {
+  services.desktopTradeSessionState.mockRejectedValue(new Error('Storage is busy'));
+  render(TradeSessionPane, { props: { owned: new Map(), market: null, advice: new Map(), scanning: false, onscan: async () => {}, onreview: vi.fn() } });
+  expect((await screen.findByRole('alert')).textContent).toContain('Storage is busy');
+  expect(screen.getByText(/could not be loaded/)).toBeTruthy();
+  expect(screen.queryByText(/No eligible batch/)).toBeNull();
+  expect(screen.queryByText(/0 listings/)).toBeNull();
+  expect(screen.queryByText(/0 new trades/)).toBeNull();
+  services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, copies: {}, orders_read: true, listings: 0, bulk_slugs: [] });
+  services.evaluateTradeSession.mockResolvedValue({ ...plan('x'), rows: [], total: 0, trades: 0 });
+  await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  // Loaded and planned, 0 is an answer.
+  expect(await screen.findByText(/^0 listings/)).toBeTruthy();
+  expect(screen.getByText(/No eligible batch/)).toBeTruthy();
+});
+
 it('drops live prices from the previous session when the account changes', async () => {
   services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, copies: { Initial: copy(2) }, orders_read: true, listings: 0, bulk_slugs: [] });
   services.evaluateTradeSession.mockImplementation(async () => plan('Initial'));
@@ -181,13 +198,14 @@ it('drops live prices from the previous session when the account changes', async
 });
 
 // A set offers the copies Sell would (planners::allocate_sets), and its parts
-// reference is what one set's worth of parts asks together.
+// reference is what one set's worth of parts would sell for together.
 it('offers each set the copies its parts make and prices the parts it uses', async () => {
   services.desktopTradeSessionState.mockResolvedValue({ allowance: { remaining: 8, snapshot_id: 'one' }, copies: { a: copy(2), b: copy(3), x_set: copy(1) }, orders_read: true, listings: 0, bulk_slugs: [],
     set_recipes: { x_set: { a: 1, b: 2 } } });
   const entry = (low_sell: number) => ({ avg: low_sell, low_sell, top_buy: 0, vol: 30, buys: 1, sells: 1, ratio: 1 });
   const market: Market = { updated_at: '2026-10-02T00:00:00Z', platform: 'pc', item_count: 3, catalog_count: 3, catalog: {},
-    items: { a: entry(10), b: entry(4), x_set: entry(30) }, set_to_parts: { x_set: { name: 'X Prime', parts: [] } } } as unknown as Market;
+    // The 9p ask on b stops at 1.5 times what buyers paid: 3.825p a copy.
+    items: { a: entry(10), b: { ...entry(9), avg: 2.55, median_now: 2.55, median_90d: 2.55 }, x_set: entry(30) }, set_to_parts: { x_set: { name: 'X Prime', parts: [] } } } as unknown as Market;
   const record = (slug: string, count: number): OwnedRecord => ({ slug, name: slug, type: 'Prime', count, kept_lvl: null, leveled: 0, subtype: null });
   const owned = new Map<string, OwnedRecord>([['a|', record('a', 4)], ['b|', record('b', 5)]]);
   const fact = (key: string, sellable: number): ScoredInventoryFact => ({
@@ -201,7 +219,7 @@ it('offers each set the copies its parts make and prices the parts it uses', asy
   render(TradeSessionPane, { props: { owned, market, nativeFacts: new Map([['a|', fact('a|', 4)], ['b|', fact('b|', 5)]]), advice: new Map(), scanning: false, onscan: async () => {}, onreview: vi.fn() } });
   await waitFor(() => expect(services.evaluateTradeSession.mock.calls.at(-1)?.[0].candidates.find((row: { slug: string }) => row.slug === 'x_set'))
     .toMatchObject({ owned: 2, sellable: 1, components: { a: 1, b: 2 }, name: 'X Prime Set' }));
-  await screen.findByText('Sells better as a set: its parts ask 18p together.');
+  await screen.findByText('Sells better as a set: its parts would sell for 18p together.');
 });
 
 // Sell, Set picks and Trade Session give one answer per set: a set that does
@@ -230,8 +248,8 @@ it('offers a set only when Sell would sell it, and holds it when Sell says wait'
   // 20p against 18p of parts is under the 5p margin: Sell lists the parts.
   expect(await mount(20)).toBeUndefined();
   // 30p near the bottom of a 28-100p channel is a dip: Sell's set row says wait.
-  expect(await mount(30, { median_now: 30, donch_top_90d: 100, donch_bot_90d: 28 })).toMatchObject({ hold: true });
-  expect(await mount(30, { median_now: 30, donch_top_90d: 40, donch_bot_90d: 10 })).toMatchObject({ hold: false });
+  expect(await mount(30, { median_now: 30, median_90d: 60, donch_top_90d: 100, donch_bot_90d: 28 })).toMatchObject({ hold: true });
+  expect(await mount(30, { median_now: 30, median_90d: 60, donch_top_90d: 40, donch_bot_90d: 10 })).toMatchObject({ hold: false });
 });
 
 it('keeps a typed budget within the batch cap and holds review while it does not fit', async () => {

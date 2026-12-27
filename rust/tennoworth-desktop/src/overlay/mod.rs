@@ -17,7 +17,7 @@ use presentation::{
     hide_overlay, preferred_presentation_backend, present_overlay, push_overlay_result,
 };
 use recognition::{
-    assemble_result, mark_bests, read_centered_reward_layout, read_dynamic_layout,
+    apply_live_asks, assemble_result, read_centered_reward_layout, read_dynamic_layout,
     read_expected_layout, LayoutRead, ReadError, RecognitionConsensus,
 };
 
@@ -1435,15 +1435,9 @@ fn capture_and_recognize(
                 },
                 || wfm_trading::market::live_top::fetch_live_tops("pc", None, &queries, |_, _| {}),
             ) {
-                for slot in &mut result.slots {
-                    slot.live_platinum = slot
-                        .slug
-                        .as_ref()
-                        .and_then(|slug| live.iter().find(|row| &row.slug == slug))
-                        .and_then(|row| row.low_sell)
-                        .map(|price| price.round() as u32);
-                }
-                mark_bests(&mut result.slots);
+                apply_live_asks(&mut result.slots, &live, |slug, asks| {
+                    market.overlay_live_value(slug, asks)
+                });
                 if state.lifecycle.is_current(&capture_id) {
                     *state
                         .current_result

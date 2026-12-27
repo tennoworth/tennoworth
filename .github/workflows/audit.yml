@@ -729,6 +729,8 @@ jobs:
       # can leave a registered command with no caller.
       - name: every desktop command has a caller
         run: bun test scripts/check-command-callers.test.ts
+      - name: reported prices feed no advice
+        run: bun test scripts/check-report-prices.test.ts
 
   # Runs on every pull request regardless of paths: attribution can arrive in a
   # commit that touches nothing else.

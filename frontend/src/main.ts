@@ -1,5 +1,5 @@
 import { DESKTOP_CONTEXT } from './contracts/services';
-import { mount, hydrate } from 'svelte';
+import { flushSync, mount, hydrate, unmount } from 'svelte';
 // Shared theme rules follow shell layout rules so existing specificity ties
 // retain the production cascade.
 import './shell.css';
@@ -7,7 +7,9 @@ import './app.css';
 import { createStateStore } from './adapters/state-store';
 import { initTheme } from './ui/theme';
 import { installDesktopExternalLinkHandler, isDesktopRuntime } from './adapters/runtime';
-import { reportPageFailure, showStartupFailure, watchPageFailures } from './adapters/page-failures';
+import { reportPageFailure, watchPageFailures } from './adapters/page-failures';
+import { showStartupFailure } from './adapters/startup-failure';
+import { settleFailedStart } from './domain/failed-start';
 import { MISSING_NATIVE, startNative } from './domain/native';
 import desktopRulesUrl from './generated/market-domain-web.wasm?url';
 import siteRulesUrl from './generated/market-domain-site.wasm?url';
@@ -84,14 +86,23 @@ const app = styleguideSurface && !overlaySurface && !noticeSurface
       ? Promise.all([import('./desktop/shell/DesktopShell.svelte'), import('./adapters/services'), import('./i18n/startup')]).then(async ([{ default: DesktopShell }, { createDesktopServices }, { startLanguage }]) => {
           const services = createDesktopServices();
           // Read before mount so the Sell view never scores with a stand-in
-          // count. One the native reader refuses starts at 0 here; the keep
-          // panel shows why, and listing waits until it is set again.
+          // count. One the native reader refuses is null: the keep panel
+          // shows why, and listing waits until it is set again.
           const [, keepCopies] = await Promise.all([
             startLanguage(store),
-            services.desktopKeepCopies().catch((error: unknown) => { console.warn('Keep-copies count unreadable:', error); return 0; }),
+            services.desktopKeepCopies().catch((error: unknown) => { console.warn('Keep-copies count unreadable:', error); return null; }),
           ]);
           target.replaceChildren();
-          return mount(DesktopShell, { target, props: { store, theme, keepCopies }, context: new Map([[DESKTOP_CONTEXT, services]]) });
+          const shell = mount(DesktopShell, { target, props: { store, theme, keepCopies }, context: new Map([[DESKTOP_CONTEXT, services]]) });
+          // Its first effects are part of the start: one that throws stops the rest.
+          try {
+            flushSync();
+          } catch (error) {
+            try { void unmount(shell).catch(() => {}); } catch { /* The failure page replaces it. */ }
+            throw error;
+          }
+          void settleFailedStart(store);
+          return shell;
         })
       : import('./site/shell/HostedShell.svelte').then(({ default: HostedShell }) => {
           target.replaceChildren();
@@ -100,10 +111,11 @@ const app = styleguideSurface && !overlaySurface && !noticeSurface
   });
 // The hosted site keeps its prerendered page instead.
 if (store.mode === 'tauri' && surface === null) {
+  let leaving = false;
+  window.addEventListener('beforeunload', () => { leaving = true; });
   app.catch((error: unknown) => {
     console.error(error);
-    showStartupFailure(target);
-    reportPageFailure('startup_failed');
+    showStartupFailure(target, { leaving: () => leaving, report: () => reportPageFailure('startup_failed') });
   });
 }
 export default app;
