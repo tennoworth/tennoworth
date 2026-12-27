@@ -507,7 +507,13 @@ pub(crate) mod tests {
         let median: Vec<u32> = [100; 15].into_iter().chain([70; 15]).collect();
         let history = json!({"generated_at": "2026-09-10T03:00:00Z", "start": "2026-08-11",
             "days": 60, "through": through, "items": {"companion_prime_part": {"median": median}}});
-        std::fs::write(dir.join("history.json"), history.to_string()).unwrap();
+        let path = dir.join("history.json");
+        let last_download = std::fs::metadata(&path).and_then(|meta| meta.modified());
+        std::fs::write(&path, history.to_string()).unwrap();
+        if let Ok(last) = last_download {
+            let file = std::fs::File::options().write(true).open(&path).unwrap();
+            file.set_modified(last + Duration::from_secs(3600)).unwrap();
+        }
         json!({"updated_at": stamp,
             "items": {"companion_prime_part": {"median_now": 70}},
             "set_to_parts": {"companion_prime_set": {"parts": [{"slug": "companion_prime_part"}]}},
