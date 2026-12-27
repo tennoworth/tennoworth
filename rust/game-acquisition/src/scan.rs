@@ -1348,7 +1348,8 @@ mod tests {
     /// Unique to this test run so a real game on the same machine never matches.
     #[cfg(target_os = "linux")]
     fn stand_in_dir() -> std::path::PathBuf {
-        std::env::temp_dir().join(format!("tnw-game-stand-in-{}", std::process::id()))
+        let test_binary = std::env::current_exe().unwrap();
+        test_binary.with_file_name(format!("tnw-game-stand-in-{}", std::process::id()))
     }
 
     #[cfg(target_os = "linux")]
@@ -1360,7 +1361,7 @@ mod tests {
     }
 
     /// The stand-in game's body: it idles until killed. Runs only inside a
-    /// renamed copy of this test binary, started by the test below.
+    /// renamed link to this test binary, started by the test below.
     #[cfg(target_os = "linux")]
     #[test]
     #[ignore = "runs only as the stand-in game process"]
@@ -1368,7 +1369,7 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_secs(30));
     }
 
-    /// A stand-in game: a copy of this test binary named like the Proton
+    /// A stand-in game: a link to this test binary named like the Proton
     /// executable (a renamed `sleep` refuses to run where it is a multi-call
     /// binary). Finding it, keeping it through the single-pid fast path, and
     /// losing it when it exits is the contract presence and the scanner rely on.
@@ -1378,7 +1379,7 @@ mod tests {
         let dir = stand_in_dir();
         std::fs::create_dir_all(&dir).unwrap();
         let exe = dir.join("Warframe.x64.exe");
-        std::fs::copy(std::env::current_exe().unwrap(), &exe).unwrap();
+        std::fs::hard_link(std::env::current_exe().unwrap(), &exe).unwrap();
         let mut game = std::process::Command::new(&exe)
             .args(["--ignored", "--exact", "scan::tests::stand_in_game_idles"])
             .stdout(std::process::Stdio::null())
