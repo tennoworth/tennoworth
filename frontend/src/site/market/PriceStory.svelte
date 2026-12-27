@@ -5,7 +5,7 @@
   import { itemPath, pilotItems } from '../../features/market/pages';
   import { formatLocale } from '../../i18n/i18n.svelte';
   import { plat, wfmItemUrl } from '../../ui/format';
-  import SlowToSell, { slowWhy } from '../../ui/SlowToSell.svelte';
+  import { slowWhy } from '../../ui/SlowToSell.svelte';
   import { slowToSell } from '../../domain/slow-to-sell';
   import { hasSparkline } from '../../ui/sparkline';
   import PriceChart from './PriceChart.svelte';
@@ -42,7 +42,7 @@
   <h3>{row.name}{#if row.vault === 'vaulted'}{' '}<span class="tag vaulted">vaulted</span>{:else if row.vault === 'vaulting-soon'}{' '}<span class="tag soon">soon</span>{/if}</h3>
   <p class="now"><strong>{money(row.price)}</strong>{#if row.price != null}<span>likely sale price</span>{/if}</p>
   {#if row.latest != null && row.median90 != null}<p class="parts">{#if change}Sold for {money(row.latest)} lately, usually {money(row.median90)}{' · '}{change}{:else}Usually sells for {money(row.median90)}{/if}</p>{/if}
-  {#if slowToSell(row.vol)}<p class="parts"><SlowToSell volume={row.vol} tag />{' '}{slowWhy(row.vol)}</p>{/if}
+  {#if slowToSell(row.vol)}<p class="parts">Slow to sell: {slowWhy(row.vol)}</p>{/if}
   {#if answer}<p class={['answer', answer.act]}><strong>{answer.head}</strong> {answer.why}{#if age}{' '}<span class="age">From prices {age}.</span>{/if}</p>{/if}
   {#if row.maxed}<p class="parts">All of this is for an unranked copy.{#if row.maxed.price != null}{' '}At rank {row.maxed.rank} a copy would likely sell for <b>{money(row.maxed.price)}</b>.{/if}</p>{/if}
 

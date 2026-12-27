@@ -150,7 +150,7 @@ describe('the figures', () => {
     mount(m);
     await fireEvent.input(input(), { target: { value: 'quiet' } });
     expect(story().getByText('165p')).toBeTruthy();
-    expect(story().getByText(/^slow to sell/)).toBeTruthy();
+    expect(story().getByText(/^Slow to sell: 1 sale/)).toBeTruthy();
   });
 
   it('gives the odds a dip has, and none it does not', () => {

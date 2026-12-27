@@ -98,7 +98,8 @@ test('Baro charges are listed, and the chart is labelled under its line', async 
   await page.getByRole('tab', { name: 'Baro’s stock' }).click();
   const rows = await page.locator('.desk tr.item').evaluateAll(trs => trs.map(tr => [1, 2, 4].map(i => parseFloat((tr as HTMLTableRowElement).cells[i]!.textContent!.replaceAll(',', '')))));
   expect(rows.length).toBeGreaterThan(0);
-  for (const [price, ratio, ducats] of rows) expect(ratio).toBeCloseTo(price! / ducats! * 100, 0);
+  // The price shows whole platinum, so it can be half a platinum off the ratio's.
+  for (const [price, ratio, ducats] of rows) expect(Math.abs(ratio! - price! / ducats! * 100)).toBeLessThanOrEqual(50 / ducats! + 0.1);
   expect(rows.map(row => row[1])).toEqual(rows.map(row => row[1]!).sort((a, b) => b - a));
 });
 
