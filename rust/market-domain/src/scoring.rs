@@ -407,9 +407,10 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
             continue;
         };
         let priced = m.priced();
-        // Ranked copies keep the ones in use instead of the keep-copy reserve,
-        // which protects unranked copies. Given each row's share of native
-        // holdings, the reserve is already in it, applied once per item: a
+        // Ranked copies hold back the ones in use; the keep-copy reserve
+        // covers them only if the player chose so, which native holdings
+        // apply. Given each row's share of those, the reserve is already in
+        // it, applied once per item: a
         // fish's sizes are rows of their own, and keeping one copy of the
         // fish must not keep one of every size.
         let own = match (owned.rank, &request.availability) {

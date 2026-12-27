@@ -129,6 +129,12 @@
   let sortKey = $derived(sort.key);
   let sortDir = $derived(sort.dir);
   let filter = $state('');
+  // What a rank holds back: its copies in use, and beside them the spares the
+  // player keeps when Copies of every item covers ranked copies.
+  const rankedHeld = (inUse: number, held: number) => {
+    const spares = allocation?.keep_ranked ? held - inUse : 0;
+    return [...(spares > 0 && !inUse ? [] : [t('table.inUse', { count: held - spares })]), ...(spares > 0 ? [t('table.keep', { count: spares })] : [])].join(' · ');
+  };
   let pageSize = $state(20);
   let page = $state(0);
   // Compact/Comfortable row-height toggle. Session-only (not persisted) -
@@ -659,7 +665,7 @@
     {#if quantityStatus}
       {const quantity = $derived(rowQuantity(r, allocation))}
       {const sellText = $derived(quantity?.estimated == null ? null : estimatedGuidance ? t('table.sellEstimated', { count: quantity.estimated }) : quantity.available ?? null)}
-      {const keepText = $derived(quantity?.protected == null ? t('table.keepUnknown') : r.in_use != null ? t('table.inUse', { count: quantity.protected }) : t('table.keep', { count: quantity.protected }))}
+      {const keepText = $derived(quantity?.protected == null ? t('table.keepUnknown') : r.in_use != null ? rankedHeld(r.in_use, quantity.protected) : t('table.keep', { count: quantity.protected }))}
       <!-- Only the sell count on the row: with the keep count too it wrapped
            the row or was cut off. The full wording is the label. -->
       <span class="quantity-note" aria-label={t('table.sellLabel', { sell: sellText ?? t('table.sellUnavailable'), keep: keepText })} title={t('table.sellTitle', { sell: sellText ?? t('table.sellUnavailable'), keep: keepText })}>{t('table.sellNote', { sell: sellText == null ? '-' : estimatedGuidance ? `~${quantity?.estimated}` : sellText })}</span>

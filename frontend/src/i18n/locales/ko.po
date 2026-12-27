@@ -3862,6 +3862,12 @@ msgctxt "keep.copiesRule"
 msgid "{count, plural, one {# copy of each item} other {# copies of each item}}"
 msgstr "{count, plural, other {아이템마다 #개}}"
 
+#. Keep rule summary, as keep.copiesRule, while keep.rankedToo is ticked.
+#, fuzzy
+msgctxt "keep.copiesRuleRanked"
+msgid "{count, plural, one {# copy of each item, ranked mods and arcanes included} other {# copies of each item, ranked mods and arcanes included}}"
+msgstr "{count, plural, other {아이템마다 #개, 랭크를 올린 모드와 아케인 포함}}"
+
 #. Keep rule summary: weapons, companions and other gear with XP are never sold. Not about ranked mods or arcanes.
 #, fuzzy
 #| msgid "Leveled copies stay out"
@@ -4146,11 +4152,29 @@ msgctxt "keep.everyNote"
 msgid "Leveled gear is never sold and counts toward this number."
 msgstr "강화한 장비는 절대 판매되지 않으며 이 수량에 포함됩니다."
 
-#. Under the Copies of every item field. "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
+#. Checkbox under the Copies of every item field. Ranked means above rank 0. Off unless the player ticks it.
+#, fuzzy
+msgctxt "keep.rankedToo"
+msgid "Also keep ranked mods and arcanes"
+msgstr "랭크를 올린 모드와 아케인도 보관"
+
+#. Under the keep.rankedToo checkbox while it is not ticked. "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
 #, fuzzy
 msgctxt "keep.rankedNote"
 msgid "Neither this number nor an item rule protects ranked mods and arcanes. Sell can offer any that are not in use."
 msgstr "이 수량도 아이템별 규칙도 랭크를 올린 모드와 아케인은 보호하지 않습니다. 사용 중이 아닌 것은 ‘판매’에 나올 수 있습니다."
+
+#. Under the keep.rankedToo checkbox while it is ticked, in place of keep.rankedNote. "The number" is Copies of every item (keep.copiesOfEvery); "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
+#, fuzzy
+msgctxt "keep.rankedCovered"
+msgid "The number counts all copies of a mod or arcane, at any rank. Copies in use count first, then the highest ranks are kept. Unranked copies only make up the rest, so Sell can offer more of those. An item rule still keeps unranked copies only, on top of the ranked ones."
+msgstr "이 수량은 랭크와 관계없이 모드나 아케인의 모든 보유분을 셉니다. 사용 중인 것을 먼저 세고, 그다음 랭크가 높은 것부터 보관합니다. 랭크를 올리지 않은 것은 부족한 만큼만 채우므로 ‘판매’에 더 많이 나올 수 있습니다. 아이템별 규칙은 여전히 랭크를 올리지 않은 것만, 랭크를 올린 것과 별도로 보관합니다."
+
+#. Error under the keep.rankedToo checkbox in the keep editor.
+#, fuzzy
+msgctxt "keep.rankedUnread"
+msgid "Your saved choice for ranked mods and arcanes cannot be read, and listing waits until you save it again. It is ticked here so no copy is offered by mistake."
+msgstr "랭크를 올린 모드와 아케인에 대해 저장된 선택을 읽을 수 없습니다. 다시 저장할 때까지 판매 등록이 보류됩니다. 실수로 판매 목록에 나오지 않도록 여기서는 선택되어 있습니다."
 
 #. Line under the Copies of every item field, filled in with 1 from the suggestion card. "Save keep rules" is the button (keep.save).
 #, fuzzy

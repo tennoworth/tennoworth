@@ -1779,6 +1779,72 @@
       "muted": [
         "not-owned"
       ]
+    },
+    {
+      "name": "a ranked listing that sells the copy kept is advice only: the scan may miss ranked copies",
+      "input": {
+        "rows": [
+          {
+            "key": "arcane_energize||5",
+            "slug": "arcane_energize",
+            "count": 2,
+            "rank": 5,
+            "in_use": 0
+          }
+        ],
+        "items": {
+          "arcane_energize": {
+            "priced_rank": 5,
+            "ranked": true,
+            "scanned": true,
+            "named": true
+          }
+        },
+        "keep": {
+          "reserve_copies": 1,
+          "ranked": true,
+          "reserves": {},
+          "goal": null
+        },
+        "orders": [
+          {
+            "id": "o1",
+            "slug": "arcane_energize",
+            "rank": 5,
+            "quantity": 2,
+            "created_at": 1000000
+          }
+        ]
+      },
+      "expect": {
+        "orders": {
+          "o1": {
+            "kind": "kept",
+            "listed": 2,
+            "fits": 1,
+            "scanned": 2,
+            "given": 0,
+            "unsure": 0,
+            "certain": false
+          }
+        },
+        "issues": [
+          {
+            "id": "o1",
+            "kind": "kept-qty",
+            "current": 2,
+            "suggested": 1,
+            "fixable": false,
+            "certain": false
+          }
+        ],
+        "lines": [
+          {
+            "line": "may_be_off",
+            "count": 1
+          }
+        ]
+      }
     }
   ]
 }

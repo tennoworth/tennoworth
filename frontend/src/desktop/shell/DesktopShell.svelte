@@ -202,8 +202,8 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   const inventory = untrack(() => new InventoryController(store, transport, { loadMarket, loadCatalogs, normalizeInventory: normalizeInventoryNative }));
   // The Keep editor is the one place that saves what the player keeps; every
   // view's strip then reads the same count.
-  const protection = new ProtectionController({ desktopProtectionState, desktopKeepSettings, desktopSaveProtectionPlan: async (plan, copies) => {
-    await desktopSaveProtectionPlan(plan, copies);
+  const protection = new ProtectionController({ desktopProtectionState, desktopKeepSettings, desktopSaveProtectionPlan: async (plan, copies, ranked) => {
+    await desktopSaveProtectionPlan(plan, copies, ranked);
     if (copies !== null) filters.keepSaved(copies);
   } }, {
     // Each holdings read brings the orders it was counted with, so what may be

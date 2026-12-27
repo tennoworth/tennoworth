@@ -187,6 +187,7 @@ its own migration for data already on users' machines or the host.
 | `usage.consent-v1`, `reports.sales-consent-v1`, `reports.riven-sales-consent-v1`, `diagnostics.sharing-consent-v1`, `sharing.chosen-v1` | each sharing consent and whether the player has picked a level, in the SQLite settings table; renaming a consent would silently stop that sharing |
 | `sharing-lowered.json` | a lower sharing level the settings would not store, in the app data directory; it caps every consent at startup until it is stored, so renaming it could turn sharing back on |
 | `sharing-closed` | an empty file in the app data directory that a run leaves when it closes properly; without it, sales not yet sent are left out |
+| `reserve-copies`, `reserve-ranked-copies`, `protected-selling-plan-v1` | what the player keeps, in the database's settings: copies of every item, whether they cover ranked mods and arcanes (`true` or `false`), and the item rules and crafting goal. A missing `reserve-ranked-copies` means off, so renaming it would offer ranked copies the player chose to keep |
 | IPC command and event names | `tauri::generate_handler!` registrations and the generated event constants |
 | `desktop-v*`, `*-latest` | release tags and rolling artifacts the updater and host pullers fetch |
 | `/srv/wfm`, user `wfm` | host layout and service account; live data under `/srv/wfm/data/{scrape,public}` |

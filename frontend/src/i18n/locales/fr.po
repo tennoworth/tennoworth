@@ -3862,6 +3862,12 @@ msgctxt "keep.copiesRule"
 msgid "{count, plural, one {# copy of each item} other {# copies of each item}}"
 msgstr "{count, plural, one {# exemplaire de chaque objet} other {# exemplaires de chaque objet}}"
 
+#. Keep rule summary, as keep.copiesRule, while keep.rankedToo is ticked.
+#, fuzzy
+msgctxt "keep.copiesRuleRanked"
+msgid "{count, plural, one {# copy of each item, ranked mods and arcanes included} other {# copies of each item, ranked mods and arcanes included}}"
+msgstr "{count, plural, one {# exemplaire de chaque objet, mods et Arcanes avec un rang compris} other {# exemplaires de chaque objet, mods et Arcanes avec un rang compris}}"
+
 #. Keep rule summary: weapons, companions and other gear with XP are never sold. Not about ranked mods or arcanes.
 #, fuzzy
 #| msgid "Leveled copies stay out"
@@ -4146,11 +4152,29 @@ msgctxt "keep.everyNote"
 msgid "Leveled gear is never sold and counts toward this number."
 msgstr "L’équipement monté en niveau n’est jamais vendu et compte dans ce nombre."
 
-#. Under the Copies of every item field. "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
+#. Checkbox under the Copies of every item field. Ranked means above rank 0. Off unless the player ticks it.
+#, fuzzy
+msgctxt "keep.rankedToo"
+msgid "Also keep ranked mods and arcanes"
+msgstr "Garder aussi les mods et Arcanes avec un rang"
+
+#. Under the keep.rankedToo checkbox while it is not ticked. "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
 #, fuzzy
 msgctxt "keep.rankedNote"
 msgid "Neither this number nor an item rule protects ranked mods and arcanes. Sell can offer any that are not in use."
 msgstr "Ni ce nombre ni une règle d’objet ne protègent les mods et Arcanes avec un rang. « Vendre » peut proposer tous ceux qui ne sont pas utilisés."
+
+#. Under the keep.rankedToo checkbox while it is ticked, in place of keep.rankedNote. "The number" is Copies of every item (keep.copiesOfEvery); "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
+#, fuzzy
+msgctxt "keep.rankedCovered"
+msgid "The number counts all copies of a mod or arcane, at any rank. Copies in use count first, then the highest ranks are kept. Unranked copies only make up the rest, so Sell can offer more of those. An item rule still keeps unranked copies only, on top of the ranked ones."
+msgstr "Ce nombre compte tous les exemplaires d’un mod ou d’une Arcane, quel que soit leur rang. Les exemplaires utilisés comptent d’abord, puis les rangs les plus élevés sont gardés. Les exemplaires sans rang ne font que compléter, donc « Vendre » peut en proposer davantage. Une règle d’objet ne garde toujours que des exemplaires sans rang, en plus de ceux avec un rang."
+
+#. Error under the keep.rankedToo checkbox in the keep editor.
+#, fuzzy
+msgctxt "keep.rankedUnread"
+msgid "Your saved choice for ranked mods and arcanes cannot be read, and listing waits until you save it again. It is ticked here so no copy is offered by mistake."
+msgstr "Votre choix enregistré pour les mods et Arcanes avec un rang est illisible, et la mise en vente attend que vous l’enregistriez à nouveau. La case est cochée ici pour qu’aucun exemplaire ne soit proposé par erreur."
 
 #. Line under the Copies of every item field, filled in with 1 from the suggestion card. "Save keep rules" is the button (keep.save).
 #, fuzzy

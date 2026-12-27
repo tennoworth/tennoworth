@@ -3862,6 +3862,12 @@ msgctxt "keep.copiesRule"
 msgid "{count, plural, one {# copy of each item} other {# copies of each item}}"
 msgstr "{count, plural, one {Her ögeden # kopya} other {Her ögeden # kopya}}"
 
+#. Keep rule summary, as keep.copiesRule, while keep.rankedToo is ticked.
+#, fuzzy
+msgctxt "keep.copiesRuleRanked"
+msgid "{count, plural, one {# copy of each item, ranked mods and arcanes included} other {# copies of each item, ranked mods and arcanes included}}"
+msgstr "{count, plural, one {Rütbeli modlar ve Arcane'ler dahil her ögeden # kopya} other {Rütbeli modlar ve Arcane'ler dahil her ögeden # kopya}}"
+
 #. Keep rule summary: weapons, companions and other gear with XP are never sold. Not about ranked mods or arcanes.
 #, fuzzy
 #| msgid "Leveled copies stay out"
@@ -4146,11 +4152,29 @@ msgctxt "keep.everyNote"
 msgid "Leveled gear is never sold and counts toward this number."
 msgstr "Seviyeli ekipman asla satılmaz ve bu sayıya dahildir."
 
-#. Under the Copies of every item field. "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
+#. Checkbox under the Copies of every item field. Ranked means above rank 0. Off unless the player ticks it.
+#, fuzzy
+msgctxt "keep.rankedToo"
+msgid "Also keep ranked mods and arcanes"
+msgstr "Rütbeli modları ve Arcane'leri de sakla"
+
+#. Under the keep.rankedToo checkbox while it is not ticked. "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
 #, fuzzy
 msgctxt "keep.rankedNote"
 msgid "Neither this number nor an item rule protects ranked mods and arcanes. Sell can offer any that are not in use."
 msgstr "Ne bu sayı ne de bir öge kuralı, rütbeli modları ve Arcane'leri korur. “Sat”, kullanımda olmayanları önerebilir."
+
+#. Under the keep.rankedToo checkbox while it is ticked, in place of keep.rankedNote. "The number" is Copies of every item (keep.copiesOfEvery); "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
+#, fuzzy
+msgctxt "keep.rankedCovered"
+msgid "The number counts all copies of a mod or arcane, at any rank. Copies in use count first, then the highest ranks are kept. Unranked copies only make up the rest, so Sell can offer more of those. An item rule still keeps unranked copies only, on top of the ranked ones."
+msgstr "Sayı, bir modun veya Arcane'in her rütbedeki tüm kopyalarını kapsar. Önce kullanımdaki kopyalar sayılır, sonra en yüksek rütbeler saklanır. Rütbesiz kopyalar yalnızca kalanı tamamlar, bu yüzden “Sat” onlardan daha fazlasını önerebilir. Bir öge kuralı yine yalnızca rütbesiz kopyaları, rütbeli olanlara ek olarak saklar."
+
+#. Error under the keep.rankedToo checkbox in the keep editor.
+#, fuzzy
+msgctxt "keep.rankedUnread"
+msgid "Your saved choice for ranked mods and arcanes cannot be read, and listing waits until you save it again. It is ticked here so no copy is offered by mistake."
+msgstr "Rütbeli modlar ve Arcane'ler için kayıtlı seçimin okunamıyor; yeniden kaydedene kadar listeleme bekler. Hiçbir kopya yanlışlıkla önerilmesin diye burada işaretli."
 
 #. Line under the Copies of every item field, filled in with 1 from the suggestion card. "Save keep rules" is the button (keep.save).
 #, fuzzy

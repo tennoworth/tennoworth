@@ -470,11 +470,15 @@ fn quantity(
         }
         _ => {}
     }
-    if verdict.kind.is_none() && !ranked {
-        if let Some(listing) = kept
-            .iter()
-            .find(|k| k.slug == order.slug && k.subtype == order.subtype)
-        {
+    if verdict.kind.is_none() {
+        if let Some(listing) = kept.iter().find(|k| {
+            k.slug == order.slug
+                && if ranked {
+                    k.rank == order.rank
+                } else {
+                    k.rank.is_none() && k.subtype == order.subtype
+                }
+        }) {
             verdict.kind = Some(if listing.overlisted {
                 QuantityKind::OverListed
             } else {
@@ -484,9 +488,8 @@ fn quantity(
         }
     }
     // The scan may miss ranked copies, and a rank-up is no trade.
-    verdict.certain = verdict
-        .kind
-        .is_some_and(|kind| kind != QuantityKind::RankShort)
+    verdict.certain = verdict.kind.is_some()
+        && !ranked
         && input.evidence == Evidence::Watched
         && !window.unnamed
         && !measured.slugs.iter().any(|slug| window.touches(slug));
@@ -785,6 +788,7 @@ mod tests {
             recipes: BTreeMap::<String, Recipe>::new(),
             keep: Keep {
                 reserve_copies: 0,
+                ranked: false,
                 reserves: BTreeMap::from([("barrel".to_owned(), reserve)]),
                 goal: None,
             },

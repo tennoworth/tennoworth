@@ -3862,6 +3862,12 @@ msgctxt "keep.copiesRule"
 msgid "{count, plural, one {# copy of each item} other {# copies of each item}}"
 msgstr "{count, plural, one {# копия каждого предмета} few {# копии каждого предмета} many {# копий каждого предмета} other {# копии каждого предмета}}"
 
+#. Keep rule summary, as keep.copiesRule, while keep.rankedToo is ticked.
+#, fuzzy
+msgctxt "keep.copiesRuleRanked"
+msgid "{count, plural, one {# copy of each item, ranked mods and arcanes included} other {# copies of each item, ranked mods and arcanes included}}"
+msgstr "{count, plural, one {# копия каждого предмета, включая моды и мистификаторы с рангом} few {# копии каждого предмета, включая моды и мистификаторы с рангом} many {# копий каждого предмета, включая моды и мистификаторы с рангом} other {# копии каждого предмета, включая моды и мистификаторы с рангом}}"
+
 #. Keep rule summary: weapons, companions and other gear with XP are never sold. Not about ranked mods or arcanes.
 #, fuzzy
 #| msgid "Leveled copies stay out"
@@ -4146,11 +4152,29 @@ msgctxt "keep.everyNote"
 msgid "Leveled gear is never sold and counts toward this number."
 msgstr "Прокачанное снаряжение никогда не продаётся и входит в это число."
 
-#. Under the Copies of every item field. "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
+#. Checkbox under the Copies of every item field. Ranked means above rank 0. Off unless the player ticks it.
+#, fuzzy
+msgctxt "keep.rankedToo"
+msgid "Also keep ranked mods and arcanes"
+msgstr "Оставлять также моды и мистификаторы с рангом"
+
+#. Under the keep.rankedToo checkbox while it is not ticked. "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
 #, fuzzy
 msgctxt "keep.rankedNote"
 msgid "Neither this number nor an item rule protects ranked mods and arcanes. Sell can offer any that are not in use."
 msgstr "Ни это число, ни правило предмета не защищают моды и мистификаторы с рангом. «Продажа» может предложить любые, которые не используются."
+
+#. Under the keep.rankedToo checkbox while it is ticked, in place of keep.rankedNote. "The number" is Copies of every item (keep.copiesOfEvery); "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
+#, fuzzy
+msgctxt "keep.rankedCovered"
+msgid "The number counts all copies of a mod or arcane, at any rank. Copies in use count first, then the highest ranks are kept. Unranked copies only make up the rest, so Sell can offer more of those. An item rule still keeps unranked copies only, on top of the ranked ones."
+msgstr "Число учитывает все копии мода или мистификатора любого ранга. Сначала считаются используемые копии, затем оставляются самые высокие ранги. Копии без ранга лишь дополняют остаток, поэтому «Продажа» может предложить их больше. Правило предмета по-прежнему оставляет только копии без ранга, вдобавок к копиям с рангом."
+
+#. Error under the keep.rankedToo checkbox in the keep editor.
+#, fuzzy
+msgctxt "keep.rankedUnread"
+msgid "Your saved choice for ranked mods and arcanes cannot be read, and listing waits until you save it again. It is ticked here so no copy is offered by mistake."
+msgstr "Не удаётся прочитать сохранённый выбор для модов и мистификаторов с рангом; выставление ждёт, пока вы не сохраните его снова. Здесь он отмечен, чтобы ни одна копия не была предложена по ошибке."
 
 #. Line under the Copies of every item field, filled in with 1 from the suggestion card. "Save keep rules" is the button (keep.save).
 #, fuzzy

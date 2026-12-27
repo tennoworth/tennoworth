@@ -64,6 +64,28 @@ fn parse_reserve(stored: Option<String>) -> Result<u32, String> {
         .map_or(MAX_PROTECTED, |n| n.min(MAX_PROTECTED)))
 }
 
+/// Whether the keep-copies count covers ranked mods and arcanes. Its own row,
+/// so a count saved before the choice existed keeps its meaning.
+pub(crate) const RESERVE_RANKED: &str = "reserve-ranked-copies";
+
+/// Off when unset. Like the count, a value that cannot be read is an error in
+/// every reader: read as off, it would offer the ranked copies the player
+/// asked to keep.
+fn reserve_ranked(db: &Db) -> Result<bool, String> {
+    parse_ranked(db.get_setting(RESERVE_RANKED).map_err(|e| e.to_string())?)
+}
+
+fn parse_ranked(stored: Option<String>) -> Result<bool, String> {
+    match stored.as_deref() {
+        None | Some("false") => Ok(false),
+        Some("true") => Ok(true),
+        Some(_) => Err(
+            "The setting for keeping ranked mods and arcanes is invalid. Save your keep rules again."
+                .into(),
+        ),
+    }
+}
+
 fn reserve_row(count: u32) -> Result<String, String> {
     if count > MAX_PROTECTED {
         return Err(format!("Keep from 0 to {MAX_PROTECTED} copies."));
@@ -72,14 +94,15 @@ fn reserve_row(count: u32) -> Result<String, String> {
 }
 
 /// What the Keep editor saves in one press: the item rules and crafting goal,
-/// and the copies kept of every item. Both are stored or neither is, so a
-/// refused save never leaves half of what the player asked to keep. A part the
+/// the copies kept of every item, and whether those cover ranked mods and
+/// arcanes. All are stored or none is, so a refused save never leaves half of what the player asked to keep. A part the
 /// editor leaves out keeps its stored value.
 pub(crate) fn save_keep_rules(
     db: &Db,
     market: &MarketData,
     plan: Option<&ProtectionPlan>,
     keep_copies: Option<u32>,
+    keep_ranked: Option<bool>,
 ) -> Result<(), String> {
     db.change_settings(KEY, |stored| {
         let mut rows = Vec::new();
@@ -90,16 +113,21 @@ pub(crate) fn save_keep_rules(
         if let Some(count) = keep_copies {
             rows.push((RESERVE_COPIES, reserve_row(count)?));
         }
+        if let Some(ranked) = keep_ranked {
+            rows.push((RESERVE_RANKED, ranked.to_string()));
+        }
         Ok(rows)
     })
 }
 
 /// What the Keep editor starts from. A stored setting that cannot be read is
-/// null, and never hides the other one.
+/// null, and never hides the others.
 #[derive(Debug, Serialize, ts_rs::TS, PartialEq, Eq)]
 pub struct KeepSettings {
     pub plan: Option<ProtectionPlan>,
     pub keep_copies: Option<u32>,
+    /// Whether `keep_copies` covers ranked mods and arcanes.
+    pub keep_ranked: Option<bool>,
 }
 
 /// The saved keep settings alone: no inventory, prices or warframe.market
@@ -109,6 +137,7 @@ pub(crate) fn keep_settings(db: &Db) -> Result<KeepSettings, String> {
     Ok(KeepSettings {
         plan: ProtectionPlan::parse(read(KEY)?).ok(),
         keep_copies: parse_reserve(read(RESERVE_COPIES)?).ok(),
+        keep_ranked: parse_ranked(read(RESERVE_RANKED)?).ok(),
     })
 }
 
@@ -137,10 +166,13 @@ pub struct GuidanceInventory {
 #[derive(Serialize)]
 pub struct ProtectionState {
     pub plan: ProtectionPlan,
+    /// Whether the copies kept of every item cover ranked mods and arcanes.
+    pub keep_ranked: bool,
     pub snapshot_id: Option<i64>,
     pub items: BTreeMap<String, Allocation>,
     /// Ranked copies by slug and rank. Their protected copies are the ones in
-    /// use: the keep-copy setting and reserves protect unranked copies.
+    /// use, and with `keep_ranked` the spares the keep-copy setting holds;
+    /// item rules protect unranked copies.
     /// Empty when the latest scan predates ranked rows.
     pub ranked: BTreeMap<String, BTreeMap<u32, Allocation>>,
     pub issues: Vec<String>,
@@ -183,6 +215,7 @@ pub struct ProtectionState {
 
 impl ProtectionPlan {
     pub fn active(&self, db: &Db) -> Result<bool, String> {
+        reserve_ranked(db)?;
         Ok(self != &Self::default() || reserve_copies(db)? > 0)
     }
     pub fn load(db: &Db) -> Result<Self, String> {
@@ -200,7 +233,7 @@ impl ProtectionPlan {
 
     #[cfg(test)]
     pub fn save(&self, db: &Db, market: &MarketData) -> Result<(), String> {
-        save_keep_rules(db, market, Some(self), None)
+        save_keep_rules(db, market, Some(self), None, None)
     }
 
     /// The row that replaces `stored` with this plan, or why it is refused.
@@ -350,6 +383,7 @@ pub fn holdings_input(
         recipes,
         keep: market_domain::holdings::Keep {
             reserve_copies: reserve_copies(db)?,
+            ranked: reserve_ranked(db)?,
             reserves: plan.reserves.clone(),
             goal: plan.goal.clone(),
         },
@@ -366,12 +400,14 @@ pub fn holdings_input(
 
 fn protection_state(
     plan: ProtectionPlan,
+    keep_ranked: bool,
     snapshot_id: Option<i64>,
     holdings: Holdings,
     previous: BTreeMap<String, RowHolding>,
 ) -> ProtectionState {
     ProtectionState {
         plan,
+        keep_ranked,
         snapshot_id,
         items: holdings.items,
         ranked: holdings.ranked,
@@ -447,7 +483,13 @@ pub fn state(
     judge.apply(&mut input);
     let holdings = market_domain::holdings::holdings(&input);
     let previous = previous_shares(&input, market, previous);
-    Ok(protection_state(plan, snapshot_id, holdings, previous))
+    Ok(protection_state(
+        plan,
+        input.keep.ranked,
+        snapshot_id,
+        holdings,
+        previous,
+    ))
 }
 
 /// The rows a scan and the Sell view are compared on: market items that can
@@ -513,7 +555,13 @@ pub fn guidance_state(
     )?;
     let holdings = market_domain::holdings::holdings(&input);
     let previous = previous_shares(&input, market, inventory.previous);
-    Ok(protection_state(plan, None, holdings, previous))
+    Ok(protection_state(
+        plan,
+        input.keep.ranked,
+        None,
+        holdings,
+        previous,
+    ))
 }
 
 pub fn validate_snapshot(db: &Db, snapshot_id: Option<i64>) -> Result<(), String> {
@@ -1212,25 +1260,26 @@ mod tests {
             reserves: BTreeMap::from([(slug.into(), count)]),
             goal: None,
         };
-        save_keep_rules(&db, &market, Some(&plan("barrel", 3)), Some(2)).unwrap();
+        save_keep_rules(&db, &market, Some(&plan("barrel", 3)), Some(2), None).unwrap();
         let stored = || (ProtectionPlan::load(&db).unwrap(), reserve_copies(&db));
         assert_eq!(stored(), (plan("barrel", 3), Ok(2)));
 
         // Either half being refused leaves both as they were.
-        assert!(save_keep_rules(&db, &market, Some(&plan("unknown", 1)), Some(5)).is_err());
+        assert!(save_keep_rules(&db, &market, Some(&plan("unknown", 1)), Some(5), None).is_err());
         assert!(save_keep_rules(
             &db,
             &market,
             Some(&plan("barrel", 1)),
-            Some(MAX_PROTECTED + 1)
+            Some(MAX_PROTECTED + 1),
+            None
         )
         .is_err());
         assert_eq!(stored(), (plan("barrel", 3), Ok(2)));
 
         // A half the editor leaves out keeps its stored value.
-        save_keep_rules(&db, &market, None, Some(4)).unwrap();
+        save_keep_rules(&db, &market, None, Some(4), None).unwrap();
         assert_eq!(stored(), (plan("barrel", 3), Ok(4)));
-        save_keep_rules(&db, &market, Some(&plan("barrel", 1)), None).unwrap();
+        save_keep_rules(&db, &market, Some(&plan("barrel", 1)), None, None).unwrap();
         assert_eq!(stored(), (plan("barrel", 1), Ok(4)));
     }
 
@@ -1238,7 +1287,7 @@ mod tests {
     /// nothing else changed.
     fn keep_every(db: &Db, count: u32) -> Result<(), String> {
         let market = serde_json::from_value(serde_json::json!({ "items": {} })).unwrap();
-        save_keep_rules(db, &market, None, Some(count))
+        save_keep_rules(db, &market, None, Some(count), None)
     }
 
     /// Settings saved by the released app open in the Keep editor and save
@@ -1278,17 +1327,17 @@ mod tests {
         assert_eq!(rows(), released.rows, "reading changes nothing");
 
         // Save without an edit: the plan goes back as it was read.
-        save_keep_rules(&db, &market, read.plan.as_ref(), None).unwrap();
+        save_keep_rules(&db, &market, read.plan.as_ref(), None, None).unwrap();
         assert_eq!(rows(), released.rows);
 
         // One edit moves that value alone.
-        save_keep_rules(&db, &market, read.plan.as_ref(), Some(3)).unwrap();
+        save_keep_rules(&db, &market, read.plan.as_ref(), Some(3), None).unwrap();
         let mut edited = released.rows.clone();
         edited.insert(RESERVE_COPIES.into(), "3".into());
         assert_eq!(rows(), edited);
         let mut plan = released.settings.plan;
         plan.reserves.insert("akbolto_prime_receiver".into(), 1);
-        save_keep_rules(&db, &market, Some(&plan), None).unwrap();
+        save_keep_rules(&db, &market, Some(&plan), None, None).unwrap();
         assert_eq!(ProtectionPlan::load(&db).unwrap(), plan);
         assert_eq!(reserve_copies(&db), Ok(3));
     }
@@ -1325,7 +1374,7 @@ mod tests {
             reserves: BTreeMap::from([("spare".into(), 3)]),
             goal: Some(goal.into()),
         };
-        save_keep_rules(&db, &market, Some(&plan("test_set")), Some(2)).unwrap();
+        save_keep_rules(&db, &market, Some(&plan("test_set")), Some(2), None).unwrap();
         assert_eq!(ProtectionPlan::load(&db).unwrap(), plan("test_set"));
         assert_eq!(reserve_copies(&db), Ok(2));
 
@@ -1336,12 +1385,12 @@ mod tests {
         assert_eq!(held.items["spare"].available, None);
 
         // Choosing a goal that cannot be worked out is still refused.
-        assert!(save_keep_rules(&db, &market, Some(&plan("other_set")), Some(5)).is_err());
+        assert!(save_keep_rules(&db, &market, Some(&plan("other_set")), Some(5), None).is_err());
         assert_eq!(ProtectionPlan::load(&db).unwrap(), plan("test_set"));
         assert_eq!(reserve_copies(&db), Ok(2));
         db.set_setting(KEY, r#"{"reserves":{},"goal":null}"#)
             .unwrap();
-        assert!(save_keep_rules(&db, &market, Some(&plan("test_set")), None).is_err());
+        assert!(save_keep_rules(&db, &market, Some(&plan("test_set")), None, None).is_err());
     }
 
     #[test]
@@ -1351,23 +1400,27 @@ mod tests {
             reserves: BTreeMap::from([("barrel".into(), 3)]),
             goal: Some("test_set".into()),
         };
-        let read = |plan: &Option<ProtectionPlan>, keep_copies| {
+        let read = |plan: &Option<ProtectionPlan>, keep_copies, keep_ranked| {
             Ok(KeepSettings {
                 plan: plan.clone(),
                 keep_copies,
+                keep_ranked,
             })
         };
         assert_eq!(
             keep_settings(&db),
-            read(&Some(ProtectionPlan::default()), Some(0))
+            read(&Some(ProtectionPlan::default()), Some(0), Some(false))
         );
         db.set_setting(KEY, &serde_json::to_string(&plan).unwrap())
             .unwrap();
         db.set_setting(RESERVE_COPIES, "bad").unwrap();
-        assert_eq!(keep_settings(&db), read(&Some(plan), None));
+        assert_eq!(keep_settings(&db), read(&Some(plan), None, Some(false)));
         db.set_setting(KEY, "{bad").unwrap();
         db.set_setting(RESERVE_COPIES, "2").unwrap();
-        assert_eq!(keep_settings(&db), read(&None, Some(2)));
+        db.set_setting(RESERVE_RANKED, "bad").unwrap();
+        assert_eq!(keep_settings(&db), read(&None, Some(2), None));
+        db.set_setting(RESERVE_RANKED, "true").unwrap();
+        assert_eq!(keep_settings(&db), read(&None, Some(2), Some(true)));
     }
 
     #[test]
@@ -1403,6 +1456,70 @@ mod tests {
         );
         keep_every(&db, 4).unwrap();
         assert_eq!(reserve_copies(&db), Ok(4));
+    }
+
+    /// One spare top-rank arcane, the player keeping one copy of every item.
+    fn one_ranked_spare() -> (Db, MarketData) {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let market = serde_json::from_value(serde_json::json!({
+            "items": { "arcane_energize": { "ranked": { "rank": 5 }, "tags": ["arcane_enhancement"] } },
+            "path_to_info": { "/Lotus/Arcane": { "name": "Arcane Energize", "slug": "arcane_energize" } }
+        }))
+        .unwrap();
+        db.set_setting(RESERVE_COPIES, "1").unwrap();
+        db.record_snapshot(
+            "memory",
+            None,
+            &[],
+            &[crate::persistence::SnapshotRank {
+                slug: "/Lotus/Arcane".into(),
+                rank: 5,
+                count: 1,
+                in_use: 0,
+            }],
+        )
+        .unwrap();
+        (db, market)
+    }
+
+    #[test]
+    fn covering_ranked_copies_is_off_until_chosen_and_never_guessed() {
+        let (db, market) = one_ranked_spare();
+        let read = || {
+            let orders = Ok(serde_json::json!({"data":{"sell":[],"buy":[]}}));
+            state(&db, &market, orders, &Default::default(), vec![])
+        };
+        let free =
+            || read().map(|state| (state.keep_ranked, state.rows["arcane_energize||5"].free));
+        // A player from an older build has no such row: the spare is offered
+        // as before, and saving other rules stores no choice for them.
+        assert_eq!(free(), Ok((false, Some(1))));
+        save_keep_rules(&db, &market, None, Some(1), None).unwrap();
+        assert_eq!(db.get_setting(RESERVE_RANKED).unwrap(), None);
+        save_keep_rules(&db, &market, None, None, Some(true)).unwrap();
+        assert_eq!(free(), Ok((true, Some(0))));
+        assert_eq!(reserve_copies(&db), Ok(1));
+        save_keep_rules(&db, &market, None, None, Some(false)).unwrap();
+        assert_eq!(free(), Ok((false, Some(1))));
+        // Unreadable is neither on nor off: nothing is offered or listed.
+        for raw in ["", "1", "TRUE", "bad"] {
+            db.set_setting(RESERVE_RANKED, raw).unwrap();
+            assert!(read().is_err(), "{raw:?}");
+            assert!(ProtectionPlan::default().active(&db).is_err(), "{raw:?}");
+            assert!(
+                market.latest_holdings(&db, Some(vec![])).is_err(),
+                "{raw:?}"
+            );
+        }
+        save_keep_rules(&db, &market, None, None, Some(true)).unwrap();
+        assert_eq!(free(), Ok((true, Some(0))));
+    }
+
+    #[test]
+    fn a_refused_save_leaves_the_ranked_choice_alone() {
+        let (db, market) = one_ranked_spare();
+        assert!(save_keep_rules(&db, &market, None, Some(MAX_PROTECTED + 1), Some(true)).is_err());
+        assert_eq!(reserve_ranked(&db), Ok(false));
     }
 
     fn one_sell() -> Vec<Listing> {

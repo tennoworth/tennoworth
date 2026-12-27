@@ -221,7 +221,7 @@
                   <td class="muted">
                     {#if row.sellable < row.owned}
                       {const bd = $derived(ownedBreakdown(row.owned, row.sellable, row.leveled))}
-                      {t('review.owned', { count: row.owned })}{#if row.in_use}{' · '}<span class="kept-note" title={inUseNoteTitle(row.in_use, row.used_by)}>{t('table.inUse', { count: row.in_use })}</span>{:else}{#if bd.leveledPart > 0}{' · '}<span class="leveled-note" title={leveledNoteTitle()}>{t('table.leveled', { count: bd.leveledPart })}</span>{/if}{#if bd.keptPart > 0}{' · '}<span class="kept-note" title={keptNoteTitle(bd.keptPart)}>{t('table.kept', { count: bd.keptPart })}</span>{/if}{/if}
+                      {t('review.owned', { count: row.owned })}{#if row.in_use}{' · '}<span class="kept-note" title={inUseNoteTitle(row.in_use, row.used_by)}>{t('table.inUse', { count: row.in_use })}</span>{#if row.owned - row.sellable > row.in_use}{' · '}<span class="kept-note" title={keptNoteTitle(row.owned - row.sellable - row.in_use)}>{t('table.kept', { count: row.owned - row.sellable - row.in_use })}</span>{/if}{:else}{#if bd.leveledPart > 0}{' · '}<span class="leveled-note" title={leveledNoteTitle()}>{t('table.leveled', { count: bd.leveledPart })}</span>{/if}{#if bd.keptPart > 0}{' · '}<span class="kept-note" title={keptNoteTitle(bd.keptPart)}>{t('table.kept', { count: bd.keptPart })}</span>{/if}{/if}
                     {:else}
                       {t('review.owned', { count: row.owned })}
                     {/if}

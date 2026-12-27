@@ -304,11 +304,17 @@ export type KdfParams = { name: string, hash: string, iterations: number, salt: 
 
 export type Keep = {
 /**
- * Copies of every unranked item kept back.
+ * Copies of every item kept back. Ranked copies count toward it and are
+ * kept by it only with `ranked`.
  */
 reserve_copies: number,
 /**
- * Copies of a named item kept back on top of the leveled ones.
+ * Whether `reserve_copies` covers ranked mods and arcanes: it then counts
+ * an item's copies at every rank together ([`ranked_kept`]).
+ */
+ranked: boolean,
+/**
+ * Unranked copies of a named item kept back on top of the leveled ones.
  */
 reserves: { [key in string]: number },
 /**
@@ -316,7 +322,11 @@ reserves: { [key in string]: number },
  */
 goal: string | null, };
 
-export type KeepSettings = { plan: ProtectionPlan | null, keep_copies: number | null, };
+export type KeepSettings = { plan: ProtectionPlan | null, keep_copies: number | null,
+/**
+ * Whether `keep_copies` covers ranked mods and arcanes.
+ */
+keep_ranked: boolean | null, };
 
 export type LedgerSummary = { all_time: LedgerTotals, last_7_days: LedgerTotals, weeks: Array<WeekTotal>,
 /**

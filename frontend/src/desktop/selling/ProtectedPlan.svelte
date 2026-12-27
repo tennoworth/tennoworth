@@ -3,7 +3,7 @@
   import { busy, focusLater } from '../../ui/keyboard-actions';
   import type { Market, OwnedRecord } from '../../contracts/data';
   import type { KeepSettings } from '../../contracts/protection';
-  import { coveredByEvery, keepable, type ProtectionController } from './protection.svelte';
+  import { coveredByEvery, everyUnranked, keepable, type ProtectionController } from './protection.svelte';
   import { steadyNumber } from '../../ui/steady-number';
   import Select from '../../ui/Select.svelte';
   import RetryNotice from '../../ui/RetryNotice.svelte';
@@ -18,6 +18,7 @@
   let detailSearch = $state('');
   let detailLimit = $state(25);
   let copies = $state<number | null | undefined>(0);
+  let keepRanked = $state(false);
   let goal = $state('');
   let rules = $state<Array<{ slug: string; count: number | null | undefined; untouched?: boolean }>>([]);
   // The stored settings the draft started from; null when they were not read.
@@ -66,13 +67,13 @@
   });
   let goalUnresolved = $derived(!!controller.state?.goal_unresolved);
   let keepRules = $derived([
-    ...(reserveCopies === null ? [] : [t('keep.copiesRule', { count: reserveCopies })]),
+    ...(reserveCopies === null ? [] : [t(controller.savedRanked && reserveCopies > 0 ? 'keep.copiesRuleRanked' : 'keep.copiesRule', { count: reserveCopies })]),
     t('keep.leveledOut'),
     ...(controller.savedPlan ? [goalName ? t('keep.partsFor', { set: goalName }) : t('keep.noGoal'), t('keep.itemRuleCount', { count: manualCount })] : []),
   ].join(' · '));
   let invalidInventory = $derived(controller.error?.includes('Inventory quantities are invalid') ?? false);
   // Unranked copies by item, each rank's copies beside them; a rank keeps
-  // the copies in use.
+  // the copies in use, and spares when the player keeps ranked copies too.
   let detailRows = $derived([
     ...Object.entries(controller.state?.items ?? {}).map(([slug, row]) => ({ key: slug, name: nameOf(slug), row })),
     ...Object.entries(controller.state?.ranked ?? {}).flatMap(([slug, ranks]) => Object.entries(ranks).map(([rank, row]) => ({ key: `${slug}||${rank}`, name: `${nameOf(slug)} · ${tierText(Number(rank), null)}`, row }))),
@@ -98,6 +99,9 @@
     // read, is theirs to change.
     suggested = suggest !== null && saved?.keep_copies === 0;
     copies = suggested ? suggest : saved?.keep_copies;
+    // A choice that cannot be read starts ticked, so saving something else
+    // never offers a ranked copy the player asked to keep.
+    keepRanked = saved ? saved.keep_ranked ?? true : false;
     rules = Object.entries(saved?.plan?.reserves ?? {}).map(([slug, count]) => ({ slug, count }));
     goal = saved?.plan?.goal ?? '';
     replaceUnreadable = false;
@@ -136,14 +140,15 @@
   }
   const unranked = (slug: string, copiesOf: (row: OwnedRecord) => number) => [...owned.values()].reduce((sum, row) => row.slug === slug && row.rank == null ? sum + copiesOf(row) : sum, 0);
   const setNeeds = (slug: string, set: string | null) => (market?.set_to_parts?.[set ?? '']?.parts ?? []).reduce((sum, part) => part.slug === slug ? sum + (part.quantity ?? 0) : sum, 0);
-  const everyCopies = () => keepCopies(copies) ?? saved?.keep_copies ?? 0;
+  const rankedCopies = (slug: string) => [...owned.values()].reduce((sum, row) => row.slug === slug && row.rank != null ? sum + row.count : sum, 0);
+  const everyCopies = (slug: string) => everyUnranked(keepCopies(copies) ?? saved?.keep_copies ?? 0, keepRanked, rankedCopies(slug));
   // Copies that cannot be sold whatever the rules say. Past Copies of every
   // item, native's count is these plus the saved rule and set parts, and it
   // also knows the trades since the scan.
   function untradeable(slug: string): number {
     const row = controller.state?.items[slug], plan = controller.state?.plan;
     const leveled = unranked(slug, row => Math.min(row.leveled ?? 0, row.count));
-    if (!row || !plan || row.protected <= (saved?.keep_copies ?? 0)) return leveled;
+    if (!row || !plan || row.protected <= everyUnranked(saved?.keep_copies ?? 0, saved?.keep_ranked ?? false, rankedCopies(slug))) return leveled;
     return Math.max(leveled, row.protected - (plan.reserves[slug] ?? 0) - setNeeds(slug, plan.goal));
   }
   // What the item keeps on top of its own rule.
@@ -156,9 +161,9 @@
   // copies owned reads as a conflict, so 0 when leveled copies and set parts
   // take them all. Native's rule, pinned by
   // tests/fixtures/keep-settings/new-rule-start.json.
-  const start = (slug: string) => allKept(slug) ? 0 : Math.min(Math.max(everyCopies(), onTop(slug)) + 1, held(slug), MAX_PROTECTED) - onTop(slug);
+  const start = (slug: string) => allKept(slug) ? 0 : Math.min(Math.max(everyCopies(slug), onTop(slug)) + 1, held(slug), MAX_PROTECTED) - onTop(slug);
   function covered(slug: string, count: number | null | undefined): boolean {
-    const every = keepCopies(copies), rule = keepCopies(count);
+    const every = keepCopies(copies) && everyCopies(slug), rule = keepCopies(count);
     return !!every && !!rule && coveredByEvery(every, onTop(slug), rule);
   }
   // An item the market data dropped: native keeps its rule as it is and
@@ -193,8 +198,9 @@
     formError = null;
     const plan = rulesOpen ? { reserves, goal: goal || null } : null;
     const keep = count === saved.keep_copies ? null : count;
-    if (!plan && keep === null) { dialog.close(); return; }
-    const refused = await controller.save(plan, keep);
+    const ranked = keepRanked === saved.keep_ranked ? null : keepRanked;
+    if (!plan && keep === null && ranked === null) { dialog.close(); return; }
+    const refused = await controller.save(plan, keep, ranked);
     if (refused !== null) refuse('save', refused);
     else dialog.close();
   }
@@ -255,7 +261,9 @@
     </label>
     {#if formError?.at === 'copies'}{@render problem()}{:else if suggested}<p id="keep-suggested">{t('keep.suggested')}</p>{:else if saved.keep_copies === null}<p class="ui-notice" data-tone="bad">{t('keep.countUnread')}</p>{/if}
     <p class="muted">{t('keep.everyNote')}</p>
-    <p>{t('keep.rankedNote')}</p>
+    <label class="ui-setting-check"><input type="checkbox" bind:checked={keepRanked} aria-describedby="keep-ranked" onchange={restart} {@attach busy(() => controller.saving)} /><span>{t('keep.rankedToo')}</span></label>
+    {#if saved.keep_ranked === null}<p class="ui-notice" data-tone="bad">{t('keep.rankedUnread')}</p>{/if}
+    <p id="keep-ranked">{t(keepRanked ? 'keep.rankedCovered' : 'keep.rankedNote')}</p>
     {#if !saved.plan}
       <div class="ui-notice ui-stack" data-tone="bad">
         <p>{t('keep.notLoaded')}</p>
@@ -304,7 +312,7 @@
     <div class="ui-toolbar keep-actions"><button class="btn ghost" {@attach busy(() => controller.saving)} onclick={() => dialog.close()}>{t('keep.cancel')}</button>{#if saved}<button class="btn primary" onclick={save} {@attach busy(() => controller.saving)}>{t(controller.saving ? 'keep.saving' : 'keep.save')}</button>{/if}</div>
   {/if}
     <!-- A setting that cannot be read is said where it is edited, once. -->
-    {#if controller.error && saved?.plan && saved.keep_copies !== null}<p class="ui-notice" data-tone="bad" role="alert">{controller.error}</p>{/if}
+    {#if controller.error && saved?.plan && saved.keep_copies !== null && saved.keep_ranked !== null}<p class="ui-notice" data-tone="bad" role="alert">{controller.error}</p>{/if}
   </div>
 </dialog>
 

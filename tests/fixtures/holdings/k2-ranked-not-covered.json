@@ -1,0 +1,88 @@
+{
+  "name": "the same spare is offered while the number does not cover ranked copies",
+  "input": {
+    "recipes": {},
+    "orders": [],
+    "items": {
+      "arcane_energize": {
+        "priced_rank": 5,
+        "ranked": true,
+        "scanned": true,
+        "named": true
+      }
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 1,
+      "ranked": false,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "arcane_energize||5",
+        "slug": "arcane_energize",
+        "count": 1,
+        "rank": 5,
+        "in_use": 0
+      }
+    ],
+    "evidence": {
+      "kind": "watched"
+    },
+    "started_at": 10000000,
+    "unresolved": 0
+  },
+  "expect": {
+    "kept_listings": [],
+    "ranked": {
+      "arcane_energize": {
+        "5": {
+          "owned": 1,
+          "protected": 0,
+          "estimated": 1,
+          "listed": 0,
+          "available": 1
+        }
+      }
+    },
+    "rows": {
+      "arcane_energize||5": {
+        "identity": "listable",
+        "free": 1,
+        "own_listed": 0,
+        "estimated": 1
+      }
+    },
+    "protectable": [],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "arcane_energize",
+            "quantity": 1,
+            "rank": 5
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "arcane_energize",
+            "quantity": 2,
+            "rank": 5
+          }
+        ],
+        "ok": false
+      }
+    ],
+    "may_conflict": false
+  },
+  "today_start": {
+    "arcane_energize||5": 1
+  }
+}
