@@ -58,7 +58,7 @@ test('a row that waits stands after every row to list, with a quiet figure', asy
   const rows = page.locator('.set-table tbody tr');
   await expect(rows.filter({ hasText: 'Baza Prime' }).locator('.verb')).toContainText('Wait');
   // A set to complete carries its wait as a badge beside the name.
-  const waits = (await rows.allInnerTexts()).map((text) => /\b(Wait|WAIT)\b/.test(text));
+  const waits = await rows.evaluateAll((trs) => trs.map((tr) => !!tr.querySelector('.advice.wait') || !!tr.querySelector('.verb')?.textContent?.includes('Wait')));
   const firstWait = waits.indexOf(true);
   expect(firstWait).toBeGreaterThan(0);
   expect(waits.slice(firstWait).every(Boolean)).toBe(true);
