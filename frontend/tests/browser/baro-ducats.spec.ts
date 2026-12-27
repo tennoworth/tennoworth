@@ -188,13 +188,12 @@ test('a snapshot from before relics were matched still says what it leaves out',
   await expect(page.getByText('Nothing you hold is affected, apart from a relic we could not identify.')).toBeVisible();
 });
 
-test('the site prices the relic and promises no recovery', async ({ page }) => {
+test('the site lists the relic at its price per ducat', async ({ page }) => {
   await relicVisit(page, MATCHED);
   await page.goto('/');
-  const card = page.locator('.wrap.baro');
-  const row = card.getByRole('row', { name: /Neo O1 Relic/ });
+  await page.getByRole('tab', { name: 'Baro’s stock' }).click();
+  const row = page.locator('.desk tr.item').filter({ hasText: 'Neo O1 Relic' });
   await expect(row).toContainText('9p');
-  await expect(row.getByRole('link', { name: 'Neo O1 Relic' })).toHaveAttribute('href', /\/items\/neo_o1_relic$/);
-  await expect(card).toContainText('His mods drop ~50% on arrival day.');
-  await expect(card).not.toContainText(/recover/);
+  await expect(row).toContainText('18.0');
+  await expect(page.locator('.desk')).not.toContainText(/recover/);
 });
