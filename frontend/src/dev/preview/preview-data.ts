@@ -67,6 +67,8 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
   // `protection-count-unreadable`: a stored copies count native refuses to
   // read, so neither it nor the saved rules load until it is set again.
   let countUnreadable = scenario === 'protection-count-unreadable';
+  // `protection-ranked-unreadable`: the same for the choice to keep ranked copies.
+  let rankedUnreadable = scenario === 'protection-ranked-unreadable';
   // `protection-rules-unreadable`: the same for the stored item rules and goal.
   let rulesUnreadable = scenario === 'protection-rules-unreadable';
   // `protection-item-dropped`: a saved rule names an item the market data no
@@ -311,6 +313,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       if (args?.plan) rulesUnreadable = false;
       if (args?.plan) protectionPlan = JSON.parse(JSON.stringify(args.plan)) as ProtectionPlan;
       if (args?.keepCopies != null) { settings.set('reserve-copies', String(args.keepCopies)); countUnreadable = false; }
+      if (args?.keepRanked != null) { settings.set('reserve-ranked-copies', String(args.keepRanked)); rankedUnreadable = false; }
       return null;
     }
     if (command === 'wfm_logout') { responses.wfm_auth_status = { logged_in: false, unlocked: false }; return null; }
@@ -328,8 +331,9 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
       const unlocked = (responses.wfm_auth_status as { unlocked: boolean }).unlocked;
       return { ...structuredClone(responses.trade_session_state as object), supported_slugs: unlocked ? [...owned.keys(), 'arcane_energize'] : null };
     }
-    if (command === 'get_keep_settings') return { plan: rulesUnreadable ? null : structuredClone(protectionPlan), keep_copies: countUnreadable ? null : Number(settings.get('reserve-copies') ?? 0) };
+    if (command === 'get_keep_settings') return { plan: rulesUnreadable ? null : structuredClone(protectionPlan), keep_copies: countUnreadable ? null : Number(settings.get('reserve-copies') ?? 0), keep_ranked: rankedUnreadable ? null : settings.get('reserve-ranked-copies') === 'true' };
     if (countUnreadable && ['protection_state', 'get_keep_copies'].includes(command)) throw new Error('The keep-copy setting is invalid. Set how many copies to keep again.');
+    if (rankedUnreadable && command === 'protection_state') throw new Error('The setting for keeping ranked mods and arcanes is invalid. Save your keep rules again.');
     if (rulesUnreadable && command === 'protection_state') throw new Error('Protected plan could not be read. Review protection before selling.');
     if (command === 'protection_state' || command === 'order_verdicts') {
       if (!native) throw new Error('The preview has no native holdings.');
@@ -338,7 +342,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
         .filter(row => row.side === 'sell').map(row => ({ id: row.id, slug: row.slug, subtype: row.subtype, rank: row.rank ? row.rank : null, quantity: row.quantity, created_at: null }));
       const [evaluate, market] = await Promise.all([native.evaluate, marketFor(await native.market())]);
       const account = {
-        plan: structuredClone(protectionPlan), reserveCopies: Number(settings.get('reserve-copies') ?? 0), snapshotId: empty ? null : 1,
+        plan: structuredClone(protectionPlan), reserveCopies: Number(settings.get('reserve-copies') ?? 0), keepRanked: settings.get('reserve-ranked-copies') === 'true', snapshotId: empty ? null : 1,
         orders: unknown ? null : orders,
         ordersError: scenario === 'logged-out' ? 'Sign in to warframe.market to account for your current listings.' : 'Current sell orders are unavailable.',
         listedSince: ['preview-ash'],

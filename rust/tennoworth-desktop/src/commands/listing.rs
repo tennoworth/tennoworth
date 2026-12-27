@@ -1859,6 +1859,9 @@ mod tests {
             let db = Db::open(std::path::Path::new(":memory:")).unwrap();
             db.set_setting("reserve-copies", &input.keep.reserve_copies.to_string())
                 .unwrap();
+            if input.keep.ranked {
+                db.set_setting("reserve-ranked-copies", "true").unwrap();
+            }
             db.set_setting(
                 "protected-selling-plan-v1",
                 &serde_json::json!({"reserves": input.keep.reserves, "goal": input.keep.goal})

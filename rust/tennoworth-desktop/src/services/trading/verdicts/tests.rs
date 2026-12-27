@@ -153,6 +153,9 @@ fn db_of(input: &Value) -> Db {
         &keep["reserve_copies"].as_u64().unwrap().to_string(),
     )
     .unwrap();
+    if keep["ranked"] == true {
+        db.set_setting("reserve-ranked-copies", "true").unwrap();
+    }
     db.set_setting(
         "protected-selling-plan-v1",
         &json!({ "reserves": keep["reserves"], "goal": keep["goal"] }).to_string(),

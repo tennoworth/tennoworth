@@ -81,6 +81,7 @@ pub fn save_protection_plan(
     session: State<'_, Arc<WfmSession>>,
     plan: Option<ProtectionPlan>,
     keep_copies: Option<u32>,
+    keep_ranked: Option<bool>,
 ) -> Result<(), CmdError> {
     let _guard = session.begin_plan().ok_or_else(|| {
         CmdError::of(
@@ -96,6 +97,7 @@ pub fn save_protection_plan(
         &market,
         plan.as_ref(),
         keep_copies,
+        keep_ranked,
     )
     .map_err(CmdError::internal)?;
     crate::shell::tray::rebuild_tray(&app);
@@ -200,6 +202,7 @@ mod tests {
             "notifications-v1",
             "game-login-v1",
             crate::services::trading::protection::RESERVE_COPIES,
+            crate::services::trading::protection::RESERVE_RANKED,
             crate::services::trading::trades::SETTING_AUTO_CLOSE,
             "last-owned",
             "reportsx",

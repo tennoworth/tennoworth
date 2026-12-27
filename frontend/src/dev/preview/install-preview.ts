@@ -223,12 +223,13 @@ export async function installPreview() {
     if (cmd === 'save_protection_plan') {
       if (args?.plan) protectionPlan = JSON.parse(JSON.stringify(args.plan)) as ProtectionPlan;
       if (args?.keepCopies != null) localStorage.setItem('reserve-copies', String(args.keepCopies));
+      if (args?.keepRanked != null) localStorage.setItem('reserve-ranked-copies', String(args.keepRanked));
       return Promise.resolve(null);
     }
     if (cmd === 'protection_state') {
       const snapshot = JSON.parse(localStorage.getItem('last-owned-v2') ?? '{"owned":[]}') as { owned: unknown[] };
       return Promise.all([domain, previewMarket()]).then(([evaluate, market]) => previewProtection(evaluate, market, {
-        plan: protectionPlan, reserveCopies: Number(localStorage.getItem('reserve-copies') ?? 0), snapshotId: snapshot.owned.length ? 1 : null,
+        plan: protectionPlan, reserveCopies: Number(localStorage.getItem('reserve-copies') ?? 0), keepRanked: localStorage.getItem('reserve-ranked-copies') === 'true', snapshotId: snapshot.owned.length ? 1 : null,
         orders: protectionPlan.goal ? null : [], ordersError: 'Open the protected-plan sample to preview a pinned goal.',
       }, args?.inventory as ProtectionInventory, (args?.inventory as ProtectionInventory).rows)).then((state) => ({ ...state, account: { status: 'read', orders: [], unread: [] } }));
     }
@@ -267,7 +268,7 @@ export async function installPreview() {
     if (cmd === 'get_setting') return Promise.resolve(localStorage.getItem(String(args?.key)));
     if (cmd === 'set_setting') { localStorage.setItem(String(args?.key), String(args?.value)); return Promise.resolve(null); }
     if (cmd === 'get_keep_copies') return Promise.resolve(Number(localStorage.getItem('reserve-copies') ?? 0));
-    if (cmd === 'get_keep_settings') return Promise.resolve({ plan: protectionPlan, keep_copies: Number(localStorage.getItem('reserve-copies') ?? 0) });
+    if (cmd === 'get_keep_settings') return Promise.resolve({ plan: protectionPlan, keep_copies: Number(localStorage.getItem('reserve-copies') ?? 0), keep_ranked: localStorage.getItem('reserve-ranked-copies') === 'true' });
     if (cmd === 'set_notification_preferences') return Promise.resolve(args?.preferences);
     if (cmd === 'get_auto_scan_settings') return Promise.resolve({ ...autoScanSettings });
     if (cmd === 'update_auto_scan_settings') {
