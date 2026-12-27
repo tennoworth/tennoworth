@@ -14,13 +14,9 @@ type Owned = Map<string, OwnedRecord>;
 
 export interface CalcInputs {
   owned: Owned;
-  /** The inventory a previous scan produced, for the change comparison. */
-  previousOwned: Owned | null;
   /** The inventory with protected copies removed, used where a plan is built. */
   availableOwned: Owned;
   market: Market | null;
-  /** Copies the user asked to keep back from every calculation. */
-  reserve: number;
   /** Per-key quantities that may actually be listed. */
   available: ReadonlyMap<string, number>;
   sparesOnly: boolean;
@@ -40,7 +36,7 @@ export interface ScoreRun {
 
 /** Which of the inventory scorings is being asked for. Trade Session's
  *  brings its own availability, so it does not wait on Sell's. */
-export type ScoreKind = 'default' | 'spare' | 'previous' | 'session';
+export type ScoreKind = 'default' | 'spare' | 'session';
 
 /**
  * Scoring never needs a calendar or a plan's worth of metadata - only items and
@@ -49,14 +45,6 @@ export type ScoreKind = 'default' | 'spare' | 'previous' | 'session';
 export function scoreInput(inputs: CalcInputs, kind: ScoreKind): ScoreRun | null {
   if (!inputs.market) return null;
   const market = inputs.market;
-
-  if (kind === 'previous') {
-    const previous = inputs.previousOwned;
-    if (!previous?.size) return null;
-    // No availability map: a previous scan has no allowance to apply, and the
-    // comparison is about what changed, not what may be listed.
-    return { owned: previous, market, reserve: inputs.reserve, sparesOnly: inputs.sparesOnly };
-  }
 
   if (!inputs.owned.size) return null;
   // Every current-scan run is given its copies by native holdings, which

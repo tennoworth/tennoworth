@@ -4,7 +4,6 @@ use market_domain::limits::MAX_PROTECTED;
 use market_domain::orders::OwnSellBook;
 use serde::{Deserialize, Serialize};
 
-use super::OrdersRead;
 use crate::persistence::Db;
 use crate::services::market::sellables::MarketData;
 use crate::services::wfm::session::WfmSession;
@@ -31,8 +30,9 @@ pub fn app_orders(app: &tauri::AppHandle) -> Option<Vec<Listing>> {
     signed_in_orders(&session)
 }
 
-/// The global "keep N copies" row. Only [`reserve_copies`] reads it and only
-/// [`set_reserve_copies`] writes it; the generic settings commands refuse it.
+/// The global "keep N copies" row. Only [`reserve_copies`] reads it, and only
+/// [`set_reserve_copies`] and [`save_keep_rules`] write it; the generic
+/// settings commands refuse it.
 pub(crate) const RESERVE_COPIES: &str = "reserve-copies";
 
 /// The global keep-copies reserve: 0 when unset. This setting is what stops a
@@ -41,7 +41,11 @@ pub(crate) const RESERVE_COPIES: &str = "reserve-copies";
 /// above [`MAX_PROTECTED`] reads as the cap: older builds stored any size, and
 /// a player who typed a huge count meant "keep them all".
 pub(crate) fn reserve_copies(db: &Db) -> Result<u32, String> {
-    let Some(raw) = db.get_setting(RESERVE_COPIES).map_err(|e| e.to_string())? else {
+    parse_reserve(db.get_setting(RESERVE_COPIES).map_err(|e| e.to_string())?)
+}
+
+fn parse_reserve(stored: Option<String>) -> Result<u32, String> {
+    let Some(raw) = stored else {
         return Ok(0);
     };
     let digits = raw.trim();
@@ -62,14 +66,59 @@ pub(crate) fn reserve_copies(db: &Db) -> Result<u32, String> {
 }
 
 pub(crate) fn set_reserve_copies(db: &Db, count: u32) -> Result<(), String> {
-    if count > MAX_PROTECTED {
-        return Err(format!("Keep from 0 to {MAX_PROTECTED} copies."));
-    }
-    db.set_setting(RESERVE_COPIES, &count.to_string())
+    db.set_setting(RESERVE_COPIES, &reserve_row(count)?)
         .map_err(|e| e.to_string())
 }
 
-#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
+fn reserve_row(count: u32) -> Result<String, String> {
+    if count > MAX_PROTECTED {
+        return Err(format!("Keep from 0 to {MAX_PROTECTED} copies."));
+    }
+    Ok(count.to_string())
+}
+
+/// What the Keep editor saves in one press: the item rules and crafting goal,
+/// and the copies kept of every item. Both are stored or neither is, so a
+/// refused save never leaves half of what the player asked to keep. A part the
+/// editor leaves out keeps its stored value.
+pub(crate) fn save_keep_rules(
+    db: &Db,
+    market: &MarketData,
+    plan: Option<&ProtectionPlan>,
+    keep_copies: Option<u32>,
+) -> Result<(), String> {
+    db.change_settings(KEY, |stored| {
+        let mut rows = Vec::new();
+        if let Some(plan) = plan {
+            let stored = ProtectionPlan::parse(stored).unwrap_or_default();
+            rows.push((KEY, plan.checked_row(&stored, market)?));
+        }
+        if let Some(count) = keep_copies {
+            rows.push((RESERVE_COPIES, reserve_row(count)?));
+        }
+        Ok(rows)
+    })
+}
+
+/// What the Keep editor starts from. A stored setting that cannot be read is
+/// null, and never hides the other one.
+#[derive(Debug, Serialize, ts_rs::TS, PartialEq, Eq)]
+pub struct KeepSettings {
+    pub plan: Option<ProtectionPlan>,
+    pub keep_copies: Option<u32>,
+}
+
+/// The saved keep settings alone: no inventory, prices or warframe.market
+/// orders. A store that does not answer is an error, not an unreadable setting.
+pub(crate) fn keep_settings(db: &Db) -> Result<KeepSettings, String> {
+    let read = |key| db.get_setting(key).map_err(|e| e.to_string());
+    Ok(KeepSettings {
+        plan: ProtectionPlan::parse(read(KEY)?).ok(),
+        keep_copies: parse_reserve(read(RESERVE_COPIES)?).ok(),
+    })
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize, ts_rs::TS, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct ProtectionPlan {
     pub reserves: BTreeMap<String, u32>,
@@ -85,6 +134,10 @@ use market_domain::holdings::{HeldRow, Holdings, HoldingsInput, Issue, Listing, 
 pub struct GuidanceInventory {
     pub snapshot_id: Option<i64>,
     pub rows: Vec<HeldRow>,
+    /// The scan before's rows of the items that changed since, to value both
+    /// scans alike.
+    #[serde(default)]
+    pub previous: Vec<HeldRow>,
 }
 
 #[derive(Serialize)]
@@ -129,6 +182,9 @@ pub struct ProtectionState {
     pub unchecked: u32,
     /// Copies on each own set order, which a send for the set keeps.
     pub own_sets: BTreeMap<String, u32>,
+    /// Shares of [`GuidanceInventory::previous`]'s rows, by the same listings,
+    /// trades and keep rules as `rows`.
+    pub previous: BTreeMap<String, RowHolding>,
 }
 
 impl ProtectionPlan {
@@ -136,7 +192,11 @@ impl ProtectionPlan {
         Ok(self != &Self::default() || reserve_copies(db)? > 0)
     }
     pub fn load(db: &Db) -> Result<Self, String> {
-        match db.get_setting(KEY).map_err(|e| e.to_string())? {
+        Self::parse(db.get_setting(KEY).map_err(|e| e.to_string())?)
+    }
+
+    fn parse(stored: Option<String>) -> Result<Self, String> {
+        match stored {
             Some(raw) => serde_json::from_str(&raw).map_err(|_| {
                 "Protected plan could not be read. Review protection before selling.".into()
             }),
@@ -144,32 +204,42 @@ impl ProtectionPlan {
         }
     }
 
+    #[cfg(test)]
     pub fn save(&self, db: &Db, market: &MarketData) -> Result<(), String> {
-        // A stored reserve for an item that has since left the market protects
-        // nothing. Dropping it when it comes back unchanged keeps such an entry
-        // (including one folded from the old per-item keeps) from blocking every
-        // later save, while a newly chosen unknown item is still refused.
-        let stored = Self::load(db).unwrap_or_default();
-        let mut plan = self.clone();
-        plan.reserves.retain(|slug, count| {
-            market.has_item(slug) || stored.reserves.get(slug) != Some(count)
-        });
-        plan.validate_and_store(db, market)
+        save_keep_rules(db, market, Some(self), None)
     }
 
-    fn validate_and_store(&self, db: &Db, market: &MarketData) -> Result<(), String> {
+    /// The row that replaces `stored` with this plan, or why it is refused.
+    fn checked_row(&self, stored: &Self, market: &MarketData) -> Result<String, String> {
+        // The market data can drop an item for a while. Its rule stays saved,
+        // so its copies are still kept when it returns; only a new or changed
+        // rule has to name an item the market knows.
+        let kept_missing = |slug: &str, count: u32| {
+            !market.has_item(slug) && stored.reserves.get(slug) == Some(&count)
+        };
         if self.reserves.len() > 1000
             || self.reserves.iter().any(|(slug, count)| {
-                !valid_slug(slug) || *count > MAX_PROTECTED || !market.has_item(slug)
+                !kept_missing(slug, *count)
+                    && (!valid_slug(slug) || *count > MAX_PROTECTED || !market.has_item(slug))
             })
         {
             return Err(
                 "Choose valid market items and protection quantities from 0 to 1000000.".into(),
             );
         }
-        self.requirements(market)?;
-        let raw = serde_json::to_string(self).map_err(|e| e.to_string())?;
-        db.set_setting(KEY, &raw).map_err(|e| e.to_string())
+        // The saved goal may stop resolving when the market data drops a part.
+        // The player still wants its parts, and listing waits while it is
+        // unresolved, so it stays saved rather than blocking every other rule.
+        // Only a newly chosen goal has to resolve.
+        let kept_unresolved = self.goal == stored.goal
+            && self
+                .goal
+                .as_deref()
+                .is_some_and(|goal| market.set_recipe(goal).is_err());
+        if !kept_unresolved {
+            self.requirements(market)?;
+        }
+        serde_json::to_string(self).map_err(|e| e.to_string())
     }
 
     pub fn requirements(&self, market: &MarketData) -> Result<BTreeMap<String, u32>, String> {
@@ -304,6 +374,7 @@ fn protection_state(
     plan: ProtectionPlan,
     snapshot_id: Option<i64>,
     holdings: Holdings,
+    previous: BTreeMap<String, RowHolding>,
 ) -> ProtectionState {
     ProtectionState {
         plan,
@@ -322,6 +393,7 @@ fn protection_state(
         unknown: holdings.unknown,
         unchecked: holdings.unchecked,
         own_sets: holdings.own_sets,
+        previous,
     }
 }
 
@@ -333,15 +405,38 @@ fn latest_snapshot(db: &Db) -> Result<Option<i64>, String> {
         .map(|s| s.id))
 }
 
+/// What the previous scan's rows could sell under `input`'s listings, trades
+/// and keep rules.
+fn previous_shares(
+    input: &HoldingsInput,
+    market: &MarketData,
+    rows: Vec<HeldRow>,
+) -> BTreeMap<String, RowHolding> {
+    if rows.is_empty() {
+        return BTreeMap::new();
+    }
+    let mut before = input.clone();
+    before.items.extend(
+        market.item_facts(
+            rows.iter()
+                .map(|row| row.slug.as_str())
+                .collect::<std::collections::BTreeSet<_>>(),
+        ),
+    );
+    before.rows = rows;
+    market_domain::holdings::holdings(&before).rows
+}
+
 /// `read` keeps a whole read of `orders` for the sign-in they were read
 /// with, when they were read for one; `judge` says how far the conflicts of
-/// listings with the scan are sure.
+/// listings with the scan are sure. `previous` is
+/// [`GuidanceInventory::previous`].
 pub fn state(
     db: &Db,
     market: &MarketData,
     orders: Result<serde_json::Value, String>,
-    read: Option<OrdersRead<'_>>,
     judge: &super::verdicts::Judge,
+    previous: Vec<HeldRow>,
 ) -> Result<ProtectionState, String> {
     let plan = ProtectionPlan::load(db)?;
     let snapshot_id = latest_snapshot(db)?;
@@ -351,18 +446,14 @@ pub fn state(
     } else {
         Scan::Missing
     };
-    let book = orders.and_then(|body| sell_book(&body));
-    let orders = book
-        .as_ref()
-        .map_err(Clone::clone)
-        .and_then(OwnSellBook::holdings);
-    if let (Ok(_), Ok(book), Some(read)) = (&orders, book, read) {
-        read.keep(book);
-    }
+    let orders = orders
+        .and_then(|body| sell_book(&body))
+        .and_then(|book| book.holdings());
     let mut input = holdings_input(db, market, &plan, held, orders, scan, &[])?;
     judge.apply(&mut input);
     let holdings = market_domain::holdings::holdings(&input);
-    Ok(protection_state(plan, snapshot_id, holdings))
+    let previous = previous_shares(&input, market, previous);
+    Ok(protection_state(plan, snapshot_id, holdings, previous))
 }
 
 /// The rows a scan and the Sell view are compared on: market items that can
@@ -378,27 +469,29 @@ fn compared(rows: &[HeldRow], market: &MarketData) -> BTreeMap<String, u32> {
         .collect()
 }
 
+fn valid_rows(rows: &[HeldRow]) -> bool {
+    let mut keys = std::collections::BTreeSet::new();
+    rows.len() <= 100_000
+        && rows.iter().all(|row| {
+            valid_slug(&row.slug)
+                && row.key.len() <= 1024
+                && keys.insert(row.key.as_str())
+                && match row.rank {
+                    Some(rank) => rank != 0 && row.in_use <= row.count,
+                    None => row.leveled <= row.count,
+                }
+        })
+}
+
 /// Advisory input cannot create a trusted snapshot or authorize a mutation.
 pub fn guidance_state(
     db: &Db,
     market: &MarketData,
     orders: Result<serde_json::Value, String>,
-    read: Option<OrdersRead<'_>>,
     inventory: GuidanceInventory,
     judge: &super::verdicts::Judge,
 ) -> Result<ProtectionState, String> {
-    let mut keys = std::collections::BTreeSet::new();
-    if inventory.rows.len() > 100_000
-        || inventory.rows.iter().any(|row| {
-            !valid_slug(&row.slug)
-                || row.key.len() > 1024
-                || !keys.insert(row.key.as_str())
-                || match row.rank {
-                    Some(rank) => rank == 0 || row.in_use > row.count,
-                    None => row.leveled > row.count,
-                }
-        })
-    {
+    if !valid_rows(&inventory.rows) || !valid_rows(&inventory.previous) {
         return Err(
             "Inventory quantities are invalid. Scan again or restore a valid backup.".into(),
         );
@@ -408,7 +501,7 @@ pub fn guidance_state(
     if snapshot_id.is_some() && validate_snapshot(db, inventory.snapshot_id).is_ok() {
         let held = market.held_rows(db)?;
         if compared(&inventory.rows, market) == compared(&held.rows, market) {
-            return state(db, market, orders, read, judge);
+            return state(db, market, orders, judge, inventory.previous);
         }
     }
     let input = holdings_input(
@@ -425,7 +518,8 @@ pub fn guidance_state(
         &[],
     )?;
     let holdings = market_domain::holdings::holdings(&input);
-    Ok(protection_state(plan, None, holdings))
+    let previous = previous_shares(&input, market, inventory.previous);
+    Ok(protection_state(plan, None, holdings, previous))
 }
 
 pub fn validate_snapshot(db: &Db, snapshot_id: Option<i64>) -> Result<(), String> {
@@ -614,6 +708,7 @@ mod tests {
             .save(&db, &market)
             .unwrap();
             let input = GuidanceInventory {
+                previous: vec![],
                 snapshot_id: case.request_id,
                 rows: vec![HeldRow {
                     key: market_domain::inventory::owned_key("part", None, None),
@@ -630,8 +725,7 @@ mod tests {
             } else {
                 Err("Disconnected".into())
             };
-            let result =
-                guidance_state(&db, &market, orders, None, input, &Default::default()).unwrap();
+            let result = guidance_state(&db, &market, orders, input, &Default::default()).unwrap();
             assert_eq!(
                 result.snapshot_id, case.expected_snapshot_id,
                 "{}",
@@ -661,6 +755,7 @@ mod tests {
         .save(&db, &market)
         .unwrap();
         let input = GuidanceInventory {
+            previous: vec![],
             snapshot_id: None,
             rows: slugs
                 .iter()
@@ -680,7 +775,6 @@ mod tests {
             &db,
             &market,
             Err("Disconnected".into()),
-            None,
             input,
             &Default::default(),
         )
@@ -706,8 +800,41 @@ mod tests {
         carried.save(&db, &market).unwrap();
         assert_eq!(
             ProtectionPlan::load(&db).unwrap().reserves,
-            BTreeMap::from([(slugs[0].to_string(), 1)])
+            BTreeMap::from([
+                ("unknown/codex_item".into(), 2),
+                ("retired_part".into(), 1),
+                (slugs[0].to_string(), 1)
+            ])
         );
+        // The item is back in the market data: its rule still holds its copies.
+        let returned: MarketData =
+            serde_json::from_value(serde_json::json!({ "items": { "retired_part": {} } })).unwrap();
+        let held = guidance_state(
+            &db,
+            &returned,
+            Err("Disconnected".into()),
+            GuidanceInventory {
+                previous: vec![],
+                snapshot_id: None,
+                rows: vec![HeldRow {
+                    key: market_domain::inventory::owned_key("retired_part", None, None),
+                    slug: "retired_part".into(),
+                    subtype: None,
+                    rank: None,
+                    count: 4,
+                    leveled: 0,
+                    in_use: 0,
+                }],
+            },
+            &Default::default(),
+        )
+        .unwrap();
+        assert_eq!(held.items["retired_part"].protected, 1);
+        assert_eq!(held.items["retired_part"].estimated, Some(3));
+        // The player can still let such a rule go.
+        carried.reserves.remove("retired_part");
+        carried.save(&db, &market).unwrap();
+        assert_eq!(ProtectionPlan::load(&db).unwrap(), carried);
         db.set_setting(KEY, r#"{"reserves":{"unknown/codex_item":2},"goal":null}"#)
             .unwrap();
         let changed = ProtectionPlan {
@@ -716,6 +843,7 @@ mod tests {
         };
         assert!(changed.save(&db, &market).is_err());
         let invalid = GuidanceInventory {
+            previous: vec![],
             snapshot_id: None,
             rows: vec![HeldRow {
                 key: market_domain::inventory::owned_key("part", None, None),
@@ -731,7 +859,6 @@ mod tests {
             &db,
             &market,
             Err("Disconnected".into()),
-            None,
             invalid,
             &Default::default()
         )
@@ -757,6 +884,7 @@ mod tests {
             )
             .unwrap();
         let mut input = GuidanceInventory {
+            previous: vec![],
             snapshot_id: Some(id),
             rows: vec![
                 HeldRow {
@@ -783,7 +911,6 @@ mod tests {
             &db,
             &market,
             Ok(serde_json::json!({"data":{"sell":[],"buy":[]}})),
-            None,
             input.clone(),
             &Default::default(),
         )
@@ -795,13 +922,78 @@ mod tests {
             &db,
             &market,
             Ok(serde_json::json!({"data":{"sell":[],"buy":[]}})),
-            None,
             input,
             &Default::default(),
         )
         .unwrap();
         assert_eq!(changed.snapshot_id, None);
         assert_eq!(changed.items["part"].available, None);
+    }
+
+    #[test]
+    fn the_scan_before_is_shared_out_by_the_same_listings_and_keep_rules() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        set_reserve_copies(&db, 1).unwrap();
+        let market: MarketData = serde_json::from_value(serde_json::json!({
+            "items": { "part": {}, "gone": {} },
+            "path_to_info": { "/Lotus/Part": { "name": "Part", "slug": "part" } }
+        }))
+        .unwrap();
+        let id = db
+            .insert_snapshot(
+                "memory",
+                None,
+                None,
+                &[crate::persistence::SnapshotItem {
+                    slug: "/Lotus/Part".into(),
+                    count: 7,
+                    leveled: 0,
+                }],
+            )
+            .unwrap();
+        let row = |slug: &str, count| HeldRow {
+            key: market_domain::inventory::owned_key(slug, None, None),
+            slug: slug.into(),
+            subtype: None,
+            rank: None,
+            count,
+            leveled: 0,
+            in_use: 0,
+        };
+        let orders = || {
+            Ok(
+                serde_json::json!({"data":{"sell":[{"id":"a","itemId":"part","type":"sell","platinum":10,"quantity":2,"item":{"slug":"part"}}],"buy":[]}}),
+            )
+        };
+        let read = |snapshot_id, orders, previous| {
+            guidance_state(
+                &db,
+                &market,
+                orders,
+                GuidanceInventory {
+                    snapshot_id,
+                    rows: vec![row("part", 7)],
+                    previous,
+                },
+                &Default::default(),
+            )
+        };
+        let before = || vec![row("part", 5), row("gone", 4)];
+        let state = read(Some(id), orders(), before()).unwrap();
+        assert_eq!(state.rows["part|"].free, Some(4));
+        assert_eq!(state.previous["part|"].free, Some(2));
+        assert_eq!(state.previous["gone|"].free, Some(3));
+        // The current rows answer the same whether or not a scan went before.
+        let alone = read(Some(id), orders(), vec![]).unwrap();
+        assert!(alone.previous.is_empty());
+        assert_eq!(alone.rows, state.rows);
+        assert_eq!(alone.protectable, state.protectable);
+        // Without the orders both are estimates.
+        let estimated = read(None, Err("not read".into()), before()).unwrap();
+        assert_eq!(estimated.rows["part|"].estimated, Some(6));
+        assert_eq!(estimated.previous["part|"].estimated, Some(4));
+        assert_eq!(estimated.previous["part|"].free, None);
+        assert!(read(Some(id), orders(), vec![row("part", 1), row("part", 1)]).is_err());
     }
 
     #[test]
@@ -871,8 +1063,8 @@ mod tests {
             &db,
             &market,
             Err("Disconnected".into()),
-            None,
             &Default::default(),
+            vec![],
         )
         .unwrap();
         assert_eq!(missing.items["test_part"].estimated, None);
@@ -892,8 +1084,8 @@ mod tests {
             &db,
             &market,
             Err("Disconnected".into()),
-            None,
             &Default::default(),
+            vec![],
         )
         .unwrap();
         assert_eq!(offline.items["test_part"].estimated, Some(3));
@@ -905,8 +1097,8 @@ mod tests {
             &db,
             &market,
             Ok(serde_json::json!({ "sell_orders": [] })),
-            None,
             &Default::default(),
+            vec![],
         )
         .unwrap();
         assert!(invalid.goal_unresolved);
@@ -917,8 +1109,8 @@ mod tests {
             &db,
             &market,
             Err("Disconnected".into()),
-            None,
-            &Default::default()
+            &Default::default(),
+            vec![],
         )
         .is_err());
     }
@@ -960,7 +1152,7 @@ mod tests {
         )
         .unwrap();
         let orders = || Ok(serde_json::json!({"data":{"sell":[],"buy":[]}}));
-        let checked = state(&db, &market, orders(), None, &Default::default()).unwrap();
+        let checked = state(&db, &market, orders(), &Default::default(), vec![]).unwrap();
         assert!(checked.goal_unresolved);
         assert!(checked
             .issues
@@ -980,8 +1172,8 @@ mod tests {
             &db,
             &market,
             orders(),
-            None,
             GuidanceInventory {
+                previous: vec![],
                 snapshot_id: None,
                 rows: vec![HeldRow {
                     key: market_domain::inventory::owned_key("barrel", None, None),
@@ -1001,7 +1193,7 @@ mod tests {
 
         db.set_setting(KEY, r#"{"reserves":{},"goal":null}"#)
             .unwrap();
-        let resolved = state(&db, &market, orders(), None, &Default::default()).unwrap();
+        let resolved = state(&db, &market, orders(), &Default::default(), vec![]).unwrap();
         assert!(!resolved.goal_unresolved);
         assert_eq!(resolved.items["barrel"].available, Some(3));
     }
@@ -1015,6 +1207,114 @@ mod tests {
         );
         db.set_setting(KEY, "{bad").unwrap();
         assert!(ProtectionPlan::load(&db).is_err());
+    }
+
+    #[test]
+    fn keep_rules_save_together_or_not_at_all() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let market: MarketData =
+            serde_json::from_value(serde_json::json!({ "items": { "barrel": {} } })).unwrap();
+        let plan = |slug: &str, count| ProtectionPlan {
+            reserves: BTreeMap::from([(slug.into(), count)]),
+            goal: None,
+        };
+        save_keep_rules(&db, &market, Some(&plan("barrel", 3)), Some(2)).unwrap();
+        let stored = || (ProtectionPlan::load(&db).unwrap(), reserve_copies(&db));
+        assert_eq!(stored(), (plan("barrel", 3), Ok(2)));
+
+        // Either half being refused leaves both as they were.
+        assert!(save_keep_rules(&db, &market, Some(&plan("unknown", 1)), Some(5)).is_err());
+        assert!(save_keep_rules(
+            &db,
+            &market,
+            Some(&plan("barrel", 1)),
+            Some(MAX_PROTECTED + 1)
+        )
+        .is_err());
+        assert_eq!(stored(), (plan("barrel", 3), Ok(2)));
+
+        // A half the editor leaves out keeps its stored value.
+        save_keep_rules(&db, &market, None, Some(4)).unwrap();
+        assert_eq!(stored(), (plan("barrel", 3), Ok(4)));
+        save_keep_rules(&db, &market, Some(&plan("barrel", 1)), None).unwrap();
+        assert_eq!(stored(), (plan("barrel", 1), Ok(4)));
+    }
+
+    /// A set the player is building loses a part in the market data. The saved
+    /// goal goes on being kept, so it must not stop the player from keeping
+    /// more of everything else.
+    #[test]
+    fn a_saved_goal_that_stopped_resolving_does_not_block_other_rules() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let market: MarketData = serde_json::from_value(serde_json::json!({
+            "items": { "barrel": {}, "spare": {} },
+            "path_to_info": { "/Lotus/Spare": { "name": "Spare", "slug": "spare" } },
+            "set_to_parts": {
+                "test_set": { "parts": [{ "slug": "dropped_part", "quantity": 1 }] },
+                "other_set": { "parts": [{ "slug": "dropped_part", "quantity": 1 }] }
+            }
+        }))
+        .unwrap();
+        db.set_setting(KEY, r#"{"reserves":{},"goal":"test_set"}"#)
+            .unwrap();
+        db.insert_snapshot(
+            "memory",
+            None,
+            None,
+            &[crate::persistence::SnapshotItem {
+                slug: "/Lotus/Spare".into(),
+                count: 9,
+                leveled: 0,
+            }],
+        )
+        .unwrap();
+        let plan = |goal: &str| ProtectionPlan {
+            reserves: BTreeMap::from([("spare".into(), 3)]),
+            goal: Some(goal.into()),
+        };
+        save_keep_rules(&db, &market, Some(&plan("test_set")), Some(2)).unwrap();
+        assert_eq!(ProtectionPlan::load(&db).unwrap(), plan("test_set"));
+        assert_eq!(reserve_copies(&db), Ok(2));
+
+        // Listing stays paused, for items the goal does not name too.
+        let orders = Ok(serde_json::json!({"data":{"sell":[],"buy":[]}}));
+        let held = state(&db, &market, orders, &Default::default(), vec![]).unwrap();
+        assert!(held.goal_unresolved);
+        assert_eq!(held.items["spare"].available, None);
+
+        // Choosing a goal that cannot be worked out is still refused.
+        assert!(save_keep_rules(&db, &market, Some(&plan("other_set")), Some(5)).is_err());
+        assert_eq!(ProtectionPlan::load(&db).unwrap(), plan("test_set"));
+        assert_eq!(reserve_copies(&db), Ok(2));
+        db.set_setting(KEY, r#"{"reserves":{},"goal":null}"#)
+            .unwrap();
+        assert!(save_keep_rules(&db, &market, Some(&plan("test_set")), None).is_err());
+    }
+
+    #[test]
+    fn an_unreadable_keep_setting_does_not_hide_the_other() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        let plan = ProtectionPlan {
+            reserves: BTreeMap::from([("barrel".into(), 3)]),
+            goal: Some("test_set".into()),
+        };
+        let read = |plan: &Option<ProtectionPlan>, keep_copies| {
+            Ok(KeepSettings {
+                plan: plan.clone(),
+                keep_copies,
+            })
+        };
+        assert_eq!(
+            keep_settings(&db),
+            read(&Some(ProtectionPlan::default()), Some(0))
+        );
+        db.set_setting(KEY, &serde_json::to_string(&plan).unwrap())
+            .unwrap();
+        db.set_setting(RESERVE_COPIES, "bad").unwrap();
+        assert_eq!(keep_settings(&db), read(&Some(plan), None));
+        db.set_setting(KEY, "{bad").unwrap();
+        db.set_setting(RESERVE_COPIES, "2").unwrap();
+        assert_eq!(keep_settings(&db), read(&None, Some(2)));
     }
 
     #[test]
@@ -1084,50 +1384,27 @@ mod tests {
 
     #[test]
     fn the_tray_reads_only_the_orders_read_for_the_current_sign_in() {
-        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
-        let market: MarketData =
-            serde_json::from_value(serde_json::json!({"items":{"arcane_energize":{}}})).unwrap();
-        let body = || {
-            Ok(
-                serde_json::json!({"data":[{"id":"o","itemId":"arcane","type":"sell","platinum":40,
+        let book = || {
+            sell_book(
+                &serde_json::json!({"data":[{"id":"o","itemId":"arcane","type":"sell","platinum":40,
                 "quantity":1,"rank":5,"item":{"slug":"arcane_energize"}}]}),
             )
+            .unwrap()
         };
         let session = session_as("tray-reads-a");
         assert_eq!(signed_in_orders(&session), None);
         let a = session.require_signed_in().unwrap();
-        state(
-            &db,
-            &market,
-            body(),
-            Some(a.reads.start_read()),
-            &Default::default(),
-        )
-        .unwrap();
+        a.reads.start_read().keep(book());
         assert_eq!(signed_in_orders(&session), Some(one_sell()));
 
         session.debug_set_unlocked(unlocked_as("tray-reads-b"));
         assert_eq!(signed_in_orders(&session), None);
         // A's read finishing after the sign-in as B.
-        state(
-            &db,
-            &market,
-            body(),
-            Some(a.reads.start_read()),
-            &Default::default(),
-        )
-        .unwrap();
+        a.reads.start_read().keep(book());
         assert_eq!(signed_in_orders(&session), None);
 
         let b = session.require_signed_in().unwrap();
-        state(
-            &db,
-            &market,
-            body(),
-            Some(b.reads.start_read()),
-            &Default::default(),
-        )
-        .unwrap();
+        b.reads.start_read().keep(book());
         assert_eq!(signed_in_orders(&session), Some(one_sell()));
     }
 

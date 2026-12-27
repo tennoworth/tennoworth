@@ -596,6 +596,53 @@ mod tests {
     }
 
     #[test]
+    fn settings_changed_together_are_all_or_nothing_and_unseen_until_then() {
+        let path = temp_db_path();
+        let db = Db::open(&path).unwrap();
+        db.set_setting("plan", "old").unwrap();
+        db.set_setting("count", "1").unwrap();
+        let other = rusqlite::Connection::open(&path).unwrap();
+        other.busy_timeout(std::time::Duration::ZERO).unwrap();
+        db.change_settings("plan", |stored| {
+            assert_eq!(stored.as_deref(), Some("old"));
+            assert!(
+                other
+                    .execute("UPDATE setting SET value = 'theirs'", [])
+                    .is_err(),
+                "nothing writes between the read and the commit"
+            );
+            Ok(vec![("plan", "new".into()), ("count", "2".into())])
+        })
+        .unwrap();
+        let stored = || {
+            (
+                db.get_setting("plan").unwrap(),
+                db.get_setting("count").unwrap(),
+            )
+        };
+        assert_eq!(stored(), (Some("new".into()), Some("2".into())));
+
+        assert!(db
+            .change_settings("plan", |_| Err("refused".into()))
+            .is_err());
+        other
+            .execute_batch(
+                "CREATE TRIGGER refuse BEFORE UPDATE ON setting WHEN NEW.key = 'count'
+                 BEGIN SELECT RAISE(ABORT, 'disk full'); END;",
+            )
+            .unwrap();
+        assert!(db
+            .change_settings("plan", |_| Ok(vec![
+                ("plan", "newer".into()),
+                ("count", "3".into())
+            ]))
+            .is_err());
+        assert_eq!(stored(), (Some("new".into()), Some("2".into())));
+        drop((db, other));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
     fn settings_upsert_and_read() {
         let db = Db::open_in_memory().unwrap();
         assert_eq!(db.get_setting("view").unwrap(), None);

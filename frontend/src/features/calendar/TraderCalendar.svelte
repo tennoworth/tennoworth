@@ -122,9 +122,12 @@
   .what {
     flex: 1 1 auto;
     display: flex;
-    align-items: center;
+    align-items: baseline;
     gap: var(--s1);
     color: var(--muted);
+  }
+  .what > :global(svg) {
+    align-self: center;
   }
   .detail,
   .hits {

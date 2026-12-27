@@ -70,7 +70,7 @@ export async function installPreview() {
     check_update: updateOffered ? { ...noUpdate, outcome: 'ok', available: true, support: 'supported', version: 'next-preview' } : noUpdate,
     refresh_history: { updated: false, body: null },
     refresh_market: { updated: false, status: 'offline' },
-    fetch_orders: [], list_watches: [], list_trades: [], list_notifications: [],
+    fetch_orders: { orders: [], unread: [] }, list_watches: [], list_trades: [], list_notifications: [],
     ledger_summary: { all_time: NO_TRADES, last_7_days: NO_TRADES, weeks: [], sold: [] },
     order_verdicts: { evidence: { kind: 'none', gap: 'no_scan' }, orders: {} },
     get_notification_preferences: { popups: true, copy_whisper: false, categories: Object.fromEntries(NOTIFICATION_CATEGORIES.map(k => [k, { enabled: true, native: true, in_game: false }])) },
@@ -202,19 +202,25 @@ export async function installPreview() {
     if (scenario === 'keyring-unavailable') {
       if (cmd === 'wfm_logout') keyringSignedOut = true;
       if (cmd === 'wfm_auth_status') return Promise.resolve({ logged_in: !keyringSignedOut, unlocked: false });
-      if (cmd === 'fetch_orders') return Promise.reject(keyringSignedOut ? { code: 'needs_login', message: 'Sign in to warframe.market.' } : { code: 'needs_unlock', message: 'Opening your saved warframe.market sign-in.' });
+      const refusal = keyringSignedOut ? { code: 'needs_login', message: 'Sign in to warframe.market.' } : { code: 'needs_unlock', message: 'Opening your saved warframe.market sign-in.' };
+      if (cmd === 'fetch_orders') return Promise.reject(refusal);
+      if (cmd === 'protection_state' && preview) return preview(cmd, args).then((state) => ({ ...state as object, account: { status: 'failed', error: { ...refusal, category: null, http_status: null } } }));
       if (cmd === 'unlock_jwt') return Promise.reject({ code: 'keyring_unavailable', message: 'Your system keyring didn’t answer (org.freedesktop.secrets was not provided by any .service files).' });
     }
     // `sell-sizes` serves a snapshot whose fish sizes carry their own prices.
     if (preview && cmd === 'cached_market' && scenario === 'sell-sizes') return preview(cmd, args);
-    if (preview && ['protection_state', 'save_protection_plan', 'get_keep_copies', 'set_keep_copies', 'get_setting', 'set_setting', 'fetch_orders', 'list_watches', 'list_trades', 'ledger_summary', 'order_verdicts', 'apply_quantity_fix', 'set_trade_reading', 'listing_outcomes', 'set_listing_outcomes', 'set_auto_close', 'get_pending_plan', 'eelog_status', 'riven_comps', 'wfm_auth_status', 'wfm_logout', 'unlock_jwt', 'live_top_prices', 'trade_session_state', 'submit_plan', 'bulk_visibility', 'list_notifications', 'mark_notifications_read', 'clear_notifications', 'get_notification_preferences', 'set_notification_preferences', 'test_notification', 'latest_watch_offer', 'dismiss_watch_offer', 'copy_watch_whisper', 'recheck_watch_offer', 'delete_watch', 'check_watches_now'].includes(cmd)) return preview(cmd, args);
-    if (cmd === 'save_protection_plan') { protectionPlan = JSON.parse(JSON.stringify(args?.plan)) as ProtectionPlan; return Promise.resolve(null); }
+    if (preview && ['protection_state', 'save_protection_plan', 'get_keep_copies', 'get_keep_settings', 'set_keep_copies', 'get_setting', 'set_setting', 'fetch_orders', 'list_watches', 'list_trades', 'ledger_summary', 'order_verdicts', 'apply_quantity_fix', 'set_trade_reading', 'listing_outcomes', 'set_listing_outcomes', 'set_auto_close', 'get_pending_plan', 'eelog_status', 'riven_comps', 'wfm_auth_status', 'wfm_logout', 'unlock_jwt', 'live_top_prices', 'trade_session_state', 'submit_plan', 'bulk_visibility', 'list_notifications', 'mark_notifications_read', 'clear_notifications', 'get_notification_preferences', 'set_notification_preferences', 'test_notification', 'latest_watch_offer', 'dismiss_watch_offer', 'copy_watch_whisper', 'recheck_watch_offer', 'delete_watch', 'check_watches_now'].includes(cmd)) return preview(cmd, args);
+    if (cmd === 'save_protection_plan') {
+      if (args?.plan) protectionPlan = JSON.parse(JSON.stringify(args.plan)) as ProtectionPlan;
+      if (args?.keepCopies != null) localStorage.setItem('reserve-copies', String(args.keepCopies));
+      return Promise.resolve(null);
+    }
     if (cmd === 'protection_state') {
       const snapshot = JSON.parse(localStorage.getItem('last-owned-v2') ?? '{"owned":[]}') as { owned: unknown[] };
       return Promise.all([domain, previewMarket()]).then(([evaluate, market]) => previewProtection(evaluate, market, {
         plan: protectionPlan, reserveCopies: Number(localStorage.getItem('reserve-copies') ?? 0), snapshotId: snapshot.owned.length ? 1 : null,
         orders: protectionPlan.goal ? null : [], ordersError: 'Open the protected-plan sample to preview a pinned goal.',
-      }, args?.inventory as ProtectionInventory, (args?.inventory as ProtectionInventory).rows));
+      }, args?.inventory as ProtectionInventory, (args?.inventory as ProtectionInventory).rows)).then((state) => ({ ...state, account: { status: 'read', orders: [], unread: [] } }));
     }
     if (cmd === 'get_price_report_preferences') return Promise.resolve({ ...priceReports });
     if (cmd === 'include_riven_sales') {
@@ -249,6 +255,7 @@ export async function installPreview() {
     if (cmd === 'get_setting') return Promise.resolve(localStorage.getItem(String(args?.key)));
     if (cmd === 'set_setting') { localStorage.setItem(String(args?.key), String(args?.value)); return Promise.resolve(null); }
     if (cmd === 'get_keep_copies') return Promise.resolve(Number(localStorage.getItem('reserve-copies') ?? 0));
+    if (cmd === 'get_keep_settings') return Promise.resolve({ plan: protectionPlan, keep_copies: Number(localStorage.getItem('reserve-copies') ?? 0) });
     if (cmd === 'set_keep_copies') { localStorage.setItem('reserve-copies', String(args?.count)); return Promise.resolve(Number(args?.count)); }
     if (cmd === 'set_notification_preferences') return Promise.resolve(args?.preferences);
     if (cmd === 'get_auto_scan_settings') return Promise.resolve({ ...autoScanSettings });
@@ -324,15 +331,16 @@ export async function installPreview() {
   // preview whose listen() is a no-op. Registering handlers and exposing one
   // emit entry point lets a browser check drive those surfaces, the same way
   // the native app pushes them.
-  const handlers = new Map<string, (event: { payload: unknown }) => void>();
+  const handlers = new Map<string, Set<(event: { payload: unknown }) => void>>();
   w.__TENNOWORTH_PREVIEW_EMIT__ = (name: string, payload: unknown) =>
-    handlers.get(name)?.({ payload });
+    handlers.get(name)?.forEach((handler) => handler({ payload }));
   w.__TAURI__ = {
     core: { invoke },
     event: {
       listen: (name: string, handler: (event: { payload: unknown }) => void) => {
-        handlers.set(name, handler);
-        return Promise.resolve(() => handlers.delete(name));
+        const heard = handlers.get(name) ?? new Set();
+        handlers.set(name, heard.add(handler));
+        return Promise.resolve(() => heard.delete(handler));
       },
     },
   };

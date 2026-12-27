@@ -13,10 +13,8 @@ const market = { items: {}, calendar: { primes: [1] } } as never;
 function inputs(over: Partial<CalcInputs> = {}): CalcInputs {
   return {
     owned,
-    previousOwned: null,
     availableOwned: owned,
     market,
-    reserve: 2,
     available: new Map([['primed_flow|', 3]]),
     sparesOnly: false,
     advisorHistory: null,
@@ -32,15 +30,6 @@ describe('scoreInput', () => {
     expect(scoreInput(inputs({ market: null }), 'default')).toBeNull();
   });
 
-  // The previous inventory is what "since last scan" compares against, so it has
-  // its own existence rule rather than following the current one.
-  it('the previous-scan calculation has its own inventory to wait for', () => {
-    expect(scoreInput(inputs(), 'previous')).toBeNull();
-    expect(scoreInput(inputs({ previousOwned: owned }), 'previous')).not.toBeNull();
-    // A market is still required alongside it.
-    expect(scoreInput(inputs({ previousOwned: owned, market: null }), 'previous')).toBeNull();
-  });
-
   // The reason `sparesOnly` exists as a separate calculation: toggling it must
   // not disturb the full set.
   it('spares-only is withheld until it is asked for', () => {
@@ -52,12 +41,11 @@ describe('scoreInput', () => {
 
   // Holdings' availability already holds the keep reserve back once per
   // item, and native ignores the per-row reserve beside it.
-  it('carries the availability it was given, and the reserve only where there is none', () => {
-    const base = inputs({ reserve: 7, previousOwned: owned });
+  it('carries the availability it was given, and no reserve of its own', () => {
+    const base = inputs();
     const run = scoreInput(base, 'default')!;
     expect(run.reserve).toBe(0);
     expect(run.available).toBe(base.available);
-    expect(scoreInput(base, 'previous')!.reserve).toBe(7);
   });
 });
 
@@ -140,8 +128,6 @@ describe('what each calculation depends on', () => {
     // Trade Session passes its own availability, so Sell's set split does not rescore it.
     expect(reads(i => scoreInput(i, 'session'))).toEqual(['market', 'owned']);
     expect(reads(i => scoreInput(i, 'spare'))).toEqual(['market', 'owned', 'sparesOnly']);
-    expect(reads(i => scoreInput(i, 'previous'), { previousOwned: owned }))
-      .toEqual(['market', 'previousOwned', 'reserve', 'sparesOnly']);
     expect(reads(advisorInput)).toEqual(['advisorHistory', 'market', 'owned', 'setSlugs']);
     expect(reads(setInput)).toEqual(['availableOwned', 'market']);
     expect(reads(relicInput)).toEqual(['market', 'owned']);

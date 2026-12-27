@@ -19,9 +19,11 @@ export function parseColumnChoice(raw: string | null): Record<string, string[]> 
  *  or the native refusal (busy with a listing, a failed write). */
 export type KeepFailure = { kind: 'range' } | { kind: 'refused'; message: string };
 export class FilterController {
-  /** `reserveCopies` is the native count, read before mount. */
-  constructor(private store: SettingsStore, reserveCopies: number, private saveKeep: (count: number) => Promise<number>) {
-    this.reserveCopies = reserveCopies;
+  /** `reserveCopies` is the native count, read before mount; null when the
+   *  stored one cannot be read. */
+  constructor(private store: SettingsStore, reserveCopies: number | null, private saveKeep: (count: number) => Promise<number>) {
+    this.reserveCopies = reserveCopies ?? 0;
+    this.keepUnread = reserveCopies === null;
     this.filtersOpen = (() => this.store.getSetting('filters-open') === '1')();
     this.view = (() => {
       const saved = this.store.getSetting('view') as View | null;
@@ -38,6 +40,8 @@ export class FilterController {
   reserveCopies = $state(
     0
   );
+  /** The stored count cannot be read, so 0 stands in for it until one is saved. */
+  keepUnread = $state(false);
   typeFilter = $state('all');
   hideAtLvl = $state(5);
   activeTags = $state<Set<string>>(new Set());
@@ -58,17 +62,22 @@ export class FilterController {
     this.columnChoice = next;
     void this.store.setSetting('sell-columns', JSON.stringify(next));
   }
-  /** The one writer of the keep-copies count (raw input text or a number). A
+  /** Saves the keep-copies count on its own (raw input text or a number). A
    *  refused change leaves the stored and shown count alone. */
   async setReserveCopies(raw: string | number): Promise<KeepFailure | null> {
     const n = keepCopies(raw);
     if (n === null) return { kind: 'range' };
     try {
-      this.reserveCopies = await this.saveKeep(n);
+      this.keepSaved(await this.saveKeep(n));
       return null;
     } catch (error) {
       return { kind: 'refused', message: error instanceof Error ? error.message : String(error) };
     }
+  }
+  /** The count native now stores. */
+  keepSaved(count: number): void {
+    this.reserveCopies = count;
+    this.keepUnread = false;
   }
   toggleFiltersOpen(e: Event): void {
     const isOpen = (e.currentTarget as HTMLDetailsElement).open;

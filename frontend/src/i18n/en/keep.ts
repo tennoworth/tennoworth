@@ -2,7 +2,8 @@
 import { m, type Source } from '../source';
 
 export const KEEP = {
-  'keep.noGoal': m('No saved crafting goal', 'Option and summary: no set chosen to keep parts for.'),
+  'keep.noGoal': m('No saved crafting goal', 'Summary: no set chosen to keep parts for.'),
+  'keep.goalNone': m('No crafting goal', 'Option: choose no set to keep parts for.'),
   'keep.recipeUnresolved': m('{goal} · recipe unresolved', 'Option: a saved set whose parts are unknown.'),
   'keep.chooseItem': m('Choose an owned item', 'Placeholder option.'),
   'keep.copiesRule': m('{count, plural, one {# copy of each item} other {# copies of each item}}', 'Keep rule summary.'),
@@ -10,7 +11,7 @@ export const KEEP = {
   'keep.partsFor': m('Parts for {set}', 'Keep rule summary.'),
   'keep.extraRules': m('{count, plural, one {# extra item rule} other {# extra item rules}}', 'Keep rule summary.'),
   'keep.saveFailed': m('The copy rule could not be saved. Try again.', 'Error.'),
-  'keep.quantityRange': m('Choose an item and a whole quantity from 0 to 1000000.', 'Error.'),
+  'keep.chooseItemFor': m('Choose the item to keep extra copies of, or clear the quantity.', 'Error, when a quantity was typed but no item chosen.'),
   'keep.wholeQuantity': m('Choose a whole quantity from 0 to 1000000.', 'Error.'),
   'keep.cannotCalculate': m('! We can’t calculate what you can sell yet', 'Error heading.'),
   'keep.notApplied': m('Keep rules could not be applied to this inventory. Quantities and sale totals are unavailable.', 'Error text when no detail is known.'),
@@ -51,9 +52,11 @@ export const KEEP = {
   'keep.showMore': m('Show 25 more', 'Button.'),
   'keep.change': m('Change what I keep', 'Button.'),
   'keep.chooseOnce': m('Choose once. Apply across your inventory.', 'Dialog introduction.'),
-  'keep.copiesOfEvery': m('Copies of every item · applies immediately', 'Field label.'),
+  'keep.copiesOfEvery': m('Copies of every item', 'Field label.'),
   'keep.leveledNote': m('Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum.', 'Field note.'),
-  'keep.notLoaded': m('Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep.', 'Warning.'),
+  'keep.readFailed': m('Your saved keep settings could not be read.', 'Error in the keep editor, beside Try again.'),
+  'keep.notLoaded': m('Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them.', 'Warning in the keep editor, above a checkbox that replaces them.'),
+  'keep.replaceSaved': m('Replace my saved item rules and crafting goal', 'Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.'),
   'keep.partsForSet': m('Keep parts for a set', 'Field label.'),
   'keep.findOwned': m('Find an owned item', 'Field label.'),
   'keep.searchPlaceholder': m('Search by item name', 'Placeholder.'),

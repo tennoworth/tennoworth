@@ -84,11 +84,11 @@ const app = styleguideSurface && !overlaySurface && !noticeSurface
       ? Promise.all([import('./desktop/shell/DesktopShell.svelte'), import('./adapters/services'), import('./i18n/startup')]).then(async ([{ default: DesktopShell }, { createDesktopServices }, { startLanguage }]) => {
           const services = createDesktopServices();
           // Read before mount so the Sell view never scores with a stand-in
-          // count. One the native reader refuses starts at 0 here; the keep
-          // panel shows why, and listing waits until it is set again.
+          // count. One the native reader refuses is null: the keep panel
+          // shows why, and listing waits until it is set again.
           const [, keepCopies] = await Promise.all([
             startLanguage(store),
-            services.desktopKeepCopies().catch((error: unknown) => { console.warn('Keep-copies count unreadable:', error); return 0; }),
+            services.desktopKeepCopies().catch((error: unknown) => { console.warn('Keep-copies count unreadable:', error); return null; }),
           ]);
           target.replaceChildren();
           return mount(DesktopShell, { target, props: { store, theme, keepCopies }, context: new Map([[DESKTOP_CONTEXT, services]]) });
