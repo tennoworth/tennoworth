@@ -14,7 +14,6 @@ use market_domain::web::WebRequest;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use market_domain::browse::{self, BargainKind};
-use market_domain::math::book_depth;
 
 /// Answer one [`WebRequest`]: `{"ok": <response>}` or `{"error": "<message>"}`.
 pub fn call_json(request: &str) -> String {
@@ -33,11 +32,19 @@ fn error_json(message: &str) -> String {
     format!(r#"{{"error":{quoted}}}"#)
 }
 
-/// Whether a book is a queue at one price (`book_depth::crowded_book`); the page
-/// passes its fields as `Number(x) || 0` would read them.
+/// The lowest ask to match in a crowded book (`listing::crowd_ask`); `NaN` when
+/// the price needs no such line. The page passes the book as `Number(x) || 0`
+/// would read it.
 #[no_mangle]
-pub extern "C" fn web_crowded_book(low5: f64, low20: f64, sells: f64) -> bool {
-    book_depth::crowded_book(low5, low20, sells)
+pub extern "C" fn web_crowd_ask(
+    price: f64,
+    lot: f64,
+    ask: f64,
+    low5: f64,
+    low20: f64,
+    sells: f64,
+) -> f64 {
+    listing::crowd_ask(price, lot, ask, low5, low20, sells).unwrap_or(f64::NAN)
 }
 
 /// Whether an item sells too rarely to expect a quick buyer
@@ -216,8 +223,8 @@ mod tests {
 
     #[test]
     fn the_scalar_exports_are_the_domain_rules() {
-        assert!(web_crowded_book(69.0, 70.0, 50.0));
-        assert!(!web_crowded_book(50.0, 55.5, 40.0));
+        assert_eq!(web_crowd_ask(62.0, 1.0, 59.0, 59.8, 62.2, 72.0), 59.0);
+        assert!(web_crowd_ask(59.0, 1.0, 59.0, 59.8, 62.2, 72.0).is_nan());
         assert_eq!(web_delta_pct(60.0, 50.0), 20.0);
         assert!(web_delta_pct(f64::NAN, 50.0).is_nan());
         assert!(web_delta_pct(25.0, 0.0).is_nan());

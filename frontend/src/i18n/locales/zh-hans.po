@@ -2359,19 +2359,6 @@ msgctxt "table.pill.drop"
 msgid "falling"
 msgstr "下跌中"
 
-#. Badge and filter chip: many sellers at almost the same price.
-#. Max 10 characters.
-#, fuzzy
-msgctxt "table.pill.crowded"
-msgid "crowded"
-msgstr "拥挤"
-
-#. Tooltip of the crowded filter chip.
-#, fuzzy
-msgctxt "table.pill.crowded.what"
-msgid "20 or more sellers within 10% of each other - buyers take the cheapest, so match the lowest ask to sell first"
-msgstr "20 个或以上卖家的报价相差不到 10%——买家会选最便宜的，想先卖出就跟进最低卖价"
-
 #. Label on an item that rarely sells: under its sales figure, beside its name, and as a filter chip. A fact about the item, not an instruction.
 #. Max 14 characters.
 #, fuzzy
@@ -2565,12 +2552,6 @@ msgstr "价格在正常成交量下接近 90 天低点，且比 90 天中位数�
 msgctxt "table.badge.drop"
 msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year fewer than half of drops like this were followed by a higher price over the next month, and about a third by a lower one. Waiting is a gamble; sell if you want the platinum."
 msgstr "价格接近 90 天低点，成交速度达到平时的三倍：市场正在重新定价。过去一年里，这类下跌不到一半在接下来一个月价格更高，约三分之一更低。等待是一场赌博；想要白金就卖吧。"
-
-#. Tooltip of the crowded badge.
-#, fuzzy
-msgctxt "table.badge.crowded"
-msgid "At least 20 sellers ask within 10% of each other. Buyers take the cheapest, so a listing above the lowest ask waits behind the queue; matching it sells first."
-msgstr "至少 20 个卖家的卖价相差不到 10%。买家会选最便宜的，高于最低卖价的挂单只能排在队伍后面；跟进最低卖价才会先卖出。"
 
 #. Tooltip of the "Sell now" advice when the price decides it.
 #, fuzzy
@@ -3501,6 +3482,12 @@ msgstr "最低卖价 {ask}p：或许可以卖得更高"
 msgctxt "review.lowestAskSold"
 msgid "Lowest ask {ask}p, sold for about {sold}p: you may be able to ask more"
 msgstr "最低卖价 {ask}p，成交约 {sold}p：或许可以卖得更高"
+
+#. Note beside a price the player is setting, in the listing review and in My orders: many sellers ask nearly the same and the price is above the cheapest of them. Keep it short.
+#, fuzzy
+msgctxt "review.crowdAsk"
+msgid "20 or more sellers within 10%: match the lowest ask, {ask}p, to sell first"
+msgstr "20 个或以上卖家相差不到 10%：想先卖出就跟进最低卖价 {ask}p"
 
 #. Why Send is off, on the price field.
 #, fuzzy

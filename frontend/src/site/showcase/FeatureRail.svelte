@@ -124,7 +124,7 @@
   // derives them from price, turnover, and bounded DE usage.
   const sell = [
     { item: 'Ash Prime Systems', tag: 'vaulted', label: 'vaulted', own: 2, score: 76, avg: 38 },
-    { item: 'Primed Continuity', tag: 'crowded', label: 'crowded', own: 1, score: 61, avg: 61 },
+    { item: 'Primed Continuity', tag: '', label: '', own: 1, score: 61, avg: 61 },
     { item: 'Nekros Prime Blueprint', tag: '', label: '', own: 4, score: 54, avg: 27 },
     { item: 'Braton Prime Receiver', tag: '', label: '', own: 6, score: 33, avg: 11 },
     { item: 'Arcane Nullifier', tag: 'slow', label: 'slow to sell', own: 3, score: 0, avg: 24 },

@@ -8,8 +8,10 @@ import { type LiveTop, type DesktopCapabilities, type TradeDetected } from '../.
   import { humanError } from '../../contracts/errors';
   import { selectDrifted, type DriftRow } from '../../domain/order-drift';
   import { assessListings, type HealthIssue, type HealthPrefs } from '../../domain/listing-health';
-  import type { ItemResult, Market } from '../../contracts/data';
+  import type { ItemResult, Market, MarketItemEntry } from '../../contracts/data';
   import { orderUnitPrice, orderLotPrice } from '../../domain/order-prices';
+  import { crowdAsk } from '../../domain/book-depth';
+  import { resolveMarketTiers } from '../../domain/market';
 
   import { ALLOWANCE_CHANGED_EVENT, INVENTORY_CHANGED_EVENT, INVENTORY_SCANNED_EVENT, LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT, type AccountOrders, type Gap, type OrderVerdicts, type OwnOrder, type OwnOrders, type QuantityKind, type UnreadOrder } from '../../contracts/generated/desktop';
 
@@ -349,6 +351,23 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   function startEdit(o: OwnOrder): void {
     editingId = o.id;
     editValue = o.platinum;
+  }
+
+  /** The line beside a price being typed over a crowded book, from the live
+   *  ask once checked. A row whose price already has a fix or a caution names
+   *  its own target, so it gets no second one. */
+  let editNote = $derived.by((): string | null => {
+    const o = orders.find((order) => order.id === editingId);
+    if (!o || o.side === 'buy' || queue.some((q) => q.id === o.id && namesPrice(q))) return null;
+    const [tier] = resolveMarketTiers([{ mode: 'row', item: input.market?.items?.[itemSlug(o)] ?? null, subtype: o.subtype ?? undefined, rank: o.rank || undefined, bulk: false, apply_variant: false }]);
+    const [unit] = resolveMarketTiers([{ mode: 'unit', item: tier?.entry ?? null, bulk: (o.per_trade ?? 1) > 1, apply_variant: false }]);
+    const book = unit?.entry as MarketItemEntry | undefined;
+    const live = liveForOrder(o);
+    const ask = crowdAsk(editValue, o.per_trade, live && !live.error ? live.low_sell : book?.low_sell, book);
+    return ask == null ? null : t('review.crowdAsk', { ask });
+  });
+  function namesPrice(q: QueueRow): boolean {
+    return q.kind === 'drift' || q.h.kind === 'overpriced' || q.h.kind === 'underpriced' || q.h.kind === 'underbid';
   }
 
   async function saveEdit(o: OwnOrder): Promise<void> {
@@ -872,6 +891,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     get busyIds() { return busyIds; },
     get editingId() { return editingId; },
     set editingId(value: typeof editingId) { editingId = value; },
+    get editNote() { return editNote; },
     get editValue() { return editValue; },
     set editValue(value: typeof editValue) { editValue = value; },
     get confirmId() { return confirmId; },

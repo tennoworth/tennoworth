@@ -2359,19 +2359,6 @@ msgctxt "table.pill.drop"
 msgid "falling"
 msgstr "spada"
 
-#. Badge and filter chip: many sellers at almost the same price.
-#. Max 10 characters.
-#, fuzzy
-msgctxt "table.pill.crowded"
-msgid "crowded"
-msgstr "tłok"
-
-#. Tooltip of the crowded filter chip.
-#, fuzzy
-msgctxt "table.pill.crowded.what"
-msgid "20 or more sellers within 10% of each other - buyers take the cheapest, so match the lowest ask to sell first"
-msgstr "20 lub więcej sprzedających w granicach 10% od siebie - kupujący biorą najtańsze, więc wyrównaj do najniższej oferty sprzedaży, by sprzedać pierwszy"
-
 #. Label on an item that rarely sells: under its sales figure, beside its name, and as a filter chip. A fact about the item, not an instruction.
 #. Max 14 characters.
 #, fuzzy
@@ -2565,12 +2552,6 @@ msgstr "Cena jest blisko 90-dniowego minimum i co najmniej o jedną dziesiątą 
 msgctxt "table.badge.drop"
 msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year fewer than half of drops like this were followed by a higher price over the next month, and about a third by a lower one. Waiting is a gamble; sell if you want the platinum."
 msgstr "Cena jest blisko dołka z 90 dni, a sprzedaż idzie w trzykrotnym tempie: rynek wycenia go na nowo. W ostatnim roku po mniej niż połowie takich spadków cena w kolejnym miesiącu była wyższa, a po około jednej trzeciej niższa. Czekanie to hazard; sprzedaj, jeśli chcesz platynę."
-
-#. Tooltip of the crowded badge.
-#, fuzzy
-msgctxt "table.badge.crowded"
-msgid "At least 20 sellers ask within 10% of each other. Buyers take the cheapest, so a listing above the lowest ask waits behind the queue; matching it sells first."
-msgstr "Co najmniej 20 sprzedających ustawia ceny w granicach 10% od siebie. Kupujący biorą najtańsze, więc oferta powyżej najniższej czeka w kolejce; wyrównanie do niej sprzedaje się pierwsze."
 
 #. Tooltip of the "Sell now" advice when the price decides it.
 #, fuzzy
@@ -3501,6 +3482,12 @@ msgstr "Najniższa oferta {ask}p: być może możesz żądać więcej"
 msgctxt "review.lowestAskSold"
 msgid "Lowest ask {ask}p, sold for about {sold}p: you may be able to ask more"
 msgstr "Najniższa oferta {ask}p, sprzedaż za ok. {sold}p: być może możesz żądać więcej"
+
+#. Note beside a price the player is setting, in the listing review and in My orders: many sellers ask nearly the same and the price is above the cheapest of them. Keep it short.
+#, fuzzy
+msgctxt "review.crowdAsk"
+msgid "20 or more sellers within 10%: match the lowest ask, {ask}p, to sell first"
+msgstr "20 lub więcej sprzedających w granicach 10%: wyrównaj do najniższej oferty, {ask}p, by sprzedać pierwszy"
 
 #. Why Send is off, on the price field.
 #, fuzzy

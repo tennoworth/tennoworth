@@ -478,7 +478,7 @@ Rules the views apply synchronously, per row inside `$derived`, run from
 any surface mounts. `main.ts` fetches the module beside each surface's own
 startup work; the prerender and the unit suite pass its bytes to
 `installNative` in `frontend/src/domain/native.ts`, the page side. Rules over
-plain numbers are wasm functions of numbers (`web_crowded_book`, `web_delta_pct`);
+plain numbers are wasm functions of numbers (`web_crowd_ask`, `web_delta_pct`);
 rules over objects take one JSON request in wasm memory, typed by
 `WebRequest` in `rust/market-domain/src/web.rs` and its generated
 `contracts/generated/web.ts` (`selectPicks`). A list is one request over

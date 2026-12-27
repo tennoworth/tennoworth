@@ -64,6 +64,7 @@ export const REVIEW = {
   'review.twoCautions': m('{first}. {second}', 'Tooltip on a price with two cautions. {first} is a sentence without its closing full stop and {second} a whole sentence; write what stands between two sentences in this language.'),
   'review.lowestAsk': m('Lowest ask {ask}p: you may be able to ask more', 'Note under an item name: the cheapest seller, when the suggested price sits well under it.'),
   'review.lowestAskSold': m('Lowest ask {ask}p, sold for about {sold}p: you may be able to ask more', 'Note under an item name: the cheapest seller beside what the item has recently sold for, when the suggested price sits well under that ask. Keep it short.'),
+  'review.crowdAsk': m('20 or more sellers within 10%: match the lowest ask, {ask}p, to sell first', 'Note beside a price the player is setting, in the listing review and in My orders: many sellers ask nearly the same and the price is above the cheapest of them. Keep it short.'),
   'review.refuse.price': m('A price must be a whole number from {min}p to {max}p.', 'Why Send is off, on the price field.'),
   'review.refuse.underReference': m("Far under what this item goes for in the snapshot ({ask}p), so the send refuses it as a likely wrong item. {min}p or more passes.", 'Why Send is off, on the price field.'),
   'review.refuse.lotTotal': m('{lot} a trade at this price passes the {cap}p lot cap: {max}p or less each passes.', 'Why Send is off, on the price field; {lot} is units per trade.'),

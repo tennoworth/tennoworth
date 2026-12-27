@@ -35,7 +35,7 @@ const ROW: SellRow = {
   type: 'Weapon', kept_lvl: null, ducats: 15, plat_per_100d: 10,
   avg_price: 10, low_sell: 10, clearing_price: 10, low5_avg: 10, top_buy: 8, volume_48h: 20,
   ratio: 1, potential_plat: 20, raw_value: 20, sell_score: 20,
-  advice: 'hold', row_advice: { act: 'wait', basis: 'calendar', overruled: false }, patience: false, crowded: false, timing: 'neutral', medians_7d: [],
+  advice: 'hold', row_advice: { act: 'wait', basis: 'calendar', overruled: false }, patience: false, timing: 'neutral', medians_7d: [],
   median_90d: null, delta_90d_pct: null, tags: [], is_augment: false, vault_status: null,
 };
 
@@ -463,7 +463,7 @@ describe('one answer per row', () => {
   });
 
   it('keeps only facts beside the name', () => {
-    const a = advice({ row_advice: sell, timing: 'peak', volume_48h: 4, crowded: false });
+    const a = advice({ row_advice: sell, timing: 'peak', volume_48h: 4 });
     expect(a.nameTags).toEqual(['slow to sell']);
   });
 
@@ -497,13 +497,11 @@ describe('one answer per row', () => {
     expect(guide).not.toMatch(/slow seller|thin/i);
   });
 
-  it('filters by the label, and leaves crowded its own chip and tag', async () => {
+  it('filters by the label', async () => {
     const { container, getByRole } = render(ResultsTable, {
-      results: [{ ...ROW, slug: 'slow', key: 'slow', name: 'Slow', volume_48h: 3 }, { ...ROW, slug: 'many', key: 'many', name: 'Many', volume_48h: 90, crowded: true }],
+      results: [{ ...ROW, slug: 'slow', key: 'slow', name: 'Slow', volume_48h: 3 }, { ...ROW, slug: 'many', key: 'many', name: 'Many', volume_48h: 90 }],
       deltas: new Map(), visibleColumns: ['name', 'volume_48h'],
     });
-    expect(getByRole('button', { name: /^crowded 1/ })).toBeTruthy();
-    expect(container.querySelector('tbody .tag.crowded')?.textContent).toBe('crowded');
     await fireEvent.click(getByRole('button', { name: /^slow to sell 1/ }));
     expect([...container.querySelectorAll('tbody td.col-name a')].map((a) => a.textContent)).toEqual(['Slow']);
   });
@@ -610,7 +608,7 @@ describe('one answer per row', () => {
     const rows = listed([
       { slug: 'vault-wait', row_advice: calendar('wait'), vault_status: 'vaulted' },
       { slug: 'aug-sell', row_advice: calendar('sell_now'), is_augment: true },
-      { slug: 'aug-crowded', row_advice: calendar('sell_now'), is_augment: true, crowded: true },
+      { slug: 'aug-second', row_advice: calendar('sell_now'), is_augment: true },
     ]);
     const { getByRole, queryByRole } = render(ResultsTable, { results: rows, deltas: new Map(), visibleColumns: ['name', 'advice'] });
     const chip = (name: RegExp) => getByRole('button', { name });

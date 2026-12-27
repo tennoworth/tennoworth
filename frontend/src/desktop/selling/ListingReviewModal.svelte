@@ -178,7 +178,7 @@
                     {/if}
                     {#if row.held}<br /><span class="muted">{t(row.include ? 'review.adviceHoldTicked' : 'review.adviceHold')}</span>{/if}
                     {const askNote = $derived(controller.lowestAskNote(i))}
-                    {#if askNote}<br /><span class="muted">{askNote}</span>{/if}
+                    {#if askNote}<br /><span id="review-{i}-ask" class="muted">{askNote}</span>{/if}
                     {#if !controller.hasSession}
                       {const lot = $derived(controller.review.lots[i] ?? 1)}
                       {#if lot > 1 || (row.bulk && row.listed > 0)}<br /><span class="muted">{t('review.lotNote', { units: lot, lot: row.platinum * lot })}</span>{/if}
@@ -237,7 +237,7 @@
                       bind:value={controller.plan[i].platinum}
                       disabled={!row.include}
                       aria-invalid={why.price ? 'true' : undefined}
-                      aria-describedby={why.price || off ? `review-${i}-price` : undefined}
+                      aria-describedby={[(why.price || off) && `review-${i}-price`, verdict?.crowd_ask != null && row.include && `review-${i}-ask`].filter(Boolean).join(' ') || undefined}
                       title={why.price ?? off ?? undefined}
                     />
                     <!-- A refusal marks the field invalid; a price that only looks off is a caution, described but valid. -->

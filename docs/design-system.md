@@ -117,8 +117,10 @@ can trust it on every screen.
   its "niche" means few players used an item that does sell, and a prime
   released during the usage year gets no word for a low share. A Set picks row
   that lists several parts says "slowest part" and names it, and a Top pick
-  says why it is one all the same. Crowded is a
-  separate fact, about sellers at one price, and mostly on items that sell fast.
+  says why it is one all the same. Twenty sellers at almost one price is a
+  separate fact, and mostly about items that sell fast, so it is no tag: it is
+  said beside the price the player sets, where it can change what they do
+  (listing review and My orders, below).
 - `design-system.test.ts` fails on a solid amber edge (the dash must end up
   on every side the amber is drawn, read in declaration order), an amber inset
   shadow, an amber underline that is not dashed, an amber fill with no dashed
@@ -207,7 +209,7 @@ as the hue: solid for advice (`peak`, `flip`, `hold`, `deal`, the Sell verdicts
 advisor verdicts, the Rivens roll verdicts `roll-sellable`, `roll-almost` and
 `roll-weak`, the set-or-parts verdict `set-wins`, and neutral `cheap`/`skip`),
 dotted for facts (`vaulted`, `soon`, `auto`, `aug`, `unpriced`, `relic-tag`,
-`set`, `slow`, `crowded`), dashed for cautions (`stale`).
+`set`, `slow`), dashed for cautions (`stale`).
 Only advice that says act now is green; waiting verdicts (`hold`, `wait`,
 `roll-almost`) are ink. Vaulted uses `--vault`; cautions use `--warn`; no tag
 uses `--bad`. Filter chips that select by a tag reuse its class.
@@ -661,7 +663,18 @@ listing underpriced in My orders: the suggestion follows what an item has sold
 for, so the tooltip names the ask beside what the item has sold for and says the
 player may ask for more. That choice is not left to a hover: a muted line under
 the item name, where the wait advice sits, reads "Lowest ask 50p, sold for about
-20p: you may be able to ask more" for as long as it applies. Two cautions on one price read as two sentences.
+20p: you may be able to ask more" for as long as it applies. The same line says
+the opposite of a price above the lowest ask of a crowded book (20 or more
+sellers, the 20 cheapest within 10% of the 5 cheapest): "20 or more sellers
+within 10%: match the lowest ask, 59p, to sell first". It is muted text, not a
+caution, and only one of the two ever shows; the first wins, which matters only
+to a price rule that asks for more than the lowest ask. It goes once the price
+matches or undercuts, and is never said when the lowest ask sits apart from the
+crowd (more than 10% under the five cheapest), is under 5p or is not whole
+platinum, since matching it is then poor advice or impossible. My orders says it
+in the Health cell of the row whose price is being edited, from the live ask
+once checked, and not where that cell already names a price to move to. Two
+cautions on one price read as two sentences.
 The focus ring sits outside a marked field's border here, not over it, so the
 dashed or red mark stays in sight while the price is edited. A price already under the asks is never called too high
 for its average or its suggestion, which would argue it further down; Trade
@@ -1187,7 +1200,7 @@ of a column. Three marks on a header cell define its column, and
   holds set or parts, the verdict becomes a solid tag beside the name, in the
   first of its two tag slots. Otherwise the name
   carries facts only, as dotted tags:
-  `set`, vaulted, vaulting soon, relic, aug and crowded, and slow to sell only
+  `set`, vaulted, vaulting soon, relic and aug, and slow to sell only
   while the Vol 48h column, which says it under the figure, is not on screen. One
   Advice filter beside the tag chips keeps the rows that give one answer: Any,
   Sell now, Wait, falling or reprint, each with its count. It reads the same

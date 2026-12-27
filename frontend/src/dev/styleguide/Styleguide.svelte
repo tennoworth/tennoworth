@@ -63,12 +63,12 @@
     key: slug, slug, subtype: null, name, owned, sellable: owned, leveled: 0, type: 'Upgrades', kept_lvl: null,
     ducats: null, plat_per_100d: null, avg_price: low + 1, low_sell: low, clearing_price: low, low5_avg: low, top_buy: low - 2,
     volume_48h: vol, ratio: 1, potential_plat: owned * low, raw_value: owned * low, sell_score: score,
-    patience: false, crowded: false, timing: 'neutral', medians_7d: [low, low + 1, low], median_90d: low, delta_90d_pct: 0, tags: [],
+    patience: false, timing: 'neutral', medians_7d: [low, low + 1, low], median_90d: low, delta_90d_pct: 0, tags: [],
     is_augment: false, vault_status: 'available', ...advice,
   });
   const sellSample = [
     sellRow('Primed Flow', 'primed_flow', 6, 23, 107, 138, { timing: 'peak', row_advice: { act: 'sell_now', basis: 'price', overruled: false } }),
-    sellRow('Arcane Energize', 'arcane_energize', 12, 7, 362, 84, { timing: 'hold', crowded: true, row_advice: { act: 'wait', basis: 'price', overruled: false } }),
+    sellRow('Arcane Energize', 'arcane_energize', 12, 7, 362, 84, { timing: 'hold', row_advice: { act: 'wait', basis: 'price', overruled: false } }),
     sellRow('Sample Prime Systems', 'sample_prime_systems', 2, 12, 41, 40, { vault_status: 'vaulted', advice: 'hold', advice_cause: { kind: 'post_vault', days: 21 }, advice_reasons: ['vaulted 21 d ago - the post-vault ramp typically runs for months', '30 d move +4%'], row_advice: { act: 'wait', basis: 'calendar', overruled: true } }),
     sellRow('Sample long item name for wrapping', 'sample_long', 4, 4, 4, 18, { timing: 'drop', row_advice: { act: null, basis: 'price', overruled: false } }),
     // No trade in 48 hours: its Avg is the 90-day median, marked and footnoted.

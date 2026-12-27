@@ -2359,19 +2359,6 @@ msgctxt "table.pill.drop"
 msgid "falling"
 msgstr "하락 중"
 
-#. Badge and filter chip: many sellers at almost the same price.
-#. Max 10 characters.
-#, fuzzy
-msgctxt "table.pill.crowded"
-msgid "crowded"
-msgstr "과밀"
-
-#. Tooltip of the crowded filter chip.
-#, fuzzy
-msgctxt "table.pill.crowded.what"
-msgid "20 or more sellers within 10% of each other - buyers take the cheapest, so match the lowest ask to sell first"
-msgstr "판매자 20명 이상이 서로 10% 이내의 가격에 등록했습니다. 구매자는 가장 싼 것을 고르므로 최저 판매가에 맞춰야 먼저 팔립니다"
-
 #. Label on an item that rarely sells: under its sales figure, beside its name, and as a filter chip. A fact about the item, not an instruction.
 #. Max 14 characters.
 #, fuzzy
@@ -2565,12 +2552,6 @@ msgstr "평소 거래량에서 가격이 90일 저점 근처이고 90일 중앙�
 msgctxt "table.badge.drop"
 msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year fewer than half of drops like this were followed by a higher price over the next month, and about a third by a lower one. Waiting is a gamble; sell if you want the platinum."
 msgstr "가격이 90일 최저가 근처이고 평소의 3배 속도로 팔리고 있습니다. 시장이 가격을 다시 매기는 중입니다. 지난 1년간 이런 하락 중 다음 한 달 동안 가격이 더 높아진 것은 절반이 안 되고, 약 3분의 1은 더 낮아졌습니다. 기다리는 건 도박이니, 플래티넘이 필요하면 지금 파세요."
-
-#. Tooltip of the crowded badge.
-#, fuzzy
-msgctxt "table.badge.crowded"
-msgid "At least 20 sellers ask within 10% of each other. Buyers take the cheapest, so a listing above the lowest ask waits behind the queue; matching it sells first."
-msgstr "판매자 최소 20명이 서로 10% 이내의 가격에 등록했습니다. 구매자는 가장 싼 것을 고르므로 최저 판매가보다 높은 등록은 줄 뒤에서 기다립니다. 최저 판매가에 맞추면 먼저 팔립니다."
 
 #. Tooltip of the "Sell now" advice when the price decides it.
 #, fuzzy
@@ -3501,6 +3482,12 @@ msgstr "최저 판매가 {ask}p. 더 높게 불러도 될 수 있습니다"
 msgctxt "review.lowestAskSold"
 msgid "Lowest ask {ask}p, sold for about {sold}p: you may be able to ask more"
 msgstr "최저 판매가 {ask}p, 실제 거래 약 {sold}p. 더 높게 불러도 될 수 있습니다"
+
+#. Note beside a price the player is setting, in the listing review and in My orders: many sellers ask nearly the same and the price is above the cheapest of them. Keep it short.
+#, fuzzy
+msgctxt "review.crowdAsk"
+msgid "20 or more sellers within 10%: match the lowest ask, {ask}p, to sell first"
+msgstr "판매자 20명 이상이 10% 이내: 먼저 팔려면 최저 판매가 {ask}p에 맞추세요"
 
 #. Why Send is off, on the price field.
 #, fuzzy

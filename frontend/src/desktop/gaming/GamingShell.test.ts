@@ -21,7 +21,7 @@ const row: SellRow = {
   owned: 3, sellable: 2, leveled: 0, type: 'RawUpgrades', kept_lvl: null,
   ducats: null, plat_per_100d: null, avg_price: 3, low_sell: 3, low5_avg: 3, clearing_price: 3,
   top_buy: 2, volume_48h: 40, ratio: 1.4, potential_plat: 6, raw_value: 6,
-  sell_score: 45, patience: false, crowded: false, timing: 'peak', medians_7d: [3, 3, 3],
+  sell_score: 45, patience: false, timing: 'peak', medians_7d: [3, 3, 3],
   median_90d: 3, delta_90d_pct: 12, tags: ['peak'], is_augment: false,
   vault_status: 'available',
 };
