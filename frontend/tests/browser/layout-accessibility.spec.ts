@@ -1,10 +1,16 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { marketFile, missFromLargeSample, pricesTaken } from './market-file';
 import { storedSettings } from './stored-settings';
 
 const large = '/?preview-desktop&sample=large';
 const open = async (page: Page, view: string) => {
   await page.locator('.sidebar').getByRole('button', { name: new RegExp(`^${view}`) }).click();
   await expect(page.locator('main .view-header:visible')).toBeVisible();
+};
+/** Old prices, and the two Pyrana sets on sale that the player no longer has. */
+const twoWarnings: Parameters<typeof marketFile>[1] = (market) => {
+  pricesTaken(market, 5);
+  missFromLargeSample(market, 'pyrana_prime_set');
 };
 const picks = (page: Page) => page.locator('.picks tbody tr.pick:has([data-pick])');
 
@@ -225,6 +231,7 @@ for (const [lang, width] of [['en', 1200], ['de', 1360]] as const) {
 for (const lang of ['en', 'de']) {
   test(`the smallest window shows the first pick without scrolling in ${lang}`, async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 480 });
+    await marketFile(page, twoWarnings);
     await page.goto(`${large}&lang=${lang}`);
     const first = picks(page).first();
     await expect(first).toBeVisible();
@@ -244,6 +251,7 @@ for (const lang of ['en', 'de']) for (const [name, saved, selector] of EXTRA) {
   test(`the smallest window shows the first pick under ${name} and two notices in ${lang}`, async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 480 });
     await storedSettings(page, saved);
+    await marketFile(page, twoWarnings);
     await page.goto(`${large}&lang=${lang}`);
     const first = picks(page).first();
     await expect(first).toBeVisible();
@@ -267,6 +275,7 @@ for (const lang of ['en', 'de']) for (const [name, saved] of EXTRA) {
   test(`a window a little taller keeps the first pick under ${name} and two notices, and its subtitle, in ${lang}`, async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 600 });
     await storedSettings(page, saved);
+    await marketFile(page, twoWarnings);
     await page.goto(`${large}&lang=${lang}`);
     const first = picks(page).first();
     await expect(first).toBeVisible();

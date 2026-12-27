@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { marketFile, missFromLargeSample, ownInLargeSample } from './market-file';
 
 // The sample owns four Ivara Prime Neuroptics and no other Ivara part. The
 // price position is pinned, since each release refreshes public/market.json.
@@ -47,11 +48,10 @@ test('signed out, listing waits for the check the header offers', async ({ page 
 
 // Four spare Stocks worth more than most rows, near their 90-day low.
 test('a row that waits stands after every row to list, with a quiet figure', async ({ page }) => {
-  await page.route('**/market.json', async route => {
-    const market = await (await route.fetch()).json();
-    Object.assign(market.items.baza_prime_stock, DIP, { avg: 40, low_sell: 40, low5_avg: 40, median_now: 40, median_90d: 90, donch_top_90d: 120, donch_bot_90d: 40 });
+  await marketFile(page, (market) => {
+    for (const other of ['barrel', 'blueprint', 'receiver', 'set']) missFromLargeSample(market, `baza_prime_${other}`);
+    ownInLargeSample(market, 'baza_prime_stock', { ...DIP, avg: 40, low_sell: 40, low5_avg: 40, median_now: 40, median_90d: 90, donch_top_90d: 120, donch_bot_90d: 40 });
     delete market.calendar.primes.baza_prime_set;
-    await route.fulfill({ json: market });
   });
   await page.goto('/?preview-desktop&sample=large');
   await page.locator('.sidebar').getByRole('button', { name: /^Set picks/ }).click();
@@ -61,6 +61,6 @@ test('a row that waits stands after every row to list, with a quiet figure', asy
   const firstWait = does.findIndex((text) => text.includes('Wait'));
   expect(firstWait).toBeGreaterThan(0);
   expect(does.slice(firstWait).every((text) => text.includes('Wait'))).toBe(true);
-  const ink = (hasText: string) => rows.filter({ hasText }).locator('.price').first().evaluate((cell) => getComputedStyle(cell).color);
-  expect(await ink('Baza Prime')).not.toBe(await ink('Akvasto Prime'));
+  const ink = (row: Locator) => row.locator('.price').first().evaluate((cell) => getComputedStyle(cell).color);
+  expect(await ink(rows.filter({ hasText: 'Baza Prime' }))).not.toBe(await ink(rows.first()));
 });

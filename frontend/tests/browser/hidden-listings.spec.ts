@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { marketFile } from './market-file';
 import { rememberOrders } from './remembered-orders';
 
 const line = (page: Page) => page.locator('.view-pane:not([hidden])').getByRole('group', { name: 'Hidden listings' });
@@ -19,6 +20,7 @@ async function send(page: Page, quantity?: number) {
 }
 
 test('listing every free copy leaves a way in Sell to show it to buyers', async ({ page }, testInfo) => {
+  await marketFile(page, (market) => { Object.assign(market.items.primed_flow!, { avg: 29.7, low_sell: 30, low5_avg: 34.4 }); });
   await rememberOrders(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?preview-desktop&sample');
@@ -194,6 +196,7 @@ test('a hide the market did not answer is still the player\'s own', async ({ pag
 });
 
 test('a receipt on screen says it already; the line speaks once it does not', async ({ page }) => {
+  await marketFile(page, (market) => { Object.assign(market.items.primed_flow!, { avg: 29.7, low_sell: 30, low5_avg: 34.4 }); });
   await rememberOrders(page);
   await page.goto('/?preview-desktop&sample');
   await send(page, 2);

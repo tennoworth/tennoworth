@@ -1,13 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { marketFile, ownInLargeSample } from './market-file';
 
 // Meso E1 sells for far more than any crack, so it heads the stack order until
 // the player says to crack it anyway.
 test('an overruled relic keeps its place until the next visit', async ({ page }) => {
-  await page.route('**/market.json', async (route) => {
-    const market = await (await route.fetch()).json();
-    Object.assign((market.items.meso_e1_relic ??= {}), { low_sell: 5000, vol: 40 });
-    await route.fulfill({ json: market });
-  });
+  await marketFile(page, (market) => ownInLargeSample(market, 'meso_e1_relic', { low_sell: 5000, vol: 40 }));
   await page.goto('/?preview-desktop&sample=large');
   const nav = (name: RegExp) => page.locator('.sidebar').getByRole('button', { name }).click();
   await nav(/^Relics/);
