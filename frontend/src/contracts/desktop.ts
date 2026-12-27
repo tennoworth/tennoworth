@@ -1,3 +1,4 @@
+import type { SharingCapability } from './sharing';
 import type { PingResponse, PlanItemInput, OrderPatch, PendingPlan, PlanResponse, ItemResult, Market, OverlaySettings, OverlayStatus } from './data';
 import type { History } from '../domain/history';
 import type { TradeReading } from './generated/web';
@@ -119,12 +120,35 @@ export interface OpenIssue { number: number; opened: string }
 /** Open "price looks wrong" issues by item slug, as the site publishes them. */
 export interface OpenReports { generated: string; items: Record<string, OpenIssue[]> }
 
+/** A reviewed report as the private inbox takes it (docs/feedback-inbox.md). */
+export interface PrivateReport {
+  v: 1;
+  /** Made once per report and kept across resends, so sending again never duplicates it. */
+  ref: string;
+  kind: 'wrong' | 'broke' | 'confusing' | 'idea';
+  surface: 'desktop' | 'website';
+  version: string;
+  os: string | null;
+  item: string | null;
+  text: string;
+  contact: string | null;
+  picture: string | null;
+}
+
+export interface SendAnswer {
+  status: number;
+  /** The inbox had no room for the picture, so `status` answers the report without it. */
+  pictureLeftOut: boolean;
+}
+
 export interface ReportCapability {
   /** A PNG of this window as it looks now. */
   captureReportPicture(): Promise<ArrayBuffer>;
   /** Puts a reviewed PNG on the clipboard, for pasting into the GitHub issue. */
   copyReportPicture(pngBase64: string): Promise<void>;
   saveReport(report: { date: string; subject: string; text: string; pngBase64: string | null }): Promise<SavedReport>;
+  /** Sends to the maintainer's private inbox. Rejects when no answer came. */
+  sendReport(report: PrivateReport): Promise<SendAnswer>;
   showSavedReports(): Promise<void>;
   /** Open price reports by item; empty when the list cannot be read. */
   openReports(): Promise<OpenReports>;
@@ -135,21 +159,7 @@ export interface AppIconCapability {
   setAppIcon(colour: AppIconColour): Promise<AppIconOutcome>;
 }
 
-interface UsageCapability {
-  getUsagePreferences(): Promise<import('./usage').UsagePreferences>;
-  setUsagePreferences(enabled: boolean): Promise<import('./usage').UsagePreferences>;
-}
-
-interface PriceReportCapability {
-  getPriceReportPreferences(): Promise<import('./price-reports').PriceReportPreferences>;
-  setPriceReportPreferences(enabled: boolean): Promise<import('./price-reports').PriceReportPreferences>;
-  /** Deletes this install's reports from the weeks the service still holds raw. */
-  erasePriceReports(): Promise<void>;
-  /** Extends an existing consent to riven sales from now on. */
-  includeRivenSales(): Promise<import('./price-reports').PriceReportPreferences>;
-}
-
-export interface DesktopCapabilities extends DiagnosticsCapability, UsageCapability, PriceReportCapability, MarketCapability, InventoryCapability, OrderCapability, OverlayCapability, AutoScanCapability, PresenceCapability, AppIconCapability, ItemTextCapability, ClipboardCapability, ReportCapability { }
+export interface DesktopCapabilities extends DiagnosticsCapability, SharingCapability, MarketCapability, InventoryCapability, OrderCapability, OverlayCapability, AutoScanCapability, PresenceCapability, AppIconCapability, ItemTextCapability, ClipboardCapability, ReportCapability { }
 
 // `withGlobalTauri: true` injects `window.__TAURI__` (the public API surface,
 // with `.core.invoke`); `__TAURI_INTERNALS__` is the lower-level object the

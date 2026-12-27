@@ -1,19 +1,29 @@
 //! Launch host applications without the AppImage's private runtime libraries.
 
+use std::path::PathBuf;
+
 use tauri_plugin_opener::OpenerExt;
 
+#[expect(clippy::disallowed_methods, reason = "outside the AppImage")]
 pub async fn open(app: tauri::AppHandle, url: String) -> Result<(), String> {
     #[cfg(target_os = "linux")]
-    {
-        if let Some(appdir) = std::env::var_os("APPDIR").filter(|dir| !dir.is_empty()) {
-            return tauri::async_runtime::spawn_blocking(move || linux::open(&url, &appdir))
-                .await
-                .map_err(|e| e.to_string())?
-                .map_err(|e| e.to_string());
-        }
+    if let Some(appdir) = linux::appdir() {
+        return linux::open(url.into(), appdir).await;
     }
     app.opener()
         .open_url(url, None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+/// Show a folder in the player's file manager.
+#[expect(clippy::disallowed_methods, reason = "outside the AppImage")]
+pub async fn open_folder(app: tauri::AppHandle, folder: PathBuf) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    if let Some(appdir) = linux::appdir() {
+        return linux::open(folder.into(), appdir).await;
+    }
+    app.opener()
+        .open_path(folder.display().to_string(), None::<&str>)
         .map_err(|e| e.to_string())
 }
 
@@ -23,6 +33,13 @@ mod linux {
     use std::io;
     use std::path::Path;
     use std::process::{Command, Stdio};
+    use std::time::Duration;
+
+    const LAUNCH_LIMIT: Duration = Duration::from_millis(1500);
+
+    pub(super) fn appdir() -> Option<OsString> {
+        std::env::var_os("APPDIR").filter(|dir| !dir.is_empty())
+    }
 
     fn host_paths(value: &OsStr, appdir: &Path) -> io::Result<OsString> {
         std::env::join_paths(std::env::split_paths(value).filter(|path| {
@@ -70,22 +87,39 @@ mod linux {
         Ok(())
     }
 
-    pub(super) fn open(url: &str, appdir: &OsStr) -> io::Result<()> {
-        let mut command = Command::new("xdg-open");
-        command.arg(url).stdin(Stdio::null()).stdout(Stdio::null());
-        prepare(&mut command, Path::new(appdir), std::env::vars_os())?;
-        run_launcher(&mut command)
+    pub(super) async fn open(target: OsString, appdir: OsString) -> Result<(), String> {
+        tauri::async_runtime::spawn_blocking(move || {
+            let mut command = Command::new("xdg-open");
+            command
+                .arg(target)
+                .stdin(Stdio::null())
+                .stdout(Stdio::null());
+            prepare(&mut command, Path::new(&appdir), std::env::vars_os())?;
+            launch(&mut command, LAUNCH_LIMIT)
+        })
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e: io::Error| e.to_string())
     }
 
-    fn run_launcher(command: &mut Command) -> io::Result<()> {
-        // Waiting on the worker observes launcher failures that detached openers hide.
-        let status = command.status()?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(io::Error::other(format!(
-                "browser launcher failed: {status}"
-            )))
+    fn launch(command: &mut Command, limit: Duration) -> io::Result<()> {
+        let mut child = command.spawn()?;
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::Builder::new()
+            .name("launcher".into())
+            .spawn(move || {
+                let _ = tx.send(child.wait());
+            })?;
+        match rx.recv_timeout(limit) {
+            Ok(status) => {
+                let status = status?;
+                if status.success() {
+                    Ok(())
+                } else {
+                    Err(io::Error::other(format!("launcher failed: {status}")))
+                }
+            }
+            Err(_) => Ok(()),
         }
     }
 
@@ -95,8 +129,36 @@ mod linux {
 
         #[test]
         fn reports_launcher_failure_instead_of_only_successful_spawn() {
-            assert!(run_launcher(Command::new("/bin/sh").args(["-c", "exit 0"])).is_ok());
-            assert!(run_launcher(Command::new("/bin/sh").args(["-c", "exit 4"])).is_err());
+            let limit = Duration::from_secs(30);
+            assert!(launch(Command::new("/bin/sh").args(["-c", "exit 0"]), limit).is_ok());
+            assert!(launch(Command::new("/bin/sh").args(["-c", "exit 4"]), limit).is_err());
+            assert!(launch(&mut Command::new("/nonexistent/xdg-open"), limit).is_err());
+        }
+
+        #[test]
+        fn a_launcher_that_is_the_browser_is_not_waited_for_and_leaves_no_process() {
+            let dir = tempfile::tempdir().unwrap();
+            let mut browser = Command::new("/bin/sh");
+            browser.current_dir(dir.path()).args([
+                "-c",
+                "echo $$ > pid; n=0; while [ ! -e closed ] && [ $n -lt 300 ]; do sleep 0.1; n=$((n+1)); done; touch ended",
+            ]);
+            launch(&mut browser, Duration::from_millis(500)).unwrap();
+            assert!(
+                !dir.path().join("ended").exists(),
+                "waited for the browser to close"
+            );
+            let pid = std::fs::read_to_string(dir.path().join("pid")).unwrap();
+            let process = Path::new("/proc").join(pid.trim());
+            assert!(process.exists());
+            std::fs::write(dir.path().join("closed"), "").unwrap();
+            for _ in 0..200 {
+                if !process.exists() {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            panic!("the closed browser is still a child process");
         }
 
         #[test]

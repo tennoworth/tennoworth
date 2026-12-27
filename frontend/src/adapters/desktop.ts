@@ -2,7 +2,7 @@ import { DesktopCmdError } from '../contracts/errors';
 import type { PingResponse, PlanItemInput, OrderPatch, PendingPlan, PlanResponse, ItemResult, Market, OverlaySettings, OverlayStatus } from '../contracts/data';
 import { historyProblem, type History } from '../domain/history';
 import { isMarket } from '../domain/market';
-import type { MarketRefreshResult, DesktopCapabilities, DesktopWfmStatus, LiveTopQuery, LiveTop, RivenAuction, RivenStatFilter, Watch, NewWatch, WatchOutcome, TradeRow, EeLogStatus, LedgerSummary, ListingOutcomes, NotificationEntry, NotificationPreferences, AutoScanSettings, AutoScanStatus, AppIconColour, ItemText, AppIconOutcome, PresenceChoice, PresenceSettings, PresenceStatus, WatchOffer, GameNotice, SavedReport, OpenReports } from '../contracts/desktop';
+import type { MarketRefreshResult, DesktopCapabilities, DesktopWfmStatus, LiveTopQuery, LiveTop, RivenAuction, RivenStatFilter, Watch, NewWatch, WatchOutcome, TradeRow, EeLogStatus, LedgerSummary, ListingOutcomes, NotificationEntry, NotificationPreferences, AutoScanSettings, AutoScanStatus, AppIconColour, ItemText, AppIconOutcome, PresenceChoice, PresenceSettings, PresenceStatus, WatchOffer, GameNotice, PrivateReport, SavedReport, SendAnswer, OpenReports } from '../contracts/desktop';
 import { resolveInvoke, rethrowInvoke } from './runtime';
 
 export async function desktopAnnouncements(): Promise<import('../contracts/generated/desktop').AnnouncementFeed | null> {
@@ -64,12 +64,11 @@ export class TauriTransport implements DesktopCapabilities {
   async componentStates(): Promise<import('../contracts/diagnostics').ComponentStates> { return resolveInvoke()('component_states'); }
   async takeCrashNotice(): Promise<boolean> { return resolveInvoke()('take_crash_notice'); }
   async clearDiagnostics(): Promise<import('../contracts/diagnostics').ProblemHistory> { return resolveInvoke()('clear_diagnostics'); }
-  async getUsagePreferences(): Promise<import('../contracts/usage').UsagePreferences> { return resolveInvoke()('get_usage_preferences'); }
-  async setUsagePreferences(enabled: boolean): Promise<import('../contracts/usage').UsagePreferences> { return resolveInvoke()('set_usage_preferences', { enabled }); }
-  async getPriceReportPreferences(): Promise<import('../contracts/price-reports').PriceReportPreferences> { return resolveInvoke()('get_price_report_preferences'); }
-  async setPriceReportPreferences(enabled: boolean): Promise<import('../contracts/price-reports').PriceReportPreferences> { return resolveInvoke()('set_price_report_preferences', { enabled }); }
+  async getSharing(): Promise<import('../contracts/sharing').SharingStatus> { return resolveInvoke()('get_sharing'); }
+  async setSharingLevel(level: import('../contracts/sharing').SharingLevel): Promise<import('../contracts/sharing').SharingStatus> { return resolveInvoke()('set_sharing_level', { level }); }
   async erasePriceReports(): Promise<void> { await resolveInvoke()('erase_price_reports'); }
-  async includeRivenSales(): Promise<import('../contracts/price-reports').PriceReportPreferences> { return resolveInvoke()('include_riven_sales'); }
+  async includeRivenSales(): Promise<import('../contracts/sharing').SharingStatus> { return resolveInvoke()('include_riven_sales'); }
+  async repairSharing(): Promise<import('../contracts/sharing').SharingStatus> { return resolveInvoke()('repair_sharing'); }
   private activePlanRequest: string | null = null;
   async getOverlaySettings(): Promise<OverlaySettings> {
     return await resolveInvoke()<OverlaySettings>('get_overlay_settings');
@@ -133,6 +132,10 @@ export class TauriTransport implements DesktopCapabilities {
 
   async saveReport(report: { date: string; subject: string; text: string; pngBase64: string | null }): Promise<SavedReport> {
     return await resolveInvoke()<SavedReport>('save_report', report);
+  }
+
+  async sendReport(report: PrivateReport): Promise<SendAnswer> {
+    return await resolveInvoke()<SendAnswer>('send_report', { report });
   }
 
   async showSavedReports(): Promise<void> {
@@ -399,8 +402,8 @@ export async function desktopRivenComps(weapon: string, stats: RivenStatFilter |
   }
 }
 
-export async function desktopPriceSharing(): Promise<import('../contracts/price-reports').PriceReportPreferences> {
-  try { return await resolveInvoke()('get_price_report_preferences'); } catch (e) { rethrowInvoke(e); }
+export async function desktopSharing(): Promise<import('../contracts/sharing').SharingStatus> {
+  try { return await resolveInvoke()('get_sharing'); } catch (e) { rethrowInvoke(e); }
 }
 
 /** This install's ratings of the roll guide this week, one per weapon. */

@@ -28,7 +28,7 @@ describe('SettingsSections', () => {
     const sections = new SettingsSections(new LocalStorageStateStore());
     sections.toggle('privacy');
     sections.toggle('account');
-    sections.reveal('price-sharing');
+    sections.reveal('sharing');
     expect(sections.isOpen('privacy')).toBe(true);
     expect(sections.isOpen('account')).toBe(false);
   });

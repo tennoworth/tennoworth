@@ -1,13 +1,3 @@
-export interface PriceReportPreferences {
-  enabled: boolean;
-  available: boolean;
-  /** Sales the service accepted from this install during the current ISO week. */
-  sent_this_week: number;
-  /** Riven sales are covered. False for an install that turned sharing on
-   *  under the first terms, which left riven trades out. */
-  rivens: boolean;
-}
-
 export type RollVerdictName = 'sellable' | 'almost' | 'weak' | 'unrated';
 
 /** What a player says the roll guide gets wrong about one stat on a weapon:

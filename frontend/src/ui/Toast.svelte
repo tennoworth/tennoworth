@@ -13,12 +13,15 @@
     toasts = [],
     ondismiss,
     subject,
+    place = 'corner',
   }: {
     toasts?: ToastMessage[];
     ondismiss?: (id: number) => void;
     /** The control a message is about (the row's Fix, ✎ or Remove), where
      *  focus returns when a focused message goes. */
     subject?: (about: string | undefined) => HTMLElement | null | undefined;
+    /** `corner` is each view's own. `top` keeps clear of it; `flow` sits in a dialog's layout. */
+    place?: 'corner' | 'top' | 'flow';
   } = $props();
 
   // Focus never moves to another toast: a confirmation fades and would drop
@@ -47,12 +50,12 @@
 <!-- Both live regions are always in the page, so the first message is read
      out too. Errors interrupt; confirmations wait their turn. A toast can
      name a trade partner, so a report blacks the stack out. -->
-<div class="toast-stack" onfocusin={track} onfocusout={leave} data-report-private>
+<div class="toast-stack {place}" onfocusin={track} onfocusout={leave} data-report-private>
   {#each [{ kind: 'error', role: 'alert', kinds: ['error'] }, { kind: 'status', role: 'status', kinds: ['success', 'info'] }] as group (group.kind)}
     <div class="toast-group" role={group.role}>
       {#each toasts.filter(toast => group.kinds.includes(toast.kind)) as t (t.id)}
         <div class="toast {t.kind}" data-id={t.id}>
-          <span class="toast-text">{t.text}</span>
+          <p class="toast-text">{t.text}</p>
           <button class="toast-dismiss" onclick={() => ondismiss?.(t.id)} aria-label={tr('ui.dismiss')}>×</button>
         </div>
       {/each}
@@ -70,6 +73,11 @@
     z-index: var(--layer-toast);
     max-width: min(380px, calc(100vw - 36px));
   }
+  .toast-stack.top { top: 72px; bottom: auto; max-height: 45vh; overflow-y: auto; }
+  .toast-stack.flow { position: static; flex: none; max-width: none; max-height: 25vh; overflow-y: auto; }
+  .toast-stack.flow .toast { box-shadow: none; }
+  .toast-stack.flow:not(:has(.toast)) { position: absolute; }
+  .toast-text { overflow-wrap: anywhere; }
   .toast-group { display: flex; flex-direction: column; gap: var(--s2); }
   .toast-group:not(:empty) + .toast-group:not(:empty) { margin-top: var(--s2); }
   .toast {
@@ -90,7 +98,7 @@
      with nothing gained or broken is info and takes none. */
   .toast.error { border-left: 3px solid var(--bad); }
   .toast.success { border-left: 3px solid var(--good); }
-  .toast-text { min-width: 0; }
+  .toast-text { min-width: 0; margin: 0; }
   .toast-dismiss {
     min-width: var(--ctl-xs);
     min-height: var(--ctl-xs);

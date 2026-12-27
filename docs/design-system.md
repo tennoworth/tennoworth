@@ -379,7 +379,7 @@ narrow and enlarged layouts. This is a measured layout value, not a fixed spacer
 | Buttons and links | Clear action labels, consistent emphasis, visible focus; navigation uses links and actions use buttons. Links carry a solid `--faint` underline; inside table cells it shows only on row hover or focus |
 | Fields | Persistent accessible labels, units and constraints nearby, actionable validation; placeholders are not labels. Checkboxes and radios use the shared square box in `app.css` (checked is the ink inversion); components may size it, not recolour it. Text-entry focus draws over the field's own border so it reads as one frame. Number fields hide spinner arrows; arrow keys still step. A wheel over a focused number must not change it unseen: `{@attach steadyNumber}` (`ui/steady-number.ts`) scrolls the surface instead, never the page behind a dialog, since Chromium steps the number. Every number field uses it, and `design-system.test.ts` finds one that does not. Dropdowns are `Select.svelte`, never a native `<select>`: the platform draws a native select's field and list (a white GTK box and menu on Linux) and neither takes the theme. Its field is the text input's box with a trailing ▾; its list is a menu (`--panel-2`, ink outline, offset shadow) in the top layer, opening below the field or above it when that has more room, and scrolling within the window. The chosen option is the ink inversion and the option under the keyboard or pointer carries the row cursor's square. An option whose word does not explain itself takes a `hint`, a caption line under it in the list only. It keeps a native select's keys (arrows, Home/End, Page Up/Down, typing to jump, Enter, Space, Tab and Escape) and its name and value for assistive technology. Name it with `labelledby` or `label`, not a wrapping `<label>`, which would read the chosen option into the name. Option labels do not repeat the field label |
 | Mode selectors | Explicit selected state and accessible semantics; descriptions remain readable when the group wraps. Single-choice groups use `.ui-segmented` (joined, faded inner rules, wraps rather than scrolls); the selected option is always the ink inversion, whether it is marked with `aria-pressed`, `aria-checked` or `aria-selected`. Mode cards that carry descriptions keep the card shape but use the same selected fill, with a title that outranks the description |
-| Prompt banners | `PromptBanner.svelte` offers something optional that is safe to ignore, such as an opt-in or a support link. It uses the neutral panel with no toned edge, because an invitation is not a warning, and says that ignoring it changes nothing. Its title names the benefit, the body states what happens, and the actions are the accept action, an optional link to the full control, and Not now. A launch shows at most one prompt, never while that launch's automatic “What’s new” is pending or open, and asks are at least a week apart across prompts. Each prompt sets its own delay, launch minimum, gap and ask limit, and may wait for an update launch for its first ask (`frontend/src/desktop/prompts/policies.ts`, highest priority first); showing it counts as an ask, so ignoring it equals Not now, and accepting retires it. Prompts stay out of first run and active trading, and step aside on the view that already holds the full control. Select Prompt banner in the living styleguide's Data state control |
+| Prompt banners | `PromptBanner.svelte` offers something optional that is safe to ignore, such as an opt-in or a support link. It uses the neutral panel with no toned edge, because an invitation is not a warning, and says that ignoring it changes nothing. Its title names the benefit, the body states what happens, and the actions are the accept action, an optional link to the full control, and Not now. A launch shows at most one prompt, never while that launch's automatic “What’s new” is pending or open, and asks are at least a week apart across prompts. Each prompt sets its own delay, launch minimum, gap and ask limit, and may wait for an update launch for its first ask (`frontend/src/desktop/prompts/policies.ts`, highest priority first); showing it counts as an ask, so ignoring it equals Not now, and accepting retires it. A question whose answers include “nothing” passes `dismissible={false}` and has no Not now: it is answered in its body, then confirms with a link to Settings and Close. If saving the answer fails, it offers those two as well, because no answer could put it away. Prompts stay out of first run and active trading, and step aside on the view that already holds the full control. Select Prompt banner in the living styleguide's Data state control |
 | Status and notices | Explain what happened, its consequence, and any next action; never rely on color or a transient toast alone for critical information. A live region is in the page before its first message, so that message is read out; a confirmation toast is polite and fades, an error toast is an alert and stays until dismissed or until the same action succeeds, one at a time (a new error replaces it; a batch such as Fix all reports its failures in one). A price check on an edit fades like a confirmation and brings back the error it covered. When a focused error goes, focus returns to the control it was about (the row's Fix, ✎ or Remove), or to the view if that is gone; it never moves to a toast that fades. A 3px left edge is reserved for meaning (toned notices, toned toasts, action-needed notes, Baro's visit window): dashed `--warn` for a caution, solid `--good` or `--bad` for a gain or a failure, solid ink for an action or the visit window. A toast with nothing gained or broken (no watch hit) is info and has no edge; never nest one edged surface in another. Stale market data is a caution: a dashed `--warn` chip in the header and a warn-toned notice, not a red dot; a stale inventory dot is a hollow dashed amber square, and a refresh that failed takes the filled red dot. The pending-batch banner's edge follows its phase: ink while a batch waits to resume, dashed amber only while some listings' outcome is unknown, red when resuming or saving failed |
 | Tables | Preserve meaningful columns and item identity; align comparable numbers. Every table fits its pane through the shared fit steps (see Fitting tables), so the page and the table do not scroll sideways at any supported width. Overlay scrollbars hide that a table scrolls, so a scroll box holding a table that still overflows (enlarged text) fades its right edge while more columns sit beyond it, and drops the fade at the end or when the table fits; the sidebar's view list fades its bottom edge the same way on a short window. Prefer content-sized columns (no `fixed` layout) where numbers and buttons have a natural width, so the item and prose columns take the rest. An item picture and its name sit together in `.item-id`, so a long name wraps beside the picture, not under it. Pictures carry no per-image credit; their source is credited in the Item lists setting, where pictures are turned on, and in the site footer. The price a row is about (`td.price`) is ink at 600 with a quiet unit; volume and other context stay muted. A sortable header is a button inside its `th`, which carries `aria-sort`, and its column is wide enough for the label plus the sort arrow. Column explanations live in one Column guide dialog beside the Columns menu, not in per-header popovers; Baro's board has one beside its count for Now and p/100d, whose headers carry the same text as tooltips. A menu that opens past the window's foot, as the Columns menu can, scrolls itself into view. The gap between a name and its tag belongs to the name, so a tag that wraps lines up under it; a tag or label is always one box, never split in two. A table's action column sits beside the item, so Top Picks keeps List and hide in view while price and reason scroll. Select Sell table in the living styleguide's Data state control for the production pattern |
 | Sparklines | `Sparkline.svelte` draws recent medians in ink, a dotted `--faint` rule at the 90-day median, and an ink endpoint dot whose height against that rule shows the move; direction is never coloured. The baseline shares the line's scale, so its distance from the line is honest. Sell's Top picks always show a Trend column beside Low ask, whatever the table's Columns choice, because the 7-day shape helps decide between selling now and waiting. To fit, it hides first (rank 1), before Vol 48h (rank 2) |
@@ -923,8 +923,8 @@ cheaper book or rule is told to come down to that minimum, in words that say
 which of the two fell under it rather than naming a price the app does not list at. Status comes
 before the controls that change it. Troubleshooting detail and full privacy
 terms sit in disclosures, and diagnostics open with their warning in view when
-enabled. Privacy & sharing ends with the problem history
-(`DiagnosticsSettings.svelte`), which stays on the computer: its count, a
+enabled. Privacy & sharing opens with the sharing scale and ends with the problem history
+(`DiagnosticsSettings.svelte`), whose text says whether the sharing level sends its codes: its count, a
 disclosure listing the entries, and an inline confirmation before anything is
 deleted. Turning it off asks too when there are entries to lose, and the box
 changes only once the app has answered. The diagnostics report (Report a
@@ -936,8 +936,32 @@ whether it worked. An entry for a run that left no sign of closing says
 TennoWorth didn’t close normally, never that it crashed, because a forced quit
 looks the same.
 
+The sharing scale (`SharingScale.svelte`) is one ladder for everything the app
+can send by itself: Nothing, Daily count, + Prices, + Diagnostics. Each level
+includes the ones before it. The chosen level is the ink inversion, included
+levels keep a filled square and the others an open one, so the state never
+depends on colour. It is a radio group whose arrow keys move without choosing,
+because choosing sends data: Enter, Space or a click chooses. It stacks into
+one column when narrow. With no level chosen, no option is marked, including
+when an older choice matches no level; a sentence then says what is shared.
+`SharingKinds.svelte` lists each kind under it with Sent or Not sent and its
+full description, on or not, so a player reads what a level sends before
+choosing it. Settings and the one-time question (`SharingPrompt.svelte`) use
+the same two parts. A kind that is on but cannot send, because a stored record
+is damaged or the problem history is off, says Not sent and why, and the status
+line says so too. A damaged record gets one error with a Start fresh button,
+which repairs it without changing the level. After a failed save, the text says
+whether what was stopped stays stopped after a restart, and stays until the
+level is stored; Try again saves that lower level, never a higher one chosen
+since. The mark (`aria-checked`) moves only once a level is saved: not on a click,
+not while it is being saved, and not for one that was refused. A lowered level
+that only the fallback file could keep counts as saved. A level never gains a new
+kind silently: old consents keep their meaning and get a row of their own, as riven sales do.
+Text about delivery names Cloudflare, where the encryption ends. Select Sharing scale in the living
+styleguide's Data state control.
+
 After a panic, `CrashNotice.svelte` offers Review report once. It uses the
-`general-banner` pattern without a toned edge, says nothing has been sent, and
+`general-banner` pattern without a toned edge, says this report has not been sent, and
 opens the normal Send feedback preview with focus on Report a bug, since the
 player asked to review a crash report. It waits until startup has looked for
 the saved scan and stays out of trading and listing review. It may appear on
@@ -1265,7 +1289,8 @@ the inversion is the light bar itself and hover is `--rail-hover` instead.
 ### Point and report
 
 Send feedback (the sidebar foot and the More menu) lets the player show what
-is wrong instead of describing it, and posts it as a public GitHub issue.
+is wrong instead of describing it, and sends it privately to the maintainer or
+posts it as a public GitHub issue.
 
 - **Point.** The window is frozen as a picture of TennoWorth's own webview
   (never the desktop or the game), taken as reporting starts, and marking
@@ -1278,7 +1303,10 @@ is wrong instead of describing it, and posts it as a public GitHub issue.
   number square, never amber: a mark is not a caution. A bar at the top says
   what to do, counts the marks and offers Review report, which also works with
   no marks (the picture is then the whole window). When the picture cannot be
-  taken, reporting goes straight to the review, whose notice says so.
+  taken, reporting goes straight to the review, whose notice says so. On Linux
+  the marking screen and the drawer cover the window and never its transparent
+  margin, and the picture and the window size leave that margin out
+  (`windowRect` in `report.ts`).
 - **From a row.** A right-click on any table row opens a menu (the shared
   menu shape: `--panel-2`, ink outline, offset shadow) with "This price looks
   wrong" for a priced item and "Report this row…"; either marks that row and
@@ -1293,11 +1321,36 @@ is wrong instead of describing it, and posts it as a public GitHub issue.
   app state in place, between the facts and the note, so choosing it never drops
   the marks or what was typed: a checkbox for the snapshot, another for recent
   problems when there are some, and a disclosure with exactly what goes.
-  A post or save pressed while it is still being read waits for it. The crop takes in at
+  While ticked app state is still being read (1.5 seconds at most), Send, Post on
+  GitHub… and Save the report are held and a status line above them says why, so
+  nothing leaves that the review has not shown. The crop takes in at
   least 560px and no wider than 2.4:1, so one cell keeps its row around it.
-  The footer's fine print says the issue and the picture are public; Save the
-  report sits before the primary Post on GitHub…, both off until a type is
-  chosen.
+  Last comes an optional Discord name for a reply, with help text saying it goes
+  only with Send and is deleted after 90 days. The footer's fine print says who
+  can read a sent report and for how long, then that Post on GitHub is public.
+  Save the report and Post on GitHub… sit before the primary Send, all off
+  until a type is chosen.
+- **Send.** The button reads Sending… and the fields are inert while the report
+  is on its way. Success replaces the review with a Sent rail, the report code
+  (the first eight characters of its reference, in mono) and Open Discord. When
+  the picture did not fit, it says so and names the saved copy. A failure keeps
+  everything in place: one `.err` alert says whether the report was refused,
+  could not be taken now or could not be confirmed, and where the copy was
+  saved; the button becomes Send again, and Post on GitHub… stays beside it.
+  With a picture and no answer, the alert also suggests No picture, and a
+  toggle for it stands left of the actions, because in a short window the
+  picture's own choice is scrolled away. When a
+  report already arrived but perhaps without the last changes, it gives that
+  report's code and Send again sends this version as a new one. A report closed
+  while it is on its way still gets its answer in a toast: what the inbox said,
+  the code when it arrived, and the saved copy. A save that fails after closing
+  is said the same way. Quitting while a report is on its way saves it in the
+  reports folder first, with a line saying that it may not have arrived.
+  Closing cancels a Post, and never a Save. These toasts
+  are about something no longer on screen, so only a plain success fades, none
+  replaces another, and they stand below the header, clear of each view's own
+  corner. While a dialog is open it holds them: under the review's title rail,
+  or in the corner while marking.
 - **Names private by default.** Anything marked `data-report-private` is
   blacked out in the picture (a solid `--fg` fill) and its facts read
   "hidden (player name)", unticked and disabled: every other player's name
@@ -1322,16 +1375,21 @@ is wrong instead of describing it, and posts it as a public GitHub issue.
   whose comment box a link cannot fill, so the note and figures go on the
   clipboard as text and the picture is a second paste, with Copy picture beside
   it. Save the report alone is for
-  players without a GitHub account and offers Open Discord. A browser that
-  cannot open shows the link as text, as Send feedback always did.
+  players without a GitHub account and offers Open Discord. When the browser
+  cannot open, step 1 points to the link shown as text below, says which button
+  restores the clipboard after copying it, and Open it again reads Try again.
+  The steps never say the form opened unless it did.
 
 - **On the site.** The hosted landing has no window picture: the page is
   public. A right-click on a market row, or a long press on a phone, opens a
   `dialog.cryptobox` report sheet for that row: the same type choice, the
-  row's figures as ticked facts, "Already reported?" from the same-origin
-  `open-reports.json`, a note, then Cancel, Copy report (for Discord) and
-  the primary Post on GitHub… link, which opens the prefilled form marked
-  Website. The footer says how to reach it ("Wrong price? Right-click or
+  row's figures and the page's own facts as ticked facts, "Already reported?"
+  from the same-origin `open-reports.json`, a note and the optional Discord
+  name, then Cancel, Copy report (for Discord), the Post on GitHub… link, which
+  opens the prefilled form marked Website, and the primary Send, which never
+  carries a picture and fails and succeeds as it does in the app, except that the
+  sheet cannot be closed while a report is on its way: a page has no folder to
+  save the note in. The footer says how to reach it ("Wrong price? Right-click or
   long-press its row."). `site-report.spec.ts` covers both themes from
   320px.
 

@@ -52,23 +52,24 @@ The product crosses the following trust boundaries:
 3. **Opt-in collectors** (`rust/tennoworth-collectors`). Separate loopback
    services receive daily usage tokens and anonymous trade-price reports, riven
    sales by weapon and verdict, and roll guide ratings through the public
-   proxy. They receive no inventory or account credentials. Their unauthenticated inputs
-   are untrusted: random contributor ids do not establish independent people.
-   Reported prices remain separate from sell-priority scoring. Retention and
-   infrastructure visibility are described below.
+   proxy. They receive no inventory or account credentials. Their
+   unauthenticated inputs are untrusted: random contributor ids do not
+   establish independent people. Reported prices remain separate from
+   sell-priority scoring. Retention and infrastructure visibility are described
+   below.
 
    A third service of the same crate is a **private feedback inbox**: a
-   write-only public route that will take reports a player reviewed and chose
-   to send. No released app or page sends to it yet; until one does, a report
-   leaves only as described under "A report's picture" below. Its input is
-   untrusted text and pictures. Nothing on the host decodes a picture, the text
-   loses control characters before it is stored, and no route reads either
-   back. See [the feedback inbox](docs/feedback-inbox.md) for limits,
-   retention and what backups may hold.
+   write-only public route that takes the reports a player reviewed and sent
+   from the app or the website. A report can show items the player owns; "A
+   report leaves only when you send, post or paste it" below says what it
+   holds. Its input is untrusted text and pictures. Nothing on the host decodes
+   a picture, the text loses control characters before it is stored, and no
+   route reads either back. See [the feedback inbox](docs/feedback-inbox.md)
+   for limits, retention and what backups may hold.
 
-   A fourth service is a write-only **problem-code counter**, prepared for
-   players who will be able to opt in. No released app sends to it yet. It takes
-   closed problem codes, a coarse count, the app version and Windows or Linux,
+   A fourth service is a write-only **problem-code counter**. The desktop app
+   sends to it only on the + Diagnostics level, as "Desktop diagnostics" below
+   says. It takes closed problem codes, a coarse count, the app version and Windows or Linux,
    and refuses a report with anything else in it. It keeps no report: only
    totals, by day for 14 days and by month for at most 365, and each report's
    one-use token with its day for 14 days. With few people sharing, a day's
@@ -181,19 +182,38 @@ The product crosses the following trust boundaries:
   app cache after warning that captures may contain player/game information.
   Optional live pricing sends only resolved public item slugs to
   warframe.market; cached prices work offline.
-- **A report's picture leaves only when you paste or post it.** Send feedback
+- **A report leaves only when you send, post or paste it.** Send feedback
   takes a picture of TennoWorth's own window, never the desktop or the game,
-  only when you start a report. Other players' names (trade partners,
-  buyers, sellers, riven owners) are blacked out by default and left out of
-  the report's text, and the review shows the exact picture. Items, counts,
-  prices and trades are not hidden: they identify no one, and they are what
-  a report is about. The app uploads nothing: Post on GitHub opens a prefilled
-  issue in your browser and puts the picture on the clipboard for you to
-  paste (adding to an open issue puts the report's text there first), and both
-  are also saved under Documents/TennoWorth/reports. A
-  GitHub issue is public. To list reports already open about an item, the
-  app reads `open-reports.json` from tennoworth.app, sending nothing about
-  you or the report.
+  only when you start a report. Other players' names (trade partners, buyers,
+  sellers, riven owners) are blacked out by default and left out of the
+  report's text, and the review shows the exact picture. Items, counts, prices
+  and trades are not hidden: they identify no one, and they are what a report
+  is about. **Send** makes one HTTPS request from Rust to
+  `tennoworth.app/api/feedback/report`, with no cookies, credentials or
+  automatic retry, and follows no redirect. It holds what the review showed:
+  the type, your note, the ticked facts and app state, the picture, the item,
+  a random reference made for that report, and a Discord name if you typed
+  one. The app version and system are facts you can untick; the app state that
+  goes with Something broke holds them too, unless you untick it. Nothing goes
+  before the review has shown it. A picture over the inbox's limit is made
+  smaller first. If the inbox still cannot keep it, the report is sent once
+  more without the picture, and the app says so. A sent report has no public
+  page, and the maintainer reads it on the host. The maintainer never copies
+  your words or picture into a public issue without asking you. Cloudflare
+  carries the report and ends its encryption, so it could technically read the
+  content and it sees your IP address, which the inbox does not store.
+  Pictures and Discord names are deleted after 90 days and the rest after 365
+  days; a name typed in the note stays as long as the note, and host backups
+  can hold copies longer. Quote the report code on Discord to have a report
+  deleted. When a send fails, its picture is not kept, or TennoWorth closes
+  before the answer, the report is saved under Documents/TennoWorth/reports.
+  **Post on GitHub** is public: it opens a prefilled issue in your browser and
+  puts the picture on the clipboard for you to paste (adding to an open issue
+  puts the report's text there first), and both are also saved in that folder.
+  The website's report sheet has the same two choices and never includes a
+  picture. To list reports already open about an item, the app reads
+  `open-reports.json` from tennoworth.app, sending nothing about you or the
+  report.
 - **Release binaries are built in public, auditable CI - never on a
   maintainer's machine.** You can read the workflow file, the source
   commit at the tag, and the full build logs for the run that produced
@@ -204,7 +224,24 @@ The product crosses the following trust boundaries:
   say "reproducibly built", which was a stronger promise than the
   pipeline keeps. In-app updater artifacts are signed, and the desktop app
   verifies them against its compiled-in public key.
-- **The desktop problem history stays on your machine.** It is on by default.
+- **Sharing is one choice, and nothing is shared until you make it.** Settings →
+  Privacy & sharing has four levels: Nothing (the default), Daily count,
+  + Prices and + Diagnostics. Each includes the ones before it, and each kind
+  is described below. The app asks above its views until you answer, at
+  most three times, two weeks apart, and once at most if you had already let the
+  older price-sharing invitation run out; ignoring the question shares nothing.
+  Lowering the level stops what it leaves out before the choice is saved,
+  requests in flight included. If the settings refuse the lower level, the app
+  keeps it in a file, `sharing-lowered.json`, so a restart stays lowered. If
+  that fails too, Settings says that sharing would start again with the app, and
+  nothing from the time it was stopped is sent: the app notes no problems
+  meanwhile, and after a run that did not close properly it leaves out every
+  sale not sent yet or made before the next start. That also happens after a
+  crash, a forced shutdown or, on Linux, sometimes signing out of the computer.
+  Installs that shared something before the levels existed
+  keep exactly that until they pick one. If a level later covers something new,
+  the app asks before sending it.
+- **The desktop problem history is a file on your machine.** It is on by default.
   When part of the app fails, the app adds an entry to `diagnostics.json` in
   its data directory: the part of the app, a fixed code, the HTTP status if there was
   one, the UTC hour, the app version and a count. If the app crashes, `crash.json` holds
@@ -216,18 +253,20 @@ The product crosses the following trust boundaries:
   to the app's error output. The app's page reports only which kind of failure
   it had. Entries cannot hold free text, so no error message,
   path, URL, item, player, account or sign-in data is written. The code that
-  keeps it has no network access, and the app never sends the file. The diagnostics
+  keeps it has no network access, and the app never sends the file. On the
+  Diagnostics level a separate part of the app reads the codes from it and sends
+  those, as described under Desktop diagnostics. The diagnostics
   report shows recent entries with a checkbox; they leave the app only in a report that you
-  open on GitHub, copy or download. Reporting Something broke shows the same
-  report and checkbox in place; posting or saving it also writes the reviewed
+  send, open on GitHub, copy or download. Reporting Something broke shows the same
+  report and checkbox in place; posting or saving it, or a send that fails, also writes the reviewed
   copy under Documents/TennoWorth/reports, which stays until you delete it. The history keeps at
   most 200 entries. Entries older than 7 days are removed while the history is
   on, or when the app next starts. Settings → Privacy & sharing shows
   the history, clears it, or turns it off, which also deletes it; if deleting
   fails, Settings says so and the app tries again at its next start while the
   saved choice is off.
-- **Desktop usage sharing is opt-in and off by default.** Only after an explicit
-  choice in Settings does Rust send a random token to our first-party
+- **The desktop daily count is opt-in and off by default.** Only after you
+  choose a level does Rust send a random token to our first-party
   collector. It records at most one accepted check-in a day; a check-in that
   fails is retried with the same token, up to ten attempts that day. It counts
   installations running that UTC day (including in the tray), not people. No account details, inventory, screenshots, hardware IDs,
@@ -237,7 +276,7 @@ The product crosses the following trust boundaries:
   change daily, and have no permanent installation identifier. The collector
   stores only current-day token hashes, purges them at rollover (or before
   accepting traffic after restart), and retains daily aggregate counts. Backups
-  contain aggregates only. Local daily state survives restarts and same-day
+  contain aggregates only. A damaged record of the day skips that day's count. Local daily state survives restarts and same-day
   opt-out/opt-in to avoid duplicate counts. Withdrawal stops future requests;
   already-delivered requests and aggregate contributions cannot be recalled.
 - **Delivery infrastructure sees IP addresses.** Caddy excludes usage routes
@@ -253,10 +292,10 @@ The product crosses the following trust boundaries:
   item pictures and item text from tennoworth.app. Those requests name
   TennoWorth and the installed app version in `User-Agent`, with no token or
   installation identifier, and the delivery infrastructure sees that version
-  beside the IP address. The opt-in check-ins and price reports send no app
-  version.
+  beside the IP address. The daily count and price reports send no app
+  version; diagnostics do.
 
-- **Desktop price sharing is opt-in and off by default.** Once enabled, Rust
+- **Desktop price sharing is opt-in and off by default.** From the + Prices level, Rust
   sends the item, quantity, price, side and UTC day of trades for platinum
   recorded after that moment, under an id that changes every ISO week. Never
   the trading partner, time of day, inventory, game or warframe.market account,
@@ -265,8 +304,27 @@ The product crosses the following trust boundaries:
   their raw rows during maintenance. It publishes an item only once five ids reported it that week.
   A riven sale carries the weapon and roll verdict instead of an item, never
   the riven's stats or name, and only for installs whose consent covers riven
-  sales. A roll guide rating is sent only when the player clicks. See
+  sales. A roll guide rating is sent only when the player clicks, and a
+  correction names one stat. See
   [price reports](docs/price-reports.md).
+
+- **Desktop diagnostics are opt-in and off by default.** On the + Diagnostics
+  level, Rust sends at most one report per UTC day for each app version, and
+  none when nothing went wrong. It holds a contract version, a random token used
+  for that report only, the app version, Windows or Linux, and the fixed code of
+  each problem with "one", "few" (2 to 9) or "many" (10 or more). It never holds
+  an error message, the crash location, the HTTP status, the hour, the part of
+  the app, an installation identifier or anything you own. Reports start with
+  the first full UTC hour after you choose the level, so earlier history is
+  never sent. One that cannot be delivered is kept and dropped after 7 days. Lowering the
+  level, clearing the problem history or turning it off discards what is waiting
+  and cancels a request in flight. The service adds a report to totals, by day
+  for 14 days and by month for at most 365, and keeps no copy, only the token
+  for 14 days so that a repeat is not counted twice. With few people sharing, a
+  day's totals can be one player's whole report, and the maintainer could follow
+  a version only one player uses over time. A delivered report cannot be
+  withdrawn, and the totals cannot say how many people had a problem. See
+  [diagnostics counts](docs/diagnostics-counts.md).
 
 See [daily installation counts](docs/usage-counting.md) for the data flow,
 recovery behaviour, testing exclusions, and known counting limitations.

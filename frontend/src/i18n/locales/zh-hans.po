@@ -10474,23 +10474,349 @@ msgctxt "privacy.whatIsSent"
 msgid "What is sent and what is not"
 msgstr "会发送什么、不会发送什么"
 
+#. Group heading.
+#, fuzzy
+msgctxt "sharing.title"
+msgid "Sharing"
+msgstr "共享"
+
+#. Accessible name of the four levels.
+#, fuzzy
+msgctxt "sharing.scale"
+msgid "Sharing level"
+msgstr "共享级别"
+
+#. Under the heading, above the four levels.
+#, fuzzy
+msgctxt "sharing.lead"
+msgid "Nothing is shared until you choose. Each level includes the ones before it."
+msgstr "在你选择之前不会共享任何内容。每个级别都包含前面的级别。"
+
+#. Sharing level.
+#, fuzzy
+msgctxt "sharing.nothing"
+msgid "Nothing"
+msgstr "不共享"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.nothing.hint"
+msgid "The default. Nothing is shared."
+msgstr "默认。不共享任何内容。"
+
+#. Sharing level.
+#, fuzzy
+msgctxt "sharing.count"
+msgid "Daily count"
+msgstr "每日计数"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.count.hint"
+msgid "That the app ran today."
+msgstr "应用今天运行过。"
+
+#. Bold start of a paragraph.
+#, fuzzy
+msgctxt "sharing.count.kind"
+msgid "Daily count."
+msgstr "每日计数。"
+
+#. What the level sends.
+#, fuzzy
+msgctxt "sharing.count.what"
+msgid "One check-in a day that this install ran."
+msgstr "每天一次，表示此安装运行过。"
+
+#. What the level sends, continued.
+#, fuzzy
+msgctxt "sharing.count.more"
+msgid "It carries a random token that changes daily."
+msgstr "其中带有每天更换的随机令牌。"
+
+#. Sharing level: the previous one, and prices.
+#, fuzzy
+msgctxt "sharing.prices"
+msgid "+ Prices"
+msgstr "+ 价格"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.prices.hint"
+msgid "And the item, quantity, price and day of your platinum trades."
+msgstr "以及你的白金交易的物品、数量、价格和日期。"
+
+#. Bold start of a paragraph.
+#, fuzzy
+msgctxt "sharing.prices.kind"
+msgid "Sale prices."
+msgstr "销售价格。"
+
+#. What the level sends.
+#, fuzzy
+msgctxt "sharing.prices.what"
+msgid "For completed platinum trades: the item, quantity, price, sale or purchase, and day."
+msgstr "已完成的白金交易：物品、数量、价格、卖出或买入，以及日期。"
+
+#. What the level sends, continued.
+#, fuzzy
+msgctxt "sharing.prices.rivens"
+msgid "For a riven you sell, the weapon and roll verdict stand in for the item."
+msgstr "卖出紫卡时，以武器和词条评价代替物品。"
+
+#. What the level sends, continued.
+#, fuzzy
+msgctxt "sharing.prices.more"
+msgid "Rating a verdict sends your answer. An item’s price is published only once five installs report it in a week."
+msgstr "给评价打分会发送你的回答。只有一周内有五个安装报告时，才会公布物品价格。"
+
+#. Sharing level: the previous one, and diagnostics.
+#, fuzzy
+msgctxt "sharing.diagnostics"
+msgid "+ Diagnostics"
+msgstr "+ 诊断"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.diagnostics.hint"
+msgid "And codes for what broke, the app version, and Windows or Linux."
+msgstr "以及出错部分的代码、应用版本和 Windows 或 Linux。"
+
+#. Bold start of a paragraph.
+#, fuzzy
+msgctxt "sharing.diagnostics.kind"
+msgid "Diagnostics."
+msgstr "诊断。"
+
+#. What the level sends.
+#, fuzzy
+msgctxt "sharing.diagnostics.what"
+msgid "A short code for each problem in the app, with roughly how often it happened, the app version, and Windows or Linux."
+msgstr "应用中每个问题的简短代码，以及大致发生次数、应用版本和 Windows 或 Linux。"
+
+#. What the level sends, continued. Keep permission_denied as it is.
+#, fuzzy
+msgctxt "sharing.diagnostics.more"
+msgid "For example permission_denied, when a scan could not read the game. Never the error text."
+msgstr "例如扫描无法读取游戏时的 permission_denied。绝不发送错误文本。"
+
+#. Terms, after the bold word “Diagnostics.”
+#, fuzzy
+msgctxt "sharing.diagnostics.terms"
+msgid "At most one report a day for each app version, and none when nothing broke. It holds the codes from the problem history below, each with “once”, “2 to 9 times” or “10 or more”, and a random token used for that report only. It never holds the time, the place in the code or anything from before you chose this level. TennoWorth adds it to daily totals and keeps only the token, for 14 days, so a repeat is not counted twice. It cannot be deleted later. When few people share, a day’s totals can be one player’s whole report."
+msgstr "每个应用版本每天最多一份报告，没有出错则不发送。报告包含下方问题记录中的代码，每个标注“一次”“2 到 9 次”或“10 次以上”，以及仅用于该报告的随机令牌。绝不包含时间、代码中的位置或选择此级别之前的任何内容。TennoWorth 将其计入每日总数，只把令牌保留 14 天，以免重发被重复计算。之后无法删除。共享的人很少时，一天的总数可能就是一名玩家的完整报告。"
+
+#. Beside a kind of data that is shared.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sharing.sent"
+msgid "Sent"
+msgstr "发送"
+
+#. Beside a kind of data that is not shared.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sharing.notSent"
+msgid "Not sent"
+msgstr "不发送"
+
+#. Accessible name of a list.
+#, fuzzy
+msgctxt "sharing.kinds"
+msgid "What is sent now"
+msgstr "当前发送的内容"
+
+#. Disclosure, and the accessible name of the list in it.
+#, fuzzy
+msgctxt "sharing.eachLevel"
+msgid "What each level sends"
+msgstr "每个级别发送的内容"
+
+#. Note beside Diagnostics.
+#, fuzzy
+msgctxt "sharing.historyOff"
+msgid "The problem history is off, so there are no codes to send."
+msgstr "问题记录已关闭，因此没有代码可发送。"
+
+#. Note beside a kind of data that is on but not sent.
+#, fuzzy
+msgctxt "sharing.blocked"
+msgid "Stopped: a saved record can’t be used."
+msgstr "已停止：无法使用已保存的记录。"
+
+#. Error before a Start fresh button.
+#, fuzzy
+msgctxt "sharing.blockedHelp"
+msgid "Some of what you share has stopped, because a saved record can’t be used. Starting fresh sends only what comes after now and turns nothing else on."
+msgstr "由于无法使用已保存的记录，你共享的部分内容已停止。重新开始只会发送此后的内容，不会开启其他任何共享。"
+
+#. Button: share again from now on after a damaged record.
+#, fuzzy
+msgctxt "sharing.repair"
+msgid "Start fresh"
+msgstr "重新开始"
+
+#. Error before a Start fresh button.
+#, fuzzy
+msgctxt "sharing.repairFailed"
+msgid "Couldn’t start fresh, so nothing more is sent. Try again later."
+msgstr "未能重新开始，因此不会再发送任何内容。请稍后重试。"
+
+#. Follows that error when sale prices have stopped.
+#, fuzzy
+msgctxt "sharing.blockedPrices"
+msgid "Price reports already sent may then no longer be deletable."
+msgstr "此后，已发送的价格报告可能无法再删除。"
+
+#. Note to someone who chose this before the levels existed.
+#, fuzzy
+msgctxt "sharing.pricesOnly"
+msgid "You share sale prices without the daily count. That stays exactly as it is until you pick a level here."
+msgstr "你在共享销售价格，但没有共享每日计数。在你于此处选择级别之前，将完全保持不变。"
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.nothing"
+msgid "Nothing is shared."
+msgstr "未共享任何内容。"
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.count"
+msgid "Sharing the daily count."
+msgstr "正在共享每日计数。"
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.prices"
+msgid "Sharing the daily count and sale prices from now on."
+msgstr "从现在起共享每日计数和销售价格。"
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.diagnostics"
+msgid "Sharing the daily count, sale prices and diagnostics from now on."
+msgstr "从现在起共享每日计数、销售价格和诊断。"
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.historyOff"
+msgid "Sharing the daily count and sale prices from now on. Diagnostics send nothing while the problem history is off."
+msgstr "从现在起共享每日计数和销售价格。问题记录关闭期间，诊断不会发送任何内容。"
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.blocked"
+msgid "Not everything on this level is being sent. The list below says what is not."
+msgstr "此级别的内容并未全部发送。下方列表会说明哪些没有发送。"
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.pricesOnly"
+msgid "Sharing sale prices."
+msgstr "正在共享销售价格。"
+
+#. Terms. Keep <b> around the opening words.
+#, fuzzy
+msgctxt "sharing.never"
+msgid "<b>Never sent, at any level:</b> who you traded with, your inventory, your game or warframe.market account, screenshots, file paths or error text. A riven’s name and stats are not sent either, except the one stat you pick when you correct a roll verdict."
+msgstr "<b>任何级别都不会发送：</b>你的交易对象、你的仓库、你的游戏或 warframe.market 账户、截图、文件路径或错误文本。紫卡的名称和属性也不会发送，只有你在纠正词条评价时选择的那一项属性除外。"
+
+#. Terms.
+#, fuzzy
+msgctxt "sharing.newKinds"
+msgid "If a level ever covers something new, it is not sent until you agree to it."
+msgstr "如果某个级别将来包含新内容，在你同意之前不会发送。"
+
+#. Terms, before a link. Keep the trailing space.
+#, fuzzy
+msgctxt "sharing.delivery"
+msgid "Sending anything shows your IP address to the hosting infrastructure. The connection is encrypted up to Cloudflare, which passes it on to TennoWorth and could technically read it. See the "
+msgstr "发送过程会让托管基础设施看到你的 IP 地址。连接在到达 Cloudflare 之前是加密的；Cloudflare 将其转发给 TennoWorth，技术上可以读取内容。保留详情请参阅"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "sharing.loadFailed"
+msgid "Could not read what is shared. No change has been made."
+msgstr "无法读取共享内容。未作任何更改。"
+
+#. Error before a Try again button. {level} is the name of a sharing level.
+#, fuzzy
+msgctxt "sharing.raiseFailed"
+msgid "Couldn’t save “{level}”. Nothing new is shared."
+msgstr "无法保存“{level}”。没有共享任何新内容。"
+
+#. Error before a Try again button. {level} is the name of a sharing level.
+#, fuzzy
+msgctxt "sharing.lowerFailed"
+msgid "Couldn’t save “{level}”. What it leaves out has stopped for now, but would start again with TennoWorth. Nothing from the time it was stopped is ever sent. Try again before closing it."
+msgstr "无法保存“{level}”。它不包含的内容目前已停止，但会随 TennoWorth 重新启动。停止期间的内容绝不会发送。请在关闭前重试。"
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "sharing.lowerKept"
+msgid "Your settings would not take this level. What it leaves out has stopped and stays stopped after a restart. TennoWorth keeps trying to save it."
+msgstr "设置未能接受此级别。它不包含的内容已停止，重启后仍保持停止。TennoWorth 会继续尝试保存。"
+
+#. Setting help.
+#, fuzzy
+msgctxt "sharing.removeHelp"
+msgid "Deletes this install’s price reports from this week and last week. Older weeks are already merged into totals that no longer link to any install. The daily count and diagnostics are only added to totals, so they cannot be deleted."
+msgstr "删除此安装在本周和上周的报告。更早的周已合并为不再关联任何安装的汇总数据。每日计数和诊断只会计入总数，因此无法删除。"
+
+#. Group heading.
+#, fuzzy
+msgctxt "sharing.yourCall"
+msgid "Always your call"
+msgstr "始终由你决定"
+
+#. Setting.
+#, fuzzy
+msgctxt "sharing.feedback"
+msgid "Feedback you write"
+msgstr "你写的反馈"
+
+#. Setting help.
+#, fuzzy
+msgctxt "sharing.feedbackHelp"
+msgid "Leaves this computer only when you send or post a report you have reviewed. No level changes that."
+msgstr "只有在你发送或发布已检查的报告时才会离开这台电脑。任何级别都不会改变这一点。"
+
+#. Button.
+#, fuzzy
+msgctxt "sharing.sendFeedback"
+msgid "Send feedback"
+msgstr "发送反馈"
+
+#. Title of a question asked once.
+#, fuzzy
+msgctxt "sharing.ask"
+msgid "Choose what you share"
+msgstr "选择要共享的内容"
+
+#. Under that title.
+#, fuzzy
+msgctxt "sharing.askBody"
+msgid "Nothing is shared now. Pick a level once and TennoWorth won’t ask again. Each level includes the ones before it, and you can change it in Settings."
+msgstr "目前没有共享任何内容。选择一次级别后，TennoWorth 不会再询问。每个级别都包含前面的级别，你可以在设置中更改。"
+
 #. Error.
 #, fuzzy
-msgctxt "prices.loadFailed"
-msgid "Could not load the price sharing preference. No change has been made."
-msgstr "无法载入价格共享偏好。未做任何更改。"
+msgctxt "sharing.askFailed"
+msgid "Couldn’t save your choice. Nothing is shared; try again or use Settings."
+msgstr "无法保存你的选择。没有共享任何内容；请重试或使用设置。"
 
-#. Error before a Try again button.
+#. Title once a level was picked.
 #, fuzzy
-msgctxt "prices.onFailed"
-msgid "Couldn’t turn price sharing on."
-msgstr "无法开启价格共享。"
+msgctxt "sharing.saved"
+msgid "Your choice is saved"
+msgstr "你的选择已保存"
 
-#. Error before a Try again button.
+#. Follows the status.
 #, fuzzy
-msgctxt "prices.offFailed"
-msgid "Couldn’t turn price sharing off."
-msgstr "无法关闭价格共享。"
+msgctxt "sharing.changeLater"
+msgid "You can change this in Settings at any time."
+msgstr "你可以随时在设置中更改。"
 
 #. Error before a Try again button.
 #, fuzzy
@@ -10504,25 +10830,6 @@ msgctxt "prices.eraseFailed"
 msgid "Could not delete this week’s reports. Nothing was removed; try again later."
 msgstr "无法删除本周的报告。未移除任何内容；请稍后重试。"
 
-#. Group heading.
-#, fuzzy
-msgctxt "prices.title"
-msgid "Price sharing"
-msgstr "价格共享"
-
-#. Setting and button.
-#, fuzzy
-msgctxt "prices.share"
-msgid "Share sale prices"
-msgstr "共享成交价格"
-
-#. Setting help.
-#, fuzzy
-#| msgid "Off unless you choose to enable it. When a trade for platinum completes from now on, the item and the price are sent so TennoWorth can publish what items really sell for. An item’s price is published only once five installs report it in the same week."
-msgctxt "prices.shareHelp"
-msgid "Off unless you choose to enable it. When a trade for platinum completes from now on, the item and the price are sent so TennoWorth can publish what items really sell for; for a riven, its weapon and roll verdict stand in for the item. A price is published only once five installs report it in the same week."
-msgstr "除非你选择启用，否则保持关闭。启用后，每当一笔白金交易完成，物品和价格就会被发送，以便 TennoWorth 公布物品的真实成交价。只有当同一周内有五个安装报告了某物品时，才会公布该物品的价格。"
-
 #. Status. Keep <b> around the number.
 #, fuzzy
 msgctxt "prices.sharedThisWeek"
@@ -10534,12 +10841,6 @@ msgstr "{count, plural, one {本周已共享 <b>#</b> 笔出售。} other {本�
 msgctxt "prices.remove"
 msgid "Remove what you shared"
 msgstr "移除你共享的数据"
-
-#. Setting help.
-#, fuzzy
-msgctxt "prices.removeHelp"
-msgid "Deletes this install’s reports from this week and last week. Older weeks are already merged into totals that no longer link to any install."
-msgstr "删除此安装在本周和上周的报告。更早的周已合并为不再关联任何安装的汇总数据。"
 
 #. Button while busy.
 #, fuzzy
@@ -10574,15 +10875,14 @@ msgstr "取消"
 #. Terms.
 #, fuzzy
 msgctxt "prices.terms1"
-msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days."
-msgstr "仅限用白金交换单一种类物品的交易：物品的市场名称、数量、价格、是出售还是购买，以及 UTC 日期。启用之前的交易永远不会发送。无法发送的交易会以逐渐延长的间隔重试，最长七天。"
+msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days. After a crash, a forced shutdown or, on Linux, sometimes signing out of the computer, sales not sent yet are left out, and so are sales made before TennoWorth next starts."
+msgstr "仅限用白金交换单一种类物品的交易：物品的市场名称、数量、价格、是出售还是购买，以及 UTC 日期。启用之前的交易永远不会发送。无法发送的交易会以逐渐延长的间隔重试，最长七天。崩溃或强制关闭后，以及在 Linux 上有时注销电脑后，尚未发送的出售记录，以及 TennoWorth 下次启动前的出售记录都不会发送。"
 
 #. Terms.
 #, fuzzy
-#| msgid "Never sent: who you traded with, the time of day, your inventory, riven trades, your game or warframe.market account, the app version or your platform. Reports carry an id that changes every week, so weeks cannot be linked to each other or to you."
 msgctxt "prices.terms2"
-msgid "Never sent: who you traded with, the time of day, your inventory, a riven’s stats or name, your game or warframe.market account, the app version or your platform. Reports carry an id that changes every week, so weeks cannot be linked to each other or to you."
-msgstr "永远不会发送：你的交易对象、具体时间、你的仓库、裂罅 Mod 交易、你的游戏或 warframe.market 账户、应用版本或你的平台。报告带有每周更换的 ID，因此各周之间无法相互关联，也无法关联到你。"
+msgid "A price report never carries who you traded with, the time of day, your inventory, a riven’s stats or name, your game or warframe.market account, the app version or your platform. Reports carry an id that changes every week, so weeks cannot be linked to each other or to you."
+msgstr "价格报告绝不包含你的交易对象、具体时间、你的仓库、紫卡的属性或名称、你的游戏或 warframe.market 账户、应用版本或平台。报告的标识每周更换，因此各周之间以及与你之间都无法关联。"
 
 #. Terms.
 msgctxt "prices.termsRivens"
@@ -10633,30 +10933,6 @@ msgctxt "prices.erased"
 msgid "Recent reports deleted from the service."
 msgstr "已从服务中删除近期报告。"
 
-#. Error.
-#, fuzzy
-msgctxt "prices.turnOnFailed"
-msgid "Price sharing could not be turned on. Nothing was changed."
-msgstr "无法开启价格共享。未做任何更改。"
-
-#. Error.
-#, fuzzy
-msgctxt "prices.turnOnFailedRetry"
-msgid "Price sharing could not be turned on. Nothing was changed; try again or use Settings."
-msgstr "无法开启价格共享。未做任何更改；请重试或前往设置。"
-
-#. Prompt title.
-#, fuzzy
-msgctxt "prices.promptOn"
-msgid "Price sharing is on"
-msgstr "价格共享已开启"
-
-#. Prompt title.
-#, fuzzy
-msgctxt "prices.promptAsk"
-msgid "Help show what items really sell for"
-msgstr "帮助展示物品的真实成交价"
-
 #. Button.
 #, fuzzy
 msgctxt "prices.close"
@@ -10669,83 +10945,18 @@ msgctxt "prices.notNow"
 msgid "Not now"
 msgstr "暂不"
 
-#. Prompt.
-#, fuzzy
-msgctxt "prices.thanks"
-msgid "Thank you. Trades you complete from now on are shared. You can turn this off or delete recent reports in Settings at any time."
-msgstr "谢谢。从现在起你完成的交易会被共享。你可以随时在设置中关闭此功能或删除近期报告。"
-
-#. Prompt.
-#, fuzzy
-msgctxt "prices.pitch"
-msgid "Optional. When you trade for platinum, TennoWorth can share the item, quantity, price and day, and publishes an item’s price once five installs report it. It never sends who you traded with, your inventory or your accounts. Ignoring this changes nothing."
-msgstr "可选。当你用白金交易时，TennoWorth 可以共享物品、数量、价格和日期，并在有五个安装报告后公布该物品的价格。它永远不会发送你的交易对象、你的仓库或你的账户。忽略此提示不会有任何改变。"
-
-#. Button while busy.
-#, fuzzy
-msgctxt "prices.turningOn"
-msgid "Turning on…"
-msgstr "正在开启…"
-
 #. Button.
 #, fuzzy
 msgctxt "prices.settings"
 msgid "Settings"
 msgstr "设置"
 
-#. Button.
+#. Terms, after the bold words “Daily count.”
 #, fuzzy
-msgctxt "prices.whatIsSent"
-msgid "What is sent"
-msgstr "会发送什么"
-
-#. Error.
-#, fuzzy
-msgctxt "usage.loadFailed"
-msgid "Could not load usage preference. No change has been made."
-msgstr "无法载入使用统计偏好。未做任何更改。"
-
-#. Error before a Try again button.
-#, fuzzy
-msgctxt "usage.onFailed"
-msgid "Couldn’t turn usage sharing on."
-msgstr "无法开启使用情况共享。"
-
-#. Error before a Try again button.
-#, fuzzy
-msgctxt "usage.offFailed"
-msgid "Couldn’t turn usage sharing off."
-msgstr "无法关闭使用情况共享。"
-
-#. Group heading.
-#, fuzzy
-msgctxt "usage.title"
-msgid "Usage sharing"
-msgstr "使用统计共享"
-
-#. Setting.
-#, fuzzy
-msgctxt "usage.share"
-msgid "Share a daily usage count"
-msgstr "共享每日使用计数"
-
-#. Setting help.
-#, fuzzy
-msgctxt "usage.shareHelp"
-msgid "Off unless you choose to enable it. Contributes one installation per UTC day while the app is running, including in the tray, to our public community chart."
-msgstr "除非你选择启用，否则保持关闭。应用运行期间（包括在托盘中），每个 UTC 日计为一个安装，计入我们公开的社区图表。"
-
-#. Terms.
-#, fuzzy
+#| msgid "One check-in per UTC day, sent at startup or day rollover. If it does not get through, the same token is offered again once a minute, at most 10 times that day, and never for a past day. Only a token that changes daily is sent. No account details, inventory, screenshots, hardware identifiers, or activity events. Turning this off stops future check-ins; previous aggregate counts remain."
 msgctxt "usage.terms1"
-msgid "One check-in per UTC day, sent at startup or day rollover. If it does not get through, the same token is offered again once a minute, at most 10 times that day, and never for a past day. Only a token that changes daily is sent. No account details, inventory, screenshots, hardware identifiers, or activity events. Turning this off stops future check-ins; previous aggregate counts remain."
+msgid "One check-in per UTC day, sent at startup or day rollover. If it does not get through, the same token is offered again once a minute, at most 10 times that day, and never for a past day. Only a token that changes daily is sent. Choosing Nothing stops future check-ins; previous aggregate counts remain."
 msgstr "每个 UTC 日签到一次，在启动或日期切换时发送。如果发送失败，会每分钟重新提交同一个令牌，当天最多 10 次，并且从不补发过去的日期。只发送每日更换的令牌。不包含账户信息、仓库、截图、硬件标识或活动事件。关闭此项会停止之后的签到；之前的汇总计数会保留。"
-
-#. Terms, before a link. Keep the trailing space.
-#, fuzzy
-msgctxt "usage.terms2"
-msgid "Delivery exposes your IP address to the hosting infrastructure. See the "
-msgstr "发送过程会让托管基础设施看到你的 IP 地址。保留详情请参阅"
 
 #. Link text.
 #, fuzzy
@@ -10769,10 +10980,22 @@ msgctxt "problems.keep"
 msgid "Keep a problem history"
 msgstr ""
 
-#. Setting help.
+#. Setting help. One of the next two sentences may follow.
 msgctxt "problems.keepHelp"
-msgid "On unless you turn it off. When part of TennoWorth fails, it notes a short code on this computer to help explain what went wrong. TennoWorth never sends this history on its own; a bug report includes it only if you choose to. Turning it off deletes it."
+msgid "On unless you turn it off. When part of TennoWorth fails, it notes a short code on this computer to help explain what went wrong. Turning it off deletes it."
 msgstr ""
+
+#. Follows the setting help.
+#, fuzzy
+msgctxt "problems.notShared"
+msgid "Your sharing level does not send it. A bug report includes it only if you choose to."
+msgstr "你的共享级别不会发送它。只有在你选择时，错误报告才会包含它。"
+
+#. Follows the setting help.
+#, fuzzy
+msgctxt "problems.shared"
+msgid "Your sharing level sends the codes once a day; turning this off stops that too. A bug report includes the history only if you choose to."
+msgstr "你的共享级别每天发送一次代码；关闭此项也会停止发送。只有在你选择时，错误报告才会包含记录。"
 
 #. Setting.
 msgctxt "problems.recorded"
@@ -10866,7 +11089,7 @@ msgstr ""
 
 #. Notice text.
 msgctxt "crash.body"
-msgid "A short code for the crash was kept on this computer. You can review a report before deciding whether to send it. Nothing has been sent."
+msgid "A short code for the crash was kept on this computer. You can review a report before deciding whether to send it. This report has not been sent."
 msgstr ""
 
 #. Button. Opens Send feedback.
@@ -12422,10 +12645,11 @@ msgctxt "riven.rate.cancel"
 msgid "Cancel"
 msgstr ""
 
-#. Shown when a rating is tried with price sharing off.
+#. Shown when a rating is tried without sharing prices. {level} is the sharing level’s name.
+#, fuzzy
 msgctxt "riven.rate.needsSharing"
-msgid "Turn on price sharing in Settings to rate verdicts."
-msgstr ""
+msgid "Choose “{level}” or higher under Sharing in Settings to rate verdicts."
+msgstr "要给评价打分，请在设置的“共享”中选择“{level}”或更高级别。"
 
 #. After a rating is sent.
 msgctxt "riven.rate.thanks"
@@ -15833,26 +16057,26 @@ msgstr "撤销上一次"
 #. Checkbox label under the picture.
 #, fuzzy
 msgctxt "report.blackout"
-msgid "Other players' names are blacked out. This picture will be public."
-msgstr "其他玩家的名字已涂黑。此图片将公开。"
+msgid "Other players' names are blacked out."
+msgstr "其他玩家的名字已涂黑。"
 
 #. Shown in place of the picture when No picture is chosen.
 #, fuzzy
 msgctxt "report.noPicture"
-msgid "Only the facts below and your note are posted."
-msgstr "只会发布下面的信息和你的备注。"
+msgid "Only the facts below and your note are sent."
+msgstr "只会发送下面的信息和你的备注。"
 
 #. Notice when the window picture failed.
 #, fuzzy
 msgctxt "report.pictureFailed"
-msgid "Couldn’t take a picture of the window. The report can still be posted with the facts and your note."
-msgstr "无法拍摄窗口画面。仍可只用信息和备注发布报告。"
+msgid "Couldn’t take a picture of the window. The report can still be sent with the facts and your note."
+msgstr "无法拍摄窗口画面。仍可只用信息和备注发送报告。"
 
 #. Accessible description of the picture preview.
 #, fuzzy
 msgctxt "report.pictureAlt"
-msgid "The picture that will be posted"
-msgstr "将要发布的图片"
+msgid "The picture that will be sent"
+msgstr "将要发送的图片"
 
 #. Label above the list of facts.
 #, fuzzy
@@ -15959,8 +16183,167 @@ msgstr "保存报告"
 #. Fine print under the send buttons.
 #, fuzzy
 msgctxt "report.public"
-msgid "Public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
-msgstr "公开：任何人都能阅读该 issue，并原样看到上面的图片。你需要 GitHub 账号，新的匿名账号也可以。不会包含你的 warframe.market 名称和游戏账号。"
+msgid "Post on GitHub is public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
+msgstr "发布到 GitHub 是公开的：任何人都能阅读该 issue，并原样看到上面的图片。你需要 GitHub 账号，新的匿名账号也可以。不会包含你的 warframe.market 名称和游戏账号。"
+
+#. Fine print under the send buttons: who can read a report sent with Send, and for how long.
+#, fuzzy
+msgctxt "report.private"
+msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "“发送”不会公开：报告会送到 TennoWorth 的维护者；未经你同意，维护者绝不会把你的文字或图片复制到公开的 issue。Cloudflare 负责传输，技术上可以读取内容。图片和你的 Discord 名称在 90 天后删除，其余内容在一年后删除；服务器备份可能会保留更久。"
+
+#. Label of the optional field for a name to reply to.
+#, fuzzy
+msgctxt "report.contact"
+msgid "Discord name"
+msgstr "Discord 名称"
+
+#. Hint after the Discord name label.
+#, fuzzy
+msgctxt "report.contactHint"
+msgid "optional, for a reply"
+msgstr "可选，用于回复"
+
+#. Text under the Discord name field. Send is the button that sends the report privately.
+#, fuzzy
+msgctxt "report.contactHelp"
+msgid "Goes only with Send, never to GitHub, and is deleted after 90 days."
+msgstr "仅随“发送”提交，绝不会发到 GitHub，并在 90 天后删除。"
+
+#. Primary button: send the report privately to the maintainer.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.send"
+msgid "Send"
+msgstr "发送"
+
+#. The Send button while the report is on its way.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sending"
+msgid "Sending…"
+msgstr "正在发送…"
+
+#. The Send button after a failed send.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sendAgain"
+msgid "Send again"
+msgstr "重新发送"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.unconfirmed"
+msgid "Couldn’t confirm that the report arrived. Your report is still here, and sending it again never makes a copy. You can also post it on GitHub."
+msgstr "无法确认报告是否送达。报告仍在这里，重新发送绝不会产生副本。你也可以将它发布到 GitHub。"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.busy"
+msgid "TennoWorth can’t take more reports right now. Your report is still here: send it again later, or post it on GitHub."
+msgstr "TennoWorth 目前无法接收更多报告。你的报告仍在这里：请稍后重新发送，或发布到 GitHub。"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.refused"
+msgid "TennoWorth couldn’t accept this report. Try a shorter note or no picture, or post it on GitHub."
+msgstr "TennoWorth 无法接受此报告。请缩短备注或不附图片再试，或发布到 GitHub。"
+
+#. Error after sending a report the player changed since an earlier try. Send again is the button.
+#, fuzzy
+msgctxt "report.failed.earlier"
+msgid "This report already arrived, with the code {code}, but maybe without your last changes. Send again sends this version as a new report."
+msgstr "此报告已送达，代码为 {code}，但可能不含你最后的更改。“重新发送”会将此版本作为新报告发送。"
+
+#. Follows the error after a failed send with a picture. No picture is a button in the report.
+#, fuzzy
+msgctxt "report.failed.slow"
+msgid "If your connection is slow, No picture makes the report much smaller."
+msgstr "如果网络较慢，不附图片会让报告小很多。"
+
+#. Status above the Send, Post on GitHub and Save buttons while they are off for a moment.
+#, fuzzy
+msgctxt "report.waiting"
+msgid "Reading the app state. The buttons work once all of it is shown."
+msgstr "正在读取应用状态。全部显示后按钮即可使用。"
+
+#. Message after the player closed a report while it was being saved.
+#, fuzzy
+msgctxt "report.closedUnsaved"
+msgid "Couldn’t save the report you closed: {error}"
+msgstr "无法保存你关闭的报告：{error}"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.sent"
+msgid "The report you closed arrived, with the code {code}."
+msgstr "你关闭的报告已送达，代码为 {code}。"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.unconfirmed"
+msgid "Couldn’t confirm that the report you closed arrived."
+msgstr "无法确认你关闭的报告是否送达。"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.earlier"
+msgid "The report you closed already arrived, with the code {code}, but maybe without your last changes."
+msgstr "你关闭的报告此前已送达，代码为 {code}，但可能不含你最后的更改。"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.refused"
+msgid "TennoWorth couldn’t accept the report you closed."
+msgstr "TennoWorth 无法接受你关闭的报告。"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.busy"
+msgid "TennoWorth can’t take more reports right now, so the report you closed did not arrive."
+msgstr "TennoWorth 目前无法接收更多报告，因此你关闭的报告未送达。"
+
+#. After a failed send, with the saved file’s path.
+#, fuzzy
+msgctxt "report.failed.saved"
+msgid "A copy is saved at {path}."
+msgstr "副本已保存到 {path}。"
+
+#. Title rail after sending the report.
+#, fuzzy
+msgctxt "report.done.sent"
+msgid "Sent"
+msgstr "已发送"
+
+#. Text after sending the report.
+#, fuzzy
+msgctxt "report.sentThanks"
+msgid "Thank you. Your report reached TennoWorth’s maintainer. It is not public."
+msgstr "谢谢。你的报告已送达 TennoWorth 的维护者，不会公开。"
+
+#. After a report was sent without its picture.
+#, fuzzy
+msgctxt "report.sentNoPicture"
+msgid "The picture did not fit and was not sent."
+msgstr "图片放不下，未发送。"
+
+#. Follows “The picture did not fit and was not sent.”, with the saved file’s path.
+#, fuzzy
+msgctxt "report.sentCopy"
+msgid "The whole report, picture included, is saved at {path}."
+msgstr "包含图片的完整报告已保存到 {path}。"
+
+#. Label before the short code of a sent report.
+#, fuzzy
+msgctxt "report.sentCode"
+msgid "Report code"
+msgstr "报告代码"
+
+#. Text under the report code.
+#, fuzzy
+msgctxt "report.sentHow"
+msgid "Quote this code on Discord to ask about your report or have it deleted."
+msgstr "在 Discord 上提供此代码，即可询问你的报告或要求将其删除。"
 
 #. Fine print while no type is chosen.
 #, fuzzy
@@ -16015,6 +16398,18 @@ msgstr "已在浏览器中打开 issue 表单，标题、信息和备注都已�
 msgctxt "report.step.openedAdd"
 msgid "Issue #{number} opened in your browser."
 msgstr "已在浏览器中打开 issue #{number}。"
+
+#. Step 1 after posting, when the browser could not be opened. The link field is under the steps.
+#, fuzzy
+msgctxt "report.step.link"
+msgid "Open the link below in your browser."
+msgstr "在浏览器中打开下面的链接。"
+
+#. Follows the step above. Copying the link replaces the picture or the text on the clipboard. {button} is the name of a button below the steps.
+#, fuzzy
+msgctxt "report.step.linkCopy"
+msgid "If you copy it, press {button} before you paste on GitHub."
+msgstr "如果你复制了链接，请先按“{button}”，再到 GitHub 上粘贴。"
 
 #. Step 2 after posting.
 #, fuzzy
@@ -16175,8 +16570,8 @@ msgstr "打开它并添加评论，而不是发布新报告。"
 #. Website: fine print in the report sheet.
 #, fuzzy
 msgctxt "report.site.public"
-msgid "Opens GitHub · Reports are public · You need a GitHub account; a new anonymous one is fine."
-msgstr "将打开 GitHub · 报告是公开的 · 你需要 GitHub 账号，新的匿名账号也可以。"
+msgid "Post on GitHub is public and needs a GitHub account; a new anonymous one is fine."
+msgstr "发布到 GitHub 是公开的，并且需要 GitHub 账号，新的匿名账号也可以。"
 
 #. Website button: copy the report text, for Discord.
 #, fuzzy
@@ -16341,6 +16736,12 @@ msgctxt "faq.local.a2"
 msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with."
 msgstr "没有网站分析。可选的桌面版使用统计共享在你启用之前是关闭的，价格共享也是如此；价格共享会发送你用白金进行的交易中的物品和价格，但绝不发送你的交易对象。"
 
+#. FAQ answer. Keep the tags and the technical names in <code>.
+#, fuzzy
+msgctxt "faq.local.sent"
+msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own."
+msgstr "只有当你自己发送、发布或复制时，报告才会离开。“发送”会通过 Cloudflare 将报告送到 TennoWorth 的维护者，绝不会公开；Cloudflare 技术上可以读取内容。报告包含预览中显示的内容，其中可能包括你拥有的物品。"
+
 #. Question.
 #, fuzzy
 msgctxt "faq.verify.q"
@@ -16392,8 +16793,8 @@ msgstr "不会去任何我们控制的地方。桌面版应用扫描游戏，并
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.data.a2"
-msgid "No TennoWorth accounts or website analytics. Desktop usage counting is optional and off by default. Only a daily token is sent after you enable it in Settings; inventory stays local."
-msgstr "没有 TennoWorth 账户，也没有网站分析。桌面版使用计数是可选的，默认关闭。只有在你于设置中启用后，才会发送每日令牌；仓库始终保存在本地。"
+msgid "No TennoWorth accounts or website analytics. Sharing from the desktop app is optional and off by default. You choose a level in Settings: a daily count that the app ran, then the prices of your platinum trades, then codes for what broke in the app. Inventory stays local."
+msgstr "没有 TennoWorth 账户，也没有网站分析。桌面应用的共享是可选的，默认关闭。你在设置中选择级别：应用运行过的每日计数，然后是你的白金交易价格，然后是应用中出错部分的代码。仓库始终保存在本地。"
 
 #. Column heading.
 #, fuzzy

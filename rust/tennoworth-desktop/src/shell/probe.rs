@@ -61,9 +61,9 @@ const PROBE_JS: &str = r#"(function(){
   }
   function checkDomain() {
     R.domainOperations = [];
-    return invk('get_usage_preferences').then(function(status){
-      if (!status || status.enabled !== false || status.available !== false) throw new Error('Probe usage reporting was not disabled');
-      return invk('set_usage_preferences', { enabled: true });
+    return invk('get_sharing').then(function(status){
+      if (!status || status.level !== 'nothing' || status.available !== false) throw new Error('Probe usage reporting was not disabled');
+      return invk('set_sharing_level', { level: 'diagnostics' });
     }).then(function(result){
       if (typeof result !== 'string' || result.indexOf('ERR:') !== 0) throw new Error('Probe allowed usage opt-in');
       return invk('get_setting', { key: 'usage.daily-v1' });

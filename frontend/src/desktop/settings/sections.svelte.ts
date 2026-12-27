@@ -7,10 +7,10 @@ export const SETTINGS_SECTIONS = ['scan', 'selling', 'overlay', 'notifications',
 export type SettingsSectionId = typeof SETTINGS_SECTIONS[number];
 
 /** A deep link may name a group inside a section. */
-export type SettingsTarget = SettingsSectionId | 'price-sharing';
+export type SettingsTarget = SettingsSectionId | 'sharing';
 
 export function sectionOf(target: SettingsTarget): SettingsSectionId {
-  return target === 'price-sharing' ? 'privacy' : target;
+  return target === 'sharing' ? 'privacy' : target;
 }
 
 export function parseCollapsed(raw: string | null): SettingsSectionId[] {

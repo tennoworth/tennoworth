@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/svelte';
+import { render, screen, within } from '@testing-library/svelte';
 import { afterEach, expect, it, vi } from 'vitest';
 import Toast, { type ToastMessage } from './Toast.svelte';
 
@@ -52,4 +52,10 @@ it('leaves focus alone when a toast goes while the player is elsewhere', async (
   await view.rerender({ toasts: [], subject: () => null });
   await frame();
   expect(document.activeElement).toBe(elsewhere);
+});
+
+it('gives a message its own words in the accessibility tree, beside Dismiss', () => {
+  page();
+  render(Toast, { props: { toasts: [error] } });
+  expect(within(screen.getByRole('alert')).getByRole('paragraph').textContent).toBe(error.text);
 });

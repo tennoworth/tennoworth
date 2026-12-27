@@ -125,3 +125,16 @@ it('brings back a covered failure when the check that covered it is resolved', (
   vi.advanceTimersByTime(4500);
   expect(queue.toasts.map(toast => toast.text)).toEqual(['Couldn’t toggle: offline']);
 });
+
+it('keeps every lasting message until it is dismissed, and lets a success fade', () => {
+  vi.useFakeTimers();
+  const queue = createToastQueue(4500, { lasting: true });
+  queue.push('first closed report', 'error');
+  queue.push('second closed report', 'error');
+  queue.push('sent without its picture', 'info');
+  queue.push('sent', 'success');
+  vi.advanceTimersByTime(60_000);
+  expect(queue.toasts.map(toast => toast.text)).toEqual(['first closed report', 'second closed report', 'sent without its picture']);
+  queue.dismiss(queue.toasts[0].id);
+  expect(queue.toasts).toHaveLength(2);
+});

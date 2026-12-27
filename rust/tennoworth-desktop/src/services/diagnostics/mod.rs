@@ -1,8 +1,8 @@
-//! A short history of what went wrong, kept on this computer only.
+//! A short history of what went wrong, kept on this computer.
 //!
 //! Nothing here sends anything, and nothing here can hold text: `record` takes a
-//! closed `Problem` (see `codes.rs`). It is separate from `telemetry/`, which
-//! holds what a user opted in to sending.
+//! closed `Problem` (see `codes.rs`). For players who chose the Diagnostics
+//! level, `telemetry/problems.rs` reads it through `history` and sends the codes.
 //!
 //! One thread owns the file. Records, Clear and turning the history off reach it
 //! through one queue and are handled in order. It also keeps its own on/off
@@ -13,7 +13,8 @@ mod crash;
 mod store;
 
 pub use codes::{
-    ComponentState, ComponentStates, FrontendFailure, Problem, ProblemCode, ProblemHistory,
+    AppVersion, ComponentState, ComponentStates, FrontendFailure, Problem, ProblemCode,
+    ProblemHistory,
 };
 
 use codes::Hour;
@@ -100,7 +101,15 @@ pub fn end_session() {
 
 pub fn resume_session() {
     if let Some(recorder) = RECORDER.get() {
-        recorder.session.resume(&recorder.recording);
+        recorder.resume();
+    }
+}
+
+/// While sharing codes was stopped and nowhere could keep that choice, note no
+/// problem at all: a later run could not tell it from one that may be sent.
+pub fn pause(paused: bool) {
+    if let Some(recorder) = RECORDER.get() {
+        recorder.pause(paused);
     }
 }
 
@@ -204,6 +213,7 @@ struct Recorder {
     recording: Arc<AtomicBool>,
     session: Arc<Session>,
     crash_notice: Arc<AtomicBool>,
+    paused: AtomicBool,
 }
 
 impl Recorder {
@@ -252,19 +262,41 @@ impl Recorder {
             recording: Arc::new(AtomicBool::new(enabled)),
             session: Arc::new(Session::new(dir)),
             crash_notice: Arc::default(),
+            paused: AtomicBool::default(),
         };
         (recorder, messages)
     }
 
+    fn pause(&self, paused: bool) {
+        if self.paused.swap(paused, Ordering::AcqRel) == paused {
+            return;
+        }
+        if paused {
+            self.session.end();
+        } else {
+            self.resume();
+        }
+    }
+
+    fn resume(&self) {
+        if !self.paused.load(Ordering::Acquire) {
+            self.session.resume(&self.recording);
+        }
+    }
+
+    fn records(&self) -> bool {
+        self.recording.load(Ordering::Acquire) && !self.paused.load(Ordering::Acquire)
+    }
+
     /// Called from the panic hook: no queue and no locks.
     fn note_panic(&self, location: Option<(&str, u32)>) {
-        if self.recording.load(Ordering::Acquire) {
+        if self.records() {
             self.session.note_panic(location);
         }
     }
 
     fn record(&self, problem: Problem) {
-        if self.recording.load(Ordering::Acquire) {
+        if self.records() {
             let _ = self.queue.try_send(Message::Record(problem));
         }
     }
@@ -579,6 +611,25 @@ mod tests {
         flush(&recorder);
         assert_eq!(count(&recorder), 0);
         assert!(!dir.path().join("diagnostics.json").exists());
+    }
+
+    #[test]
+    fn a_paused_recorder_leaves_no_trace_of_what_happens() {
+        let dir = tempfile::tempdir().unwrap();
+        let recorder = start(&dir);
+        recorder.pause(true);
+        recorder.record(Problem::new(ProblemCode::ScanBusy));
+        recorder.note_panic(Some(("src/main.rs", 1)));
+        recorder.resume();
+        flush(&recorder);
+        assert_eq!(count(&recorder), 0);
+        assert!(!dir.path().join("crash.json").exists());
+        assert!(!dir.path().join("session.marker").exists());
+        recorder.pause(false);
+        assert!(dir.path().join("session.marker").exists());
+        recorder.record(Problem::new(ProblemCode::ScanBusy));
+        flush(&recorder);
+        assert_eq!(count(&recorder), 1);
     }
 
     #[test]

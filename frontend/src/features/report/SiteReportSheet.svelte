@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { tick, untrack } from 'svelte';
-  import type { OpenIssue, OpenReports } from '../../contracts/desktop';
+  import { tick } from 'svelte';
+  import type { OpenIssue, OpenReports, PrivateReport } from '../../contracts/desktop';
   import type { MessageKey } from '../../i18n/en';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
-  import { roving } from '../../ui/keyboard-actions';
-  import { alreadyReported, issueLink, issueUrl, reportText, REPORT_TYPES, rowFacts, type Fact, type IssueFields, type ReportItem, type ReportType } from './report';
+  import { busy, roving } from '../../ui/keyboard-actions';
+  import { alreadyReported, issueLink, issueUrl, MAX_CONTACT, newReportRef, privateReport, reportCode, reportText, REPORT_TYPES, rowFacts, sendOutcome, type Fact, type IssueFields, type ReportItem, type ReportType, type SendOutcome } from './report';
 
   // The site has no window picture: the page is public, and the figures in
   // the row say what the visitor saw.
@@ -18,6 +18,7 @@
   }
   let { context, version, find }: Props = $props();
   const LONG_PRESS_MS = 550;
+  const SEND_TIMEOUT_MS = 40_000;
 
   let dialog: HTMLDialogElement;
   let opener: HTMLElement | null = null;
@@ -27,6 +28,14 @@
   let note = $state('');
   let unticked = $state(new Set<string>());
   let open = $state<OpenReports | null>(null);
+  let pageFacts = $state.raw<Fact[]>([]);
+  let ref = $state('');
+  let contact = $state('');
+  let sending = $state(false);
+  let sent = $state(false);
+  let failed = $state<{ outcome: Exclude<SendOutcome, 'sent'>; code: string } | null>(null);
+  // What went before under this reference and may have been kept.
+  let unconfirmed: string[] = [];
   let copied = $state<'done' | 'failed' | null>(null);
   let loaded = false;
 
@@ -43,6 +52,7 @@
     row = { name, item, facts: target ? rowFacts(target) : [] };
     type = item || !target ? 'wrong' : 'broke';
     note = ''; typedItem = ''; unticked = new Set(); copied = null;
+    pageFacts = [...context(), { key: 'Site version', value: version }]; ref = newReportRef(); contact = ''; sending = false; sent = false; failed = null; unconfirmed = [];
     if (!loaded) {
       loaded = true;
       void fetch('/open-reports.json').then((r) => (r.ok ? r.json() : null)).then((v: OpenReports | null) => { open = v; }, () => { open = null; });
@@ -106,6 +116,7 @@
     return date ? t('report.openedOn', { name, date }) : t('report.openedAbout', { name });
   }
   const factId = (f: Fact, i: number) => `${i}|${f.key}`;
+  const pageId = (f: Fact) => `page|${f.key}`;
   function toggle(id: string, on: boolean) {
     const next = new Set(unticked);
     if (on) next.delete(id); else next.add(id);
@@ -120,8 +131,8 @@
     const sent = facts.filter((f, i) => !f.private && !unticked.has(factId(f, i)));
     return {
       type, item, subject: name, note,
-      groups: [...(name ? [{ title: row.name ? `Row · ${name}` : name, facts: sent }] : []), { title: 'Page', facts: untrack(() => context()) }],
-      surface: 'Website', version, os: null,
+      groups: [...(name ? [{ title: row.name ? `Row · ${name}` : name, facts: sent }] : []), { title: 'Page', facts: pageFacts.filter((f) => !unticked.has(pageId(f))) }],
+      surface: 'Website', version: unticked.has(pageId({ key: 'Site version', value: '' })) ? 'Not given' : version, os: null,
     };
   });
   let link = $derived(fields ? issueLink(fields) : null);
@@ -136,23 +147,70 @@
       copied = 'failed';
     }
   }
+  async function deliver(report: PrivateReport): Promise<number | null> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
+    try {
+      const response = await fetch('/api/feedback/report', { method: 'POST', credentials: 'omit', redirect: 'error', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(report), signal: controller.signal });
+      return response.status;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  async function send() {
+    if (!fields || sending) return;
+    sending = true;
+    failed = null;
+    const report = privateReport(fields, { ref, surface: 'website', contact, picture: null });
+    const version = JSON.stringify(report);
+    const outcome = sendOutcome(await deliver(report), unconfirmed.some((earlier) => earlier !== version));
+    sending = false;
+    if (outcome !== 'sent') {
+      failed = { outcome, code: reportCode(ref) };
+      if (outcome === 'unconfirmed') unconfirmed.push(version);
+      if (outcome === 'earlier') { ref = newReportRef(); unconfirmed = []; }
+      return;
+    }
+    sent = true;
+    await tick();
+    dialog.querySelector<HTMLElement>('header button')?.focus();
+  }
   function close() {
-    dialog.close();
+    if (!sending) dialog.close();
   }
   function closed() {
+    // Closing now would lose the note if the send fails. A browser can close
+    // the sheet on a second Escape or a back gesture whatever the page asks.
+    if (sending) { dialog.showModal(); return; }
     row = null;
     if (opener?.isConnected) opener.focus();
     opener = null;
   }
 </script>
 
-<dialog bind:this={dialog} class="cryptobox site-report" aria-labelledby="site-report-title" onclose={closed}>
-  {#if row}
+<dialog bind:this={dialog} class="cryptobox site-report" aria-labelledby="site-report-title" oncancel={(event) => { if (sending) event.preventDefault(); }} onclose={closed}>
+  {#if row && sent}
     <form method="dialog">
       <header>
-        <h3 id="site-report-title">{row.name ? t('report.site.title', { name: row.name }) : t('report.site.blankTitle')}</h3>
+        <h3 id="site-report-title">{t('report.done.sent')}</h3>
         <button type="submit" class="btn">{t('report.close')}</button>
       </header>
+      <p>{t('report.sentThanks')}</p>
+      <div class="note">
+        <span class="caption">{t('report.sentCode')}</span>
+        <p class="code">{reportCode(ref)}</p>
+      </div>
+      <p>{t('report.sentHow')} <a href="https://discord.gg/rTEsjdk8hy" target="_blank" rel="noopener noreferrer">Discord</a></p>
+    </form>
+  {:else if row}
+    <form method="dialog" onsubmit={(event) => event.preventDefault()}>
+      <header>
+        <h3 id="site-report-title">{row.name ? t('report.site.title', { name: row.name }) : t('report.site.blankTitle')}</h3>
+        <button type="button" class="btn" {@attach busy(() => sending)} onclick={close}>{t('report.close')}</button>
+      </header>
+      <div class="fields" inert={sending}>
       <div class="ui-segmented type-choice" role="group" aria-label={t('report.type')} {@attach roving()}>
         {#each REPORT_TYPES as value (value)}
           <button type="button" aria-pressed={type === value} onclick={() => (type = value)}>{t(TYPE_LABEL[value])}</button>
@@ -164,13 +222,19 @@
           <input class="ui-input" type="text" bind:value={typedItem} placeholder={t('report.site.itemPlaceholder')} />
         </label>
       {/if}
-      {#if facts.length}
+      {#if facts.length || pageFacts.length}
         <fieldset class="facts">
           <legend class="caption">{t('report.facts')}</legend>
           {#each facts as fact, i (i)}
             <label class="fact">
               <input type="checkbox" disabled={fact.private} checked={!fact.private && !unticked.has(factId(fact, i))} onchange={(e) => toggle(factId(fact, i), e.currentTarget.checked)} />
               <span class="k">{fact.key}</span><span class="v">{fact.private ? t('report.hidden') : fact.value}</span>
+            </label>
+          {/each}
+          {#each pageFacts as fact (fact.key)}
+            <label class="fact">
+              <input type="checkbox" checked={!unticked.has(pageId(fact))} onchange={(e) => toggle(pageId(fact), e.currentTarget.checked)} />
+              <span class="k">{fact.key}</span><span class="v">{fact.value}</span>
             </label>
           {/each}
         </fieldset>
@@ -188,12 +252,23 @@
         <span class="caption">{t('report.note')} <span class="opt">({t('report.noteOptional')})</span></span>
         <textarea class="ui-input" rows="3" bind:value={note} placeholder={t(PROMPT[type])}></textarea>
       </label>
+      <div class="note">
+        <label class="contact">
+          <span class="caption">{t('report.contact')} <span class="opt">({t('report.contactHint')})</span></span>
+          <input class="ui-input" type="text" autocomplete="off" spellcheck="false" maxlength={MAX_CONTACT} bind:value={contact} aria-describedby="site-report-contact-help" />
+        </label>
+        <p class="fine" id="site-report-contact-help">{t('report.contactHelp')}</p>
+      </div>
+      </div>
+      <p class="fine">{t('report.private')}</p>
       <p class="fine">{t('report.site.public')}</p>
+      {#if failed}<p class="err" role="alert">{t(`report.failed.${failed.outcome}`, { code: failed.code })}</p>{/if}
       <p class="fine" aria-live="polite">{#if copied === 'done'}{t('report.site.copied')} <a href="https://discord.gg/rTEsjdk8hy" target="_blank" rel="noopener noreferrer">Discord</a>{:else if copied === 'failed'}{t('report.site.copyFailed')}{/if}</p>
       <footer>
-        <button type="button" class="btn" onclick={close}>{t('report.point.cancel')}</button>
+        <button type="button" class="btn" {@attach busy(() => sending)} onclick={close}>{t('report.point.cancel')}</button>
         <button type="button" class="btn" onclick={copy}>{t('report.site.copy')}</button>
-        {#if link}<a class="btn primary" href={link.url} target="_blank" rel="noopener noreferrer" onclick={() => setTimeout(close)}>{t('report.post')}</a>{/if}
+        {#if link}<a class="btn" href={link.url} target="_blank" rel="noopener noreferrer" {@attach busy(() => sending)} onclick={() => setTimeout(close)}>{t('report.post')}</a>{/if}
+        <button type="button" class="btn primary" {@attach busy(() => sending)} onclick={send}>{t(sending ? 'report.sending' : failed ? 'report.sendAgain' : 'report.send')}</button>
       </footer>
     </form>
   {/if}
@@ -215,6 +290,11 @@
   .matches { display: flex; flex-direction: column; gap: var(--s1); }
   .matches .num { font-family: var(--font-mono); }
   .site-report .note { text-transform: none; letter-spacing: 0; color: var(--fg); font-size: var(--text-control); }
+  .fields { display: flex; flex-direction: column; gap: inherit; min-width: 0; }
+  .site-report .note { display: flex; flex-direction: column; gap: var(--s2); }
+  .site-report .contact { text-transform: none; letter-spacing: 0; color: var(--fg); font-size: var(--text-control); }
+  .site-report p { margin: 0; }
+  .code { font: 600 var(--text-section)/var(--leading-body) var(--font-mono); user-select: all; }
   .note textarea { min-height: 4.5rem; resize: vertical; }
   .fine { margin: 0; color: var(--muted); font-size: var(--text-caption); line-height: var(--leading-body); }
   .site-report footer { flex-wrap: wrap; }

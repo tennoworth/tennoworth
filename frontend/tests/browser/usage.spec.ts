@@ -46,14 +46,14 @@ for (const mode of ['light', 'dark'] as const) {
     }
     await page.goto('/?preview-desktop&sample');
     await page.locator('.sidebar').getByRole('button', { name: /^Settings/ }).click();
-    const checkbox = page.getByRole('checkbox', { name: /Share a daily usage count/ });
-    await expect(checkbox).toBeDisabled();
-    await expect(checkbox).not.toBeChecked();
+    const sharing = page.locator('#settings-sharing');
+    for (const level of await sharing.getByRole('radio').all()) await expect(level).toBeDisabled();
+    await expect(sharing.getByRole('radio', { name: /^Nothing/ })).toBeChecked();
     for (const width of [320, 760, 1440]) {
       await page.setViewportSize({ width, height: 480 });
-      await checkbox.scrollIntoViewIfNeeded();
+      await sharing.scrollIntoViewIfNeeded();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      await page.locator('section', { has: checkbox }).screenshot({ path: testInfo.outputPath(`settings-${mode}-${width}.png`) });
+      await sharing.screenshot({ path: testInfo.outputPath(`settings-${mode}-${width}.png`) });
     }
   });
 }
