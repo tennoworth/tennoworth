@@ -101,5 +101,6 @@ export function previewProtection(evaluate: Evaluate, market: Market, account: P
     goal_unresolved: held.goal_unresolved, conflicts: listings.conflicts, may_conflict: listings.may_conflict, listings_unchecked: listings.listings_unchecked, listings_checked: listings.listings_checked, unchecked_why: listings.unchecked_why,
     rows: held.rows, protectable: held.protectable, unknown: held.unknown, unchecked: held.unchecked,
     own_sets: held.own_sets,
+    previous: inventory.previous?.length ? holdings(evaluate, market, account, inventory.previous, scan === 'missing' ? 'unverified' : scan).rows : {},
   };
 }

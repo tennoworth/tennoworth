@@ -2636,7 +2636,7 @@ msgctxt "table.unplaced"
 msgid "{count, plural, one {# copy the scan couldn't place} other {# copies the scan couldn't place}}"
 msgstr ""
 
-#. Own column: copies listed this session. Keep the leading " · ".
+#. Own column: copies of this row listed on warframe.market. Keep the leading " · ".
 #, fuzzy
 msgctxt "table.listedCount"
 msgid " · listed {count}"
@@ -3667,11 +3667,17 @@ msgctxt "review.backToReview"
 msgid "Back to review"
 msgstr "返回確認"
 
-#. Option and summary: no set chosen to keep parts for.
+#. Summary: no set chosen to keep parts for.
 #, fuzzy
 msgctxt "keep.noGoal"
 msgid "No saved crafting goal"
 msgstr "沒有已儲存的製作目標"
+
+#. Option: choose no set to keep parts for.
+#, fuzzy
+msgctxt "keep.goalNone"
+msgid "No crafting goal"
+msgstr "無製作目標"
 
 #. Option: a saved set whose parts are unknown.
 #, fuzzy
@@ -3715,11 +3721,11 @@ msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "無法儲存副本規則。請再試一次。"
 
-#. Error.
+#. Error, when a quantity was typed but no item chosen.
 #, fuzzy
-msgctxt "keep.quantityRange"
-msgid "Choose an item and a whole quantity from 0 to 1000000."
-msgstr "請選擇物品，並輸入 0 到 1000000 之間的整數數量。"
+msgctxt "keep.chooseItemFor"
+msgid "Choose the item to keep extra copies of, or clear the quantity."
+msgstr "請選擇要額外保留的物品，或清空數量。"
 
 #. Error.
 #, fuzzy
@@ -3968,9 +3974,10 @@ msgstr "選擇一次，套用到整個倉庫。"
 
 #. Field label.
 #, fuzzy
+#| msgid "Copies of every item · applies immediately"
 msgctxt "keep.copiesOfEvery"
-msgid "Copies of every item · applies immediately"
-msgstr "每種物品的副本數 · 立即生效"
+msgid "Copies of every item"
+msgstr "每種物品的副本數"
 
 #. Field note.
 #, fuzzy
@@ -3978,11 +3985,25 @@ msgctxt "keep.leveledNote"
 msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
 msgstr "已升級的副本會自動排除。額外物品規則和製作需求可以保留比此最低值更多的數量。"
 
-#. Warning.
+#. Error in the keep editor, beside Try again.
 #, fuzzy
+msgctxt "keep.readFailed"
+msgid "Your saved keep settings could not be read."
+msgstr "無法讀取你已儲存的保留設定。"
+
+#. Warning in the keep editor, above a checkbox that replaces them.
+#, fuzzy
+#| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
-msgstr "無法載入已儲存的物品規則。儲存會取代它們；請重新輸入所有你想保留的物品和製作目標。"
+msgid "Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them."
+msgstr "無法讀取你已儲存的物品規則和製作目標，取代之前將暫停上架。除非你取代它們，否則儲存不會更動它們。"
+
+#. Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.
+#, fuzzy
+#| msgid "Replace my saved rules with the ones entered here"
+msgctxt "keep.replaceSaved"
+msgid "Replace my saved item rules and crafting goal"
+msgstr "取代我已儲存的物品規則和製作目標"
 
 #. Field label.
 #, fuzzy
@@ -5017,6 +5038,12 @@ msgstr "有上架單變更 - 已更新計畫。請檢查批次後再送出。"
 msgctxt "listing.planRead"
 msgid "Orders read - plan updated with your live listings."
 msgstr "已讀取訂單 - 已依上架中的單更新計畫。"
+
+#. Review dialog error: warframe.market returned orders in a form the app does not understand, so nothing can be sent.
+#, fuzzy
+msgctxt "listing.ordersUnread"
+msgid "This version can't read {count} of your listings, so it can't tell what a send would replace. Check your orders on warframe.market."
+msgstr "此版本無法讀取您的 {count} 個掛單，因此無法判斷送出會取代什麼。請在 warframe.market 上查看您的訂單。"
 
 #. Review dialog warning.
 #, fuzzy
@@ -7096,6 +7123,12 @@ msgctxt "orders.signInAgain"
 msgid "Sign in again"
 msgstr "重新登入"
 
+#. Line above the listings: warframe.market returned some of the player's orders in a form the app does not understand. The item names may follow after a dot.
+#, fuzzy
+msgctxt "orders.unread"
+msgid "This version can't read {count, plural, one {# listing} other {# listings}}. Check your orders on warframe.market."
+msgstr "此版本無法讀取 {count, plural, other {# 個掛單}}。請在 warframe.market 上查看您的訂單。"
+
 #. In place of the table.
 #, fuzzy
 msgctxt "orders.none"
@@ -7420,6 +7453,18 @@ msgctxt "orders.drift.under"
 msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "低於市價（快照，可漲 {pct}%）"
 
+#. Health cell: as "may be above market", for a player with a price rule of their own.
+#, fuzzy
+msgctxt "orders.drift.overRule"
+msgid "may be above your price rule ({pct}% cut by the snapshot)"
+msgstr "可能高於你的定價規則（依快照降 {pct}%）"
+
+#. Health cell: as "may be under market", for a player with a price rule of their own.
+#, fuzzy
+msgctxt "orders.drift.underRule"
+msgid "may be under your price rule ({pct}% raise by the snapshot)"
+msgstr "可能低於你的定價規則（依快照漲 {pct}%）"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.thinTitle"
@@ -7670,6 +7715,12 @@ msgctxt "orders.drift.whyFloor"
 msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
 msgstr "上次快照的成交價低於 warframe.market 的最低價 {floor}p，因此你的 {price}p 賣價最低只能到 {floor}p——僅供參考，並非報價。"
 
+#. Tooltip; rule reads like "90-day median sale +1p".
+#, fuzzy
+msgctxt "orders.drift.whyRule"
+msgid "On the last snapshot your price rule ({rule}) gives {target}p (you: {price}p) - a starting point, not a quote."
+msgstr "依上次快照，你的定價規則（{rule}）得出 {target}p（你：{price}p）——僅供參考，並非報價。"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.drift.whyUnder"
@@ -7711,6 +7762,12 @@ msgstr "無法切換：{error}"
 msgctxt "orders.priceCap"
 msgid "Price {price}p is above the {cap}p cap."
 msgstr "價格 {price}p 超過 {cap}p 的上限。"
+
+#. Toast: the price typed is empty, zero or a fraction.
+#, fuzzy
+msgctxt "orders.priceWhole"
+msgid "Enter a whole number of platinum, {floor}p or more."
+msgstr "請輸入整數白金，至少 {floor}p。"
 
 #. Toast.
 #, fuzzy
@@ -8329,6 +8386,18 @@ msgstr "只保存在此裝置上。關閉後會刪除紀錄。"
 msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "無法載入交易紀錄：{error}"
+
+#. Error above the trade history, which still shows.
+#, fuzzy
+msgctxt "ledger.totalsFailed"
+msgid "Couldn't add up your totals: {error}"
+msgstr "無法計算總計：{error}"
+
+#. Tooltip of the dash shown in place of a total.
+#, fuzzy
+msgctxt "ledger.totalsUnknown"
+msgid "Unknown: your totals could not be added up"
+msgstr "未知：無法計算總計"
 
 #. Status while the trade record loads.
 #, fuzzy
@@ -17417,6 +17486,12 @@ msgstr ""
 msgctxt "gaming.tradeWith"
 msgid "with {player}"
 msgstr ""
+
+#. Under the Ledger list, before the tip, when there are more trades than it shows.
+#, fuzzy
+msgctxt "gaming.ledgerNewest"
+msgid "Showing the newest {count} trades; the desktop layout lists them all."
+msgstr "顯示最近的 {count} 筆交易；桌面版面會列出全部交易。"
 
 #. Ledger tip.
 msgctxt "gaming.ledgerTip"

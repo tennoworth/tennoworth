@@ -158,10 +158,9 @@ async function sentItems(page: import('@playwright/test').Page) {
 test('a fish under a keep rule offers its copies per fish, not per size', async ({ page }) => {
   await page.goto('/?preview-desktop&sample=sell-sizes');
   await page.getByRole('button', { name: 'Change what I keep', exact: true }).click();
-  const keep = page.getByLabel('Copies of every item · applies immediately', { exact: true });
+  const keep = page.getByLabel('Copies of every item', { exact: true });
   await keep.fill('1');
-  await keep.press('Tab');
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await page.getByRole('button', { name: 'Save keep rules', exact: true }).click();
   await expect(page.getByRole('region', { name: 'What I’m keeping', exact: true })).toContainText('1 copy of each item');
   const sent = await sentItems(page);
   // Glappid: 6 small and 2 large. The one copy kept is the fish's, taken

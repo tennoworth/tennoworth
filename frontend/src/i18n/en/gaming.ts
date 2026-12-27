@@ -77,6 +77,7 @@ export const GAMING = {
   'gaming.tradeTo': m('to {player}', 'Ledger row: who bought.'),
   'gaming.tradeFrom': m('from {player}', 'Ledger row: who sold.'),
   'gaming.tradeWith': m('with {player}', 'Ledger row: a trade without platinum.'),
+  'gaming.ledgerNewest': m('Showing the newest {count} trades; the desktop layout lists them all.', 'Under the Ledger list, before the tip, when there are more trades than it shows.'),
   'gaming.ledgerTip': m('Corrections, like plat per item or leaving a trade out, are in the desktop layout.', 'Ledger tip.'),
 
   'gaming.scanNow': m('Scan inventory now', 'Setup button.', 28),

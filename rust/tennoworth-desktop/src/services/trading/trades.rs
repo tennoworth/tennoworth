@@ -61,6 +61,8 @@ pub struct TradeDetected {
     pub trade: TradeEvent,
     /// Listings adjusted: (item name, new quantity or 0 = deleted).
     pub adjusted: Vec<(String, i64)>,
+    /// The ids of the listings this sale closed.
+    pub closed: Vec<String>,
 }
 
 /// Display-name → slug over the WFM catalog, lowercase keys. The game prints
@@ -334,13 +336,9 @@ fn orders_with_log(
     }
 }
 
-/// One side of a trade with each complete set in `sets` read as one line.
-pub(crate) fn side_lines(
-    items: &[TradeItem],
-    sets: &[LedgerSet],
-    side: ItemDirection,
-) -> Vec<LedgerLine> {
-    let items: Vec<LedgerItem> = items
+/// The items as the ledger rules read them.
+pub(super) fn ledger_items(items: &[TradeItem]) -> Vec<LedgerItem> {
+    items
         .iter()
         .filter_map(|item| {
             let direction = match item.direction.as_str() {
@@ -354,8 +352,16 @@ pub(crate) fn side_lines(
                 direction,
             })
         })
-        .collect();
-    trade_lines(&items, sets)
+        .collect()
+}
+
+/// One side of a trade with each complete set in `sets` read as one line.
+pub(crate) fn side_lines(
+    items: &[TradeItem],
+    sets: &[LedgerSet],
+    side: ItemDirection,
+) -> Vec<LedgerLine> {
+    trade_lines(&ledger_items(items), sets)
         .into_iter()
         .filter(|line| match line {
             LedgerLine::Item { direction, .. } | LedgerLine::Set { direction, .. } => {
@@ -747,6 +753,7 @@ fn follow_up_trade(app: &AppHandle, id: i64, trade: TradeEvent, scanned: &Scanne
     );
     let sets = market.ledger_sets();
     let mut adjusted: Vec<(String, i64)> = Vec::new();
+    let mut closed: Vec<String> = Vec::new();
     let mut follow_up: Vec<String> = Vec::new();
     let mut decided: Vec<(usize, LineOutcome)> = Vec::new();
 
@@ -809,6 +816,7 @@ fn follow_up_trade(app: &AppHandle, id: i64, trade: TradeEvent, scanned: &Scanne
                         &applied.done,
                     );
                     adjusted.extend(applied.adjusted);
+                    closed.extend(applied.closed);
                     follow_up.extend(applied.follow_up);
                 }
                 Some(Err(e)) => {
@@ -863,6 +871,7 @@ fn follow_up_trade(app: &AppHandle, id: i64, trade: TradeEvent, scanned: &Scanne
             id,
             trade,
             adjusted,
+            closed,
         },
     );
 }
@@ -894,10 +903,22 @@ pub(crate) fn set_auto_close(db: &Db, on: bool) -> rusqlite::Result<()> {
 struct Applied {
     /// The listings changed, named, with their new quantity.
     adjusted: Vec<(String, i64)>,
+    /// The ids of the listings taken down whole.
+    closed: Vec<String>,
     /// What the user should review.
     follow_up: Vec<String>,
     /// The order identities whose listing changed.
     done: BTreeSet<(String, Option<u64>)>,
+}
+
+impl Applied {
+    fn confirmed(&mut self, order: OwnSellOrder, name: String, new_qty: i64) {
+        self.adjusted.push((name, new_qty));
+        if new_qty == 0 {
+            self.closed.push(order.id);
+        }
+        self.done.insert((order.slug, order.rank));
+    }
 }
 
 /// Carry out planned adjustments, naming each listing changed by `name_of`.
@@ -908,6 +929,7 @@ fn apply_adjustments(
 ) -> Applied {
     let mut applied = Applied {
         adjusted: Vec::new(),
+        closed: Vec::new(),
         follow_up: Vec::new(),
         done: BTreeSet::new(),
     };
@@ -935,8 +957,8 @@ fn apply_adjustments(
                 order.slug
             )),
             Ok(true) => {
-                applied.adjusted.push((name_of(&order), new_qty));
-                applied.done.insert((order.slug.clone(), order.rank));
+                let name = name_of(&order);
+                applied.confirmed(order, name, new_qty);
             }
             Err(e) => {
                 applied.follow_up.push(format!(
@@ -3313,5 +3335,30 @@ mod tests {
             "an ambiguous mutation is not an applied adjustment"
         );
         assert!(!mutation_accepted("error"));
+    }
+
+    #[test]
+    fn a_sale_names_the_listings_it_took_down_by_order() {
+        let order = |id: &str| OwnSellOrder {
+            id: id.into(),
+            slug: "primed_flow".into(),
+            rank: Some(0),
+            subtype: None,
+            quantity: 1,
+            platinum: 30,
+            per_trade: 1,
+            visible: true,
+            created_at: None,
+        };
+        let mut applied = Applied {
+            adjusted: Vec::new(),
+            closed: Vec::new(),
+            follow_up: Vec::new(),
+            done: BTreeSet::new(),
+        };
+        applied.confirmed(order("gone"), "Primed Flow".into(), 0);
+        applied.confirmed(order("fewer"), "Primed Flow".into(), 2);
+        assert_eq!(applied.closed, ["gone"]);
+        assert_eq!(applied.adjusted.len(), 2);
     }
 }

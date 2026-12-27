@@ -269,7 +269,10 @@ own buttons, inside the 1200px minimum, and the narrow stacked strip
 remains for the hosted preview and small browser windows. A cell never shrinks below its content and paints over
 its neighbour. Orders to
 fix and Baro's countdown are sidebar badges beside the views they open; the
-strip keeps them only on the first-run landing, which has no sidebar. The
+strip keeps them only on the first-run landing, which has no sidebar. Orders to
+fix counts listings, once each whatever is wrong with them, and so do Sell's
+Needs fixing, the Issues filter and Gaming Mode; an interrupted batch adds a
+"!" of its own, never to that count. The
 strip's activity cell is the one place scans, listing sends, visibility
 changes and live checks report: an ink square while busy, then the result,
 which stays until something replaces it. An older result never replaces work
@@ -355,7 +358,7 @@ narrow and enlarged layouts. This is a measured layout value, not a fixed spacer
 | Mode selectors | Explicit selected state and accessible semantics; descriptions remain readable when the group wraps. Single-choice groups use `.ui-segmented` (joined, faded inner rules, wraps rather than scrolls); the selected option is always the ink inversion, whether it is marked with `aria-pressed`, `aria-checked` or `aria-selected`. Mode cards that carry descriptions keep the card shape but use the same selected fill, with a title that outranks the description |
 | Prompt banners | `PromptBanner.svelte` offers something optional that is safe to ignore, such as an opt-in or a support link. It uses the neutral panel with no toned edge, because an invitation is not a warning, and says that ignoring it changes nothing. Its title names the benefit, the body states what happens, and the actions are the accept action, an optional link to the full control, and Not now. A launch shows at most one prompt, never while that launch's automatic “What’s new” is pending or open, and asks are at least a week apart across prompts. Each prompt sets its own delay, launch minimum, gap and ask limit, and may wait for an update launch for its first ask (`frontend/src/desktop/prompts/policies.ts`, highest priority first); showing it counts as an ask, so ignoring it equals Not now, and accepting retires it. Prompts stay out of first run and active trading, and step aside on the view that already holds the full control. Select Prompt banner in the living styleguide's Data state control |
 | Status and notices | Explain what happened, its consequence, and any next action; never rely on color or a transient toast alone for critical information. A live region is in the page before its first message, so that message is read out; a confirmation toast is polite and fades, an error toast is an alert and stays until dismissed or until the same action succeeds, one at a time (a new error replaces it; a batch such as Fix all reports its failures in one). A price check on an edit fades like a confirmation and brings back the error it covered. When a focused error goes, focus returns to the control it was about (the row's Fix, ✎ or Remove), or to the view if that is gone; it never moves to a toast that fades. A 3px left edge is reserved for meaning (toned notices, toned toasts, action-needed notes, Baro's visit window): dashed `--warn` for a caution, solid `--good` or `--bad` for a gain or a failure, solid ink for an action or the visit window. A toast with nothing gained or broken (no watch hit) is info and has no edge; never nest one edged surface in another. Stale market data is a caution: a dashed `--warn` chip in the header and a warn-toned notice, not a red dot; a stale inventory dot is a hollow dashed amber square, and a refresh that failed takes the filled red dot. The pending-batch banner's edge follows its phase: ink while a batch waits to resume, dashed amber only while some listings' outcome is unknown, red when resuming or saving failed |
-| Tables | Preserve meaningful columns and item identity; align comparable numbers. Every table fits its pane through the shared fit steps (see Fitting tables), so the page and the table do not scroll sideways at any supported width. Overlay scrollbars hide that a table scrolls, so a scroll box holding a table that still overflows (enlarged text) fades its right edge while more columns sit beyond it, and drops the fade at the end or when the table fits; the sidebar's view list fades its bottom edge the same way on a short window. Prefer content-sized columns (no `fixed` layout) where numbers and buttons have a natural width, so the item and prose columns take the rest. An item picture and its name sit together in `.item-id`, so a long name wraps beside the picture, not under it. Pictures carry no per-image credit; their source is credited in the Item lists setting, where pictures are turned on, and in the site footer. The price a row is about (`td.price`) is ink at 600 with a quiet unit; volume and other context stay muted. A sortable header is a button inside its `th`, which carries `aria-sort`, and its column is wide enough for the label plus the sort arrow. Column explanations live in one Column guide dialog beside the Columns menu, not in per-header popovers. A table's action column sits beside the item, so Top Picks keeps List and hide in view while price and reason scroll. Select Sell table in the living styleguide's Data state control for the production pattern |
+| Tables | Preserve meaningful columns and item identity; align comparable numbers. Every table fits its pane through the shared fit steps (see Fitting tables), so the page and the table do not scroll sideways at any supported width. Overlay scrollbars hide that a table scrolls, so a scroll box holding a table that still overflows (enlarged text) fades its right edge while more columns sit beyond it, and drops the fade at the end or when the table fits; the sidebar's view list fades its bottom edge the same way on a short window. Prefer content-sized columns (no `fixed` layout) where numbers and buttons have a natural width, so the item and prose columns take the rest. An item picture and its name sit together in `.item-id`, so a long name wraps beside the picture, not under it. Pictures carry no per-image credit; their source is credited in the Item lists setting, where pictures are turned on, and in the site footer. The price a row is about (`td.price`) is ink at 600 with a quiet unit; volume and other context stay muted. A sortable header is a button inside its `th`, which carries `aria-sort`, and its column is wide enough for the label plus the sort arrow. Column explanations live in one Column guide dialog beside the Columns menu, not in per-header popovers. A menu that opens past the window's foot, as the Columns menu can, scrolls itself into view. The gap between a name and its tag belongs to the name, so a tag that wraps lines up under it; a tag or label is always one box, never split in two. A table's action column sits beside the item, so Top Picks keeps List and hide in view while price and reason scroll. Select Sell table in the living styleguide's Data state control for the production pattern |
 | Sparklines | `Sparkline.svelte` draws recent medians in ink, a dotted `--faint` rule at the 90-day median, and an ink endpoint dot whose height against that rule shows the move; direction is never coloured. The baseline shares the line's scale, so its distance from the line is honest. Sell's Top picks always show a Trend column beside Low ask, whatever the table's Columns choice, because the 7-day shape helps decide between selling now and waiting. To fit, it hides first (rank 1), before Vol 48h (rank 2) |
 | Meters | `Meter.svelte` shows a share of a whole: a short label, the value in words ("9 of 14"), and an `--ink-bar` fill on one square `--panel-2` track. The words carry the value; a share with nothing to judge yet keeps an empty track and says why ("too recent"). Used for Ledger listing outcomes, Baro's ducats from spares, and the update download (bytes of the size and the current speed, then "Installing" on a full track once the installer runs). Select Meters in the living styleguide's Data state control |
 | Range bars | A spread drawn on a shared scale: a `--muted` hairline from minimum to maximum over a dotted `--faint` track, and a 2px ink tick at the median. Every row in the column uses the same scale (Rivens' DE range column: 1p to 10,000p, logarithmic), so rows compare down the column. The values stay as text beside the bar, which is decorative to assistive technology |
@@ -523,7 +526,13 @@ changes paused until a refresh succeeds.
 
 What a click did shows where it was made. A listed pick becomes a receipt in
 its own row (listed, hidden or visible, Make visible, My orders), and Own
-shows what this session listed. Hiding a pick leaves an Undo receipt in its
+shows the copies listed at that rank and variant. Both say what the account's
+orders say, from the read the free copies come from: the send vouches for a
+receipt only until the next read of the orders, and a listing that is sold,
+edited or deleted anywhere changes or drops its receipt at the next read,
+whichever view is open. A created listing no read has shown yet stays listed
+for a minute, and one the app cannot read stays listed; My orders and Gaming
+Mode's Orders say how many it cannot read, never "No active listings". Hiding a pick leaves an Undo receipt in its
 slot until the pick set changes. A scan that lands while the table is on
 screen updates values in place and keeps the row order; the count bar offers
 Re-sort, and sorting or filtering applies the new order. Nothing animates in. Empty inventory is not
@@ -586,7 +595,26 @@ failure notices and ordinary “no picks” messaging while calculations are blo
 Keep settings appear as a one-line “What I’m keeping” strip under each view’s
 title and stale-data notices (Sell, Trade Session, Set picks, Baro); failures
 surface as notices above it rather than by expanding it. The editor is a
-keyboard-contained dialog, and the complete quantity table is opt-in. Show actual
+keyboard-contained dialog, and the complete quantity table is opt-in. The
+editor has one save model: nothing applies until Save keep rules, which stores
+the copies of every item, the crafting goal and the item rules together or not
+at all, and Cancel or Escape discards all of them. An item and quantity filled
+in but not yet added with Set quantity are saved too; an unfinished or invalid
+one keeps the dialog open with the reason under its field and focus on it.
+Choosing an item that already has a rule fills in its quantity, and choosing
+another item first adds the one filled in to the list below, or stays on it
+with the reason when it is invalid. A saved goal that stopped resolving does
+not block the other rules, and neither does a rule for an item the market data
+dropped, which stays listed with its Remove; only a newly chosen goal or rule
+must resolve. The editor opens on the stored settings themselves, not on the
+quantities, so it is complete while warframe.market is slow or unreachable, and
+one unreadable setting never hides the other. If the store does not answer it
+shows only a retry and Cancel. A stored count that cannot be read shows as
+blank, never 0, until the player enters one. Item rules and a crafting goal that
+cannot be read give way to a bad-toned notice that names both; saving leaves
+them alone, and only its checkbox shows empty fields to replace them. Check them
+in `?preview-desktop&sample=protection-count-unreadable` and
+`sample=protection-rules-unreadable`. Show actual
 saved minimum-copy settings, automatic leveled exclusions, and crafting/item
 rules. Never advertise a last-copy default that is not enabled. Missing data stays
 unavailable; scan-only quantities are estimates before existing listings.
@@ -659,7 +687,10 @@ change it.
 A price drift read from the market snapshot is not a fix either: the cell
 says "may be above market" on the dashed `--warn` edge, the row has no action
 edge and does not count as needing a fix, and its button is Check live. Only
-a live check's verdict offers Reprice.
+a live check's verdict offers Reprice. It is judged by the player's own price rule,
+tolerance and muted checks, as the live check is, so it never questions a price
+that check would accept; with a price rule of their own it reads "may be above
+your price rule" and its tooltip names the rule.
 What a listing holds is the desktop's verdict on it against the last scan.
 A verdict the app can vouch for (it watched every trade since the scan) is a
 fix, with the ink action edge on its row. One it cannot is advice: the
@@ -989,7 +1020,11 @@ numbers share a line, stats list one per line with the sign in its own
 gutter, and Comps and Check offer sit under the weapon and open drawers under
 the row. Its rows grow with their stats, so their rule is a snapped border
 rather than the shared background tile, which Chromium blurs when a row edge
-lands on a half pixel.
+lands on a half pixel. The columns widen to their header, so a longer language is
+neither cut nor split inside a word; `word-break: keep-all` holds Japanese,
+Korean and Chinese labels together too. The table keeps the class `fixed` though
+its layout is automatic: without it the shared item-column rule would widen all
+four text columns.
 
 With price sharing available, a quiet rating sits under each verdict's
 reasons, above a dotted rule: "Verdict right?" with Yes and No. No opens a
@@ -1318,7 +1353,8 @@ persists (`layout`).
   `--bad` edge) with Retry. When no quantity is known nothing is worked out,
   so the block notice stands alone, without a wait under it. A failed market
   load is a bad-toned `.gm-notice` with Reload market, as on the desktop.
-- Ledger shows this week's totals and the newest trades, sets read as sets.
+- Ledger shows this week's totals and the newest 50 trades, sets read as sets,
+  and says so when there are more.
   Its rows have no action but still take focus, so the cursor shows where the
   player is; corrections stay in the desktop layout.
 - View (the two-squares button) opens the focused row's item in the shared
@@ -1586,7 +1622,11 @@ the largest seller's scale, with everything past the eighth folded into an
 Other row. The game trades a prime set as its parts, so a side of a trade
 holding every part of a set reads as the set: the history names it, with the
 parts it covers after it in `--muted` text, and top sellers counts it as one
-item. Without the market snapshot, trades show the parts the log named.
+item. Without the market snapshot, the history shows the parts the log named,
+and top sellers counts them as parts too.
+Every figure covers the whole record, and the history pages back to the first
+trade. When the totals fail while the trades load, the history stays, each
+total is a `Missing` dash, and a RetryNotice takes the charts' place.
 Each history row ends in a quiet ✎ that opens an edit row under it, on
 `--panel-2` in body type. It changes how the trade counts, never what the game
 logged: plat per item for a sale of several items (whole plat, with a live

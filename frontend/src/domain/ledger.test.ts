@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { describe, it, expect } from 'vitest';
-import { totals, since, soldByItem, describeItems, itemSegments, ledgerSets, ledgerShares, tradeLines, topSellers, weeklySales, medianWeek } from './ledger.js';
+import { totals, since, describeItems, itemSegments, ledgerSets, ledgerShares, tradeLines, rankSellers, topSellers, weekBounds, medianWeek } from './ledger.js';
 
 const t = (kind, plat, at, items) => ({ id: at, at, partner: 'P', kind, plat, items, log_stamp: null, wfm_closed: false });
 const g = (name, qty = 1) => ({ name, qty, direction: 'given' });
@@ -24,19 +24,9 @@ describe('ledger', () => {
     expect(since(trades, 1, 4000 + 86400).map((x) => x.at)).toEqual([4000, 5000]);
   });
 
-  it('soldByItem attributes plat per item, splitting multi-item sales by quantity', () => {
-    // sale 3: 90p over 1 Primed Flow + 2 relics = 30p/unit → PF 30, relics 60
-    expect(soldByItem(trades)).toEqual([
-      { name: 'Lith C5 Relic', qty: 5, plat: 90, trades: 2 },
-      { name: 'Primed Flow', qty: 2, plat: 70, trades: 2 },
-    ]);
-  });
-
-  it('soldByItem counts a zero-quantity line as one unit and rounds halves up', () => {
-    expect(soldByItem([t('sale', 5, 1, [g('Y'), g('X', 0)])])).toEqual([
-      { name: 'X', qty: 0, plat: 3, trades: 1 },
-      { name: 'Y', qty: 1, plat: 3, trades: 1 },
-    ]);
+  it('ranks sellers by plat, then by name', () => {
+    const row = (name, plat) => ({ name, qty: 1, plat, trades: 1 });
+    expect(rankSellers([row('B', 3), row('C', 90), row('A', 3)]).map((s) => s.name)).toEqual(['C', 'A', 'B']);
   });
 
   it('describeItems shows the side that matters', () => {
@@ -86,13 +76,6 @@ describe('ledger sets', () => {
     expect(tradeLines([], sets)).toEqual([]);
   });
 
-  it('credits a set sale to the set in top sellers', () => {
-    expect(soldByItem([t('sale', 90, 1, pyrana), t('sale', 20, 2, [g('Pyrana Prime Barrel')])], sets)).toEqual([
-      { name: 'Pyrana Prime Set', qty: 1, plat: 90, trades: 1 },
-      { name: 'Pyrana Prime Barrel', qty: 1, plat: 20, trades: 1 },
-    ]);
-  });
-
   it('reads a purchase by what was received', () => {
     expect(describeItems(t('purchase', 70, 1, pyrana.map((i) => ({ ...i, direction: 'received' }))), sets)).toBe('Pyrana Prime Set');
   });
@@ -101,65 +84,40 @@ describe('ledger sets', () => {
 describe('trade readings', () => {
   const sale = (plat, items, reading) => ({ ...t('sale', plat, 1000, items), reading });
 
-  it('a hidden trade leaves the totals, top sellers and the weekly chart', () => {
-    const now = 1000 * 1000 + 86400 * 1000;
+  it('a hidden trade leaves the totals', () => {
     const rows = [sale(40, [g('A')], null), sale(500, [g('A')], { as_parts: false, shares: null, hidden: true })];
     expect(totals(rows).platIn).toBe(40);
-    expect(soldByItem(rows)).toEqual([{ name: 'A', plat: 40, qty: 1, trades: 1 }]);
-    expect(weeklySales(rows, 1, now).map((w) => w.plat)).toEqual([40]);
   });
 
-  it('the user\'s shares credit each item, and the form starts from whole plat', () => {
+  it('the edit form starts from whole plat, or from the user\'s shares', () => {
     const items = [g('A'), g('B', 2)];
     expect(ledgerShares(sale(91, items, null), [])).toEqual([{ name: 'A', plat: 30 }, { name: 'B', plat: 61 }]);
     const edited = sale(91, items, { as_parts: false, shares: { A: 90, B: 1 }, hidden: false });
-    expect(soldByItem([edited]).map((s) => [s.name, s.plat])).toEqual([['A', 90], ['B', 1]]);
+    expect(ledgerShares(edited, [])).toEqual([{ name: 'A', plat: 90 }, { name: 'B', plat: 1 }]);
   });
 });
 
 describe('ledger charts', () => {
   // Built from local dates so the expectations hold in any time zone.
-  const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).getTime() / 1000;
-  const sale = (plat, secs) => t('sale', plat, secs, [g('X')]);
+  const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).getTime();
+  const days = (bounds) => bounds.map((b) => new Date(b).toDateString());
 
-  it('buckets sales into local Monday weeks, oldest first, ending with the running week', () => {
-    // Wednesday 2026-10-28; its week starts Monday 2026-10-26.
-    const now = at(2026, 10, 28) * 1000;
-    const weeks = weeklySales([
-      sale(50, at(2026, 10, 26, 0)),
-      sale(20, at(2026, 10, 25, 23)),
-      sale(7, at(2026, 10, 19)),
-      t('purchase', 99, at(2026, 10, 27), [r('Y')]),
-      sale(1000, at(2026, 9, 1)),
-    ], 3, now);
-    expect(weeks.map((w) => [new Date(w.start).toDateString(), w.plat, w.sales, w.partial])).toEqual([
-      [new Date(2026, 9, 12).toDateString(), 0, 0, false],
-      [new Date(2026, 9, 19).toDateString(), 27, 2, false],
-      [new Date(2026, 9, 26).toDateString(), 50, 1, true],
-    ]);
-  });
-
-  it('starts at the first recorded trade instead of inventing empty weeks', () => {
-    const now = at(2026, 10, 28) * 1000;
-    // A purchase opens the record; that week counts even with no sale in it.
-    const weeks = weeklySales([t('purchase', 5, at(2026, 10, 13), [r('Y')]), sale(9, at(2026, 10, 27))], 12, now);
-    expect(weeks.map((w) => [new Date(w.start).toDateString(), w.plat])).toEqual([
-      [new Date(2026, 9, 12).toDateString(), 0],
-      [new Date(2026, 9, 19).toDateString(), 0],
-      [new Date(2026, 9, 26).toDateString(), 9],
-    ]);
-    expect(weeklySales([], 12, now)).toHaveLength(1);
+  it('bounds local Monday weeks, oldest first, ending with the end of the running week', () => {
+    const want = [new Date(2026, 9, 19), new Date(2026, 9, 26), new Date(2026, 10, 2)].map((d) => d.toDateString());
+    // The week turns at local midnight on Monday, not before.
+    expect(days(weekBounds(2, at(2026, 10, 26, 0)))).toEqual(want);
+    expect(days(weekBounds(2, at(2026, 11, 2, 0) - 1))).toEqual(want);
+    expect(days(weekBounds(2, at(2026, 11, 2, 0)))[1]).toBe(want[2]);
   });
 
   // Only a zone with daylight saving can fail this (TZ=America/New_York does
   // when weeks step by fixed milliseconds); under UTC it always passes.
   it('steps weeks by calendar date across a daylight-saving change', () => {
-    // A trade long before keeps every week, so the steps back are all checked.
-    const weeks = weeklySales([t('purchase', 1, at(2026, 9, 1), [r('Y')])], 6, at(2026, 11, 4) * 1000);
-    expect(weeks).toHaveLength(6);
-    for (const w of weeks) {
-      expect(new Date(w.start).getDay()).toBe(1);
-      expect(new Date(w.start).getHours()).toBe(0);
+    const bounds = weekBounds(6, at(2026, 11, 4));
+    expect(bounds).toHaveLength(7);
+    for (const bound of bounds) {
+      expect(new Date(bound).getDay()).toBe(1);
+      expect(new Date(bound).getHours()).toBe(0);
     }
   });
 

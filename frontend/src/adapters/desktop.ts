@@ -2,7 +2,7 @@ import { DesktopCmdError } from '../contracts/errors';
 import type { PingResponse, PlanItemInput, OrderPatch, PendingPlan, PlanResponse, ItemResult, Market, OverlaySettings, OverlayStatus } from '../contracts/data';
 import { historyProblem, type History } from '../domain/history';
 import { isMarket } from '../domain/market';
-import type { MarketRefreshResult, DesktopCapabilities, DesktopWfmStatus, LiveTopQuery, LiveTop, RivenAuction, RivenStatFilter, Watch, NewWatch, WatchOutcome, TradeRow, EeLogStatus, ListingOutcomes, NotificationEntry, NotificationPreferences, AutoScanSettings, AutoScanStatus, AppIconColour, ItemText, AppIconOutcome, PresenceChoice, PresenceSettings, PresenceStatus, WatchOffer, GameNotice, SavedReport, OpenReports } from '../contracts/desktop';
+import type { MarketRefreshResult, DesktopCapabilities, DesktopWfmStatus, LiveTopQuery, LiveTop, RivenAuction, RivenStatFilter, Watch, NewWatch, WatchOutcome, TradeRow, EeLogStatus, LedgerSummary, ListingOutcomes, NotificationEntry, NotificationPreferences, AutoScanSettings, AutoScanStatus, AppIconColour, ItemText, AppIconOutcome, PresenceChoice, PresenceSettings, PresenceStatus, WatchOffer, GameNotice, SavedReport, OpenReports } from '../contracts/desktop';
 import { resolveInvoke, rethrowInvoke } from './runtime';
 
 export async function desktopAnnouncements(): Promise<import('../contracts/generated/desktop').AnnouncementFeed | null> {
@@ -38,12 +38,18 @@ export async function desktopDecryptSnapshot(blobJson: string, passphrase: strin
   try { return await resolveInvoke()('decrypt_snapshot', { blobJson, passphrase }); } catch (error) { return rethrowInvoke(error); }
 }
 
-export async function desktopProtectionState(inventory: import('../contracts/protection').ProtectionInventory): Promise<import('../contracts/protection').ProtectionState> {
+export async function desktopProtectionState(inventory: import('../contracts/protection').ProtectionInventory): Promise<import('../contracts/protection').HoldingsRead> {
   try { return await resolveInvoke()('protection_state', { inventory }); } catch (error) { return rethrowInvoke(error); }
 }
 
-export async function desktopSaveProtectionPlan(plan: import('../contracts/protection').ProtectionPlan): Promise<void> {
-  try { await resolveInvoke()('save_protection_plan', { plan }); } catch (error) { rethrowInvoke(error); }
+/** Saves the Keep editor's rules and its copies of every item together; null leaves that part as stored. */
+export async function desktopSaveProtectionPlan(plan: import('../contracts/protection').ProtectionPlan | null, keepCopies: number | null): Promise<void> {
+  try { await resolveInvoke()('save_protection_plan', { plan, keepCopies }); } catch (error) { rethrowInvoke(error); }
+}
+
+/** The saved keep settings as the Keep editor opens on them; null marks one that cannot be read. */
+export async function desktopKeepSettings(): Promise<import('../contracts/protection').KeepSettings> {
+  try { return await resolveInvoke()('get_keep_settings'); } catch (error) { return rethrowInvoke(error); }
 }
 
 /** The global keep-copies count; rejects with the reason a stored one is unreadable. */
@@ -273,9 +279,9 @@ export class TauriTransport implements DesktopCapabilities {
       rethrowInvoke(e);
     }
   }
-  async fetchOrders(): Promise<import('../contracts/generated/desktop').OwnOrder[]> {
+  async fetchOrders(): Promise<import('../contracts/generated/desktop').OwnOrders> {
     try {
-      return await resolveInvoke()<import('../contracts/generated/desktop').OwnOrder[]>('fetch_orders');
+      return await resolveInvoke()<import('../contracts/generated/desktop').OwnOrders>('fetch_orders');
     } catch (e) {
       rethrowInvoke(e);
     }
@@ -430,8 +436,12 @@ export async function desktopCheckWatchesNow(): Promise<WatchOutcome[]> {
   try { return await resolveInvoke()<WatchOutcome[]>('check_watches_now'); } catch (e) { rethrowInvoke(e); }
 }
 
-export async function desktopListTrades(limit = 200): Promise<TradeRow[]> {
-  try { return await resolveInvoke()<TradeRow[]>('list_trades', { limit }); } catch (e) { rethrowInvoke(e); }
+export async function desktopListTrades(limit?: number): Promise<TradeRow[]> {
+  try { return await resolveInvoke()<TradeRow[]>('list_trades', { limit: limit ?? null }); } catch (e) { rethrowInvoke(e); }
+}
+
+export async function desktopLedgerSummary(bounds: number[], sets: import('../contracts/generated/web').LedgerSet[]): Promise<LedgerSummary> {
+  try { return await resolveInvoke()<LedgerSummary>('ledger_summary', { bounds, sets }); } catch (e) { rethrowInvoke(e); }
 }
 
 /** Every own order's verdict for the latest scan, and how far the app

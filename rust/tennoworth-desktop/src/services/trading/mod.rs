@@ -6,6 +6,7 @@ use market_domain::orders::OwnSellBook;
 
 use crate::poison::guard;
 
+pub(crate) mod ledger;
 pub(crate) mod order_mutations;
 pub(crate) mod outcomes;
 pub(crate) mod protection;

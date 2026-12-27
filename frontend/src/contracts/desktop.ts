@@ -26,7 +26,7 @@ export interface MarketRefreshResult {
  * desktop loop stores and reports.
  */
 export type { AutoScanSettings, AutoScanStatus } from './generated/desktop';
-export type { ListingOutcomes, OutcomeGroup } from './generated/desktop';
+export type { LedgerSummary, ListingOutcomes, OutcomeGroup } from './generated/desktop';
 export type { ItemText } from './generated/desktop';
 export { AUTO_SCAN_CADENCE_CHOICES, APP_ICON_COLOURS, MAX_WATCHES, OVERLAY_CARD_SCALE_MAX, OVERLAY_CARD_SCALE_MIN } from './generated/desktop';
 import type { AutoScanSettings, AutoScanStatus, NotificationContent, AppIconOutcome, ItemText } from './generated/desktop';
@@ -60,7 +60,7 @@ export interface OrderCapability {
   getPendingPlan(): Promise<PendingPlan | null>;
   resumePendingPlan(): Promise<PlanResponse>;
   discardPendingPlan(): Promise<unknown>;
-  fetchOrders(): Promise<import('./generated/desktop').OwnOrder[]>;
+  fetchOrders(): Promise<import('./generated/desktop').OwnOrders>;
   updateOrder(orderId: string, patch: OrderPatch): Promise<unknown>;
   deleteOrder(orderId: string): Promise<unknown>;
   /** The one-click fix for a listing's quantity verdict: deletes a listing of
@@ -336,6 +336,8 @@ export interface TradeDetected {
   trade: { partner: string; kind: TradeRow['kind']; plat: number; items: TradeItem[]; log_stamp: string | null };
   /** [item name, new listing quantity (0 = deleted)] */
   adjusted: Array<[string, number]>;
+  /** The ids of the listings the sale closed. */
+  closed: string[];
 }
 
 export type NotificationCategory = typeof NOTIFICATION_CATEGORIES[number];

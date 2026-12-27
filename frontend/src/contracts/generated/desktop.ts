@@ -8,6 +8,8 @@ export type AccessStatus = { revision: number, reason: string, cooldown_until_ms
  */
 mutations_paused: boolean, requests: number, throttles: number, cache_hits: number, cache_misses: number, queue_rejections: number, };
 
+export type AccountOrders = { "status": "read" } & OwnOrders | { "status": "failed", error: CmdError, };
+
 export type Allocation = { owned: number, protected: number,
 /**
  * Local protection only; never authorizes posting without current orders.
@@ -314,6 +316,24 @@ reserves: { [key in string]: number },
  */
 goal: string | null, };
 
+export type KeepSettings = { plan: ProtectionPlan | null, keep_copies: number | null, };
+
+export type LedgerSummary = { all_time: LedgerTotals, last_7_days: LedgerTotals, weeks: Array<WeekTotal>,
+/**
+ * Unranked, as [`sold_by_item`] leaves them.
+ */
+sold: Array<SoldItemTotal>, };
+
+export type LedgerTotals = { sales: number, purchases: number,
+/**
+ * Plat received on sales.
+ */
+platIn: number,
+/**
+ * Plat spent on purchases.
+ */
+platOut: number, net: number, };
+
 export type Listing = {
 /**
  * The market's order id, which [`Holdings::orders`] keys its verdicts
@@ -408,6 +428,8 @@ export type OwnOrder = { id: string, item_id: string, slug: string | null, name:
  * When the order was created, epoch ms.
  */
 created_at?: number, };
+
+export type OwnOrders = { orders: Array<OwnOrder>, unread: Array<UnreadOrder>, };
 
 export type PresenceChoice = "online" | "ingame" | "invisible";
 
@@ -507,6 +529,8 @@ saved: boolean,
  */
 entries: Array<ProblemEntry>, };
 
+export type ProtectionPlan = { reserves: { [key in string]: number }, goal: string | null, };
+
 export type QuantityKind = "not_owned" | "excess" | "kept" | "over_listed" | "rank_short";
 
 export type Recipe = { parts: { [key in string]: number }, error: string | null, };
@@ -581,6 +605,15 @@ hidden: boolean,
  */
 cap: number, };
 
+export type SoldItemTotal = { name: string, qty: number,
+/**
+ * Plat attributed to this item: whole-trade plat when it was the only
+ * item given, else split evenly by quantity across the given items (a
+ * complete set counting as one) - an honest approximation, labelled as
+ * such in the UI.
+ */
+plat: number, trades: number, };
+
 export type TradeWindow = { given: { [key in string]: TradedCopies },
 /**
  * Copies given in sales whose listing the next scan settles: the app
@@ -601,6 +634,8 @@ copies: number,
  * Copies by the rank recorded with them, rank 0 included.
  */
 ranks: { [key in number]: number }, };
+
+export type UnreadOrder = { id: string | null, slug: string | null, name: string | null, };
 
 export type WatchOffer = { watch_id: number, slug: string, name: string,
 /**
@@ -640,6 +675,16 @@ satisfied: boolean,
  * Condition met AND not notified within [`REARM_AFTER_SECS`] → notify.
  */
 fire: boolean, };
+
+export type WeekTotal = {
+/**
+ * Local midnight on the Monday that starts the week, in ms.
+ */
+start: number, plat: number, sales: number,
+/**
+ * The current week, still running: a short bar is not a drop.
+ */
+partial: boolean, };
 
 export type WithinDeadline = { eligible: number, sold: number, };
 

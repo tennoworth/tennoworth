@@ -4,7 +4,9 @@ import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import LedgerPanel from './LedgerPanel.svelte';
 import { installTauri, ipcAnswer, removeTauri } from '../../dev/testing/test-utils';
 import { LEDGER_CHANGED_EVENT, RECORDING_CHANGED_EVENT, TRADE_DETECTED_EVENT } from '../../contracts/events';
-import type { ListingOutcomes } from '../../contracts/desktop';
+import type { LedgerSummary, ListingOutcomes, TradeRow } from '../../contracts/desktop';
+import type { LedgerSet } from '../../contracts/generated/web';
+import { ledgerSets, ledgerShares, since, totals } from '../../domain/ledger';
 
 afterEach(() => { cleanup(); removeTauri(); vi.restoreAllMocks(); });
 
@@ -14,15 +16,31 @@ const trades = [
   { id: 1, at: NOW - 30 * 86400, partner: 'Seller', kind: 'purchase', plat: 20, items: [{ name: 'Ash Prime Blueprint', qty: 2, direction: 'received' }], log_stamp: null, wfm_closed: false, reading: null },
 ];
 
+/** What `ledger_summary` answers for these rows, all sold in the running week. */
+function summaryOf(rows: unknown[], sets: LedgerSet[] = []): LedgerSummary {
+  const stored = rows as TradeRow[];
+  const counted = stored.filter((row) => row.kind === 'sale' && !row.reading?.hidden);
+  const sold = new Map<string, number>();
+  for (const share of counted.flatMap((row) => ledgerShares(row, sets))) sold.set(share.name, (sold.get(share.name) ?? 0) + share.plat);
+  const all = totals(stored);
+  return {
+    all_time: all, last_7_days: totals(since(stored, 7, NOW)),
+    weeks: [{ start: NOW * 1000, plat: all.platIn, sales: all.sales, partial: true }],
+    sold: [...sold].map(([name, plat]) => ({ name, plat, qty: 1, trades: 1 })),
+  };
+}
+
 type Recording = 'off' | 'recording' | { paused: { ledger: { error: string } } | { log: { error: string } } };
 
 function install(
   status: { path: string | null; auto_close: boolean; recording?: Recording },
   rows = trades,
+  sets: LedgerSet[] = [],
 ) {
   if (status.recording === undefined) status = { ...status, recording: 'recording' };
   const invoke = vi.fn(async (cmd: string) => {
     if (cmd === 'list_trades') return rows;
+    if (cmd === 'ledger_summary') return summaryOf(rows, sets);
     if (cmd === 'eelog_status') return status;
     if (cmd === 'set_auto_close') return null;
     throw new Error(`unexpected ${cmd}`);
@@ -40,6 +58,7 @@ describe('LedgerPanel', () => {
     let loads = 0;
     installTauri(vi.fn(async (cmd: string) => {
       if (cmd === 'list_trades') return ++loads === 1 ? old : trades;
+      if (cmd === 'ledger_summary') return summaryOf(trades);
       if (cmd === 'eelog_status') return { path: '/x/EE.log', auto_close: loads > 1, recording: 'recording' };
       throw new Error(`unexpected ${cmd}`);
     }), vi.fn((name, handler) => { handlers[name] = handler; return Promise.resolve(() => {}); }));
@@ -60,6 +79,7 @@ describe('LedgerPanel', () => {
     let rows: typeof trades = [];
     installTauri(vi.fn(async (cmd: string) => {
       if (cmd === 'list_trades') return rows;
+      if (cmd === 'ledger_summary') return summaryOf(rows);
       if (cmd === 'eelog_status') return { path: '/x/EE.log', auto_close: true, recording: 'recording' };
       throw new Error(`unexpected ${cmd}`);
     }), vi.fn((name, handler) => { handlers[name] = handler; return Promise.resolve(() => {}); }));
@@ -84,6 +104,43 @@ describe('LedgerPanel', () => {
     expect(screen.getByText('Ash Prime Blueprint ×2')).toBeTruthy();
   });
 
+  it('counts every stored trade and reaches the oldest, past the newest 500', async () => {
+    const stored = Array.from({ length: 612 }, (_, i) => ({ ...trades[0], id: 612 - i, at: NOW - i * 3600, plat: 1, items: [{ name: i === 611 ? 'Oldest Mod' : 'Primed Flow', qty: 1, direction: 'given' }] }));
+    installTauri(vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
+      if (cmd === 'list_trades') return ipcAnswer(stored.slice(0, (args?.limit as number | null) ?? stored.length));
+      if (cmd === 'ledger_summary') return summaryOf(stored);
+      if (cmd === 'eelog_status') return { path: '/x/EE.log', auto_close: true, recording: 'recording' };
+      throw new Error(`unexpected ${cmd}`);
+    }), undefined);
+    render(LedgerPanel, { props: {} });
+    expect(await screen.findByText('612 confirmed trades · 612 sold · 0 bought')).toBeTruthy();
+    expect(screen.getByText('+612p', { selector: '.v' })).toBeTruthy();
+    for (let page = 0; page < 6; page++) await fireEvent.click(screen.getByRole('button', { name: 'Next ›' }));
+    expect(screen.getByText('Oldest Mod', { selector: 'td' })).toBeTruthy();
+  });
+
+  it('keeps the history and shows unknown totals, not zero, when they fail to add up', async () => {
+    let failing = true;
+    installTauri(vi.fn(async (cmd: string) => {
+      if (cmd === 'list_trades') return trades;
+      if (cmd === 'ledger_summary') { if (failing) throw { code: 'internal', message: 'disk I/O error' }; return summaryOf(trades); }
+      if (cmd === 'eelog_status') return { path: '/x/EE.log', auto_close: true, recording: 'recording' };
+      throw new Error(`unexpected ${cmd}`);
+    }), undefined);
+    render(LedgerPanel, { props: {} });
+    expect(await screen.findByText('Primed Flow', { selector: 'td' })).toBeTruthy();
+    expect(screen.getByText(/Couldn't add up your totals: disk I\/O error/)).toBeTruthy();
+    const strip = screen.getByRole('group', { name: 'Ledger summary' });
+    expect(strip.textContent).not.toMatch(/\d+p/);
+    expect(strip.querySelectorAll('.missing')).toHaveLength(3);
+    expect(screen.getByText('2 confirmed trades')).toBeTruthy();
+    expect(screen.queryByText('No sales recorded yet.')).toBeNull();
+    failing = false;
+    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('+25p')).toBeTruthy();
+    expect(screen.queryByText(/add up your totals/)).toBeNull();
+  });
+
   describe('editing how a trade counts', () => {
     const multi = { id: 5, at: NOW - 60, partner: 'Buyer', kind: 'sale', plat: 90, items: [
       { name: 'Primed Flow', qty: 1, direction: 'given' }, { name: 'Lith C5 Relic', qty: 2, direction: 'given' },
@@ -92,6 +149,7 @@ describe('LedgerPanel', () => {
       let current = ipcAnswer(row);
       const invoke = vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
         if (cmd === 'list_trades') return [current];
+        if (cmd === 'ledger_summary') return summaryOf([current]);
         if (cmd === 'eelog_status') return { path: '/x/EE.log', auto_close: true, recording: 'recording' };
         if (cmd === 'set_trade_reading') { current = { ...current, reading: args?.reading ?? null }; return null; }
         throw new Error(`unexpected ${cmd}`);
@@ -153,6 +211,7 @@ describe('LedgerPanel', () => {
     it('shows the error and keeps the form when the save is refused', async () => {
       installTauri(vi.fn(async (cmd: string) => {
         if (cmd === 'list_trades') return [multi];
+        if (cmd === 'ledger_summary') return summaryOf([multi]);
         if (cmd === 'eelog_status') return { path: '/x/EE.log', auto_close: true, recording: 'recording' };
         if (cmd === 'set_trade_reading') throw { code: 'not_found', message: 'That trade is no longer in the ledger.' };
         throw new Error(`unexpected ${cmd}`);
@@ -168,17 +227,75 @@ describe('LedgerPanel', () => {
 
   it('shows a set traded as its parts as the set, with the parts it covers', async () => {
     const parts = ['Pyrana Prime Barrel', 'Pyrana Prime Blueprint', 'Pyrana Prime Receiver'];
-    install({ path: '/x/EE.log', auto_close: true }, [
-      { id: 3, at: NOW - 60, partner: 'Buyer', kind: 'sale', plat: 90, items: parts.map((name) => ({ name, qty: 1, direction: 'given' })), log_stamp: null, wfm_closed: false, reading: null },
-    ]);
     const market = {
       catalog: Object.fromEntries(parts.map((name) => [name.toLowerCase(), name.toLowerCase().replaceAll(' ', '_')])),
       set_to_parts: { pyrana_prime_set: { name: 'Pyrana Prime', parts: parts.map((name) => ({ slug: name.toLowerCase().replaceAll(' ', '_'), component_name: name.split(' ').at(-1)!, quantity: 1 })) } },
     };
+    install({ path: '/x/EE.log', auto_close: true }, [
+      { id: 3, at: NOW - 60, partner: 'Buyer', kind: 'sale', plat: 90, items: parts.map((name) => ({ name, qty: 1, direction: 'given' })), log_stamp: null, wfm_closed: false, reading: null },
+    ], ledgerSets(market));
     render(LedgerPanel, { props: { market } });
     const cell = await screen.findByText('Pyrana Prime Set', { selector: 'td' });
     expect(cell.textContent).toBe('Pyrana Prime Set (Barrel, Blueprint, Receiver)');
     expect(screen.getByText('Pyrana Prime Set', { selector: '.sname' })).toBeTruthy();
+  });
+
+  describe('when the market snapshot changes', () => {
+    const parts = ['Pyrana Prime Barrel', 'Pyrana Prime Blueprint', 'Pyrana Prime Receiver'];
+    const slug = (name: string) => name.toLowerCase().replaceAll(' ', '_');
+    const without = { catalog: {}, set_to_parts: {} };
+    const withSet = {
+      catalog: Object.fromEntries(parts.map((name) => [name.toLowerCase(), slug(name)])),
+      set_to_parts: { pyrana_prime_set: { name: 'Pyrana Prime', parts: parts.map((name) => ({ slug: slug(name), component_name: name.split(' ').at(-1)!, quantity: 1 })) } },
+    };
+    const sold = [{ ...trades[0], id: 3, plat: 90, items: parts.map((name) => ({ name, qty: 1, direction: 'given' })) }];
+
+    /** Answers each totals request with the sets it carried, once released. */
+    function deferred() {
+      const requests: { sets: LedgerSet[]; answer: () => void }[] = [];
+      installTauri(vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
+        if (cmd === 'list_trades') return ipcAnswer(sold);
+        if (cmd === 'eelog_status') return { path: '/x/EE.log', auto_close: true, recording: 'recording' };
+        if (cmd === 'ledger_summary') {
+          const sets = args?.sets as LedgerSet[];
+          return new Promise((resolve) => requests.push({ sets, answer: () => resolve(summaryOf(sold, sets)) }));
+        }
+        throw new Error(`unexpected ${cmd}`);
+      }), undefined);
+      return requests;
+    }
+
+    it('regroups top sellers with the history, after one read on mount', async () => {
+      const requests = deferred();
+      const view = render(LedgerPanel, { props: { market: without } });
+      await waitFor(() => expect(requests).toHaveLength(1));
+      requests[0]!.answer();
+      expect(await screen.findByText('Pyrana Prime Barrel', { selector: '.sname' })).toBeTruthy();
+      expect(requests).toHaveLength(1);
+      await view.rerender({ market: withSet });
+      await waitFor(() => expect(requests).toHaveLength(2));
+      expect(requests[1]!.sets.map((set) => set.name)).toEqual(['Pyrana Prime Set']);
+      requests[1]!.answer();
+      expect(await screen.findByText('Pyrana Prime Set', { selector: '.sname' })).toBeTruthy();
+      expect(screen.getByText('Pyrana Prime Set', { selector: 'td' })).toBeTruthy();
+      expect(screen.queryByText('Pyrana Prime Barrel', { selector: '.sname' })).toBeNull();
+    });
+
+    it.each([['old first', [0, 1]], ['new first', [1, 0]]] as const)('keeps the totals of the newest snapshot, answered %s', async (_, order) => {
+      const requests = deferred();
+      const view = render(LedgerPanel, { props: { market: without } });
+      await waitFor(() => expect(requests).toHaveLength(1));
+      await view.rerender({ market: withSet });
+      await waitFor(() => expect(requests).toHaveLength(2));
+      for (const index of order) {
+        requests[index]!.answer();
+        await new Promise((done) => setTimeout(done, 0));
+        // Totals still on their way are not totals that failed, nor no sales.
+        expect(screen.queryByText('Pyrana Prime Barrel', { selector: '.sname' })).toBeNull();
+        expect(screen.queryByText('No sales recorded yet.')).toBeNull();
+      }
+      expect(await screen.findByText('Pyrana Prime Set', { selector: '.sname' })).toBeTruthy();
+    });
   });
 
   it('explains when the game log was not found and disables the toggle', async () => {
@@ -249,6 +366,7 @@ describe('LedgerPanel listing outcomes', () => {
     let current = initial;
     const invoke = vi.fn(async (cmd: string, args?: Record<string, unknown>) => {
       if (cmd === 'list_trades') return trades;
+      if (cmd === 'ledger_summary') return summaryOf(trades);
       if (cmd === 'eelog_status') return { path: '/x/EE.log', auto_close: true, recording: 'recording' };
       if (cmd === 'listing_outcomes') { if (current instanceof Error) throw current; return current; }
       if (cmd === 'set_listing_outcomes') { current = { ...(current as ListingOutcomes), enabled: Boolean(args?.enabled), session: none, manual: none }; return null; }

@@ -110,6 +110,14 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+test('gaming layout: Ledger says it lists only the newest trades', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/?preview-desktop&sample=long-history&gaming');
+  await page.getByRole('tab', { name: 'Ledger' }).click();
+  await expect(page.locator('.gm-pane:not([hidden]) .gm-row')).toHaveCount(50);
+  await expect(page.getByText('Showing the newest 50 trades; the desktop layout lists them all.')).toBeVisible();
+});
+
 // A pick opened from the pad must be sendable as it stands: its rows once
 // lacked the inventory snapshot, so every review said the inventory had
 // changed and kept Send disabled. It starts at every copy the pick quoted.

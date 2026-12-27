@@ -2636,7 +2636,7 @@ msgctxt "table.unplaced"
 msgid "{count, plural, one {# copy the scan couldn't place} other {# copies the scan couldn't place}}"
 msgstr ""
 
-#. Own column: copies listed this session. Keep the leading " · ".
+#. Own column: copies of this row listed on warframe.market. Keep the leading " · ".
 #, fuzzy
 msgctxt "table.listedCount"
 msgid " · listed {count}"
@@ -3667,11 +3667,17 @@ msgctxt "review.backToReview"
 msgid "Back to review"
 msgstr "Zurück zur Prüfung"
 
-#. Option and summary: no set chosen to keep parts for.
+#. Summary: no set chosen to keep parts for.
 #, fuzzy
 msgctxt "keep.noGoal"
 msgid "No saved crafting goal"
 msgstr "Kein gespeichertes Bauziel"
+
+#. Option: choose no set to keep parts for.
+#, fuzzy
+msgctxt "keep.goalNone"
+msgid "No crafting goal"
+msgstr "Kein Bauziel"
 
 #. Option: a saved set whose parts are unknown.
 #, fuzzy
@@ -3715,11 +3721,11 @@ msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "Die Regel konnte nicht gespeichert werden. Versuche es erneut."
 
-#. Error.
+#. Error, when a quantity was typed but no item chosen.
 #, fuzzy
-msgctxt "keep.quantityRange"
-msgid "Choose an item and a whole quantity from 0 to 1000000."
-msgstr "Wähle einen Gegenstand und eine ganze Zahl von 0 bis 1000000."
+msgctxt "keep.chooseItemFor"
+msgid "Choose the item to keep extra copies of, or clear the quantity."
+msgstr "Wähle den Gegenstand für die zusätzlichen Exemplare oder leere die Menge."
 
 #. Error.
 #, fuzzy
@@ -3968,9 +3974,10 @@ msgstr "Einmal wählen. Auf das ganze Inventar anwenden."
 
 #. Field label.
 #, fuzzy
+#| msgid "Copies of every item · applies immediately"
 msgctxt "keep.copiesOfEvery"
-msgid "Copies of every item · applies immediately"
-msgstr "Exemplare jedes Gegenstands · gilt sofort"
+msgid "Copies of every item"
+msgstr "Exemplare jedes Gegenstands"
 
 #. Field note.
 #, fuzzy
@@ -3978,11 +3985,25 @@ msgctxt "keep.leveledNote"
 msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
 msgstr "Aufgelevelte Exemplare werden automatisch ausgenommen. Zusätzliche Gegenstandsregeln und Baubedarf können mehr als dieses Minimum behalten."
 
-#. Warning.
+#. Error in the keep editor, beside Try again.
 #, fuzzy
+msgctxt "keep.readFailed"
+msgid "Your saved keep settings could not be read."
+msgstr "Deine gespeicherten Behalten-Einstellungen konnten nicht gelesen werden."
+
+#. Warning in the keep editor, above a checkbox that replaces them.
+#, fuzzy
+#| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
-msgstr "Gespeicherte Gegenstandsregeln konnten nicht geladen werden. Speichern ersetzt sie; gib jeden Gegenstand und jedes Bauziel erneut ein, das du behalten willst."
+msgid "Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them."
+msgstr "Deine gespeicherten Gegenstandsregeln und dein Bauziel können nicht gelesen werden, und das Anbieten wartet, bis sie ersetzt sind. Speichern lässt sie unverändert, außer du ersetzt sie."
+
+#. Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.
+#, fuzzy
+#| msgid "Replace my saved rules with the ones entered here"
+msgctxt "keep.replaceSaved"
+msgid "Replace my saved item rules and crafting goal"
+msgstr "Meine gespeicherten Gegenstandsregeln und mein Bauziel ersetzen"
 
 #. Field label.
 #, fuzzy
@@ -5017,6 +5038,12 @@ msgstr "Ein Angebot hat sich geändert - Plan aktualisiert. Prüfe den Stapel un
 msgctxt "listing.planRead"
 msgid "Orders read - plan updated with your live listings."
 msgstr "Aufträge gelesen - Plan mit deinen aktiven Angeboten aktualisiert."
+
+#. Review dialog error: warframe.market returned orders in a form the app does not understand, so nothing can be sent.
+#, fuzzy
+msgctxt "listing.ordersUnread"
+msgid "This version can't read {count} of your listings, so it can't tell what a send would replace. Check your orders on warframe.market."
+msgstr "Diese Version kann {count} deiner Angebote nicht lesen und weiß daher nicht, was ein Senden ersetzen würde. Prüfe deine Angebote auf warframe.market."
 
 #. Review dialog warning.
 #, fuzzy
@@ -7096,6 +7123,12 @@ msgctxt "orders.signInAgain"
 msgid "Sign in again"
 msgstr "Erneut anmelden"
 
+#. Line above the listings: warframe.market returned some of the player's orders in a form the app does not understand. The item names may follow after a dot.
+#, fuzzy
+msgctxt "orders.unread"
+msgid "This version can't read {count, plural, one {# listing} other {# listings}}. Check your orders on warframe.market."
+msgstr "Diese Version kann {count, plural, one {# Angebot} other {# Angebote}} nicht lesen. Prüfe deine Angebote auf warframe.market."
+
 #. In place of the table.
 #, fuzzy
 msgctxt "orders.none"
@@ -7420,6 +7453,18 @@ msgctxt "orders.drift.under"
 msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "unter dem Markt ({pct}% anheben, Snapshot)"
 
+#. Health cell: as "may be above market", for a player with a price rule of their own.
+#, fuzzy
+msgctxt "orders.drift.overRule"
+msgid "may be above your price rule ({pct}% cut by the snapshot)"
+msgstr "evtl. über deiner Preisregel ({pct}% senken laut Snapshot)"
+
+#. Health cell: as "may be under market", for a player with a price rule of their own.
+#, fuzzy
+msgctxt "orders.drift.underRule"
+msgid "may be under your price rule ({pct}% raise by the snapshot)"
+msgstr "evtl. unter deiner Preisregel ({pct}% anheben laut Snapshot)"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.thinTitle"
@@ -7670,6 +7715,12 @@ msgctxt "orders.drift.whyFloor"
 msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
 msgstr "Der Clearing-Preis des letzten Snapshots liegt unter dem Minimum von warframe.market ({floor}p), also ist {floor}p das Tiefste für dein {price}p-Angebot - ein Ausgangspunkt, kein Angebot."
 
+#. Tooltip; rule reads like "90-day median sale +1p".
+#, fuzzy
+msgctxt "orders.drift.whyRule"
+msgid "On the last snapshot your price rule ({rule}) gives {target}p (you: {price}p) - a starting point, not a quote."
+msgstr "Nach dem letzten Snapshot ergibt deine Preisregel ({rule}) {target}p (du: {price}p) - ein Ausgangspunkt, kein Angebot."
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.drift.whyUnder"
@@ -7711,6 +7762,12 @@ msgstr "Umschalten fehlgeschlagen: {error}"
 msgctxt "orders.priceCap"
 msgid "Price {price}p is above the {cap}p cap."
 msgstr "Der Preis von {price}p liegt über der Obergrenze von {cap}p."
+
+#. Toast: the price typed is empty, zero or a fraction.
+#, fuzzy
+msgctxt "orders.priceWhole"
+msgid "Enter a whole number of platinum, {floor}p or more."
+msgstr "Gib eine ganze Zahl Platin ein, mindestens {floor}p."
 
 #. Toast.
 #, fuzzy
@@ -8329,6 +8386,18 @@ msgstr "Bleibt auf diesem Gerät. Ausschalten löscht die Aufzeichnung."
 msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "Das Handelsbuch konnte nicht geladen werden: {error}"
+
+#. Error above the trade history, which still shows.
+#, fuzzy
+msgctxt "ledger.totalsFailed"
+msgid "Couldn't add up your totals: {error}"
+msgstr "Deine Summen konnten nicht berechnet werden: {error}"
+
+#. Tooltip of the dash shown in place of a total.
+#, fuzzy
+msgctxt "ledger.totalsUnknown"
+msgid "Unknown: your totals could not be added up"
+msgstr "Unbekannt: Deine Summen konnten nicht berechnet werden"
 
 #. Status while the trade record loads.
 #, fuzzy
@@ -17417,6 +17486,12 @@ msgstr ""
 msgctxt "gaming.tradeWith"
 msgid "with {player}"
 msgstr ""
+
+#. Under the Ledger list, before the tip, when there are more trades than it shows.
+#, fuzzy
+msgctxt "gaming.ledgerNewest"
+msgid "Showing the newest {count} trades; the desktop layout lists them all."
+msgstr "Die neuesten {count} Handel werden angezeigt; das Desktop-Layout listet alle auf."
 
 #. Ledger tip.
 msgctxt "gaming.ledgerTip"

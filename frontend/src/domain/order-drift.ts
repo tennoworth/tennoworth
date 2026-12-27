@@ -4,13 +4,15 @@
 // documents its gates and the snapshot's limits); this is its call shape.
 
 import type { DriftInput, DriftRow } from '../contracts/generated/web';
+import { DEFAULT_HEALTH_PREFS, type HealthPrefs } from './listing-health';
 import { call } from './native';
 
 export type { DriftInput, DriftRow };
 
-/** Drifted sell listings, biggest platinum swing first. Buy orders are
+/** Drifted sell listings, biggest platinum swing first, by the price rule,
+ *  tolerance and muted checks a live check judges with. Buy orders are
  *  skipped: every reference price describes what a seller clears at. */
-export function selectDrifted(orders: readonly DriftInput[], limit?: number): DriftRow[] {
+export function selectDrifted(orders: readonly DriftInput[], prefs: HealthPrefs = DEFAULT_HEALTH_PREFS, limit?: number): DriftRow[] {
   if (orders.length === 0) return [];
-  return call({ op: 'select_drifted', input: { orders: [...orders], ...(limit === undefined ? {} : { limit }) } });
+  return call({ op: 'select_drifted', input: { orders: [...orders], prefs, ...(limit === undefined ? {} : { limit }) } });
 }

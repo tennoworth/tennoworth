@@ -2636,7 +2636,7 @@ msgctxt "table.unplaced"
 msgid "{count, plural, one {# copy the scan couldn't place} other {# copies the scan couldn't place}}"
 msgstr ""
 
-#. Own column: copies listed this session. Keep the leading " · ".
+#. Own column: copies of this row listed on warframe.market. Keep the leading " · ".
 #, fuzzy
 msgctxt "table.listedCount"
 msgid " · listed {count}"
@@ -3667,11 +3667,17 @@ msgctxt "review.backToReview"
 msgid "Back to review"
 msgstr "確認に戻る"
 
-#. Option and summary: no set chosen to keep parts for.
+#. Summary: no set chosen to keep parts for.
 #, fuzzy
 msgctxt "keep.noGoal"
 msgid "No saved crafting goal"
 msgstr "保存済みのクラフト目標なし"
+
+#. Option: choose no set to keep parts for.
+#, fuzzy
+msgctxt "keep.goalNone"
+msgid "No crafting goal"
+msgstr "クラフト目標なし"
 
 #. Option: a saved set whose parts are unknown.
 #, fuzzy
@@ -3715,11 +3721,11 @@ msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "保持ルールを保存できませんでした。もう一度お試しください。"
 
-#. Error.
+#. Error, when a quantity was typed but no item chosen.
 #, fuzzy
-msgctxt "keep.quantityRange"
-msgid "Choose an item and a whole quantity from 0 to 1000000."
-msgstr "アイテムを選び、0〜1000000の整数で数量を指定してください。"
+msgctxt "keep.chooseItemFor"
+msgid "Choose the item to keep extra copies of, or clear the quantity."
+msgstr "追加で保持するアイテムを選ぶか、数量を消してください。"
 
 #. Error.
 #, fuzzy
@@ -3968,9 +3974,10 @@ msgstr "一度選べば、インベントリ全体に適用されます。"
 
 #. Field label.
 #, fuzzy
+#| msgid "Copies of every item · applies immediately"
 msgctxt "keep.copiesOfEvery"
-msgid "Copies of every item · applies immediately"
-msgstr "全アイテムの保持数 · すぐに適用"
+msgid "Copies of every item"
+msgstr "全アイテムの保持数"
 
 #. Field note.
 #, fuzzy
@@ -3978,11 +3985,25 @@ msgctxt "keep.leveledNote"
 msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
 msgstr "レベル済みのものは自動的に除外されます。個別ルールやクラフトに必要な分で、この最低数より多く保持できます。"
 
-#. Warning.
+#. Error in the keep editor, beside Try again.
 #, fuzzy
+msgctxt "keep.readFailed"
+msgid "Your saved keep settings could not be read."
+msgstr "保存済みの保持設定を読み込めませんでした。"
+
+#. Warning in the keep editor, above a checkbox that replaces them.
+#, fuzzy
+#| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
-msgstr "保存済みの個別ルールを読み込めませんでした。保存すると置き換わるため、保持したいアイテムとクラフト目標をすべて入力し直してください。"
+msgid "Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them."
+msgstr "保存済みの個別ルールとクラフト目標を読み取れません。置き換えるまで出品は保留されます。置き換えない限り、保存してもそのまま残ります。"
+
+#. Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.
+#, fuzzy
+#| msgid "Replace my saved rules with the ones entered here"
+msgctxt "keep.replaceSaved"
+msgid "Replace my saved item rules and crafting goal"
+msgstr "保存済みの個別ルールとクラフト目標を置き換える"
 
 #. Field label.
 #, fuzzy
@@ -5017,6 +5038,12 @@ msgstr "出品が変更されたため、プランを更新しました。内容
 msgctxt "listing.planRead"
 msgid "Orders read - plan updated with your live listings."
 msgstr "注文を読み込みました - 出品中の分でプランを更新しました。"
+
+#. Review dialog error: warframe.market returned orders in a form the app does not understand, so nothing can be sent.
+#, fuzzy
+msgctxt "listing.ordersUnread"
+msgid "This version can't read {count} of your listings, so it can't tell what a send would replace. Check your orders on warframe.market."
+msgstr "このバージョンでは出品 {count} 件を読み取れないため、送信で何が置き換わるか判断できません。warframe.market で注文を確認してください。"
 
 #. Review dialog warning.
 #, fuzzy
@@ -7096,6 +7123,12 @@ msgctxt "orders.signInAgain"
 msgid "Sign in again"
 msgstr "もう一度サインイン"
 
+#. Line above the listings: warframe.market returned some of the player's orders in a form the app does not understand. The item names may follow after a dot.
+#, fuzzy
+msgctxt "orders.unread"
+msgid "This version can't read {count, plural, one {# listing} other {# listings}}. Check your orders on warframe.market."
+msgstr "このバージョンでは出品 {count, plural, other {# 件}}を読み取れません。warframe.market で注文を確認してください。"
+
 #. In place of the table.
 #, fuzzy
 msgctxt "orders.none"
@@ -7420,6 +7453,18 @@ msgctxt "orders.drift.under"
 msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "相場より安い（{pct}% 値上げ、データ基準）"
 
+#. Health cell: as "may be above market", for a player with a price rule of their own.
+#, fuzzy
+msgctxt "orders.drift.overRule"
+msgid "may be above your price rule ({pct}% cut by the snapshot)"
+msgstr "価格ルールより高い可能性（データ基準で {pct}% 値下げ）"
+
+#. Health cell: as "may be under market", for a player with a price rule of their own.
+#, fuzzy
+msgctxt "orders.drift.underRule"
+msgid "may be under your price rule ({pct}% raise by the snapshot)"
+msgstr "価格ルールより安い可能性（データ基準で {pct}% 値上げ）"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.thinTitle"
@@ -7670,6 +7715,12 @@ msgctxt "orders.drift.whyFloor"
 msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
 msgstr "直近スナップショットの成立価格は warframe.market の最低価格 {floor}p を下回るため、{price}p の売値は {floor}p まで下げられます。目安であり、相場の確定値ではありません。"
 
+#. Tooltip; rule reads like "90-day median sale +1p".
+#, fuzzy
+msgctxt "orders.drift.whyRule"
+msgid "On the last snapshot your price rule ({rule}) gives {target}p (you: {price}p) - a starting point, not a quote."
+msgstr "直近スナップショットでは価格ルール（{rule}）は {target}p です（あなた：{price}p）。目安であり、相場の確定値ではありません。"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.drift.whyUnder"
@@ -7711,6 +7762,12 @@ msgstr "切り替えられませんでした：{error}"
 msgctxt "orders.priceCap"
 msgid "Price {price}p is above the {cap}p cap."
 msgstr "価格 {price}p は上限の {cap}p を超えています。"
+
+#. Toast: the price typed is empty, zero or a fraction.
+#, fuzzy
+msgctxt "orders.priceWhole"
+msgid "Enter a whole number of platinum, {floor}p or more."
+msgstr "プラチナは {floor}p 以上の整数で入力してください。"
 
 #. Toast.
 #, fuzzy
@@ -8329,6 +8386,18 @@ msgstr "この端末にのみ保存されます。オフにすると記録は削
 msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "取引記録を読み込めませんでした：{error}"
+
+#. Error above the trade history, which still shows.
+#, fuzzy
+msgctxt "ledger.totalsFailed"
+msgid "Couldn't add up your totals: {error}"
+msgstr "合計を計算できませんでした：{error}"
+
+#. Tooltip of the dash shown in place of a total.
+#, fuzzy
+msgctxt "ledger.totalsUnknown"
+msgid "Unknown: your totals could not be added up"
+msgstr "不明：合計を計算できませんでした"
 
 #. Status while the trade record loads.
 #, fuzzy
@@ -17417,6 +17486,12 @@ msgstr ""
 msgctxt "gaming.tradeWith"
 msgid "with {player}"
 msgstr ""
+
+#. Under the Ledger list, before the tip, when there are more trades than it shows.
+#, fuzzy
+msgctxt "gaming.ledgerNewest"
+msgid "Showing the newest {count} trades; the desktop layout lists them all."
+msgstr "最新の取引{count}件を表示中です。デスクトップ表示ではすべて確認できます。"
 
 #. Ledger tip.
 msgctxt "gaming.ledgerTip"

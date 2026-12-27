@@ -2636,7 +2636,7 @@ msgctxt "table.unplaced"
 msgid "{count, plural, one {# copy the scan couldn't place} other {# copies the scan couldn't place}}"
 msgstr ""
 
-#. Own column: copies listed this session. Keep the leading " · ".
+#. Own column: copies of this row listed on warframe.market. Keep the leading " · ".
 #, fuzzy
 msgctxt "table.listedCount"
 msgid " · listed {count}"
@@ -3667,11 +3667,17 @@ msgctxt "review.backToReview"
 msgid "Back to review"
 msgstr "확인 창으로 돌아가기"
 
-#. Option and summary: no set chosen to keep parts for.
+#. Summary: no set chosen to keep parts for.
 #, fuzzy
 msgctxt "keep.noGoal"
 msgid "No saved crafting goal"
 msgstr "저장된 제작 목표 없음"
+
+#. Option: choose no set to keep parts for.
+#, fuzzy
+msgctxt "keep.goalNone"
+msgid "No crafting goal"
+msgstr "제작 목표 없음"
 
 #. Option: a saved set whose parts are unknown.
 #, fuzzy
@@ -3715,11 +3721,11 @@ msgctxt "keep.saveFailed"
 msgid "The copy rule could not be saved. Try again."
 msgstr "보관 규칙을 저장하지 못했습니다. 다시 시도하세요."
 
-#. Error.
+#. Error, when a quantity was typed but no item chosen.
 #, fuzzy
-msgctxt "keep.quantityRange"
-msgid "Choose an item and a whole quantity from 0 to 1000000."
-msgstr "아이템을 고르고 0부터 1000000 사이의 정수 수량을 입력하세요."
+msgctxt "keep.chooseItemFor"
+msgid "Choose the item to keep extra copies of, or clear the quantity."
+msgstr "추가로 보관할 아이템을 고르거나 수량을 지우세요."
 
 #. Error.
 #, fuzzy
@@ -3968,9 +3974,10 @@ msgstr "한 번만 정하면 소지품 전체에 적용됩니다."
 
 #. Field label.
 #, fuzzy
+#| msgid "Copies of every item · applies immediately"
 msgctxt "keep.copiesOfEvery"
-msgid "Copies of every item · applies immediately"
-msgstr "모든 아이템의 보관 수량 · 즉시 적용"
+msgid "Copies of every item"
+msgstr "모든 아이템의 보관 수량"
 
 #. Field note.
 #, fuzzy
@@ -3978,11 +3985,25 @@ msgctxt "keep.leveledNote"
 msgid "Leveled copies are excluded automatically. Extra item rules and crafting needs can keep more than this minimum."
 msgstr "강화한 사본은 자동으로 제외됩니다. 추가 아이템 규칙과 제작 필요 수량에 따라 이 최소치보다 더 보관할 수 있습니다."
 
-#. Warning.
+#. Error in the keep editor, beside Try again.
 #, fuzzy
+msgctxt "keep.readFailed"
+msgid "Your saved keep settings could not be read."
+msgstr "저장된 보관 설정을 읽지 못했습니다."
+
+#. Warning in the keep editor, above a checkbox that replaces them.
+#, fuzzy
+#| msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
 msgctxt "keep.notLoaded"
-msgid "Saved item rules could not be loaded. Saving replaces them; re-enter every item and crafting goal you want to keep."
-msgstr "저장된 아이템 규칙을 불러오지 못했습니다. 저장하면 기존 규칙을 대체하므로, 보관할 아이템과 제작 목표를 모두 다시 입력하세요."
+msgid "Your saved item rules and crafting goal cannot be read, and listing waits until they are replaced. Saving leaves them as they are unless you replace them."
+msgstr "저장된 아이템 규칙과 제작 목표를 읽을 수 없어, 교체할 때까지 판매 등록이 대기합니다. 교체하지 않는 한 저장해도 그대로 유지됩니다."
+
+#. Checkbox under the warning that they cannot be read. Ticking it shows empty fields to fill in.
+#, fuzzy
+#| msgid "Replace my saved rules with the ones entered here"
+msgctxt "keep.replaceSaved"
+msgid "Replace my saved item rules and crafting goal"
+msgstr "저장된 아이템 규칙과 제작 목표 교체"
 
 #. Field label.
 #, fuzzy
@@ -5017,6 +5038,12 @@ msgstr "등록이 바뀌어 계획을 갱신했습니다. 묶음을 확인한 �
 msgctxt "listing.planRead"
 msgid "Orders read - plan updated with your live listings."
 msgstr "주문을 읽었습니다 - 활성 등록으로 계획을 갱신했습니다."
+
+#. Review dialog error: warframe.market returned orders in a form the app does not understand, so nothing can be sent.
+#, fuzzy
+msgctxt "listing.ordersUnread"
+msgid "This version can't read {count} of your listings, so it can't tell what a send would replace. Check your orders on warframe.market."
+msgstr "이 버전은 등록 {count}개를 읽을 수 없어 전송 시 무엇이 대체되는지 알 수 없습니다. warframe.market에서 주문을 확인하세요."
 
 #. Review dialog warning.
 #, fuzzy
@@ -7096,6 +7123,12 @@ msgctxt "orders.signInAgain"
 msgid "Sign in again"
 msgstr "다시 로그인"
 
+#. Line above the listings: warframe.market returned some of the player's orders in a form the app does not understand. The item names may follow after a dot.
+#, fuzzy
+msgctxt "orders.unread"
+msgid "This version can't read {count, plural, one {# listing} other {# listings}}. Check your orders on warframe.market."
+msgstr "이 버전은 등록 {count, plural, other {#개}}를 읽을 수 없습니다. warframe.market에서 주문을 확인하세요."
+
 #. In place of the table.
 #, fuzzy
 msgctxt "orders.none"
@@ -7420,6 +7453,18 @@ msgctxt "orders.drift.under"
 msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "시세보다 낮음 ({pct}% 인상, 스냅샷)"
 
+#. Health cell: as "may be above market", for a player with a price rule of their own.
+#, fuzzy
+msgctxt "orders.drift.overRule"
+msgid "may be above your price rule ({pct}% cut by the snapshot)"
+msgstr "가격 규칙보다 높을 수 있음 (스냅샷 기준 {pct}% 인하)"
+
+#. Health cell: as "may be under market", for a player with a price rule of their own.
+#, fuzzy
+msgctxt "orders.drift.underRule"
+msgid "may be under your price rule ({pct}% raise by the snapshot)"
+msgstr "가격 규칙보다 낮을 수 있음 (스냅샷 기준 {pct}% 인상)"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.thinTitle"
@@ -7670,6 +7715,12 @@ msgctxt "orders.drift.whyFloor"
 msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
 msgstr "마지막 스냅샷의 체결가가 warframe.market 최저가 {floor}p보다 낮아, {price}p 판매가는 {floor}p까지만 내릴 수 있습니다. 참고용이며 시세가 아닙니다."
 
+#. Tooltip; rule reads like "90-day median sale +1p".
+#, fuzzy
+msgctxt "orders.drift.whyRule"
+msgid "On the last snapshot your price rule ({rule}) gives {target}p (you: {price}p) - a starting point, not a quote."
+msgstr "마지막 스냅샷에서 가격 규칙({rule})은 {target}p입니다(내 가격: {price}p). 참고용이며 시세가 아닙니다."
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.drift.whyUnder"
@@ -7711,6 +7762,12 @@ msgstr "전환하지 못했습니다: {error}"
 msgctxt "orders.priceCap"
 msgid "Price {price}p is above the {cap}p cap."
 msgstr "가격 {price}p가 상한 {cap}p를 넘습니다."
+
+#. Toast: the price typed is empty, zero or a fraction.
+#, fuzzy
+msgctxt "orders.priceWhole"
+msgid "Enter a whole number of platinum, {floor}p or more."
+msgstr "플래티넘을 {floor}p 이상의 정수로 입력하세요."
 
 #. Toast.
 #, fuzzy
@@ -8329,6 +8386,18 @@ msgstr "이 기기에만 저장됩니다. 끄면 기록이 삭제됩니다."
 msgctxt "ledger.loadFailed"
 msgid "Couldn't load the ledger: {error}"
 msgstr "거래 장부를 불러오지 못했습니다: {error}"
+
+#. Error above the trade history, which still shows.
+#, fuzzy
+msgctxt "ledger.totalsFailed"
+msgid "Couldn't add up your totals: {error}"
+msgstr "합계를 계산하지 못했습니다: {error}"
+
+#. Tooltip of the dash shown in place of a total.
+#, fuzzy
+msgctxt "ledger.totalsUnknown"
+msgid "Unknown: your totals could not be added up"
+msgstr "알 수 없음: 합계를 계산하지 못했습니다"
 
 #. Status while the trade record loads.
 #, fuzzy
@@ -17417,6 +17486,12 @@ msgstr ""
 msgctxt "gaming.tradeWith"
 msgid "with {player}"
 msgstr ""
+
+#. Under the Ledger list, before the tip, when there are more trades than it shows.
+#, fuzzy
+msgctxt "gaming.ledgerNewest"
+msgid "Showing the newest {count} trades; the desktop layout lists them all."
+msgstr "최근 거래 {count}건을 표시합니다. 데스크톱 레이아웃에서 모두 볼 수 있습니다."
 
 #. Ledger tip.
 msgctxt "gaming.ledgerTip"
