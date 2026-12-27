@@ -452,7 +452,9 @@ describe('RivensPanel offer check', () => {
         const own = view.querySelectorAll('[data-testid="players-price"], [data-testid="offer-players"], [data-source="players"]');
         expect(own.length, `${name}: players’ own elements`).toBe(prices.length ? 3 + 1 + 3 : 0);
         own.forEach((el) => el.remove());
-        views.push(view.innerHTML.replace(/<!--.*?-->/g, '').replace(/\s+/g, ' '));
+        const comments = document.createNodeIterator(view, NodeFilter.SHOW_COMMENT);
+        for (let node = comments.nextNode(); node; node = comments.nextNode()) (node as Comment).remove();
+        views.push(view.innerHTML.replace(/\s+/g, ' '));
       }
       expect([...lines], `${name}: the players’ line at every offer`).toHaveLength(1);
       seen[name] = views;
