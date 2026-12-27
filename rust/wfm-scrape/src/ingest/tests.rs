@@ -1,6 +1,7 @@
 use super::rivens::parse_weekly_rivens;
 use super::*;
 use crate::clock;
+use crate::ingest::de::extract::StoreCatalog;
 use crate::ingest::de::{DE_WEEKLY_RIVENS_URL, DE_WEEKLY_RIVEN_PLATFORMS};
 use std::collections::HashMap;
 
@@ -516,7 +517,11 @@ fn resurgence_rotations_bound_each_window_by_the_previous_expiry() {
             {"expiry": "2023-02-02T19:00:00.000Z"}
         ]
     });
-    let (rot, cur) = resurgence_rotations(&vt, &set_catalog(), &HashMap::new());
+    let (rot, cur) = resurgence_rotations(
+        &vt,
+        &set_catalog(),
+        &StoreCatalog::new(None, &set_catalog()),
+    );
     assert_eq!(
         rot.len(),
         2,
@@ -556,19 +561,15 @@ fn the_current_rotation_names_what_varzia_sells_by_path() {
             {"item": "Not in the catalogue", "uniqueName": "/Lotus/StoreItems/Weapons/Tenno/Unknown/Unknown"}
         ]
     });
-    let items = [
+    let items = serde_json::json!([
         serde_json::json!({"name": "Revenant Prime", "uniqueName": "/Lotus/Powersuits/Revenant/RevenantPrime", "category": "Warframes"}),
         serde_json::json!({"name": "Baruuk Prime", "uniqueName": "/Lotus/Weapons/Tenno/PrimeBaruuk/PrimeBaruukGun", "category": "Primary"}),
         serde_json::json!({"name": "Noggle Statue - Revenant Prime", "uniqueName": "/Lotus/Types/Items/ShipDecos/RevenantPrimeBobbleHead", "category": "Misc"}),
         serde_json::json!({"name": "Lith R1 Intact", "uniqueName": "/Lotus/Types/Game/Projections/T1VoidProjectionRevenantVaultABronze", "category": "Relics"}),
-    ];
-    let by_path = items
-        .iter()
-        .map(|it| (it["uniqueName"].as_str().unwrap(), it))
-        .collect();
+    ]);
     let mut catalog = set_catalog();
     catalog.insert("lith r1 relic".into(), "lith_r1_relic".into());
-    let (_, cur) = resurgence_rotations(&vt, &catalog, &by_path);
+    let (_, cur) = resurgence_rotations(&vt, &catalog, &StoreCatalog::new(Some(&items), &catalog));
     let cur = cur.unwrap();
     assert_eq!(cur["frames"], serde_json::json!(["revenant_prime_set"]));
     assert_eq!(
@@ -577,6 +578,35 @@ fn the_current_rotation_names_what_varzia_sells_by_path() {
         "the frame and its weapon; the cosmetic and the unknown path are dropped"
     );
     assert_eq!(cur["relics"], serde_json::json!(["lith_r1_relic"]));
+    assert_eq!(
+        cur["unmatched"],
+        serde_json::json!([
+            "/Lotus/StoreItems/Types/Items/ShipDecos/RevenantPrimeBobbleHead",
+            "/Lotus/StoreItems/Weapons/Tenno/Unknown/Unknown"
+        ]),
+        "what no market item was found for is named; a pack that named its frame is not"
+    );
+}
+
+#[test]
+fn an_unmatched_list_too_long_to_publish_is_left_out_rather_than_cut() {
+    let current = |lines: usize| {
+        let stock: Vec<_> = (0..lines)
+            .map(|n| serde_json::json!({"item": "x", "uniqueName": format!("/Lotus/StoreItems/Weapons/{n}")}))
+            .collect();
+        let vt = serde_json::json!({
+            "activation": "2026-10-01T18:00:00.000Z", "expiry": "2026-10-29T18:00:00.000Z", "inventory": stock
+        });
+        resurgence_rotations(
+            &vt,
+            &set_catalog(),
+            &StoreCatalog::new(None, &set_catalog()),
+        )
+        .1
+        .unwrap()
+    };
+    assert_eq!(current(64)["unmatched"].as_array().unwrap().len(), 64);
+    assert!(current(65).get("unmatched").is_none());
 }
 
 #[test]
@@ -590,7 +620,12 @@ fn calendar_primes_come_from_the_wfstat_payload_and_need_a_wfm_set() {
     let http = FixtureHttp {
         responses: HashMap::new(),
     }; // vaultTrader absent → warning, no rotations
-    let cal = fetch_calendar(&http, Some(&raw), &set_catalog());
+    let cal = fetch_calendar(
+        &http,
+        Some(&raw),
+        &set_catalog(),
+        &StoreCatalog::new(Some(&raw), &set_catalog()),
+    );
     let primes = cal["primes"].as_object().unwrap();
     assert_eq!(primes.len(), 2);
     assert_eq!(primes["gauss_prime_set"]["vault_date"], "2025-12-10");

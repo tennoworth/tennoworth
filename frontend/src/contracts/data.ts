@@ -228,7 +228,9 @@ export interface ResurgenceRotation {
 
 export interface CalendarSurface {
   primes?: Record<string, CalendarPrime>;
-  resurgence_current?: ResurgenceRotation | null;
+  /** Also names what Varzia sells: `sets` and `relics` by slug, and the DE
+   *  paths of the rest in `unmatched`, absent on older snapshots. */
+  resurgence_current?: (ResurgenceRotation & { sets?: string[]; relics?: string[]; unmatched?: string[] }) | null;
   resurgence?: ResurgenceRotation[];
 }
 

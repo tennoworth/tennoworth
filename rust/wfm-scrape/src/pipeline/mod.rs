@@ -384,10 +384,11 @@ pub fn build(
     // days before he lands - the old source returned an empty list between
     // visits and published no schedule at all.
     let de_alias = de_recipes.map(de_extract::recipe_alias).unwrap_or_default();
+    let store = de_extract::StoreCatalog::new(wfstat_raw.as_ref(), &catalog);
     let de_baro = de_world
         .as_ref()
         .map(|w| {
-            de_extract::baro_from_world(w, &path_to_info, &de_alias, |ms| {
+            de_extract::baro_from_world(w, &path_to_info, &de_alias, &store, |ms| {
                 clock::iso_z(clock::from_millis(ms))
             })
         })
@@ -486,7 +487,7 @@ pub fn build(
         .unwrap_or_default();
 
     eprintln!("Fetching prime release/vault dates + Resurgence rotations...");
-    let mut calendar = ingest::fetch_calendar(http.as_ref(), wfstat_raw.as_ref(), &catalog);
+    let mut calendar = ingest::fetch_calendar(http.as_ref(), wfstat_raw.as_ref(), &catalog, &store);
     let wfstat_paths = ingest::wfstat_dated_paths(wfstat_raw.as_ref());
     let listed = ingest::date_unlisted_primes(
         &mut calendar,
@@ -601,7 +602,7 @@ pub fn build(
     // he is present, so it has to be carried across explicitly.
     let mut baro = baro;
     ingest::carry_baro_inventory(&mut baro, baro_old.as_ref());
-    de_extract::refresh_baro_rows(&mut baro, &path_to_info_for_de, &de_alias);
+    de_extract::refresh_baro_rows(&mut baro, &path_to_info_for_de, &de_alias, &store);
     let baro_observation = if baro.is_empty() {
         Observation::Unavailable
     } else {
