@@ -1,5 +1,5 @@
 {
-  "name": "the highest rank is kept first, unranked copies only make up the rest",
+  "name": "of several ranks the highest is kept first, and as many unranked copies beside them",
   "input": {
     "recipes": {},
     "orders": [],
@@ -13,7 +13,7 @@
     },
     "scan": "latest",
     "keep": {
-      "reserve_copies": 4,
+      "reserve_copies": 2,
       "ranked": true,
       "reserves": {},
       "goal": null
@@ -28,14 +28,14 @@
       {
         "key": "arcane_energize||3",
         "slug": "arcane_energize",
-        "count": 1,
+        "count": 2,
         "rank": 3,
         "in_use": 0
       },
       {
         "key": "arcane_energize||5",
         "slug": "arcane_energize",
-        "count": 2,
+        "count": 1,
         "rank": 5,
         "in_use": 0
       }
@@ -51,24 +51,24 @@
     "items": {
       "arcane_energize": {
         "owned": 3,
-        "protected": 1,
-        "estimated": 2,
+        "protected": 2,
+        "estimated": 1,
         "listed": 0,
-        "available": 2
+        "available": 1
       }
     },
     "ranked": {
       "arcane_energize": {
         "3": {
-          "owned": 1,
+          "owned": 2,
           "protected": 1,
-          "estimated": 0,
+          "estimated": 1,
           "listed": 0,
-          "available": 0
+          "available": 1
         },
         "5": {
-          "owned": 2,
-          "protected": 2,
+          "owned": 1,
+          "protected": 1,
           "estimated": 0,
           "listed": 0,
           "available": 0
@@ -90,9 +90,9 @@
       },
       "arcane_energize|": {
         "identity": "listable",
-        "free": 2,
+        "free": 1,
         "own_listed": 0,
-        "estimated": 2
+        "estimated": 1
       }
     },
     "protectable": [
@@ -116,7 +116,7 @@
         "send": [
           {
             "slug": "arcane_energize",
-            "quantity": 2
+            "quantity": 1
           }
         ],
         "ok": true
@@ -125,7 +125,7 @@
         "send": [
           {
             "slug": "arcane_energize",
-            "quantity": 3
+            "quantity": 2
           }
         ],
         "ok": false
@@ -136,6 +136,6 @@
   "today_start": {
     "arcane_energize||5": 0,
     "arcane_energize||3": 0,
-    "arcane_energize|": 2
+    "arcane_energize|": 1
   }
 }

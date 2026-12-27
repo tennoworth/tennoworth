@@ -3852,8 +3852,8 @@ msgstr "{count, plural, other {每種物品 # 個}}"
 #. Keep rule summary, as keep.copiesRule, while keep.rankedToo is ticked.
 #, fuzzy
 msgctxt "keep.copiesRuleRanked"
-msgid "{count, plural, one {# copy of each item, ranked mods and arcanes included} other {# copies of each item, ranked mods and arcanes included}}"
-msgstr "{count, plural, other {每種物品 # 個，包括已升級的 MOD 和賦能}}"
+msgid "{count, plural, one {# copy of each item, plus # ranked copy of each mod and arcane} other {# copies of each item, plus # ranked copies of each mod and arcane}}"
+msgstr "{count, plural, other {每種物品 # 個，另加每種 MOD 和賦能已升級的 # 個}}"
 
 #. Keep rule summary: weapons, companions and other gear with XP are never sold. Not about ranked mods or arcanes.
 #, fuzzy
@@ -3931,8 +3931,8 @@ msgstr "△ 部分保留規則或現有上架單超過你持有的副本數。�
 #. Notice. Shown instead of the conflict warning when the app cannot be sure: the scan may be out of date, or may miss ranked copies.
 #, fuzzy
 msgctxt "keep.mayConflict"
-msgid "△ Some listings may exceed the copies you own. Check them in My orders, which says why for each."
-msgstr "△ 部分上架可能超過你持有的副本數。請到「我的訂單」檢查，那裡會說明每筆上架的原因。"
+msgid "△ Some listings may sell copies you keep, or more than you own. Check them in My orders, which says why for each."
+msgstr "△ 部分上架可能在出售你保留的物品，或超過你持有的副本數。請到「我的訂單」檢查，那裡會說明每筆上架的原因。"
 
 #. Warning.
 #, fuzzy
@@ -3964,7 +3964,7 @@ msgctxt "keep.needsReview"
 msgid "Some quantities need review"
 msgstr "部分數量需要確認"
 
-#. Status, when listings may exceed the copies owned but the app cannot be sure.
+#. Status, when listings may sell kept copies or more than are owned but the app cannot be sure.
 #, fuzzy
 msgctxt "keep.mayNeedCheck"
 msgid "Some listings may need a check"
@@ -4151,11 +4151,17 @@ msgctxt "keep.rankedNote"
 msgid "Neither this number nor an item rule protects ranked mods and arcanes. Sell can offer any that are not in use."
 msgstr "此數量和物品規則都不保護已升級的 MOD 和賦能。未在使用中的都可能出現在「出售」中。"
 
-#. Under the keep.rankedToo checkbox while it is ticked, in place of keep.rankedNote. "The number" is Copies of every item (keep.copiesOfEvery); "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
+#. Under the keep.rankedToo checkbox while it is ticked, in place of keep.rankedNote. "This many" is the number in Copies of every item (keep.copiesOfEvery); "in use" means equipped in a loadout.
 #, fuzzy
 msgctxt "keep.rankedCovered"
-msgid "The number counts all copies of a mod or arcane, at any rank. Copies in use count first, then the highest ranks are kept. Unranked copies only make up the rest, so Sell can offer more of those. An item rule still keeps unranked copies only, on top of the ranked ones."
-msgstr "此數量計入同一 MOD 或賦能的所有等級。先計入使用中的，再保留等級最高的。未升級的只用來補足剩餘數量，因此「出售」可能會提供更多未升級的。物品規則仍然只保留未升級的，與已升級的分開計算。"
+msgid "This many ranked copies of each mod and arcane are kept as well, on top of the unranked ones: first those in use, then the highest ranks. An item rule keeps unranked copies only."
+msgstr "除未升級的以外，每種 MOD 和賦能已升級的也保留同樣數量：先保留使用中的，再保留等級最高的。物品規則只保留未升級的。"
+
+#. Under the ticked keep.rankedToo checkbox, in place of keep.rankedCovered, while Copies of every item (keep.copiesOfEvery) is 0. Copies in use are still never sold.
+#, fuzzy
+msgctxt "keep.rankedZero"
+msgid "Copies of every item is 0, so this keeps no ranked copies yet. Set it to 1 or more."
+msgstr "「每種物品的副本數」為 0，因此目前不會保留已升級的。請設為 1 或更多。"
 
 #. Error under the keep.rankedToo checkbox in the keep editor.
 #, fuzzy

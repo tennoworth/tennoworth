@@ -8,7 +8,7 @@ export interface Allocation {
 
 export interface ProtectionState {
   plan: ProtectionPlan;
-  /** Whether the copies kept of every item cover ranked mods and arcanes. */
+  /** Whether as many ranked copies of each mod and arcane are kept too. */
   keep_ranked?: boolean;
   snapshot_id: number | null;
   items: Record<string, Allocation>;

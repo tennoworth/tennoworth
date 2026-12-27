@@ -1,0 +1,138 @@
+{
+  "name": "a ranked spare listed since the scan frees no unranked copy",
+  "input": {
+    "recipes": {},
+    "orders": [
+      {
+        "id": "energize",
+        "slug": "arcane_energize",
+        "quantity": 1,
+        "rank": 5
+      }
+    ],
+    "items": {
+      "arcane_energize": {
+        "priced_rank": 5,
+        "ranked": true,
+        "scanned": true,
+        "named": true
+      }
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 1,
+      "ranked": true,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "arcane_energize|",
+        "slug": "arcane_energize",
+        "count": 1,
+        "leveled": 0
+      },
+      {
+        "key": "arcane_energize||5",
+        "slug": "arcane_energize",
+        "count": 1,
+        "rank": 5,
+        "in_use": 0
+      }
+    ],
+    "evidence": {
+      "kind": "watched"
+    },
+    "unresolved": 0,
+    "book_at_scan": {}
+  },
+  "expect": {
+    "kept_listings": [
+      {
+        "slug": "arcane_energize",
+        "subtype": null,
+        "rank": 5,
+        "listed": 1,
+        "fits": 0,
+        "overlisted": false
+      }
+    ],
+    "ranked": {
+      "arcane_energize": {
+        "5": {
+          "owned": 1,
+          "protected": 1,
+          "estimated": 0,
+          "listed": 1,
+          "available": 0
+        }
+      }
+    },
+    "rows": {
+      "arcane_energize||5": {
+        "identity": "listable",
+        "free": 0,
+        "own_listed": 1,
+        "estimated": 0
+      },
+      "arcane_energize|": {
+        "identity": "listable",
+        "free": 0,
+        "own_listed": 0,
+        "estimated": 0
+      }
+    },
+    "protectable": [
+      "arcane_energize"
+    ],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "arcane_energize",
+            "quantity": 1
+          }
+        ],
+        "ok": false
+      },
+      {
+        "send": [
+          {
+            "slug": "arcane_energize",
+            "quantity": 1,
+            "rank": 5
+          }
+        ],
+        "ok": false
+      }
+    ],
+    "may_conflict": false,
+    "orders": {
+      "energize": {
+        "kind": null,
+        "listed": 1,
+        "fits": null,
+        "scanned": null,
+        "given": 0,
+        "unsure": 0,
+        "certain": false
+      }
+    },
+    "items": {
+      "arcane_energize": {
+        "owned": 1,
+        "protected": 1,
+        "estimated": 0,
+        "listed": 0,
+        "available": 0
+      }
+    }
+  },
+  "today_start": {
+    "arcane_energize||5": 0,
+    "arcane_energize|": 0
+  }
+}

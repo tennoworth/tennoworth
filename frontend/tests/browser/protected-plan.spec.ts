@@ -458,7 +458,7 @@ for (const theme of ['light', 'dark'] as const) {
 
     await open();
     await ranked.check();
-    await expect(ranked).toHaveAccessibleDescription(/Copies in use count first, then the highest ranks are kept/);
+    await expect(ranked).toHaveAccessibleDescription(/^This many ranked copies of each mod and arcane are kept as well/);
     for (const [width, height] of [[1920, 1080], [1200, 480], [320, 480]] as const) {
       await page.setViewportSize({ width, height });
       await expect(ranked).toBeChecked();
@@ -471,14 +471,15 @@ for (const theme of ['light', 'dark'] as const) {
     await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(cells('Primed Flow · rank 10').nth(2)).toHaveText('1');
 
-    // One equipped and one spare are the two kept, so no unranked copy is.
+    // One equipped and one spare are the two ranked copies kept; the unranked
+    // ones keep their own two.
     await open();
     await expect(ranked).not.toBeChecked();
     await ranked.check();
     await save();
-    await expect(summary).toContainText('2 copies of each item, ranked mods and arcanes included');
+    await expect(summary).toContainText('2 copies of each item, plus 2 ranked copies of each mod and arcane');
     await expect(cells('Primed Flow · rank 10')).toHaveText(['Primed Flow · rank 10', '2', '2', '0', '0']);
-    await expect(cells('Primed Flow')).toHaveText(['Primed Flow', '6', '0', /./, /./]);
+    await expect(cells('Primed Flow')).toHaveText(['Primed Flow', '6', '2', /./, /./]);
     await expect(flow).toHaveCount(0);
 
     // With one kept, the equipped copy is that one and the spare may be sold.
@@ -488,6 +489,11 @@ for (const theme of ['light', 'dark'] as const) {
     await save();
     await expect(cells('Primed Flow · rank 10')).toHaveText(['Primed Flow · rank 10', '2', '1', '0', '1']);
     await expect(flow).toBeVisible();
+
+    // The number is what is kept, so at 0 the box alone keeps nothing.
+    await open();
+    await copies.fill('0');
+    await expect(ranked).toHaveAccessibleDescription('Copies of every item is 0, so this keeps no ranked copies yet. Set it to 1 or more.');
   });
 }
 

@@ -174,13 +174,13 @@ describe('ProtectedPlan choices and details', () => {
     // Rust checks the same cases: that native answers `native`, that the start
     // keeps one more copy than that or, with none left, holds them all alone.
     const PART_SET = { test_set: { name: 'Test', parts: [{ slug: 'part', component_name: 'Part', quantity: 2 }] } };
-    const held = (count: number, leveled: number, ranked = 9) => new Map([['part|', row('part', 'Part', { count, leveled })], ['part||5', row('part', 'Part', { rank: 5, count: ranked })]]);
+    const held = (count: number, leveled: number) => new Map([['part|', row('part', 'Part', { count, leveled })], ['part||5', row('part', 'Part', { rank: 5, count: 9 })]]);
     const kept = (view: { container: HTMLElement }) => view.container.textContent!.includes('Every copy you own is already kept.');
     describe.each([['the quantities read', true], ['no quantities yet', false]] as const)('a new rule with %s', (_, answered) => {
       // A trade since the scan is native's to know.
       it.each(starts.cases.filter(c => answered || !c.traded).map(c => [c.name, c] as const))('starts where native keeps the item: %s', async (_, c) => {
         const plan = { reserves: {}, goal: c.set_parts ? 'test_set' : null };
-        const { view, controller, pick, extra, press, save } = await editor(async () => ({ plan, keep_copies: c.every, keep_ranked: !!c.ranked }), { items: { part: {} }, set_to_parts: PART_SET }, held(c.count, c.leveled, c.ranked));
+        const { view, controller, pick, extra, press, save } = await editor(async () => ({ plan, keep_copies: c.every, keep_ranked: true }), { items: { part: {} }, set_to_parts: PART_SET }, held(c.count, c.leveled));
         if (answered) controller.state = { ...state, plan, items: { part: { ...allocation(0, 0, 0), ...c.native } }, protectable: ['part'] };
         await pick('Part');
         expect(extra('Part').value).toBe(String(c.start));
@@ -382,7 +382,7 @@ describe('ProtectedPlan choices and details', () => {
     describe('ranked mods and arcanes', () => {
       const plan = { reserves: {}, goal: null };
       const off = 'Neither this number nor an item rule protects ranked mods and arcanes.';
-      const on = 'Copies in use count first, then the highest ranks are kept.';
+      const on = 'on top of the unranked ones: first those in use, then the highest ranks.';
       const box = (view: { getByRole: (role: 'checkbox', options: { name: string }) => HTMLElement }) => view.getByRole('checkbox', { name: 'Also keep ranked mods and arcanes' }) as HTMLInputElement;
 
       it('is off as stored, says so, and saves only what the player changes', async () => {
@@ -418,18 +418,31 @@ describe('ProtectedPlan choices and details', () => {
         expect(save).toHaveBeenLastCalledWith(null, null, true);
       });
 
-      // Nine ranked copies take the whole number, so no unranked copy is kept.
-      it('works out again what the number still keeps of an item’s unranked copies', async () => {
+      // The nine ranked copies owned are counted apart from the unranked ones.
+      it('changes nothing for unranked copies or an item rule', async () => {
         const { view, pick, extra } = await editor(async () => ({ plan, keep_copies: 1, keep_ranked: false }), { items: { part: {} } }, held(3, 0));
         const covered = () => view.container.textContent!.includes('this rule changes nothing now');
+        await fireEvent.click(box(view));
         await pick('Part');
         expect(extra('Part').value).toBe('2');
-        await fireEvent.click(box(view));
-        expect(extra('Part').value).toBe('1');
-        expect(covered()).toBe(false);
-        await fireEvent.click(box(view));
         await fireEvent.input(extra('Part'), { target: { value: '1' } });
         expect(covered()).toBe(true);
+        await fireEvent.click(box(view));
+        expect(covered()).toBe(true);
+      });
+
+      it('says it keeps nothing while the number is 0', async () => {
+        const { view } = await editor(async () => ({ plan, keep_copies: 0, keep_ranked: false }));
+        const zero = 'Copies of every item is 0, so this keeps no ranked copies yet. Set it to 1 or more.';
+        const says = () => [off, on, zero].filter(text => view.container.textContent!.includes(text));
+        const every = (value: string) => fireEvent.input(view.getByLabelText('Copies of every item'), { target: { value } });
+        expect(says()).toEqual([off]);
+        await fireEvent.click(box(view));
+        expect(says()).toEqual([zero]);
+        await every('1');
+        expect(says()).toEqual([on]);
+        await every('');
+        expect(says()).toEqual([on]);
       });
 
       it('keeps the choice when the save is refused', async () => {
@@ -454,7 +467,7 @@ describe('ProtectedPlan choices and details', () => {
     });
   });
 
-  it.each([[true, 1, '1 copy of each item, ranked mods and arcanes included'], [true, 0, '0 copies of each item'], [false, 1, '1 copy of each item']])('sums up in the strip what is kept: ranked %s, %i copies', (savedRanked, reserveCopies, text) => {
+  it.each([[true, 1, '1 copy of each item, plus 1 ranked copy of each mod and arcane'], [true, 2, '2 copies of each item, plus 2 ranked copies of each mod and arcane'], [true, 0, '0 copies of each item'], [false, 1, '1 copy of each item']])('sums up in the strip what is kept: ranked %s, %i copies', (savedRanked, reserveCopies, text) => {
     const controller = { state, savedPlan: state.plan, savedRanked, loading: false, saving: false, error: null, editRequests: 0 } as unknown as ProtectionController;
     const view = open({ controller, reserveCopies });
     expect(view.container.querySelector('.keep-rules')!.textContent!.split(' · ')[0]).toBe(text);

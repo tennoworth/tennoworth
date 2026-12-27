@@ -1,5 +1,5 @@
 {
-  "name": "a copy in use is the one kept, so the ranked spare and the unranked copies may be sold",
+  "name": "a copy in use is the ranked one kept, so the ranked spare may be sold; the unranked copies keep their own",
   "input": {
     "recipes": {},
     "orders": [],
@@ -44,10 +44,10 @@
     "items": {
       "arcane_energize": {
         "owned": 2,
-        "protected": 0,
-        "estimated": 2,
+        "protected": 1,
+        "estimated": 1,
         "listed": 0,
-        "available": 2
+        "available": 1
       }
     },
     "ranked": {
@@ -70,9 +70,9 @@
       },
       "arcane_energize|": {
         "identity": "listable",
-        "free": 2,
+        "free": 1,
         "own_listed": 0,
-        "estimated": 2
+        "estimated": 1
       }
     },
     "protectable": [
@@ -106,7 +106,7 @@
         "send": [
           {
             "slug": "arcane_energize",
-            "quantity": 2
+            "quantity": 1
           }
         ],
         "ok": true
@@ -115,7 +115,7 @@
         "send": [
           {
             "slug": "arcane_energize",
-            "quantity": 3
+            "quantity": 2
           }
         ],
         "ok": false
@@ -125,6 +125,6 @@
   },
   "today_start": {
     "arcane_energize||5": 1,
-    "arcane_energize|": 2
+    "arcane_energize|": 1
   }
 }

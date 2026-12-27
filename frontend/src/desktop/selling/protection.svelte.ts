@@ -73,13 +73,6 @@ export function coveredByEvery(every: number, onTop: number, rule: number): bool
   return onTop + rule <= every;
 }
 
-/** What Copies of every item keeps among an item's unranked copies: all of it,
- *  or with ranked copies covered, what the `ranked` ones owned leave. Native's
- *  `ranked_kept`, pinned by tests/fixtures/keep-settings/new-rule-start.json. */
-export function everyUnranked(every: number, coversRanked: boolean, ranked: number): number {
-  return coversRanked ? Math.max(0, every - ranked) : every;
-}
-
 /** The owned rows native holdings will name listable, by native's own rule
  *  (`market_domain::holdings::row_identities`). Before holdings answer, only
  *  these count as rows whose copies are not known yet. */
@@ -107,7 +100,7 @@ export class ProtectionController {
   constructor(private port: Pick<DesktopServices, 'desktopProtectionState' | 'desktopKeepSettings' | 'desktopSaveProtectionPlan'>, private orders?: OrdersSink) {}
   state = $state<ProtectionState | null>(null);
   savedPlan = $state<ProtectionPlan | null>(null);
-  /** Whether the stored copies of every item cover ranked mods and arcanes. */
+  /** Whether as many ranked copies of each mod and arcane are kept too, as stored. */
   savedRanked = $state(false);
   loading = $state(false);
   saving = $state(false);

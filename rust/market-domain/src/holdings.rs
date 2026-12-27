@@ -142,12 +142,11 @@ pub struct Recipe {
 /// The player's keep rules.
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq, TS)]
 pub struct Keep {
-    /// Copies of every item kept back. Ranked copies count toward it and are
-    /// kept by it only with `ranked`.
+    /// Copies of every unranked item kept back.
     #[serde(default)]
     pub reserve_copies: u32,
-    /// Whether `reserve_copies` covers ranked mods and arcanes: it then counts
-    /// an item's copies at every rank together ([`ranked_kept`]).
+    /// Whether as many ranked copies of each mod and arcane are kept as well,
+    /// all ranks above 0 together and apart from the unranked ones.
     #[serde(default)]
     pub ranked: bool,
     /// Unranked copies of a named item kept back on top of the leveled ones.
@@ -648,35 +647,28 @@ fn requirements(input: &HoldingsInput, issues: &mut Vec<Issue>) -> (BTreeMap<Str
 /// cannot be traded.
 type RankedCopies<'a> = BTreeMap<(&'a str, u32), (u32, u32)>;
 
-/// What Copies of every item keeps of items owned above rank 0, empty unless
-/// the player lets the number cover ranked copies.
-#[derive(Default)]
-struct RankedKept<'a> {
-    /// Spare ranked copies kept, by item and rank.
-    spares: BTreeMap<(&'a str, u32), u32>,
-    /// What is left of the number for each item's unranked copies.
-    left: BTreeMap<&'a str, u32>,
-}
-
-/// Copies in use count toward the number first, since the player has those
-/// anyway; then the highest rank is kept, which cost the most Endo or
-/// duplicates to make.
-fn ranked_kept<'a>(keep: &Keep, copies: &RankedCopies<'a>) -> RankedKept<'a> {
-    let mut kept = RankedKept::default();
+/// Spare ranked copies kept, by item and rank, empty unless the player keeps
+/// ranked copies too. The number then applies to an item's ranked copies on
+/// their own, beside the unranked ones it already keeps. Copies in use count
+/// toward it first, since the player has those anyway; then the highest rank
+/// is kept, which cost the most Endo or duplicates to make.
+fn ranked_kept<'a>(keep: &Keep, copies: &RankedCopies<'a>) -> BTreeMap<(&'a str, u32), u32> {
+    let mut spares = BTreeMap::new();
     if !keep.ranked {
-        return kept;
+        return spares;
     }
+    let mut left = BTreeMap::<&str, u32>::new();
     for ((slug, _), (_, in_use)) in copies {
-        let left = kept.left.entry(*slug).or_insert(keep.reserve_copies);
+        let left = left.entry(*slug).or_insert(keep.reserve_copies);
         *left = left.saturating_sub(*in_use);
     }
     for ((slug, rank), (owned, in_use)) in copies.iter().rev() {
-        let left = kept.left.entry(*slug).or_default();
-        let spares = owned.saturating_sub(*in_use).min(*left);
-        *left -= spares;
-        kept.spares.insert((*slug, *rank), spares);
+        let left = left.entry(*slug).or_default();
+        let kept = owned.saturating_sub(*in_use).min(*left);
+        *left -= kept;
+        spares.insert((*slug, *rank), kept);
     }
-    kept
+    spares
 }
 
 fn sum(values: impl Iterator<Item = u32>) -> u32 {
@@ -747,11 +739,7 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
         let mut row = allocate(
             owned,
             unavailable,
-            ranked_kept
-                .left
-                .get(slug)
-                .copied()
-                .unwrap_or(input.keep.reserve_copies),
+            input.keep.reserve_copies,
             required.get(slug).copied().unwrap_or(0),
             listed
                 .as_ref()
@@ -822,7 +810,7 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
             owned,
             in_use,
             0,
-            ranked_kept.spares.get(&(slug, rank)).copied().unwrap_or(0),
+            ranked_kept.get(&(slug, rank)).copied().unwrap_or(0),
             rank_listed,
         );
         settle(&mut row);
@@ -1439,8 +1427,6 @@ mod tests {
             leveled: u32,
             set_parts: u32,
             traded: bool,
-            #[serde(default)]
-            ranked: u32,
             native: Value,
             start: u32,
         }
@@ -1454,20 +1440,13 @@ mod tests {
             } else {
                 serde_json::json!({})
             };
-            let mut rows = vec![
-                serde_json::json!({"key": "part|", "slug": "part", "count": case.count, "leveled": case.leveled}),
-            ];
-            if case.ranked > 0 {
-                rows.push(serde_json::json!({"key": "part||5", "slug": "part", "rank": 5, "count": case.ranked}));
-            }
             let answer = |every: u32, rule: u32| {
                 let input: HoldingsInput = serde_json::from_value(serde_json::json!({
-                    "rows": rows,
+                    "rows": [{"key": "part|", "slug": "part", "count": case.count, "leveled": case.leveled}],
                     "items": {"part": {}, "test_set": {}},
                     "recipes": {"test_set": {"parts": {"part": case.set_parts}}},
                     "keep": {
                         "reserve_copies": every,
-                        "ranked": case.ranked > 0,
                         "reserves": {"part": rule},
                         "goal": (case.set_parts > 0).then_some("test_set"),
                     },
@@ -1527,6 +1506,46 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Keeping ranked copies too only ever holds more back: it frees no copy
+    /// that was kept without it, ranked or not, listed or not.
+    #[test]
+    fn keeping_ranked_copies_never_offers_a_copy_kept_without_it() {
+        let mut held_more = 0;
+        for case in cases() {
+            for reserve in [case.input.keep.reserve_copies, 1, 3] {
+                let keep = |ranked| {
+                    let mut input = case.input.clone();
+                    input.keep.reserve_copies = reserve;
+                    input.keep.ranked = ranked;
+                    let held = holdings(&input);
+                    (input, held)
+                };
+                let ((off, without), (on, with)) = (keep(false), keep(true));
+                let name = format!("{}, keeping {reserve}", case.name);
+                assert_eq!(with.items, without.items, "{name}: unranked copies");
+                for row in &case.input.rows {
+                    let (a, b) = (&with.rows[&row.key], &without.rows[&row.key]);
+                    assert!(
+                        a.free <= b.free && a.estimated <= b.estimated,
+                        "{name}: {} offers {:?}, {:?} without",
+                        row.key,
+                        a.free,
+                        b.free
+                    );
+                    held_more += u32::from(a.free < b.free);
+                    for quantity in 1..=row.count.min(6) {
+                        let send = [send_of(row, quantity)];
+                        assert!(
+                            check_send(&on, &send).is_err() || check_send(&off, &send).is_ok(),
+                            "{name}: {send:?} is accepted only with ranked copies kept"
+                        );
+                    }
+                }
+            }
+        }
+        assert!(held_more > 0, "no case has a ranked copy to keep");
     }
 
     fn send_of(row: &HeldRow, quantity: u32) -> Send {

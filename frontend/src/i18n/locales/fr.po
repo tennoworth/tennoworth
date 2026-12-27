@@ -3852,8 +3852,8 @@ msgstr "{count, plural, one {# exemplaire de chaque objet} other {# exemplaires 
 #. Keep rule summary, as keep.copiesRule, while keep.rankedToo is ticked.
 #, fuzzy
 msgctxt "keep.copiesRuleRanked"
-msgid "{count, plural, one {# copy of each item, ranked mods and arcanes included} other {# copies of each item, ranked mods and arcanes included}}"
-msgstr "{count, plural, one {# exemplaire de chaque objet, mods et Arcanes avec un rang compris} other {# exemplaires de chaque objet, mods et Arcanes avec un rang compris}}"
+msgid "{count, plural, one {# copy of each item, plus # ranked copy of each mod and arcane} other {# copies of each item, plus # ranked copies of each mod and arcane}}"
+msgstr "{count, plural, one {# exemplaire de chaque objet, plus # exemplaire avec rang de chaque mod et Arcane} other {# exemplaires de chaque objet, plus # exemplaires avec rang de chaque mod et Arcane}}"
 
 #. Keep rule summary: weapons, companions and other gear with XP are never sold. Not about ranked mods or arcanes.
 #, fuzzy
@@ -3931,8 +3931,8 @@ msgstr "△ Certaines règles de conservation ou annonces existantes dépassent 
 #. Notice. Shown instead of the conflict warning when the app cannot be sure: the scan may be out of date, or may miss ranked copies.
 #, fuzzy
 msgctxt "keep.mayConflict"
-msgid "△ Some listings may exceed the copies you own. Check them in My orders, which says why for each."
-msgstr "△ Certaines annonces dépassent peut-être les exemplaires que vous possédez. Vérifiez-les dans Mes ordres, qui en donne la raison pour chacune."
+msgid "△ Some listings may sell copies you keep, or more than you own. Check them in My orders, which says why for each."
+msgstr "△ Certaines annonces vendent peut-être des exemplaires que vous gardez, ou plus que vous n’en possédez. Vérifiez-les dans Mes ordres, qui en donne la raison pour chacune."
 
 #. Warning.
 #, fuzzy
@@ -3964,7 +3964,7 @@ msgctxt "keep.needsReview"
 msgid "Some quantities need review"
 msgstr "Certaines quantités sont à vérifier"
 
-#. Status, when listings may exceed the copies owned but the app cannot be sure.
+#. Status, when listings may sell kept copies or more than are owned but the app cannot be sure.
 #, fuzzy
 msgctxt "keep.mayNeedCheck"
 msgid "Some listings may need a check"
@@ -4151,11 +4151,17 @@ msgctxt "keep.rankedNote"
 msgid "Neither this number nor an item rule protects ranked mods and arcanes. Sell can offer any that are not in use."
 msgstr "Ni ce nombre ni une règle d’objet ne protègent les mods et Arcanes avec un rang. « Vendre » peut proposer tous ceux qui ne sont pas utilisés."
 
-#. Under the keep.rankedToo checkbox while it is ticked, in place of keep.rankedNote. "The number" is Copies of every item (keep.copiesOfEvery); "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
+#. Under the keep.rankedToo checkbox while it is ticked, in place of keep.rankedNote. "This many" is the number in Copies of every item (keep.copiesOfEvery); "in use" means equipped in a loadout.
 #, fuzzy
 msgctxt "keep.rankedCovered"
-msgid "The number counts all copies of a mod or arcane, at any rank. Copies in use count first, then the highest ranks are kept. Unranked copies only make up the rest, so Sell can offer more of those. An item rule still keeps unranked copies only, on top of the ranked ones."
-msgstr "Ce nombre compte tous les exemplaires d’un mod ou d’une Arcane, quel que soit leur rang. Les exemplaires utilisés comptent d’abord, puis les rangs les plus élevés sont gardés. Les exemplaires sans rang ne font que compléter, donc « Vendre » peut en proposer davantage. Une règle d’objet ne garde toujours que des exemplaires sans rang, en plus de ceux avec un rang."
+msgid "This many ranked copies of each mod and arcane are kept as well, on top of the unranked ones: first those in use, then the highest ranks. An item rule keeps unranked copies only."
+msgstr "Le même nombre d’exemplaires avec un rang de chaque mod et Arcane est aussi gardé, en plus de ceux sans rang : d’abord ceux qui sont utilisés, puis les rangs les plus élevés. Une règle d’objet ne garde que des exemplaires sans rang."
+
+#. Under the ticked keep.rankedToo checkbox, in place of keep.rankedCovered, while Copies of every item (keep.copiesOfEvery) is 0. Copies in use are still never sold.
+#, fuzzy
+msgctxt "keep.rankedZero"
+msgid "Copies of every item is 0, so this keeps no ranked copies yet. Set it to 1 or more."
+msgstr "« Exemplaires de chaque objet » est à 0, donc aucun exemplaire avec un rang n’est encore gardé ainsi. Mettez 1 ou plus."
 
 #. Error under the keep.rankedToo checkbox in the keep editor.
 #, fuzzy

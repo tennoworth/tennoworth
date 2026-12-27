@@ -3852,8 +3852,8 @@ msgstr "{count, plural, other {各アイテム # 個}}"
 #. Keep rule summary, as keep.copiesRule, while keep.rankedToo is ticked.
 #, fuzzy
 msgctxt "keep.copiesRuleRanked"
-msgid "{count, plural, one {# copy of each item, ranked mods and arcanes included} other {# copies of each item, ranked mods and arcanes included}}"
-msgstr "{count, plural, other {各アイテム # 個（ランクを上げた Mod とアルケインを含む）}}"
+msgid "{count, plural, one {# copy of each item, plus # ranked copy of each mod and arcane} other {# copies of each item, plus # ranked copies of each mod and arcane}}"
+msgstr "{count, plural, other {各アイテム # 個、加えて各 Mod とアルケインのランクを上げたもの # 個}}"
 
 #. Keep rule summary: weapons, companions and other gear with XP are never sold. Not about ranked mods or arcanes.
 #, fuzzy
@@ -3931,8 +3931,8 @@ msgstr "△ 一部の保持ルールまたは既存の出品が所持数を超�
 #. Notice. Shown instead of the conflict warning when the app cannot be sure: the scan may be out of date, or may miss ranked copies.
 #, fuzzy
 msgctxt "keep.mayConflict"
-msgid "△ Some listings may exceed the copies you own. Check them in My orders, which says why for each."
-msgstr "△ 一部の出品が所持数を超えているかもしれません。自分の注文で確認してください。それぞれの理由が表示されます。"
+msgid "△ Some listings may sell copies you keep, or more than you own. Check them in My orders, which says why for each."
+msgstr "△ 一部の出品が、保持するコピーや所持数を超える数を出品しているかもしれません。自分の注文で確認してください。それぞれの理由が表示されます。"
 
 #. Warning.
 #, fuzzy
@@ -3964,7 +3964,7 @@ msgctxt "keep.needsReview"
 msgid "Some quantities need review"
 msgstr "一部の数量に確認が必要です"
 
-#. Status, when listings may exceed the copies owned but the app cannot be sure.
+#. Status, when listings may sell kept copies or more than are owned but the app cannot be sure.
 #, fuzzy
 msgctxt "keep.mayNeedCheck"
 msgid "Some listings may need a check"
@@ -4151,11 +4151,17 @@ msgctxt "keep.rankedNote"
 msgid "Neither this number nor an item rule protects ranked mods and arcanes. Sell can offer any that are not in use."
 msgstr "ランクを上げた Mod とアルケインは、この数でもアイテムの個別ルールでも保護されません。使用中でないものは「売却」に表示されることがあります。"
 
-#. Under the keep.rankedToo checkbox while it is ticked, in place of keep.rankedNote. "The number" is Copies of every item (keep.copiesOfEvery); "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
+#. Under the keep.rankedToo checkbox while it is ticked, in place of keep.rankedNote. "This many" is the number in Copies of every item (keep.copiesOfEvery); "in use" means equipped in a loadout.
 #, fuzzy
 msgctxt "keep.rankedCovered"
-msgid "The number counts all copies of a mod or arcane, at any rank. Copies in use count first, then the highest ranks are kept. Unranked copies only make up the rest, so Sell can offer more of those. An item rule still keeps unranked copies only, on top of the ranked ones."
-msgstr "この数には、Mod やアルケインの全ランクの所持分が含まれます。まず使用中のものを数え、次にランクの高いものから保持します。未ランクのものは不足分を補うだけなので、「売却」に表示される数が増えることがあります。アイテムの個別ルールが保持するのはこれまでどおり未ランクのものだけで、ランクを上げたものとは別に数えます。"
+msgid "This many ranked copies of each mod and arcane are kept as well, on top of the unranked ones: first those in use, then the highest ranks. An item rule keeps unranked copies only."
+msgstr "未ランクのものとは別に、各 Mod とアルケインのランクを上げたものも同じ数だけ保持します。使用中のものを優先し、次にランクの高いものから保持します。アイテムの個別ルールが保持するのは未ランクのものだけです。"
+
+#. Under the ticked keep.rankedToo checkbox, in place of keep.rankedCovered, while Copies of every item (keep.copiesOfEvery) is 0. Copies in use are still never sold.
+#, fuzzy
+msgctxt "keep.rankedZero"
+msgid "Copies of every item is 0, so this keeps no ranked copies yet. Set it to 1 or more."
+msgstr "「全アイテムの保持数」が 0 のため、ランクを上げたものはまだ保持されません。1 以上に設定してください。"
 
 #. Error under the keep.rankedToo checkbox in the keep editor.
 #, fuzzy

@@ -1,5 +1,5 @@
 {
-  "name": "one copy kept is the top rank, not a lower one or an unranked one",
+  "name": "one ranked copy kept is the top rank, not a lower one, and the only unranked copy stays kept",
   "input": {
     "recipes": {},
     "orders": [],
@@ -51,10 +51,10 @@
     "items": {
       "arcane_energize": {
         "owned": 1,
-        "protected": 0,
-        "estimated": 1,
+        "protected": 1,
+        "estimated": 0,
         "listed": 0,
-        "available": 1
+        "available": 0
       }
     },
     "ranked": {
@@ -90,9 +90,9 @@
       },
       "arcane_energize|": {
         "identity": "listable",
-        "free": 1,
+        "free": 0,
         "own_listed": 0,
-        "estimated": 1
+        "estimated": 0
       }
     },
     "protectable": [
@@ -129,7 +129,7 @@
             "quantity": 1
           }
         ],
-        "ok": true
+        "ok": false
       }
     ],
     "may_conflict": false
@@ -137,6 +137,6 @@
   "today_start": {
     "arcane_energize||5": 1,
     "arcane_energize||3": 0,
-    "arcane_energize|": 1
+    "arcane_energize|": 0
   }
 }

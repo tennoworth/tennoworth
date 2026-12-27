@@ -3,7 +3,7 @@
   import { busy, focusLater } from '../../ui/keyboard-actions';
   import type { Market, OwnedRecord } from '../../contracts/data';
   import type { KeepSettings } from '../../contracts/protection';
-  import { coveredByEvery, everyUnranked, keepable, type ProtectionController } from './protection.svelte';
+  import { coveredByEvery, keepable, type ProtectionController } from './protection.svelte';
   import { steadyNumber } from '../../ui/steady-number';
   import Select from '../../ui/Select.svelte';
   import RetryNotice from '../../ui/RetryNotice.svelte';
@@ -140,15 +140,14 @@
   }
   const unranked = (slug: string, copiesOf: (row: OwnedRecord) => number) => [...owned.values()].reduce((sum, row) => row.slug === slug && row.rank == null ? sum + copiesOf(row) : sum, 0);
   const setNeeds = (slug: string, set: string | null) => (market?.set_to_parts?.[set ?? '']?.parts ?? []).reduce((sum, part) => part.slug === slug ? sum + (part.quantity ?? 0) : sum, 0);
-  const rankedCopies = (slug: string) => [...owned.values()].reduce((sum, row) => row.slug === slug && row.rank != null ? sum + row.count : sum, 0);
-  const everyCopies = (slug: string) => everyUnranked(keepCopies(copies) ?? saved?.keep_copies ?? 0, keepRanked, rankedCopies(slug));
+  let everyCopies = $derived(keepCopies(copies) ?? saved?.keep_copies ?? 0);
   // Copies that cannot be sold whatever the rules say. Past Copies of every
   // item, native's count is these plus the saved rule and set parts, and it
   // also knows the trades since the scan.
   function untradeable(slug: string): number {
     const row = controller.state?.items[slug], plan = controller.state?.plan;
     const leveled = unranked(slug, row => Math.min(row.leveled ?? 0, row.count));
-    if (!row || !plan || row.protected <= everyUnranked(saved?.keep_copies ?? 0, saved?.keep_ranked ?? false, rankedCopies(slug))) return leveled;
+    if (!row || !plan || row.protected <= (saved?.keep_copies ?? 0)) return leveled;
     return Math.max(leveled, row.protected - (plan.reserves[slug] ?? 0) - setNeeds(slug, plan.goal));
   }
   // What the item keeps on top of its own rule.
@@ -161,9 +160,9 @@
   // copies owned reads as a conflict, so 0 when leveled copies and set parts
   // take them all. Native's rule, pinned by
   // tests/fixtures/keep-settings/new-rule-start.json.
-  const start = (slug: string) => allKept(slug) ? 0 : Math.min(Math.max(everyCopies(slug), onTop(slug)) + 1, held(slug), MAX_PROTECTED) - onTop(slug);
+  const start = (slug: string) => allKept(slug) ? 0 : Math.min(Math.max(everyCopies, onTop(slug)) + 1, held(slug), MAX_PROTECTED) - onTop(slug);
   function covered(slug: string, count: number | null | undefined): boolean {
-    const every = keepCopies(copies) && everyCopies(slug), rule = keepCopies(count);
+    const every = keepCopies(copies), rule = keepCopies(count);
     return !!every && !!rule && coveredByEvery(every, onTop(slug), rule);
   }
   // An item the market data dropped: native keeps its rule as it is and
@@ -261,9 +260,9 @@
     </label>
     {#if formError?.at === 'copies'}{@render problem()}{:else if suggested}<p id="keep-suggested">{t('keep.suggested')}</p>{:else if saved.keep_copies === null}<p class="ui-notice" data-tone="bad">{t('keep.countUnread')}</p>{/if}
     <p class="muted">{t('keep.everyNote')}</p>
-    <label class="ui-setting-check"><input type="checkbox" bind:checked={keepRanked} aria-describedby="keep-ranked" onchange={restart} {@attach busy(() => controller.saving)} /><span>{t('keep.rankedToo')}</span></label>
+    <label class="ui-setting-check"><input type="checkbox" bind:checked={keepRanked} aria-describedby="keep-ranked" {@attach busy(() => controller.saving)} /><span>{t('keep.rankedToo')}</span></label>
     {#if saved.keep_ranked === null}<p class="ui-notice" data-tone="bad">{t('keep.rankedUnread')}</p>{/if}
-    <p id="keep-ranked">{t(keepRanked ? 'keep.rankedCovered' : 'keep.rankedNote')}</p>
+    <p id="keep-ranked">{t(!keepRanked ? 'keep.rankedNote' : keepCopies(copies) === 0 ? 'keep.rankedZero' : 'keep.rankedCovered')}</p>
     {#if !saved.plan}
       <div class="ui-notice ui-stack" data-tone="bad">
         <p>{t('keep.notLoaded')}</p>

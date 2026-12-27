@@ -64,7 +64,7 @@ fn parse_reserve(stored: Option<String>) -> Result<u32, String> {
         .map_or(MAX_PROTECTED, |n| n.min(MAX_PROTECTED)))
 }
 
-/// Whether the keep-copies count covers ranked mods and arcanes. Its own row,
+/// Whether as many ranked copies of each mod and arcane are kept too. Its own row,
 /// so a count saved before the choice existed keeps its meaning.
 pub(crate) const RESERVE_RANKED: &str = "reserve-ranked-copies";
 
@@ -94,8 +94,8 @@ fn reserve_row(count: u32) -> Result<String, String> {
 }
 
 /// What the Keep editor saves in one press: the item rules and crafting goal,
-/// the copies kept of every item, and whether those cover ranked mods and
-/// arcanes. All are stored or none is, so a refused save never leaves half of what the player asked to keep. A part the
+/// the copies kept of every item, and whether ranked mods and arcanes are kept
+/// too. All are stored or none is, so a refused save never leaves half of what the player asked to keep. A part the
 /// editor leaves out keeps its stored value.
 pub(crate) fn save_keep_rules(
     db: &Db,
@@ -126,7 +126,7 @@ pub(crate) fn save_keep_rules(
 pub struct KeepSettings {
     pub plan: Option<ProtectionPlan>,
     pub keep_copies: Option<u32>,
-    /// Whether `keep_copies` covers ranked mods and arcanes.
+    /// Whether as many ranked copies of each mod and arcane are kept too.
     pub keep_ranked: Option<bool>,
 }
 
@@ -166,7 +166,7 @@ pub struct GuidanceInventory {
 #[derive(Serialize)]
 pub struct ProtectionState {
     pub plan: ProtectionPlan,
-    /// Whether the copies kept of every item cover ranked mods and arcanes.
+    /// Whether as many ranked copies of each mod and arcane are kept too.
     pub keep_ranked: bool,
     pub snapshot_id: Option<i64>,
     pub items: BTreeMap<String, Allocation>,
@@ -1483,7 +1483,7 @@ mod tests {
     }
 
     #[test]
-    fn covering_ranked_copies_is_off_until_chosen_and_never_guessed() {
+    fn keeping_ranked_copies_is_off_until_chosen_and_never_guessed() {
         let (db, market) = one_ranked_spare();
         let read = || {
             let orders = Ok(serde_json::json!({"data":{"sell":[],"buy":[]}}));

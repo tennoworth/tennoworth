@@ -3852,8 +3852,8 @@ msgstr "{count, plural, other {아이템마다 #개}}"
 #. Keep rule summary, as keep.copiesRule, while keep.rankedToo is ticked.
 #, fuzzy
 msgctxt "keep.copiesRuleRanked"
-msgid "{count, plural, one {# copy of each item, ranked mods and arcanes included} other {# copies of each item, ranked mods and arcanes included}}"
-msgstr "{count, plural, other {아이템마다 #개, 랭크를 올린 모드와 아케인 포함}}"
+msgid "{count, plural, one {# copy of each item, plus # ranked copy of each mod and arcane} other {# copies of each item, plus # ranked copies of each mod and arcane}}"
+msgstr "{count, plural, other {아이템마다 #개, 추가로 모드와 아케인마다 랭크를 올린 것 #개}}"
 
 #. Keep rule summary: weapons, companions and other gear with XP are never sold. Not about ranked mods or arcanes.
 #, fuzzy
@@ -3931,8 +3931,8 @@ msgstr "△ 일부 보관 규칙이나 기존 등록이 보유 수량을 넘습�
 #. Notice. Shown instead of the conflict warning when the app cannot be sure: the scan may be out of date, or may miss ranked copies.
 #, fuzzy
 msgctxt "keep.mayConflict"
-msgid "△ Some listings may exceed the copies you own. Check them in My orders, which says why for each."
-msgstr "△ 일부 등록이 보유 수량을 넘을 수 있습니다. 내 주문에서 확인하세요. 각 등록의 이유가 표시됩니다."
+msgid "△ Some listings may sell copies you keep, or more than you own. Check them in My orders, which says why for each."
+msgstr "△ 일부 등록이 보관할 사본을 팔거나 보유 수량을 넘을 수 있습니다. 내 주문에서 확인하세요. 각 등록의 이유가 표시됩니다."
 
 #. Warning.
 #, fuzzy
@@ -3964,7 +3964,7 @@ msgctxt "keep.needsReview"
 msgid "Some quantities need review"
 msgstr "일부 수량 확인 필요"
 
-#. Status, when listings may exceed the copies owned but the app cannot be sure.
+#. Status, when listings may sell kept copies or more than are owned but the app cannot be sure.
 #, fuzzy
 msgctxt "keep.mayNeedCheck"
 msgid "Some listings may need a check"
@@ -4151,11 +4151,17 @@ msgctxt "keep.rankedNote"
 msgid "Neither this number nor an item rule protects ranked mods and arcanes. Sell can offer any that are not in use."
 msgstr "이 수량도 아이템별 규칙도 랭크를 올린 모드와 아케인은 보호하지 않습니다. 사용 중이 아닌 것은 ‘판매’에 나올 수 있습니다."
 
-#. Under the keep.rankedToo checkbox while it is ticked, in place of keep.rankedNote. "The number" is Copies of every item (keep.copiesOfEvery); "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
+#. Under the keep.rankedToo checkbox while it is ticked, in place of keep.rankedNote. "This many" is the number in Copies of every item (keep.copiesOfEvery); "in use" means equipped in a loadout.
 #, fuzzy
 msgctxt "keep.rankedCovered"
-msgid "The number counts all copies of a mod or arcane, at any rank. Copies in use count first, then the highest ranks are kept. Unranked copies only make up the rest, so Sell can offer more of those. An item rule still keeps unranked copies only, on top of the ranked ones."
-msgstr "이 수량은 랭크와 관계없이 모드나 아케인의 모든 보유분을 셉니다. 사용 중인 것을 먼저 세고, 그다음 랭크가 높은 것부터 보관합니다. 랭크를 올리지 않은 것은 부족한 만큼만 채우므로 ‘판매’에 더 많이 나올 수 있습니다. 아이템별 규칙은 여전히 랭크를 올리지 않은 것만, 랭크를 올린 것과 별도로 보관합니다."
+msgid "This many ranked copies of each mod and arcane are kept as well, on top of the unranked ones: first those in use, then the highest ranks. An item rule keeps unranked copies only."
+msgstr "랭크를 올리지 않은 것과 별도로, 모드와 아케인마다 랭크를 올린 것도 같은 수만큼 보관합니다. 사용 중인 것을 먼저, 그다음 랭크가 높은 것부터 보관합니다. 아이템별 규칙은 랭크를 올리지 않은 것만 보관합니다."
+
+#. Under the ticked keep.rankedToo checkbox, in place of keep.rankedCovered, while Copies of every item (keep.copiesOfEvery) is 0. Copies in use are still never sold.
+#, fuzzy
+msgctxt "keep.rankedZero"
+msgid "Copies of every item is 0, so this keeps no ranked copies yet. Set it to 1 or more."
+msgstr "‘모든 아이템의 보관 수량’이 0이라 랭크를 올린 것은 아직 보관하지 않습니다. 1 이상으로 설정하세요."
 
 #. Error under the keep.rankedToo checkbox in the keep editor.
 #, fuzzy

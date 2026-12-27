@@ -771,8 +771,8 @@ view’s title and stale-data notices (Sell, Trade Session, Set picks, Baro);
 failures surface as notices above it rather than by expanding it. The editor is
 a keyboard-contained dialog, and the complete quantity table is opt-in. The
 editor has one save model: nothing applies until Save keep rules, which stores
-the copies of every item, whether they cover ranked copies, the crafting goal and
-the item rules together or not at all, and Cancel or Escape discards all of them. It is the only place that
+the copies of every item, whether ranked copies are kept too, the crafting goal
+and the item rules together or not at all, and Cancel or Escape discards all of them. It is the only place that
 changes what is kept: the Sell filters, the keep suggestion and every blocked
 listing lead to it with Change what I keep or their own button, and no filter
 chip clears a rule. Choosing an item is the rule: it joins the top of the list
@@ -790,12 +790,15 @@ of it and Copies of every item applies, the editor says so with one example
 above the list, and a rule the every-item count already covers says so on its
 row. Under Copies of every item sits one checkbox, Also keep ranked mods and
 arcanes, off until the player ticks it. Off, neither number protects ranked
-copies, of which only those in use are kept. On, Copies of every item counts an
-item's copies at every rank together: the ones in use first, then the highest
-ranks, and unranked copies make up what is left; an item rule still keeps
-unranked copies only, on top of the ranked ones. The sentence under the box says
-which holds, in full ink, never as a muted aside, and the strip adds "ranked
-mods and arcanes included" while it is on. 0 or Remove lets a rule go. Enter in
+copies, of which only those in use are kept. On, as many ranked copies of each
+mod and arcane are kept as well, all ranks above 0 together: the ones in use
+first, then the highest ranks. Unranked copies are counted apart and keep
+exactly what they keep with the box off, so ticking it never offers a copy that
+was kept; an item rule keeps unranked copies only. The sentence under the box
+says which holds, in full ink, never as a muted aside; ticked while Copies of
+every item is 0 it says that nothing ranked is kept until the number is 1 or
+more. While it is on and the number above 0 the strip reads "1 copy of each
+item, plus 1 ranked copy of each mod and arcane". 0 or Remove lets a rule go. Enter in
 a rule’s quantity goes back to the item search for the next one and never saves; a
 held Enter does nothing. A quantity that is not whole keeps the dialog open with the reason
 under its row and focus on it; a save the app refuses scrolls its reason into
@@ -957,7 +960,10 @@ fix, with the ink action edge on its row. One it cannot is advice: the
 health cell says "may" ("may be more than you own") in dashed amber, the row
 takes the caution edge instead, it takes no bad tone, its reason ends by asking the player to check
 or scan again, and it offers no one-click fix and no Keep rules; Gaming
-Mode's row is then one to read. A listing above rank 0 that lists more than
+Mode's row is then one to read. A listing that sells ranked copies the player
+keeps is advice too, since the scan can miss ranked copies, but the keep rules
+are its whole reason: it offers Keep rules, on the pad as well, and does not ask
+for another scan. A listing above rank 0 that lists more than
 that rank's free copies is always advice ("more than this rank's free
 copies"), since the scan can miss ranked copies. When no listing could be
 measured, the panel line says why ("quantities not checked: …") rather than
@@ -966,8 +972,8 @@ since the scan - it says "quantities checked for M of N listings", beside
 whatever else the line reports, and the Keep status says the same count; a listing no scan measures (rank 0 of a
 ranked item) counts in neither. The Keep status follows the same split: listings
 past the copies owned on a vouched scan are a warning and "Some quantities
-need review"; on a scan the app cannot vouch for they are a neutral notice
-pointing to My orders and "Some listings may need a check"; while no listing
+need review"; on a scan the app cannot vouch for, or when they
+sell kept ranked copies, they are a neutral notice pointing to My orders and "Some listings may need a check"; while no listing
 could be measured the status stops short of Applied, and when the game says
 the inventory changed since the scan both say so and ask for a scan ("Inventory
 changed since your last scan - scan to check listings"). The trade card before
@@ -987,8 +993,8 @@ snapshot prices are a row of their own ("· rank 5"), priced by that rank and
 listed at it; the listing review shows that rank after the name as text, with
 no edit and no Rank column, so a send never names a rank the scan does not hold. Their Own cell says how many are in use ("1 in use": equipped
 in a loadout, or the scan could not tell), and those are never offered; the
-keep rules apply to unranked copies only, unless the player lets Copies of every
-item cover ranked ones, and a spare it then holds reads as kept beside them. A muted line under the
+keep rules apply to unranked copies only, unless the player also keeps ranked
+ones, and a spare then held reads as kept beside them. A muted line under the
 name says where they are, so nobody searches the arsenal to trust it: "In use
 on Saryn Prime, Wisp and 4 more", the operator's and drifter's loadouts by
 those words, and "1 copy the scan couldn't place" for the rest. Past three
