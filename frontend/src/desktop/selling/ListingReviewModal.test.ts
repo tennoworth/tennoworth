@@ -1,3 +1,4 @@
+import { ordersRead } from '../../dev/testing/own-orders';
 import { describe, it, expect, vi } from 'vitest';
 import { screen, fireEvent, waitFor, cleanup } from '@testing-library/svelte';
 import { renderDesktop as render } from '../../dev/preview/render-desktop';
@@ -380,7 +381,7 @@ describe('ListingReviewModal in a Trade Session', () => {
 
   // 2 already listed, one a trade: the session relists them and adds 3, a
   // copy a trade, so the row sends 5.
-  const live = (quantity: number) => ({ id: 'o1', item_id: 'i1', slug: 'arcane_energize', name: 'Arcane Energize', side: 'sell', platinum: 20, quantity, per_trade: 1, visible: true, rank: null, subtype: null });
+  const live = (quantity: number) => ({ id: 'o1', item_id: 'i1', slug: 'arcane_energize', name: 'Arcane Energize', side: 'sell' as const, platinum: 20, quantity, per_trade: 1, visible: true, rank: null, subtype: null });
   const planCopies = { free: 3, estimated: 5, listed: 2, listed_per_trade: 1, holds: 5, hidden: false, cap: 5 };
   function openPlanned(fetchOrders: DesktopCapabilities['fetchOrders'], copies = planCopies, utcDay = 20774) {
     installTauri(vi.fn(async (cmd: string) => cmd === 'trade_session_state'
@@ -394,13 +395,13 @@ describe('ListingReviewModal in a Trade Session', () => {
   // A new UTC day makes the plan out of date, the same caution as a changed
   // inventory; it is not an error.
   it('shows a batch from another day as a caution, not a failure', async () => {
-    openPlanned(vi.fn().mockResolvedValue([live(2)]), planCopies, 20775);
+    openPlanned(vi.fn().mockResolvedValue(ordersRead([live(2)])), planCopies, 20775);
     const note = await screen.findByText(/allowance day changed/);
     expect(note.closest('.ui-notice')?.getAttribute('data-tone')).toBe('warn');
   });
 
   it('says which trades are new and which the listing already takes', async () => {
-    openPlanned(vi.fn().mockResolvedValue([live(2)]));
+    openPlanned(vi.fn().mockResolvedValue(ordersRead([live(2)])));
     expect(await screen.findByText(/^3 new trades · 2 for copies already listed · 8 left today\./)).toBeTruthy();
     expect(screen.getByText('2 already listed · the listing becomes 5')).toBeTruthy();
     expect((screen.getByLabelText('Quantity for Arcane Energize') as HTMLInputElement).value).toBe('5');
@@ -410,17 +411,17 @@ describe('ListingReviewModal in a Trade Session', () => {
   // Lowering a listing that has nothing left to list fixes nothing: a sold-out
   // listing is told to close, one that sold down to lower.
   it('tells a listing that sold out to close and one that sold down to lower', async () => {
-    openPlanned(vi.fn().mockResolvedValue([live(2)]), { ...planCopies, free: 0, estimated: 0, holds: 0, cap: 0 });
+    openPlanned(vi.fn().mockResolvedValue(ordersRead([live(2)])), { ...planCopies, free: 0, estimated: 0, holds: 0, cap: 0 });
     expect(await screen.findByText('Every listed copy sold - close the order in My orders. Left out of this batch.')).toBeTruthy();
     cleanup();
     removeTauri();
-    openPlanned(vi.fn().mockResolvedValue([live(2)]), { ...planCopies, free: 0, estimated: 1, holds: 1, cap: 1 });
+    openPlanned(vi.fn().mockResolvedValue(ordersRead([live(2)])), { ...planCopies, free: 0, estimated: 1, holds: 1, cap: 1 });
     expect(await screen.findByText('Listed 2, but only 1 can be listed now - lower it in My orders. Left out of this batch.')).toBeTruthy();
   });
 
   // The footer counts only the copies the send adds; the row says the same.
   it('subtotals a row with the copies it adds, as the total does', async () => {
-    openPlanned(vi.fn().mockResolvedValue([live(2)]));
+    openPlanned(vi.fn().mockResolvedValue(ordersRead([live(2)])));
     await screen.findByText(/^3 new trades/);
     const subtotal = screen.getByLabelText('Quantity for Arcane Energize').closest('tr')!.lastElementChild!.textContent!.trim();
     expect(subtotal).toBe(document.querySelector('footer .totals > span:nth-child(2) b')!.textContent!.trim());

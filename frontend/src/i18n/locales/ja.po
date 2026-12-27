@@ -2578,7 +2578,7 @@ msgctxt "table.unplaced"
 msgid "{count, plural, one {# copy the scan couldn't place} other {# copies the scan couldn't place}}"
 msgstr ""
 
-#. Own column: copies listed this session. Keep the leading " · ".
+#. Own column: copies of this row listed on warframe.market. Keep the leading " · ".
 #, fuzzy
 msgctxt "table.listedCount"
 msgid " · listed {count}"
@@ -4960,6 +4960,12 @@ msgctxt "listing.planRead"
 msgid "Orders read - plan updated with your live listings."
 msgstr "注文を読み込みました - 出品中の分でプランを更新しました。"
 
+#. Review dialog error: warframe.market returned orders in a form the app does not understand, so nothing can be sent.
+#, fuzzy
+msgctxt "listing.ordersUnread"
+msgid "This version can't read {count} of your listings, so it can't tell what a send would replace. Check your orders on warframe.market."
+msgstr "このバージョンでは出品 {count} 件を読み取れないため、送信で何が置き換わるか判断できません。warframe.market で注文を確認してください。"
+
 #. Review dialog warning.
 #, fuzzy
 msgctxt "listing.ordersChanged"
@@ -7026,6 +7032,12 @@ msgctxt "orders.signInAgain"
 msgid "Sign in again"
 msgstr "もう一度サインイン"
 
+#. Line above the listings: warframe.market returned some of the player's orders in a form the app does not understand. The item names may follow after a dot.
+#, fuzzy
+msgctxt "orders.unread"
+msgid "This version can't read {count, plural, one {# listing} other {# listings}}. Check your orders on warframe.market."
+msgstr "このバージョンでは出品 {count, plural, other {# 件}}を読み取れません。warframe.market で注文を確認してください。"
+
 #. In place of the table.
 #, fuzzy
 msgctxt "orders.none"
@@ -7350,6 +7362,18 @@ msgctxt "orders.drift.under"
 msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "相場より安い（{pct}% 値上げ、データ基準）"
 
+#. Health cell: as "may be above market", for a player with a price rule of their own.
+#, fuzzy
+msgctxt "orders.drift.overRule"
+msgid "may be above your price rule ({pct}% cut by the snapshot)"
+msgstr "価格ルールより高い可能性（データ基準で {pct}% 値下げ）"
+
+#. Health cell: as "may be under market", for a player with a price rule of their own.
+#, fuzzy
+msgctxt "orders.drift.underRule"
+msgid "may be under your price rule ({pct}% raise by the snapshot)"
+msgstr "価格ルールより安い可能性（データ基準で {pct}% 値上げ）"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.thinTitle"
@@ -7600,6 +7624,12 @@ msgctxt "orders.drift.whyFloor"
 msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
 msgstr "直近スナップショットの成立価格は warframe.market の最低価格 {floor}p を下回るため、{price}p の売値は {floor}p まで下げられます。目安であり、相場の確定値ではありません。"
 
+#. Tooltip; rule reads like "90-day median sale +1p".
+#, fuzzy
+msgctxt "orders.drift.whyRule"
+msgid "On the last snapshot your price rule ({rule}) gives {target}p (you: {price}p) - a starting point, not a quote."
+msgstr "直近スナップショットでは価格ルール（{rule}）は {target}p です（あなた：{price}p）。目安であり、相場の確定値ではありません。"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.drift.whyUnder"
@@ -7641,6 +7671,12 @@ msgstr "切り替えられませんでした：{error}"
 msgctxt "orders.priceCap"
 msgid "Price {price}p is above the {cap}p cap."
 msgstr "価格 {price}p は上限の {cap}p を超えています。"
+
+#. Toast: the price typed is empty, zero or a fraction.
+#, fuzzy
+msgctxt "orders.priceWhole"
+msgid "Enter a whole number of platinum, {floor}p or more."
+msgstr "プラチナは {floor}p 以上の整数で入力してください。"
 
 #. Toast.
 #, fuzzy

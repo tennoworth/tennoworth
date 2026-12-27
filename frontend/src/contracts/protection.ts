@@ -1,4 +1,4 @@
-import type { Gap, HeldRow, ListingsChecked, RowHolding } from './generated/desktop';
+import type { AccountOrders, Gap, HeldRow, ListingsChecked, RowHolding } from './generated/desktop';
 
 export interface ProtectionPlan {
   reserves: Record<string, number>;
@@ -46,6 +46,11 @@ export interface ProtectionState {
   /** Shares of the previous scan's rows the view sent, by the same listings
    *  and keep rules, so the two scans compare. */
   previous?: Record<string, RowHolding>;
+}
+
+/** Holdings, and the account's orders they were counted with. */
+export interface HoldingsRead extends ProtectionState {
+  account: AccountOrders;
 }
 
 /** The rows the Sell view shows: native confirms they are its latest scan's,

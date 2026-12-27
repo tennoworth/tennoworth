@@ -269,7 +269,10 @@ own buttons, inside the 1200px minimum, and the narrow stacked strip
 remains for the hosted preview and small browser windows. A cell never shrinks below its content and paints over
 its neighbour. Orders to
 fix and Baro's countdown are sidebar badges beside the views they open; the
-strip keeps them only on the first-run landing, which has no sidebar. The
+strip keeps them only on the first-run landing, which has no sidebar. Orders to
+fix counts listings, once each whatever is wrong with them, and so do Sell's
+Needs fixing, the Issues filter and Gaming Mode; an interrupted batch adds a
+"!" of its own, never to that count. The
 strip's activity cell is the one place scans, listing sends, visibility
 changes and live checks report: an ink square while busy, then the result,
 which stays until something replaces it. An older result never replaces work
@@ -517,7 +520,13 @@ changes paused until a refresh succeeds.
 
 What a click did shows where it was made. A listed pick becomes a receipt in
 its own row (listed, hidden or visible, Make visible, My orders), and Own
-shows what this session listed. Hiding a pick leaves an Undo receipt in its
+shows the copies listed at that rank and variant. Both say what the account's
+orders say, from the read the free copies come from: the send vouches for a
+receipt only until the next read of the orders, and a listing that is sold,
+edited or deleted anywhere changes or drops its receipt at the next read,
+whichever view is open. A created listing no read has shown yet stays listed
+for a minute, and one the app cannot read stays listed; My orders and Gaming
+Mode's Orders say how many it cannot read, never "No active listings". Hiding a pick leaves an Undo receipt in its
 slot until the pick set changes. A scan that lands while the table is on
 screen updates values in place and keeps the row order; the count bar offers
 Re-sort, and sorting or filtering applies the new order. Nothing animates in. Empty inventory is not
@@ -653,7 +662,10 @@ change it.
 A price drift read from the market snapshot is not a fix either: the cell
 says "may be above market" on the dashed `--warn` edge, the row has no action
 edge and does not count as needing a fix, and its button is Check live. Only
-a live check's verdict offers Reprice.
+a live check's verdict offers Reprice. It is judged by the player's own price rule,
+tolerance and muted checks, as the live check is, so it never questions a price
+that check would accept; with a price rule of their own it reads "may be above
+your price rule" and its tooltip names the rule.
 What a listing holds is the desktop's verdict on it against the last scan.
 A verdict the app can vouch for (it watched every trade since the scan) is a
 fix, with the ink action edge on its row. One it cannot is advice: the

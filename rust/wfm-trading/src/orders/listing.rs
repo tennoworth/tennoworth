@@ -96,14 +96,23 @@ pub fn cached_user_orders(unlocked: &Unlocked) -> Result<serde_json::Value> {
     read_user_orders(unlocked, false)
 }
 fn read_user_orders(unlocked: &Unlocked, fresh: bool) -> Result<serde_json::Value> {
-    let body = read_user_order_rows(unlocked, fresh)?;
-    let decoded = decode_user_orders(unlocked, &body)?;
-    Ok(orders_body(decoded, unlocked))
+    whole_account(unlocked, &read_user_order_rows(unlocked, fresh)?)
+}
+
+/// A body's orders as the whole account, or why it cannot stand for it: one
+/// order this version cannot read refuses them all.
+pub fn whole_account(unlocked: &Unlocked, body: &serde_json::Value) -> Result<serde_json::Value> {
+    Ok(orders_body(decode_user_orders(unlocked, body)?, unlocked))
 }
 
 /// Fetch without whole-account reconciliation so auto-close can refuse individual rows.
 pub fn list_user_order_rows(unlocked: &Unlocked) -> Result<serde_json::Value> {
     read_user_order_rows(unlocked, true)
+}
+
+/// [`list_user_order_rows`], from a read made in the last few seconds if any.
+pub fn cached_user_order_rows(unlocked: &Unlocked) -> Result<serde_json::Value> {
+    read_user_order_rows(unlocked, false)
 }
 
 fn read_user_order_rows(unlocked: &Unlocked, fresh: bool) -> Result<serde_json::Value> {

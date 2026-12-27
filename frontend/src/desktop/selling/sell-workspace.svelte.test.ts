@@ -207,6 +207,7 @@ describe('sell workspace over native holdings', () => {
     for (const [key, row] of Object.entries(c.expect.rows)) {
       expect(ws.availability.get(key), key).toBe(open ? row.free ?? 0 : 0);
       expect(ws.listedFor({ key, slug: '' }), key).toBe(row.own_listed ?? 0);
+      expect(ws.countedFor({ key, slug: '' }), key).toBe(row.own_listed);
     }
     const listable = Object.entries(c.expect.rows).filter(([, row]) => open && row.identity === 'listable' && (row.free ?? 0) > 0).map(([key]) => key);
     expect(ws.listableRows.map(row => row.key).sort()).toEqual(listable.sort());
