@@ -13788,9 +13788,10 @@ msgstr "Ціна вища за власну 90-денну базову, і об�
 
 #. Verdict explanation.
 #, fuzzy
+#| msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
 msgctxt "baro.hint.hold"
-msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
-msgstr "Ціна на рівні базової або нижче - причина в його прибутті. Прибуток буде, якщо почекати відновлення ціни."
+msgid "At or below baseline - his arrival is why. Reselling now may bring less than usual, and a later rise is not certain."
+msgstr "Ціна на рівні базової або нижче - причина в його прибутті. Перепродаж зараз може дати менше, ніж зазвичай, а подальше зростання не гарантоване."
 
 #. Verdict explanation.
 #, fuzzy
@@ -15272,9 +15273,10 @@ msgstr "Наступний візит: {location}."
 
 #. Baro.
 #, fuzzy
+#| msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
 msgctxt "market.baroAdvice"
-msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
-msgstr "Лише розклад - дукати збирайте самі. Його модифікатори дешевшають на ~50% у день прибуття; заробіток - у тому, щоб тримати до відновлення ціни."
+msgid "Schedule only - bring your own ducats. His mods drop ~50% on arrival day."
+msgstr "Лише розклад - дукати збирайте самі. Його модифікатори дешевшають на ~50% у день прибуття."
 
 #. Screen reader name.
 #, fuzzy

@@ -90,12 +90,12 @@ function resurgence(market: Market, now: number): Suggestion[] {
     found.push({
       key: `resurgence-end-${stamp(to)}`,
       headline: `${who} relics leave Prime Resurgence ${day(to)}`,
-      detail: `Ends ${time(to)} UTC. Prices tend to recover once the relics stop dropping.`,
+      detail: `Ends ${time(to)} UTC. New copies stop coming from Varzia then.`,
       content: {
         title: `${who} relics leave Prime Resurgence ${day(to)}`,
         body: `Prime Resurgence stops offering ${who} relics on ${when(to)}.\n`
-          + 'After that, new parts come only from relics already in circulation, and prices usually rise over the following weeks. '
-          + 'Hold spare parts rather than undercutting now, unless you need the Platinum.',
+          + 'After that, new parts come only from relics already in circulation. '
+          + 'Prices do not reliably rise in the weeks after, so check the current price before you hold spare parts for a better one.',
         source_url: RESURGENCE_SOURCE,
         starts_at: start,
         ends_at: stamp(to),

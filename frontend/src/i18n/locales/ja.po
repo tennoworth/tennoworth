@@ -13788,9 +13788,10 @@ msgstr "90日間の基準値より高く、売れるだけの取引量もあり�
 
 #. Verdict explanation.
 #, fuzzy
+#| msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
 msgctxt "baro.hint.hold"
-msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
-msgstr "基準値以下ですが、それは Baro の来訪が原因です。回復まで保持すると利益が出ます。"
+msgid "At or below baseline - his arrival is why. Reselling now may bring less than usual, and a later rise is not certain."
+msgstr "基準値以下ですが、それは Baro の来訪が原因です。今転売すると普段より安くなることがあり、後で上がるとも限りません。"
 
 #. Verdict explanation.
 #, fuzzy
@@ -15272,9 +15273,10 @@ msgstr "次の来訪先は {location}。"
 
 #. Baro.
 #, fuzzy
+#| msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
 msgctxt "market.baroAdvice"
-msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
-msgstr "スケジュールのみです。デュカットは各自で用意してください。Baro の Mod は到着日に約50%下がるため、回復まで保持するのが稼ぎどころです。"
+msgid "Schedule only - bring your own ducats. His mods drop ~50% on arrival day."
+msgstr "スケジュールのみです。デュカットは各自で用意してください。Baro の Mod は到着日に約50%下がります。"
 
 #. Screen reader name.
 #, fuzzy

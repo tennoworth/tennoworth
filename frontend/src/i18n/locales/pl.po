@@ -13788,9 +13788,10 @@ msgstr "Wyceniony powyżej swojej bazy z 90 dni, z wystarczającą liczbą wymia
 
 #. Verdict explanation.
 #, fuzzy
+#| msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
 msgctxt "baro.hint.hold"
-msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
-msgstr "Na poziomie bazy lub poniżej - przez jego przybycie. Zysk jest w trzymaniu do odbicia."
+msgid "At or below baseline - his arrival is why. Reselling now may bring less than usual, and a later rise is not certain."
+msgstr "Na poziomie bazy lub poniżej - przez jego przybycie. Odsprzedaż teraz może dać mniej niż zwykle, a późniejszy wzrost nie jest pewny."
 
 #. Verdict explanation.
 #, fuzzy
@@ -15272,9 +15273,10 @@ msgstr "Następna wizyta: {location}."
 
 #. Baro.
 #, fuzzy
+#| msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
 msgctxt "market.baroAdvice"
-msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
-msgstr "Tylko harmonogram - dukaty przynieś własne. Jego mody tanieją o ~50% w dniu przybycia; zysk jest w trzymaniu do odbicia."
+msgid "Schedule only - bring your own ducats. His mods drop ~50% on arrival day."
+msgstr "Tylko harmonogram - dukaty przynieś własne. Jego mody tanieją o ~50% w dniu przybycia."
 
 #. Screen reader name.
 #, fuzzy

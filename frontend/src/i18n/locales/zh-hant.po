@@ -13788,9 +13788,10 @@ msgstr "價格高於自身的 90 天基準，且成交量足以賣出。"
 
 #. Verdict explanation.
 #, fuzzy
+#| msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
 msgctxt "baro.hint.hold"
-msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
-msgstr "等於或低於基準——正是因為他來了。利潤在於持有等待回升。"
+msgid "At or below baseline - his arrival is why. Reselling now may bring less than usual, and a later rise is not certain."
+msgstr "等於或低於基準——正是因為他來了。現在轉賣可能比平時賺得少，之後也不一定會上漲。"
 
 #. Verdict explanation.
 #, fuzzy
@@ -15272,9 +15273,10 @@ msgstr "下次來訪地點：{location}。"
 
 #. Baro.
 #, fuzzy
+#| msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
 msgctxt "market.baroAdvice"
-msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
-msgstr "僅供時程參考——杜卡德金幣請自備。他的 MOD 在抵達當天會跌約 50%；利潤在於持有等待回升。"
+msgid "Schedule only - bring your own ducats. His mods drop ~50% on arrival day."
+msgstr "僅供時程參考——杜卡德金幣請自備。他的 MOD 在抵達當天會跌約 50%。"
 
 #. Screen reader name.
 #, fuzzy

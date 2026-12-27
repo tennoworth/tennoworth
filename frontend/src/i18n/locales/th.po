@@ -13788,9 +13788,10 @@ msgstr "ราคาสูงกว่าค่าฐาน 90 วันขอ�
 
 #. Verdict explanation.
 #, fuzzy
+#| msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
 msgctxt "baro.hint.hold"
-msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
-msgstr "เท่ากับหรือต่ำกว่าค่าฐาน เพราะการมาของเขา กำไรอยู่ที่การถือรอราคาฟื้น"
+msgid "At or below baseline - his arrival is why. Reselling now may bring less than usual, and a later rise is not certain."
+msgstr "เท่ากับหรือต่ำกว่าค่าฐาน เพราะการมาของเขา ขายต่อตอนนี้อาจได้น้อยกว่าปกติ และราคาอาจไม่ขึ้นในภายหลัง"
 
 #. Verdict explanation.
 #, fuzzy
@@ -15272,9 +15273,10 @@ msgstr "การมาครั้งถัดไปที่ {location}"
 
 #. Baro.
 #, fuzzy
+#| msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
 msgctxt "market.baroAdvice"
-msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
-msgstr "เฉพาะตารางเวลา เตรียม Ducat ของคุณเอง ม็อดของเขาราคาลดลงราว 50% ในวันที่มาถึง เงินอยู่ที่การถือรอราคาฟื้น"
+msgid "Schedule only - bring your own ducats. His mods drop ~50% on arrival day."
+msgstr "เฉพาะตารางเวลา เตรียม Ducat ของคุณเอง ม็อดของเขาราคาลดลงราว 50% ในวันที่มาถึง"
 
 #. Screen reader name.
 #, fuzzy
