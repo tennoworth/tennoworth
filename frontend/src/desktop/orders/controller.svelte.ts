@@ -753,6 +753,12 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   function uncertain(h: HealthIssue): boolean {
     return h.certain === false;
   }
+  /** A listing that sells ranked copies the player keeps. The scan can miss
+   *  ranked copies, so native never vouches for it, but the count it did find
+   *  and the keep rules are the whole reason: scanning again clears nothing. */
+  function sellsKeptRanked(h: HealthIssue): boolean {
+    return h.kind === 'kept-qty' && (orderById(h.id)?.rank ?? 0) > 0;
+  }
   // A rule of the player's own is named wherever the default would say
   // "the lowest other ask", which would then be untrue.
   let ownRule = $derived(input.healthPrefs && !isDefaultRule(input.healthPrefs.rule) ? ruleText(input.healthPrefs.rule) : null);
@@ -780,7 +786,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
           : h.kind === 'excess-qty' ? t('orders.why.excess', { listed: h.current, owned: h.suggested })
           : h.kind === 'kept-qty' ? t('orders.why.kept', { listed: h.current, free: h.suggested })
           : t('orders.why.overListed', { listed: h.current, free: h.suggested });
-        return uncertain(h) ? `${why} ${t('orders.why.mayCheck')}` : why;
+        return uncertain(h) && !sellsKeptRanked(h) ? `${why} ${t('orders.why.mayCheck')}` : why;
       }
     }
   }
@@ -794,7 +800,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   }
   /** Whether a listing's fix can also be a change to the keep rules. */
   function keepRulesFor(h: HealthIssue): (() => void) | null {
-    return h.kind === 'kept-qty' && !uncertain(h) ? input.onkeeprules ?? null : null;
+    return h.kind === 'kept-qty' && (!uncertain(h) || sellsKeptRanked(h)) ? input.onkeeprules ?? null : null;
   }
   function armOrFix(h: HealthIssue): void {
     if (!canFix(h)) return;
