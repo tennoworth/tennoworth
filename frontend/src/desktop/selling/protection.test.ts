@@ -2,9 +2,9 @@ import { expect, it, vi } from 'vitest';
 import defaults from '../../../../tests/fixtures/pacing.json';
 import { type AccessStatus, WFM_ACCESS_EVENT } from '../../contracts/generated/desktop';
 
-import { keepable, ProtectionController, PROTECTION_BACKSTOP_MS, PROTECTION_REVIEW_MS, type ProtectionSchedule } from './protection.svelte';
+import { keepable, ProtectionController, PROTECTION_BACKSTOP_MS, PROTECTION_RETRY_MS, PROTECTION_REVIEW_MS, type ProtectionSchedule } from './protection.svelte';
 import type { OwnedRecord } from '../../contracts/data';
-import type { ProtectionState } from '../../contracts/protection';
+import type { HoldingsRead } from '../../contracts/protection';
 
 const accessStatus = (): AccessStatus => ({
   revision: 0, reason: '', cooldown_until_ms: 0, queue_count: 0, outstanding: 0,
@@ -15,12 +15,12 @@ const accessStatus = (): AccessStatus => ({
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 const inventory = (count: number) => new Map<string, OwnedRecord>([['part', { slug: 'part', name: 'Part', count, leveled: 0, subtype: null, kept_lvl: null, type: 'MiscItems' }]]);
-const allocation = (count: number): ProtectionState => ({ plan: { reserves: {}, goal: null }, snapshot_id: 1,
+const allocation = (count: number): HoldingsRead => ({ account: { status: 'read', orders: [], unread: [] }, plan: { reserves: {}, goal: null }, snapshot_id: 1,
   items: { part: { owned: count, protected: 0, estimated: count, listed: 0, available: count } }, issues: [], conflicts: false, rows: {}, protectable: [], unknown: 0, unchecked: 0, may_conflict: false, listings_unchecked: false, listings_checked: { count: 0, of: 0 }, unchecked_why: null, own_sets: {} });
 
 it('a replacement inventory cannot reuse an outstanding allocation response', async () => {
-  let finish!: (value: ProtectionState) => void;
-  const port = { desktopProtectionState: vi.fn().mockImplementationOnce(() => new Promise<ProtectionState>(resolve => { finish = resolve; })).mockResolvedValue(allocation(1)), desktopSaveProtectionPlan: vi.fn() };
+  let finish!: (value: HoldingsRead) => void;
+  const port = { desktopProtectionState: vi.fn().mockImplementationOnce(() => new Promise<HoldingsRead>(resolve => { finish = resolve; })).mockResolvedValue(allocation(1)), desktopSaveProtectionPlan: vi.fn() };
   const c = new ProtectionController(port);
   const old = inventory(6);
   const newer = inventory(1);
@@ -123,6 +123,64 @@ it('outside a review, a shown window refreshes on the five-minute backstop only'
   expect(port.desktopProtectionState).toHaveBeenCalledTimes(1);
 });
 
+const failed = (code: string): HoldingsRead => ({ ...allocation(1), account: { status: 'failed', error: { code, message: 'no' } } });
+
+// A sale is read back once, right after it; when that read fails the listing it
+// closed must not stay on screen until the backstop.
+it.each([['wfm', true], ['needs_unlock', false], ['needs_login', false]])('asks again sooner after a read of the orders failed (%s: %s)', async (code, sooner) => {
+  const { port, s } = await started(false);
+  port.desktopProtectionState.mockResolvedValue(failed(code));
+  s.listeners.get('trade-detected')!();
+  await settle();
+  expect(port.desktopProtectionState).toHaveBeenCalledTimes(1);
+  s.advance(PROTECTION_RETRY_MS - PROTECTION_REVIEW_MS);
+  await settle();
+  expect(port.desktopProtectionState).toHaveBeenCalledTimes(1);
+  port.desktopProtectionState.mockResolvedValue(allocation(1));
+  s.advance(PROTECTION_REVIEW_MS);
+  await settle();
+  expect(port.desktopProtectionState).toHaveBeenCalledTimes(sooner ? 2 : 1);
+  if (!sooner) return;
+  // Read again: back to the backstop.
+  s.advance(PROTECTION_RETRY_MS);
+  await settle();
+  expect(port.desktopProtectionState).toHaveBeenCalledTimes(2);
+});
+
+it.each([[false, true], [true, false]])('asks again sooner when neither holdings nor the orders alone could be read (orders read: %s)', async (read, sooner) => {
+  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(1)), desktopSaveProtectionPlan: vi.fn() };
+  const c = new ProtectionController(port, { begin: () => ({ mark: 1, at: 0 }), adopt: vi.fn(), refresh: vi.fn().mockResolvedValue(read) });
+  await c.setInventory(inventory(1), 1);
+  const s = schedule(false);
+  c.start(s.env);
+  port.desktopProtectionState.mockClear().mockRejectedValue(new Error('no database'));
+  s.listeners.get('trade-detected')!();
+  await settle();
+  s.advance(PROTECTION_RETRY_MS);
+  await settle();
+  expect(port.desktopProtectionState).toHaveBeenCalledTimes(sooner ? 2 : 1);
+});
+
+it('hands every read’s orders on, marked from before it was asked, and keeps an unchanged state', async () => {
+  let clock = 0;
+  const orders = { begin: () => ({ mark: ++clock, at: 0 }), adopt: vi.fn(), refresh: vi.fn().mockResolvedValue(true) };
+  const port = { desktopProtectionState: vi.fn().mockResolvedValue(allocation(2)), desktopSaveProtectionPlan: vi.fn() };
+  const c = new ProtectionController(port, orders);
+  await c.setInventory(inventory(2), 1);
+  const state = c.state;
+  expect(state).not.toHaveProperty('account');
+  const sold = { ...allocation(2), account: { status: 'read' as const, orders: [], unread: [{ id: 'x', slug: null, name: null }] } };
+  port.desktopProtectionState.mockResolvedValue(sold);
+  await c.refresh();
+  expect(orders.adopt.mock.calls).toEqual([[allocation(2).account, { mark: 1, at: 0 }], [sold.account, { mark: 2, at: 0 }]]);
+  // Prices and visibility are no part of holdings, so nothing recalculates.
+  expect(c.state).toBe(state);
+  // Holdings that cannot answer at all still leave the listings readable.
+  port.desktopProtectionState.mockRejectedValue(new Error('Inventory quantities are invalid'));
+  await c.refresh();
+  expect(orders.refresh).toHaveBeenCalledTimes(1);
+});
+
 it('the backstop does not read orders while the window is hidden', async () => {
   const { port, s } = await started(true);
   s.advance(PROTECTION_BACKSTOP_MS);
@@ -214,8 +272,8 @@ it('traffic after cooldown expiry refreshes once without feeding the counters ba
 
 it('coalesces synchronous refresh events and bounds an in-flight burst to one follow-up', async () => {
   const { c, port, s } = await started(false);
-  let finish!: (value: ProtectionState) => void;
-  port.desktopProtectionState.mockImplementationOnce(() => new Promise<ProtectionState>(resolve => { finish = resolve; }));
+  let finish!: (value: HoldingsRead) => void;
+  port.desktopProtectionState.mockImplementationOnce(() => new Promise<HoldingsRead>(resolve => { finish = resolve; }));
   for (const cb of [...s.listeners].filter(([event]) => event !== WFM_ACCESS_EVENT).map(([, cb]) => cb)) cb();
   await settle();
   expect(port.desktopProtectionState).toHaveBeenCalledTimes(1);

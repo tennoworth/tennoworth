@@ -357,6 +357,14 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   let baroState = $derived(voidTrader ? baroPhase(voidTrader.activation, voidTrader.expiry, getNow()) : null);
   // Ticks each minute and on focus (see the onMount below). Anything that shows
   // time left reads this: `Date.now()` inside a `$derived` is not tracked.
+  type ListedRow = { key?: string; slug: string; subtype?: string | null; rank?: number | null; set?: unknown };
+  function countedFor(row: ListedRow): number | null {
+    if (!holdings) return null;
+    // Holdings name only the set orders they counted, so a set they do not
+    // name is unlisted when they counted any row's listings at all.
+    if (row.set) return protection.state?.own_sets?.[row.slug] ?? (Object.values(holdings).some((held) => held.own_listed != null) ? 0 : null);
+    return holdings[row.key ?? `${row.slug}|${row.subtype ?? ''}${row.rank ? `|${row.rank}` : ''}`]?.own_listed ?? null;
+  }
   return { clear,
     get voidTrader() { return voidTrader; },
     get ducatStats() { return ducatStats; },
@@ -383,11 +391,9 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     /** Copies on the row's own open order, read with its free copies; 0 when
      *  holdings do not describe the current inventory. A set row is no scan
      *  row: its order's copies come from holdings' own set orders. */
-    listedFor(row: { key?: string; slug: string; subtype?: string | null; rank?: number | null; set?: unknown }) {
-      if (!holdings) return 0;
-      if (row.set) return protection.state?.own_sets?.[row.slug] ?? 0;
-      return holdings[row.key ?? `${row.slug}|${row.subtype ?? ''}${row.rank ? `|${row.rank}` : ''}`]?.own_listed ?? 0;
-    },
+    listedFor(row: ListedRow) { return countedFor(row) ?? 0; },
+    /** The same, but null where holdings could not count the row's listings. */
+    countedFor,
     get results() { return results; },
     get sort() { return sort; },
     set sort(value: TableSort) { sort = value; },

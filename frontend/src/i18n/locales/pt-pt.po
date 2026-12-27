@@ -2578,7 +2578,7 @@ msgctxt "table.unplaced"
 msgid "{count, plural, one {# copy the scan couldn't place} other {# copies the scan couldn't place}}"
 msgstr ""
 
-#. Own column: copies listed this session. Keep the leading " · ".
+#. Own column: copies of this row listed on warframe.market. Keep the leading " · ".
 #, fuzzy
 msgctxt "table.listedCount"
 msgid " · listed {count}"
@@ -4960,6 +4960,12 @@ msgctxt "listing.planRead"
 msgid "Orders read - plan updated with your live listings."
 msgstr "Encomendas lidas - plano atualizado com os seus anúncios ativos."
 
+#. Review dialog error: warframe.market returned orders in a form the app does not understand, so nothing can be sent.
+#, fuzzy
+msgctxt "listing.ordersUnread"
+msgid "This version can't read {count} of your listings, so it can't tell what a send would replace. Check your orders on warframe.market."
+msgstr "Esta versão não consegue ler {count} dos teus anúncios, por isso não sabe o que um envio substituiria. Verifica as tuas ordens no warframe.market."
+
 #. Review dialog warning.
 #, fuzzy
 msgctxt "listing.ordersChanged"
@@ -7025,6 +7031,12 @@ msgstr "Iniciar sessão"
 msgctxt "orders.signInAgain"
 msgid "Sign in again"
 msgstr "Iniciar sessão de novo"
+
+#. Line above the listings: warframe.market returned some of the player's orders in a form the app does not understand. The item names may follow after a dot.
+#, fuzzy
+msgctxt "orders.unread"
+msgid "This version can't read {count, plural, one {# listing} other {# listings}}. Check your orders on warframe.market."
+msgstr "Esta versão não consegue ler {count, plural, one {# anúncio} other {# anúncios}}. Verifica as tuas ordens no warframe.market."
 
 #. In place of the table.
 #, fuzzy

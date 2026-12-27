@@ -38,7 +38,7 @@ export async function desktopDecryptSnapshot(blobJson: string, passphrase: strin
   try { return await resolveInvoke()('decrypt_snapshot', { blobJson, passphrase }); } catch (error) { return rethrowInvoke(error); }
 }
 
-export async function desktopProtectionState(inventory: import('../contracts/protection').ProtectionInventory): Promise<import('../contracts/protection').ProtectionState> {
+export async function desktopProtectionState(inventory: import('../contracts/protection').ProtectionInventory): Promise<import('../contracts/protection').HoldingsRead> {
   try { return await resolveInvoke()('protection_state', { inventory }); } catch (error) { return rethrowInvoke(error); }
 }
 
@@ -268,9 +268,9 @@ export class TauriTransport implements DesktopCapabilities {
       rethrowInvoke(e);
     }
   }
-  async fetchOrders(): Promise<import('../contracts/generated/desktop').OwnOrder[]> {
+  async fetchOrders(): Promise<import('../contracts/generated/desktop').OwnOrders> {
     try {
-      return await resolveInvoke()<import('../contracts/generated/desktop').OwnOrder[]>('fetch_orders');
+      return await resolveInvoke()<import('../contracts/generated/desktop').OwnOrders>('fetch_orders');
     } catch (e) {
       rethrowInvoke(e);
     }

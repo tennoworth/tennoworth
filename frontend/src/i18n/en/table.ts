@@ -121,7 +121,7 @@ export const TABLE = {
   'table.usedByFewer': m('Show fewer', 'Button after the full list of loadouts; shortens it again.', 12),
   'table.usedByAllLabel': m('Show every loadout using {item}', 'Screen reader name of the Show all button.'),
   'table.unplaced': m("{count, plural, one {# copy the scan couldn't place} other {# copies the scan couldn't place}}", 'Line under a ranked mod or arcane: copies held back because the scan could not tell whether they are equipped.'),
-  'table.listedCount': m(' · listed {count}', 'Own column: copies listed this session. Keep the leading " · ".'),
+  'table.listedCount': m(' · listed {count}', 'Own column: copies of this row listed on warframe.market. Keep the leading " · ".'),
   'table.verdict.sell': m('Sell now', 'Advice verdict: list this item now.', 10),
   'table.verdict.wait': m('Wait', 'Advice verdict: hold off selling this item for now.', 10),
   'table.why.peak': m('near 90-day high', 'Advice column, the muted reason under "Sell now".', 24),

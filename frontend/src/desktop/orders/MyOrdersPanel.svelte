@@ -2,11 +2,10 @@
   import { fitTable } from '../../ui/table-fit';
   import { searchShortcut } from '../../ui/keyboard.svelte';
   import { busy as waiting, focusLater, roving } from '../../ui/keyboard-actions';
-  import { onDestroy, untrack, type Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { fromAction } from 'svelte/attachments';
   import type { ActivityLog } from '../shell/activity.svelte';
-  import { useDesktopServices } from '../shell/desktop-context';
-  import { createOrdersController, type OrdersInput } from './controller.svelte';
+  import type { OrdersController } from './controller.svelte';
   import Toast from '../../ui/Toast.svelte';
   import ItemArt from '../../ui/ItemArt.svelte';
   import RetryNotice from '../../ui/RetryNotice.svelte';
@@ -14,9 +13,16 @@
   import { MAX_PLATINUM } from '../../domain/limits';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import Missing from '../../ui/Missing.svelte';
-  let { transport, market = null, sessionEpoch = 0, onauthrequired, asked, marketStaleness = null, onsummary, banner, active = true, activity, healthPrefs, onchanged, onkeeprules }: OrdersInput & { banner?: Snippet; activity?: ActivityLog } = $props();
+  let { controller, marketStaleness = null, banner, activity }: {
+    /** The shell's orders, which outlive this view and are read before it opens. */
+    controller: OrdersController;
+    /** Age of the market snapshot, e.g. "3 d ago"; null when unknown. The snapshot can lag
+     *  far behind its usual three-hour cadence, so its age is shown, not assumed. */
+    marketStaleness?: string | null;
+    banner?: Snippet;
+    activity?: ActivityLog;
+  } = $props();
 
-  const controller = createOrdersController({ get transport() { return transport; }, get market() { return market; }, get sessionEpoch() { return sessionEpoch; }, get onauthrequired() { return onauthrequired; }, get asked() { return asked; }, get onsummary() { return onsummary; }, get active() { return active; }, get healthPrefs() { return healthPrefs; }, get onchanged() { return onchanged; }, get onkeeprules() { return onkeeprules; } }, useDesktopServices());
   // Rows on screen but not freshly confirmed (refreshing, or the refresh
   // failed): they stay readable, and changes wait for a confirmed list.
   let unconfirmed = $derived(controller.phase !== 'done');
@@ -44,11 +50,10 @@
         if (phase === 'error') activity.finish(id, t('orders.liveFailedStatus'), 'bad');
         // Only a session change resets a running check; its result was discarded.
         else if (phase === 'idle') activity.finish(id, t('orders.liveStopped'));
-        else activity.finish(id, controller.health.length ? t('orders.liveToFix', { count: controller.health.length }) : t('orders.liveNoIssues'));
+        else activity.finish(id, controller.counts.issues ? t('orders.liveToFix', { count: controller.counts.issues }) : t('orders.liveNoIssues'));
       }
     });
   });
-  onDestroy(() => controller.dispose());
   // An error's `about` is `<order id>:<action>`; when the player is done with
   // it, focus returns to that row's control for the action, so a retry is one
   // key away. With no such control left it falls back to the view, never to
@@ -192,6 +197,9 @@
   {#if controller.phase === 'error'}
     <RetryNotice message={t(controller.orders.length > 0 ? 'orders.refreshFailed' : 'orders.loadFailed', { error: controller.error ?? '' })} onretry={controller.loadOrders} />
   {/if}
+  {#if controller.unreadText && controller.phase !== 'locked'}
+    <div class="line" role="status"><span class="exp">{controller.unreadText}</span></div>
+  {/if}
   {#if controller.phase === 'locked'}
     <div class="line locked">
       {#if controller.authCode === 'needs_login'}
@@ -203,7 +211,7 @@
         <button type="button" class="btn" onclick={() => controller.requestAuth('needs_login')}>{t('orders.signInAgain')}</button>
       {/if}
     </div>
-  {:else if controller.phase === 'done' && controller.orders.length === 0}
+  {:else if controller.phase === 'done' && controller.orders.length === 0 && controller.unread.length === 0}
     <div class="line"><span class="exp">{t('orders.none')}</span></div>
   {:else if controller.orders.length > 0}
     <div class="scroll" {@attach fitTable}>

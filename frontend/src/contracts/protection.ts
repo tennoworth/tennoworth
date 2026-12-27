@@ -1,4 +1,4 @@
-import type { Gap, HeldRow, ListingsChecked, RowHolding } from './generated/desktop';
+import type { AccountOrders, Gap, HeldRow, ListingsChecked, RowHolding } from './generated/desktop';
 
 export interface ProtectionPlan {
   reserves: Record<string, number>;
@@ -43,6 +43,11 @@ export interface ProtectionState {
   unchecked: number;
   /** Copies on each own set order, by set slug: a send for the set keeps them. */
   own_sets: Record<string, number>;
+}
+
+/** Holdings, and the account's orders they were counted with. */
+export interface HoldingsRead extends ProtectionState {
+  account: AccountOrders;
 }
 
 /** The rows the Sell view shows: native confirms they are its latest scan's,
