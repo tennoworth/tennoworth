@@ -1167,6 +1167,13 @@ price_off: PriceOff | null,
  */
 under_ask: UnderAsk | null,
 /**
+ * The lowest ask to match, when the price sits above it in a crowded
+ * book: buyers take the cheapest of 20 near-equal sellers. `null` while
+ * `under_ask` says the opposite, which a rule that asks for more than the
+ * lowest ask can bring about.
+ */
+crowd_ask: number | null,
+/**
  * The live asks as read: the one worth competing with, and a skipped
  * troll undercut. `null` before a check or when it failed.
  */
@@ -1831,6 +1838,10 @@ evidence?: PriceEvidence | null,
  */
 median?: number | null,
 /**
+ * The asks in the snapshot's book at the row's rank or size.
+ */
+sells?: number | null,
+/**
  * The row's live check; `null` before one.
  */
 live?: LiveBook | null,
@@ -1852,7 +1863,7 @@ quantity: number,
  */
 bulk?: boolean,
 /**
- * Raw snapshot entry to resolve `evidence`/`median` from.
+ * Raw snapshot entry to resolve `evidence`, `median` and `sells` from.
  */
 item?: unknown, apply_variant?: boolean, subtype?: string, rank?: number, };
 
