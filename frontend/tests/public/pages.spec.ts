@@ -83,7 +83,15 @@ for (const width of [320, 390, 768, 1360]) test(`the site strip keeps its height
   await page.setViewportSize({ width, height: 800 });
   let release!: () => void;
   const held = new Promise<void>(done => { release = done; });
-  await page.route('**/market.json', async route => { await held; await route.continue(); });
+  // Baro's countdown takes a row at 320, and between his leaving and the next
+  // snapshot there is none.
+  await page.route('**/market.json', async route => {
+    await held;
+    const response = await route.fetch();
+    const market = await response.json();
+    market.baro = { ...market.baro, activation: new Date(Date.now() - 3_600_000).toISOString(), expiry: new Date(Date.now() + 40 * 3_600_000).toISOString() };
+    await route.fulfill({ response, json: market });
+  });
   await page.goto('/');
   await expect(page.locator('.landing-loading')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);

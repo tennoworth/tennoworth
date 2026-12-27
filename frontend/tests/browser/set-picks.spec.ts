@@ -57,10 +57,11 @@ test('a row that waits stands after every row to list, with a quiet figure', asy
   await page.locator('.sidebar').getByRole('button', { name: /^Set picks/ }).click();
   const rows = page.locator('.set-table tbody tr');
   await expect(rows.filter({ hasText: 'Baza Prime' }).locator('.verb')).toContainText('Wait');
-  const does = await rows.locator('.verb').allInnerTexts();
-  const firstWait = does.findIndex((text) => text.includes('Wait'));
+  // A set to complete carries its wait as a badge beside the name.
+  const waits = (await rows.allInnerTexts()).map((text) => /\b(Wait|WAIT)\b/.test(text));
+  const firstWait = waits.indexOf(true);
   expect(firstWait).toBeGreaterThan(0);
-  expect(does.slice(firstWait).every((text) => text.includes('Wait'))).toBe(true);
+  expect(waits.slice(firstWait).every(Boolean)).toBe(true);
   const ink = (row: Locator) => row.locator('.price').first().evaluate((cell) => getComputedStyle(cell).color);
   expect(await ink(rows.filter({ hasText: 'Baza Prime' }))).not.toBe(await ink(rows.first()));
 });
