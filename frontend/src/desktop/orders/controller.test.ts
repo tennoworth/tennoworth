@@ -5,6 +5,7 @@ import { createOrdersController } from './controller.svelte';
 import { DesktopCmdError } from '../../contracts/errors';
 import type { DesktopCapabilities } from '../../contracts/desktop';
 import type { PriceRule } from '../../domain/price-rule';
+import type { HealthPrefs } from '../../domain/listing-health';
 import { ALLOWANCE_CHANGED_EVENT, INVENTORY_CHANGED_EVENT, INVENTORY_SCANNED_EVENT, RECORDING_CHANGED_EVENT, type OrderQuantity, type OrderVerdicts, type OwnOrder } from '../../contracts/generated/desktop';
 
 function deferred<T>() {
@@ -231,14 +232,27 @@ it.each([
   if (!sent) expect(c.toasts).toEqual([expect.objectContaining({ kind: 'error', text: expect.stringContaining('minimum for this lot') })]);
 });
 
-function priced(orders: OwnOrder[], quotes: unknown[], market: unknown, rule: PriceRule = { basis: 'low5-avg', offset: 0 }) {
+it.each([12.5, 0, -3, null, Number.NaN, ''])('refuses a price of %s with a reason and sends nothing', async (price) => {
+  const updateOrder = vi.fn().mockResolvedValue({ status: 'ok' });
+  const c = setup({ updateOrder });
+  await settle();
+  c.startEdit(c.orders[0]);
+  c.editValue = price as number;
+  await c.saveEdit(c.orders[0]);
+  expect(updateOrder).not.toHaveBeenCalled();
+  // The edit stays open, so the player corrects what they typed.
+  expect(c.editingId).toBe('one');
+  expect(c.toasts).toEqual([expect.objectContaining({ kind: 'error', about: 'one:price', text: 'Enter a whole number of platinum, 5p or more.' })]);
+});
+
+function priced(orders: OwnOrder[], quotes: unknown[], market: unknown, rule: PriceRule = { basis: 'low5-avg', offset: 0 }, prefs: Partial<HealthPrefs> = {}) {
   const updateOrder = vi.fn().mockResolvedValue({ status: 'ok' });
   let controller!: ReturnType<typeof createOrdersController>;
   const stop = controllerTestRoot(() => {
     controller = createOrdersController({
       transport: { fetchOrders: vi.fn().mockResolvedValue(orders), updateOrder } as unknown as DesktopCapabilities,
       market: market as never,
-      healthPrefs: { rule, tolerance: 0, muted: [] },
+      healthPrefs: { rule, tolerance: 0, muted: [], ...prefs },
     }, { desktopLiveTopPrices: vi.fn().mockResolvedValue(quotes), listenForTauriEvent: vi.fn(() => () => {}), desktopOrderVerdicts: vi.fn().mockResolvedValue(unchecked) } as never);
   });
   cleanups.push(() => { controller.dispose(); stop(); });
@@ -336,6 +350,33 @@ it('names the player rule when it, not the book, falls under the market minimum'
   flushSync();
   expect(c.health).toEqual([expect.objectContaining({ kind: 'overpriced', suggestedLot: 5, floored: true })]);
   expect(c.healthWhy(c.health[0]!)).toMatch(/^Your price rule \(.+\) puts it under warframe.market's 5p minimum, so 5p \(you: 6p\)\.$/);
+});
+
+// A price the player's own settings accept is never questioned: the snapshot
+// hint judges by the rule, tolerance and checks a live check uses.
+it.each<[string, number, PriceRule, Partial<HealthPrefs>]>([
+  ['the price the rule sets', 40, { basis: 'median-90d', offset: 10 }, {}],
+  ['a price within the tolerance', 60, { basis: 'lowest-ask', offset: 0 }, { tolerance: 40 }],
+  ['a check switched off', 60, { basis: 'lowest-ask', offset: 0 }, { muted: ['overpriced'] }],
+  ['an underpriced check switched off', 10, { basis: 'lowest-ask', offset: 0 }, { muted: ['underpriced'] }],
+])('the snapshot hint accepts %s, as Check live does', async (_, platinum, rule, prefs) => {
+  const market = { items: { primed_flow: { price_basis: 'unit', low5_avg: 30, avg: 30, low_sell: 30, median_now: 30, median_90d: 30, top_buy: 0, vol: 40, ratio: 1, buys: 0, sells: 0 } } };
+  const quote = { slug: 'primed_flow', rank: 0, low_sell: 30, top_buy: null, sells: [30, 31], buys: [] };
+  const { controller: c } = priced([{ ...order, platinum }], [quote], market, rule, prefs);
+  await settle();
+  expect(c.drifted).toEqual([]);
+  await c.checkLive();
+  flushSync();
+  expect(c.health).toEqual([]);
+});
+
+it('the snapshot hint names the player rule it judged by', async () => {
+  const market = { items: { primed_flow: { price_basis: 'unit', low5_avg: 30, avg: 30, low_sell: 30, median_now: 30, median_90d: 30, top_buy: 0, vol: 40, ratio: 1, buys: 0, sells: 0 } } };
+  const { controller: c } = priced([{ ...order, platinum: 80 }], [], market, { basis: 'median-90d', offset: 10 });
+  await settle();
+  expect(c.drifted).toEqual([expect.objectContaining({ kind: 'overpriced', suggested: 40 })]);
+  expect(c.driftWhy(c.drifted[0]!)).toBe("On the last snapshot your price rule (90-day median sale +10p) gives 40p (you: 80p) - a starting point, not a quote.");
+  expect(c.driftText(c.drifted[0]!)).toBe('may be above your price rule (50% cut by the snapshot)');
 });
 
 // What each listing holds is native (`order_verdicts`); the panel words it,

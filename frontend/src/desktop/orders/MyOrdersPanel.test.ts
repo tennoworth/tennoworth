@@ -379,6 +379,15 @@ describe('MyOrdersPanel order verdicts', () => {
   });
 });
 
+// The platinum beside the count is what the sell listings ask, so a buy order
+// belongs in neither.
+it('counts the same listings in Listed as in its platinum', async () => {
+  const transport = makeTransport({ fetchOrders: vi.fn().mockResolvedValue([...ORDERS, { ...ORDERS[0], id: 'bid', side: 'buy' as const, platinum: 7 }]) });
+  render(MyOrdersPanel, { props: { transport } });
+  await waitFor(() => expect(screen.getByRole('group', { name: 'Orders summary' }).textContent?.trim()).toBe('Listed2 · 110p'));
+  expect(screen.getByRole('button', { name: 'All 3' })).toBeTruthy();
+});
+
 describe('MyOrdersPanel after a failed refresh', () => {
   it('keeps the last confirmed rows readable and pauses changes', async () => {
     const fetchOrders = vi.fn().mockResolvedValueOnce(ORDERS).mockRejectedValueOnce(new Error('network down'));

@@ -653,7 +653,10 @@ change it.
 A price drift read from the market snapshot is not a fix either: the cell
 says "may be above market" on the dashed `--warn` edge, the row has no action
 edge and does not count as needing a fix, and its button is Check live. Only
-a live check's verdict offers Reprice.
+a live check's verdict offers Reprice. It is judged by the player's own price rule,
+tolerance and muted checks, as the live check is, so it never questions a price
+that check would accept; with a price rule of their own it reads "may be above
+your price rule" and its tooltip names the rule.
 What a listing holds is the desktop's verdict on it against the last scan.
 A verdict the app can vouch for (it watched every trade since the scan) is a
 fix, with the ink action edge on its row. One it cannot is advice: the

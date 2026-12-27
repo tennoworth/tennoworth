@@ -7350,6 +7350,18 @@ msgctxt "orders.drift.under"
 msgid "may be under market ({pct}% raise by the snapshot)"
 msgstr "sous le marché (hausse de {pct} %, instantané)"
 
+#. Health cell: as "may be above market", for a player with a price rule of their own.
+#, fuzzy
+msgctxt "orders.drift.overRule"
+msgid "may be above your price rule ({pct}% cut by the snapshot)"
+msgstr "peut-être au-dessus de votre règle de prix (baisse de {pct} % selon l’instantané)"
+
+#. Health cell: as "may be under market", for a player with a price rule of their own.
+#, fuzzy
+msgctxt "orders.drift.underRule"
+msgid "may be under your price rule ({pct}% raise by the snapshot)"
+msgstr "peut-être sous votre règle de prix (hausse de {pct} % selon l’instantané)"
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.thinTitle"
@@ -7600,6 +7612,12 @@ msgctxt "orders.drift.whyFloor"
 msgid "The last snapshot's clearing price is under warframe.market's {floor}p minimum, so {floor}p is as low as your {price}p ask can go - a starting point, not a quote."
 msgstr "Le prix d’équilibre du dernier instantané est sous le minimum de warframe.market, {floor}p, donc {floor}p est le plus bas possible pour votre prix de {price}p - un point de départ, pas une cotation."
 
+#. Tooltip; rule reads like "90-day median sale +1p".
+#, fuzzy
+msgctxt "orders.drift.whyRule"
+msgid "On the last snapshot your price rule ({rule}) gives {target}p (you: {price}p) - a starting point, not a quote."
+msgstr "Sur le dernier instantané, votre règle de prix ({rule}) donne {target}p (vous : {price}p) - un point de départ, pas une cotation."
+
 #. Tooltip.
 #, fuzzy
 msgctxt "orders.drift.whyUnder"
@@ -7641,6 +7659,12 @@ msgstr "Impossible de basculer : {error}"
 msgctxt "orders.priceCap"
 msgid "Price {price}p is above the {cap}p cap."
 msgstr "Le prix de {price}p dépasse le plafond de {cap}p."
+
+#. Toast: the price typed is empty, zero or a fraction.
+#, fuzzy
+msgctxt "orders.priceWhole"
+msgid "Enter a whole number of platinum, {floor}p or more."
+msgstr "Saisissez un nombre entier de platine, {floor}p ou plus."
 
 #. Toast.
 #, fuzzy
