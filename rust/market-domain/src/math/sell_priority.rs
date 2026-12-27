@@ -106,16 +106,24 @@ pub const MIN_PICK_VOL: f64 = 3.0;
 pub const DEAD_SHARE: f64 = 0.15;
 pub const POPULAR_SHARE: f64 = 1.0;
 
-pub fn liquidity_weight(usage_share: Option<f64>) -> f64 {
+/// How much an item's share of a year's play moves its Priority. `part_year`
+/// marks an item that was out for only part of that year: its share can only
+/// understate how many play it, so it may raise the item but never lower it.
+pub fn liquidity_weight(usage_share: Option<f64>, part_year: bool) -> f64 {
     let Some(share) = usage_share.filter(|share| share.is_finite() && *share >= 0.0) else {
         return 1.0;
     };
-    if share < DEAD_SHARE {
+    let weight = if share < DEAD_SHARE {
         0.75
     } else if share >= POPULAR_SHARE {
         1.25
     } else {
         0.75 + ((share - DEAD_SHARE) / (POPULAR_SHARE - DEAD_SHARE)) * 0.5
+    };
+    if part_year {
+        weight.max(1.0)
+    } else {
+        weight
     }
 }
 
@@ -265,20 +273,21 @@ pub fn sale_value(m: &PricedEntry) -> Option<f64> {
 }
 
 /// The neutral sell score for one owned row. `score_row_weighted` applies the
-/// bounded usage multiplier used by product ranking. `owned` is the sellable
+/// bounded usage multiplier used by product ranking
+/// (`crate::scoring::UsageRead::weight`). `owned` is the sellable
 /// quantity (post-reserve). A row with no market entry is the caller's to
 /// skip.
 pub fn score_row(owned: f64, m: &PricedEntry) -> SellScore {
-    score_row_weighted(owned, m, None)
+    score_row_weighted(owned, m, 1.0)
 }
 
-pub fn score_row_weighted(owned: f64, m: &PricedEntry, usage_share: Option<f64>) -> SellScore {
+pub fn score_row_weighted(owned: f64, m: &PricedEntry, usage_weight: f64) -> SellScore {
     let vol = truthy(m.vol);
     let price = clearing_price(m);
     let daily_sales = (vol / 2.0).max(0.05);
     let units_today = owned.min(daily_sales);
     SellScore {
-        sell_score: units_today * price * liquidity_weight(usage_share),
+        sell_score: units_today * price * usage_weight,
         patience: vol < MIN_PICK_VOL,
     }
 }
@@ -368,7 +377,8 @@ mod tests {
     #[test]
     fn invalid_usage_is_neutral() {
         for share in [Some(-1.0), Some(f64::NAN), Some(f64::INFINITY), None] {
-            assert_eq!(liquidity_weight(share), 1.0);
+            assert_eq!(liquidity_weight(share, false), 1.0);
+            assert_eq!(liquidity_weight(share, true), 1.0);
         }
     }
 

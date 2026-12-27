@@ -167,6 +167,7 @@ impl MarketData {
             relic_rewards: HashMap::new(),
             reward_names: HashMap::new(),
             rivens: None,
+            released: BTreeMap::new(),
         })
     }
 
@@ -181,6 +182,7 @@ impl MarketData {
                     set.parts.iter().map(|part| part.slug.as_str()),
                 )
             }),
+            &self.released,
         )
     }
 }

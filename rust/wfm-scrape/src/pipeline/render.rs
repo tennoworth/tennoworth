@@ -607,7 +607,7 @@ mod tests {
             HashMap::new(),
             HashMap::new(),
             one(serde_json::json!({})),
-            HashMap::new(),
+            one(serde_json::json!({})),
             HashMap::new(),
             HashMap::new(),
             one(serde_json::json!({})),
@@ -639,11 +639,14 @@ mod tests {
         let catalog = include_str!("../ingest/catalog.rs");
         let extract = include_str!("../ingest/de/extract.rs");
         let relics = include_str!("../ingest/relics.rs");
+        let calendar = include_str!("../ingest/calendar.rs");
         for (key, sources) in [
             ("path_to_info", vec![catalog]),
             ("set", vec![catalog]),
             ("set_part", vec![catalog, extract]),
             ("relic_reward", vec![relics, extract]),
+            ("calendar", vec![calendar]),
+            ("prime", vec![calendar]),
         ] {
             for field in names(key) {
                 for source in &sources {

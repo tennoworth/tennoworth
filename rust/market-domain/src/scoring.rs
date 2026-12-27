@@ -168,19 +168,55 @@ pub fn valid_usage(value: &Value) -> Option<UsageEntry> {
     .then_some(row)
 }
 
+/// The usage an item is scored with.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UsageRead {
+    pub usage: Option<UsageEntry>,
+    /// The figure is its set's.
+    pub inherited: bool,
+    /// What the figure is measured on came out during the year it covers, or
+    /// after. An item with no known release day is taken as out all year.
+    pub part_year: bool,
+}
+
+impl UsageRead {
+    /// The usage weight in Priority, for every ranking.
+    pub fn weight(&self) -> f64 {
+        sell_priority::liquidity_weight(self.usage.as_ref().map(|u| u.share), self.part_year)
+    }
+}
+
+/// The day each prime came out, by set, from the snapshot calendar's `primes`.
+pub fn release_days(primes: Option<&Value>) -> BTreeMap<String, String> {
+    primes
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+        .filter_map(|(slug, prime)| {
+            Some((slug.clone(), prime.get("released")?.as_str()?.to_owned()))
+        })
+        .collect()
+}
+
 /// Usage rows and the set each part inherits from: a part listed by exactly one
 /// set takes that set's row; a part two sets claim takes none.
 pub struct UsageIndex<'a> {
     usage: &'a BTreeMap<String, Value>,
     parents: BTreeMap<String, Option<String>>,
+    released: &'a BTreeMap<String, String>,
 }
 
 impl<'a> UsageIndex<'a> {
-    pub fn new(usage: &'a BTreeMap<String, Value>, sets: &BTreeMap<String, UsageSet>) -> Self {
+    pub fn new(
+        usage: &'a BTreeMap<String, Value>,
+        sets: &BTreeMap<String, UsageSet>,
+        released: &'a BTreeMap<String, String>,
+    ) -> Self {
         Self::from_sets(
             usage,
             sets.iter()
                 .map(|(parent, set)| (parent.as_str(), set.parts.iter().map(|p| p.slug.as_str()))),
+            released,
         )
     }
 
@@ -190,6 +226,7 @@ impl<'a> UsageIndex<'a> {
     pub fn from_sets<'s, P>(
         usage: &'a BTreeMap<String, Value>,
         sets: impl IntoIterator<Item = (&'s str, P)>,
+        released: &'a BTreeMap<String, String>,
     ) -> Self
     where
         P: IntoIterator<Item = &'s str>,
@@ -197,19 +234,24 @@ impl<'a> UsageIndex<'a> {
         Self {
             usage,
             parents: parent_index(sets),
+            released,
         }
     }
 
     /// The usage `slug` is scored with, and whether it came from its set. A
     /// row of its own that is invalid stops inheritance rather than falling
     /// through to the set's.
-    pub fn resolve(&self, slug: &str) -> (Option<UsageEntry>, bool) {
-        if let Some(value) = self.usage.get(slug) {
-            return (valid_usage(value), false);
+    pub fn resolve(&self, slug: &str) -> UsageRead {
+        let source = self.measured_on(slug);
+        let usage = self.usage.get(source).and_then(valid_usage);
+        UsageRead {
+            inherited: source != slug && usage.is_some(),
+            part_year: usage
+                .as_ref()
+                .zip(self.released.get(source))
+                .is_some_and(|(usage, day)| released_since(day, usage.year)),
+            usage,
         }
-        let usage = self.usage.get(self.measured_on(slug)).and_then(valid_usage);
-        let inherited = usage.is_some();
-        (usage, inherited)
     }
 
     /// The item `slug`'s usage is measured on: itself, or the one set it is in.
@@ -384,7 +426,11 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
     if !request.reserve_copies.is_finite() || request.reserve_copies < 0.0 {
         return Err("Reserve must be a nonnegative number".into());
     }
-    let usage_index = UsageIndex::new(&request.market.usage, &request.market.set_to_parts);
+    let usage_index = UsageIndex::new(
+        &request.market.usage,
+        &request.market.set_to_parts,
+        &request.market.released,
+    );
     let mut out = Vec::new();
     for (key, owned) in request.owned {
         if !owned.count.is_finite()
@@ -438,16 +484,18 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
             available
         };
         let clearing_price = sell_priority::clearing_price(&priced);
-        let (usage, inherited) = usage_index.resolve(&owned.slug);
+        let read = usage_index.resolve(&owned.slug);
+        let weight = read.weight();
+        let UsageRead {
+            usage,
+            inherited,
+            part_year,
+        } = read;
         let liquidity = if sell_priority::slow_to_sell(priced.vol) {
             Liquidity::SlowToSell
         } else if let Some(usage) = &usage {
             if usage.share < sell_priority::DEAD_SHARE {
-                let released = request
-                    .market
-                    .released
-                    .get(usage_index.measured_on(&owned.slug));
-                if released.is_some_and(|day| released_since(day, usage.year)) {
+                if part_year {
                     Liquidity::PartYear
                 } else {
                     Liquidity::FewPlayers
@@ -460,8 +508,7 @@ pub fn score_inventory(request: ScoreInventoryRequest) -> Result<Vec<ScoredInven
         } else {
             Liquidity::Unknown
         };
-        let score =
-            sell_priority::score_row_weighted(sellable, &priced, usage.as_ref().map(|u| u.share));
+        let score = sell_priority::score_row_weighted(sellable, &priced, weight);
         let band = usage.as_ref().and_then(|u| mastery_band(&u.by_mr));
         let demand = DemandRead {
             usage,
@@ -535,9 +582,12 @@ mod tests {
             "../../../tests/fixtures/usage-resolution.json"
         ))
         .unwrap();
-        let index = UsageIndex::new(&fixture.usage, &fixture.set_to_parts);
+        let released = BTreeMap::new();
+        let index = UsageIndex::new(&fixture.usage, &fixture.set_to_parts, &released);
         for case in fixture.cases {
-            let (usage, inherited) = index.resolve(&case.slug);
+            let UsageRead {
+                usage, inherited, ..
+            } = index.resolve(&case.slug);
             let source = usage.as_ref().map(|u| {
                 fixture
                     .usage
@@ -619,11 +669,55 @@ mod tests {
             read(on("2025-12-10"), 0.11, 4.0, "x_prime_set").0,
             Liquidity::SlowToSell
         );
-        // The word only: Priority weighs the share as before.
+    }
+
+    // One copy at 20p: Priority is 20 times the usage weight.
+    #[test]
+    fn a_share_of_part_of_the_year_never_lowers_priority() {
+        let priority = |released: Option<&str>, year: u16, share: f64, slug: &str| {
+            let usage = BTreeMap::from([(
+                "x_prime_set".to_owned(),
+                serde_json::json!({ "name": "X Prime", "category": "Warframe", "year": year, "share": share, "peak_mr": 10, "by_mr": [1.0] }),
+            )]);
+            let request: ScoreInventoryRequest = serde_json::from_value(serde_json::json!({
+                "owned": [[slug, { "count": 1, "name": "x", "type": "Misc", "slug": slug, "subtype": null, "kept_lvl": null, "leveled": 0 }]],
+                "market": {
+                    "items": { slug: { "vol": 400, "low_sell": 20, "avg": 20, "median_now": 20, "median_90d": 20 } },
+                    "usage": usage,
+                    "set_to_parts": { "x_prime_set": { "parts": [{ "slug": "x_prime_systems" }] } },
+                    "released": released.map(|day| BTreeMap::from([("x_prime_set", day)])).unwrap_or_default(),
+                },
+                "reserve_copies": 0, "spares_only": false,
+            }))
+            .unwrap();
+            score_inventory(request).unwrap()[0].sell_score
+        };
+        for slug in ["x_prime_set", "x_prime_systems"] {
+            for share in [0.0, 0.11, 0.3] {
+                assert_eq!(priority(Some("2025-12-10"), 2025, share, slug), 20.0);
+            }
+            // The year is the figures' own: next year's cover this prime whole.
+            assert_eq!(priority(Some("2025-12-10"), 2026, 0.11, slug), 15.0);
+            assert_eq!(priority(Some("2026-12-10"), 2026, 0.11, slug), 20.0);
+            assert_eq!(priority(Some("2024-12-31"), 2025, 0.11, slug), 15.0);
+            assert_eq!(priority(Some("bad"), 2025, 0.11, slug), 15.0);
+            assert_eq!(priority(None, 2025, 0.11, slug), 15.0);
+            // Popular within part of a year is popular.
+            assert_eq!(priority(Some("2025-05-21"), 2025, 1.8, slug), 25.0);
+        }
+    }
+
+    #[test]
+    fn release_days_come_from_the_calendar_and_skip_what_has_none() {
+        let primes = serde_json::json!({
+            "gyre_prime_set": { "released": "2025-12-10" }, "undated_prime_set": { "name": "x" }, "bad_prime_set": null
+        });
         assert_eq!(
-            read(on("2025-12-10"), 0.11, 408.0, "x_prime_set").1,
-            read(on("2020-01-01"), 0.11, 408.0, "x_prime_set").1
+            release_days(Some(&primes)),
+            BTreeMap::from([("gyre_prime_set".to_owned(), "2025-12-10".to_owned())])
         );
+        assert!(release_days(Some(&Value::Null)).is_empty());
+        assert!(release_days(None).is_empty());
     }
 
     #[test]
