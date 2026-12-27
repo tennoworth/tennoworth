@@ -4,9 +4,9 @@ A private place for reports that a player reviewed and chose to send, for
 players who would rather not post on GitHub. GitHub issues stay the public
 route.
 
-**Nothing sends to it yet.** The service comes first; an app or page that uses
-it is a separate change, and the promises in [SECURITY.md](../SECURITY.md) about
-what the app sends change with that one.
+Two places send to it, only when the player presses Send: the review in the
+desktop app and the report sheet on the website, which never includes a
+picture. [SECURITY.md](../SECURITY.md) says what a report holds.
 
 The service is `rust/tennoworth-collectors/src/feedback`: its own process,
 system account and database, beside the [usage counter](usage-counting.md) and
@@ -38,13 +38,14 @@ system account and database, beside the [usage counter](usage-counting.md) and
 
 An optional field may be left out or `null`. A field that is not listed refuses
 the report. [`tests/fixtures/feedback.json`](../tests/fixtures/feedback.json)
-holds accepted and refused examples and the answers below.
+holds accepted and refused examples, the types, the limits and the answers
+below. The tests of the service, the app and the website all read it.
 
 | Answer | Meaning |
 |---|---|
 | 204 | Kept |
 | 400 | Not a valid report; sending it again will not help |
-| 409 | This `ref` was kept earlier and can no longer change; treat it as sent |
+| 409 | This `ref` was kept earlier and can no longer change; treat it as sent, or, if the report has changed since, send it under a new `ref` |
 | 413 | Too large |
 | 422 | A valid report whose picture cannot be kept now; nothing was stored. Send the same `ref` again without the picture |
 | 429 | Too many requests right now, or the day's room for reports or text is used up; try again later |
@@ -63,6 +64,11 @@ the host with the commands below. Text loses control characters and the marks
 that reorder a line before it is stored, because it is read in a terminal.
 Pictures are checked by their header and end marker and never decoded on the
 host, so open one as you would any file from a stranger.
+
+**A player's words or picture are never copied into a public issue without
+asking them.** An issue that comes out of a report is written in the
+maintainer's own words. Without a Discord name there is nobody to ask, so the
+words and the picture stay in the inbox.
 
 A timer may post to a private webhook that reports arrived. That message holds
 the number of reports of each type and nothing a player wrote.
@@ -130,6 +136,6 @@ runuser -u tennoworth-feedback -- /srv/wfm/bin/tennoworth-feedback list
 | `list [--all]` | New and planned reports, newest first; `--all` adds closed ones |
 | `show <number or code>` | One report in full |
 | `picture <number or code> > report.png` | Its picture |
-| `set <number or code> <status> [--issue <n>]` | `new`, `planned`, `fixed` or `declined` |
+| `set <number or code> <status> [--issue <n>]` | `new`, `planned`, `fixed` or `declined`; `--issue` notes the issue's number and copies nothing |
 | `add <type> [--item <id>] [--contact <name>]` | Files one from standard input, for something said on Discord |
 | `delete <number or code>...` | Removes reports for good |

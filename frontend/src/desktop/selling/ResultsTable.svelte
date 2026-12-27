@@ -1,6 +1,7 @@
 <script lang="ts">
   import { offeredCopies } from '../../domain/sell-priority';
   import { focusLater, roving } from '../../ui/keyboard-actions';
+  import { awaitData, rowGlide } from '../../ui/motion';
   import { columnCursor, fitNote, fitStep, fitTable, hidesAt, MAX_DROP_RANK, paneWidth as watchPaneWidth } from '../../ui/table-fit';
   import { keyboard, searchShortcut, tableNavigation } from '../../ui/keyboard.svelte';
   import DemandCell from './DemandCell.svelte';
@@ -128,6 +129,12 @@
   let sortKey = $derived(sort.key);
   let sortDir = $derived(sort.dir);
   let filter = $state('');
+  // What a rank holds back: its copies in use, and beside them the spares the
+  // player keeps when Copies of every item covers ranked copies.
+  const rankedHeld = (inUse: number, held: number) => {
+    const spares = allocation?.keep_ranked ? held - inUse : 0;
+    return [...(spares > 0 && !inUse ? [] : [t('table.inUse', { count: held - spares })]), ...(spares > 0 ? [t('table.keep', { count: spares })] : [])].join(' · ');
+  };
   let pageSize = $state(20);
   let page = $state(0);
   // Compact/Comfortable row-height toggle. Session-only (not persisted) -
@@ -135,12 +142,11 @@
   const display = useDisplay();
 
   // Filter chips: multi-select is OR ("show me vaulted and slow items"); empty = no filter.
-  type PillKey = 'slow' | 'crowded' | 'vaulted' | 'vaulting-soon' | 'aug';
+  type PillKey = 'slow' | 'vaulted' | 'vaulting-soon' | 'aug';
   // `what` is the chip's meaning, shown in its tooltip: the labels alone
   // read as insider shorthand.
   const PILL_DEFS: { key: PillKey; label: MessageKey; cls: string; what: MessageKey }[] = [
     { key: 'slow', label: 'table.slow', cls: 'slow', what: 'table.slow.what' },
-    { key: 'crowded', label: 'table.pill.crowded', cls: 'crowded', what: 'table.pill.crowded.what' },
     { key: 'vaulted', label: 'table.pill.vaulted', cls: 'vaulted', what: 'table.pill.vaulted.what' },
     { key: 'vaulting-soon', label: 'table.pill.vaulting-soon', cls: 'vaulting-soon', what: 'table.pill.vaulting-soon.what' },
     { key: 'aug', label: 'table.pill.aug', cls: 'augment', what: 'table.pill.aug.what' },
@@ -173,7 +179,6 @@
   function rowPills(r: Row): PillKey[] {
     const out: PillKey[] = [];
     if (slowToSell(r.volume_48h)) out.push('slow');
-    if (r.crowded) out.push('crowded');
     if (r.vault_status === 'vaulted') out.push('vaulted');
     if (r.vault_status === 'vaulting-soon') out.push('vaulting-soon');
     if (r.is_augment) out.push('aug');
@@ -226,9 +231,6 @@
     }
     if (slowBesideName && slowToSell(r.volume_48h)) {
       out.push({ cls: 'slow', label: t('table.slow'), title: slowWhy(r.volume_48h) });
-    }
-    if (r.crowded) {
-      out.push({ cls: 'crowded', label: t('table.pill.crowded'), title: t('table.badge.crowded') });
     }
     return out;
   }
@@ -553,6 +555,11 @@
   // An Avg that is the 90-day median carries an asterisk the footnote explains.
   let medianOnPage = $derived(shownColumns.some((c) => c.key === 'avg_price') && paged.some((r) => avgIsMedian(r.avg_price, r.volume_48h)));
 
+  let rowsElement = $state<HTMLElement>();
+  const glide = rowGlide();
+  $effect.pre(() => { void paged; untrack(() => glide.before(rowsElement)); });
+  $effect(() => { void paged; untrack(() => glide.after(rowsElement)); });
+
   function setPage(p: number): void {
     page = Math.max(0, Math.min(p, maxPage));
   }
@@ -653,7 +660,7 @@
     {#if quantityStatus}
       {const quantity = $derived(rowQuantity(r, allocation))}
       {const sellText = $derived(quantity?.estimated == null ? null : estimatedGuidance ? t('table.sellEstimated', { count: quantity.estimated }) : quantity.available ?? null)}
-      {const keepText = $derived(quantity?.protected == null ? t('table.keepUnknown') : r.in_use != null ? t('table.inUse', { count: quantity.protected }) : t('table.keep', { count: quantity.protected }))}
+      {const keepText = $derived(quantity?.protected == null ? t('table.keepUnknown') : r.in_use != null ? rankedHeld(r.in_use, quantity.protected) : t('table.keep', { count: quantity.protected }))}
       <!-- Only the sell count on the row: with the keep count too it wrapped
            the row or was cut off. The full wording is the label. -->
       <span class="quantity-note" aria-label={t('table.sellLabel', { sell: sellText ?? t('table.sellUnavailable'), keep: keepText })} title={t('table.sellTitle', { sell: sellText ?? t('table.sellUnavailable'), keep: keepText })}>{t('table.sellNote', { sell: sellText == null ? '-' : estimatedGuidance ? `~${quantity?.estimated}` : sellText })}</span>
@@ -795,7 +802,7 @@
   <!-- The real picks table with placeholder cells, so its height matches the
        rows that replace it to the pixel. -->
   <section class="wrap picks" aria-label={t('table.topPicks')}>
-    <div class="rail picks-head"><h3 class="pending-title">{t('table.topPicks')}</h3><span class="exp" role="status">{t('table.calculating')}</span></div>
+    <div class="rail picks-head" {@attach awaitData('.picks')}><h3 class="pending-title">{t('table.topPicks')}</h3><span class="exp" role="status">{t('table.calculating')}</span></div>
     <div class="scroll" aria-hidden="true">
     <table class="picks-table pending">
       <colgroup><col style="width:28%" /><col style="width:7rem" /><col style="width:5.75rem" /><col style="width:4.5rem" /><col style="width:5.5rem" /><col /></colgroup>
@@ -948,7 +955,7 @@
         {/each}
       </tr>
     </thead>
-    <tbody>
+    <tbody bind:this={rowsElement}>
       {#each paged as r (r.key ?? r.slug)}
         {const d = $derived(rowDelta(r))}
         <tr class={{ 'row-dim': r.sellable <= 0 }} data-report-item={r.slug} data-report-name={r.name || r.slug}>

@@ -30,7 +30,6 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_global_shortcut::GlobalShortcutExt;
-use tauri_plugin_opener::OpenerExt;
 
 use crate::persistence::Db;
 use crate::services::diagnostics::{ComponentState, Fault, Problem, ProblemCode};
@@ -555,14 +554,11 @@ pub fn setup_overlay_capture(state: State<'_, OverlayState>) -> Result<OverlaySt
 }
 
 #[tauri::command]
-pub fn open_overlay_diagnostics(
-    app: AppHandle,
-    state: State<'_, OverlayState>,
-) -> Result<(), String> {
-    std::fs::create_dir_all(&state.diagnostics_root)
-        .map_err(|e| format!("creating diagnostics directory: {e}"))?;
-    app.opener()
-        .open_path(state.diagnostics_root.display().to_string(), None::<&str>)
+pub async fn open_overlay_diagnostics(app: AppHandle) -> Result<(), String> {
+    let folder = app.state::<OverlayState>().diagnostics_root.clone();
+    std::fs::create_dir_all(&folder).map_err(|e| format!("creating diagnostics directory: {e}"))?;
+    crate::services::browser::open_folder(app, folder)
+        .await
         .map_err(|e| format!("opening diagnostics directory: {e}"))
 }
 

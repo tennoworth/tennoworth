@@ -100,6 +100,8 @@ export class ProtectionController {
   constructor(private port: Pick<DesktopServices, 'desktopProtectionState' | 'desktopKeepSettings' | 'desktopSaveProtectionPlan'>, private orders?: OrdersSink) {}
   state = $state<ProtectionState | null>(null);
   savedPlan = $state<ProtectionPlan | null>(null);
+  /** Whether as many ranked copies of each mod and arcane are kept too, as stored. */
+  savedRanked = $state(false);
   loading = $state(false);
   saving = $state(false);
   error = $state<string | null>(null);
@@ -197,6 +199,7 @@ export class ProtectionController {
       // the listing trigger while the review restores keyboard focus.
       if (JSON.stringify(this.state) !== JSON.stringify(state)) this.state = state;
       this.savedPlan = state.plan;
+      this.savedRanked = state.keep_ranked ?? false;
       this.error = null;
     } catch (error) {
       if (request === this.request && !this.disposed) { this.state = null; this.error = humanError(error); }
@@ -210,15 +213,16 @@ export class ProtectionController {
     catch (error) { console.warn('Keep settings unreadable:', error); return null; }
   }
 
-  /** Saves the Keep editor's rules and its copies of every item together (null
-   *  leaves that part as stored). Returns why nothing was saved, or null once
+  /** Saves the Keep editor's rules, its copies of every item and whether those
+   *  cover ranked copies together (null leaves that part as stored). Returns why nothing was saved, or null once
    *  it was: the quantities are read again behind it, and until they answer
    *  nothing is offered. */
-  async save(plan: ProtectionPlan | null, keepCopies: number | null): Promise<string | null> {
+  async save(plan: ProtectionPlan | null, keepCopies: number | null, keepRanked: boolean | null): Promise<string | null> {
     this.saving = true;
     try {
-      await this.port.desktopSaveProtectionPlan(plan, keepCopies);
+      await this.port.desktopSaveProtectionPlan(plan, keepCopies, keepRanked);
       if (plan) this.savedPlan = plan;
+      if (keepRanked !== null) this.savedRanked = keepRanked;
       this.state = null;
       void this.refresh();
       return null;

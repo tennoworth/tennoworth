@@ -8,10 +8,13 @@ export interface Allocation {
 
 export interface ProtectionState {
   plan: ProtectionPlan;
+  /** Whether as many ranked copies of each mod and arcane are kept too. */
+  keep_ranked?: boolean;
   snapshot_id: number | null;
   items: Record<string, Allocation>;
   /** Ranked copies by slug, then rank. Their protected copies are the ones in
-   *  use; the keep-copy setting and reserves protect unranked copies. */
+   *  use, and with `keep_ranked` the spares the keep-copy setting holds; item
+   *  rules protect unranked copies. */
   ranked?: Record<string, Record<string, Allocation>>;
   issues: string[];
   /** The goal's recipe no longer resolves: `estimated` still keeps the parts

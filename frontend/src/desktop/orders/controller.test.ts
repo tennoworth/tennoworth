@@ -729,6 +729,21 @@ it('advises on a ranked listing past its rank\'s free copies', async () => {
   expect(controller.healthWhy(controller.health[0]!)).toContain('found 1 free copy at it');
 });
 
+// The scan can miss ranked copies, so this is advice; but the keep rules are
+// the whole reason, and another scan would say the same.
+it('sends a listing of kept ranked copies to the keep rules, not to another scan', async () => {
+  const { controller, transport, onkeeprules } = judged({ barrel: verdict({ fits: 1, certain: false }) }, [{ ...barrel, rank: 5 }]);
+  await settle();
+  flushSync();
+  const [issue] = controller.health;
+  expect(issue).toEqual(expect.objectContaining({ kind: 'kept-qty', certain: false, fixable: false }));
+  expect(controller.healthWhy(issue!)).toBe('Listed ×3, but your keep rules leave 1 copy of it to sell. Lower the listing or keep fewer.');
+  expect(controller.keepRulesFor(issue!)).toBe(onkeeprules);
+  controller.armOrFix(issue!);
+  await settle();
+  expect(transport.applyQuantityFix).not.toHaveBeenCalled();
+});
+
 it('offers no single cut for listings that share copies', async () => {
   const { controller, transport } = judged({ barrel: verdict({ kind: 'over_listed', fits: 0 }) });
   await settle();

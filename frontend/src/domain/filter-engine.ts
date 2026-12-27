@@ -10,7 +10,6 @@ import type { ScoredInventoryFact, Verdict } from '../contracts/generated/domain
 import type { SellFilterRow, SellResult, EmptyReason as NativeEmptyReason } from '../contracts/generated/web';
 import { lookup, resolveMarketTiers } from './market';
 import type { PresetName } from './presets';
-import { crowdedBook } from './book-depth';
 import { call, jsNumber, native } from './native';
 import { rememberTagGroups } from './tag-groups';
 import type { Market, MarketItemEntry, OwnedRecord } from '../contracts/data';
@@ -186,7 +185,6 @@ function buildRow({ key, rec, m, variant }: Joined, market: Market | null | unde
     quantity_unknown: native.quantity_unknown,
     sell_score,
     patience,
-    crowded: crowdedBook(m),
     timing: native.timing,
     medians_7d: medians,
     median_90d,

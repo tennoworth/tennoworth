@@ -60,7 +60,7 @@
   function ask() {
     message = '';
     if (sharing !== 'on') {
-      message = t('riven.rate.needsSharing');
+      message = t('riven.rate.needsSharing', { level: t('sharing.prices') });
       return;
     }
     choice = options[0].value;
@@ -70,7 +70,7 @@
   async function send(agree: boolean) {
     message = '';
     if (sharing !== 'on') {
-      message = t('riven.rate.needsSharing');
+      message = t('riven.rate.needsSharing', { level: t('sharing.prices') });
       return;
     }
     const suggest = agree ? null : (options.find((o) => o.value === choice)?.suggest ?? null);

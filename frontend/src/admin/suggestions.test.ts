@@ -25,6 +25,8 @@ describe('calendar suggestions', () => {
     expect(found[0].content.starts_at).toBe('2026-10-12T21:37:00Z');
     expect(found[0].content.ends_at).toBe('2026-10-18T13:00:00Z');
     expect(found[0].content.body).toContain('Friday 16 October at 13:00 UTC');
+    // Prices that dipped in past rotations had not recovered four weeks later.
+    expect(`${found[2].detail} ${found[2].content.body}`).not.toMatch(/recover|usually rise/);
     // A name the calendar lacks still reads as a name, not a slug.
     expect(found[2].content.title).toBe('Protea Prime and Ivara Prime relics leave Prime Resurgence Thursday 15 October');
   });

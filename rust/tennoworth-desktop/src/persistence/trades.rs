@@ -225,7 +225,7 @@ impl Db {
     /// Oldest first, by id: the order trades were recorded in.
     pub fn trades_after(&self, id: i64, limit: i64) -> rusqlite::Result<Vec<TradeRow>> {
         self.query_trades(
-            "SELECT id, at, partner, kind, plat, items, log_stamp, line_outcomes, r.as_parts, r.shares, r.hidden FROM trade LEFT JOIN trade_reading r ON r.trade_id = trade.id WHERE id > ?1 ORDER BY id LIMIT ?2",
+            "SELECT id, min(at, coalesce((SELECT min(json_extract(e.position, '$.observed_after')) FROM trade_log_event e WHERE e.trade_id = trade.id), at)), partner, kind, plat, items, log_stamp, line_outcomes, r.as_parts, r.shares, r.hidden FROM trade LEFT JOIN trade_reading r ON r.trade_id = trade.id WHERE id > ?1 ORDER BY id LIMIT ?2",
             [id, limit],
         )
     }

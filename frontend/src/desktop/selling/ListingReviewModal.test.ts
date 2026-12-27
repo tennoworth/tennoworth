@@ -52,6 +52,15 @@ describe('ListingReviewModal', () => {
     ));
   });
 
+  it('names the ranked spares the player keeps beside the copies in use', () => {
+    const ranked = (in_use: number) => ({ slug: 'arcane_energize', name: 'Arcane Energize', rank: 5, in_use, owned: 3, sellable: 1, low_sell: 100, avg_price: 100, clearing_price: 100 });
+    openModal({ rows: [ranked(1)] });
+    expect([...document.querySelectorAll('.kept-note')].map(note => note.textContent)).toEqual(['1 in use', '1 kept']);
+    cleanup();
+    openModal({ rows: [ranked(2)] });
+    expect([...document.querySelectorAll('.kept-note')].map(note => note.textContent)).toEqual(['2 in use']);
+  });
+
   it('says a row Sell waits on is left out only while it is', async () => {
     const wait = { act: 'wait' as const, basis: 'calendar' as const, overruled: false };
     openModal({ rows: [{ ...rows[0], row_advice: wait }, { ...rows[1], row_advice: wait, chosen: true }] });
@@ -177,6 +186,39 @@ describe('ListingReviewModal', () => {
     cleanup();
     openModal({ rows: [{ ...row, low_sell: 30 }] });
     expect(screen.queryByText(/^Lowest ask/)).toBeNull();
+  });
+
+  // Wisp Prime Set on 27 December: 72 sellers, 59p lowest, 60p to 62p after.
+  it('names the lowest ask to match only while the price stands above a crowd', async () => {
+    const wisp = { slug: 'wisp_prime_set', name: 'Wisp Prime Set', owned: 1, sellable: 1, low_sell: 59, avg_price: 60, clearing_price: 59,
+      market: { avg: 60, vol: 265, low_sell: 59, low5_avg: 59.8, low20_avg: 62.2, sells: 72, median_now: 60, median_90d: 60 } };
+    const line = '20 or more sellers within 10%: match the lowest ask, 59p, to sell first';
+    openModal({ rows: [wisp] });
+    const price = screen.getByLabelText('Price for Wisp Prime Set, platinum');
+    expect(screen.queryByText(line)).toBeNull();
+    await fireEvent.input(price, { target: { value: '62' } });
+    expect(screen.getByText(line).closest('td')?.textContent).toContain('Wisp Prime Set');
+    expect(price.getAttribute('aria-describedby')).toBe(screen.getByText(line).id);
+    // Advice, not a mistake: nothing is marked and Send stays on.
+    expect(price.classList.contains('off')).toBe(false);
+    expect((screen.getByRole('button', { name: /Send 1 listing/ }) as HTMLButtonElement).disabled).toBe(false);
+    for (const value of ['59', '55']) {
+      await fireEvent.input(price, { target: { value } });
+      expect(screen.queryByText(line)).toBeNull();
+    }
+    cleanup();
+    openModal({ rows: [{ ...wisp, market: { ...wisp.market, sells: 19 } }] });
+    await fireEvent.input(screen.getByLabelText('Price for Wisp Prime Set, platinum'), { target: { value: '62' } });
+    expect(screen.queryByText(/20 or more sellers/)).toBeNull();
+  });
+
+  it('says one thing about the lowest ask, whatever the price rule asks for', async () => {
+    const market = { avg: 60, vol: 265, low_sell: 59, low5_avg: 59.8, low20_avg: 62.2, sells: 72, median_now: 60, median_90d: 60 };
+    openModal({ rows: [{ slug: 'wisp_prime_set', name: 'Wisp Prime Set', owned: 1, sellable: 1, low_sell: 59, avg_price: 60, clearing_price: 59, market }], priceRule: { basis: 'lowest-ask', offset: 40 } });
+    const price = screen.getByLabelText('Price for Wisp Prime Set, platinum');
+    await fireEvent.input(price, { target: { value: '62' } });
+    expect(screen.getByText('Lowest ask 59p, sold for about 60p: you may be able to ask more')).toBeTruthy();
+    expect(screen.queryByText(/20 or more sellers/)).toBeNull();
   });
 
   it("says why a Trade Session's price can sit under the asks", () => {

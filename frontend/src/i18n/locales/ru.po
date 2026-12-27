@@ -41,8 +41,8 @@ msgstr "Сканирование…"
 #. First-run page, privacy line under the button.
 #, fuzzy
 msgctxt "firstRun.trust"
-msgid "Reads the running game's memory only - nothing leaves your machine."
-msgstr "Читает только память запущенной игры - ничего не покидает ваш компьютер."
+msgid "Reads the running game's memory only - your inventory stays on your machine."
+msgstr "Читает только память запущенной игры - ваш инвентарь остаётся на вашем компьютере."
 
 #. First-run page, label above the market search. Shown in capitals.
 #. Max 32 characters.
@@ -2231,8 +2231,8 @@ msgstr "если активных лотов на продажу нет, счи�
 #, fuzzy
 #| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority but stay out of Top Picks."
-msgstr "Ранг приоритета, а не ожидаемая платина в день. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; затем использование в DE применяет ограниченный вес 0,75×–1,25×. Отсутствующее или неверное использование нейтрально. Цена сбыта — самое низкое живое предложение, сверенное с ценой недавних продаж: предложение ниже трети этой цены заменяется ею, а выше 1,5× ограничивается этим уровнем, чтобы одно троллинговое или завышенное предложение не сдвигало строку. Предметы ниже 3 сделок / 48 ч сохраняют приоритет, но не попадают в лучшие варианты."
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral, and a prime released during the year the usage covers is never marked down for it. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority but stay out of Top Picks."
+msgstr "Ранг приоритета, а не ожидаемая платина в день. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; затем использование в DE применяет ограниченный вес 0,75×–1,25×. Отсутствующее или неверное использование нейтрально, а Prime, вышедший в течение года, который оно охватывает, никогда не теряет из-за него приоритет. Цена сбыта — самое низкое живое предложение, сверенное с ценой недавних продаж: предложение ниже трети этой цены заменяется ею, а выше 1,5× ограничивается этим уровнем, чтобы одно троллинговое или завышенное предложение не сдвигало строку. Предметы ниже 3 сделок / 48 ч сохраняют приоритет, но не попадают в лучшие варианты."
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -2358,19 +2358,6 @@ msgstr "платина / 100 дукатов"
 msgctxt "table.pill.drop"
 msgid "falling"
 msgstr "падает"
-
-#. Badge and filter chip: many sellers at almost the same price.
-#. Max 10 characters.
-#, fuzzy
-msgctxt "table.pill.crowded"
-msgid "crowded"
-msgstr "тесно"
-
-#. Tooltip of the crowded filter chip.
-#, fuzzy
-msgctxt "table.pill.crowded.what"
-msgid "20 or more sellers within 10% of each other - buyers take the cheapest, so match the lowest ask to sell first"
-msgstr "20 и более продавцов с ценами в пределах 10% друг от друга - покупатели берут самое дешёвое, поэтому чтобы продать первым, уравняйте с минимальной ценой продажи"
 
 #. Label on an item that rarely sells: under its sales figure, beside its name, and as a filter chip. A fact about the item, not an instruction.
 #. Max 14 characters.
@@ -2565,12 +2552,6 @@ msgstr "Цена у 90-дневного минимума и хотя бы на �
 msgctxt "table.badge.drop"
 msgid "Price is near its 90-day low and selling runs at three times its normal pace: the market is repricing it. Over the past year fewer than half of drops like this were followed by a higher price over the next month, and about a third by a lower one. Waiting is a gamble; sell if you want the platinum."
 msgstr "Цена около 90-дневного минимума, а продаётся втрое быстрее обычного: рынок пересматривает цену. За прошлый год менее чем после половины таких падений цена в следующем месяце была выше, а примерно после трети — ниже. Ждать - это риск; продавайте, если нужна платина."
-
-#. Tooltip of the crowded badge.
-#, fuzzy
-msgctxt "table.badge.crowded"
-msgid "At least 20 sellers ask within 10% of each other. Buyers take the cheapest, so a listing above the lowest ask waits behind the queue; matching it sells first."
-msgstr "Не менее 20 продавцов с ценами в пределах 10% друг от друга. Покупатели берут самое дешёвое, поэтому лот выше минимальной цены продажи стоит в очереди; уравняйте с ней, чтобы продать первым."
 
 #. Tooltip of the "Sell now" advice when the price decides it.
 #, fuzzy
@@ -3502,6 +3483,12 @@ msgctxt "review.lowestAskSold"
 msgid "Lowest ask {ask}p, sold for about {sold}p: you may be able to ask more"
 msgstr "Самая низкая цена {ask}p, продавался примерно за {sold}p: возможно, стоит просить больше"
 
+#. Note beside a price the player is setting, in the listing review and in My orders: many sellers ask nearly the same and the price is above the cheapest of them. Keep it short.
+#, fuzzy
+msgctxt "review.crowdAsk"
+msgid "20 or more sellers within 10%: match the lowest ask, {ask}p, to sell first"
+msgstr "20 и более продавцов в пределах 10%: чтобы продать первым, поставьте самую низкую цену, {ask}p"
+
 #. Why Send is off, on the price field.
 #, fuzzy
 msgctxt "review.refuse.price"
@@ -3862,6 +3849,12 @@ msgctxt "keep.copiesRule"
 msgid "{count, plural, one {# copy of each item} other {# copies of each item}}"
 msgstr "{count, plural, one {# копия каждого предмета} few {# копии каждого предмета} many {# копий каждого предмета} other {# копии каждого предмета}}"
 
+#. Keep rule summary, as keep.copiesRule, while keep.rankedToo is ticked.
+#, fuzzy
+msgctxt "keep.copiesRuleRanked"
+msgid "{count, plural, one {# copy of each item, plus # ranked copy of each mod and arcane} other {# copies of each item, plus # ranked copies of each mod and arcane}}"
+msgstr "{count, plural, one {# копия каждого предмета и ещё # копия с рангом каждого мода и мистификатора} few {# копии каждого предмета и ещё # копии с рангом каждого мода и мистификатора} many {# копий каждого предмета и ещё # копий с рангом каждого мода и мистификатора} other {# копии каждого предмета и ещё # копии с рангом каждого мода и мистификатора}}"
+
 #. Keep rule summary: weapons, companions and other gear with XP are never sold. Not about ranked mods or arcanes.
 #, fuzzy
 #| msgid "Leveled copies stay out"
@@ -3938,8 +3931,8 @@ msgstr "△ Некоторые правила резерва или сущест
 #. Notice. Shown instead of the conflict warning when the app cannot be sure: the scan may be out of date, or may miss ranked copies.
 #, fuzzy
 msgctxt "keep.mayConflict"
-msgid "△ Some listings may exceed the copies you own. Check them in My orders, which says why for each."
-msgstr "△ Некоторые лоты, возможно, превышают число имеющихся копий. Проверьте их в разделе «Мои заказы», там указана причина для каждого."
+msgid "△ Some listings may sell copies you keep, or more than you own. Check them in My orders, which says why for each."
+msgstr "△ Некоторые лоты, возможно, продают копии, которые вы оставляете, или больше, чем у вас есть. Проверьте их в разделе «Мои заказы», там указана причина для каждого."
 
 #. Warning.
 #, fuzzy
@@ -3971,7 +3964,7 @@ msgctxt "keep.needsReview"
 msgid "Some quantities need review"
 msgstr "Некоторые количества нужно проверить"
 
-#. Status, when listings may exceed the copies owned but the app cannot be sure.
+#. Status, when listings may sell kept copies or more than are owned but the app cannot be sure.
 #, fuzzy
 msgctxt "keep.mayNeedCheck"
 msgid "Some listings may need a check"
@@ -4146,11 +4139,35 @@ msgctxt "keep.everyNote"
 msgid "Leveled gear is never sold and counts toward this number."
 msgstr "Прокачанное снаряжение никогда не продаётся и входит в это число."
 
-#. Under the Copies of every item field. "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
+#. Checkbox under the Copies of every item field. Ranked means above rank 0. Off unless the player ticks it.
+#, fuzzy
+msgctxt "keep.rankedToo"
+msgid "Also keep ranked mods and arcanes"
+msgstr "Оставлять также моды и мистификаторы с рангом"
+
+#. Under the keep.rankedToo checkbox while it is not ticked. "Sell" is the view (shell.nav.sell); "in use" means equipped in a loadout.
 #, fuzzy
 msgctxt "keep.rankedNote"
 msgid "Neither this number nor an item rule protects ranked mods and arcanes. Sell can offer any that are not in use."
 msgstr "Ни это число, ни правило предмета не защищают моды и мистификаторы с рангом. «Продажа» может предложить любые, которые не используются."
+
+#. Under the keep.rankedToo checkbox while it is ticked, in place of keep.rankedNote. "This many" is the number in Copies of every item (keep.copiesOfEvery); "in use" means equipped in a loadout.
+#, fuzzy
+msgctxt "keep.rankedCovered"
+msgid "This many ranked copies of each mod and arcane are kept as well, on top of the unranked ones: first those in use, then the highest ranks. An item rule keeps unranked copies only."
+msgstr "Столько же копий с рангом каждого мода и мистификатора оставляется вдобавок к копиям без ранга: сначала используемые, затем самые высокие ранги. Правило предмета оставляет только копии без ранга."
+
+#. Under the ticked keep.rankedToo checkbox, in place of keep.rankedCovered, while Copies of every item (keep.copiesOfEvery) is 0. Copies in use are still never sold.
+#, fuzzy
+msgctxt "keep.rankedZero"
+msgid "Copies of every item is 0, so this keeps no ranked copies yet. Set it to 1 or more."
+msgstr "«Копий каждого предмета» равно 0, поэтому копии с рангом пока не оставляются. Укажите 1 или больше."
+
+#. Error under the keep.rankedToo checkbox in the keep editor.
+#, fuzzy
+msgctxt "keep.rankedUnread"
+msgid "Your saved choice for ranked mods and arcanes cannot be read, and listing waits until you save it again. It is ticked here so no copy is offered by mistake."
+msgstr "Не удаётся прочитать сохранённый выбор для модов и мистификаторов с рангом; выставление ждёт, пока вы не сохраните его снова. Здесь он отмечен, чтобы ни одна копия не была предложена по ошибке."
 
 #. Line under the Copies of every item field, filled in with 1 from the suggestion card. "Save keep rules" is the button (keep.save).
 #, fuzzy
@@ -10474,23 +10491,349 @@ msgctxt "privacy.whatIsSent"
 msgid "What is sent and what is not"
 msgstr "Что отправляется, а что нет"
 
+#. Group heading.
+#, fuzzy
+msgctxt "sharing.title"
+msgid "Sharing"
+msgstr "Отправка данных"
+
+#. Accessible name of the four levels.
+#, fuzzy
+msgctxt "sharing.scale"
+msgid "Sharing level"
+msgstr "Уровень отправки данных"
+
+#. Under the heading, above the four levels.
+#, fuzzy
+msgctxt "sharing.lead"
+msgid "Nothing is shared until you choose. Each level includes the ones before it."
+msgstr "Ничего не отправляется, пока вы не выберете. Каждый уровень включает предыдущие."
+
+#. Sharing level.
+#, fuzzy
+msgctxt "sharing.nothing"
+msgid "Nothing"
+msgstr "Ничего"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.nothing.hint"
+msgid "The default. Nothing is shared."
+msgstr "По умолчанию. Ничем не делиться."
+
+#. Sharing level.
+#, fuzzy
+msgctxt "sharing.count"
+msgid "Daily count"
+msgstr "Ежедневный учёт"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.count.hint"
+msgid "That the app ran today."
+msgstr "Что приложение сегодня работало."
+
+#. Bold start of a paragraph.
+#, fuzzy
+msgctxt "sharing.count.kind"
+msgid "Daily count."
+msgstr "Ежедневный учёт."
+
+#. What the level sends.
+#, fuzzy
+msgctxt "sharing.count.what"
+msgid "One check-in a day that this install ran."
+msgstr "Одна отметка в день о том, что эта установка работала."
+
+#. What the level sends, continued.
+#, fuzzy
+msgctxt "sharing.count.more"
+msgid "It carries a random token that changes daily."
+msgstr "В ней случайный токен, который меняется каждый день."
+
+#. Sharing level: the previous one, and prices.
+#, fuzzy
+msgctxt "sharing.prices"
+msgid "+ Prices"
+msgstr "+ Цены"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.prices.hint"
+msgid "And the item, quantity, price and day of your platinum trades."
+msgstr "И предмет, количество, цена и день ваших обменов за платину."
+
+#. Bold start of a paragraph.
+#, fuzzy
+msgctxt "sharing.prices.kind"
+msgid "Sale prices."
+msgstr "Цены продаж."
+
+#. What the level sends.
+#, fuzzy
+msgctxt "sharing.prices.what"
+msgid "For completed platinum trades: the item, quantity, price, sale or purchase, and day."
+msgstr "Для завершённых обменов за платину: предмет, количество, цена, продажа или покупка и день."
+
+#. What the level sends, continued.
+#, fuzzy
+msgctxt "sharing.prices.rivens"
+msgid "For a riven you sell, the weapon and roll verdict stand in for the item."
+msgstr "Для проданного мода Разлома вместо предмета отправляются оружие и вердикт."
+
+#. What the level sends, continued.
+#, fuzzy
+msgctxt "sharing.prices.more"
+msgid "Rating a verdict sends your answer. An item’s price is published only once five installs report it in a week."
+msgstr "При оценке вердикта отправляется ваш ответ. Цена предмета публикуется, только если за неделю о ней сообщили пять установок."
+
+#. Sharing level: the previous one, and diagnostics.
+#, fuzzy
+msgctxt "sharing.diagnostics"
+msgid "+ Diagnostics"
+msgstr "+ Диагностика"
+
+#. Under that level.
+#, fuzzy
+msgctxt "sharing.diagnostics.hint"
+msgid "And codes for what broke, the app version, and Windows or Linux."
+msgstr "И коды того, что сломалось, версия приложения и Windows или Linux."
+
+#. Bold start of a paragraph.
+#, fuzzy
+msgctxt "sharing.diagnostics.kind"
+msgid "Diagnostics."
+msgstr "Диагностика."
+
+#. What the level sends.
+#, fuzzy
+msgctxt "sharing.diagnostics.what"
+msgid "A short code for each problem in the app, with roughly how often it happened, the app version, and Windows or Linux."
+msgstr "Короткий код для каждой проблемы в приложении, примерно сколько раз она случилась, версия приложения и Windows или Linux."
+
+#. What the level sends, continued. Keep permission_denied as it is.
+#, fuzzy
+msgctxt "sharing.diagnostics.more"
+msgid "For example permission_denied, when a scan could not read the game. Never the error text."
+msgstr "Например, permission_denied, если сканирование не смогло прочитать игру. Никогда не текст ошибки."
+
+#. Terms, after the bold word “Diagnostics.”
+#, fuzzy
+msgctxt "sharing.diagnostics.terms"
+msgid "At most one report a day for each app version, and none when nothing broke. It holds the codes from the problem history below, each with “once”, “2 to 9 times” or “10 or more”, and a random token used for that report only. It never holds the time, the place in the code or anything from before you chose this level. TennoWorth adds it to daily totals and keeps only the token, for 14 days, so a repeat is not counted twice. It cannot be deleted later. When few people share, a day’s totals can be one player’s whole report."
+msgstr "Не больше одного отчёта в день для каждой версии приложения и ни одного, если ничего не сломалось. В нём коды из истории проблем ниже, каждый с пометкой «один раз», «от 2 до 9 раз» или «10 и более», и случайный токен только для этого отчёта. В нём никогда нет времени, места в коде и того, что было до выбора этого уровня. TennoWorth добавляет его к дневным итогам и хранит только токен, 14 дней, чтобы повтор не засчитался дважды. Удалить его потом нельзя. Когда данными делятся немногие, итоги за день могут быть целым отчётом одного игрока."
+
+#. Beside a kind of data that is shared.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sharing.sent"
+msgid "Sent"
+msgstr "Отправляется"
+
+#. Beside a kind of data that is not shared.
+#. Max 14 characters.
+#, fuzzy
+msgctxt "sharing.notSent"
+msgid "Not sent"
+msgstr "Нет"
+
+#. Accessible name of a list.
+#, fuzzy
+msgctxt "sharing.kinds"
+msgid "What is sent now"
+msgstr "Что отправляется сейчас"
+
+#. Disclosure, and the accessible name of the list in it.
+#, fuzzy
+msgctxt "sharing.eachLevel"
+msgid "What each level sends"
+msgstr "Что отправляет каждый уровень"
+
+#. Note beside Diagnostics.
+#, fuzzy
+msgctxt "sharing.historyOff"
+msgid "The problem history is off, so there are no codes to send."
+msgstr "История проблем выключена, поэтому отправлять нечего."
+
+#. Note beside a kind of data that is on but not sent.
+#, fuzzy
+msgctxt "sharing.blocked"
+msgid "Stopped: a saved record can’t be used."
+msgstr "Остановлено: сохранённую запись нельзя использовать."
+
+#. Error before a Start fresh button.
+#, fuzzy
+msgctxt "sharing.blockedHelp"
+msgid "Some of what you share has stopped, because a saved record can’t be used. Starting fresh sends only what comes after now and turns nothing else on."
+msgstr "Часть того, чем вы делитесь, остановлена, потому что сохранённую запись нельзя использовать. Если начать заново, отправляется только то, что будет после этого момента, и больше ничего не включается."
+
+#. Button: share again from now on after a damaged record.
+#, fuzzy
+msgctxt "sharing.repair"
+msgid "Start fresh"
+msgstr "Начать заново"
+
+#. Error before a Start fresh button.
+#, fuzzy
+msgctxt "sharing.repairFailed"
+msgid "Couldn’t start fresh, so nothing more is sent. Try again later."
+msgstr "Не удалось начать заново, поэтому больше ничего не отправляется. Повторите попытку позже."
+
+#. Follows that error when sale prices have stopped.
+#, fuzzy
+msgctxt "sharing.blockedPrices"
+msgid "Price reports already sent may then no longer be deletable."
+msgstr "Уже отправленные отчёты о ценах после этого, возможно, нельзя будет удалить."
+
+#. Note to someone who chose this before the levels existed.
+#, fuzzy
+msgctxt "sharing.pricesOnly"
+msgid "You share sale prices without the daily count. That stays exactly as it is until you pick a level here."
+msgstr "Вы делитесь ценами продаж без ежедневного учёта. Всё останется именно так, пока вы не выберете уровень здесь."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.nothing"
+msgid "Nothing is shared."
+msgstr "Ничего не отправляется."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.count"
+msgid "Sharing the daily count."
+msgstr "Отправляется ежедневный учёт."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.prices"
+msgid "Sharing the daily count and sale prices from now on."
+msgstr "С этого момента отправляются ежедневный учёт и цены продаж."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.diagnostics"
+msgid "Sharing the daily count, sale prices and diagnostics from now on."
+msgstr "С этого момента отправляются ежедневный учёт, цены продаж и диагностика."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.historyOff"
+msgid "Sharing the daily count and sale prices from now on. Diagnostics send nothing while the problem history is off."
+msgstr "С этого момента отправляются ежедневный учёт и цены продаж. Диагностика ничего не отправляет, пока история проблем выключена."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.blocked"
+msgid "Not everything on this level is being sent. The list below says what is not."
+msgstr "Отправляется не всё, что входит в этот уровень. Чего нет, показано в списке ниже."
+
+#. Status.
+#, fuzzy
+msgctxt "sharing.now.pricesOnly"
+msgid "Sharing sale prices."
+msgstr "Отправляются цены продаж."
+
+#. Terms. Keep <b> around the opening words.
+#, fuzzy
+msgctxt "sharing.never"
+msgid "<b>Never sent, at any level:</b> who you traded with, your inventory, your game or warframe.market account, screenshots, file paths or error text. A riven’s name and stats are not sent either, except the one stat you pick when you correct a roll verdict."
+msgstr "<b>Не отправляется ни на одном уровне:</b> с кем вы обменивались, ваш инвентарь, ваш игровой аккаунт или аккаунт warframe.market, снимки экрана, пути к файлам и тексты ошибок. Имя и характеристики мода Разлома тоже не отправляются, кроме одной характеристики, которую вы выбираете, исправляя вердикт."
+
+#. Terms.
+#, fuzzy
+msgctxt "sharing.newKinds"
+msgid "If a level ever covers something new, it is not sent until you agree to it."
+msgstr "Если уровень когда-нибудь охватит что-то новое, это не будет отправляться без вашего согласия."
+
+#. Terms, before a link. Keep the trailing space.
+#, fuzzy
+msgctxt "sharing.delivery"
+msgid "Sending anything shows your IP address to the hosting infrastructure. The connection is encrypted up to Cloudflare, which passes it on to TennoWorth and could technically read it. See the "
+msgstr "При отправке ваш IP-адрес виден хостинговой инфраструктуре. Соединение зашифровано до Cloudflare, которая передаёт его в TennoWorth и технически могла бы его прочитать. См. "
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "sharing.loadFailed"
+msgid "Could not read what is shared. No change has been made."
+msgstr "Не удалось узнать, что отправляется. Ничего не изменено."
+
+#. Error before a Try again button. {level} is the name of a sharing level.
+#, fuzzy
+msgctxt "sharing.raiseFailed"
+msgid "Couldn’t save “{level}”. Nothing new is shared."
+msgstr "Не удалось сохранить «{level}». Ничего нового не отправляется."
+
+#. Error before a Try again button. {level} is the name of a sharing level.
+#, fuzzy
+msgctxt "sharing.lowerFailed"
+msgid "Couldn’t save “{level}”. What it leaves out has stopped for now, but would start again with TennoWorth. Nothing from the time it was stopped is ever sent. Try again before closing it."
+msgstr "Не удалось сохранить «{level}». То, что в него не входит, пока остановлено, но возобновится вместе с TennoWorth. Ничего за время остановки никогда не отправляется. Повторите попытку перед закрытием."
+
+#. Error before a Try again button.
+#, fuzzy
+msgctxt "sharing.lowerKept"
+msgid "Your settings would not take this level. What it leaves out has stopped and stays stopped after a restart. TennoWorth keeps trying to save it."
+msgstr "Настройки не приняли этот уровень. То, что в него не входит, остановлено и останется остановленным после перезапуска. TennoWorth продолжает пытаться его сохранить."
+
+#. Setting help.
+#, fuzzy
+msgctxt "sharing.removeHelp"
+msgid "Deletes this install’s price reports from this week and last week. Older weeks are already merged into totals that no longer link to any install. The daily count and diagnostics are only added to totals, so they cannot be deleted."
+msgstr "Удаляет отчёты этой установки за эту и прошлую неделю. Более старые недели уже объединены в итоги, не связанные ни с одной установкой. Ежедневный учёт и диагностика только добавляются к итогам, поэтому удалить их нельзя."
+
+#. Group heading.
+#, fuzzy
+msgctxt "sharing.yourCall"
+msgid "Always your call"
+msgstr "Решаете всегда вы"
+
+#. Setting.
+#, fuzzy
+msgctxt "sharing.feedback"
+msgid "Feedback you write"
+msgstr "Отзывы, которые вы пишете"
+
+#. Setting help.
+#, fuzzy
+msgctxt "sharing.feedbackHelp"
+msgid "Leaves this computer only when you send or post a report you have reviewed. No level changes that."
+msgstr "Покидают этот компьютер, только когда вы отправляете или публикуете проверенный вами отчёт. Уровень на это не влияет."
+
+#. Button.
+#, fuzzy
+msgctxt "sharing.sendFeedback"
+msgid "Send feedback"
+msgstr "Отправить отзыв"
+
+#. Title of a question asked once.
+#, fuzzy
+msgctxt "sharing.ask"
+msgid "Choose what you share"
+msgstr "Выберите, чем делиться"
+
+#. Under that title.
+#, fuzzy
+msgctxt "sharing.askBody"
+msgid "Nothing is shared now. Pick a level once and TennoWorth won’t ask again. Each level includes the ones before it, and you can change it in Settings."
+msgstr "Сейчас ничего не отправляется. Выберите уровень один раз, и TennoWorth больше не спросит. Каждый уровень включает предыдущие, изменить его можно в настройках."
+
 #. Error.
 #, fuzzy
-msgctxt "prices.loadFailed"
-msgid "Could not load the price sharing preference. No change has been made."
-msgstr "Не удалось загрузить настройку отправки цен. Ничего не изменено."
+msgctxt "sharing.askFailed"
+msgid "Couldn’t save your choice. Nothing is shared; try again or use Settings."
+msgstr "Не удалось сохранить выбор. Ничего не отправляется; попробуйте ещё раз или откройте настройки."
 
-#. Error before a Try again button.
+#. Title once a level was picked.
 #, fuzzy
-msgctxt "prices.onFailed"
-msgid "Couldn’t turn price sharing on."
-msgstr "Не удалось включить отправку цен."
+msgctxt "sharing.saved"
+msgid "Your choice is saved"
+msgstr "Ваш выбор сохранён"
 
-#. Error before a Try again button.
+#. Follows the status.
 #, fuzzy
-msgctxt "prices.offFailed"
-msgid "Couldn’t turn price sharing off."
-msgstr "Не удалось выключить отправку цен."
+msgctxt "sharing.changeLater"
+msgid "You can change this in Settings at any time."
+msgstr "Это можно изменить в настройках в любой момент."
 
 #. Error before a Try again button.
 #, fuzzy
@@ -10504,25 +10847,6 @@ msgctxt "prices.eraseFailed"
 msgid "Could not delete this week’s reports. Nothing was removed; try again later."
 msgstr "Не удалось удалить отчёты этой недели. Ничего не удалено; попробуйте позже."
 
-#. Group heading.
-#, fuzzy
-msgctxt "prices.title"
-msgid "Price sharing"
-msgstr "Отправка цен"
-
-#. Setting and button.
-#, fuzzy
-msgctxt "prices.share"
-msgid "Share sale prices"
-msgstr "Отправлять цены продаж"
-
-#. Setting help.
-#, fuzzy
-#| msgid "Off unless you choose to enable it. When a trade for platinum completes from now on, the item and the price are sent so TennoWorth can publish what items really sell for. An item’s price is published only once five installs report it in the same week."
-msgctxt "prices.shareHelp"
-msgid "Off unless you choose to enable it. When a trade for platinum completes from now on, the item and the price are sent so TennoWorth can publish what items really sell for; for a riven, its weapon and roll verdict stand in for the item. A price is published only once five installs report it in the same week."
-msgstr "Выключено, пока вы сами не включите. С этого момента при завершении обмена на платину предмет и цена отправляются, чтобы TennoWorth мог публиковать реальные цены продаж. Цена предмета публикуется, только когда о ней за одну неделю сообщат пять установок."
-
 #. Status. Keep <b> around the number.
 #, fuzzy
 msgctxt "prices.sharedThisWeek"
@@ -10534,12 +10858,6 @@ msgstr "{count, plural, one {На этой неделе отправлена <b>
 msgctxt "prices.remove"
 msgid "Remove what you shared"
 msgstr "Удалить отправленное"
-
-#. Setting help.
-#, fuzzy
-msgctxt "prices.removeHelp"
-msgid "Deletes this install’s reports from this week and last week. Older weeks are already merged into totals that no longer link to any install."
-msgstr "Удаляет отчёты этой установки за эту и прошлую неделю. Более старые недели уже объединены в итоги, не связанные ни с одной установкой."
 
 #. Button while busy.
 #, fuzzy
@@ -10574,15 +10892,14 @@ msgstr "Отмена"
 #. Terms.
 #, fuzzy
 msgctxt "prices.terms1"
-msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days."
-msgstr "Только обмены, в которых платина обменивалась на предметы одного вида: рыночное название предмета, количество, цена, продажа это или покупка, и день по UTC. Обмены до включения этой функции никогда не отправляются. Обмен, который не удалось отправить, повторяется с растущими паузами до семи дней."
+msgid "Only trades where platinum was exchanged for one kind of item: the item’s market name, quantity, price, whether it was a sale or a purchase, and the UTC day. Trades from before you enabled this are never sent. A trade that could not be sent is retried, with growing pauses, for up to seven days. After a crash, a forced shutdown or, on Linux, sometimes signing out of the computer, sales not sent yet are left out, and so are sales made before TennoWorth next starts."
+msgstr "Только обмены, в которых платина обменивалась на предметы одного вида: рыночное название предмета, количество, цена, продажа это или покупка, и день по UTC. Обмены до включения этой функции никогда не отправляются. Обмен, который не удалось отправить, повторяется с растущими паузами до семи дней. После сбоя, принудительного завершения или, в Linux, иногда после выхода из системы на компьютере ещё не отправленные продажи пропускаются, как и продажи до следующего запуска TennoWorth."
 
 #. Terms.
 #, fuzzy
-#| msgid "Never sent: who you traded with, the time of day, your inventory, riven trades, your game or warframe.market account, the app version or your platform. Reports carry an id that changes every week, so weeks cannot be linked to each other or to you."
 msgctxt "prices.terms2"
-msgid "Never sent: who you traded with, the time of day, your inventory, a riven’s stats or name, your game or warframe.market account, the app version or your platform. Reports carry an id that changes every week, so weeks cannot be linked to each other or to you."
-msgstr "Никогда не отправляется: с кем вы торговали, время суток, ваш инвентарь, обмены модами Разлома, ваш игровой аккаунт или аккаунт warframe.market, версия приложения и платформа. Отчёты содержат идентификатор, который меняется каждую неделю, поэтому недели нельзя связать друг с другом или с вами."
+msgid "A price report never carries who you traded with, the time of day, your inventory, a riven’s stats or name, your game or warframe.market account, the app version or your platform. Reports carry an id that changes every week, so weeks cannot be linked to each other or to you."
+msgstr "Отчёт о ценах никогда не содержит того, с кем вы обменивались, времени, вашего инвентаря, характеристик или имени мода Разлома, вашего игрового аккаунта или аккаунта warframe.market, версии приложения и платформы. Идентификатор отчётов меняется каждую неделю, поэтому недели нельзя связать ни между собой, ни с вами."
 
 #. Terms.
 msgctxt "prices.termsRivens"
@@ -10633,30 +10950,6 @@ msgctxt "prices.erased"
 msgid "Recent reports deleted from the service."
 msgstr "Недавние отчёты удалены из сервиса."
 
-#. Error.
-#, fuzzy
-msgctxt "prices.turnOnFailed"
-msgid "Price sharing could not be turned on. Nothing was changed."
-msgstr "Не удалось включить отправку цен. Ничего не изменено."
-
-#. Error.
-#, fuzzy
-msgctxt "prices.turnOnFailedRetry"
-msgid "Price sharing could not be turned on. Nothing was changed; try again or use Settings."
-msgstr "Не удалось включить отправку цен. Ничего не изменено; попробуйте ещё раз или воспользуйтесь настройками."
-
-#. Prompt title.
-#, fuzzy
-msgctxt "prices.promptOn"
-msgid "Price sharing is on"
-msgstr "Отправка цен включена"
-
-#. Prompt title.
-#, fuzzy
-msgctxt "prices.promptAsk"
-msgid "Help show what items really sell for"
-msgstr "Помогите показать реальные цены продаж"
-
 #. Button.
 #, fuzzy
 msgctxt "prices.close"
@@ -10669,83 +10962,18 @@ msgctxt "prices.notNow"
 msgid "Not now"
 msgstr "Не сейчас"
 
-#. Prompt.
-#, fuzzy
-msgctxt "prices.thanks"
-msgid "Thank you. Trades you complete from now on are shared. You can turn this off or delete recent reports in Settings at any time."
-msgstr "Спасибо. Обмены, которые вы завершите с этого момента, будут отправляться. Выключить это или удалить недавние отчёты можно в настройках в любой момент."
-
-#. Prompt.
-#, fuzzy
-msgctxt "prices.pitch"
-msgid "Optional. When you trade for platinum, TennoWorth can share the item, quantity, price and day, and publishes an item’s price once five installs report it. It never sends who you traded with, your inventory or your accounts. Ignoring this changes nothing."
-msgstr "Необязательно. Когда вы обмениваете предмет на платину, TennoWorth может отправить предмет, количество, цену и день, а цена предмета публикуется, когда о ней сообщат пять установок. Приложение никогда не отправляет, с кем вы торговали, ваш инвентарь или аккаунты. Если проигнорировать это, ничего не изменится."
-
-#. Button while busy.
-#, fuzzy
-msgctxt "prices.turningOn"
-msgid "Turning on…"
-msgstr "Включение…"
-
 #. Button.
 #, fuzzy
 msgctxt "prices.settings"
 msgid "Settings"
 msgstr "Настройки"
 
-#. Button.
+#. Terms, after the bold words “Daily count.”
 #, fuzzy
-msgctxt "prices.whatIsSent"
-msgid "What is sent"
-msgstr "Что отправляется"
-
-#. Error.
-#, fuzzy
-msgctxt "usage.loadFailed"
-msgid "Could not load usage preference. No change has been made."
-msgstr "Не удалось загрузить настройку статистики использования. Ничего не изменено."
-
-#. Error before a Try again button.
-#, fuzzy
-msgctxt "usage.onFailed"
-msgid "Couldn’t turn usage sharing on."
-msgstr "Не удалось включить отправку данных об использовании."
-
-#. Error before a Try again button.
-#, fuzzy
-msgctxt "usage.offFailed"
-msgid "Couldn’t turn usage sharing off."
-msgstr "Не удалось выключить отправку данных об использовании."
-
-#. Group heading.
-#, fuzzy
-msgctxt "usage.title"
-msgid "Usage sharing"
-msgstr "Статистика использования"
-
-#. Setting.
-#, fuzzy
-msgctxt "usage.share"
-msgid "Share a daily usage count"
-msgstr "Отправлять ежедневную отметку"
-
-#. Setting help.
-#, fuzzy
-msgctxt "usage.shareHelp"
-msgid "Off unless you choose to enable it. Contributes one installation per UTC day while the app is running, including in the tray, to our public community chart."
-msgstr "Выключено, пока вы сами не включите. Учитывает одну установку за день по UTC, пока приложение работает (в том числе в трее), в нашем публичном графике сообщества."
-
-#. Terms.
-#, fuzzy
+#| msgid "One check-in per UTC day, sent at startup or day rollover. If it does not get through, the same token is offered again once a minute, at most 10 times that day, and never for a past day. Only a token that changes daily is sent. No account details, inventory, screenshots, hardware identifiers, or activity events. Turning this off stops future check-ins; previous aggregate counts remain."
 msgctxt "usage.terms1"
-msgid "One check-in per UTC day, sent at startup or day rollover. If it does not get through, the same token is offered again once a minute, at most 10 times that day, and never for a past day. Only a token that changes daily is sent. No account details, inventory, screenshots, hardware identifiers, or activity events. Turning this off stops future check-ins; previous aggregate counts remain."
+msgid "One check-in per UTC day, sent at startup or day rollover. If it does not get through, the same token is offered again once a minute, at most 10 times that day, and never for a past day. Only a token that changes daily is sent. Choosing Nothing stops future check-ins; previous aggregate counts remain."
 msgstr "Одна отметка за день по UTC, отправляется при запуске или смене дня. Если она не дошла, тот же токен повторяется раз в минуту, не больше 10 раз за день, и никогда - за прошедший день. Отправляется только токен, который меняется ежедневно. Никаких данных аккаунта, инвентаря, снимков экрана, идентификаторов оборудования или событий активности. При выключении новые отметки прекращаются; прежние сводные счётчики остаются."
-
-#. Terms, before a link. Keep the trailing space.
-#, fuzzy
-msgctxt "usage.terms2"
-msgid "Delivery exposes your IP address to the hosting infrastructure. See the "
-msgstr "При отправке ваш IP-адрес виден хостинговой инфраструктуре. См. "
 
 #. Link text.
 #, fuzzy
@@ -10769,10 +10997,22 @@ msgctxt "problems.keep"
 msgid "Keep a problem history"
 msgstr ""
 
-#. Setting help.
+#. Setting help. One of the next two sentences may follow.
 msgctxt "problems.keepHelp"
-msgid "On unless you turn it off. When part of TennoWorth fails, it notes a short code on this computer to help explain what went wrong. TennoWorth never sends this history on its own; a bug report includes it only if you choose to. Turning it off deletes it."
+msgid "On unless you turn it off. When part of TennoWorth fails, it notes a short code on this computer to help explain what went wrong. Turning it off deletes it."
 msgstr ""
+
+#. Follows the setting help.
+#, fuzzy
+msgctxt "problems.notShared"
+msgid "Your sharing level does not send it. A bug report includes it only if you choose to."
+msgstr "Ваш уровень её не отправляет. В отчёт об ошибке она попадёт, только если вы захотите."
+
+#. Follows the setting help.
+#, fuzzy
+msgctxt "problems.shared"
+msgid "Your sharing level sends the codes once a day; turning this off stops that too. A bug report includes the history only if you choose to."
+msgstr "Ваш уровень отправляет коды раз в день; выключение остановит и это. В отчёт об ошибке история попадёт, только если вы захотите."
 
 #. Setting.
 msgctxt "problems.recorded"
@@ -10866,7 +11106,7 @@ msgstr ""
 
 #. Notice text.
 msgctxt "crash.body"
-msgid "A short code for the crash was kept on this computer. You can review a report before deciding whether to send it. Nothing has been sent."
+msgid "A short code for the crash was kept on this computer. You can review a report before deciding whether to send it. This report has not been sent."
 msgstr ""
 
 #. Button. Opens Send feedback.
@@ -12422,10 +12662,11 @@ msgctxt "riven.rate.cancel"
 msgid "Cancel"
 msgstr ""
 
-#. Shown when a rating is tried with price sharing off.
+#. Shown when a rating is tried without sharing prices. {level} is the sharing level’s name.
+#, fuzzy
 msgctxt "riven.rate.needsSharing"
-msgid "Turn on price sharing in Settings to rate verdicts."
-msgstr ""
+msgid "Choose “{level}” or higher under Sharing in Settings to rate verdicts."
+msgstr "Чтобы оценивать вердикты, выберите «{level}» или выше в разделе «Отправка данных» в настройках."
 
 #. After a rating is sent.
 msgctxt "riven.rate.thanks"
@@ -13788,9 +14029,10 @@ msgstr "Цена выше собственной 90-дневной базы, и 
 
 #. Verdict explanation.
 #, fuzzy
+#| msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
 msgctxt "baro.hint.hold"
-msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
-msgstr "На уровне базы или ниже - из-за его прибытия. Прибыль - в том, чтобы подождать восстановления."
+msgid "At or below baseline - his arrival is why. Reselling now may bring less than usual, and a later rise is not certain."
+msgstr "На уровне базы или ниже - из-за его прибытия. Перепродажа сейчас может принести меньше обычного, а рост позже не гарантирован."
 
 #. Verdict explanation.
 #, fuzzy
@@ -15135,30 +15377,6 @@ msgctxt "market.col.demandHelp"
 msgid "Live buyers ÷ live sellers - > 1 means buyers outnumber sellers"
 msgstr "Покупатели онлайн ÷ продавцы онлайн - > 1 значит, покупателей больше, чем продавцов"
 
-#. Text before a link. Keep the trailing space.
-#, fuzzy
-msgctxt "market.handoffBefore"
-msgid "Own · Priority · Stack value fill in when the "
-msgstr "Столбцы «Есть», «Приоритет» и «Стоимость стека» заполнятся, когда "
-
-#. Link text.
-#, fuzzy
-msgctxt "market.desktopApp"
-msgid "desktop app"
-msgstr "приложение для ПК"
-
-#. Text after the link. Keep the leading space.
-#, fuzzy
-msgctxt "market.handoffAfter"
-msgid " scans your inventory - free, Windows + Linux, no login."
-msgstr " отсканирует ваш инвентарь - бесплатно, Windows + Linux, без входа."
-
-#. Link.
-#, fuzzy
-msgctxt "market.seeCompleted"
-msgid "↓ see the completed row"
-msgstr "↓ см. заполненную строку"
-
 #. Note.
 #, fuzzy
 msgctxt "market.fillOnScan"
@@ -15272,9 +15490,10 @@ msgstr "Следующий визит: {location}."
 
 #. Baro.
 #, fuzzy
+#| msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
 msgctxt "market.baroAdvice"
-msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
-msgstr "Только расписание - дукаты нужны свои. Его моды дешевеют примерно на 50% в день прибытия; заработок - в том, чтобы подождать восстановления."
+msgid "Schedule only - bring your own ducats. His mods drop ~50% on arrival day."
+msgstr "Только расписание - дукаты нужны свои. Его моды дешевеют примерно на 50% в день прибытия."
 
 #. Screen reader name.
 #, fuzzy
@@ -15306,12 +15525,6 @@ msgstr "Показать лучшие {count}"
 msgctxt "market.allItems"
 msgid "All {count} items"
 msgstr "Все предметы ({count})"
-
-#. Link.
-#, fuzzy
-msgctxt "market.ducatMath"
-msgid "Ducat math for what you own →"
-msgstr "Расчёт дукатов для ваших предметов →"
 
 #. Screen reader name.
 #, fuzzy
@@ -15833,26 +16046,26 @@ msgstr "Отменить последнее"
 #. Checkbox label under the picture.
 #, fuzzy
 msgctxt "report.blackout"
-msgid "Other players' names are blacked out. This picture will be public."
-msgstr "Имена других игроков закрашены. Это изображение будет публичным."
+msgid "Other players' names are blacked out."
+msgstr "Имена других игроков закрашены."
 
 #. Shown in place of the picture when No picture is chosen.
 #, fuzzy
 msgctxt "report.noPicture"
-msgid "Only the facts below and your note are posted."
-msgstr "Публикуются только данные ниже и ваша заметка."
+msgid "Only the facts below and your note are sent."
+msgstr "Отправляются только данные ниже и ваша заметка."
 
 #. Notice when the window picture failed.
 #, fuzzy
 msgctxt "report.pictureFailed"
-msgid "Couldn’t take a picture of the window. The report can still be posted with the facts and your note."
-msgstr "Не удалось сделать снимок окна. Отчёт всё равно можно опубликовать с данными и заметкой."
+msgid "Couldn’t take a picture of the window. The report can still be sent with the facts and your note."
+msgstr "Не удалось сделать снимок окна. Отчёт всё равно можно отправить с данными и заметкой."
 
 #. Accessible description of the picture preview.
 #, fuzzy
 msgctxt "report.pictureAlt"
-msgid "The picture that will be posted"
-msgstr "Снимок, который будет опубликован"
+msgid "The picture that will be sent"
+msgstr "Снимок, который будет отправлен"
 
 #. Label above the list of facts.
 #, fuzzy
@@ -15959,8 +16172,167 @@ msgstr "Сохранить отчёт"
 #. Fine print under the send buttons.
 #, fuzzy
 msgctxt "report.public"
-msgid "Public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
-msgstr "Публично: любой может прочитать issue и увидеть снимок выше в точности таким. Нужен аккаунт GitHub; подойдёт новый анонимный. Ваше имя на warframe.market и игровой аккаунт никогда не включаются."
+msgid "Post on GitHub is public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
+msgstr "Публикация на GitHub публична: любой может прочитать issue и увидеть снимок выше в точности таким. Нужен аккаунт GitHub; подойдёт новый анонимный. Ваше имя на warframe.market и игровой аккаунт никогда не включаются."
+
+#. Fine print under the send buttons: who can read a report sent with Send, and for how long.
+#, fuzzy
+msgctxt "report.private"
+msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "Отправка не публична: отчёт попадает к сопровождающему TennoWorth, который никогда не копирует ваши слова или снимок в публичный issue, не спросив вас. Его передаёт Cloudflare и технически может прочитать. Снимки и ваше имя в Discord удаляются через 90 дней, остальное через год; резервные копии сервера могут храниться дольше."
+
+#. Label of the optional field for a name to reply to.
+#, fuzzy
+msgctxt "report.contact"
+msgid "Discord name"
+msgstr "Имя в Discord"
+
+#. Hint after the Discord name label.
+#, fuzzy
+msgctxt "report.contactHint"
+msgid "optional, for a reply"
+msgstr "необязательно, для ответа"
+
+#. Text under the Discord name field. Send is the button that sends the report privately.
+#, fuzzy
+msgctxt "report.contactHelp"
+msgid "Goes only with Send, never to GitHub, and is deleted after 90 days."
+msgstr "Передаётся только при отправке нам, никогда на GitHub, и удаляется через 90 дней."
+
+#. Primary button: send the report privately to the maintainer.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.send"
+msgid "Send"
+msgstr "Отправить"
+
+#. The Send button while the report is on its way.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sending"
+msgid "Sending…"
+msgstr "Отправка…"
+
+#. The Send button after a failed send.
+#. Max 24 characters.
+#, fuzzy
+msgctxt "report.sendAgain"
+msgid "Send again"
+msgstr "Отправить снова"
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.unconfirmed"
+msgid "Couldn’t confirm that the report arrived. Your report is still here, and sending it again never makes a copy. You can also post it on GitHub."
+msgstr "Не удалось подтвердить, что отчёт дошёл. Он всё ещё здесь, и повторная отправка никогда не создаёт копию. Его также можно опубликовать на GitHub."
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.busy"
+msgid "TennoWorth can’t take more reports right now. Your report is still here: send it again later, or post it on GitHub."
+msgstr "TennoWorth сейчас не может принять больше отчётов. Ваш всё ещё здесь: отправьте его позже или опубликуйте на GitHub."
+
+#. Error after a failed send.
+#, fuzzy
+msgctxt "report.failed.refused"
+msgid "TennoWorth couldn’t accept this report. Try a shorter note or no picture, or post it on GitHub."
+msgstr "TennoWorth не смог принять этот отчёт. Попробуйте сократить заметку или убрать снимок либо опубликуйте его на GitHub."
+
+#. Error after sending a report the player changed since an earlier try. Send again is the button.
+#, fuzzy
+msgctxt "report.failed.earlier"
+msgid "This report already arrived, with the code {code}, but maybe without your last changes. Send again sends this version as a new report."
+msgstr "Этот отчёт уже дошёл, его код {code}, но, возможно, без ваших последних изменений. «Отправить снова» передаст эту версию как новый отчёт."
+
+#. Follows the error after a failed send with a picture. No picture is a button in the report.
+#, fuzzy
+msgctxt "report.failed.slow"
+msgid "If your connection is slow, No picture makes the report much smaller."
+msgstr "При медленном соединении отчёт без снимка намного меньше."
+
+#. Status above the Send, Post on GitHub and Save buttons while they are off for a moment.
+#, fuzzy
+msgctxt "report.waiting"
+msgid "Reading the app state. The buttons work once all of it is shown."
+msgstr "Считывается состояние приложения. Кнопки заработают, когда всё будет показано."
+
+#. Message after the player closed a report while it was being saved.
+#, fuzzy
+msgctxt "report.closedUnsaved"
+msgid "Couldn’t save the report you closed: {error}"
+msgstr "Не удалось сохранить закрытый вами отчёт: {error}"
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.sent"
+msgid "The report you closed arrived, with the code {code}."
+msgstr "Закрытый вами отчёт дошёл, его код {code}."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.unconfirmed"
+msgid "Couldn’t confirm that the report you closed arrived."
+msgstr "Не удалось подтвердить, что закрытый вами отчёт дошёл."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.earlier"
+msgid "The report you closed already arrived, with the code {code}, but maybe without your last changes."
+msgstr "Закрытый вами отчёт уже дошёл, его код {code}, но, возможно, без ваших последних изменений."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.refused"
+msgid "TennoWorth couldn’t accept the report you closed."
+msgstr "TennoWorth не смог принять закрытый вами отчёт."
+
+#. Message after the player closed a report while it was being sent.
+#, fuzzy
+msgctxt "report.closed.busy"
+msgid "TennoWorth can’t take more reports right now, so the report you closed did not arrive."
+msgstr "TennoWorth сейчас не может принять больше отчётов, поэтому закрытый вами отчёт не дошёл."
+
+#. After a failed send, with the saved file’s path.
+#, fuzzy
+msgctxt "report.failed.saved"
+msgid "A copy is saved at {path}."
+msgstr "Копия сохранена: {path}."
+
+#. Title rail after sending the report.
+#, fuzzy
+msgctxt "report.done.sent"
+msgid "Sent"
+msgstr "Отправлено"
+
+#. Text after sending the report.
+#, fuzzy
+msgctxt "report.sentThanks"
+msgid "Thank you. Your report reached TennoWorth’s maintainer. It is not public."
+msgstr "Спасибо. Отчёт дошёл до сопровождающего TennoWorth. Он не публичен."
+
+#. After a report was sent without its picture.
+#, fuzzy
+msgctxt "report.sentNoPicture"
+msgid "The picture did not fit and was not sent."
+msgstr "Снимок не поместился и не был отправлен."
+
+#. Follows “The picture did not fit and was not sent.”, with the saved file’s path.
+#, fuzzy
+msgctxt "report.sentCopy"
+msgid "The whole report, picture included, is saved at {path}."
+msgstr "Весь отчёт вместе со снимком сохранён: {path}."
+
+#. Label before the short code of a sent report.
+#, fuzzy
+msgctxt "report.sentCode"
+msgid "Report code"
+msgstr "Код отчёта"
+
+#. Text under the report code.
+#, fuzzy
+msgctxt "report.sentHow"
+msgid "Quote this code on Discord to ask about your report or have it deleted."
+msgstr "Назовите этот код в Discord, чтобы спросить об отчёте или попросить его удалить."
 
 #. Fine print while no type is chosen.
 #, fuzzy
@@ -16015,6 +16387,18 @@ msgstr "Форма issue открыта в браузере, заголовок,
 msgctxt "report.step.openedAdd"
 msgid "Issue #{number} opened in your browser."
 msgstr "Issue #{number} открыт в браузере."
+
+#. Step 1 after posting, when the browser could not be opened. The link field is under the steps.
+#, fuzzy
+msgctxt "report.step.link"
+msgid "Open the link below in your browser."
+msgstr "Откройте ссылку ниже в браузере."
+
+#. Follows the step above. Copying the link replaces the picture or the text on the clipboard. {button} is the name of a button below the steps.
+#, fuzzy
+msgctxt "report.step.linkCopy"
+msgid "If you copy it, press {button} before you paste on GitHub."
+msgstr "Если вы её скопируете, нажмите {button}, прежде чем вставлять на GitHub."
 
 #. Step 2 after posting.
 #, fuzzy
@@ -16175,8 +16559,8 @@ msgstr "Откройте его и добавьте комментарий вм�
 #. Website: fine print in the report sheet.
 #, fuzzy
 msgctxt "report.site.public"
-msgid "Opens GitHub · Reports are public · You need a GitHub account; a new anonymous one is fine."
-msgstr "Откроется GitHub · Отчёты публичны · Нужен аккаунт GitHub; подойдёт новый анонимный."
+msgid "Post on GitHub is public and needs a GitHub account; a new anonymous one is fine."
+msgstr "Публикация на GitHub публична и требует аккаунта GitHub; подойдёт новый анонимный."
 
 #. Website button: copy the report text, for Discord.
 #, fuzzy
@@ -16338,8 +16722,14 @@ msgstr "Аккаунтов TennoWorth нет, инвентарь никуда н
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.local.a2"
-msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with."
-msgstr "Никакой аналитики на сайте. Необязательная отправка статистики использования из приложения выключена, пока вы её не включите, как и отправка цен, которая передаёт предмет и цену ваших обменов на платину и никогда - с кем вы торговали."
+msgid "No website analytics. Optional desktop usage sharing is disabled until you enable it, and so is price sharing, which sends the item and price of trades you make for platinum and never who you traded with. Sharing problem codes is off until you choose it, too."
+msgstr "Никакой аналитики на сайте. Необязательная отправка статистики использования из приложения выключена, пока вы её не включите, как и отправка цен, которая передаёт предмет и цену ваших обменов на платину и никогда - с кем вы торговали. Отправка кодов проблем тоже выключена, пока вы её не выберете."
+
+#. FAQ answer. Keep the tags and the technical names in <code>.
+#, fuzzy
+msgctxt "faq.local.sent"
+msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own."
+msgstr "Отчёт уходит, только когда вы сами его отправляете, публикуете или копируете. «Отправить» передаёт его сопровождающему TennoWorth через Cloudflare, который технически может его прочитать, и никогда не делает публичным. Он содержит то, что показал просмотр, в том числе, возможно, ваши предметы."
 
 #. Question.
 #, fuzzy
@@ -16392,8 +16782,8 @@ msgstr "Никуда, что мы контролируем. Приложение
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
 msgctxt "faq.data.a2"
-msgid "No TennoWorth accounts or website analytics. Desktop usage counting is optional and off by default. Only a daily token is sent after you enable it in Settings; inventory stays local."
-msgstr "Нет ни аккаунтов TennoWorth, ни аналитики на сайте. Подсчёт использования в приложении необязателен и по умолчанию выключен. После включения в настройках отправляется только ежедневный токен; инвентарь остаётся локально."
+msgid "No TennoWorth accounts or website analytics. Sharing from the desktop app is optional and off by default. You choose a level in Settings: a daily count that the app ran, then the prices of your platinum trades, then codes for what broke in the app. Inventory stays local."
+msgstr "Нет ни аккаунтов TennoWorth, ни аналитики на сайте. Отправка данных из приложения необязательна и по умолчанию выключена. Вы выбираете уровень в настройках: ежедневный учёт того, что приложение работало, затем цены ваших обменов за платину, затем коды того, что сломалось в приложении. Инвентарь остаётся локально."
 
 #. Column heading.
 #, fuzzy

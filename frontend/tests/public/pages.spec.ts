@@ -69,9 +69,9 @@ for (const mode of ['light', 'dark'] as const) for (const size of [{ width:320, 
 for (const size of [{ width:320, height:740 }, { width:390, height:844 }, { width:768, height:1024 }, { width:820, height:1180 }, { width:1360, height:880 }, { width:1920, height:1080 }]) test(`landing table cells are never cut ${size.width}`, async ({ page }) => {
   await page.setViewportSize(size);
   await page.goto('/?q=prime');
-  await expect(page.locator('.mini-table').first()).toBeVisible();
+  await expect(page.locator('.desk tbody tr').first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.locator('.handoff-table')).toBeVisible();
+  await expect(page.locator('table.sample')).toBeVisible();
   const cut = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('main table.tw :is(td, th)')]
     .filter(cell => cell.getClientRects().length && cell.scrollWidth > cell.clientWidth + 1).map(cell => cell.textContent?.trim()));
   expect(cut).toEqual([]);
@@ -83,14 +83,22 @@ for (const width of [320, 390, 768, 1360]) test(`the site strip keeps its height
   await page.setViewportSize({ width, height: 800 });
   let release!: () => void;
   const held = new Promise<void>(done => { release = done; });
-  await page.route('**/market.json', async route => { await held; await route.continue(); });
+  // Baro's countdown takes a row at 320, and between his leaving and the next
+  // snapshot there is none.
+  await page.route('**/market.json', async route => {
+    await held;
+    const response = await route.fetch();
+    const market = await response.json();
+    market.baro = { ...market.baro, activation: new Date(Date.now() - 3_600_000).toISOString(), expiry: new Date(Date.now() + 40 * 3_600_000).toISOString() };
+    await route.fulfill({ response, json: market });
+  });
   await page.goto('/');
   await expect(page.locator('.landing-loading')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   const strip = page.locator('header.statusbar');
   const loading = (await strip.boundingBox())!.height;
   release();
-  await expect(page.locator('.mini-table').first()).toBeVisible();
+  await expect(page.locator('.desk tbody tr').first()).toBeVisible();
   expect((await strip.boundingBox())!.height).toBe(loading);
   if (width <= 390) {
     const rows = await strip.evaluate(header => new Set([...header.children].filter(c => c.getClientRects().length).map(c => Math.round(c.getBoundingClientRect().top))).size);
@@ -499,7 +507,7 @@ test('the 404 search works without JavaScript and lands on the restored search',
   await page.getByRole('searchbox', { name:'Search the market' }).fill('bo prime');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('textbox', { name:'Search items' })).toHaveValue('bo prime');
-  await expect(page.getByRole('region', { name:/Search results/ }).getByRole('link', { name:'Bo Prime Set', exact:true })).toBeVisible();
+  await expect(page.getByRole('region', { name:/Search results/ }).getByRole('button', { name:'Bo Prime Set', exact:true })).toBeVisible();
 });
 
 test('Back from an item page returns to the same search', async ({ page }) => {
@@ -508,12 +516,67 @@ test('Back from an item page returns to the same search', async ({ page }) => {
   await search.fill('bo prime');
   await expect(page).toHaveURL(/\/\?q=bo\+prime$/);
   const results = page.getByRole('region', { name:/Search results/ });
-  await results.getByRole('link', { name:'Bo Prime Set', exact:true }).click();
+  await results.getByRole('button', { name:'Bo Prime Set', exact:true }).click();
+  await page.getByRole('link', { name:'Full price page' }).click();
   await expect(page).toHaveURL(/\/items\/bo_prime_set\/$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/\?q=bo\+prime$/);
   await expect(search).toHaveValue('bo prime');
-  await expect(results.getByRole('link', { name:'Bo Prime Set', exact:true })).toBeVisible();
+  await expect(results.getByRole('button', { name:'Bo Prime Set', exact:true })).toBeVisible();
+});
+
+test('prerendered words are never covered, and sorting the ducat table glides its rows', async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).covers = 0;
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      return animate.call(this, frames, { ...(options as KeyframeAnimationOptions), duration: Number((options as KeyframeAnimationOptions).duration) * 8 });
+    };
+    new MutationObserver((changes) => {
+      for (const { addedNodes } of changes) for (const node of addedNodes) if (node instanceof Element && node.matches('.ink-cover')) (window as any).covers++;
+    }).observe(document, { subtree: true, childList: true });
+  });
+  await page.goto('/tools/ducats-vs-platinum/');
+  await expect(page.locator('html')).toHaveAttribute('data-motion', 'flow');
+  const byName = page.getByRole('button', { name: 'Prime part' });
+  await expect(byName).toBeEnabled();
+  await byName.scrollIntoViewIfNeeded();
+  const gliding = await byName.evaluate(async (button: HTMLElement) => {
+    button.click();
+    await new Promise(requestAnimationFrame);
+    return [...document.querySelectorAll('tbody tr')].filter((row) => row.getAnimations().length > 0).length;
+  });
+  expect(gliding).toBeGreaterThan(0);
+  expect(await page.evaluate(() => (window as any).covers)).toBe(0);
+});
+
+test('on a phone the ink crosses wrapped tabs without flooding the strip', async ({ page }) => {
+  // A slow runner can spend a whole quarter-second animation between two frames.
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      const o = options as KeyframeAnimationOptions;
+      return animate.call(this, frames, { ...o, duration: Number(o.duration) * 4, delay: (o.delay ?? 0) * 4 });
+    };
+  });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto('/desktop/');
+  await expect(page.locator('html[data-motion]')).toHaveCount(1);
+  const share = await page.evaluate(async () => {
+    const strip = document.querySelector<HTMLElement>('[aria-label="Desktop app surfaces"]')!;
+    const tabs = strip.querySelectorAll<HTMLElement>('[role=tab]');
+    strip.scrollIntoView();
+    tabs[tabs.length - 1].click();
+    let most = 0;
+    for (let i = 0; i < 90 && (i < 5 || strip.querySelector('.ink-travel')); i++) {
+      await new Promise(requestAnimationFrame);
+      const ink = strip.querySelector('.ink-travel')?.getBoundingClientRect();
+      if (ink) most = Math.max(most, ink.height / strip.getBoundingClientRect().height);
+    }
+    return most;
+  });
+  expect(share).toBeGreaterThan(0);
+  expect(share).toBeLessThan(0.6);
 });
 
 test('tags in the site app picture keep clear of the item names', async ({ page }) => {

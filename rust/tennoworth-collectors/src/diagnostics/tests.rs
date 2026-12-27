@@ -534,18 +534,19 @@ async fn the_route_takes_every_code_at_once_and_reads_nothing_back() {
         .iter()
         .map(|(_, code)| json!({ "code": code, "count": "many" }))
         .collect();
-    let answers = fixture()["answers"].clone();
-    let final_answers: Vec<u16> = serde_json::from_value(answers["final"].clone()).unwrap();
-    assert_eq!(answers["counted"], json!([204]));
+    assert_eq!(
+        fixture()["answers"],
+        json!({ "counted": [204], "final": [400, 413], "later": [408, 429, 503] })
+    );
     assert_eq!(server.send(&all).await, 204, "the largest report fits");
     assert_eq!(server.send(&all).await, 204);
     let totals = server.state.store.lock().unwrap().totals(1, now()).unwrap();
     assert_eq!(totals.len(), CODES.len());
     assert!(totals.iter().all(|t| t.reports() == 1));
-    assert_eq!(server.send(&json!({ "v": 1 })).await, final_answers[0]);
+    assert_eq!(server.send(&json!({ "v": 1 })).await, 400);
     let mut huge = sample();
     huge["token"] = json!("a".repeat(MAX_BODY));
-    assert_eq!(server.send(&huge).await, final_answers[1]);
+    assert_eq!(server.send(&huge).await, 413);
     assert_eq!(server.get("/api/diagnostics/report").await, 405);
     for path in [
         "/api/diagnostics",

@@ -8,10 +8,11 @@ fingerprint *shapes*: the names of keys the app cannot read yet, so a change in 
 riven format reaches the parser without anyone pasting raw data.
 
 The service is `rust/tennoworth-collectors/src/reports`. The desktop app sends sale reports
-once enabled in Settings → Privacy & sharing → Price sharing, or from the invitation
-the app shows above its views (at most three times, two weeks apart, and never
-once enabled); it does not send riven
-shapes yet, and they will have a switch of their own. There are no TennoWorth
+from the + Prices level of the sharing scale, chosen in Settings → Privacy & sharing
+or in the question the app shows above its views (until answered, at most three times, two weeks
+apart; once at most for someone who let the older price invitation run out; never
+while something is shared); it does not send riven
+shapes yet, and no level covers them. There are no TennoWorth
 accounts.
 
 ## How the app sends sales
@@ -21,13 +22,30 @@ trade already in it and the time, and only trades recorded after that trade
 and made after that time are ever sent, so history from before consent is
 never sent. The time matters because the desktop app reads the game log from
 its start when it launches, and records a sale made before it opened after
-newer ones. Installs that consented before the time was kept start it at their
-next launch. Each minute the app reads the
+newer ones. Each minute the app reads the
 trades it has not handled yet, skips any that are not plat for one kind of
 item or are older than seven days, and sends the rest in batches. A batch the
 service accepts or refuses for good is settled; a network or server failure
 keeps the trades for the next pass, with the pause doubling up to 30 minutes.
-Turning sharing off stops the next request and cancels one in flight.
+Turning sharing off stops the next request and cancels one in flight, a rating
+included. A sale read before sharing was turned off is not sent after it is
+turned on again.
+
+The app leaves a file, `sharing-closed`, when it closes and removes it when it
+starts. If the file is missing, the last run was cut short, as by a crash, a forced
+shutdown or, on Linux, sometimes signing out of the computer, and sharing may have
+been stopped with nowhere to record that. Sharing then starts over: sales not
+sent yet, and sales made before the app started again, are not sent. This also
+happens once when updating from a version that did not leave the file. A launch
+that never sends (below) counts as stopped in the same way, and its problem codes
+are not sent later either. A sale the ledger could not store at once counts from
+when its trade was first seen in the log, and one dated later than the computer's
+clock is not sent. If the clock was ahead when sharing started or started over,
+sales are left out until it reaches that time again: moving the start back could
+let through a sale from while sharing was stopped.
+
+A stored record that cannot be used stops the sending. Settings says so, and
+Start fresh shares again from that moment without turning anything else on.
 
 "Delete recent reports" in Settings sends the erase secrets for this week and
 the previous one. It waits for an active upload pass to finish and persists a
@@ -82,7 +100,8 @@ together can match a public listing, which would tie a weekly id to a seller.
 
 Installs that turned price sharing on before riven sales existed agreed to
 terms that excluded riven trades. They send no riven sale until they choose
-"Include riven sales" in Settings; turning sharing on now covers them.
+"Include riven sales" in Settings; sales made before that choice stay out.
+Choosing a level that starts price sharing covers them. Moving between + Prices and + Diagnostics does not.
 
 **A rating** answers whether the verdict the app showed for one riven is
 right. It is sent only when the player clicks, and only with price sharing on:

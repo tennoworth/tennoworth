@@ -21,7 +21,7 @@ export interface DesktopServices extends UpdateNotesServices {
   ducatPlan(owned: Map<string, OwnedRecord> | null, market: Market | null, target: number, availability?: ReadonlyMap<string, number>): Promise<{ candidates: ScrapCandidate[]; plan: DucatPlan }>;
   buildPlan(setSlug: string, setName: string, parts: SetPart[], market: Market | null, owned: Map<string, OwnedRecord> | null, recipes: Record<string, RecipeEntry> | null | undefined): Promise<{ plan: BuildPlan; cheapest: BuildPath | null }>;
   desktopProtectionState(inventory: import('./protection').ProtectionInventory): Promise<import('./protection').HoldingsRead>;
-  desktopSaveProtectionPlan(plan: import('./protection').ProtectionPlan | null, keepCopies: number | null): Promise<void>;
+  desktopSaveProtectionPlan(plan: import('./protection').ProtectionPlan | null, keepCopies: number | null, keepRanked: boolean | null): Promise<void>;
   desktopKeepSettings(): Promise<import('./protection').KeepSettings>;
   desktopKeepCopies(): Promise<number>;
   desktopOpenExternalUrl(url: string): Promise<boolean>;
@@ -73,7 +73,7 @@ export interface DesktopServices extends UpdateNotesServices {
   desktopLiveTopPrices(queries: LiveTopQuery[], requestId?: number): Promise<LiveTop[]>;
   isDesktopRuntime(): boolean;
   desktopRivenComps(weapon: string, stats?: RivenStatFilter | null): Promise<RivenAuction[]>;
-  desktopPriceSharing(): Promise<import('./price-reports').PriceReportPreferences>;
+  desktopSharing(): Promise<import('./sharing').SharingStatus>;
   desktopRollVotes(): Promise<import('./price-reports').RollVote[]>;
   desktopSendRollVote(vote: import('./price-reports').RollVote): Promise<import('./price-reports').RollVote[]>;
   desktopCommunityRivenPrices(): Promise<import('./price-reports').CommunityRivenPrice[]>;

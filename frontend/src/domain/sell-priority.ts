@@ -12,6 +12,10 @@ import type { RowAdvice } from '../contracts/generated/web';
  *  pick clears, as the tooltips print them, generated from market_domain::math::sell_priority. */
 export { LIQUID_VOL, MIN_PICK_SCORE, MIN_PICK_VOL };
 
+/** The usual price from which a dip was followed by a lower price almost as
+ *  often as a higher one, so its advice quotes no odds (timing.json). */
+export const DEAR_PLAT = 100;
+
 const num = (v: unknown) => Number(v) || 0;
 
 // Only the fields selectPicks reads. Generic so the caller's full row passes

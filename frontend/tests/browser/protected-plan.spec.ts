@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { pickOption } from '../pick-option';
+import { marketFile } from './market-file';
 
 for (const theme of ['light', 'dark'] as const) {
   test(`${theme} protection reserves recipe quantities and preserves unsaved edits`, async ({ page }, info) => {
@@ -374,7 +375,7 @@ for (const theme of ['light', 'dark'] as const) {
     // One unreadable setting hides nothing of the other.
     await expect(dialog.getByRole('spinbutton', { name: 'Copies of Primed Flow to keep' })).toHaveValue('2');
     await expect(dialog.locator('[data-tone="bad"]')).toHaveText('Your saved number of copies cannot be read, and listing waits until you set it again.');
-    await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+    await expect(dialog.getByRole('checkbox', { name: 'Replace my saved item rules and crafting goal' })).toHaveCount(0);
     for (const [width, height] of [[1440, 900], [1200, 480], [320, 480]]) {
       await page.setViewportSize({ width, height });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
@@ -417,6 +418,104 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(page.getByRole('region', { name: 'What I’m keeping', exact: true })).toContainText('1 item rule');
   });
 }
+
+// Two rank 10 Primed Flow, one of them equipped, and six unranked.
+const rankedPrices = (page: Page) => marketFile(page, market => {
+  const tier = (price: number) => ({ avg: price, low_sell: price, low5_avg: price, low20_avg: price, top_buy: price - 10, vol: 120, buys: 8, sells: 40, median_now: price, median_90d: price });
+  market.items.primed_flow = { ...market.items.primed_flow, ...tier(30), max_rank: 10, ranked: { rank: 10, ...tier(90) } };
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme} ranked copies are kept only once the player says so`, async ({ page }, info) => {
+    await rankedPrices(page);
+    await page.emulateMedia({ colorScheme: theme });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/?preview-desktop&sample=sell-ranked');
+    await page.locator('.sidebar').getByRole('button', { name: /^(Sell|Opportunities)/ }).click();
+    const summary = page.getByRole('region', { name: 'What I’m keeping', exact: true });
+    const dialog = page.getByRole('dialog', { name: 'What I’m keeping', exact: true });
+    const copies = dialog.getByLabel('Copies of every item');
+    const ranked = dialog.getByRole('checkbox', { name: 'Also keep ranked mods and arcanes', exact: true });
+    const open = () => summary.getByRole('button', { name: 'Change what I keep' }).click();
+    const save = async () => {
+      await dialog.getByRole('button', { name: 'Save keep rules', exact: true }).click();
+      await expect(dialog).toBeHidden();
+    };
+    const picks = page.locator('.picks');
+    const flow = picks.getByRole('row').filter({ hasText: 'Primed Flow · rank 10' });
+    await summary.getByText('Quantity details', { exact: true }).click();
+    const cells = (name: string) => page.getByRole('region', { name: 'Inventory allocation' }).getByRole('row').filter({ has: page.getByRole('cell', { name, exact: true }) }).getByRole('cell');
+
+    await open();
+    await expect(ranked).not.toBeChecked();
+    await expect(ranked).toHaveAccessibleDescription(/Neither this number nor an item rule protects ranked mods and arcanes/);
+    await copies.fill('2');
+    await save();
+    await expect(summary).toContainText('2 copies of each item · ');
+    await expect(cells('Primed Flow · rank 10')).toHaveText(['Primed Flow · rank 10', '2', '1', '0', '1']);
+    await expect(cells('Primed Flow')).toHaveText(['Primed Flow', '6', '2', /./, /./]);
+    await expect(flow).toBeVisible();
+
+    await open();
+    await ranked.check();
+    await expect(ranked).toHaveAccessibleDescription(/^This many ranked copies of each mod and arcane are kept as well/);
+    for (const [width, height] of [[1920, 1080], [1200, 480], [320, 480]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(ranked).toBeChecked();
+      await ranked.scrollIntoViewIfNeeded();
+      expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+      expect((await dialog.locator('.ui-setting-check').first().boundingBox())!.height).toBeGreaterThanOrEqual(24);
+      await page.screenshot({ path: info.outputPath(`ranked-${theme}-${width}.png`) });
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(cells('Primed Flow · rank 10').nth(2)).toHaveText('1');
+
+    // One equipped and one spare are the two ranked copies kept; the unranked
+    // ones keep their own two.
+    await open();
+    await expect(ranked).not.toBeChecked();
+    await ranked.check();
+    await save();
+    await expect(summary).toContainText('2 copies of each item, plus 2 ranked copies of each mod and arcane');
+    await expect(cells('Primed Flow · rank 10')).toHaveText(['Primed Flow · rank 10', '2', '2', '0', '0']);
+    await expect(cells('Primed Flow')).toHaveText(['Primed Flow', '6', '2', /./, /./]);
+    await expect(flow).toHaveCount(0);
+
+    // With one kept, the equipped copy is that one and the spare may be sold.
+    await open();
+    await expect(ranked).toBeChecked();
+    await copies.fill('1');
+    await save();
+    await expect(cells('Primed Flow · rank 10')).toHaveText(['Primed Flow · rank 10', '2', '1', '0', '1']);
+    await expect(flow).toBeVisible();
+
+    // The number is what is kept, so at 0 the box alone keeps nothing.
+    await open();
+    await copies.fill('0');
+    await expect(ranked).toHaveAccessibleDescription('Copies of every item is 0, so this keeps no ranked copies yet. Set it to 1 or more.');
+  });
+}
+
+test('an unreadable choice for ranked copies holds listing until it is saved again', async ({ page }, info) => {
+  await page.goto('/?preview-desktop&sample=protection-ranked-unreadable');
+  await expect(page.getByRole('button', { name: 'List on WFM', exact: true }).and(page.locator(':enabled'))).toHaveCount(0);
+  await page.getByRole('button', { name: 'Change what I keep', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'What I’m keeping', exact: true });
+  const ranked = dialog.getByRole('checkbox', { name: 'Also keep ranked mods and arcanes', exact: true });
+  await expect(ranked).toBeChecked();
+  await expect(dialog.locator('[data-tone="bad"]')).toHaveText(/^Your saved choice for ranked mods and arcanes cannot be read/);
+  for (const [width, height] of [[1440, 900], [1200, 480], [320, 480]] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    await page.screenshot({ path: info.outputPath(`ranked-unreadable-${width}.png`) });
+  }
+  await dialog.getByRole('button', { name: 'Save keep rules', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole('region', { name: 'What I’m keeping', exact: true }).getByRole('button', { name: 'Change what I keep' }).click();
+  await expect(ranked).toBeChecked();
+  await expect(dialog.locator('[data-tone="bad"]')).toHaveCount(0);
+});
 
 test('the copies of every item apply on Save, and Cancel and Escape discard them', async ({ page }) => {
   const errors: string[] = [];

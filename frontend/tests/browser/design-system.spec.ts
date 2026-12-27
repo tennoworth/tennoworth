@@ -202,13 +202,15 @@ test('disabled primary actions drop the ink fill in both themes', async ({ page 
 test('hosted rails keep readable text in both themes', async ({ page }) => {
   for (const theme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: theme });
-    await page.goto('/');
+    await page.goto('about:blank');
+    await page.goto('/#community-usage');
     await expect(page.locator('#community-usage')).toBeVisible();
     expect(await unreadableRailText(page), `hosted ${theme}`).toEqual([]);
     expect(await redTags(page), `hosted ${theme} tags`).toEqual([]);
     expect(await unevenSelection(page), `hosted ${theme} selected options`).toEqual([]);
     const rail = await page.locator('#community-usage > .rail').boundingBox();
-    const reference = await page.locator('.wrap.tw > .rail').first().boundingBox();
+    await page.getByRole('button', { name: 'Riven dispositions' }).click();
+    const reference = await page.getByTestId('dispo-changes').locator('.rail').boundingBox();
     expect(rail!.height, 'an h2 rail matches the h3 rails').toBeLessThanOrEqual(reference!.height + 1);
   }
 });
@@ -303,7 +305,7 @@ test('first run leads with the scan and keeps utilities in the header', async ({
 test('hosted Meta Drift shows a top ten, expands in place, and keeps Δ share in view on a phone', async ({ page }) => {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/');
+    await page.goto('/#meta-drift');
     const drift = page.getByTestId('meta-drift');
     await expect(drift.locator('tbody tr')).toHaveCount(10);
     const delta = drift.locator('thead th', { hasText: 'Δ share' });
@@ -1082,28 +1084,28 @@ test('Baro inventory valuation retries when its view is reopened', async ({ page
 });
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`${theme} market context tabs support keyboard selection and labeled panels`, async ({ page }, testInfo) => {
+  test(`${theme} the folded market data opens one panel at a time, by button or link`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
     await page.goto('/');
-    const tabs = page.getByRole('tablist', { name: 'Market context' });
-    const meta = tabs.getByRole('tab', { name: 'Meta drift' });
-    const dispositions = tabs.getByRole('tab', { name: /^Riven dispositions/ });
-    await expect(meta).toHaveAttribute('aria-selected', 'true');
-    await meta.focus();
-    for (const key of ['ArrowRight', 'End', 'ArrowLeft', 'Home']) {
-      await page.keyboard.press(key);
-      const selected = key === 'ArrowRight' || key === 'End' ? dispositions : meta;
-      const other = selected === meta ? dispositions : meta;
-      await expect(selected).toBeFocused();
-      await expect(selected).toHaveAttribute('tabindex', '0');
-      await expect(other).toHaveAttribute('tabindex', '-1');
-      await expect(page.getByRole('tabpanel', { name: key === 'ArrowRight' || key === 'End' ? /^Riven dispositions/ : 'Meta drift' })).toBeVisible();
-    }
+    const drift = page.getByRole('button', { name: 'Meta drift' });
+    const dispositions = page.getByRole('button', { name: 'Riven dispositions' });
+    await expect(drift).toHaveAttribute('aria-expanded', 'false');
+    await drift.press('Enter');
+    await expect(page.getByTestId('meta-drift')).toBeVisible();
+    await dispositions.press('Enter');
+    await expect(page.getByTestId('dispo-changes')).toBeVisible();
+    await expect(page.getByTestId('meta-drift')).toHaveCount(0);
     for (const [width, height] of [[320, 480], [1200, 480], [1920, 900]]) {
       await page.setViewportSize({ width, height });
-      await tabs.scrollIntoViewIfNeeded();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
-      await page.screenshot({ path: testInfo.outputPath(`context-${theme}-${width}.png`) });
+    }
+    // The link still works after the panel it opened was closed again.
+    const link = page.getByRole('link', { name: 'See the full calendar' });
+    for (let i = 0; i < 2; i++) {
+      await link.click();
+      await expect(page.locator('#calendar')).toBeInViewport();
+      await page.getByRole('button', { name: 'Full calendar' }).click();
+      await expect(page.locator('#calendar')).toHaveCount(0);
     }
   });
 

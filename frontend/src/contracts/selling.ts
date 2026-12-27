@@ -60,8 +60,6 @@ export interface SellRow {
    *  is an empty Advice cell. */
   row_advice?: RowAdvice | null;
   patience: boolean;
-  /** 20+ asks within 10% of each other (domain/book-depth.ts). */
-  crowded: boolean;
   timing: 'hold' | 'drop' | 'peak' | 'neutral';
   medians_7d: number[];
   median_90d: number | null;

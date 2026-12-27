@@ -355,7 +355,9 @@ struct Unmatched {
 /// What DE's list of a rotation sells that is not known by its item. DE's name
 /// often is not the item's (Spira Prime is PrimeLiDagger) and never is for a
 /// relic; the current offer matched both by path but says neither which it
-/// matched nor which it left out, so the gap is how many it is short of.
+/// matched, so the gap is how many it is short of. A snapshot whose offer names
+/// the paths it left out (`unmatched`) shows a gap the numbers hide, such as a
+/// weapon missed while a set DE files elsewhere makes up the count.
 fn unmatched(manifest: &Value, offer: Option<&Value>, market: &Value) -> Unmatched {
     let skus: Vec<&str> = rows(Some(manifest), "items")
         .iter()
@@ -363,13 +365,26 @@ fn unmatched(manifest: &Value, offer: Option<&Value>, market: &Value) -> Unmatch
         .collect();
     let known = |sku: &str| !sets_named_in(std::iter::once(sku), market).is_empty();
     let count = |kind| skus.iter().filter(|sku| ware(sku) == Some(kind)).count();
-    let gear_known = count(Ware::Gear) <= rows(offer, "sets").len()
-        || skus
+    let left_out: Vec<&str> = rows(offer, "unmatched")
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    let gear_known = |paths: &[&str]| {
+        paths
             .iter()
-            .all(|sku| ware(sku) != Some(Ware::Gear) || known(sku));
+            .all(|path| ware(path) != Some(Ware::Gear) || known(path))
+    };
+    let relics_left_out = left_out
+        .iter()
+        .filter(|path| ware(path) == Some(Ware::Relic))
+        .count();
     Unmatched {
-        gear: !gear_known || skus.iter().any(|sku| is_frame_pack(sku) && !known(sku)),
-        relics: count(Ware::Relic).saturating_sub(rows(offer, "relics").len()),
+        gear: !gear_known(&left_out)
+            || (count(Ware::Gear) > rows(offer, "sets").len() && !gear_known(&skus))
+            || skus.iter().any(|sku| is_frame_pack(sku) && !known(sku)),
+        relics: count(Ware::Relic)
+            .saturating_sub(rows(offer, "relics").len())
+            .max(relics_left_out),
     }
 }
 
@@ -1332,6 +1347,44 @@ mod tests {
     }
 
     #[test]
+    fn a_rotation_whose_offer_names_what_it_left_out_is_read_from_those_paths() {
+        let item = |path: &str| format!("/Lotus/StoreItems/{path}");
+        let protea = item("Powersuits/Protea/ProteaPrime");
+        let spira = item("Weapons/Tenno/ThrowingWeapons/PrimeLiDagger/PrimeLiDagger");
+        let halo = item("Upgrades/Skins/Crowns/PrimeSevagothHaloCrown");
+        let relic = item("Types/Game/Projections/T3VoidProjectionProteaIvaraVaultABronze");
+        // As many sets and relics as DE lists of each, so the numbers show no gap.
+        let read = |unmatched: Option<Value>| {
+            let mut offer = rotation();
+            offer["sets"] = json!(["protea_prime_set", "kavasa_prime_collar_set"]);
+            offer["relics"] = json!(["neo_h5_relic"]);
+            if let Some(unmatched) = unmatched {
+                offer["unmatched"] = unmatched;
+            }
+            let event = events(
+                Some(json!({
+                    "calendar": { "resurgence_current": offer, "primes": { "protea_prime_set": { "name": "Protea Prime" } } },
+                    "de": { "vault_rotation": [{ "activation": "2026-10-01T18:00:00Z", "expiry": "2026-10-29T18:00:00Z", "items": [protea, spira, halo, relic] }] },
+                })),
+                None,
+                Some(&["other"]),
+            )
+            .remove(0);
+            (event.reach.unwrap(), event.unidentified_relics)
+        };
+        let whole = (EventReach::None, None);
+        assert_eq!(read(None), whole);
+        for nothing_held_for_trade in [json!([]), json!([halo]), json!([protea]), json!("bad")] {
+            assert_eq!(read(Some(nothing_held_for_trade)), whole);
+        }
+        assert_eq!(
+            read(Some(json!([halo, spira]))),
+            (EventReach::Unknown, None)
+        );
+        assert_eq!(read(Some(json!([relic]))), (EventReach::None, Some(1)));
+    }
+
+    #[test]
     fn a_rotation_only_de_lists_names_its_warframes_and_counts_the_rest() {
         let item = |path: &str| format!("/Lotus/StoreItems/{path}");
         let rows = events(
@@ -1460,6 +1513,23 @@ mod tests {
                 (held.reach, held.unidentified_relics),
                 (Some(hits), relics),
                 "{paths:?}"
+            );
+        }
+        // A relic the pipeline matched is an item like any other.
+        let mut stock = stock.clone();
+        stock.as_array_mut().unwrap().push(json!({ "item": "Neo O1 Relic", "slug": "neo_o1_relic", "unique": format!("/Lotus/StoreItems/{relic}") }));
+        for (held, reach, affects) in [
+            (
+                &["neo_o1_relic"],
+                EventReach::Hits,
+                vec!["neo_o1_relic".into()],
+            ),
+            (&["other"], EventReach::None, vec![]),
+        ] {
+            let event = first(&stock, Some(held));
+            assert_eq!(
+                (event.reach, event.affects, event.unidentified_relics),
+                (Some(reach), Some(affects), None)
             );
         }
         let unpublished = first(&json!([]), Some(&["primed_fury"]));

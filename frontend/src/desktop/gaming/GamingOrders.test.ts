@@ -92,6 +92,25 @@ it('shows a verdict the app cannot vouch for as a row with nothing to press', as
   expect(screen.getByRole('status').textContent).toContain('1 to check');
 });
 
+// The pad can reach the keep rules from it, but nothing is sure to need a fix,
+// so the cursor starts on a listing that does.
+it('opens the keep rules from a listing of kept ranked copies, counted as one to check', async () => {
+  desktop({ energize: { ...verdict('kept', 1), certain: false }, barrel: verdict('excess', 1) });
+  const onkeeprules = vi.fn();
+  const transport = { fetchOrders: vi.fn().mockResolvedValue(ordersRead([{ ...listing('energize', 'Arcane Energize'), rank: 5 }, listing('barrel', 'Barrel')])), updateOrder: vi.fn(), applyQuantityFix: vi.fn() } as unknown as DesktopCapabilities;
+  render(OrdersViewHarness, { props: { view: GamingOrders,
+    input: { transport, onkeeprules, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market },
+    active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(), onsignin: vi.fn(),
+  } });
+  await screen.findByText(/keep rules leave 1 copy/);
+  const row = screen.getByRole('button', { name: /Arcane Energize/ });
+  expect(row.hasAttribute('data-pad-default')).toBe(false);
+  expect(screen.getByRole('button', { name: /Barrel/ }).hasAttribute('data-pad-default')).toBe(true);
+  expect(screen.getByRole('status').textContent).toContain('1 needs a fix');
+  row.click();
+  expect(onkeeprules).toHaveBeenCalledOnce();
+});
+
 // A refresh that fails keeps the orders already loaded and shows the error
 // above them, with Retry; only a first load that fails has nothing to keep.
 it('keeps the loaded orders when a refresh fails', async () => {

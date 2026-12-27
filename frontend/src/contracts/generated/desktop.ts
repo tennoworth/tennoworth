@@ -308,7 +308,12 @@ export type Keep = {
  */
 reserve_copies: number,
 /**
- * Copies of a named item kept back on top of the leveled ones.
+ * Whether as many ranked copies of each mod and arcane are kept as well,
+ * all ranks above 0 together and apart from the unranked ones.
+ */
+ranked: boolean,
+/**
+ * Unranked copies of a named item kept back on top of the leveled ones.
  */
 reserves: { [key in string]: number },
 /**
@@ -316,7 +321,11 @@ reserves: { [key in string]: number },
  */
 goal: string | null, };
 
-export type KeepSettings = { plan: ProtectionPlan | null, keep_copies: number | null, };
+export type KeepSettings = { plan: ProtectionPlan | null, keep_copies: number | null,
+/**
+ * Whether as many ranked copies of each mod and arcane are kept too.
+ */
+keep_ranked: boolean | null, };
 
 export type LedgerSummary = { all_time: LedgerTotals, last_7_days: LedgerTotals, weeks: Array<WeekTotal>,
 /**
@@ -605,6 +614,33 @@ hidden: boolean,
  */
 cap: number, };
 
+export type SharingLevel = "nothing" | "count" | "prices" | "diagnostics";
+
+export type SharingStatus = {
+/**
+ * Null for prices without the daily count, which the separate switches
+ * before the scale allowed. It stays so until the player picks a level.
+ */
+level: SharingLevel | null,
+/**
+ * False in builds and launches that never send.
+ */
+available: boolean, chosen: boolean, count: boolean, prices: boolean,
+/**
+ * Riven sales are covered. False for an install that shared prices under
+ * the first terms, which left riven trades out.
+ */
+rivens: boolean, diagnostics: boolean,
+/**
+ * Sales the service accepted during the current ISO week.
+ */
+sent_this_week: number,
+/**
+ * Kinds that are on but send nothing, because a stored record cannot be
+ * used. [`repair_sharing`] starts them over.
+ */
+blocked: Array<SharingLevel>, unsaved: Unsaved | null, };
+
 export type SoldItemTotal = { name: string, qty: number,
 /**
  * Plat attributed to this item: whole-trade plat when it was the only
@@ -636,6 +672,13 @@ copies: number,
 ranks: { [key in number]: number }, };
 
 export type UnreadOrder = { id: string | null, slug: string | null, name: string | null, };
+
+export type Unsaved = { level: SharingLevel,
+/**
+ * It is kept in a file instead, so a restart stays stopped. If not, a
+ * restart shares again, without anything from while it was stopped.
+ */
+survives_restart: boolean, };
 
 export type WatchOffer = { watch_id: number, slug: string, name: string,
 /**

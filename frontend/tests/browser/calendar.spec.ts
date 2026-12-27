@@ -12,7 +12,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.clock.install({ time: taken });
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width, height: 800 });
-      await page.goto('/');
+      await page.goto('/#calendar');
       const calendar = page.locator('#calendar');
       await expect(calendar.getByRole('heading', { name: 'Calendar' })).toBeVisible();
       for (const view of ['Board', 'Month', 'Lanes']) {
@@ -28,7 +28,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
 test('month days are chosen from the keyboard and keep focus', async ({ page }) => {
   await page.clock.install({ time: taken });
-  await page.goto('/');
+  await page.goto('/#calendar');
   const calendar = page.locator('#calendar');
   await calendar.getByRole('button', { name: 'Month', exact: true }).click();
   const days = calendar.getByRole('button', { name: /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) \d+ \w+, / });
@@ -43,7 +43,7 @@ test('month days are chosen from the keyboard and keep focus', async ({ page }) 
 
 test('the hosted calendar remembers its view across a reload', async ({ page }) => {
   await page.clock.install({ time: taken });
-  await page.goto('/');
+  await page.goto('/#calendar');
   await page.locator('#calendar').getByRole('button', { name: 'Lanes', exact: true }).click();
   await page.reload();
   await expect(page.locator('#calendar').getByRole('button', { name: 'Lanes', exact: true })).toHaveAttribute('aria-pressed', 'true');

@@ -11,6 +11,7 @@
 
 use crate::holdings::{Listing, OrderQuantity, QuantityKind};
 use crate::limits::{MAX_PER_TRADE, MIN_PLATINUM};
+use crate::math::book_depth::{crowded_book, CROWDED_SPREAD};
 use crate::math::sell_priority::{self, slow_to_sell, PricedEntry, TROLL_UNDERCUT_RATIO};
 use crate::orders::OrderSide;
 use crate::page::{self, deserialize_by_reading};
@@ -137,6 +138,26 @@ pub fn unit_price(platinum: f64, lot: f64) -> Option<f64> {
 /// The whole-platinum lot total for a per-unit price.
 pub fn lot_price(unit: f64, lot: f64) -> Option<f64> {
     (unit.is_finite() && unit > 0.0 && lot_ok(lot)).then(|| (unit * lot).ceil())
+}
+
+/// The price to match when a listing stands above the lowest ask of a crowded
+/// book, as the total for a lot of `lot`; `None` when there is nothing to act
+/// on. `ask` and the book are per unit, `price` buys one lot.
+///
+/// It speaks only of an ask that belongs to the crowd: Primed Flow asked 80p
+/// under a crowd at 93p to 100p on 27 December, and matching that one seller
+/// gives away what the other twenty ask. An ask the player cannot type, a
+/// fraction of a platinum or one under the 5p minimum, is not one to match.
+pub fn crowd_ask(price: f64, lot: f64, ask: f64, low5: f64, low20: f64, sells: f64) -> Option<f64> {
+    let band = 1.0 + CROWDED_SPREAD;
+    if !lot_ok(lot) || !crowded_book(low5, low20, sells) || low5 > ask * band || ask > low20 * band
+    {
+        return None;
+    }
+    let total = ask * lot;
+    let whole = total.round();
+    let typeable = (total - whole).abs() < 1e-6 && ask >= f64::from(MIN_PLATINUM);
+    (typeable && price > whole).then_some(whole)
 }
 
 /// Which market figure a suggested ask starts from.
@@ -1295,6 +1316,33 @@ deserialize_by_reading!(
 mod tests {
     use super::*;
     use serde_json::{json, Value};
+
+    /// Wisp Prime Set on 27 December: 72 sellers, 59p lowest, 60p to 62p after.
+    #[test]
+    fn a_price_above_a_crowd_is_told_the_ask_to_match() {
+        let wisp = |price: f64, ask: f64| crowd_ask(price, 1.0, ask, 59.8, 62.2, 72.0);
+        assert_eq!(wisp(60.0, 59.0), Some(59.0));
+        assert_eq!(wisp(90.0, 59.0), Some(59.0));
+        assert_eq!(wisp(59.0, 59.0), None, "already matched");
+        assert_eq!(wisp(55.0, 59.0), None, "already under");
+        assert_eq!(wisp(f64::NAN, 59.0), None, "no price typed");
+        assert_eq!(wisp(60.0, 0.0), None, "no ask known");
+        assert_eq!(wisp(60.0, 50.0), None, "a lone ask under the crowd");
+        assert_eq!(wisp(90.0, 80.0), None, "the crowd has gone since");
+        assert_eq!(crowd_ask(60.0, 1.0, 59.0, 59.8, 62.2, 19.0), None);
+        assert_eq!(crowd_ask(60.0, 1.0, 59.0, 59.8, 70.0, 72.0), None);
+    }
+
+    #[test]
+    fn an_ask_that_cannot_be_typed_is_not_one_to_match() {
+        // Six for 45p: 7.5p each is no price for one copy, but it is for a lot.
+        assert_eq!(crowd_ask(9.0, 1.0, 7.5, 7.6, 8.0, 40.0), None);
+        assert_eq!(crowd_ask(48.0, 6.0, 7.5, 7.6, 8.0, 40.0), Some(45.0));
+        assert_eq!(crowd_ask(45.0, 6.0, 7.5, 7.6, 8.0, 40.0), None);
+        // This app lists nothing under 5p.
+        assert_eq!(crowd_ask(5.0, 1.0, 4.0, 4.0, 4.0, 40.0), None);
+        assert_eq!(crowd_ask(9.0, 1.0, 5.0, 5.0, 5.0, 40.0), Some(5.0));
+    }
 
     fn listing_price_cases() -> Vec<Value> {
         let cases: Value = serde_json::from_str(include_str!(

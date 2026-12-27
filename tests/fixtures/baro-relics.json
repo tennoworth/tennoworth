@@ -1,0 +1,25 @@
+{
+  "_comment": "Every relic Baro Ki'Teer brought between 4 September and 25 December 2026, from the published snapshots: his store path, the name the snapshot gave it (was), and warframe.market's name and slug. items and catalog are those relics' entries in warframestat's item list and in warframe.market's.",
+  "visits": [
+    {"visit": "2026-09-04", "path": "/Lotus/StoreItems/Types/Game/Projections/T4VoidProjectionBaroAkmagnusPrimeBronze", "was": "T4 Void Projection Baro Akmagnus Prime Bronze", "name": "Axi M5 Relic", "slug": "axi_m5_relic"},
+    {"visit": "2026-09-18", "path": "/Lotus/StoreItems/Types/Game/Projections/T4VoidProjectionMagNovaVaultBBronze", "was": "T4 Void Projection Mag Nova Vault B Bronze", "name": "Axi A5 Relic", "slug": "axi_a5_relic"},
+    {"visit": "2026-10-02", "path": "/Lotus/StoreItems/Types/Game/Projections/T4VoidProjectionPBronze", "was": "T4 Void Projection P Bronze", "name": "Axi A2 Relic", "slug": "axi_a2_relic"},
+    {"visit": "2026-10-16", "path": "/Lotus/StoreItems/Types/Game/Projections/T4VoidProjectionVoltOdonataPrimeBronze", "was": "T4 Void Projection Volt Odonata Prime Bronze", "name": "Axi V8 Relic", "slug": "axi_v8_relic"},
+    {"visit": "2026-10-23", "path": "/Lotus/StoreItems/Types/Game/Projections/T4VoidProjectionMagNovaVaultBBronze", "was": "T4 Void Projection Mag Nova Vault B Bronze", "name": "Axi A5 Relic", "slug": "axi_a5_relic"},
+    {"visit": "2026-10-30", "path": "/Lotus/StoreItems/Types/Game/Projections/T4VoidProjectionPBronze", "was": "T4 Void Projection P Bronze", "name": "Axi A2 Relic", "slug": "axi_a2_relic"},
+    {"visit": "2026-11-06", "path": "/Lotus/StoreItems/Types/Game/Projections/T3VoidProjectionVoltOdonataPrimeBronze", "was": "T3 Void Projection Volt Odonata Prime Bronze", "name": "Neo O1 Relic", "slug": "neo_o1_relic"},
+    {"visit": "2026-11-13", "path": "/Lotus/StoreItems/Types/Game/Projections/T4VoidProjectionBaroAkmagnusPrimeBronze", "was": "T4 Void Projection Baro Akmagnus Prime Bronze", "name": "Axi M5 Relic", "slug": "axi_m5_relic"},
+    {"visit": "2026-11-27", "path": "/Lotus/StoreItems/Types/Game/Projections/T4VoidProjectionBaroAkmagnusPrimeBronze", "was": "T4 Void Projection Baro Akmagnus Prime Bronze", "name": "Axi M5 Relic", "slug": "axi_m5_relic"},
+    {"visit": "2026-12-11", "path": "/Lotus/StoreItems/Types/Game/Projections/T3VoidProjectionVoltOdonataPrimeBronze", "was": "T3 Void Projection Volt Odonata Prime Bronze", "name": "Neo O1 Relic", "slug": "neo_o1_relic"},
+    {"visit": "2026-12-25", "path": "/Lotus/StoreItems/Types/Game/Projections/T4VoidProjectionMagNovaVaultBBronze", "was": "T4 Void Projection Mag Nova Vault B Bronze", "name": "Axi A5 Relic", "slug": "axi_a5_relic"},
+    {"visit": "2026-12-25", "path": "/Lotus/StoreItems/Types/Game/Projections/T4VoidProjectionPBronze", "was": "T4 Void Projection P Bronze", "name": "Axi A2 Relic", "slug": "axi_a2_relic"}
+  ],
+  "items": [
+    {"uniqueName": "/Lotus/Types/Game/Projections/T4VoidProjectionBaroAkmagnusPrimeBronze", "name": "Axi M5 Intact", "category": "Relics"},
+    {"uniqueName": "/Lotus/Types/Game/Projections/T4VoidProjectionMagNovaVaultBBronze", "name": "Axi A5 Intact", "category": "Relics"},
+    {"uniqueName": "/Lotus/Types/Game/Projections/T4VoidProjectionPBronze", "name": "Axi A2 Intact", "category": "Relics"},
+    {"uniqueName": "/Lotus/Types/Game/Projections/T4VoidProjectionVoltOdonataPrimeBronze", "name": "Axi V8 Intact", "category": "Relics"},
+    {"uniqueName": "/Lotus/Types/Game/Projections/T3VoidProjectionVoltOdonataPrimeBronze", "name": "Neo O1 Intact", "category": "Relics"}
+  ],
+  "catalog": {"axi m5 relic": "axi_m5_relic", "axi a5 relic": "axi_a5_relic", "axi a2 relic": "axi_a2_relic", "axi v8 relic": "axi_v8_relic", "neo o1 relic": "neo_o1_relic"}
+}

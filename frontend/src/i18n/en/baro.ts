@@ -8,7 +8,7 @@ export const BARO = {
   'baro.verdict.skip': m('poor value', 'Verdict tag.', 14),
   'baro.verdict.unpriced': m('not tradeable', 'Verdict tag.', 14),
   'baro.hint.flip': m('Priced above its own 90-day baseline, with enough trades to sell into.', 'Verdict explanation.'),
-  'baro.hint.hold': m('At or below baseline - his arrival is why. The profit is in holding for the recovery.', 'Verdict explanation.'),
+  'baro.hint.hold': m('At or below baseline - his arrival is why. Reselling now may bring less than usual, and a later rise is not certain.', 'Verdict explanation.'),
   'baro.hint.skip': m('The plat it returns does not justify the ducats.', 'Verdict explanation.'),
   'baro.hint.unpriced': m('Cosmetic or bundle - it has no market listing, so there is no price to show.', 'Verdict explanation.'),
   'baro.thousands': m('{n}k', 'Credits in thousands.', 6),

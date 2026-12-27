@@ -39,10 +39,11 @@
   });
 
   // Only what one press fixes counts as needing a fix; advice is to check.
-  let fixable = $derived(new Set(controller.health.filter((issue) => controller.canFix(issue) || !!controller.keepRulesFor(issue)).map((issue) => issue.id)).size);
+  const pressFixes = (issue: (typeof controller.health)[number]) => !controller.uncertain(issue) && (controller.canFix(issue) || !!controller.keepRulesFor(issue));
+  let fixable = $derived(new Set(controller.health.filter(pressFixes).map((issue) => issue.id)).size);
   let issueIds = $derived(new Set(controller.health.map((issue) => issue.id)));
   // The pad starts on the first fix it can apply, so A does something.
-  let padDefault = $derived(Math.max(0, controller.health.findIndex((issue) => controller.canFix(issue) || !!controller.keepRulesFor(issue))));
+  let padDefault = $derived(Math.max(0, controller.health.findIndex(pressFixes)));
   let others = $derived(controller.orders.filter((o) => o.side !== 'buy' && !issueIds.has(o.id)));
   let listedBefore = new Set<string>();
   let unseen = $derived.by(() => {

@@ -79,17 +79,10 @@
     },
   ];
 
-  // Embedded in the desktop hand-off panel on the hosted landing: no panel
-  // chrome of its own, and the Sell tab shows the visitor's own rows (the
-  // hand-off table) instead of a sample, so the two pitches are one.
   let {
-    ownRows,
-    embedded = false,
     title = 'The rest of the app, in miniature',
     getApp = { href: '#desktop', label: '↑ get the app' },
   }: {
-    ownRows?: import('svelte').Snippet;
-    embedded?: boolean;
     /** The downloads page has no first part for "the rest of" to follow. */
     title?: string;
     /** Where the downloads are on this page. */
@@ -124,7 +117,7 @@
   // derives them from price, turnover, and bounded DE usage.
   const sell = [
     { item: 'Ash Prime Systems', tag: 'vaulted', label: 'vaulted', own: 2, score: 76, avg: 38 },
-    { item: 'Primed Continuity', tag: 'crowded', label: 'crowded', own: 1, score: 61, avg: 61 },
+    { item: 'Primed Continuity', tag: '', label: '', own: 1, score: 61, avg: 61 },
     { item: 'Nekros Prime Blueprint', tag: '', label: '', own: 4, score: 54, avg: 27 },
     { item: 'Braton Prime Receiver', tag: '', label: '', own: 6, score: 33, avg: 11 },
     { item: 'Arcane Nullifier', tag: 'slow', label: 'slow to sell', own: 3, score: 0, avg: 24 },
@@ -224,10 +217,6 @@
     {#each TABS as t (t.id)}
       {#if active === t.id}
         <div class="panel" role="tabpanel" id="frp-{t.id}" aria-labelledby="frt-{t.id}" tabindex="0">
-          {#if t.id === 'sell' && ownRows}
-            <p class="desc">{t.blurb}</p>
-            {@render ownRows()}
-          {:else}
           <p class="desc">{t.blurb}</p>
 
           <div class="mini scroll" {@attach fitTable}>
@@ -413,7 +402,6 @@
               clears 22p each - under the crack, so run it.
             </p>
           {/if}
-          {/if}
         </div>
       {/if}
     {/each}
@@ -421,9 +409,6 @@
 
 {/snippet}
 
-{#if embedded}
-  {@render railBody()}
-{:else}
 <section class="wrap tw rail-panel" aria-labelledby="feature-rail-h">
   <div class="rail">
     <h3 id="feature-rail-h">{title}</h3>
@@ -438,7 +423,6 @@
     <a href={getApp.href}>{getApp.label}</a>
   </div>
 </section>
-{/if}
 
 <style>
   /* Tab list left, panel right; the list collapses to a wrapping strip above
@@ -474,7 +458,7 @@
     text-overflow: ellipsis;
     transition: color 120ms ease;
   }
-  .tabs > button:last-child { border-bottom: none; }
+  .tabs > button:last-of-type { border-bottom: none; }
   .tabs > button:hover { color: var(--fg); background: var(--hover); }
   /* Active = inversion, not a hue - the theme's one filled surface. */
   .tabs > button.on,
@@ -543,7 +527,7 @@
       border-bottom: none;
       border-right: 1px var(--rule) var(--hairline);
     }
-    .tabs > button:last-child { border-right: none; }
+    .tabs > button:last-of-type { border-right: none; }
   }
 
   @media (prefers-reduced-motion: reduce) {

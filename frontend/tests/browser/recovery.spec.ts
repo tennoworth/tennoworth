@@ -131,7 +131,7 @@ test('a failed replacement preserves the visible saved inventory, name and age',
   await expect(page.locator('.statusbar .inv')).toContainText('Last refresh failed');
   await expect(page.locator('.workspace')).toContainText('Pyrana Prime Set');
   await page.locator('.sidebar').getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Send feedback', exact: true }).click();
+  await page.locator('.feedback-trigger').click();
   await openDiagnostics(page);
   const feedback = page.getByRole('dialog', { name: 'Send feedback' });
   await feedback.getByText('Review app-state snapshot', { exact: true }).click();

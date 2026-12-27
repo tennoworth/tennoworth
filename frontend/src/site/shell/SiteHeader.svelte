@@ -55,7 +55,7 @@
 <header data-shell class="statusbar site-strip">
   <div data-shell class="brand">
     {#if home}<h1 data-shell>TennoWorth</h1>{:else}<p data-shell class="brand-title"><a href="/">TennoWorth</a></p>{/if}
-    <span data-shell class="sub">warframe.market prices, ranked by what actually sells</span>
+    {#if !home}<span data-shell class="sub">warframe.market prices, ranked by what actually sells</span>{/if}
   </div>
   <div data-shell class="cell market">
     {#if failed}
@@ -103,11 +103,11 @@
   </details>
 </header>
 
-<!-- In the order the landing runs: the app panel, then Calendar, then Questions. -->
+<!-- In the order the landing runs: the app panel, then the guides, then Questions. -->
 {#snippet links(onclick?: () => void)}
   <a data-shell {onclick} href={home ? '#desktop' : '/desktop/'}>Desktop app{home ? ' ↓' : ''}</a>
-  <a data-shell {onclick} href={at('#calendar')}>Calendar</a>
-  <a data-shell {onclick} href={at('#faq')}>FAQ</a>
+  <a data-shell {onclick} href={at('#guides')}>Guides</a>
+  <a data-shell {onclick} href={at('#faq')}>Questions</a>
   <a data-shell {onclick} class="project-link" href="https://github.com/tennoworth/tennoworth" target="_blank" rel="noopener noreferrer">
     <svg data-shell class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
       <path data-shell d="M12 2.7a9.5 9.5 0 0 0-3 18.5c.5.1.7-.2.7-.5v-1.9c-2.8.6-3.4-1.2-3.4-1.2-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 0 1.6 1 1.6 1 .9 1.6 2.4 1.1 3 .8.1-.7.4-1.1.7-1.3-2.2-.3-4.6-1.1-4.6-4.7 0-1 .4-1.9 1-2.6-.1-.3-.4-1.3.1-2.6 0 0 .8-.3 2.7 1a9.2 9.2 0 0 1 4.9 0c1.9-1.3 2.7-1 2.7-1 .5 1.3.2 2.3.1 2.6.6.7 1 1.6 1 2.6 0 3.7-2.4 4.5-4.6 4.7.4.3.7.9.7 1.8v2.8c0 .4.2.6.7.5A9.5 9.5 0 0 0 12 2.7Z" />

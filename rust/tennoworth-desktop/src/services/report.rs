@@ -1,17 +1,19 @@
 //! Point-and-report: the picture of the app window a player marks up, the
-//! clipboard and file hand-off to a GitHub issue, and the list of issues
-//! already open about an item.
+//! private send to the maintainer, the clipboard and file hand-off to a GitHub
+//! issue, and the list of issues already open about an item.
 //!
 //! Only TennoWorth's own webview is ever captured, never the desktop or the
 //! game, and the page crops and blacks out the picture before it comes back
 //! here: what is copied or saved is exactly what the player reviewed.
 
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::sync::{mpsc, Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 
+use crate::poison::guard;
 use crate::services::market::cache::{artifact_client, read_bounded};
 
 const MAX_PICTURE_BYTES: usize = 16 * 1024 * 1024;
@@ -108,7 +110,6 @@ fn argb32_to_rgba(
     out
 }
 
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 fn encode_png(rgba: Vec<u8>, width: u32, height: u32) -> Result<Vec<u8>, String> {
     let image = image::RgbaImage::from_raw(width, height, rgba)
         .ok_or_else(|| "the picture has the wrong size".to_string())?;
@@ -349,14 +350,233 @@ fn save_into(
     })
 }
 
+/// The inbox takes a report from the review the player pressed Send on.
+const SEND_URL: &str = "https://tennoworth.app/api/feedback/report";
+/// What the inbox accepts for one picture.
+const MAX_SENT_PICTURE_BYTES: usize = 1536 * 1024;
+/// The inbox's answer to a valid report whose picture it cannot keep.
+const SEND_WITHOUT_PICTURE: u16 = 422;
+const SEND_TIMEOUT: Duration = Duration::from_secs(40);
+
+/// A reviewed report as the feedback inbox takes it. `reference` identifies it
+/// across resends, so a player who never saw an answer can press Send again.
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PrivateReport {
+    v: u8,
+    #[serde(rename = "ref")]
+    reference: String,
+    kind: String,
+    surface: String,
+    version: String,
+    os: Option<String>,
+    item: Option<String>,
+    text: String,
+    contact: Option<String>,
+    picture: Option<String>,
+}
+
+/// The inbox's answer to one press of Send.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SendAnswer {
+    status: u16,
+    /// The inbox had no room for the picture, so this answers the report alone.
+    picture_left_out: bool,
+}
+
+/// Send a reviewed report to the maintainer's private inbox, only when the
+/// player pressed Send. An error means that no answer came.
 #[tauri::command]
-pub fn show_saved_reports(app: tauri::AppHandle) -> Result<(), String> {
-    use tauri_plugin_opener::OpenerExt;
+pub async fn send_report(
+    app: tauri::AppHandle,
+    report: PrivateReport,
+) -> Result<SendAnswer, String> {
+    use tauri::Manager;
+    let url = send_url().ok_or_else(|| "This build does not send reports.".to_string())?;
+    let _sending = app.state::<Unanswered>().hold(&report);
+    send_to(&url, report).await
+}
+
+/// Reports on their way to the inbox. One still here when TennoWorth closes is
+/// saved, because nobody will see its answer.
+#[derive(Default)]
+pub struct Unanswered(Arc<Mutex<Vec<Arc<PrivateReport>>>>);
+
+struct Sending(Arc<Mutex<Vec<Arc<PrivateReport>>>>, Arc<PrivateReport>);
+
+impl Drop for Sending {
+    fn drop(&mut self) {
+        guard(&self.0).retain(|report| !Arc::ptr_eq(report, &self.1));
+    }
+}
+
+impl Unanswered {
+    fn hold(&self, report: &PrivateReport) -> Sending {
+        let report = Arc::new(report.clone());
+        guard(&self.0).push(Arc::clone(&report));
+        Sending(Arc::clone(&self.0), report)
+    }
+
+    fn save_into(&self, dir: &Path) {
+        let reports = guard(&self.0).clone();
+        for report in reports {
+            let code: String = report.reference.chars().take(8).collect();
+            let text = format!(
+                "{}\n\nReport code: {code}\nTennoWorth closed while sending this report, so it may not have arrived.\n",
+                report.text
+            );
+            let stem = file_stem(&today(), report.item.as_deref().unwrap_or("report"));
+            let png = report
+                .picture
+                .as_deref()
+                .and_then(|png_base64| picture(png_base64).ok());
+            let saved = match &png {
+                Some((png, _)) => save_into(dir, &stem, &text, Some(png))
+                    .or_else(|_| save_into(dir, &stem, &text, None)),
+                None => save_into(dir, &stem, &text, None),
+            };
+            if let Err(e) = saved {
+                tracing::error!("a report being sent could not be saved: {e}");
+            }
+        }
+    }
+}
+
+fn today() -> String {
+    jiff::Timestamp::now()
+        .to_string()
+        .chars()
+        .take(10)
+        .collect()
+}
+
+/// No longer than closing already waits for the goodbye to warframe.market.
+const KEEP_LIMIT: Duration = Duration::from_secs(3);
+
+/// Saves the reports still being sent, beside the rest of the exit work.
+pub struct Keeping(Option<(Instant, mpsc::Receiver<()>)>);
+
+pub fn keep_unanswered(app: &tauri::AppHandle) -> Keeping {
+    use tauri::Manager;
+    let Some(unanswered) = app.try_state::<Unanswered>() else {
+        return Keeping(None);
+    };
+    if guard(&unanswered.0).is_empty() {
+        return Keeping(None);
+    }
+    let reports = Unanswered(Arc::clone(&unanswered.0));
+    let app = app.clone();
+    keep(move || match reports_dir(&app) {
+        Ok(dir) => reports.save_into(&dir),
+        Err(e) => tracing::error!("a report being sent could not be saved: {e}"),
+    })
+}
+
+fn keep(save: impl FnOnce() + Send + 'static) -> Keeping {
+    let (tx, rx) = mpsc::channel();
+    let started = Instant::now();
+    let spawned = std::thread::Builder::new()
+        .name("keep-reports".into())
+        .spawn(move || {
+            save();
+            let _ = tx.send(());
+        });
+    Keeping(spawned.is_ok().then_some((started, rx)))
+}
+
+impl Keeping {
+    pub fn finish(self) {
+        self.finish_within(KEEP_LIMIT);
+    }
+
+    fn finish_within(self, limit: Duration) {
+        if let Some((started, saved)) = self.0 {
+            let _ = saved.recv_timeout(limit.saturating_sub(started.elapsed()));
+        }
+    }
+}
+
+/// Development builds and probes never reach the real inbox.
+fn send_url() -> Option<String> {
+    if cfg!(debug_assertions) {
+        return std::env::var("TENNOWORTH_FEEDBACK_URL").ok();
+    }
+    crate::services::is_user_session().then(|| SEND_URL.to_string())
+}
+
+async fn send_to(url: &str, mut report: PrivateReport) -> Result<SendAnswer, String> {
+    if let Some(png_base64) = report.picture.take() {
+        report.picture = Some(
+            tokio::task::spawn_blocking(move || sendable_picture(&png_base64))
+                .await
+                .map_err(|_| "The picture could not be read.".to_string())??,
+        );
+    }
+    let client = wfm_client::client_builder()
+        .timeout(SEND_TIMEOUT)
+        .retry(reqwest::retry::never())
+        .redirect(reqwest::redirect::Policy::none())
+        .cookie_store(false)
+        .build()
+        .map_err(|_| "Could not send the report.".to_string())?;
+    let mut status = deliver(&client, url, &report).await?;
+    let picture_left_out = status == SEND_WITHOUT_PICTURE && report.picture.take().is_some();
+    if picture_left_out {
+        status = deliver(&client, url, &report).await?;
+    }
+    Ok(SendAnswer {
+        status,
+        picture_left_out,
+    })
+}
+
+async fn deliver(
+    client: &reqwest::Client,
+    url: &str,
+    report: &PrivateReport,
+) -> Result<u16, String> {
+    client
+        .post(url)
+        .json(report)
+        .send()
+        .await
+        .map(|answer| answer.status().as_u16())
+        .map_err(|_| "Could not send the report.".to_string())
+}
+
+fn sendable_picture(png_base64: &str) -> Result<String, String> {
+    let (png, rgba) = picture(png_base64)?;
+    let png = shrink_to(png, rgba, MAX_SENT_PICTURE_BYTES)?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(png))
+}
+
+/// The same picture, made smaller until it fits.
+fn shrink_to(mut png: Vec<u8>, rgba: image::RgbaImage, limit: usize) -> Result<Vec<u8>, String> {
+    let (mut width, mut height) = rgba.dimensions();
+    while png.len() > limit {
+        if width.min(height) < 2 {
+            return Err("The picture is too large.".into());
+        }
+        width = (width * 4 / 5).max(1);
+        height = (height * 4 / 5).max(1);
+        let smaller =
+            image::imageops::resize(&rgba, width, height, image::imageops::FilterType::Triangle);
+        png = encode_png(smaller.into_raw(), width, height)?;
+    }
+    Ok(png)
+}
+
+#[tauri::command]
+pub async fn show_saved_reports(app: tauri::AppHandle) -> Result<(), String> {
     let dir = reports_dir(&app)?;
     std::fs::create_dir_all(&dir).map_err(|_| "Could not open the reports folder.".to_string())?;
-    app.opener()
-        .open_path(dir.display().to_string(), None::<&str>)
-        .map_err(|_| "Could not open the reports folder.".to_string())
+    crate::services::browser::open_folder(app, dir)
+        .await
+        .map_err(|e| {
+            tracing::warn!("could not open the reports folder: {e}");
+            "Could not open the reports folder.".to_string()
+        })
 }
 
 /// An issue by number and the day it was opened, never its title: anyone can
@@ -567,5 +787,261 @@ mod tests {
         assert!(!serde_json::to_string(&reports).unwrap().contains("evil"));
         assert_eq!(reports.items["many"].len(), MAX_ISSUES_PER_ITEM);
         assert_eq!(parse_open_reports("{garbage"), OpenReports::default());
+    }
+
+    fn report(picture: Option<String>) -> PrivateReport {
+        serde_json::from_value(serde_json::json!({
+            "v": 1, "ref": "ab".repeat(32), "kind": "wrong", "surface": "desktop",
+            "version": "0.10.118 (build 1a2b3c4)", "os": "Linux", "item": "arcane_energize",
+            "text": "It sells for 7p.", "contact": null, "picture": picture,
+        }))
+        .unwrap()
+    }
+
+    /// The contract the inbox's own tests read too.
+    #[test]
+    fn the_app_sends_what_the_inbox_takes() {
+        let shared: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../tests/fixtures/feedback.json")).unwrap();
+        for accepted in shared["accepted"].as_array().unwrap() {
+            let ours: PrivateReport = serde_json::from_value(accepted.clone()).unwrap();
+            let sent = serde_json::to_value(ours).unwrap();
+            for (field, value) in sent.as_object().unwrap() {
+                assert_eq!(value, &accepted[field], "{field}");
+            }
+        }
+        let fields = |value: &serde_json::Value| {
+            let mut names: Vec<String> = value.as_object().unwrap().keys().cloned().collect();
+            names.sort();
+            names
+        };
+        assert_eq!(
+            fields(&serde_json::to_value(report(None)).unwrap()),
+            fields(&shared["accepted"][0])
+        );
+        let limits = &shared["limits"];
+        assert_eq!(limits["picture_bytes"], MAX_SENT_PICTURE_BYTES);
+        assert_eq!(limits["picture_side"], MAX_PICTURE_SIDE);
+        assert_eq!(limits["text_bytes"], MAX_TEXT_BYTES);
+        assert_eq!(
+            shared["answers"]["send_without_picture"],
+            SEND_WITHOUT_PICTURE
+        );
+    }
+
+    type Received = (String, serde_json::Value);
+
+    /// Answers one request with each status and hands back what arrived.
+    fn inbox(answers: &'static [&'static str]) -> (String, std::thread::JoinHandle<Vec<Received>>) {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!(
+            "http://{}/api/feedback/report",
+            listener.local_addr().unwrap()
+        );
+        let served = std::thread::spawn(move || {
+            let mut received = Vec::new();
+            for status in answers {
+                let (mut socket, _) = listener.accept().unwrap();
+                socket
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let mut head = Vec::new();
+                while !head.ends_with(b"\r\n\r\n") {
+                    let mut byte = [0];
+                    socket.read_exact(&mut byte).unwrap();
+                    head.extend(byte);
+                }
+                let head = String::from_utf8(head).unwrap().to_lowercase();
+                let length: usize = head
+                    .lines()
+                    .find_map(|line| line.strip_prefix("content-length: "))
+                    .unwrap()
+                    .parse()
+                    .unwrap();
+                let mut body = vec![0; length];
+                socket.read_exact(&mut body).unwrap();
+                write!(
+                    socket,
+                    "HTTP/1.1 {status}\r\nLocation: http://127.0.0.1:1/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                )
+                .unwrap();
+                received.push((head, serde_json::from_slice(&body).unwrap()));
+            }
+            listener.set_nonblocking(true).unwrap();
+            std::thread::sleep(Duration::from_millis(200));
+            assert!(listener.accept().is_err(), "an unexpected extra request");
+            received
+        });
+        (url, served)
+    }
+
+    fn answer(status: u16, picture_left_out: bool) -> SendAnswer {
+        SendAnswer {
+            status,
+            picture_left_out,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_sent_report_carries_the_review_and_no_identity() {
+        let (url, served) = inbox(&["204 No Content"]);
+        assert_eq!(
+            send_to(&url, report(Some(png_of(4, 3)))).await.unwrap(),
+            answer(204, false)
+        );
+        let received = served.join().unwrap();
+        let (head, body) = &received[0];
+        for header in ["cookie:", "authorization:", "user-agent:", "referer:"] {
+            assert!(!head.contains(header), "{header}");
+        }
+        assert_eq!(
+            *body,
+            serde_json::to_value(report(Some(png_of(4, 3)))).unwrap()
+        );
+    }
+
+    #[tokio::test]
+    async fn an_outage_or_a_redirect_is_reported_and_never_followed_or_retried() {
+        for (answers, status) in [
+            (&["503 Service Unavailable"], 503),
+            (&["302 Found"], 302),
+            (&["409 Conflict"], 409),
+            (&["429 Too Many Requests"], 429),
+        ] {
+            let (url, served) = inbox(answers);
+            assert_eq!(
+                send_to(&url, report(Some(png_of(4, 3)))).await.unwrap(),
+                answer(status, false)
+            );
+            served.join().unwrap();
+        }
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", closed.local_addr().unwrap());
+        drop(closed);
+        assert!(send_to(&url, report(None)).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_picture_the_inbox_cannot_keep_is_left_out_of_one_resend() {
+        for (answers, status) in [
+            (&["422 Unprocessable Entity", "204 No Content"], 204),
+            (
+                &["422 Unprocessable Entity", "503 Service Unavailable"],
+                503,
+            ),
+            (
+                &["422 Unprocessable Entity", "422 Unprocessable Entity"],
+                422,
+            ),
+        ] {
+            let (url, served) = inbox(answers);
+            assert_eq!(
+                send_to(&url, report(Some(png_of(4, 3)))).await.unwrap(),
+                answer(status, true)
+            );
+            let received = served.join().unwrap();
+            assert!(received[0].1["picture"].is_string());
+            // The same reference and everything else, without the picture.
+            assert_eq!(received[1].1, serde_json::to_value(report(None)).unwrap());
+        }
+
+        let (url, served) = inbox(&["422 Unprocessable Entity"]);
+        assert_eq!(
+            send_to(&url, report(None)).await.unwrap(),
+            answer(422, false)
+        );
+        served.join().unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_report_still_being_sent_when_the_app_closes_is_saved() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let unanswered = Unanswered::default();
+        let mut sent = report(Some(png_of(4, 3)));
+        sent.contact = Some("tenno".into());
+        let dir = tempfile::tempdir().unwrap();
+        {
+            let _sending = unanswered.hold(&sent);
+            let waiting = send_to(&url, sent.clone());
+            assert!(tokio::time::timeout(Duration::from_millis(200), waiting)
+                .await
+                .is_err());
+            unanswered.save_into(dir.path());
+        }
+        let files: Vec<PathBuf> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|file| file.unwrap().path())
+            .collect();
+        assert_eq!(files.len(), 2, "{files:?}");
+        let with = |ending: &str| {
+            let path = files.iter().find(|p| p.extension().unwrap() == ending);
+            std::fs::read(path.unwrap()).unwrap()
+        };
+        let text = String::from_utf8(with("txt")).unwrap();
+        assert!(text.contains(&sent.text));
+        assert!(text.contains("Report code: abababab\n") && text.contains("may not have arrived"));
+        assert!(!text.contains(sent.contact.as_deref().unwrap()));
+        assert_eq!(
+            base64::engine::general_purpose::STANDARD.encode(with("png")),
+            sent.picture.unwrap()
+        );
+
+        // Answered: nothing is left to save.
+        let later = tempfile::tempdir().unwrap();
+        unanswered.save_into(later.path());
+        assert_eq!(std::fs::read_dir(later.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn closing_waits_for_the_copy_but_not_for_a_stuck_disk() {
+        let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let saved = Arc::clone(&done);
+        keep(move || {
+            std::thread::sleep(Duration::from_millis(100));
+            saved.store(true, std::sync::atomic::Ordering::SeqCst);
+        })
+        .finish_within(Duration::from_secs(30));
+        assert!(done.load(std::sync::atomic::Ordering::SeqCst));
+
+        let (release, stuck) = mpsc::channel::<()>();
+        let started = Instant::now();
+        keep(move || {
+            let _ = stuck.recv_timeout(Duration::from_secs(20));
+        })
+        .finish_within(Duration::from_millis(50));
+        assert!(started.elapsed() < Duration::from_secs(10));
+        let _ = release.send(());
+    }
+
+    #[test]
+    fn tests_and_development_builds_have_no_inbox_by_default() {
+        assert_ne!(send_url().as_deref(), Some(SEND_URL));
+    }
+
+    #[test]
+    fn a_picture_over_the_limit_shrinks_and_keeps_its_shape() {
+        // Noise does not compress, so this is well over the limit.
+        let mut seed = 1u32;
+        let rgba = image::RgbaImage::from_fn(1600, 800, |_, _| {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            image::Rgba([
+                (seed >> 24) as u8,
+                (seed >> 16) as u8,
+                (seed >> 8) as u8,
+                255,
+            ])
+        });
+        let png = encode_png(rgba.clone().into_raw(), 1600, 800).unwrap();
+        assert!(png.len() > MAX_SENT_PICTURE_BYTES);
+        let small = shrink_to(png, rgba, MAX_SENT_PICTURE_BYTES).unwrap();
+        assert!(small.len() <= MAX_SENT_PICTURE_BYTES);
+        let decoded = image::load_from_memory(&small).unwrap();
+        assert!(decoded.width() < 1600);
+        assert!(decoded.width().abs_diff(decoded.height() * 2) <= 4);
+
+        let already_small = png_of(4, 3);
+        assert_eq!(sendable_picture(&already_small).unwrap(), already_small);
     }
 }

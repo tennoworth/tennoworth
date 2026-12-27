@@ -145,7 +145,11 @@ pub struct Keep {
     /// Copies of every unranked item kept back.
     #[serde(default)]
     pub reserve_copies: u32,
-    /// Copies of a named item kept back on top of the leveled ones.
+    /// Whether as many ranked copies of each mod and arcane are kept as well,
+    /// all ranks above 0 together and apart from the unranked ones.
+    #[serde(default)]
+    pub ranked: bool,
+    /// Unranked copies of a named item kept back on top of the leveled ones.
     #[serde(default)]
     pub reserves: BTreeMap<String, u32>,
     /// A set whose recipe's parts are kept back.
@@ -389,6 +393,10 @@ impl Issue {
 pub struct KeptListing {
     pub slug: String,
     pub subtype: Option<String>,
+    /// Set for an order of ranked copies.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub rank: Option<u32>,
     pub listed: u32,
     /// The most this order can list and leave every kept copy and every
     /// other listing alone.
@@ -635,6 +643,34 @@ fn requirements(input: &HoldingsInput, issues: &mut Vec<Issue>) -> (BTreeMap<Str
     }
 }
 
+/// Ranked copies by item and rank: how many are owned, and how many of those
+/// cannot be traded.
+type RankedCopies<'a> = BTreeMap<(&'a str, u32), (u32, u32)>;
+
+/// Spare ranked copies kept, by item and rank, empty unless the player keeps
+/// ranked copies too. The number then applies to an item's ranked copies on
+/// their own, beside the unranked ones it already keeps. Copies in use count
+/// toward it first, since the player has those anyway; then the highest rank
+/// is kept, which cost the most Endo or duplicates to make.
+fn ranked_kept<'a>(keep: &Keep, copies: &RankedCopies<'a>) -> BTreeMap<(&'a str, u32), u32> {
+    let mut spares = BTreeMap::new();
+    if !keep.ranked {
+        return spares;
+    }
+    let mut left = BTreeMap::<&str, u32>::new();
+    for ((slug, _), (_, in_use)) in copies {
+        let left = left.entry(*slug).or_insert(keep.reserve_copies);
+        *left = left.saturating_sub(*in_use);
+    }
+    for ((slug, rank), (owned, in_use)) in copies.iter().rev() {
+        let left = left.entry(*slug).or_default();
+        let kept = owned.saturating_sub(*in_use).min(*left);
+        *left -= kept;
+        spares.insert((*slug, *rank), kept);
+    }
+    spares
+}
+
 fn sum(values: impl Iterator<Item = u32>) -> u32 {
     values.fold(0, u32::saturating_add)
 }
@@ -677,6 +713,16 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
             row.estimated = None;
         }
     };
+
+    let mut ranked_owned = RankedCopies::new();
+    for row in &input.rows {
+        if let Some(rank) = row.rank {
+            let slot = ranked_owned.entry((row.slug.as_str(), rank)).or_default();
+            slot.0 = slot.0.saturating_add(row.count);
+            slot.1 = slot.1.saturating_add(unavailable(input, row));
+        }
+    }
+    let ranked_kept = ranked_kept(&input.keep, &ranked_owned);
 
     let mut items = BTreeMap::<String, Allocation>::new();
     let mut unranked = BTreeMap::<&str, (u32, u32)>::new();
@@ -751,16 +797,8 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
         }
     }
 
-    let mut ranked_owned = BTreeMap::<(&str, u32), (u32, u32)>::new();
-    for row in &input.rows {
-        if let Some(rank) = row.rank {
-            let slot = ranked_owned.entry((row.slug.as_str(), rank)).or_default();
-            slot.0 = slot.0.saturating_add(row.count);
-            slot.1 = slot.1.saturating_add(unavailable(input, row));
-        }
-    }
     let mut ranked = BTreeMap::<String, BTreeMap<u32, Allocation>>::new();
-    for ((slug, rank), (owned, in_use)) in ranked_owned {
+    for (&(slug, rank), &(owned, in_use)) in &ranked_owned {
         let rank_listed = listed.as_ref().map(|l| {
             l.ranked
                 .get(slug)
@@ -768,7 +806,13 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
                 .copied()
                 .unwrap_or(0)
         });
-        let mut row = allocate(owned, in_use, 0, 0, rank_listed);
+        let mut row = allocate(
+            owned,
+            in_use,
+            0,
+            ranked_kept.get(&(slug, rank)).copied().unwrap_or(0),
+            rank_listed,
+        );
         settle(&mut row);
         if !known(slug) {
             row.estimated = None;
@@ -803,7 +847,11 @@ pub fn holdings(input: &HoldingsInput) -> Holdings {
     let kept_listings = listed
         .as_ref()
         .filter(|_| !goal_unresolved)
-        .map(|listed| kept(input, listed, &items, &unavailable_by_slug))
+        .map(|listed| {
+            let mut kept = kept(input, listed, &items, &unavailable_by_slug);
+            kept.extend(kept_ranked(&ranked, &ranked_owned));
+            kept
+        })
         .unwrap_or_default();
     // A set order that lists kept copies keeps only what fits: a send at
     // its full quantity would be refused, and the review must not open at
@@ -912,9 +960,35 @@ fn kept(
             (quantity > fits && quantity <= alone).then(|| KeptListing {
                 slug: slug.clone(),
                 subtype: subtype.cloned(),
+                rank: None,
                 listed: quantity,
                 fits: fits.min(room),
                 overlisted,
+            })
+        })
+        .collect()
+}
+
+/// Own orders of ranked copies that list spares the keep number holds: they
+/// fit the copies not in use, but not the ones left beside what is kept.
+fn kept_ranked(
+    ranked: &BTreeMap<String, BTreeMap<u32, Allocation>>,
+    copies: &RankedCopies,
+) -> Vec<KeptListing> {
+    ranked
+        .iter()
+        .flat_map(|(slug, ranks)| ranks.iter().map(move |(rank, row)| (slug, *rank, row)))
+        .filter_map(|(slug, rank, row)| {
+            let (_, in_use) = copies.get(&(slug.as_str(), rank))?;
+            let listed = row.listed?;
+            let fits = row.owned.saturating_sub(row.protected);
+            (listed > fits && listed <= row.owned.saturating_sub(*in_use)).then(|| KeptListing {
+                slug: slug.clone(),
+                subtype: None,
+                rank: Some(rank),
+                listed,
+                fits,
+                overlisted: false,
             })
         })
         .collect()
@@ -1037,7 +1111,7 @@ impl SendRefusal {
             Self::NoRankedCopies { slug, rank } => format!(
                 "{slug} rank {rank}: no confirmed ranked copies for this listing. Scan again."
             ),
-            Self::RankedOver { slug, rank } => format!("{slug} rank {rank}: the batch would list copies in use or already listed. Scan and review again."),
+            Self::RankedOver { slug, rank } => format!("{slug} rank {rank}: the batch would list copies in use, kept or already listed. Scan and review again."),
             Self::NoInventory { slug } => format!("{slug}: no confirmed inventory for this listing."),
             Self::Over { slug } => format!("{slug}: the batch would list kept or already listed copies. Scan and review again."),
             Self::RowOver { slug, subtype } => match subtype {
@@ -1432,6 +1506,46 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Keeping ranked copies too only ever holds more back: it frees no copy
+    /// that was kept without it, ranked or not, listed or not.
+    #[test]
+    fn keeping_ranked_copies_never_offers_a_copy_kept_without_it() {
+        let mut held_more = 0;
+        for case in cases() {
+            for reserve in [case.input.keep.reserve_copies, 1, 3] {
+                let keep = |ranked| {
+                    let mut input = case.input.clone();
+                    input.keep.reserve_copies = reserve;
+                    input.keep.ranked = ranked;
+                    let held = holdings(&input);
+                    (input, held)
+                };
+                let ((off, without), (on, with)) = (keep(false), keep(true));
+                let name = format!("{}, keeping {reserve}", case.name);
+                assert_eq!(with.items, without.items, "{name}: unranked copies");
+                for row in &case.input.rows {
+                    let (a, b) = (&with.rows[&row.key], &without.rows[&row.key]);
+                    assert!(
+                        a.free <= b.free && a.estimated <= b.estimated,
+                        "{name}: {} offers {:?}, {:?} without",
+                        row.key,
+                        a.free,
+                        b.free
+                    );
+                    held_more += u32::from(a.free < b.free);
+                    for quantity in 1..=row.count.min(6) {
+                        let send = [send_of(row, quantity)];
+                        assert!(
+                            check_send(&on, &send).is_err() || check_send(&off, &send).is_ok(),
+                            "{name}: {send:?} is accepted only with ranked copies kept"
+                        );
+                    }
+                }
+            }
+        }
+        assert!(held_more > 0, "no case has a ranked copy to keep");
     }
 
     fn send_of(row: &HeldRow, quantity: u32) -> Send {

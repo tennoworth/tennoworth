@@ -61,8 +61,7 @@ describe('SettingsPanel', () => {
       updateOverlaySettings: async (next: OverlaySettings) => next,
       setupOverlayCapture: async () => ({ ...status, state: 'watching' }),
       getDiagnostics: async () => ({ available: false, enabled: false, saved: false, entries: [] }),
-      getUsagePreferences: async () => ({ enabled: false, available: false }),
-      getPriceReportPreferences: async () => ({ enabled: false, available: false, sent_this_week: 0 }),
+      getSharing: async () => ({ level: 'nothing', available: false, chosen: false, count: false, prices: false, rivens: false, diagnostics: false, sent_this_week: 0, blocked: [], unsaved: null }),
     } as unknown as DesktopCapabilities;
     return { transport, overlayStatus, resolve, reject, status };
   }
@@ -179,9 +178,7 @@ describe('SettingsPanel', () => {
   function overlayTransport(settings: OverlaySettings, updateOverlaySettings = vi.fn(async (next: OverlaySettings) => next)) {
     return {
       getDiagnostics: async () => ({ available: false, enabled: false, saved: false, entries: [] }),
-      getUsagePreferences: vi.fn(async () => ({ enabled: false, available: true })),
-      getPriceReportPreferences: vi.fn(async () => ({ enabled: false, available: true, sent_this_week: 0 })),
-      setUsagePreferences: vi.fn(async (enabled: boolean) => ({ enabled, available: true })),
+      getSharing: async () => ({ level: 'nothing', available: true, chosen: false, count: false, prices: false, rivens: false, diagnostics: false, sent_this_week: 0, blocked: [], unsaved: null }),
       getOverlaySettings: vi.fn(async () => settings),
       updateOverlaySettings,
       overlayStatus: vi.fn(async () => ({ state: 'disabled', backend: 'x11-window', presentationBackend: 'tauri-window', placement: 'anchored', ocrReady: true, ocrLanguage: 'en' })),
@@ -236,8 +233,7 @@ describe('SettingsPanel', () => {
     const updateOverlaySettings = vi.fn(async (next: OverlaySettings) => next);
     const transport = {
       getDiagnostics: async () => ({ available: false, enabled: false, saved: false, entries: [] }),
-      getUsagePreferences: vi.fn(async () => ({ enabled: false, available: true })),
-      getPriceReportPreferences: vi.fn(async () => ({ enabled: false, available: true, sent_this_week: 0 })),
+      getSharing: async () => ({ level: 'nothing', available: true, chosen: false, count: false, prices: false, rivens: false, diagnostics: false, sent_this_week: 0, blocked: [], unsaved: null }),
       getOverlaySettings: vi.fn(async () => settings),
       updateOverlaySettings,
       overlayStatus: vi.fn(async () => ({ state: 'watching', backend: 'x11-window', presentationBackend: 'tauri-window', placement: 'anchored', ocrReady: true, ocrLanguage: 'en', ocrLanguageNote: note })),
@@ -737,8 +733,7 @@ function pollingTransportForSections() {
     getOverlaySettings: async () => settings,
     overlayStatus: async () => ({ state: 'disabled', backend: 'x11-window', presentationBackend: 'tauri-window', placement: 'anchored', ocrReady: true, ocrLanguage: 'en' }),
     getDiagnostics: async () => ({ available: false, enabled: false, saved: false, entries: [] }),
-    getUsagePreferences: async () => ({ enabled: false, available: false }),
-    getPriceReportPreferences: async () => ({ enabled: false, available: false, sent_this_week: 0 }),
+    getSharing: async () => ({ level: 'nothing', available: false, chosen: false, count: false, prices: false, rivens: false, diagnostics: false, sent_this_week: 0, blocked: [], unsaved: null }),
   } as unknown as DesktopCapabilities;
 }
 

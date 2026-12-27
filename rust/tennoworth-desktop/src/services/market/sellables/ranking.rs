@@ -59,7 +59,7 @@ pub fn rank_sellables(
         let score = sell_priority::score_row_weighted(
             sellable as f64,
             &priced,
-            usage.resolve(&slug).0.map(|u| u.share),
+            usage.resolve(&slug).weight(),
         );
         if score.sell_score <= 0.0 {
             continue;

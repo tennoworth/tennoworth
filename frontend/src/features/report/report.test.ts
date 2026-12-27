@@ -1,12 +1,13 @@
 /// <reference types="node" />
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import inbox from '../../../../tests/fixtures/feedback.json';
 import {
-  alreadyReported, boxMark, collectRegions, commentText, cropRect, factsMarkdown, fileDate, issueLink, MAX_LINK, pointableRoot, privateRects,
+  alreadyReported, boxMark, newReportRef, privateReport, REPORT_TYPES, sendOutcome, collectRegions, commentText, cropRect, factsMarkdown, fileDate, issueLink, MAX_LINK, pointableRoot, privateRects,
   regionsAt, reportText, rowFacts, type IssueFields,
 } from './report';
 
-const VIEWPORT = { w: 1360, h: 820 };
+const VIEWPORT = { x: 0, y: 0, w: 1360, h: 820 };
 
 // jsdom has no layout: each element gets the rectangle the test gives it.
 function place(el: Element, x: number, y: number, w: number, h: number) {
@@ -101,6 +102,14 @@ describe('what the app knew about a row', () => {
     expect(rowFacts(document.querySelector('tbody tr') as HTMLTableRowElement)).toEqual([{ key: 'Item', value: 'A' }, { key: 'Qty', value: '', private: true }]);
   });
 
+  it('measures from the window, not from the transparent margin around it', () => {
+    sellTable();
+    expect(privateRects(document.body, { x: 14, y: 10, w: 600, h: 150 })).toEqual([
+      { x: 427, y: 90, w: 173, h: 30 },
+      { x: 427, y: 130, w: 173, h: 20 },
+    ]);
+  });
+
   it('finds the private rectangles to black out', () => {
     sellTable();
     expect(privateRects(document.body, VIEWPORT)).toEqual([
@@ -134,7 +143,7 @@ describe('the picture', () => {
   });
 
   it('is the whole window without marks', () => {
-    expect(cropRect([], VIEWPORT)).toEqual({ x: 0, y: 0, ...VIEWPORT });
+    expect(cropRect([], VIEWPORT)).toEqual(VIEWPORT);
   });
 });
 
@@ -292,4 +301,87 @@ describe('already reported', () => {
 
 it('names the saved file by the local date', () => {
   expect(fileDate(new Date(2026, 11, 5, 23, 59))).toBe('2026-12-05');
+});
+
+describe('a report sent to the private inbox', () => {
+  const fields: IssueFields = {
+    type: 'wrong', item: { slug: 'arcane_energize', name: 'Arcane Energize' }, subject: 'Row', note: 'sells for 7p',
+    groups: [{ title: 'Mark 1', facts: [{ key: 'Low ask', value: '62p' }, { key: 'Seller', value: 'SomePlayer123', private: true }] }],
+    surface: 'Desktop app', version: '0.10.118 (build 1a2b3c4)', os: 'Linux',
+  };
+
+  it('carries the note and the facts, never a private value or a GitHub link', () => {
+    const ref = newReportRef();
+    expect(ref).toMatch(/^[0-9a-f]{64}$/);
+    expect(newReportRef()).not.toBe(ref);
+    const sent = privateReport(fields, { ref, surface: 'desktop', contact: '  tenno ', picture: 'cGljdHVyZQ==' });
+    expect(sent).toEqual({ v: 1, ref, kind: 'wrong', surface: 'desktop', version: '0.10.118 (build 1a2b3c4)', os: 'Linux', item: 'arcane_energize', text: reportText(fields), contact: 'tenno', picture: 'cGljdHVyZQ==' });
+    expect(sent.text).toContain('sells for 7p');
+    expect(sent.text).toContain('Low ask: 62p');
+    expect(sent.text).not.toMatch(/SomePlayer123|github/i);
+  });
+
+  it('leaves out what the player did not give', () => {
+    expect(privateReport({ ...fields, item: undefined, os: null }, { ref: 'a', surface: 'website', contact: ' ', picture: null })).toMatchObject({ os: null, item: null, contact: null, picture: null });
+  });
+
+  it('counts a report kept by an earlier press as sent, and never an unclear answer', () => {
+    expect([204, 409].map((status) => sendOutcome(status, false))).toEqual(['sent', 'sent']);
+    expect([400, 413, 422].map((status) => sendOutcome(status, false))).toEqual(['refused', 'refused', 'refused']);
+    expect(sendOutcome(429, false)).toBe('busy');
+    expect([null, 200, 302, 404, 408, 500, 503].map((status) => sendOutcome(status, false))).toEqual(Array(7).fill('unconfirmed'));
+  });
+
+  // The contract the inbox's own tests read too.
+  it('sends what the inbox takes, within its limits', () => {
+    const long = privateReport({ ...fields, version: 'v'.repeat(200), os: 'o'.repeat(200) }, { ref: newReportRef(), surface: 'desktop', contact: 'c'.repeat(200), picture: null });
+    expect(Object.keys(long).sort()).toEqual(Object.keys(inbox.accepted[0]).sort());
+    expect({ contact: long.contact?.length, version: long.version.length, os: long.os?.length })
+      .toEqual({ contact: inbox.limits.contact_chars, version: inbox.limits.version_chars, os: inbox.limits.os_chars });
+    expect(REPORT_TYPES).toEqual(inbox.kinds);
+    expect(inbox.accepted.map((report) => report.surface)).toEqual(['desktop', 'website']);
+    expect(inbox.accepted.map((report) => report.v)).toEqual([long.v, long.v]);
+  });
+
+  it('gives every answer of the inbox its meaning', () => {
+    const meaning = Object.fromEntries(Object.entries(inbox.answers).map(([name, status]) => [name, sendOutcome(status, false)]));
+    expect(meaning).toEqual({
+      kept: 'sent', already_kept: 'sent', invalid: 'refused', too_large: 'refused', send_without_picture: 'refused', too_many: 'busy', unavailable: 'unconfirmed',
+    });
+  });
+
+  it('never calls an edited resend sent when an earlier version is what was kept', () => {
+    expect(sendOutcome(409, true)).toBe('earlier');
+    expect(sendOutcome(204, true)).toBe('sent');
+  });
+
+  it('shortens a note of any length without splitting an emoji', () => {
+    for (const type of ['wrong', 'broke', 'idea'] as const) {
+      for (let length = 0; length < 60; length += 1) {
+        const note = `${'я'.repeat(length)}${'Цена 🙂 не та 🎉. '.repeat(120)}`;
+        const { url } = issueLink({ ...fields, type, item: undefined, subject: '', note });
+        expect(url.length).toBeLessThanOrEqual(MAX_LINK);
+        expect(url).toContain('template=');
+        expect(decodeURIComponent(url)).not.toContain('\uFFFD');
+      }
+    }
+  });
+
+  it('survives half an emoji in anything the player typed or pasted', () => {
+    const broken = { ...fields, note: `cut \uD83D here ${'x'.repeat(4000)}` };
+    expect(issueLink(broken).url).toContain('template=wrong-number.yml');
+    const sent = privateReport(broken, { ref: 'a', surface: 'desktop', contact: 'tenno\uDE42', picture: null });
+    expect(sent.contact).toBe('tenno\uFFFD');
+    for (const text of [sent.text, sent.contact!, commentText(broken)]) expect(() => encodeURIComponent(text)).not.toThrow();
+    expect(privateReport(fields, { ref: 'a', surface: 'desktop', contact: `${'x'.repeat(63)}🙂`, picture: null }).contact).toBe('x'.repeat(63));
+  });
+
+  it('still offers GitHub when the filled-in link cannot be built', () => {
+    vi.stubGlobal('URLSearchParams', class { constructor() { throw new Error('no link'); } });
+    try {
+      expect(issueLink(fields)).toEqual({ url: 'https://github.com/tennoworth/tennoworth/issues/new/choose', trimmed: true, stateLeftOut: false });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

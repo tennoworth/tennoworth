@@ -9,6 +9,7 @@ export type Evaluate = (request: DomainRequest) => DomainResponse;
 export interface PreviewProtection {
   plan: ProtectionPlan;
   reserveCopies: number;
+  keepRanked: boolean;
   /** The snapshot the preview treats as its latest scan; null for none. */
   snapshotId: number | null;
   /** The account's sell orders, or null with the reason they are unread. */
@@ -48,7 +49,7 @@ function holdings(evaluate: Evaluate, market: Market, account: PreviewProtection
   const input: HoldingsInput = {
     rows, items, recipes, scan,
     window: { given: {}, settling: {}, received: [], unnamed: false },
-    keep: { reserve_copies: account.reserveCopies, reserves: account.plan.reserves, goal: account.plan.goal },
+    keep: { reserve_copies: account.reserveCopies, ranked: account.keepRanked, reserves: account.plan.reserves, goal: account.plan.goal },
     orders: latest ? account.orders : null,
     orders_error: account.ordersError ?? null,
     // The sample's orders were read before its scan began, but for those it
@@ -96,7 +97,7 @@ export function previewProtection(evaluate: Evaluate, market: Market, account: P
   // rows the view sends.
   const listings = scan === 'latest' ? holdings(evaluate, market, account, asScanned(market, scanned), scan) : held;
   return {
-    plan: account.plan, snapshot_id: latest ? account.snapshotId : null,
+    plan: account.plan, keep_ranked: account.keepRanked, snapshot_id: latest ? account.snapshotId : null,
     items: held.items, ranked: held.ranked as ProtectionState['ranked'], issues: held.issues,
     goal_unresolved: held.goal_unresolved, conflicts: listings.conflicts, may_conflict: listings.may_conflict, listings_unchecked: listings.listings_unchecked, listings_checked: listings.listings_checked, unchecked_why: listings.unchecked_why,
     rows: held.rows, protectable: held.protectable, unknown: held.unknown, unchecked: held.unchecked,

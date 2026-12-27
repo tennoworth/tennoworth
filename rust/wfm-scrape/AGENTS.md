@@ -34,6 +34,11 @@ cycle, with the descriptive UA, and never from a visitor's browser.
   `None` otherwise. ~87% of relic reward refs resolve; the rest (Forma, Kuva,
   Exilus adapters) are genuinely untradeable and *should* stay unresolved. A
   wrong price is worse than no price.
+- **A trader's relic has one lookup, `StoreCatalog`.** `path_to_info` holds no
+  relics, so Varzia's and Baro's are named through warframestat's item list.
+  What stays unmatched is published by path: `resurgence_current.unmatched`
+  (left out, never cut, past 64 paths) and Baro's rows with a `unique` but no
+  `slug`.
 - **New items reach `path_to_info` through warframe.market's `gameRef`.**
   warframestat lags each content update by days; WFM lists the item with its
   exact DE path from day one. `add_game_ref_paths` adds every path
@@ -116,7 +121,11 @@ refresh from (the frontend checks they give the same page data), and
 The snapshot also carries `handoff_sample`, the homepage's three hand-off
 rows with sample owned counts, picked and scored with `market-domain`'s sell
 score (`pipeline/handoff.rs`) so the site has no copy of the formula; the
-strip falls back to its static sample when the field is absent.
+sample inventory is left out when the field is absent.
+`sell_board` is the desktop's Sell now or Wait answer for every item and the
+homepage's two lists (`market_domain::board`). It reads the `history.json` the
+previous `history` run left beside the output; a missing or unreadable one
+costs the year-high reason and a few answers, never the build.
 An item's figures describe its busiest variant. An unranked item, other than
 a relic, with two or more variants (fish sizes) also carries `by_subtype`:
 each variant's figures from the orders and statistics already fetched, so

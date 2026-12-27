@@ -61,9 +61,9 @@ const PROBE_JS: &str = r#"(function(){
   }
   function checkDomain() {
     R.domainOperations = [];
-    return invk('get_usage_preferences').then(function(status){
-      if (!status || status.enabled !== false || status.available !== false) throw new Error('Probe usage reporting was not disabled');
-      return invk('set_usage_preferences', { enabled: true });
+    return invk('get_sharing').then(function(status){
+      if (!status || status.level !== 'nothing' || status.available !== false) throw new Error('Probe usage reporting was not disabled');
+      return invk('set_sharing_level', { level: 'diagnostics' });
     }).then(function(result){
       if (typeof result !== 'string' || result.indexOf('ERR:') !== 0) throw new Error('Probe allowed usage opt-in');
       return invk('get_setting', { key: 'usage.daily-v1' });
@@ -385,13 +385,13 @@ const PROBE_JS: &str = r#"(function(){
         return invkE('save_protection_plan', { plan: { reserves: { accelerated_blast: -1 }, goal: null } });
       }).then(function(invalid){
         if (invalid.ok) throw new Error('Native protection accepted a negative reserve');
-        return invkE('save_protection_plan', { plan: null, keepCopies: 3 });
+        return invkE('save_protection_plan', { plan: null, keepCopies: 3, keepRanked: true });
       }).then(function(copies){
         if (!copies.ok) throw new Error('Copies of every item did not save with the keep rules');
         return invk('get_keep_settings');
       }).then(function(saved){
-        if (saved.keep_copies !== 3 || !saved.plan || saved.plan.goal !== null) throw new Error('The keep rules save did not store the copies of every item');
-        return invkE('save_protection_plan', { plan: { reserves: {}, goal: null }, keepCopies: 0 });
+        if (saved.keep_copies !== 3 || saved.keep_ranked !== true || !saved.plan || saved.plan.goal !== null) throw new Error('The keep rules save did not store the copies of every item');
+        return invkE('save_protection_plan', { plan: { reserves: {}, goal: null }, keepCopies: 0, keepRanked: false });
       }).then(function(cleared){ if (!cleared.ok) throw new Error('Probe protection cleanup failed'); });
     }); })
     // Rank the imported snapshot x bundled market; clean data dir = deterministic 3-item ranking.

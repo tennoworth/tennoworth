@@ -39,7 +39,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 2560, height: 1440 });
     await page.goto('/');
     await expect(page.locator('.statement')).toBeVisible();
-    const type = await page.locator('.lookup input').first().evaluate(() => ({
+    const type = await page.locator('.desk input').first().evaluate(() => ({
       ui: getComputedStyle(document.documentElement).getPropertyValue('--font-ui'),
       caption: parseFloat(getComputedStyle(document.documentElement).fontSize) * parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--text-caption')),
     }));

@@ -1,25 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { crowdedBook } from './book-depth';
+import { crowdAsk } from './book-depth';
 
-describe('crowdedBook', () => {
-  it('flags twenty asks within a tenth of the cheapest five', () => {
-    expect(crowdedBook({ low5_avg: 69, low20_avg: 70, sells: 50 })).toBe(true);
-    expect(crowdedBook({ low5_avg: 50, low20_avg: 55, sells: 20 })).toBe(true);
-    expect(crowdedBook({ low5_avg: 50, low20_avg: 50 * 1.1, sells: 20 })).toBe(true);
+const BOOK = { low5_avg: 59.8, low20_avg: 62.2, sells: 72 };
+
+describe('crowdAsk', () => {
+  it('gives the ask to match while the price stands above it', () => {
+    expect(crowdAsk(62, null, 59, BOOK)).toBe(59);
+    expect(crowdAsk(59, null, 59, BOOK)).toBeNull();
+    expect(crowdAsk(50, null, 59, BOOK)).toBeNull();
   });
 
-  it('leaves a steep book alone', () => {
-    expect(crowdedBook({ low5_avg: 50, low20_avg: 55.5, sells: 40 })).toBe(false);
+  it('reads a lot by its total', () => {
+    expect(crowdAsk(380, 6, 59, BOOK)).toBe(354);
+    expect(crowdAsk(354, 6, 59, BOOK)).toBeNull();
   });
 
-  it('needs twenty asks to call it a queue', () => {
-    expect(crowdedBook({ low5_avg: 50, low20_avg: 50, sells: 19 })).toBe(false);
-  });
-
-  it('says nothing without the figures', () => {
-    expect(crowdedBook({ low5_avg: 50, low20_avg: 0, sells: 40 })).toBe(false);
-    expect(crowdedBook({ low5_avg: 0, low20_avg: 0, sells: 40 })).toBe(false);
-    expect(crowdedBook({ low5_avg: 26.4, low20_avg: 21.5, sells: 22 })).toBe(false);
-    expect(crowdedBook(undefined)).toBe(false);
+  it('says nothing of a book it does not know', () => {
+    expect(crowdAsk(62, null, 59, undefined)).toBeNull();
+    expect(crowdAsk(62, null, 59, { low5_avg: 59.8, sells: 72 } as never)).toBeNull();
+    expect(crowdAsk(62, null, null, BOOK)).toBeNull();
   });
 });

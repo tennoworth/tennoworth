@@ -20,5 +20,7 @@ disallowed-methods = [
     { path = "reqwest::blocking::get", reason = "builds a client without installing the TLS provider" },
     { path = "tungstenite::connect", reason = "use wfm_trading::http::connect_websocket, which installs the TLS provider" },
     { path = "tungstenite::client_tls", reason = "use wfm_trading::http::connect_websocket, which installs the TLS provider" },
+    { path = "tauri_plugin_opener::Opener::open_path", reason = "use services::browser, which drops the AppImage's own libraries" },
+    { path = "tauri_plugin_opener::Opener::open_url", reason = "use services::browser, which drops the AppImage's own libraries" },
     { path = "rustls::ClientConfig::builder", reason = "install the ring provider first (wfm_client::install_tls_provider)" },
 ]

@@ -54,6 +54,42 @@ After editing, run `bun scripts/release.ts app-notes`. Release checks and fronte
 builds reject a stale bundle. Historical releases through 0.7.1 keep their original
 format; the app explicitly identifies incomplete coverage for older upgrades.
 
+## 0.10.119 - 2026-12-27
+
+# 💬 TennoWorth Desktop 0.10.119
+
+TennoWorth Desktop 0.10.119 is ready.
+
+This release is for everyone who sells with TennoWorth. You can now send feedback privately from the app, choose in one place what you share, and keep copies of your ranked mods and arcanes. It also ranks newly released items fairly and adds some quiet motion.
+
+## Changelog (10)
+
+### Feedback and sharing
+
+- **Send feedback without a GitHub account** Send takes your report privately to TennoWorth's maintainer. You see everything in it first, and you can add your Discord name if you want a reply. Post on GitHub is still there. <!-- app-note {"id":"private-feedback","kind":"improved"} -->
+- **Choose once what you share** One scale in Settings replaces the separate switches: nothing, a daily count, prices, or codes for what broke. Nothing is shared until you choose, and what you share today stays as it is. <!-- app-note {"id":"one-sharing-scale","kind":"improved"} -->
+- **Turning price sharing off stops all of it** Turning it off and on again could still send a sale read just before, and a riven rating already being sent was not stopped. Both are fixed. <!-- app-note {"id":"sharing-off-is-off","kind":"fixed"} -->
+
+### Selling
+
+- **Keep ranked mods and arcanes too** A new choice in the keep rules holds back as many ranked copies as unranked ones, those in use first, then the highest ranks. It is off until you turn it on. <!-- app-note {"id":"keep-ranked-copies","kind":"improved"} -->
+- **A crowded price says so where you set it** When 20 or more sellers ask within 10% of each other, the listing review tells you to match the lowest ask to sell first. The crowded tag and filter in Sell are gone. <!-- app-note {"id":"crowded-at-the-price","kind":"improved"} -->
+- **New items are no longer ranked down** Items released during the year of DE's usage figures lost Priority for the months they were not out. They now rank like any other item. <!-- app-note {"id":"new-items-fair-rank","kind":"fixed"} -->
+
+### Baro
+
+- **Baro's relics are recognised** The relic he brings shows its real name and price, and the Calendar can tell whether you hold it. <!-- app-note {"id":"baro-relics-known","kind":"fixed"} -->
+
+### Look and feel
+
+- **Quiet motion where something changed** A scan marks the figures it changed, a new listing gets a stamp, and rows glide when you sort. Your system's reduced motion setting turns it off, and Gaming Mode stays still. <!-- app-note {"id":"motion-marks-change","kind":"improved"} -->
+- **My orders no longer says none while it loads** It shows a dash until warframe.market answers, instead of looking like you have no listings. <!-- app-note {"id":"orders-unknown-not-none","kind":"fixed"} -->
+- **Links and folders open reliably on Linux** On some desktops, Post on GitHub froze until the browser closed and showing saved files failed to open the file manager. Both work now. <!-- app-note {"id":"linux-links-open","kind":"fixed","platforms":["linux"]} -->
+
+## Updating
+
+TennoWorth checks for updates automatically at launch and every 30 minutes while it is open. If the app does not open, download it from the assets below and install it over the version you have. Downloads for Windows and Linux, including Steam Deck, are there.
+
 ## 0.10.118 - 2026-12-27
 
 # 🧭 TennoWorth Desktop 0.10.118

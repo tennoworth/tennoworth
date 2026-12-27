@@ -6,7 +6,7 @@ for (const mode of ['light','dark']) {
     const requests:string[]=[];
     await page.route('**/api/usage/daily',route => { requests.push(route.request().method()); return route.fulfill({json:fixture}); });
     await page.addInitScript(mode => localStorage.setItem('wfminv:theme-mode-v1',mode),mode);
-    await page.goto('/');
+    await page.goto('/#community-usage');
     const chart=page.locator('#community-usage');
     await expect(chart.getByRole('heading',{name:'Daily active installations sharing usage counts'})).toBeVisible();
     await chart.getByText('Daily counts table').click();
@@ -21,7 +21,7 @@ for (const mode of ['light','dark']) {
 }
 test('unavailable usage is not displayed as zero',async ({page}) => {
   await page.route('**/api/usage/daily',route => route.fulfill({status:503,body:''}));
-  await page.goto('/');
+  await page.goto('/#community-usage');
   await expect(page.locator('#community-usage').getByText('Usage counts are currently unavailable.')).toBeVisible();
   await expect(page.locator('#community-usage table')).toHaveCount(0);
 });
@@ -35,7 +35,7 @@ for (const mode of ['light', 'dark'] as const) {
     }));
     await page.route('**/api/usage/daily', route => route.fulfill({ json: { updated_at: today.toISOString(), days } }));
     await page.emulateMedia({ colorScheme: mode });
-    await page.goto('/');
+    await page.goto('/#community-usage');
     const chart = page.locator('#community-usage');
     await expect(chart.locator('.bar-slot')).toHaveCount(90);
     for (const width of [320, 760, 1440]) {
@@ -46,14 +46,14 @@ for (const mode of ['light', 'dark'] as const) {
     }
     await page.goto('/?preview-desktop&sample');
     await page.locator('.sidebar').getByRole('button', { name: /^Settings/ }).click();
-    const checkbox = page.getByRole('checkbox', { name: /Share a daily usage count/ });
-    await expect(checkbox).toBeDisabled();
-    await expect(checkbox).not.toBeChecked();
+    const sharing = page.locator('#settings-sharing');
+    for (const level of await sharing.getByRole('radio').all()) await expect(level).toBeDisabled();
+    await expect(sharing.getByRole('radio', { name: /^Nothing/ })).toBeChecked();
     for (const width of [320, 760, 1440]) {
       await page.setViewportSize({ width, height: 480 });
-      await checkbox.scrollIntoViewIfNeeded();
+      await sharing.scrollIntoViewIfNeeded();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      await page.locator('section', { has: checkbox }).screenshot({ path: testInfo.outputPath(`settings-${mode}-${width}.png`) });
+      await sharing.screenshot({ path: testInfo.outputPath(`settings-${mode}-${width}.png`) });
     }
   });
 }

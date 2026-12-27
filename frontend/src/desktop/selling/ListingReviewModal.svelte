@@ -178,7 +178,7 @@
                     {/if}
                     {#if row.held}<br /><span class="muted">{t(row.include ? 'review.adviceHoldTicked' : 'review.adviceHold')}</span>{/if}
                     {const askNote = $derived(controller.lowestAskNote(i))}
-                    {#if askNote}<br /><span class="muted">{askNote}</span>{/if}
+                    {#if askNote}<br /><span id="review-{i}-ask" class="muted">{askNote}</span>{/if}
                     {#if !controller.hasSession}
                       {const lot = $derived(controller.review.lots[i] ?? 1)}
                       {#if lot > 1 || (row.bulk && row.listed > 0)}<br /><span class="muted">{t('review.lotNote', { units: lot, lot: row.platinum * lot })}</span>{/if}
@@ -221,7 +221,7 @@
                   <td class="muted">
                     {#if row.sellable < row.owned}
                       {const bd = $derived(ownedBreakdown(row.owned, row.sellable, row.leveled))}
-                      {t('review.owned', { count: row.owned })}{#if row.in_use}{' · '}<span class="kept-note" title={inUseNoteTitle(row.in_use, row.used_by)}>{t('table.inUse', { count: row.in_use })}</span>{:else}{#if bd.leveledPart > 0}{' · '}<span class="leveled-note" title={leveledNoteTitle()}>{t('table.leveled', { count: bd.leveledPart })}</span>{/if}{#if bd.keptPart > 0}{' · '}<span class="kept-note" title={keptNoteTitle(bd.keptPart)}>{t('table.kept', { count: bd.keptPart })}</span>{/if}{/if}
+                      {t('review.owned', { count: row.owned })}{#if row.in_use}{' · '}<span class="kept-note" title={inUseNoteTitle(row.in_use, row.used_by)}>{t('table.inUse', { count: row.in_use })}</span>{#if row.owned - row.sellable > row.in_use}{' · '}<span class="kept-note" title={keptNoteTitle(row.owned - row.sellable - row.in_use)}>{t('table.kept', { count: row.owned - row.sellable - row.in_use })}</span>{/if}{:else}{#if bd.leveledPart > 0}{' · '}<span class="leveled-note" title={leveledNoteTitle()}>{t('table.leveled', { count: bd.leveledPart })}</span>{/if}{#if bd.keptPart > 0}{' · '}<span class="kept-note" title={keptNoteTitle(bd.keptPart)}>{t('table.kept', { count: bd.keptPart })}</span>{/if}{/if}
                     {:else}
                       {t('review.owned', { count: row.owned })}
                     {/if}
@@ -237,7 +237,7 @@
                       bind:value={controller.plan[i].platinum}
                       disabled={!row.include}
                       aria-invalid={why.price ? 'true' : undefined}
-                      aria-describedby={why.price || off ? `review-${i}-price` : undefined}
+                      aria-describedby={[(why.price || off) && `review-${i}-price`, verdict?.crowd_ask != null && row.include && `review-${i}-ask`].filter(Boolean).join(' ') || undefined}
                       title={why.price ?? off ?? undefined}
                     />
                     <!-- A refusal marks the field invalid; a price that only looks off is a caution, described but valid. -->

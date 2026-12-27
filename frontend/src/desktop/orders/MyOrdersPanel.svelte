@@ -10,6 +10,7 @@
   import ItemArt from '../../ui/ItemArt.svelte';
   import RetryNotice from '../../ui/RetryNotice.svelte';
   import SlowToSell from '../../ui/SlowToSell.svelte';
+  import LoadingRows from '../../ui/LoadingRows.svelte';
   import { MAX_PLATINUM } from '../../domain/limits';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import Missing from '../../ui/Missing.svelte';
@@ -27,6 +28,12 @@
   // Rows on screen but not freshly confirmed (refreshing, or the refresh
   // failed): they stay readable, and changes wait for a confirmed list.
   let unconfirmed = $derived(controller.phase !== 'done');
+  // Before the first answer the listings are unknown, which is not none; an
+  // answer of none stays known through a refresh, until the session closes.
+  let answered = $state(false);
+  $effect(() => { if (controller.phase === 'done') answered = true; else if (controller.phase === 'locked') answered = false; });
+  let unknown = $derived(unconfirmed && !answered && controller.orders.length === 0);
+  let waitingForFirst = $derived(unknown && (controller.phase === 'loading' || controller.phase === 'idle'));
   // Retained quotes outlive the moment they describe once the view is left and
   // revisited, so the rail says when they were taken.
   // Listings listed or raised since the scan: the rest were measured, and
@@ -140,8 +147,8 @@
 <section class="wrap tw orders" aria-label={t('orders.listingsLabel')}>
   <div class="rail">
     <h3>{t('orders.listings')}</h3>
-    <span class="exp">
-      {#if controller.phase === 'loading' || controller.phase === 'idle'}{t(controller.orders.length > 0 ? 'orders.refreshing' : 'orders.fetching')}
+    {#if !waitingForFirst}<span class="exp">
+      {#if controller.phase === 'loading' || controller.phase === 'idle'}{t('orders.refreshing')}
       {:else if controller.phase === 'locked'}{t(controller.authCode === 'needs_login' ? 'orders.signedOut' : 'orders.unlockRequired')}
       {:else if controller.phase === 'error'}{t('orders.couldNotLoad')}
       {:else if controller.counts.issues === 0 && controller.queue.length > 0}{t('orders.mayNeedAttention', { count: controller.queue.length })}
@@ -152,7 +159,7 @@
       {:else if controller.ownedChecked}{t('orders.noIssuesScan', { count: controller.measured.count })}
       {:else}{t('orders.nothingFlagged')}
       {/if}{#if controller.uncheckedText} · {controller.uncheckedText}{/if}
-    </span>
+    </span>{/if}
     <span class="grow"></span>
     {#if controller.healthSummary.overpriced + controller.healthSummary.underbid > 1}
       <button class="btn fix-all" onclick={controller.fixAllPrices} disabled={unconfirmed} {@attach waiting(() => controller.fixAllBusy)} title={controller.fixAllTitle}>{t('orders.fixAll')}</button>
@@ -216,6 +223,8 @@
         <button type="button" class="btn" onclick={() => controller.requestAuth('needs_login')}>{t('orders.signInAgain')}</button>
       {/if}
     </div>
+  {:else if waitingForFirst}
+    <LoadingRows label={t('orders.fetching')} />
   {:else if controller.phase === 'done' && controller.orders.length === 0 && controller.unread.length === 0}
     <div class="line"><span class="exp">{t('orders.none')}</span></div>
   {:else if controller.orders.length > 0}
@@ -244,6 +253,7 @@
             {const live = $derived(controller.liveTop.quotes.size > 0 ? controller.liveForOrder(o) : null)}
             {const issues = $derived(controller.queue.filter((q) => q.id === o.id))}
             {const confirming = $derived(controller.confirmId === o.id || (controller.healthConfirmId === o.id && issues.length > 0))}
+            {const editNote = $derived(controller.editingId === o.id ? controller.editNote : null)}
             <!-- Only a verdict the app can't vouch for is a caution: a quantity it
                  may have miscounted, or a drift read off the snapshot, where the
                  cheapest ask could be the player's own. -->
@@ -274,7 +284,7 @@
               <td>{o.quantity ?? '?'}</td>
               <td class="price">
                 {#if controller.editingId === o.id}
-                  <input type="number" {@attach steadyNumber} class="price-input" data-order={o.id} bind:value={controller.editValue} min="1" max={MAX_PLATINUM} aria-label={t('orders.newPrice', { item: controller.itemLabel(o) })}
+                  <input type="number" {@attach steadyNumber} class="price-input" data-order={o.id} bind:value={controller.editValue} min="1" max={MAX_PLATINUM} aria-label={t('orders.newPrice', { item: controller.itemLabel(o) })} aria-describedby={editNote ? 'order-edit-note' : undefined}
                     {@attach waiting(() => busy)}
                     onkeydown={(event) => {
                       if (event.isComposing) return;
@@ -324,7 +334,8 @@
                       {#if q.d.slow_vol != null}<SlowToSell volume={q.d.slow_vol} tag />{/if}
                     </span>
                   {/if}
-                {:else}<span class="muted">-</span>{/each}
+                {:else}{#if !editNote}<span class="muted">-</span>{/if}{/each}
+                {#if editNote}<span class="issue" id="order-edit-note">{editNote}</span>{/if}
               </td>
               <td>
                 <button
