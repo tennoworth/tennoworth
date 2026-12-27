@@ -11,4 +11,8 @@ ignore = [
     "RUSTSEC-2026-0370", # zvariant
     "RUSTSEC-2026-0371", # zbus_names
     "RUSTSEC-2026-0372", # zvariant_derive
+    # Same zbus 5 consumers, no patched 5.x: another program in the user's
+    # session can stop notifications, opened links and the stored sign-in until
+    # the app restarts. The zbus 6 copy is at the patched 6.9.
+    "RUSTSEC-2026-0724", # zbus
 ]
