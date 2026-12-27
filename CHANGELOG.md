@@ -54,6 +54,58 @@ After editing, run `bun scripts/release.ts app-notes`. Release checks and fronte
 builds reject a stale bundle. Historical releases through 0.7.1 keep their original
 format; the app explicitly identifies incomplete coverage for older upgrades.
 
+## 0.10.118 - 2026-12-27
+
+# 🧭 TennoWorth Desktop 0.10.118
+
+TennoWorth Desktop 0.10.118 is ready.
+
+This release is for everyone, and first for anyone whose app stopped opening: TennoWorth did not start again after it was closed on Meta Drift. If that is you, download this version below and install it over the old one; your data stays. It also gives every item one value on every page, puts all your keep rules in one place, and fixes dozens of smaller things found by walking through the whole app.
+
+## Changelog (17)
+
+### Starting and updating
+
+- **The app opens again after Meta Drift** TennoWorth could not start when Meta Drift was the last page you had open. It now starts on any page. <!-- app-note {"id":"start-after-meta-drift","kind":"fixed"} -->
+- **A broken page cannot lock you out** If a page ever stops the app from starting, the next start opens Sell and tells you why. The error screen can install a known update and always shows the download address. <!-- app-note {"id":"skip-page-that-breaks-start","kind":"improved"} -->
+- **A stuck update can be tried again** An update download that receives nothing for a minute stops and says so, instead of showing Installing until you quit. <!-- app-note {"id":"stalled-update-retry","kind":"fixed"} -->
+
+### Prices
+
+- **One value for each item, everywhere** Sell, Set picks, Baro, Trade Session and Gaming Mode now value an item at its likely sale price, not at the lowest ask, so one odd listing no longer changes what your items seem worth. Some totals will look different. <!-- app-note {"id":"one-likely-sale-price","kind":"improved"} -->
+- **An emptied price rule no longer becomes 0p** Clearing the price rule box in Settings used to save 0p without a word. The app now keeps your number and tells you what it accepts. If you ever cleared that box, check it once. <!-- app-note {"id":"price-rule-empty-field","kind":"fixed"} -->
+- **The 5p minimum is ours** My orders called 5p the minimum of warframe.market. It is the lowest price this app lists at, and it now says so. <!-- app-note {"id":"app-price-minimum","kind":"fixed"} -->
+
+### Selling
+
+- **One Advice filter in Sell** Show only what says Sell now, Wait, falling or reprint, with a count for each. It replaces the Near high and Dip buttons. <!-- app-note {"id":"one-advice-filter","kind":"improved"} -->
+- **Slow to sell means one thing** Items with fewer than 5 sales in 48 hours are marked slow to sell on every page. This replaces two labels with different limits. <!-- app-note {"id":"one-slow-to-sell-label","kind":"improved"} -->
+- **Hidden listings are named where you sell** Sell and Gaming Mode say when listings are hidden from buyers, with Make visible and Keep hidden beside them. <!-- app-note {"id":"hidden-listings-in-sell","kind":"improved"} -->
+- **List what a set, relic or Baro page recommends** The recommended sale can be listed from the page that recommends it. Relics can also be sorted by total value. <!-- app-note {"id":"list-from-recommendation","kind":"improved"} -->
+- **Check offer shows the evidence** For a riven offer, it says how similar listings are priced and no longer calls an offer fair, since asking prices cannot prove that. <!-- app-note {"id":"riven-offer-evidence","kind":"improved"} -->
+
+### Keeping items
+
+- **All keep rules in one place** Copies of every item, single items and set parts are set in one editor. An item you pick stays protected even if you later lower Copies of every item. <!-- app-note {"id":"one-keep-editor","kind":"improved"} -->
+- **Scrolling no longer changes your numbers** Turning the mouse wheel over a price, a quantity or a setting leaves the number alone. <!-- app-note {"id":"wheel-keeps-numbers","kind":"fixed"} -->
+
+### Calendar
+
+- **What is coming, in one place** Coming dates are listed only in the Calendar, and Baro and Routines link to it with a count of the dates that affect items you hold. When some of what is on sale could not be identified, it says so. Meta Drift is now under Library. <!-- app-note {"id":"calendar-is-the-one-list","kind":"improved"} -->
+
+### Ledger and layout
+
+- **Totals count every trade** The Ledger's all-time totals cover all your stored trades, not only the newest ones shown. <!-- app-note {"id":"ledger-all-trades","kind":"fixed"} -->
+- **Easier to read in small windows** Table lines no longer vanish at some window sizes, the page you are on stays in view in the sidebar, and the first pick shows in the smallest window. <!-- app-note {"id":"small-window-readability","kind":"fixed"} -->
+
+### Feedback
+
+- **Reports keep everything you added** Sending a report keeps your note, the figures and your marks, also when you add to an open report. <!-- app-note {"id":"reports-keep-details","kind":"fixed"} -->
+
+## Updating
+
+TennoWorth checks for updates automatically at launch and every 30 minutes while it is open. If the app does not open, download it from the assets below and install it over the version you have. Downloads for Windows and Linux, including Steam Deck, are there.
+
 ## 0.10.117 - 2026-12-22
 
 # 🔒 TennoWorth Desktop 0.10.117

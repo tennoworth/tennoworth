@@ -1,5 +1,5 @@
 {
-  "version": "0.10.117",
+  "version": "0.10.118",
   "coverage_since": "0.7.1",
   "releases": [
     {
@@ -3235,6 +3235,199 @@
           "kind": "improved",
           "title": "Fixes and security improvements",
           "body": "The parts TennoWorth is built on are up to date, with small fixes.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        }
+      ]
+    },
+    {
+      "version": "0.10.118",
+      "date": "2026-12-27",
+      "changes": [
+        {
+          "id": "start-after-meta-drift",
+          "kind": "fixed",
+          "title": "The app opens again after Meta Drift",
+          "body": "TennoWorth could not start when Meta Drift was the last page you had open. It now starts on any page.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "skip-page-that-breaks-start",
+          "kind": "improved",
+          "title": "A broken page cannot lock you out",
+          "body": "If a page ever stops the app from starting, the next start opens Sell and tells you why. The error screen can install a known update and always shows the download address.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "stalled-update-retry",
+          "kind": "fixed",
+          "title": "A stuck update can be tried again",
+          "body": "An update download that receives nothing for a minute stops and says so, instead of showing Installing until you quit.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "one-likely-sale-price",
+          "kind": "improved",
+          "title": "One value for each item, everywhere",
+          "body": "Sell, Set picks, Baro, Trade Session and Gaming Mode now value an item at its likely sale price, not at the lowest ask, so one odd listing no longer changes what your items seem worth. Some totals will look different.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "price-rule-empty-field",
+          "kind": "fixed",
+          "title": "An emptied price rule no longer becomes 0p",
+          "body": "Clearing the price rule box in Settings used to save 0p without a word. The app now keeps your number and tells you what it accepts. If you ever cleared that box, check it once.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "app-price-minimum",
+          "kind": "fixed",
+          "title": "The 5p minimum is ours",
+          "body": "My orders called 5p the minimum of warframe.market. It is the lowest price this app lists at, and it now says so.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "one-advice-filter",
+          "kind": "improved",
+          "title": "One Advice filter in Sell",
+          "body": "Show only what says Sell now, Wait, falling or reprint, with a count for each. It replaces the Near high and Dip buttons.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "one-slow-to-sell-label",
+          "kind": "improved",
+          "title": "Slow to sell means one thing",
+          "body": "Items with fewer than 5 sales in 48 hours are marked slow to sell on every page. This replaces two labels with different limits.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "hidden-listings-in-sell",
+          "kind": "improved",
+          "title": "Hidden listings are named where you sell",
+          "body": "Sell and Gaming Mode say when listings are hidden from buyers, with Make visible and Keep hidden beside them.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "list-from-recommendation",
+          "kind": "improved",
+          "title": "List what a set, relic or Baro page recommends",
+          "body": "The recommended sale can be listed from the page that recommends it. Relics can also be sorted by total value.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "riven-offer-evidence",
+          "kind": "improved",
+          "title": "Check offer shows the evidence",
+          "body": "For a riven offer, it says how similar listings are priced and no longer calls an offer fair, since asking prices cannot prove that.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "one-keep-editor",
+          "kind": "improved",
+          "title": "All keep rules in one place",
+          "body": "Copies of every item, single items and set parts are set in one editor. An item you pick stays protected even if you later lower Copies of every item.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "wheel-keeps-numbers",
+          "kind": "fixed",
+          "title": "Scrolling no longer changes your numbers",
+          "body": "Turning the mouse wheel over a price, a quantity or a setting leaves the number alone.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "calendar-is-the-one-list",
+          "kind": "improved",
+          "title": "What is coming, in one place",
+          "body": "Coming dates are listed only in the Calendar, and Baro and Routines link to it with a count of the dates that affect items you hold. When some of what is on sale could not be identified, it says so. Meta Drift is now under Library.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "ledger-all-trades",
+          "kind": "fixed",
+          "title": "Totals count every trade",
+          "body": "The Ledger's all-time totals cover all your stored trades, not only the newest ones shown.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "small-window-readability",
+          "kind": "fixed",
+          "title": "Easier to read in small windows",
+          "body": "Table lines no longer vanish at some window sizes, the page you are on stays in view in the sidebar, and the first pick shows in the smallest window.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "reports-keep-details",
+          "kind": "fixed",
+          "title": "Reports keep everything you added",
+          "body": "Sending a report keeps your note, the figures and your marks, also when you add to an open report.",
           "platforms": [
             "windows",
             "linux"
