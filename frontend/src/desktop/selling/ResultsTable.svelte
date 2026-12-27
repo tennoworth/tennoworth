@@ -142,12 +142,11 @@
   const display = useDisplay();
 
   // Filter chips: multi-select is OR ("show me vaulted and slow items"); empty = no filter.
-  type PillKey = 'slow' | 'crowded' | 'vaulted' | 'vaulting-soon' | 'aug';
+  type PillKey = 'slow' | 'vaulted' | 'vaulting-soon' | 'aug';
   // `what` is the chip's meaning, shown in its tooltip: the labels alone
   // read as insider shorthand.
   const PILL_DEFS: { key: PillKey; label: MessageKey; cls: string; what: MessageKey }[] = [
     { key: 'slow', label: 'table.slow', cls: 'slow', what: 'table.slow.what' },
-    { key: 'crowded', label: 'table.pill.crowded', cls: 'crowded', what: 'table.pill.crowded.what' },
     { key: 'vaulted', label: 'table.pill.vaulted', cls: 'vaulted', what: 'table.pill.vaulted.what' },
     { key: 'vaulting-soon', label: 'table.pill.vaulting-soon', cls: 'vaulting-soon', what: 'table.pill.vaulting-soon.what' },
     { key: 'aug', label: 'table.pill.aug', cls: 'augment', what: 'table.pill.aug.what' },
@@ -180,7 +179,6 @@
   function rowPills(r: Row): PillKey[] {
     const out: PillKey[] = [];
     if (slowToSell(r.volume_48h)) out.push('slow');
-    if (r.crowded) out.push('crowded');
     if (r.vault_status === 'vaulted') out.push('vaulted');
     if (r.vault_status === 'vaulting-soon') out.push('vaulting-soon');
     if (r.is_augment) out.push('aug');
@@ -233,9 +231,6 @@
     }
     if (slowBesideName && slowToSell(r.volume_48h)) {
       out.push({ cls: 'slow', label: t('table.slow'), title: slowWhy(r.volume_48h) });
-    }
-    if (r.crowded) {
-      out.push({ cls: 'crowded', label: t('table.pill.crowded'), title: t('table.badge.crowded') });
     }
     return out;
   }

@@ -253,6 +253,7 @@
             {const live = $derived(controller.liveTop.quotes.size > 0 ? controller.liveForOrder(o) : null)}
             {const issues = $derived(controller.queue.filter((q) => q.id === o.id))}
             {const confirming = $derived(controller.confirmId === o.id || (controller.healthConfirmId === o.id && issues.length > 0))}
+            {const editNote = $derived(controller.editingId === o.id ? controller.editNote : null)}
             <!-- Only a verdict the app can't vouch for is a caution: a quantity it
                  may have miscounted, or a drift read off the snapshot, where the
                  cheapest ask could be the player's own. -->
@@ -283,7 +284,7 @@
               <td>{o.quantity ?? '?'}</td>
               <td class="price">
                 {#if controller.editingId === o.id}
-                  <input type="number" {@attach steadyNumber} class="price-input" data-order={o.id} bind:value={controller.editValue} min="1" max={MAX_PLATINUM} aria-label={t('orders.newPrice', { item: controller.itemLabel(o) })}
+                  <input type="number" {@attach steadyNumber} class="price-input" data-order={o.id} bind:value={controller.editValue} min="1" max={MAX_PLATINUM} aria-label={t('orders.newPrice', { item: controller.itemLabel(o) })} aria-describedby={editNote ? 'order-edit-note' : undefined}
                     {@attach waiting(() => busy)}
                     onkeydown={(event) => {
                       if (event.isComposing) return;
@@ -333,7 +334,8 @@
                       {#if q.d.slow_vol != null}<SlowToSell volume={q.d.slow_vol} tag />{/if}
                     </span>
                   {/if}
-                {:else}<span class="muted">-</span>{/each}
+                {:else}{#if !editNote}<span class="muted">-</span>{/if}{/each}
+                {#if editNote}<span class="issue" id="order-edit-note">{editNote}</span>{/if}
               </td>
               <td>
                 <button

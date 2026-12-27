@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { marketFile } from './market-file';
 import { pinSessionSetsMarket } from './sample-market';
 
 /**
@@ -180,4 +181,56 @@ test('a set row takes its parts\' copies in the batch', async ({ page }) => {
   expect(quantity('pyrana_prime_barrel')).toBeUndefined();
   // Akbolto's parts sell for more than its set: each part lists every copy.
   expect(quantity('akbolto_prime_barrel')).toBe(5);
+});
+
+// Forty sellers within a few platinum of each other: the advice is about the
+// price, so it stands where the price is set and leaves once it is matched.
+test('a price above a crowded book is told the ask to match, in the review and in My orders', async ({ page }, testInfo) => {
+  test.slow();
+  await marketFile(page, (market) => {
+    for (const slug of ['primed_flow', 'pyrana_prime_set']) market.items[slug] = { ...market.items[slug], price_basis: 'unit', avg: 90, low_sell: 88, low5_avg: 89, low20_avg: 92, sells: 40,
+      top_buy: 70, buys: 9, vol: 120, median_now: 90, median_90d: 90, medians_7d: Array(7).fill(90), donch_top_90d: 110, donch_bot_90d: 70 };
+  });
+  for (const lang of ['en', 'de', 'ru']) for (const theme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.goto(`/?preview-desktop&sample&lang=${lang}`);
+    const shot = async (name: string, width: number, height: number) => page.screenshot({ path: testInfo.outputPath(`${name}-${lang}-${theme}-${width}x${height}.png`) });
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
+    const sizes = [[1920, 1080], [1200, 900], [1200, 480], [320, 700]] as const;
+    const line = (ask: number) => new RegExp(`20.*10.?%.*${ask}p`);
+
+    const list = page.getByTestId('desktop-list').first();
+    await expect(list).toBeEnabled();
+    await list.click();
+    const row = page.getByRole('dialog').locator('tbody tr').filter({ has: page.locator('input[type="checkbox"][aria-label*="Primed Flow"]') });
+    const price = row.locator('input.price');
+    await price.fill('95');
+    await expect(row.getByText(line(88))).toBeVisible();
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await price.scrollIntoViewIfNeeded();
+      expect(await fits(), `review ${lang} ${width}x${height}`).toBe(true);
+      await shot('review', width, height);
+    }
+    await price.fill('88');
+    await expect(row.getByText(line(88))).toHaveCount(0);
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.keyboard.press('Escape');
+    await page.getByRole('alertdialog').getByRole('button').last().click();
+
+    await page.locator('.sidebar').getByRole('button').filter({ hasText: { en: 'My orders', de: 'Meine', ru: 'Мои' }[lang] }).first().click();
+    const order = page.locator('.orders-table tbody tr').filter({ hasText: 'Pyrana Prime' });
+    await order.locator('button.edit').click();
+    await order.locator('.price-input').fill('95');
+    await expect(order.locator('.health-cell').getByText(line(88))).toBeVisible();
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await order.locator('.price-input').scrollIntoViewIfNeeded();
+      expect(await fits(), `orders ${lang} ${width}x${height}`).toBe(true);
+      await shot('orders', width, height);
+    }
+    await order.locator('.price-input').fill('88');
+    await expect(order.locator('.health-cell').getByText(line(88))).toHaveCount(0);
+  }
 });

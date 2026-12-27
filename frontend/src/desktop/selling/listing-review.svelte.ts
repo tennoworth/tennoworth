@@ -546,10 +546,14 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
     const under = underAskText(i, row.platinum);
     return off && under ? t('review.twoCautions', { first: off, second: under }) : off ?? under;
   }
-  /** The lowest ask beside what the item has sold for, when the price sits
-   *  well under that ask: shown in the row, so the choice is seen unasked. */
+  /** What the lowest ask says about the price, shown in the row so the choice
+   *  is seen unasked: the ask beside what the item has sold for, when the
+   *  price sits well under it, or the ask to match, when the price sits above
+   *  it in a crowded book. Native never gives both. */
   function lowestAskNote(i: number): string | null {
-    const under = plan[i]?.include ? verdicts[i]?.under_ask : null;
+    const verdict = plan[i]?.include ? verdicts[i] : null;
+    if (verdict?.crowd_ask != null) return t('review.crowdAsk', { ask: verdict.crowd_ask });
+    const under = verdict?.under_ask;
     if (!under) return null;
     if (under.sold == null) return t('review.lowestAsk', { ask: under.ask });
     return t('review.lowestAskSold', { ask: under.ask, sold: Number(under.sold.toFixed(under.sold < 1 ? 1 : 0)) });

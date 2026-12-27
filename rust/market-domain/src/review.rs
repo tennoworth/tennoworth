@@ -17,8 +17,9 @@
 //! suggestion: the market moved, and that is worth a second look.
 use crate::limits::{max_lot, MAX_PLAN_ITEMS, MAX_PLATINUM, MIN_PLATINUM, SLUG_MISMATCH_RATIO};
 use crate::listing::{
-    bulk_lot, listing_price, price_before_minimum, reasonable_lowest_ask, worth_repricing,
-    ListingPriceRequest, LiveAskRead, LiveBook, PriceBasis, PriceEvidence, PriceRule,
+    bulk_lot, crowd_ask, listing_price, price_before_minimum, reasonable_lowest_ask,
+    worth_repricing, ListingPriceRequest, LiveAskRead, LiveBook, PriceBasis, PriceEvidence,
+    PriceRule,
 };
 use crate::math::avg_is_90d_median;
 use crate::math::sell_priority::{clearing_price, PricedEntry, TROLL_UNDERCUT_RATIO};
@@ -84,6 +85,8 @@ pub struct VerdictRow {
     pub evidence: Option<PriceEvidence>,
     /// What the live-ask read judges a troll undercut against.
     pub median: Option<f64>,
+    /// The asks in the snapshot's book at the row's rank or size.
+    pub sells: Option<f64>,
     /// The row's live check; `null` before one.
     pub live: Option<LiveBook>,
     /// A Trade Session row: its plan priced it, so the rule does not move it.
@@ -98,7 +101,7 @@ pub struct VerdictRow {
     /// Bulk-tradable: the copies go in lots sized by their price.
     #[ts(optional, as = "Option<bool>")]
     pub bulk: bool,
-    /// Raw snapshot entry to resolve `evidence`/`median` from.
+    /// Raw snapshot entry to resolve `evidence`, `median` and `sells` from.
     #[ts(optional, type = "unknown")]
     pub item: Option<Value>,
     #[ts(optional)]
@@ -115,7 +118,7 @@ impl VerdictRow {
         let apply_variant = page::flag(v, "apply_variant").unwrap_or(false);
         let rank = page::number(v, "rank");
         let subtype = page::text(v, "subtype");
-        let (evidence, median) = if let Some(item) = v.get("item") {
+        let (evidence, median, sells) = if let Some(item) = v.get("item") {
             let base = if apply_variant {
                 crate::tiers::variant_entry(Some(item), subtype.as_deref())
             } else {
@@ -123,11 +126,14 @@ impl VerdictRow {
             };
             let resolved = crate::tiers::rank_evidence(base.as_ref(), rank, bulk);
             let median = resolved.get("median").and_then(Value::as_f64);
-            (Some(PriceEvidence::read(&resolved)), median)
+            let sells = crate::tiers::market_at_rank(base.as_ref(), rank)
+                .and_then(|tier| page::number(&tier, "sells"));
+            (Some(PriceEvidence::read(&resolved)), median, sells)
         } else {
             (
                 page::object(v, "evidence").map(PriceEvidence::read),
                 page::number(v, "median"),
+                page::number(v, "sells"),
             )
         };
         Self {
@@ -139,6 +145,7 @@ impl VerdictRow {
             low_sell: page::number(v, "low_sell"),
             evidence,
             median,
+            sells,
             live: page::object(v, "live").map(LiveBook::read),
             session: page::flag(v, "session").unwrap_or(false),
             session_market: page::object(v, "session_market").map(SessionMarket::read),
@@ -256,6 +263,11 @@ pub struct RowVerdict {
     /// price on offer by a distance, and only the player can say whether to
     /// ask for more. It never refuses the send.
     pub under_ask: Option<UnderAsk>,
+    /// The lowest ask to match, when the price sits above it in a crowded
+    /// book: buyers take the cheapest of 20 near-equal sellers. `null` while
+    /// `under_ask` says the opposite, which a rule that asks for more than the
+    /// lowest ask can bring about.
+    pub crowd_ask: Option<f64>,
     /// The live asks as read: the one worth competing with, and a skipped
     /// troll undercut. `null` before a check or when it failed.
     pub ask: Option<LiveAskRead>,
@@ -364,6 +376,7 @@ fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVer
             reasonable_lowest_ask(&live.sells, row.median)
         }
     });
+    let lowest = read.map_or(row.low_sell, |read| read.ask);
     // Neo C6 clears at 1.5p and lists at the 5p minimum: a 10p ask is six times
     // what it fetches, not twice.
     let prefill = row.prefill.unwrap_or(0.0);
@@ -371,7 +384,7 @@ fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVer
         .clearing_price
         .filter(|price| *price > 0.0 && prefill <= f64::from(MIN_PLATINUM))
         .map_or(prefill, |price| price_before_minimum(&from_ask(price)));
-    let cheapest = believable_ask(read.map_or(row.low_sell, |read| read.ask), suggested);
+    let cheapest = believable_ask(lowest, suggested);
     // A rule of the player's own may undercut on purpose, so the gap is
     // measured from the price that rule asks for.
     let under_ask = cheapest.filter(|ask| {
@@ -390,6 +403,20 @@ fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVer
             anchor: average_anchor(avg.unwrap_or(0.0), row.vol),
         }
     });
+    let crowd_ask = lowest
+        .zip(row.evidence.as_ref())
+        .filter(|_| under_ask.is_none())
+        .and_then(|(ask, book)| {
+            let figure = |value: Option<f64>| value.unwrap_or(0.0);
+            crowd_ask(
+                platinum,
+                1.0,
+                ask,
+                figure(book.low5_avg),
+                figure(book.low20_avg),
+                figure(row.sells),
+            )
+        });
     // A blank price is a refusal of its own, not a price to second-guess.
     let price_off = Some(platinum)
         .filter(|p| p.is_finite())
@@ -406,6 +433,7 @@ fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVer
         return RowVerdict {
             price_off,
             under_ask,
+            crowd_ask,
             ask: None,
             live_price: None,
             live: None,
@@ -433,6 +461,7 @@ fn verdict(row: &VerdictRow, rule: Option<&PriceRule>, tolerance: f64) -> RowVer
     RowVerdict {
         price_off,
         under_ask,
+        crowd_ask,
         ask: Some(read),
         live_price,
         live: Some(verdict),
@@ -1155,6 +1184,40 @@ mod tests {
         assert_eq!(sold(19.8, 21.0), (Some(19.8), PriceAnchor::Average));
         assert_eq!(sold(19.8, 0.0), (Some(19.8), PriceAnchor::Median90d));
         assert_eq!(sold(0.0, 0.0).0, None);
+    }
+
+    /// Wisp Prime Set on 27 December: 72 sellers, 59p lowest, 60p to 62p after.
+    #[test]
+    fn a_price_above_a_crowded_book_is_told_the_ask_to_match() {
+        let row = |platinum: f64, live: Value| {
+            json!({ "platinum": platinum, "prefill": 59, "avg": 60, "vol": 265, "low_sell": 59, "live": live,
+                    "item": { "low_sell": 59, "low5_avg": 59.8, "low20_avg": 62.2, "sells": 72, "vol": 265,
+                              "median_now": 60, "median_90d": 60, "price_basis": "unit" } })
+        };
+        let ask = |row: Value| one(row, Value::Null, 0.0).crowd_ask;
+        assert_eq!(ask(row(62.0, Value::Null)), Some(59.0));
+        assert_eq!(ask(row(59.0, Value::Null)), None);
+        assert_eq!(ask(row(50.0, Value::Null)), None);
+        // The live ask replaces the snapshot's, a troll undercut aside.
+        assert_eq!(ask(row(62.0, live(61.0, None))), Some(61.0));
+        assert_eq!(ask(row(61.0, live(61.0, None))), None);
+        let troll = json!({ "sells": [1, 60, 61], "low_sell": 1, "top_buy": null });
+        assert_eq!(ask(row(62.0, troll)), Some(60.0));
+        let nobody = json!({ "sells": [], "low_sell": null, "top_buy": null });
+        assert_eq!(ask(row(62.0, nobody)), None);
+        // A maxed copy is judged by its own book, not the unranked one.
+        let mut maxed = row(62.0, Value::Null);
+        maxed["rank"] = json!(10);
+        assert_eq!(ask(maxed.clone()), None);
+        maxed["item"]["ranked"] =
+            json!({ "rank": 10, "low_sell": 59, "low5_avg": 59.8, "low20_avg": 62.2, "sells": 30 });
+        assert_eq!(ask(maxed.clone()), Some(59.0));
+        maxed["item"]["ranked"]["sells"] = json!(12);
+        assert_eq!(ask(maxed), None);
+        // A rule that asks for far more than the lowest ask gets one line, not two.
+        let rule = json!({ "basis": "lowest-ask", "offset": 40 });
+        let v = one(row(62.0, Value::Null), rule, 0.0);
+        assert_eq!((v.under_ask.is_some(), v.crowd_ask), (true, None));
     }
 
     /// Meso C9 on 24 December: one 180p ask over a 6p quarter, 9p suggested.

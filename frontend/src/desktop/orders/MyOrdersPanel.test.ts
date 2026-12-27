@@ -91,6 +91,49 @@ describe('MyOrdersPanel listing health', () => {
     await waitFor(() => expect(unlisten).toHaveBeenCalledTimes(before + 1));
   });
 
+  describe('a price edited over a crowded book', () => {
+    const BOOK = { vol: 265, avg: 30, low_sell: 30, low5_avg: 30.4, low20_avg: 32, sells: 72, median_now: 30, median_90d: 30, price_basis: 'unit' };
+    const market = (item: object) => ({ updated_at: '2026-12-27T03:38:32Z', items: { ash_prime_blueprint: item } }) as unknown as Market;
+    const LINE = /^20 or more sellers within 10%: match the lowest ask, (\d+)p, to sell first$/;
+    async function edit(item: object, order: object = {}) {
+      ledger();
+      renderPanel({ transport: makeTransport({ fetchOrders: vi.fn().mockResolvedValue(ordersRead([{ ...ORDERS[1], ...order }])) }), market: market(item) });
+      await fireEvent.click(await screen.findByRole('button', { name: /^Edit price for/ }));
+      const field = screen.getByLabelText(/^New price/) as HTMLInputElement;
+      const type = (value: string) => fireEvent.input(field, { target: { value } });
+      return { field, type, ask: () => screen.queryByText(LINE)?.textContent?.match(LINE)?.[1] ?? null };
+    }
+
+    it('names the lowest ask while the typed price stands above it', async () => {
+      const { field, type, ask } = await edit(BOOK);
+      expect(ask()).toBeNull();
+      await type('33');
+      expect(ask()).toBe('30');
+      expect(field.getAttribute('aria-describedby')).toBe(screen.getByText(LINE).id);
+      await type('30');
+      expect(ask()).toBeNull();
+      await type('');
+      expect(ask()).toBeNull();
+    });
+
+    it('reads a lot by its total and a ranked listing by its own book', async () => {
+      const lot = await edit(BOOK, { platinum: 180, quantity: 6, per_trade: 6 });
+      await lot.type('190');
+      expect(lot.ask()).toBe('180');
+      cleanup();
+      const ranked = await edit({ ...BOOK, ranked: { ...BOOK, rank: 5, sells: 3 } }, { rank: 5 });
+      await ranked.type('33');
+      expect(ranked.ask()).toBeNull();
+    });
+
+    it('leaves a row alone that already names a price to move to', async () => {
+      const { type, ask } = await edit(BOOK, { platinum: 60 });
+      expect(document.querySelector('.health-cell')!.textContent).toContain('60p → 30p');
+      await type('33');
+      expect(ask()).toBeNull();
+    });
+  });
+
   it('flags a listing the last scan says you no longer own, and deleting it takes a confirmation', async () => {
     const transport = makeTransport();
     ledger(NOT_OWNED);
