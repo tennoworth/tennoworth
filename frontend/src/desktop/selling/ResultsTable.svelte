@@ -763,8 +763,7 @@
 {:else if picks}
   <section class="wrap picks" aria-label={t('table.topPicks')}>
     <div class="rail picks-head">
-      {@render picksHead?.()}
-      <span class="grow"></span>
+      <div class="picks-lines">{@render picksHead?.()}</div>
       <button
         type="button"
         class="rail-toggle"
@@ -850,7 +849,7 @@
       <div class="col-chooser">
         <button type="button" class="btn" aria-expanded={columnsOpen} aria-controls="col-chooser-panel" onclick={() => (columnsOpen = !columnsOpen)}>{t('table.columns')}</button>
         {#if columnsOpen}
-          <div id="col-chooser-panel" class="col-panel" role="group" aria-label={t('table.visibleColumns')}>
+          <div id="col-chooser-panel" class="col-panel" {@attach (panel) => panel.scrollIntoView({ block: 'nearest' })} role="group" aria-label={t('table.visibleColumns')}>
             {#each choosableColumns as c (c.key)}
               <label><input type="checkbox" checked={columns.some((col) => col.key === c.key)} onchange={(e) => toggleColumn(c.key, e.currentTarget.checked)} /> {c.label}</label>
             {/each}
@@ -979,7 +978,7 @@
   .picks-table tr.later :global(.sparkline) { color: var(--muted); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .picks-table th, .picks-table td { padding-block: var(--s1); }
-  .wrap.picks { margin-bottom: var(--stack); overflow: hidden; }
+  .wrap.picks { overflow: hidden; }
   /* Horizontal scroll lives on the table's own scroller, not the panel, so
      the control rows' popovers (Filters, badge chips) can escape the panel.
      Below the table's min-width the user scrolls sideways rather than having
@@ -1023,6 +1022,9 @@
     height: var(--ctl-xs);
     cursor: pointer;
   }
+  .picks-lines { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); flex: 1 1 0; min-width: 0; }
+  .picks-head:has(> .picks-lines) { flex-wrap: nowrap; }
+  .picks-lines + .rail-toggle { align-self: flex-start; flex: none; }
   .rail-toggle:hover { color: var(--accent); background: transparent; }
   .picks-none { padding: var(--s2) var(--inset); font-size: var(--text-control); color: var(--muted); }
   .empty-slot { padding: var(--s3) var(--inset); }

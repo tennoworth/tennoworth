@@ -12,6 +12,7 @@ import type { SellRow, TableSort } from '../../contracts/selling';
 import { stagedRows, type TableView } from './staging';
 import type { CompleteSet, RelicPlanEntry, SetReco, Verdict, ScoredInventoryFact } from '../../contracts/generated/domain';
 import { withSets } from './set-rows';
+import { createPreviousScan, placeCopies, setMarket } from './previous-scan.svelte';
 import type { History } from '../../domain/history';
 import { DomainResult } from './domain-result.svelte';
 import { computeResults as computeFilteredResults, computeAvailableTags, computeEmptyReason, type FilterState } from '../../domain/filter-engine';
@@ -61,12 +62,10 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // Each row's copies are native's share of its item's: a fish's sizes share
   // the fish's, and the keep rules apply once per item.
   let availability = $derived(new Map([...inventory.resolved.owned.keys()].map(key => [key, listingQuantitiesKnown ? holdings?.[key]?.free ?? 0 : 0])));
-  let guidanceAvailability = $derived(new Map([...inventory.resolved.owned.keys()].map(key => {
-    const row = holdings?.[key];
-    return [key, row?.identity === 'listable' ? (estimatedGuidance ? row.estimated : row.free) ?? 0 : 0];
-  })));
-  let guidanceOwned = $derived(new Map([...inventory.resolved.owned].filter(([key]) => !unknownKeys.has(key))));
-  let availableOwned = $derived(new Map([...guidanceOwned].map(([key, row]) => [key, { ...row, count: guidanceAvailability.get(key) ?? 0, leveled: 0 }])));
+  let guidance = $derived(placeCopies(inventory.resolved.owned, holdings, unknownKeys, estimatedGuidance));
+  let guidanceAvailability = $derived(guidance.copies);
+  let guidanceOwned = $derived(guidance.placed);
+  let availableOwned = $derived(guidance.sellable);
   // Complete sets are judged on the copies that may be sold. A set that sells
   // better than its parts becomes a row of its own and takes its copies from
   // its parts; one that does not shows only in the Sets view. Spares mode is
@@ -131,10 +130,8 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   // its policy reads.
   const calcInputs: CalcInputs = {
     get owned() { return inventory.resolved.owned; },
-    get previousOwned() { return inventory.previousOwned; },
     get availableOwned() { return availableOwned; },
     get market() { return inventory.market; },
-    get reserve() { return filters.reserveCopies; },
     get available() { return scoredSets.availability; },
     get sparesOnly() { return sparesOnly; },
     get advisorHistory() { return advisorHistory; },
@@ -184,12 +181,12 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     void inventory.clear();
     results = [];
     tableView = { rows: [], active: false };
-    for (const result of [defaultFacts, spareFacts, previousFacts, sessionFacts, advisorResult, setResult, completeResult, setFacts, relicResult]) result.clear();
+    for (const result of [defaultFacts, spareFacts, sessionFacts, advisorResult, setResult, completeResult, setFacts, relicResult]) result.clear();
+    previousScan.clear();
   }
 
   const defaultFacts = new DomainResult<Map<string, ScoredInventoryFact>>(() => new Map());
   const spareFacts = new DomainResult<Map<string, ScoredInventoryFact>>(() => new Map());
-  const previousFacts = new DomainResult<Map<string, ScoredInventoryFact>>(() => new Map());
   const setResult = new DomainResult<SetReco[]>(() => []);
   const relicResult = new DomainResult<RelicPlanEntry[]>(() => []);
 
@@ -207,12 +204,6 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     const run = scoreInput(calcInputs, 'spare');
     if (!run) { untrack(() => spareFacts.clear()); return; }
     return untrack(() => spareFacts.start(() => scoreInventoryNative(run.owned, run.market, run.reserve, run.sparesOnly, run.available)));
-  });
-  $effect(() => {
-    void calculationEpoch;
-    const run = scoreInput(calcInputs, 'previous');
-    if (!run) { untrack(() => previousFacts.clear()); return; }
-    return untrack(() => previousFacts.start(() => scoreInventoryNative(run.owned, run.market, run.reserve, run.sparesOnly)));
   });
   let currentFacts = $derived(sparesOnly ? spareFacts : defaultFacts);
   // Trade Session lets a set compete with its own parts, so it scores the
@@ -272,9 +263,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     const market = inventory.market;
     if (!owned.size || !market) { untrack(() => setFacts.clear()); return; }
     const available = guidedSets.availability;
-    // Only the sets being scored, not the snapshot's whole recipe book.
-    const pick = <T,>(source: Record<string, T> | null | undefined) => Object.fromEntries([...owned.values()].flatMap(rec => source?.[rec.slug] ? [[rec.slug, source[rec.slug]]] : []));
-    const scoped = { ...market, set_to_parts: pick(market.set_to_parts), usage: pick(market.usage) };
+    const scoped = setMarket(market, owned);
     return untrack(() => setFacts.start(() => scoreInventoryNative(owned, scoped, 0, false, available)));
   });
   let setRecos = $derived(setResult.value.filter(reco => !(inventory.market?.set_to_parts?.[reco.set_slug]?.parts ?? []).some(part => unknownSlugs.has(part.slug))));
@@ -305,19 +294,23 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     results.reduce((s, r) => s + r.potential_plat, 0)
   );
 
-  // Since-last-scan deltas for the Sell summary cells. The previous snapshot is
-  // pushed through the SAME filter cascade as the live one, so "Sellable ▲12"
-  // means twelve more rows under the current preset/filters - not a different
-  // definition of sellable.
-  let prevSummary = $derived.by(() => {
-    if (!inventory.previousOwned || !inventory.market || previousFacts.phase !== 'done' || currentFacts.phase !== 'done') return null;
-    const rows = computeFilteredResults(inventory.previousOwned, inventory.market, filterState, previousFacts.value);
-    return {
-      owned: inventory.previousOwned.size,
-      sellable: rows.filter((r) => r.sellable > 0).length,
-      potential: rows.reduce((s, r) => s + r.potential_plat, 0),
-    };
-  });
+  // Since-last-scan deltas for the Sell summary cells: "Sellable ▲12" means
+  // twelve more rows under the current preset and filters.
+  const previousScan = createPreviousScan({
+    get owned() { return inventory.resolved.owned; },
+    get previousOwned() { return inventory.previousOwned; },
+    get market() { return inventory.market; },
+    get holdings() { return holdings; },
+    get previousHoldings() { return allocationMatches ? protection.state?.previous ?? null : null; },
+    get estimated() { return estimatedGuidance; },
+    get filterState() { return filterState; },
+    get epoch() { return calculationEpoch; },
+    get current() {
+      return calculationsReady && setsSettled && setFacts.phase !== 'loading'
+        ? { sellable: results.filter(row => row.sellable > 0).length, potential: totalPotential } : null;
+    },
+  }, services);
+  let prevSummary = $derived(previousScan.summary);
   // Row-level "what changed": keys new since the last scan, keys gone, keys
   // whose count moved. `deltas` only covers keys present now (diffOwned walks
   // the current map), so removals come from the previous map directly.
@@ -357,6 +350,14 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
   let baroState = $derived(voidTrader ? baroPhase(voidTrader.activation, voidTrader.expiry, getNow()) : null);
   // Ticks each minute and on focus (see the onMount below). Anything that shows
   // time left reads this: `Date.now()` inside a `$derived` is not tracked.
+  type ListedRow = { key?: string; slug: string; subtype?: string | null; rank?: number | null; set?: unknown };
+  function countedFor(row: ListedRow): number | null {
+    if (!holdings) return null;
+    // Holdings name only the set orders they counted, so a set they do not
+    // name is unlisted when they counted any row's listings at all.
+    if (row.set) return protection.state?.own_sets?.[row.slug] ?? (Object.values(holdings).some((held) => held.own_listed != null) ? 0 : null);
+    return holdings[row.key ?? `${row.slug}|${row.subtype ?? ''}${row.rank ? `|${row.rank}` : ''}`]?.own_listed ?? null;
+  }
   return { clear,
     get voidTrader() { return voidTrader; },
     get ducatStats() { return ducatStats; },
@@ -383,11 +384,9 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     /** Copies on the row's own open order, read with its free copies; 0 when
      *  holdings do not describe the current inventory. A set row is no scan
      *  row: its order's copies come from holdings' own set orders. */
-    listedFor(row: { key?: string; slug: string; subtype?: string | null; rank?: number | null; set?: unknown }) {
-      if (!holdings) return 0;
-      if (row.set) return protection.state?.own_sets?.[row.slug] ?? 0;
-      return holdings[row.key ?? `${row.slug}|${row.subtype ?? ''}${row.rank ? `|${row.rank}` : ''}`]?.own_listed ?? 0;
-    },
+    listedFor(row: ListedRow) { return countedFor(row) ?? 0; },
+    /** The same, but null where holdings could not count the row's listings. */
+    countedFor,
     get results() { return results; },
     get sort() { return sort; },
     set sort(value: TableSort) { sort = value; },
@@ -419,7 +418,6 @@ export function createSellWorkspace({ inventory, filters, protection, listing, t
     /** Facts for Trade Session: scored on `availability`, before any set takes its parts. */
     get sessionFacts() { return sessionFacts; },
     get spareFacts() { return spareFacts; },
-    get previousFacts() { return previousFacts; },
     get setResult() { return setResult; },
     get relicResult() { return relicResult; },
   };

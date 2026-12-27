@@ -332,7 +332,6 @@ import { MAX_WATCHES, type NewWatch, type Watch, type WatchOutcome } from '../..
 <style>
   .row { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; }
   .gap-sm { gap: var(--s2); }
-  .lede { margin: var(--s2) 0 0; color: var(--muted); }
   .add { display: flex; flex-wrap: wrap; gap: var(--s3); align-items: end; padding: var(--s4) var(--inset); }
   .add > .btn { min-height: var(--ctl-lg); }
   .pick-input { display: flex; gap: var(--s1); min-width: 0; }

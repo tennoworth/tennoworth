@@ -4,7 +4,6 @@ use market_domain::limits::MAX_PROTECTED;
 use market_domain::orders::OwnSellBook;
 use serde::{Deserialize, Serialize};
 
-use super::OrdersRead;
 use crate::persistence::Db;
 use crate::services::market::sellables::MarketData;
 use crate::services::wfm::session::WfmSession;
@@ -135,6 +134,10 @@ use market_domain::holdings::{HeldRow, Holdings, HoldingsInput, Issue, Listing, 
 pub struct GuidanceInventory {
     pub snapshot_id: Option<i64>,
     pub rows: Vec<HeldRow>,
+    /// The scan before's rows of the items that changed since, to value both
+    /// scans alike.
+    #[serde(default)]
+    pub previous: Vec<HeldRow>,
 }
 
 #[derive(Serialize)]
@@ -179,6 +182,9 @@ pub struct ProtectionState {
     pub unchecked: u32,
     /// Copies on each own set order, which a send for the set keeps.
     pub own_sets: BTreeMap<String, u32>,
+    /// Shares of [`GuidanceInventory::previous`]'s rows, by the same listings,
+    /// trades and keep rules as `rows`.
+    pub previous: BTreeMap<String, RowHolding>,
 }
 
 impl ProtectionPlan {
@@ -368,6 +374,7 @@ fn protection_state(
     plan: ProtectionPlan,
     snapshot_id: Option<i64>,
     holdings: Holdings,
+    previous: BTreeMap<String, RowHolding>,
 ) -> ProtectionState {
     ProtectionState {
         plan,
@@ -386,6 +393,7 @@ fn protection_state(
         unknown: holdings.unknown,
         unchecked: holdings.unchecked,
         own_sets: holdings.own_sets,
+        previous,
     }
 }
 
@@ -397,15 +405,38 @@ fn latest_snapshot(db: &Db) -> Result<Option<i64>, String> {
         .map(|s| s.id))
 }
 
+/// What the previous scan's rows could sell under `input`'s listings, trades
+/// and keep rules.
+fn previous_shares(
+    input: &HoldingsInput,
+    market: &MarketData,
+    rows: Vec<HeldRow>,
+) -> BTreeMap<String, RowHolding> {
+    if rows.is_empty() {
+        return BTreeMap::new();
+    }
+    let mut before = input.clone();
+    before.items.extend(
+        market.item_facts(
+            rows.iter()
+                .map(|row| row.slug.as_str())
+                .collect::<std::collections::BTreeSet<_>>(),
+        ),
+    );
+    before.rows = rows;
+    market_domain::holdings::holdings(&before).rows
+}
+
 /// `read` keeps a whole read of `orders` for the sign-in they were read
 /// with, when they were read for one; `judge` says how far the conflicts of
-/// listings with the scan are sure.
+/// listings with the scan are sure. `previous` is
+/// [`GuidanceInventory::previous`].
 pub fn state(
     db: &Db,
     market: &MarketData,
     orders: Result<serde_json::Value, String>,
-    read: Option<OrdersRead<'_>>,
     judge: &super::verdicts::Judge,
+    previous: Vec<HeldRow>,
 ) -> Result<ProtectionState, String> {
     let plan = ProtectionPlan::load(db)?;
     let snapshot_id = latest_snapshot(db)?;
@@ -415,18 +446,14 @@ pub fn state(
     } else {
         Scan::Missing
     };
-    let book = orders.and_then(|body| sell_book(&body));
-    let orders = book
-        .as_ref()
-        .map_err(Clone::clone)
-        .and_then(OwnSellBook::holdings);
-    if let (Ok(_), Ok(book), Some(read)) = (&orders, book, read) {
-        read.keep(book);
-    }
+    let orders = orders
+        .and_then(|body| sell_book(&body))
+        .and_then(|book| book.holdings());
     let mut input = holdings_input(db, market, &plan, held, orders, scan, &[])?;
     judge.apply(&mut input);
     let holdings = market_domain::holdings::holdings(&input);
-    Ok(protection_state(plan, snapshot_id, holdings))
+    let previous = previous_shares(&input, market, previous);
+    Ok(protection_state(plan, snapshot_id, holdings, previous))
 }
 
 /// The rows a scan and the Sell view are compared on: market items that can
@@ -442,27 +469,29 @@ fn compared(rows: &[HeldRow], market: &MarketData) -> BTreeMap<String, u32> {
         .collect()
 }
 
+fn valid_rows(rows: &[HeldRow]) -> bool {
+    let mut keys = std::collections::BTreeSet::new();
+    rows.len() <= 100_000
+        && rows.iter().all(|row| {
+            valid_slug(&row.slug)
+                && row.key.len() <= 1024
+                && keys.insert(row.key.as_str())
+                && match row.rank {
+                    Some(rank) => rank != 0 && row.in_use <= row.count,
+                    None => row.leveled <= row.count,
+                }
+        })
+}
+
 /// Advisory input cannot create a trusted snapshot or authorize a mutation.
 pub fn guidance_state(
     db: &Db,
     market: &MarketData,
     orders: Result<serde_json::Value, String>,
-    read: Option<OrdersRead<'_>>,
     inventory: GuidanceInventory,
     judge: &super::verdicts::Judge,
 ) -> Result<ProtectionState, String> {
-    let mut keys = std::collections::BTreeSet::new();
-    if inventory.rows.len() > 100_000
-        || inventory.rows.iter().any(|row| {
-            !valid_slug(&row.slug)
-                || row.key.len() > 1024
-                || !keys.insert(row.key.as_str())
-                || match row.rank {
-                    Some(rank) => rank == 0 || row.in_use > row.count,
-                    None => row.leveled > row.count,
-                }
-        })
-    {
+    if !valid_rows(&inventory.rows) || !valid_rows(&inventory.previous) {
         return Err(
             "Inventory quantities are invalid. Scan again or restore a valid backup.".into(),
         );
@@ -472,7 +501,7 @@ pub fn guidance_state(
     if snapshot_id.is_some() && validate_snapshot(db, inventory.snapshot_id).is_ok() {
         let held = market.held_rows(db)?;
         if compared(&inventory.rows, market) == compared(&held.rows, market) {
-            return state(db, market, orders, read, judge);
+            return state(db, market, orders, judge, inventory.previous);
         }
     }
     let input = holdings_input(
@@ -489,7 +518,8 @@ pub fn guidance_state(
         &[],
     )?;
     let holdings = market_domain::holdings::holdings(&input);
-    Ok(protection_state(plan, None, holdings))
+    let previous = previous_shares(&input, market, inventory.previous);
+    Ok(protection_state(plan, None, holdings, previous))
 }
 
 pub fn validate_snapshot(db: &Db, snapshot_id: Option<i64>) -> Result<(), String> {
@@ -678,6 +708,7 @@ mod tests {
             .save(&db, &market)
             .unwrap();
             let input = GuidanceInventory {
+                previous: vec![],
                 snapshot_id: case.request_id,
                 rows: vec![HeldRow {
                     key: market_domain::inventory::owned_key("part", None, None),
@@ -694,8 +725,7 @@ mod tests {
             } else {
                 Err("Disconnected".into())
             };
-            let result =
-                guidance_state(&db, &market, orders, None, input, &Default::default()).unwrap();
+            let result = guidance_state(&db, &market, orders, input, &Default::default()).unwrap();
             assert_eq!(
                 result.snapshot_id, case.expected_snapshot_id,
                 "{}",
@@ -725,6 +755,7 @@ mod tests {
         .save(&db, &market)
         .unwrap();
         let input = GuidanceInventory {
+            previous: vec![],
             snapshot_id: None,
             rows: slugs
                 .iter()
@@ -744,7 +775,6 @@ mod tests {
             &db,
             &market,
             Err("Disconnected".into()),
-            None,
             input,
             &Default::default(),
         )
@@ -783,8 +813,8 @@ mod tests {
             &db,
             &returned,
             Err("Disconnected".into()),
-            None,
             GuidanceInventory {
+                previous: vec![],
                 snapshot_id: None,
                 rows: vec![HeldRow {
                     key: market_domain::inventory::owned_key("retired_part", None, None),
@@ -813,6 +843,7 @@ mod tests {
         };
         assert!(changed.save(&db, &market).is_err());
         let invalid = GuidanceInventory {
+            previous: vec![],
             snapshot_id: None,
             rows: vec![HeldRow {
                 key: market_domain::inventory::owned_key("part", None, None),
@@ -828,7 +859,6 @@ mod tests {
             &db,
             &market,
             Err("Disconnected".into()),
-            None,
             invalid,
             &Default::default()
         )
@@ -854,6 +884,7 @@ mod tests {
             )
             .unwrap();
         let mut input = GuidanceInventory {
+            previous: vec![],
             snapshot_id: Some(id),
             rows: vec![
                 HeldRow {
@@ -880,7 +911,6 @@ mod tests {
             &db,
             &market,
             Ok(serde_json::json!({"data":{"sell":[],"buy":[]}})),
-            None,
             input.clone(),
             &Default::default(),
         )
@@ -892,13 +922,78 @@ mod tests {
             &db,
             &market,
             Ok(serde_json::json!({"data":{"sell":[],"buy":[]}})),
-            None,
             input,
             &Default::default(),
         )
         .unwrap();
         assert_eq!(changed.snapshot_id, None);
         assert_eq!(changed.items["part"].available, None);
+    }
+
+    #[test]
+    fn the_scan_before_is_shared_out_by_the_same_listings_and_keep_rules() {
+        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
+        set_reserve_copies(&db, 1).unwrap();
+        let market: MarketData = serde_json::from_value(serde_json::json!({
+            "items": { "part": {}, "gone": {} },
+            "path_to_info": { "/Lotus/Part": { "name": "Part", "slug": "part" } }
+        }))
+        .unwrap();
+        let id = db
+            .insert_snapshot(
+                "memory",
+                None,
+                None,
+                &[crate::persistence::SnapshotItem {
+                    slug: "/Lotus/Part".into(),
+                    count: 7,
+                    leveled: 0,
+                }],
+            )
+            .unwrap();
+        let row = |slug: &str, count| HeldRow {
+            key: market_domain::inventory::owned_key(slug, None, None),
+            slug: slug.into(),
+            subtype: None,
+            rank: None,
+            count,
+            leveled: 0,
+            in_use: 0,
+        };
+        let orders = || {
+            Ok(
+                serde_json::json!({"data":{"sell":[{"id":"a","itemId":"part","type":"sell","platinum":10,"quantity":2,"item":{"slug":"part"}}],"buy":[]}}),
+            )
+        };
+        let read = |snapshot_id, orders, previous| {
+            guidance_state(
+                &db,
+                &market,
+                orders,
+                GuidanceInventory {
+                    snapshot_id,
+                    rows: vec![row("part", 7)],
+                    previous,
+                },
+                &Default::default(),
+            )
+        };
+        let before = || vec![row("part", 5), row("gone", 4)];
+        let state = read(Some(id), orders(), before()).unwrap();
+        assert_eq!(state.rows["part|"].free, Some(4));
+        assert_eq!(state.previous["part|"].free, Some(2));
+        assert_eq!(state.previous["gone|"].free, Some(3));
+        // The current rows answer the same whether or not a scan went before.
+        let alone = read(Some(id), orders(), vec![]).unwrap();
+        assert!(alone.previous.is_empty());
+        assert_eq!(alone.rows, state.rows);
+        assert_eq!(alone.protectable, state.protectable);
+        // Without the orders both are estimates.
+        let estimated = read(None, Err("not read".into()), before()).unwrap();
+        assert_eq!(estimated.rows["part|"].estimated, Some(6));
+        assert_eq!(estimated.previous["part|"].estimated, Some(4));
+        assert_eq!(estimated.previous["part|"].free, None);
+        assert!(read(Some(id), orders(), vec![row("part", 1), row("part", 1)]).is_err());
     }
 
     #[test]
@@ -968,8 +1063,8 @@ mod tests {
             &db,
             &market,
             Err("Disconnected".into()),
-            None,
             &Default::default(),
+            vec![],
         )
         .unwrap();
         assert_eq!(missing.items["test_part"].estimated, None);
@@ -989,8 +1084,8 @@ mod tests {
             &db,
             &market,
             Err("Disconnected".into()),
-            None,
             &Default::default(),
+            vec![],
         )
         .unwrap();
         assert_eq!(offline.items["test_part"].estimated, Some(3));
@@ -1002,8 +1097,8 @@ mod tests {
             &db,
             &market,
             Ok(serde_json::json!({ "sell_orders": [] })),
-            None,
             &Default::default(),
+            vec![],
         )
         .unwrap();
         assert!(invalid.goal_unresolved);
@@ -1014,8 +1109,8 @@ mod tests {
             &db,
             &market,
             Err("Disconnected".into()),
-            None,
-            &Default::default()
+            &Default::default(),
+            vec![],
         )
         .is_err());
     }
@@ -1057,7 +1152,7 @@ mod tests {
         )
         .unwrap();
         let orders = || Ok(serde_json::json!({"data":{"sell":[],"buy":[]}}));
-        let checked = state(&db, &market, orders(), None, &Default::default()).unwrap();
+        let checked = state(&db, &market, orders(), &Default::default(), vec![]).unwrap();
         assert!(checked.goal_unresolved);
         assert!(checked
             .issues
@@ -1077,8 +1172,8 @@ mod tests {
             &db,
             &market,
             orders(),
-            None,
             GuidanceInventory {
+                previous: vec![],
                 snapshot_id: None,
                 rows: vec![HeldRow {
                     key: market_domain::inventory::owned_key("barrel", None, None),
@@ -1098,7 +1193,7 @@ mod tests {
 
         db.set_setting(KEY, r#"{"reserves":{},"goal":null}"#)
             .unwrap();
-        let resolved = state(&db, &market, orders(), None, &Default::default()).unwrap();
+        let resolved = state(&db, &market, orders(), &Default::default(), vec![]).unwrap();
         assert!(!resolved.goal_unresolved);
         assert_eq!(resolved.items["barrel"].available, Some(3));
     }
@@ -1183,7 +1278,7 @@ mod tests {
 
         // Listing stays paused, for items the goal does not name too.
         let orders = Ok(serde_json::json!({"data":{"sell":[],"buy":[]}}));
-        let held = state(&db, &market, orders, None, &Default::default()).unwrap();
+        let held = state(&db, &market, orders, &Default::default(), vec![]).unwrap();
         assert!(held.goal_unresolved);
         assert_eq!(held.items["spare"].available, None);
 
@@ -1289,50 +1384,27 @@ mod tests {
 
     #[test]
     fn the_tray_reads_only_the_orders_read_for_the_current_sign_in() {
-        let db = Db::open(std::path::Path::new(":memory:")).unwrap();
-        let market: MarketData =
-            serde_json::from_value(serde_json::json!({"items":{"arcane_energize":{}}})).unwrap();
-        let body = || {
-            Ok(
-                serde_json::json!({"data":[{"id":"o","itemId":"arcane","type":"sell","platinum":40,
+        let book = || {
+            sell_book(
+                &serde_json::json!({"data":[{"id":"o","itemId":"arcane","type":"sell","platinum":40,
                 "quantity":1,"rank":5,"item":{"slug":"arcane_energize"}}]}),
             )
+            .unwrap()
         };
         let session = session_as("tray-reads-a");
         assert_eq!(signed_in_orders(&session), None);
         let a = session.require_signed_in().unwrap();
-        state(
-            &db,
-            &market,
-            body(),
-            Some(a.reads.start_read()),
-            &Default::default(),
-        )
-        .unwrap();
+        a.reads.start_read().keep(book());
         assert_eq!(signed_in_orders(&session), Some(one_sell()));
 
         session.debug_set_unlocked(unlocked_as("tray-reads-b"));
         assert_eq!(signed_in_orders(&session), None);
         // A's read finishing after the sign-in as B.
-        state(
-            &db,
-            &market,
-            body(),
-            Some(a.reads.start_read()),
-            &Default::default(),
-        )
-        .unwrap();
+        a.reads.start_read().keep(book());
         assert_eq!(signed_in_orders(&session), None);
 
         let b = session.require_signed_in().unwrap();
-        state(
-            &db,
-            &market,
-            body(),
-            Some(b.reads.start_read()),
-            &Default::default(),
-        )
-        .unwrap();
+        b.reads.start_read().keep(book());
         assert_eq!(signed_in_orders(&session), Some(one_sell()));
     }
 

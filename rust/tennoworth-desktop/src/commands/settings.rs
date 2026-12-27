@@ -7,9 +7,10 @@
 
 use tauri::{AppHandle, Manager, State};
 
+use super::listing::{AccountOrders, HoldingsRead};
 use crate::contracts::command_error::CmdError;
 use crate::persistence::{Db, SnapshotSummary};
-use crate::services::trading::protection::{GuidanceInventory, ProtectionPlan, ProtectionState};
+use crate::services::trading::protection::{GuidanceInventory, ProtectionPlan};
 use crate::services::wfm::session::WfmSession;
 use std::sync::Arc;
 
@@ -18,46 +19,56 @@ pub async fn protection_state(
     app: AppHandle,
     session: State<'_, Arc<WfmSession>>,
     inventory: GuidanceInventory,
-) -> Result<ProtectionState, CmdError> {
+) -> Result<HoldingsRead, CmdError> {
     let session = Arc::clone(&session);
     tauri::async_runtime::spawn_blocking(move || {
         let market = crate::services::market::sellables::MarketData::load(
             &app.state::<crate::services::market::cache::MarketCache>(),
         );
-        let signed_in = crate::services::trading::protection::validate_snapshot(
-            &app.state::<Db>(),
-            inventory.snapshot_id,
-        )
-        .and_then(|()| {
-            session.require_signed_in().map_err(|e| {
-                if e.code == "needs_login" {
-                    "Sign in to warframe.market to account for your current listings."
-                } else {
-                    "Unlock warframe.market to account for your current listings."
-                }
-                .to_string()
-            })
-        });
+        let db = app.state::<Db>();
+        // One request answers both what may be listed and what is: read apart,
+        // the two could describe different moments.
+        let signed_in = session.require_signed_in();
         let read = signed_in
             .as_ref()
             .ok()
             .map(|signed_in| signed_in.reads.start_read());
-        let orders = signed_in
-            .as_ref()
-            .map_err(Clone::clone)
-            .and_then(|signed_in| {
-                wfm_trading::orders::listing::list_user_orders(&signed_in.unlocked)
-                    .map_err(|e| e.to_string())
-            });
-        let db = app.state::<Db>();
+        let body = signed_in.as_ref().map_err(Clone::clone).and_then(|s| {
+            wfm_trading::orders::listing::list_user_order_rows(&s.unlocked).map_err(CmdError::wfm)
+        });
+        let verified =
+            crate::services::trading::protection::validate_snapshot(&db, inventory.snapshot_id);
+        let whole = verified.and_then(|()| match (&signed_in, &body) {
+            (Err(e), _) if e.code == "needs_login" => {
+                Err("Sign in to warframe.market to account for your current listings.".into())
+            }
+            (Err(_), _) => {
+                Err("Unlock warframe.market to account for your current listings.".into())
+            }
+            (_, Err(e)) => Err(e.message.clone()),
+            (Ok(s), Ok(body)) => wfm_trading::orders::listing::whole_account(&s.unlocked, body)
+                .map_err(|e| e.to_string()),
+        });
+        // Order verdicts and the tray go on this read, whatever holdings can
+        // make of it.
+        if let (Ok(s), Ok(body), Some(read)) = (&signed_in, &body, read) {
+            if let Ok(book) = crate::services::trading::trades::own_sell_book(body, &s.unlocked) {
+                read.keep(book);
+            }
+        }
+        let account = match (&signed_in, &body) {
+            (Ok(s), Ok(body)) => crate::commands::listing::own_orders(body, &s.unlocked),
+            (Err(error), _) | (_, Err(error)) => Err(error.clone()),
+        }
+        .map_or_else(|error| AccountOrders::Failed { error }, AccountOrders::Read);
         crate::services::trading::protection::guidance_state(
             &db,
             &market,
-            orders,
-            read,
+            whole,
             inventory,
             &crate::services::trading::verdicts::Judge::gather(&app, &db),
         )
+        .map(|state| HoldingsRead { state, account })
         .map_err(CmdError::internal)
     })
     .await
