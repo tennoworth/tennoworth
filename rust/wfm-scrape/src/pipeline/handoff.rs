@@ -5,7 +5,7 @@
 
 use crate::pipeline::render::{ItemEntry, Snapshot};
 use market_domain::math::sell_priority::{score_row_weighted, PricedEntry};
-use market_domain::scoring::{UsageIndex, UsageSet};
+use market_domain::scoring::{release_days, UsageIndex, UsageSet};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -106,7 +106,8 @@ pub fn sample(snapshot: &Snapshot) -> Vec<HandoffPick> {
         .iter()
         .filter_map(|(k, v)| Some((k.clone(), serde_json::from_value(v.clone()).ok()?)))
         .collect();
-    let index = UsageIndex::new(&usage, &sets);
+    let released = release_days(snapshot.calendar.get("primes"));
+    let index = UsageIndex::new(&usage, &sets, &released);
     picks
         .into_iter()
         .zip(OWNED)
@@ -119,8 +120,8 @@ pub fn sample(snapshot: &Snapshot) -> Vec<HandoffPick> {
                 median_90d: entry.median_90d,
                 thin_median: entry.thin_median,
             };
-            let share = index.resolve(slug).0.map(|u| u.share);
-            let score = score_row_weighted(f64::from(owned), &priced, share).sell_score;
+            let weight = index.resolve(slug).weight();
+            let score = score_row_weighted(f64::from(owned), &priced, weight).sell_score;
             HandoffPick {
                 slug: slug.clone(),
                 owned,
@@ -236,9 +237,7 @@ mod tests {
             median_90d: 100.0,
             thin_median: 0.0,
         };
-        let expected = score_row_weighted(3.0, &priced, Some(1.2))
-            .sell_score
-            .round() as i64;
+        let expected = score_row_weighted(3.0, &priced, 1.25).sell_score.round() as i64;
         assert_eq!(
             picks,
             [HandoffPick {
@@ -249,8 +248,28 @@ mod tests {
         );
         assert_ne!(
             expected,
-            score_row_weighted(3.0, &priced, None).sell_score.round() as i64
+            score_row_weighted(3.0, &priced, 1.0).sell_score.round() as i64
         );
+    }
+
+    #[test]
+    fn a_prime_released_during_the_usage_year_is_not_marked_down() {
+        let score = |released: &str| {
+            let mut snap = snapshot(
+                &[("part", item(100.0, 10, 100.0, 100.0))],
+                &[],
+                HashMap::from([(
+                    "set".to_string(),
+                    json!({ "name": "Set", "category": "Primary", "year": 2025, "share": 0.1, "peak_mr": 10, "by_mr": [1] }),
+                )]),
+                HashMap::from([("set".to_string(), json!({ "parts": [{ "slug": "part" }] }))]),
+            );
+            snap.calendar
+                .insert("primes".into(), json!({ "set": { "released": released } }));
+            sample(&snap)[0].score
+        };
+        assert_eq!(score("2025-12-10"), 300);
+        assert_eq!(score("2024-12-10"), 225);
     }
 
     #[test]

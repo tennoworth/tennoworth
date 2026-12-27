@@ -2231,8 +2231,8 @@ msgstr "出品中の売り注文がない場合は、売却可能数 × 平均�
 #, fuzzy
 #| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority but stay out of Top Picks."
-msgstr "優先度の順位であり、1日あたりの期待プラチナではありません。Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price。その後DEの使用率が0.75×〜1.25×の範囲で重み付けします。使用率がない・無効な場合は中立です。売却価格は最安のライブ出品を最近の実売価格と照らし合わせたものです。その3分の1未満の出品は実売価格に置き換え、1.5×を超える出品はそこで頭打ちにするため、荒らしや高望みの出品1件で行が動くことはありません。48時間で3取引未満の品は優先度を保ちますが、おすすめには入りません。"
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral, and a prime released during the year the usage covers is never marked down for it. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority but stay out of Top Picks."
+msgstr "優先度の順位であり、1日あたりの期待プラチナではありません。Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price。その後DEの使用率が0.75×〜1.25×の範囲で重み付けします。使用率がない・無効な場合は中立です。使用率の対象年に登場したPrimeは、使用率で優先度が下がることはありません。売却価格は最安のライブ出品を最近の実売価格と照らし合わせたものです。その3分の1未満の出品は実売価格に置き換え、1.5×を超える出品はそこで頭打ちにするため、荒らしや高望みの出品1件で行が動くことはありません。48時間で3取引未満の品は優先度を保ちますが、おすすめには入りません。"
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -14036,9 +14036,10 @@ msgstr "90日間の基準値より高く、売れるだけの取引量もあり�
 
 #. Verdict explanation.
 #, fuzzy
+#| msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
 msgctxt "baro.hint.hold"
-msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
-msgstr "基準値以下ですが、それは Baro の来訪が原因です。回復まで保持すると利益が出ます。"
+msgid "At or below baseline - his arrival is why. Reselling now may bring less than usual, and a later rise is not certain."
+msgstr "基準値以下ですが、それは Baro の来訪が原因です。今転売すると普段より安くなることがあり、後で上がるとも限りません。"
 
 #. Verdict explanation.
 #, fuzzy
@@ -15496,9 +15497,10 @@ msgstr "次の来訪先は {location}。"
 
 #. Baro.
 #, fuzzy
+#| msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
 msgctxt "market.baroAdvice"
-msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
-msgstr "スケジュールのみです。デュカットは各自で用意してください。Baro の Mod は到着日に約50%下がるため、回復まで保持するのが稼ぎどころです。"
+msgid "Schedule only - bring your own ducats. His mods drop ~50% on arrival day."
+msgstr "スケジュールのみです。デュカットは各自で用意してください。Baro の Mod は到着日に約50%下がります。"
 
 #. Screen reader name.
 #, fuzzy

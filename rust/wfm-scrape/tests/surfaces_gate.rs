@@ -150,10 +150,29 @@ fn build_uses_de_export_and_world_state() {
 /// Between visits worldState announces Baro with no manifest, so the build
 /// carries his last stock. A row that failed to resolve when it was captured
 /// must pick up its name and slug once the map has them, rather than showing a
-/// path-derived name and no price until he returns.
+/// path-derived name and no price until he returns. The relic he brings is in
+/// the item catalogue alone, and is named and priced from it either way.
 #[test]
 fn carried_baro_stock_is_resolved_against_the_current_map() {
     let dir = stage_fixtures("build");
+    let path = dir.join("fixture_responses.json");
+    let mut responses: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    responses["https://api.warframestat.us/items/"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "name": "Lith V1 Intact", "category": "Relics",
+            "uniqueName": "/Lotus/Types/Game/Projections/T1VoidProjectionVoltBronze"
+        }));
+    responses["https://api.warframe.com/cdn/worldState.php"]["VoidTraders"][0]["Manifest"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "ItemType": "/Lotus/StoreItems/Types/Game/Projections/T1VoidProjectionVoltBronze",
+            "PrimePrice": 50, "RegularPrice": 45000
+        }));
+    std::fs::write(&path, serde_json::to_vec(&responses).unwrap()).unwrap();
     let args = |now: &'static str| {
         vec![
             "build".to_string(),
@@ -180,6 +199,8 @@ fn carried_baro_stock_is_resolved_against_the_current_map() {
     let mut prior: serde_json::Value =
         serde_json::from_slice(&std::fs::read(dir.join("market.json")).unwrap()).unwrap();
     let captured_for = prior["baro"]["inventory_for"].clone();
+    assert_eq!(prior["baro"]["inventory"][2]["item"], "Lith V1 Relic");
+    assert_eq!(prior["baro"]["inventory"][2]["slug"], "lith_v1_relic");
     for row in prior["baro"]["inventory"].as_array_mut().unwrap() {
         let row = row.as_object_mut().unwrap();
         row.remove("slug");
@@ -229,6 +250,8 @@ fn carried_baro_stock_is_resolved_against_the_current_map() {
         inv[1]["item"], "Path Derived Name",
         "an unresolvable row is left as captured"
     );
+    assert_eq!(inv[2]["item"], "Lith V1 Relic");
+    assert_eq!(inv[2]["slug"], "lith_v1_relic");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

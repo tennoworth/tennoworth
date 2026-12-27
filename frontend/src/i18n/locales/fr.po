@@ -2231,8 +2231,8 @@ msgstr "se rabat sur Vendables × Moy. quand aucune offre de vente n’est en li
 #, fuzzy
 #| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority but stay out of Top Picks."
-msgstr "Classement de priorité, pas un gain en platine par jour. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price ; l'usage DE applique ensuite un poids borné de 0,75×–1,25×. Un usage absent ou invalide est neutre. Le prix d'écoulement est l'offre en direct la plus basse, comparée au prix auquel l'objet s'est vendu récemment : une offre sous le tiers de ce prix est remplacée par lui, une offre au-dessus de 1,5× y est plafonnée, pour qu'une offre isolée de troll ou fantaisiste ne déplace pas une ligne. Les objets sous 3 ventes / 48 h gardent leur priorité, mais restent hors des meilleurs choix."
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral, and a prime released during the year the usage covers is never marked down for it. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority but stay out of Top Picks."
+msgstr "Classement de priorité, pas un gain en platine par jour. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price ; l'usage DE applique ensuite un poids borné de 0,75×–1,25×. Un usage absent ou invalide est neutre, et un Prime sorti pendant l'année couverte par l'usage n'est jamais abaissé à cause de lui. Le prix d'écoulement est l'offre en direct la plus basse, comparée au prix auquel l'objet s'est vendu récemment : une offre sous le tiers de ce prix est remplacée par lui, une offre au-dessus de 1,5× y est plafonnée, pour qu'une offre isolée de troll ou fantaisiste ne déplace pas une ligne. Les objets sous 3 ventes / 48 h gardent leur priorité, mais restent hors des meilleurs choix."
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -14036,9 +14036,10 @@ msgstr "Au-dessus de sa référence sur 90 jours, avec assez d’échanges pour 
 
 #. Verdict explanation.
 #, fuzzy
+#| msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
 msgctxt "baro.hint.hold"
-msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
-msgstr "Au niveau de sa référence ou en dessous - à cause de son arrivée. Le profit vient en gardant jusqu’à la remontée."
+msgid "At or below baseline - his arrival is why. Reselling now may bring less than usual, and a later rise is not certain."
+msgstr "Au niveau de sa référence ou en dessous - à cause de son arrivée. Le revendre maintenant peut rapporter moins que d’habitude, et une hausse ultérieure n’est pas certaine."
 
 #. Verdict explanation.
 #, fuzzy
@@ -15496,9 +15497,10 @@ msgstr "Prochaine visite à {location}."
 
 #. Baro.
 #, fuzzy
+#| msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
 msgctxt "market.baroAdvice"
-msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
-msgstr "Horaires uniquement - apportez vos propres Ducats. Ses mods chutent d’environ 50 % le jour de son arrivée ; le profit vient en les gardant jusqu’à la remontée."
+msgid "Schedule only - bring your own ducats. His mods drop ~50% on arrival day."
+msgstr "Horaires uniquement - apportez vos propres Ducats. Ses mods chutent d’environ 50 % le jour de son arrivée."
 
 #. Screen reader name.
 #, fuzzy

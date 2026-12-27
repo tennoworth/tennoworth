@@ -2231,8 +2231,8 @@ msgstr "沒有在售賣單時，改用 可出售 × 均價"
 #, fuzzy
 #| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority but stay out of Top Picks."
-msgstr "優先度排序，不是每日預期白金。Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price；之後 DE 使用率套用 0.75×–1.25× 的有界權重。缺少或無效的使用率視為中性。成交價是最低的線上賣單，並與該物品近期的實際售價對照：低於其三分之一的賣單改用該售價，高於 1.5× 的賣單以此為上限，這樣單一惡意低價或離譜高價的賣單不會影響一列。48 小時內少於 3 筆交易的物品保留優先度，但不進入首選。"
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral, and a prime released during the year the usage covers is never marked down for it. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority but stay out of Top Picks."
+msgstr "優先度排序，不是每日預期白金。Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price；之後 DE 使用率套用 0.75×–1.25× 的有界權重。缺少或無效的使用率視為中性；在使用率所涵蓋年份內推出的 Prime 不會因此降低優先度。成交價是最低的線上賣單，並與該物品近期的實際售價對照：低於其三分之一的賣單改用該售價，高於 1.5× 的賣單以此為上限，這樣單一惡意低價或離譜高價的賣單不會影響一列。48 小時內少於 3 筆交易的物品保留優先度，但不進入首選。"
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -14036,9 +14036,10 @@ msgstr "價格高於自身的 90 天基準，且成交量足以賣出。"
 
 #. Verdict explanation.
 #, fuzzy
+#| msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
 msgctxt "baro.hint.hold"
-msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
-msgstr "等於或低於基準——正是因為他來了。利潤在於持有等待回升。"
+msgid "At or below baseline - his arrival is why. Reselling now may bring less than usual, and a later rise is not certain."
+msgstr "等於或低於基準——正是因為他來了。現在轉賣可能比平時賺得少，之後也不一定會上漲。"
 
 #. Verdict explanation.
 #, fuzzy
@@ -15496,9 +15497,10 @@ msgstr "下次來訪地點：{location}。"
 
 #. Baro.
 #, fuzzy
+#| msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
 msgctxt "market.baroAdvice"
-msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
-msgstr "僅供時程參考——杜卡德金幣請自備。他的 MOD 在抵達當天會跌約 50%；利潤在於持有等待回升。"
+msgid "Schedule only - bring your own ducats. His mods drop ~50% on arrival day."
+msgstr "僅供時程參考——杜卡德金幣請自備。他的 MOD 在抵達當天會跌約 50%。"
 
 #. Screen reader name.
 #, fuzzy

@@ -232,6 +232,14 @@ pub struct MarketData {
     /// must not cost the tray its whole market.
     #[serde(default, deserialize_with = "lenient_rivens")]
     rivens: Option<market_domain::rivens::sold::RivenRefs>,
+    /// The day each prime came out, by set, from the snapshot's `calendar`.
+    #[serde(default, rename = "calendar", deserialize_with = "release_days")]
+    released: BTreeMap<String, String>,
+}
+
+fn release_days<'de, D: Deserializer<'de>>(d: D) -> Result<BTreeMap<String, String>, D::Error> {
+    let calendar = serde_json::Value::deserialize(d)?;
+    Ok(market_domain::scoring::release_days(calendar.get("primes")))
 }
 
 fn lenient_rivens<'de, D: Deserializer<'de>>(
@@ -371,6 +379,9 @@ mod tests {
             "catalog" => serde_json::json!({ "k": "k" }),
             "relic_rewards" => serde_json::json!({ "k": [] }),
             "rivens" => serde_json::json!({ "weapons": { "k": {} } }),
+            "calendar" => serde_json::json!({
+                names("calendar")[0].as_str(): { "k": { names("prime")[0].as_str(): "2025-12-10" } }
+            }),
             "path_to_info" | "usage" | "set_to_parts" | "reward_names" => {
                 serde_json::json!({ "k": {} })
             }
@@ -386,6 +397,7 @@ mod tests {
             relic_rewards,
             reward_names,
             rivens,
+            released,
         } = serde_json::from_value(top).unwrap();
         assert!(
             updated_at.is_some(),
@@ -400,12 +412,13 @@ mod tests {
             ("relic_rewards", relic_rewards.is_empty()),
             ("reward_names", reward_names.is_empty()),
             ("rivens", rivens.is_none()),
+            ("calendar", released.is_empty()),
         ] {
             assert!(!empty, "MarketData does not read `{key}`");
         }
         assert_eq!(
             names("top").len(),
-            9,
+            10,
             "the contract names a top-level map MarketData does not read"
         );
     }
@@ -913,6 +926,8 @@ mod tests {
         market: PMarket,
         #[serde(default)]
         usage_share: serde_json::Value,
+        #[serde(default)]
+        part_year: bool,
         expected_base_score: f64,
         expected_weight: f64,
         expected_score: f64,
@@ -953,9 +968,9 @@ mod tests {
             };
             let share = fixture_share(&test_case.usage_share);
             let base = sell_priority::score_row(sellable as f64, &priced).sell_score;
+            let weight = sell_priority::liquidity_weight(share, test_case.part_year);
             let weighted =
-                sell_priority::score_row_weighted(sellable as f64, &priced, share).sell_score;
-            let weight = sell_priority::liquidity_weight(share);
+                sell_priority::score_row_weighted(sellable as f64, &priced, weight).sell_score;
             assert_eq!(base, test_case.expected_base_score, "{} base", test_case.id);
             assert_eq!(weight, test_case.expected_weight, "{} weight", test_case.id);
             assert_eq!(weighted, test_case.expected_score, "{} score", test_case.id);
@@ -980,11 +995,57 @@ mod tests {
         )))
         .unwrap();
         let index = market.usage_index();
-        let (usage, inherited) = index.resolve("inherited_part");
-        assert_eq!(usage.map(|u| u.share), Some(0.2));
-        assert!(inherited);
-        assert!(index.resolve("ambiguous_part").0.is_none());
-        assert_eq!(index.resolve("direct_item").0.map(|u| u.share), Some(1.2));
+        let read = index.resolve("inherited_part");
+        assert_eq!(read.usage.map(|u| u.share), Some(0.2));
+        assert!(read.inherited);
+        assert!(index.resolve("ambiguous_part").usage.is_none());
+        assert_eq!(
+            index.resolve("direct_item").usage.map(|u| u.share),
+            Some(1.2)
+        );
+    }
+
+    /// Gyre Prime came out on 10 December 2025 and DE's figures cover all of
+    /// that year: the tray must not rank it down for them, nor its parts. The
+    /// Sell table's side of the same rule is tested in market-domain.
+    #[test]
+    fn the_tray_does_not_mark_a_new_prime_down_for_a_year_it_was_not_out() {
+        let score = |calendar: serde_json::Value| {
+            let row = serde_json::json!({ "vol": 400, "low_sell": 20, "avg": 20, "median_now": 20, "median_90d": 20 });
+            let market: MarketData = serde_json::from_value(serde_json::json!({
+                "items": { "gyre_prime_systems": row },
+                "catalog": { "gyre prime systems": "gyre_prime_systems" },
+                "path_to_info": { "/Lotus/Gyre": { "name": "Gyre Prime Systems", "slug": "gyre_prime_systems" } },
+                "set_to_parts": { "gyre_prime_set": { "name": "Gyre Prime", "parts": [
+                    { "slug": "gyre_prime_systems", "component_name": "Systems", "quantity": 1 },
+                    { "slug": "gyre_prime_chassis", "component_name": "Chassis", "quantity": 1 }
+                ] } },
+                "usage": { "gyre_prime_set": { "name": "Gyre Prime", "category": "Warframe", "year": 2025, "share": 0.1148, "peak_mr": 10, "by_mr": [1.0] } },
+                "calendar": calendar,
+            }))
+            .unwrap();
+            let db = Db::open_in_memory().unwrap();
+            db.insert_snapshot(
+                "memory",
+                Some("1970-01-01T00:01:40Z"),
+                None,
+                &[crate::persistence::SnapshotItem {
+                    slug: "/Lotus/Gyre".into(),
+                    count: 3,
+                    leveled: 0,
+                }],
+            )
+            .unwrap();
+            let row = rank_sellables(&db, &market, None).remove(0);
+            row.score / (row.price * row.sellable_qty as f64)
+        };
+        let primes =
+            |day: &str| serde_json::json!({ "primes": { "gyre_prime_set": { "released": day } } });
+        assert_eq!(score(primes("2025-12-10")), 1.0);
+        assert_eq!(score(primes("2024-12-10")), 0.75);
+        for unknown in [serde_json::Value::Null, serde_json::json!("bad")] {
+            assert_eq!(score(unknown), 0.75);
+        }
     }
 
     #[test]
@@ -1001,7 +1062,7 @@ mod tests {
         std::fs::write(
             dir.join("market.json"),
             format!(
-                r#"{{"updated_at":"{}","items":{{"current_only":{{"vol":10,"low_sell":12}}}},"catalog":null,"path_to_info":null,"usage":null,"set_to_parts":null}}"#,
+                r#"{{"updated_at":"{}","items":{{"current_only":{{"vol":10,"low_sell":12}}}},"catalog":null,"path_to_info":null,"usage":null,"set_to_parts":null,"calendar":null}}"#,
                 jiff::Timestamp::now()
             ),
         )

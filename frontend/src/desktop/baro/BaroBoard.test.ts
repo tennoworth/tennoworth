@@ -109,3 +109,12 @@ it('labels his items that rarely sell as slow to sell, with their own sales', as
   const row = await screen.findByRole('row', { name: /Sands Of Inaros/ });
   expect(row.querySelector('.tag.slow')!.textContent).toBe('slow to sell: 1 sale in 48 hours. Expect to wait for a buyer, and treat the price as a guess.');
 });
+
+it('explains a price at or below its baseline without promising that it recovers', async () => {
+  const baro = { activation: '2026-10-02T00:00:00Z', expiry: '2026-10-04T00:00:00Z', location: 'Relay', inventory: [{ item: 'Primed Flow', slug: 'primed_flow', ducats: 350 }] };
+  const rows = [{ ...baro.inventory[0], price: 80, baseline: 90, vol: 40, platPerDucat: 0.23, verdict: 'hold' }];
+  render(BaroBoard, { props: { market: null, baro }, context: new Map([[DESKTOP_CONTEXT, { ducatPlan: vi.fn(), baroValue: vi.fn().mockResolvedValue({ ...emptyValue, rows }) }]]) });
+  const row = await screen.findByRole('row', { name: /Primed Flow/ });
+  expect(row.textContent).toContain('a later rise is not certain');
+  expect(row.textContent).not.toMatch(/recover/);
+});

@@ -2231,8 +2231,8 @@ msgstr "gdy nie ma aktywnych ofert sprzedaży, liczone jako Na sprzedaż × Śr.
 #, fuzzy
 #| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority but stay out of Top Picks."
-msgstr "Ranking priorytetu, a nie oczekiwana platyna na dzień. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; potem użycie DE nakłada ograniczoną wagę 0,75×–1,25×. Brak lub błędne użycie jest neutralne. Cena zbytu to najniższa aktywna oferta, porównana z ceną, po jakiej przedmiot ostatnio się sprzedawał: ofertę poniżej jednej trzeciej tej ceny zastępuje ta cena, a ofertę powyżej 1,5× ogranicza się do tego poziomu, aby pojedyncza oferta trolla lub wygórowana nie przesunęła wiersza. Przedmioty poniżej 3 transakcji / 48 h zachowują priorytet, ale nie trafiają do najlepszych typów."
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral, and a prime released during the year the usage covers is never marked down for it. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority but stay out of Top Picks."
+msgstr "Ranking priorytetu, a nie oczekiwana platyna na dzień. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; potem użycie DE nakłada ograniczoną wagę 0,75×–1,25×. Brak lub błędne użycie jest neutralne, a Prime wydany w roku, który obejmuje użycie, nigdy nie traci przez nie priorytetu. Cena zbytu to najniższa aktywna oferta, porównana z ceną, po jakiej przedmiot ostatnio się sprzedawał: ofertę poniżej jednej trzeciej tej ceny zastępuje ta cena, a ofertę powyżej 1,5× ogranicza się do tego poziomu, aby pojedyncza oferta trolla lub wygórowana nie przesunęła wiersza. Przedmioty poniżej 3 transakcji / 48 h zachowują priorytet, ale nie trafiają do najlepszych typów."
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -14036,9 +14036,10 @@ msgstr "Wyceniony powyżej swojej bazy z 90 dni, z wystarczającą liczbą wymia
 
 #. Verdict explanation.
 #, fuzzy
+#| msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
 msgctxt "baro.hint.hold"
-msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
-msgstr "Na poziomie bazy lub poniżej - przez jego przybycie. Zysk jest w trzymaniu do odbicia."
+msgid "At or below baseline - his arrival is why. Reselling now may bring less than usual, and a later rise is not certain."
+msgstr "Na poziomie bazy lub poniżej - przez jego przybycie. Odsprzedaż teraz może dać mniej niż zwykle, a późniejszy wzrost nie jest pewny."
 
 #. Verdict explanation.
 #, fuzzy
@@ -15496,9 +15497,10 @@ msgstr "Następna wizyta: {location}."
 
 #. Baro.
 #, fuzzy
+#| msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
 msgctxt "market.baroAdvice"
-msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
-msgstr "Tylko harmonogram - dukaty przynieś własne. Jego mody tanieją o ~50% w dniu przybycia; zysk jest w trzymaniu do odbicia."
+msgid "Schedule only - bring your own ducats. His mods drop ~50% on arrival day."
+msgstr "Tylko harmonogram - dukaty przynieś własne. Jego mody tanieją o ~50% w dniu przybycia."
 
 #. Screen reader name.
 #, fuzzy

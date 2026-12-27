@@ -34,6 +34,11 @@ cycle, with the descriptive UA, and never from a visitor's browser.
   `None` otherwise. ~87% of relic reward refs resolve; the rest (Forma, Kuva,
   Exilus adapters) are genuinely untradeable and *should* stay unresolved. A
   wrong price is worse than no price.
+- **A trader's relic has one lookup, `StoreCatalog`.** `path_to_info` holds no
+  relics, so Varzia's and Baro's are named through warframestat's item list.
+  What stays unmatched is published by path: `resurgence_current.unmatched`
+  (left out, never cut, past 64 paths) and Baro's rows with a `unique` but no
+  `slug`.
 - **New items reach `path_to_info` through warframe.market's `gameRef`.**
   warframestat lags each content update by days; WFM lists the item with its
   exact DE path from day one. `add_game_ref_paths` adds every path

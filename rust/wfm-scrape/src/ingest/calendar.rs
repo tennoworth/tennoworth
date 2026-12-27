@@ -1,3 +1,4 @@
+use super::de::extract::StoreCatalog;
 use super::Http;
 use crate::clock;
 use jiff::Timestamp;
@@ -486,7 +487,8 @@ pub const WFSTAT_VAULT_TRADER_URL: &str = "https://api.warframestat.us/pc/vaultT
 ///   expiry; a rotation runs from the previous expiry to its own), plus
 ///   `resurgence_current` for the one running now. Only the current one also
 ///   carries `sets` (every prime set Varzia sells, weapons included) and
-///   `relics` (the relics she reissues), read from her stock by DE path.
+///   `relics` (the relics she reissues), read from her stock by DE path, and
+///   `unmatched`, the paths of everything else on sale.
 ///
 /// Why: a set's price has three predictable shocks - Prime Access release
 /// (day-1 flood), vaulting (supply cap, months-long ramp), and Resurgence
@@ -499,6 +501,7 @@ pub fn fetch_calendar(
     http: &dyn Http,
     wfstat_raw: Option<&serde_json::Value>,
     catalog: &HashMap<String, String>,
+    store: &StoreCatalog,
 ) -> HashMap<String, serde_json::Value> {
     let mut out = HashMap::new();
 
@@ -553,15 +556,9 @@ pub fn fetch_calendar(
     }
 
     // ---- resurgence rotations ----
-    let by_path: HashMap<&str, &serde_json::Value> = wfstat_raw
-        .and_then(|v| v.as_array())
-        .into_iter()
-        .flatten()
-        .filter_map(|it| Some((it.get("uniqueName")?.as_str()?, it)))
-        .collect();
     match http.get_json(WFSTAT_VAULT_TRADER_URL) {
         Ok(vt) => {
-            let (rotations, current) = resurgence_rotations(&vt, catalog, &by_path);
+            let (rotations, current) = resurgence_rotations(&vt, catalog, store);
             if !rotations.is_empty() {
                 out.insert("resurgence".into(), serde_json::Value::Array(rotations));
             }
@@ -600,52 +597,55 @@ pub fn frames_in_pack_name(name: &str) -> Vec<String> {
         .collect()
 }
 
-/// What Varzia is actually selling this rotation, by DE path: the prime sets
-/// (frames and their weapons) and the relics reissued for them. Her stock is
-/// listed under `/Lotus/StoreItems/...`; the item catalogue keys the same item
-/// without that segment, so the join is a lookup, never a name guess. A relic
-/// is a "Void Projection" whose catalogue name carries its refinement ("Lith
-/// B12 Intact"), mapped to WFM's refinement-free relic slug. Anything that does
-/// not resolve is dropped: an unknown item is not evidence of a reprint.
+/// The most unmatched paths published for one rotation. Varzia lists about 20
+/// things; a list past this is a broken read, so none is published rather than
+/// a cut one that would pass for the whole gap.
+const MAX_UNMATCHED: usize = 64;
+
+/// What Varzia is actually selling this rotation, by DE path.
+#[derive(Default)]
+struct CurrentOffer {
+    /// The prime sets of the frames in the packs she sells.
+    frames: Vec<String>,
+    /// Every prime set she sells an item of, weapons included.
+    sets: Vec<String>,
+    relics: Vec<String>,
+    /// The paths that are none of these: cosmetics, and anything tradeable the
+    /// catalogue does not list. An unknown item is not evidence of a reprint,
+    /// so it is named here instead of guessed at.
+    unmatched: Vec<String>,
+}
+
+fn add(list: &mut Vec<String>, value: &str) {
+    if !list.iter().any(|v| v == value) {
+        list.push(value.to_string());
+    }
+}
+
 fn current_offer(
     inventory: &[serde_json::Value],
-    catalog: &HashMap<String, String>,
-    by_path: &HashMap<&str, &serde_json::Value>,
-) -> (Vec<serde_json::Value>, Vec<serde_json::Value>) {
-    let mut sets = Vec::new();
-    let mut relics = Vec::new();
+    pack_frames: impl Fn(&str) -> Vec<String>,
+    store: &StoreCatalog,
+) -> CurrentOffer {
+    let mut offer = CurrentOffer::default();
     for entry in inventory {
-        let Some(path) = entry.get("uniqueName").and_then(|u| u.as_str()) else {
+        let text = |key: &str| entry.get(key).and_then(|v| v.as_str());
+        let packed = text("item").map(&pack_frames).unwrap_or_default();
+        for frame in &packed {
+            add(&mut offer.frames, frame);
+        }
+        let Some(path) = text("uniqueName") else {
             continue;
         };
-        let path = path.replacen("/Lotus/StoreItems/", "/Lotus/", 1);
-        let Some(item) = by_path.get(path.as_str()) else {
-            continue;
-        };
-        let Some(name) = item.get("name").and_then(|n| n.as_str()) else {
-            continue;
-        };
-        let slug = if item.get("category").and_then(|c| c.as_str()) == Some("Relics") {
-            ["Intact", "Exceptional", "Flawless", "Radiant"]
-                .iter()
-                .find_map(|r| name.strip_suffix(&format!(" {r}")))
-                .and_then(|base| catalog.get(&format!("{} relic", base.to_lowercase())))
-                .map(|s| (s, &mut relics))
-        } else if name.ends_with(" Prime") {
-            catalog
-                .get(&format!("{} set", name.to_lowercase()))
-                .map(|s| (s, &mut sets))
-        } else {
-            None
-        };
-        if let Some((slug, list)) = slug {
-            let value = serde_json::Value::String(slug.clone());
-            if !list.contains(&value) {
-                list.push(value);
-            }
+        if let Some((_, slug)) = store.relic(path) {
+            add(&mut offer.relics, slug);
+        } else if let Some(slug) = store.prime_set(path) {
+            add(&mut offer.sets, slug);
+        } else if packed.is_empty() {
+            add(&mut offer.unmatched, path);
         }
     }
-    (sets, relics)
+    offer
 }
 
 /// Rotations from a `vaultTrader` payload: consecutive `schedule` entries
@@ -656,13 +656,13 @@ fn current_offer(
 pub fn resurgence_rotations(
     vt: &serde_json::Value,
     catalog: &HashMap<String, String>,
-    by_path: &HashMap<&str, &serde_json::Value>,
+    store: &StoreCatalog,
 ) -> (Vec<serde_json::Value>, Option<serde_json::Value>) {
-    let slugs_for = |pack: &str| -> Vec<serde_json::Value> {
+    let slugs_for = |pack: &str| -> Vec<String> {
         frames_in_pack_name(pack)
             .iter()
             .filter_map(|f| catalog.get(&format!("{} set", f.to_lowercase())))
-            .map(|s| serde_json::Value::String(s.clone()))
+            .cloned()
             .collect()
     };
     let mut rotations = Vec::new();
@@ -695,26 +695,23 @@ pub fn resurgence_rotations(
         vt.get("expiry").and_then(|e| e.as_str()),
     ) {
         (Some(from), Some(to)) => {
-            // The current pack is whichever inventory entry names frames.
-            let mut frames: Vec<serde_json::Value> = Vec::new();
             let inventory = vt
                 .get("inventory")
                 .and_then(|i| i.as_array())
                 .map(Vec::as_slice)
                 .unwrap_or_default();
-            for e in inventory {
-                if let Some(item) = e.get("item").and_then(|i| i.as_str()) {
-                    for f in slugs_for(item) {
-                        if !frames.contains(&f) {
-                            frames.push(f);
-                        }
-                    }
-                }
+            let offer = current_offer(inventory, slugs_for, store);
+            let mut row = serde_json::Map::from_iter([
+                ("from".to_string(), from.into()),
+                ("to".to_string(), to.into()),
+                ("frames".to_string(), offer.frames.into()),
+                ("sets".to_string(), offer.sets.into()),
+                ("relics".to_string(), offer.relics.into()),
+            ]);
+            if offer.unmatched.len() <= MAX_UNMATCHED {
+                row.insert("unmatched".into(), offer.unmatched.into());
             }
-            let (sets, relics) = current_offer(inventory, catalog, by_path);
-            Some(serde_json::json!({
-                "from": from, "to": to, "frames": frames, "sets": sets, "relics": relics,
-            }))
+            Some(serde_json::Value::Object(row))
         }
         _ => None,
     };

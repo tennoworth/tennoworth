@@ -1,5 +1,5 @@
 {
-  "_comment": "Weighted sell score, read by the desktop sellables test (the score is computed natively only). Base uses the unchanged sell-priority formula; usage_share strings NaN/Infinity are decoded as nonfinite. Scores are unique except the deliberate equal-base flip pair.",
+  "_comment": "Weighted sell score, read by the desktop sellables test (the score is computed natively only). Base uses the unchanged sell-priority formula; usage_share strings NaN/Infinity are decoded as nonfinite; part_year marks a prime released during the usage year. Scores are unique except the deliberate equal-base flip pair.",
   "cases": [
     {"id":"flip_base_leader", "count":1, "reserve":0, "leveled":0, "market":{"vol":10,"low_sell":100,"avg":100,"median_now":100,"median_90d":100}, "usage_share":0.10, "expected_base_score":100, "expected_weight":0.75, "expected_score":75},
     {"id":"flip_usage_winner", "count":1, "reserve":0, "leveled":0, "market":{"vol":10,"low_sell":100,"avg":100,"median_now":100,"median_90d":100}, "usage_share":1.20, "expected_base_score":100, "expected_weight":1.25, "expected_score":125},
@@ -12,7 +12,9 @@
     {"id":"negative", "count":1, "reserve":0, "leveled":0, "market":{"vol":10,"low_sell":37,"avg":37,"median_now":37,"median_90d":37}, "usage_share":-1, "expected_base_score":37, "expected_weight":1, "expected_score":37},
     {"id":"nan", "count":1, "reserve":0, "leveled":0, "market":{"vol":10,"low_sell":35,"avg":35,"median_now":35,"median_90d":35}, "usage_share":"NaN", "expected_base_score":35, "expected_weight":1, "expected_score":35},
     {"id":"infinity", "count":1, "reserve":0, "leveled":0, "market":{"vol":10,"low_sell":34,"avg":34,"median_now":34,"median_90d":34}, "usage_share":"Infinity", "expected_base_score":34, "expected_weight":1, "expected_score":34},
-    {"id":"reserve_zeroes", "count":2, "reserve":5, "leveled":0, "market":{"vol":50,"low_sell":40,"avg":40,"median_now":40,"median_90d":40}, "usage_share":2, "expected_base_score":0, "expected_weight":1.25, "expected_score":0}
+    {"id":"reserve_zeroes", "count":2, "reserve":5, "leveled":0, "market":{"vol":50,"low_sell":40,"avg":40,"median_now":40,"median_90d":40}, "usage_share":2, "expected_base_score":0, "expected_weight":1.25, "expected_score":0},
+    {"id":"part_year_dead", "count":1, "reserve":0, "leveled":0, "part_year":true, "market":{"vol":10,"low_sell":90,"avg":90,"median_now":90,"median_90d":90}, "usage_share":0.10, "expected_base_score":90, "expected_weight":1, "expected_score":90},
+    {"id":"part_year_popular", "count":1, "reserve":0, "leveled":0, "part_year":true, "market":{"vol":10,"low_sell":88,"avg":88,"median_now":88,"median_90d":88}, "usage_share":1.8, "expected_base_score":88, "expected_weight":1.25, "expected_score":110}
   ],
-  "expected_order": ["flip_usage_winner", "flip_base_leader", "boundary_dead", "midpoint", "boundary_popular", "missing", "null", "malformed", "negative", "nan", "infinity"]
+  "expected_order": ["flip_usage_winner", "part_year_popular", "part_year_dead", "flip_base_leader", "boundary_dead", "midpoint", "boundary_popular", "missing", "null", "malformed", "negative", "nan", "infinity"]
 }

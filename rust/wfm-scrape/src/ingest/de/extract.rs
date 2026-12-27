@@ -69,6 +69,76 @@ pub fn resolve_path<'a>(
     None
 }
 
+/// The catalogues a trader's store path is named through: warframestat's items
+/// by path, and warframe.market's slugs by name. A trader sells an item under
+/// `/Lotus/StoreItems/...` where the item itself has no such segment, so the
+/// join is a lookup, never a name guess.
+pub struct StoreCatalog<'a> {
+    by_path: HashMap<&'a str, &'a Value>,
+    slugs: &'a HashMap<String, String>,
+}
+
+impl<'a> StoreCatalog<'a> {
+    /// `items` is warframestat's item list; without it nothing resolves.
+    pub fn new(items: Option<&'a Value>, slugs: &'a HashMap<String, String>) -> Self {
+        let by_path = items
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|item| Some((item.get("uniqueName")?.as_str()?, item)))
+            .collect();
+        Self { by_path, slugs }
+    }
+
+    fn item(&self, store_path: &str) -> Option<&'a Value> {
+        let path = store_path.replacen("/Lotus/StoreItems/", "/Lotus/", 1);
+        self.by_path.get(path.as_str()).copied()
+    }
+
+    /// The relic sold under `store_path`, as warframe.market names and lists
+    /// it. The catalogue names each refinement ("Lith B12 Intact"); the market
+    /// lists the relic once, whatever its refinement.
+    pub fn relic(&self, store_path: &str) -> Option<(String, &'a str)> {
+        let item = self.item(store_path)?;
+        if item.get("category").and_then(Value::as_str) != Some("Relics") {
+            return None;
+        }
+        let name = item.get("name").and_then(Value::as_str)?;
+        let base = ["Intact", "Exceptional", "Flawless", "Radiant"]
+            .iter()
+            .find_map(|refinement| name.strip_suffix(&format!(" {refinement}")))?;
+        let relic = format!("{base} Relic");
+        let slug = self.slugs.get(&relic.to_lowercase())?;
+        Some((relic, slug))
+    }
+
+    /// The prime set whose built item is sold under `store_path`.
+    pub fn prime_set(&self, store_path: &str) -> Option<&'a str> {
+        let name = self.item(store_path)?.get("name").and_then(Value::as_str)?;
+        if !name.ends_with(" Prime") {
+            return None;
+        }
+        self.slugs
+            .get(&format!("{} set", name.to_lowercase()))
+            .map(String::as_str)
+    }
+}
+
+/// The name and market slug of something Baro sells. Relics are in no
+/// `path_to_info`, so they come from the catalogue Varzia's are named by.
+fn stock_item<'a>(
+    path: &str,
+    path_to_info: &'a HashMap<String, Value>,
+    alias: &HashMap<String, String>,
+    store: &StoreCatalog<'a>,
+) -> Option<(String, Option<&'a str>)> {
+    if let Some(info) = resolve_path(path, path_to_info, alias) {
+        let name = info.get("name").and_then(Value::as_str)?;
+        return Some((name.to_string(), info.get("slug").and_then(Value::as_str)));
+    }
+    store.relic(path).map(|(name, slug)| (name, Some(slug)))
+}
+
 // ---------------------------------------------------------------------------
 // Ducats
 // ---------------------------------------------------------------------------
@@ -937,10 +1007,12 @@ pub fn event_rewards_from_world_child(
 ///
 /// Cosmetics and bundles resolve to no slug. They are kept with a name and no
 /// price rather than dropped - a missing row reads as "he isn't selling it".
+/// A row without a slug keeps its `unique`, so what stayed unmatched is named.
 pub fn baro_from_world(
     world: &Value,
     path_to_info: &HashMap<String, Value>,
     alias: &HashMap<String, String>,
+    store: &StoreCatalog,
     iso: impl Fn(i64) -> String,
 ) -> HashMap<String, Value> {
     let mut out = HashMap::new();
@@ -976,17 +1048,13 @@ pub fn baro_from_world(
         let Some(path) = entry.get("ItemType").and_then(|v| v.as_str()) else {
             continue;
         };
-        let info = resolve_path(path, path_to_info, alias);
-        let name = info
-            .and_then(|i| i.get("name"))
-            .and_then(|v| v.as_str())
-            .map(String::from)
-            .unwrap_or_else(|| readable_from_path(path));
+        let (name, slug) = stock_item(path, path_to_info, alias, store)
+            .unwrap_or_else(|| (readable_from_path(path), None));
 
         let mut row = serde_json::Map::new();
         row.insert("item".into(), Value::String(name));
         row.insert("unique".into(), Value::String(path.to_string()));
-        if let Some(slug) = info.and_then(|i| i.get("slug")).and_then(|v| v.as_str()) {
+        if let Some(slug) = slug {
             row.insert("slug".into(), Value::String(slug.to_string()));
         }
         if let Some(d) = entry.get("PrimePrice").and_then(|v| v.as_i64()) {
@@ -1005,7 +1073,7 @@ pub fn baro_from_world(
     out
 }
 
-/// Re-resolve carried Baro rows against this cycle's `path_to_info`.
+/// Re-resolve carried Baro rows against this cycle's catalogues.
 ///
 /// His stock is captured only while he is at a relay and then carried for two
 /// weeks, so a row that failed to resolve at capture - before an item reached
@@ -1017,25 +1085,20 @@ pub fn refresh_baro_rows(
     baro: &mut HashMap<String, Value>,
     path_to_info: &HashMap<String, Value>,
     alias: &HashMap<String, String>,
+    store: &StoreCatalog,
 ) {
     let Some(rows) = baro.get_mut("inventory").and_then(|v| v.as_array_mut()) else {
         return;
     };
     for row in rows.iter_mut().filter_map(|r| r.as_object_mut()) {
-        let Some(info) = row
+        let Some((name, Some(slug))) = row
             .get("unique")
             .and_then(|v| v.as_str())
-            .and_then(|path| resolve_path(path, path_to_info, alias))
+            .and_then(|path| stock_item(path, path_to_info, alias, store))
         else {
             continue;
         };
-        let (Some(name), Some(slug)) = (
-            info.get("name").and_then(|v| v.as_str()),
-            info.get("slug").and_then(|v| v.as_str()),
-        ) else {
-            continue;
-        };
-        row.insert("item".into(), Value::String(name.to_string()));
+        row.insert("item".into(), Value::String(name));
         row.insert("slug".into(), Value::String(slug.to_string()));
     }
 }
@@ -1896,10 +1959,64 @@ mod tests {
         })
     }
 
+    fn no_store() -> StoreCatalog<'static> {
+        static NO_SLUGS: std::sync::LazyLock<HashMap<String, String>> =
+            std::sync::LazyLock::new(HashMap::new);
+        StoreCatalog::new(None, &NO_SLUGS)
+    }
+
+    // Every relic he brought from 4 September to 25 December 2026, with the
+    // catalogue entries those paths have.
+    #[test]
+    fn every_relic_baro_brought_is_named_and_listed_as_the_market_does() {
+        let fixture: Value = serde_json::from_str(include_str!(
+            "../../../../../tests/fixtures/baro-relics.json"
+        ))
+        .unwrap();
+        let slugs: HashMap<String, String> =
+            serde_json::from_value(fixture["catalog"].clone()).unwrap();
+        let store = StoreCatalog::new(Some(&fixture["items"]), &slugs);
+        let visits = fixture["visits"].as_array().unwrap();
+        assert_eq!(visits.len(), 12);
+        for visit in visits {
+            let mut world = world();
+            world["VoidTraders"][0]["Manifest"] =
+                serde_json::json!([{"ItemType": visit["path"], "PrimePrice": 50}]);
+            let fresh = baro_from_world(&world, &p2i(), &HashMap::new(), &store, iso);
+            let row = &fresh["inventory"][0];
+            assert_eq!(row["item"], visit["name"], "{}", visit["path"]);
+            assert_eq!(row["slug"], visit["slug"], "{}", visit["path"]);
+
+            let mut carried: HashMap<String, Value> = serde_json::from_value(serde_json::json!({
+                "inventory": [{"item": visit["was"], "unique": visit["path"], "ducats": 50}]
+            }))
+            .unwrap();
+            refresh_baro_rows(&mut carried, &p2i(), &HashMap::new(), &store);
+            assert_eq!(carried["inventory"][0]["item"], visit["name"]);
+            assert_eq!(carried["inventory"][0]["slug"], visit["slug"]);
+            assert_eq!(carried["inventory"][0]["ducats"], 50);
+        }
+    }
+
+    #[test]
+    fn a_relic_no_catalogue_lists_keeps_its_path_and_takes_no_slug() {
+        let items = serde_json::json!([
+            {"uniqueName": "/Lotus/Types/Game/Projections/T4VoidProjectionNewBronze", "name": "Axi Z9 Intact", "category": "Relics"}
+        ]);
+        let slugs = HashMap::from([("axi a5 relic".to_string(), "axi_a5_relic".to_string())]);
+        let store = StoreCatalog::new(Some(&items), &slugs);
+        let path = "/Lotus/StoreItems/Types/Game/Projections/T4VoidProjectionNewBronze";
+        let mut world = world();
+        world["VoidTraders"][0]["Manifest"] = serde_json::json!([{"ItemType": path}]);
+        let row = &baro_from_world(&world, &p2i(), &HashMap::new(), &store, iso)["inventory"][0];
+        assert_eq!(row["unique"], path);
+        assert!(row.get("slug").is_none());
+    }
+
     #[test]
     fn baro_keeps_the_existing_shape_and_prices_the_manifest() {
         let alias = recipe_alias(&recipes());
-        let b = baro_from_world(&world(), &p2i(), &alias, iso);
+        let b = baro_from_world(&world(), &p2i(), &alias, &no_store(), iso);
         assert_eq!(b["location"], "Pluto Relay");
         assert_eq!(b["activation"], "ms:1787317200000");
         let inv = b["inventory"].as_array().unwrap();
@@ -1913,7 +2030,7 @@ mod tests {
     #[test]
     fn baro_keeps_unpriceable_cosmetics_without_inventing_a_slug() {
         let alias = recipe_alias(&recipes());
-        let b = baro_from_world(&world(), &p2i(), &alias, iso);
+        let b = baro_from_world(&world(), &p2i(), &alias, &no_store(), iso);
         let inv = b["inventory"].as_array().unwrap();
         // Readable, but explicitly no slug - so nothing downstream can price it.
         assert_eq!(inv[1]["item"], "Kiteer Sekhara");
@@ -1935,7 +2052,7 @@ mod tests {
             "inventory_for": "2026-09-18T13:00:00Z"
         }))
         .unwrap();
-        refresh_baro_rows(&mut baro, &p2i(), &alias);
+        refresh_baro_rows(&mut baro, &p2i(), &alias, &no_store());
         let inv = baro["inventory"].as_array().unwrap();
         assert_eq!(inv[0]["item"], "Primed Quickdraw");
         assert_eq!(inv[0]["slug"], "primed_quickdraw");
@@ -1954,14 +2071,14 @@ mod tests {
                            "unique": "/Lotus/StoreItems/Upgrades/Mods/Pistol/Expert/WeaponReloadSpeedModExpert"}]
         }))
         .unwrap();
-        refresh_baro_rows(&mut baro, &HashMap::new(), &HashMap::new());
+        refresh_baro_rows(&mut baro, &HashMap::new(), &HashMap::new(), &no_store());
         assert_eq!(baro["inventory"][0]["slug"], "primed_quickdraw");
     }
 
     #[test]
     fn baro_is_empty_when_worldstate_has_no_trader() {
         let empty = serde_json::json!({"VoidTraders": []});
-        assert!(baro_from_world(&empty, &p2i(), &HashMap::new(), iso).is_empty());
+        assert!(baro_from_world(&empty, &p2i(), &HashMap::new(), &no_store(), iso).is_empty());
     }
 
     #[test]

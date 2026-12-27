@@ -2231,8 +2231,8 @@ msgstr "якщо активних цін продажу немає, викори
 #, fuzzy
 #| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority but stay out of Top Picks."
-msgstr "Ранг пріоритету, а не очікувана платина на день. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; потім використання в DE застосовує обмежену вагу 0,75×–1,25×. Відсутнє чи хибне використання нейтральне. Ціна збуту — найнижча жива пропозиція, звірена з ціною недавніх продажів: пропозицію нижче третини цієї ціни замінює вона сама, а вище 1,5× обмежує цей рівень, щоб одна тролінгова чи завищена пропозиція не зсувала рядок. Предмети нижче 3 угод / 48 год зберігають пріоритет, але не потрапляють до найкращих варіантів."
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral, and a prime released during the year the usage covers is never marked down for it. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority but stay out of Top Picks."
+msgstr "Ранг пріоритету, а не очікувана платина на день. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; потім використання в DE застосовує обмежену вагу 0,75×–1,25×. Відсутнє чи хибне використання нейтральне, а Prime, що вийшов протягом року, який воно охоплює, ніколи не втрачає через нього пріоритет. Ціна збуту — найнижча жива пропозиція, звірена з ціною недавніх продажів: пропозицію нижче третини цієї ціни замінює вона сама, а вище 1,5× обмежує цей рівень, щоб одна тролінгова чи завищена пропозиція не зсувала рядок. Предмети нижче 3 угод / 48 год зберігають пріоритет, але не потрапляють до найкращих варіантів."
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -14036,9 +14036,10 @@ msgstr "Ціна вища за власну 90-денну базову, і об�
 
 #. Verdict explanation.
 #, fuzzy
+#| msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
 msgctxt "baro.hint.hold"
-msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
-msgstr "Ціна на рівні базової або нижче - причина в його прибутті. Прибуток буде, якщо почекати відновлення ціни."
+msgid "At or below baseline - his arrival is why. Reselling now may bring less than usual, and a later rise is not certain."
+msgstr "Ціна на рівні базової або нижче - причина в його прибутті. Перепродаж зараз може дати менше, ніж зазвичай, а подальше зростання не гарантоване."
 
 #. Verdict explanation.
 #, fuzzy
@@ -15496,9 +15497,10 @@ msgstr "Наступний візит: {location}."
 
 #. Baro.
 #, fuzzy
+#| msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
 msgctxt "market.baroAdvice"
-msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
-msgstr "Лише розклад - дукати збирайте самі. Його модифікатори дешевшають на ~50% у день прибуття; заробіток - у тому, щоб тримати до відновлення ціни."
+msgid "Schedule only - bring your own ducats. His mods drop ~50% on arrival day."
+msgstr "Лише розклад - дукати збирайте самі. Його модифікатори дешевшають на ~50% у день прибуття."
 
 #. Screen reader name.
 #, fuzzy

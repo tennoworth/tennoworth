@@ -2231,8 +2231,8 @@ msgstr "aktif satış ilanı yoksa Satılabilir × Ort. değerine döner"
 #, fuzzy
 #| msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority and get a \"slow seller\" tag, but stay out of Top Picks."
 msgctxt "table.help.sell_score"
-msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority but stay out of Top Picks."
-msgstr "Öncelik sıralaması, günlük beklenen platin değil. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; ardından DE kullanımı 0,75×–1,25× sınırlı bir ağırlık uygular. Eksik ya da geçersiz kullanım nötrdür. Satış fiyatı, öğenin son dönemde satıldığı fiyatla karşılaştırılan en düşük canlı tekliftir: bunun üçte birinin altındaki teklifin yerine bu fiyat geçer, 1,5× üzerindeki teklif orada sınırlanır; böylece tek bir trol ya da hayali ilan satırı oynatmaz. 48 saatte 3 işlemin altındaki öğeler önceliğini korur, ama en iyi seçimlerin dışında kalır."
+msgid "Priority ranking, not expected plat/day. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; DE usage then applies a bounded 0.75×–1.25× weight. Missing or invalid usage is neutral, and a prime released during the year the usage covers is never marked down for it. The clearing price is the lowest live ask, checked against what the item has recently sold for: an ask under a third of that is replaced by it, and one over 1.5× of it is capped there, so one troll or fantasy listing cannot move a row. Items below 3 trades / 48 h keep their priority but stay out of Top Picks."
+msgstr "Öncelik sıralaması, günlük beklenen platin değil. Base = min(sellable owned, max(0.05, vol_48h / 2)) × clearing price; ardından DE kullanımı 0,75×–1,25× sınırlı bir ağırlık uygular. Eksik ya da geçersiz kullanım nötrdür; kullanımın kapsadığı yıl içinde çıkan bir Prime bu yüzden asla geriye düşmez. Satış fiyatı, öğenin son dönemde satıldığı fiyatla karşılaştırılan en düşük canlı tekliftir: bunun üçte birinin altındaki teklifin yerine bu fiyat geçer, 1,5× üzerindeki teklif orada sınırlanır; böylece tek bir trol ya da hayali ilan satırı oynatmaz. 48 saatte 3 işlemin altındaki öğeler önceliğini korur, ama en iyi seçimlerin dışında kalır."
 
 #. Column guide: how to read Priority.
 #, fuzzy
@@ -14036,9 +14036,10 @@ msgstr "Kendi 90 günlük tabanının üzerinde fiyatlı ve satmaya yetecek kada
 
 #. Verdict explanation.
 #, fuzzy
+#| msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
 msgctxt "baro.hint.hold"
-msgid "At or below baseline - his arrival is why. The profit is in holding for the recovery."
-msgstr "Taban seviyesinde veya altında - sebebi onun gelişi. Kâr, toparlanmayı beklemekte."
+msgid "At or below baseline - his arrival is why. Reselling now may bring less than usual, and a later rise is not certain."
+msgstr "Taban seviyesinde veya altında - sebebi onun gelişi. Şimdi yeniden satmak normalden az getirebilir ve sonradan yükseleceği kesin değildir."
 
 #. Verdict explanation.
 #, fuzzy
@@ -15496,9 +15497,10 @@ msgstr "Sonraki ziyaret: {location}."
 
 #. Baro.
 #, fuzzy
+#| msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
 msgctxt "market.baroAdvice"
-msgid "Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery."
-msgstr "Yalnızca takvim - Ducatlarını kendin getir. Modları geliş gününde ~%50 düşer; kâr, toparlanmayı beklemekte."
+msgid "Schedule only - bring your own ducats. His mods drop ~50% on arrival day."
+msgstr "Yalnızca takvim - Ducatlarını kendin getir. Modları geliş gününde ~%50 düşer."
 
 #. Screen reader name.
 #, fuzzy

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { marketFile, missFromLargeSample, ownInLargeSample } from './market-file';
 
 const total = async (page: Page) => {
   const line = page.locator('.baro-detail');
@@ -148,4 +149,52 @@ test('the button to the preset says when it changes Min owned', async ({ page })
   await expect(page.getByText('Also sets Min owned back to 1.')).toBeVisible();
   await page.getByRole('button', { name: /^Open Ducats preset/ }).click();
   expect(await presetCopies(page)).toBe(16);
+});
+
+// Baro brings a relic on most visits. Matched to its market item, it is an
+// item like any other on every page that shows his stock.
+const relicVisit = (page: Page, relic: Record<string, unknown>) => marketFile(page, (market) => {
+  const visit = { activation: new Date(Date.now() - 3_600_000).toISOString(), expiry: new Date(Date.now() + 40 * 3_600_000).toISOString() };
+  ownInLargeSample(market, 'neo_o1_relic', { avg: 9, low_sell: 9, median_now: 9, median_90d: 9, vol: 40 });
+  market.items.primed_flow = { ...market.items.primed_flow, avg: 80, low_sell: 80, median_now: 80, median_90d: 90, vol: 200 };
+  missFromLargeSample(market, 'primed_flow');
+  market.baro = { ...visit, location: 'Saturn Relay', inventory_for: visit.activation, inventory: [
+    { item: 'Primed Flow', slug: 'primed_flow', ducats: 350, credits: 110_000 },
+    { ducats: 50, credits: 45_000, unique: '/Lotus/StoreItems/Types/Game/Projections/T3VoidProjectionVoltOdonataPrimeBronze', ...relic },
+  ] };
+});
+const MATCHED = { item: 'Neo O1 Relic', slug: 'neo_o1_relic' };
+
+test('a relic Baro brings has its name, price and place in what is held', async ({ page }) => {
+  await relicVisit(page, MATCHED);
+  await page.goto('/?preview-desktop&sample=large');
+  await nav(page, /^Baro/);
+  const row = page.locator('.board').getByRole('row', { name: /Neo O1 Relic/ });
+  await expect(row).toContainText('9p');
+  await expect(row).toContainText('18.0p');
+  await nav(page, /^Calendar/);
+  const visit = page.getByRole('button', { name: /Baro Ki’Teer at Saturn Relay/ }).first();
+  await expect(visit).toContainText('You hold 1 affected item');
+  await visit.click();
+  await expect(page.getByText('You hold 1 affected item.')).toBeVisible();
+  await expect(page.getByText(/could not identify/)).toHaveCount(0);
+});
+
+test('a snapshot from before relics were matched still says what it leaves out', async ({ page }) => {
+  await relicVisit(page, { item: 'T3 Void Projection Volt Odonata Prime Bronze' });
+  await page.goto('/?preview-desktop&sample=large');
+  await nav(page, /^Calendar/);
+  await page.getByRole('button', { name: /Baro Ki’Teer at Saturn Relay/ }).first().click();
+  await expect(page.getByText('Nothing you hold is affected, apart from a relic we could not identify.')).toBeVisible();
+});
+
+test('the site prices the relic and promises no recovery', async ({ page }) => {
+  await relicVisit(page, MATCHED);
+  await page.goto('/');
+  const card = page.locator('.wrap.baro');
+  const row = card.getByRole('row', { name: /Neo O1 Relic/ });
+  await expect(row).toContainText('9p');
+  await expect(row.getByRole('link', { name: 'Neo O1 Relic' })).toHaveAttribute('href', /\/items\/neo_o1_relic$/);
+  await expect(card).toContainText('His mods drop ~50% on arrival day.');
+  await expect(card).not.toContainText(/recover/);
 });

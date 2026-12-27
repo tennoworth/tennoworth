@@ -77,7 +77,7 @@ export const MARKET = {
   'market.baroAt': m('At {location} now.', 'Baro.'),
   'market.baroArrives': m('Arrives at {location}.', 'Baro.'),
   'market.baroNext': m('Next visit at {location}.', 'Baro.'),
-  'market.baroAdvice': m('Schedule only - bring your own ducats. His mods dip ~50% on arrival day; the money is in holding for the recovery.', 'Baro.'),
+  'market.baroAdvice': m('Schedule only - bring your own ducats. His mods drop ~50% on arrival day.', 'Baro.'),
   'market.baroTable': m('Baro stock table', 'Screen reader name.'),
   'market.lastStock': m('stock from his last visit', 'Note after Baro’s location when the stock listed is from a past visit.'),
   'market.ducatPrice': m('Ducat price at Baro', 'Tooltip.'),
