@@ -65,7 +65,7 @@
       <table class="tw fixed">
         <!-- Δ share sits beside the name: it is the point of the table, and a
              narrow window must reach it without scrolling. -->
-        <colgroup><col /><col style="width:6rem" /><col style="width:5rem" /><col style="width:5rem" /><col style="width:8rem" /><col style="width:6rem" /><col style="width:6rem" /></colgroup>
+        <colgroup><col /><col style="width:7.5rem" /><col style="width:5rem" /><col style="width:5rem" /><col style="width:8rem" /><col style="width:6rem" /><col style="width:6rem" /></colgroup>
         <thead><tr><th class="l">{t('drift.col.name')}</th><th>{t('drift.col.delta')}</th><th data-drop="3">{model.priorYear}</th><th>{model.currentYear}</th><th class="l" data-drop="1">{t('drift.category')}</th><th data-drop="2">{t('market.col.lowAsk')}</th><th data-drop="1">{t('market.col.vol')}</th></tr></thead>
         <tbody>
           {#each trim(driftRows) as row (row.slug)}
