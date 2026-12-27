@@ -1,5 +1,5 @@
 {
-  "version": "0.10.118",
+  "version": "0.10.119",
   "coverage_since": "0.7.1",
   "releases": [
     {
@@ -3430,6 +3430,121 @@
           "body": "Sending a report keeps your note, the figures and your marks, also when you add to an open report.",
           "platforms": [
             "windows",
+            "linux"
+          ],
+          "supersedes": []
+        }
+      ]
+    },
+    {
+      "version": "0.10.119",
+      "date": "2026-12-27",
+      "changes": [
+        {
+          "id": "private-feedback",
+          "kind": "improved",
+          "title": "Send feedback without a GitHub account",
+          "body": "Send takes your report privately to TennoWorth's maintainer. You see everything in it first, and you can add your Discord name if you want a reply. Post on GitHub is still there.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "one-sharing-scale",
+          "kind": "improved",
+          "title": "Choose once what you share",
+          "body": "One scale in Settings replaces the separate switches: nothing, a daily count, prices, or codes for what broke. Nothing is shared until you choose, and what you share today stays as it is.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "sharing-off-is-off",
+          "kind": "fixed",
+          "title": "Turning price sharing off stops all of it",
+          "body": "Turning it off and on again could still send a sale read just before, and a riven rating already being sent was not stopped. Both are fixed.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "keep-ranked-copies",
+          "kind": "improved",
+          "title": "Keep ranked mods and arcanes too",
+          "body": "A new choice in the keep rules holds back as many ranked copies as unranked ones, those in use first, then the highest ranks. It is off until you turn it on.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "crowded-at-the-price",
+          "kind": "improved",
+          "title": "A crowded price says so where you set it",
+          "body": "When 20 or more sellers ask within 10% of each other, the listing review tells you to match the lowest ask to sell first. The crowded tag and filter in Sell are gone.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "new-items-fair-rank",
+          "kind": "fixed",
+          "title": "New items are no longer ranked down",
+          "body": "Items released during the year of DE's usage figures lost Priority for the months they were not out. They now rank like any other item.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "baro-relics-known",
+          "kind": "fixed",
+          "title": "Baro's relics are recognised",
+          "body": "The relic he brings shows its real name and price, and the Calendar can tell whether you hold it.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "motion-marks-change",
+          "kind": "improved",
+          "title": "Quiet motion where something changed",
+          "body": "A scan marks the figures it changed, a new listing gets a stamp, and rows glide when you sort. Your system's reduced motion setting turns it off, and Gaming Mode stays still.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "orders-unknown-not-none",
+          "kind": "fixed",
+          "title": "My orders no longer says none while it loads",
+          "body": "It shows a dash until warframe.market answers, instead of looking like you have no listings.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "linux-links-open",
+          "kind": "fixed",
+          "title": "Links and folders open reliably on Linux",
+          "body": "On some desktops, Post on GitHub froze until the browser closed and showing saved files failed to open the file manager. Both work now.",
+          "platforms": [
             "linux"
           ],
           "supersedes": []
