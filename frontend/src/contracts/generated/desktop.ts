@@ -615,14 +615,6 @@ hidden: boolean,
  */
 cap: number, };
 
-export type SoldItemTotal = { name: string, qty: number,
-/**
- * Plat attributed to this item: whole-trade plat when it was the only
- * item given, else split evenly by quantity across the given items (a
- * complete set counting as one) - an honest approximation, labelled as
- * such in the UI.
- */
-plat: number, trades: number, };
 export type SharingLevel = "nothing" | "count" | "prices" | "diagnostics";
 
 export type SharingStatus = {
@@ -650,6 +642,15 @@ sent_this_week: number,
  */
 blocked: Array<SharingLevel>, unsaved: Unsaved | null, };
 
+export type SoldItemTotal = { name: string, qty: number,
+/**
+ * Plat attributed to this item: whole-trade plat when it was the only
+ * item given, else split evenly by quantity across the given items (a
+ * complete set counting as one) - an honest approximation, labelled as
+ * such in the UI.
+ */
+plat: number, trades: number, };
+
 export type TradeWindow = { given: { [key in string]: TradedCopies },
 /**
  * Copies given in sales whose listing the next scan settles: the app
@@ -672,6 +673,7 @@ copies: number,
 ranks: { [key in number]: number }, };
 
 export type UnreadOrder = { id: string | null, slug: string | null, name: string | null, };
+
 export type Unsaved = { level: SharingLevel,
 /**
  * It is kept in a file instead, so a restart stays stopped. If not, a
