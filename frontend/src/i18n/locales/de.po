@@ -6444,12 +6444,12 @@ msgctxt "shell.estimatedNote"
 msgid "Estimates apply your keep rules. Your current warframe.market listings are not subtracted until they are checked."
 msgstr "Schätzungen wenden deine Behalten-Regeln an. Deine aktuellen warframe.market-Angebote werden erst abgezogen, wenn sie geprüft sind."
 
-#. Link to a donation page.
+#. Link to the support page.
 #. Max 18 characters.
 #, fuzzy
-msgctxt "shell.coffee"
-msgid "Buy me a coffee"
-msgstr "Kaffee spendieren"
+msgctxt "shell.support"
+msgid "Support TennoWorth"
+msgstr "Unterstützen"
 
 #. Notice heading.
 #, fuzzy
@@ -10023,6 +10023,18 @@ msgstr "Abmelden fehlgeschlagen: {error}"
 msgctxt "settings.appearance"
 msgid "Appearance"
 msgstr "Darstellung"
+
+#. Setting.
+#, fuzzy
+msgctxt "settings.seasonal"
+msgid "Seasonal look"
+msgstr "Saisonale Optik"
+
+#. Setting help.
+#, fuzzy
+msgctxt "settings.seasonalHelp"
+msgid "Small lights and a little snow from 20 December to 6 January, and a greeting at midnight on New Year’s Eve. Nothing on the page moves."
+msgstr "Kleine Lichter und etwas Schnee vom 20. Dezember bis 6. Januar und ein Gruß um Mitternacht an Silvester. Auf der Seite verschiebt sich nichts."
 
 #. Setting.
 #, fuzzy
@@ -15003,15 +15015,59 @@ msgstr "TennoWorth unterstützen"
 
 #. Prompt.
 #, fuzzy
+#| msgid "TennoWorth is free and has no ads. If it has helped you sell, you can support its development on Ko-fi. Ignoring this changes nothing: every feature stays free."
 msgctxt "support.body"
-msgid "TennoWorth is free and has no ads. If it has helped you sell, you can support its development on Ko-fi. Ignoring this changes nothing: every feature stays free."
-msgstr "TennoWorth ist kostenlos und werbefrei. Wenn es dir beim Verkaufen geholfen hat, kannst du seine Entwicklung auf Ko-fi unterstützen. Wenn du das ignorierst, ändert sich nichts: Jede Funktion bleibt kostenlos."
+msgid "TennoWorth is free and has no ads. If it has helped you sell, you can help cover its costs and development. Every feature stays free either way."
+msgstr "TennoWorth ist kostenlos und werbefrei. Wenn es dir beim Verkaufen geholfen hat, kannst du helfen, Kosten und Entwicklung zu decken. Jede Funktion bleibt so oder so kostenlos."
 
-#. Button.
+#. Button. Opens the support page in the browser; keep the arrow.
 #, fuzzy
-msgctxt "support.kofi"
-msgid "Support on Ko-fi"
-msgstr "Auf Ko-fi unterstützen"
+msgctxt "support.ways"
+msgid "Ways to support ↗"
+msgstr "Unterstützen ↗"
+
+#. Button. Closes the support note until next year.
+#, fuzzy
+msgctxt "support.notThisYear"
+msgid "Not this year"
+msgstr "Dieses Jahr nicht"
+
+#. Screen reader name of the New Year card.
+#, fuzzy
+msgctxt "newYear.label"
+msgid "New Year"
+msgstr "Neujahr"
+
+#. Card heading during the last ten seconds of the year.
+#. Max 30 characters.
+#, fuzzy
+msgctxt "newYear.eve"
+msgid "New Year’s Eve"
+msgstr "Silvester"
+
+#. Countdown to the new year: "2027 in 0:09".
+#, fuzzy
+msgctxt "newYear.countdown"
+msgid "{year} in {time}"
+msgstr "{year} in {time}"
+
+#. Greeting at midnight.
+#, fuzzy
+msgctxt "newYear.title"
+msgid "Happy New Year, Tenno"
+msgstr "Frohes neues Jahr, Tenno"
+
+#. Under the greeting. last and year are calendar years.
+#, fuzzy
+msgctxt "newYear.support"
+msgid "TennoWorth is free and has no ads. If it helped you sell in {last}, you can help cover its costs and development in {year}. Every feature stays free either way."
+msgstr "TennoWorth ist kostenlos und werbefrei. Wenn es dir {last} beim Verkaufen geholfen hat, kannst du {year} helfen, Kosten und Entwicklung zu decken. Jede Funktion bleibt so oder so kostenlos."
+
+#. Under the greeting, when there is no support note. Gold is a relic’s rare reward.
+#, fuzzy
+msgctxt "newYear.wish"
+msgid "May your relics crack gold in {year}."
+msgstr "Mögen deine Relikte {year} Gold bringen."
 
 #. Tab.
 #. Max 20 characters.
@@ -16907,13 +16963,14 @@ msgctxt "faq.support.q"
 msgid "Want to support this?"
 msgstr "Willst du das unterstützen?"
 
-#. FAQ answer. Keep the tags and the technical names in <code>. Ends before the Ko-fi link; keep the trailing space.
+#. FAQ answer. Keep the tags and the technical names in <code>. Ends before the support page link; keep the trailing space.
 #, fuzzy
+#| msgid "Free, no ads, no accounts. Daily desktop usage sharing is optional and off by default. If it saved you some plat and you want to chip in toward hosting, that’s appreciated but never expected: "
 msgctxt "faq.support.a"
-msgid "Free, no ads, no accounts. Daily desktop usage sharing is optional and off by default. If it saved you some plat and you want to chip in toward hosting, that’s appreciated but never expected: "
-msgstr "Kostenlos, werbefrei, ohne Konten. Das tägliche Teilen der Desktop-Nutzung ist optional und standardmäßig aus. Wenn es dir etwas Platin eingebracht hat und du zum Hosting beitragen willst, freut uns das, erwartet wird es aber nie: "
+msgid "Free, no ads, no accounts. Daily desktop usage sharing is optional and off by default. If it saved you some plat and you want to help cover its costs and development, that’s appreciated but never expected: "
+msgstr "Kostenlos, werbefrei, ohne Konten. Das tägliche Teilen der Desktop-Nutzung ist optional und standardmäßig aus. Wenn es dir etwas Platin eingebracht hat und du bei Kosten und Entwicklung helfen willst, freut uns das, erwartet wird es aber nie: "
 
-#. After the Ko-fi link: the sentence’s end.
+#. After the support page link: the sentence’s end.
 #, fuzzy
 msgctxt "faq.support.after"
 msgid "."

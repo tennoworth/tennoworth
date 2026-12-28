@@ -6444,12 +6444,12 @@ msgctxt "shell.estimatedNote"
 msgid "Estimates apply your keep rules. Your current warframe.market listings are not subtracted until they are checked."
 msgstr "추정치에는 보관 규칙이 적용됩니다. warframe.market의 현재 판매 목록은 확인될 때까지 빼지 않습니다."
 
-#. Link to a donation page.
+#. Link to the support page.
 #. Max 18 characters.
 #, fuzzy
-msgctxt "shell.coffee"
-msgid "Buy me a coffee"
-msgstr "커피 한 잔 후원"
+msgctxt "shell.support"
+msgid "Support TennoWorth"
+msgstr "후원하기"
 
 #. Notice heading.
 #, fuzzy
@@ -10023,6 +10023,18 @@ msgstr "로그아웃하지 못했습니다: {error}"
 msgctxt "settings.appearance"
 msgid "Appearance"
 msgstr "화면"
+
+#. Setting.
+#, fuzzy
+msgctxt "settings.seasonal"
+msgid "Seasonal look"
+msgstr "계절 장식"
+
+#. Setting help.
+#, fuzzy
+msgctxt "settings.seasonalHelp"
+msgid "Small lights and a little snow from 20 December to 6 January, and a greeting at midnight on New Year’s Eve. Nothing on the page moves."
+msgstr "12월 20일부터 1월 6일까지 작은 조명과 약간의 눈을 표시하고, 새해 첫날 자정에 인사를 전합니다. 화면 배치는 바뀌지 않습니다."
 
 #. Setting.
 #, fuzzy
@@ -15003,15 +15015,59 @@ msgstr "TennoWorth 후원하기"
 
 #. Prompt.
 #, fuzzy
+#| msgid "TennoWorth is free and has no ads. If it has helped you sell, you can support its development on Ko-fi. Ignoring this changes nothing: every feature stays free."
 msgctxt "support.body"
-msgid "TennoWorth is free and has no ads. If it has helped you sell, you can support its development on Ko-fi. Ignoring this changes nothing: every feature stays free."
-msgstr "TennoWorth는 무료이며 광고가 없습니다. 판매에 도움이 되었다면 Ko-fi에서 개발을 후원할 수 있습니다. 무시해도 아무것도 바뀌지 않으며, 모든 기능은 계속 무료입니다."
+msgid "TennoWorth is free and has no ads. If it has helped you sell, you can help cover its costs and development. Every feature stays free either way."
+msgstr "TennoWorth는 무료이며 광고가 없습니다. 판매에 도움이 되었다면 비용과 개발에 힘을 보탤 수 있습니다. 어느 쪽이든 모든 기능은 계속 무료입니다."
 
-#. Button.
+#. Button. Opens the support page in the browser; keep the arrow.
 #, fuzzy
-msgctxt "support.kofi"
-msgid "Support on Ko-fi"
-msgstr "Ko-fi에서 후원"
+msgctxt "support.ways"
+msgid "Ways to support ↗"
+msgstr "후원 방법 ↗"
+
+#. Button. Closes the support note until next year.
+#, fuzzy
+msgctxt "support.notThisYear"
+msgid "Not this year"
+msgstr "올해는 안 함"
+
+#. Screen reader name of the New Year card.
+#, fuzzy
+msgctxt "newYear.label"
+msgid "New Year"
+msgstr "새해"
+
+#. Card heading during the last ten seconds of the year.
+#. Max 30 characters.
+#, fuzzy
+msgctxt "newYear.eve"
+msgid "New Year’s Eve"
+msgstr "새해 전야"
+
+#. Countdown to the new year: "2027 in 0:09".
+#, fuzzy
+msgctxt "newYear.countdown"
+msgid "{year} in {time}"
+msgstr "{year}년까지 {time}"
+
+#. Greeting at midnight.
+#, fuzzy
+msgctxt "newYear.title"
+msgid "Happy New Year, Tenno"
+msgstr "새해 복 많이 받으세요, 텐노"
+
+#. Under the greeting. last and year are calendar years.
+#, fuzzy
+msgctxt "newYear.support"
+msgid "TennoWorth is free and has no ads. If it helped you sell in {last}, you can help cover its costs and development in {year}. Every feature stays free either way."
+msgstr "TennoWorth는 무료이며 광고가 없습니다. {last}년 판매에 도움이 되었다면 {year}년의 비용과 개발에 힘을 보탤 수 있습니다. 어느 쪽이든 모든 기능은 계속 무료입니다."
+
+#. Under the greeting, when there is no support note. Gold is a relic’s rare reward.
+#, fuzzy
+msgctxt "newYear.wish"
+msgid "May your relics crack gold in {year}."
+msgstr "{year}년에는 성유물에서 금이 나오길 바랍니다."
 
 #. Tab.
 #. Max 20 characters.
@@ -16907,13 +16963,14 @@ msgctxt "faq.support.q"
 msgid "Want to support this?"
 msgstr "후원하고 싶으신가요?"
 
-#. FAQ answer. Keep the tags and the technical names in <code>. Ends before the Ko-fi link; keep the trailing space.
+#. FAQ answer. Keep the tags and the technical names in <code>. Ends before the support page link; keep the trailing space.
 #, fuzzy
+#| msgid "Free, no ads, no accounts. Daily desktop usage sharing is optional and off by default. If it saved you some plat and you want to chip in toward hosting, that’s appreciated but never expected: "
 msgctxt "faq.support.a"
-msgid "Free, no ads, no accounts. Daily desktop usage sharing is optional and off by default. If it saved you some plat and you want to chip in toward hosting, that’s appreciated but never expected: "
-msgstr "무료이고, 광고도 계정도 없습니다. 일일 데스크톱 사용 현황 공유는 선택 사항이며 기본적으로 꺼져 있습니다. 플래티넘을 좀 아꼈고 호스팅 비용에 보태고 싶다면 감사히 받겠지만, 전혀 기대하지는 않습니다: "
+msgid "Free, no ads, no accounts. Daily desktop usage sharing is optional and off by default. If it saved you some plat and you want to help cover its costs and development, that’s appreciated but never expected: "
+msgstr "무료이고, 광고도 계정도 없습니다. 일일 데스크톱 사용 현황 공유는 선택 사항이며 기본적으로 꺼져 있습니다. 플래티넘을 좀 아꼈고 비용과 개발에 보태고 싶다면 감사히 받겠지만, 전혀 기대하지는 않습니다: "
 
-#. After the Ko-fi link: the sentence’s end.
+#. After the support page link: the sentence’s end.
 #, fuzzy
 msgctxt "faq.support.after"
 msgid "."

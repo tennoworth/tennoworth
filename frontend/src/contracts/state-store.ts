@@ -38,6 +38,8 @@ export type SettingKey =
   | 'display'
   /** Desktop sidebar (JSON: width in px, collapsed to the icon rail). */
   | 'sidebar'
+  /** Desktop: 'off' hides the lights, snow and New Year greeting. Missing means on. */
+  | 'seasonal-look'
   | 'relic-crack-anyway'
   /** Listings the player hid on purpose (JSON list of order ids), which Sell
    *  does not bring up as hidden. */

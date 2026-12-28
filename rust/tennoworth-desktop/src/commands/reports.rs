@@ -43,6 +43,7 @@ mod tests {
         assert!(allowed_external_url("https://warframe.market/items/kogake_prime_set").is_some());
         assert!(allowed_external_url("https://github.com/tennoworth/tennoworth").is_some());
         assert!(allowed_external_url("https://ko-fi.com/prowly").is_some());
+        assert!(allowed_external_url("https://tennoworth.app/support/").is_some());
         assert!(allowed_external_url("https://discord.gg/rTEsjdk8hy").is_some());
         assert!(allowed_external_url("https://discord.gg.evil.example/x").is_none());
         assert!(allowed_external_url("http://warframe.market/items/foo").is_none());
