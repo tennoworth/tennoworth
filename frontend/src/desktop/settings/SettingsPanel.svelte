@@ -11,6 +11,7 @@
   import type { PresenceController } from '../presence/presence.svelte';
   import { presenceLine, presenceMark, presenceWord } from '../presence/presence';
   import type { AppIconController } from './app-icon.svelte';
+  import type { SeasonalLook } from '../seasonal/season.svelte';
   import { untrack, onMount, tick } from 'svelte';
   import type { ThemeController } from '../../ui/theme';
   import type { DesktopWfmStatus, DesktopCapabilities } from '../../contracts/desktop';
@@ -42,6 +43,8 @@
     autoScan?: AutoScanController;
     /** Desktop only: the window and tray icon colour. */
     appIcon?: AppIconController;
+    /** Desktop only: the festive lights, snow and New Year greeting. */
+    seasonal?: SeasonalLook;
     /** Desktop only: the user's warframe.market status. */
     presence?: PresenceController;
     wfmStatus?: DesktopWfmStatus | null;
@@ -65,7 +68,7 @@
     /** Steam Gaming Mode only: switches back to the controller layout. */
     ongaminglayout?: () => void;
   }
-  let { theme, updates, onwhatsnew, transport, autoScan, appIcon, presence, wfmStatus = null, onwfmlogout, onwfmauth, section = null, onsectionshown, onfeedback, active = true, onlanguage, ongaminglayout, store, pricing }: Props = $props();
+  let { theme, updates, onwhatsnew, transport, autoScan, appIcon, seasonal, presence, wfmStatus = null, onwfmlogout, onwfmauth, section = null, onsectionshown, onfeedback, active = true, onlanguage, ongaminglayout, store, pricing }: Props = $props();
   const display = useDisplay();
   const sections = untrack(() => new SettingsSections(store));
 
@@ -474,6 +477,12 @@
       <div class="ui-setting-control"><ThemeSwitcher {theme} label={t('settings.colourMode')} /></div>
     </div>
     {#if appIcon}<AppIconSetting {appIcon} />{/if}
+    {#if seasonal}
+      <div class="ui-setting-row">
+        <div class="ui-setting-copy"><strong id="seasonal-label">{t('settings.seasonal')}</strong><p>{t('settings.seasonalHelp')}</p></div>
+        <div class="ui-setting-control"><label class="ui-setting-check"><input type="checkbox" aria-describedby="seasonal-label" checked={seasonal.enabled} onchange={(event) => seasonal.set(event.currentTarget.checked)}><span>{t('settings.enabled')}</span></label></div>
+      </div>
+    {/if}
     {#if display}
       <div class="ui-setting-row">
         <div class="ui-setting-copy"><strong>{t('settings.itemLists')}</strong><p>{t('settings.itemListsHelp')}</p><p class="credit">{t('settings.credit')}</p></div>

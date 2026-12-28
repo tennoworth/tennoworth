@@ -14,9 +14,9 @@ export interface PromptPolicy {
   gapDays: number;
   /** After this many asks an unanswered prompt retires. */
   maxAsks: number;
-  /** The first ask waits for a launch that installed an update, once its
-   *  release notes are out of the way. */
-  firstOnUpdate?: boolean;
+  /** Asked again every calendar year, whatever the last answer was. November
+   *  and December wait for the new year, so two asks never fall close together. */
+  yearly?: boolean;
   /** An earlier prompt about the same thing. Someone who let it run out after
    *  this many asks, without accepting, is asked this one once. */
   replaces?: { id: string; asks: number };
@@ -54,12 +54,15 @@ export function readPromptState(store: SettingsStore): PromptState {
   return state;
 }
 
-export function promptDue(state: PromptState, policy: PromptPolicy, now: number, updated = false): boolean {
+export function promptDue(state: PromptState, policy: PromptPolicy, now: number): boolean {
   const record = state.prompts[policy.id] ?? { asks: 0 };
   const earlier = policy.replaces && state.prompts[policy.replaces.id];
   const refused = policy.replaces && earlier && !earlier.done && earlier.asks >= policy.replaces.asks;
-  if (record.done || record.asks >= (refused ? 1 : policy.maxAsks)) return false;
-  if (policy.firstOnUpdate && record.asks === 0 && !updated) return false;
+  if (policy.yearly) {
+    const today = new Date(now);
+    if (today.getMonth() >= 10) return false;
+    if (record.last_ask !== undefined && new Date(record.last_ask).getFullYear() >= today.getFullYear()) return false;
+  } else if (record.done || record.asks >= (refused ? 1 : policy.maxAsks)) return false;
   if (state.first_seen === undefined || now - state.first_seen < policy.delayDays * DAY) return false;
   if (state.launches < policy.minLaunches) return false;
   if (state.last_ask !== undefined && now - state.last_ask < GLOBAL_GAP_DAYS * DAY) return false;

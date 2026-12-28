@@ -205,6 +205,8 @@ export async function installPreview() {
       pushPresence();
       return Promise.resolve(null);
     }
+    // The preview keeps one look all year; `&season` opts in to the festive one.
+    if (cmd === 'get_setting' && args?.key === 'seasonal-look' && !new URLSearchParams(location.search).has('season')) return Promise.resolve('off');
     if (cmd === 'update_notes') return Promise.resolve(structuredClone(notes));
     if (cmd === 'update_notes_can_present') return Promise.resolve(true);
     if (cmd === 'acknowledge_update_notes') { notes.auto_show = false; return Promise.resolve(null); }

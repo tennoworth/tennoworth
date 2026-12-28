@@ -10,7 +10,6 @@ export class PromptSession {
   #launched = false;
   #claimed = new Set<string>();
   #notes: 'unknown' | 'pending' | 'settled' = 'unknown';
-  #updated = false;
   #passed = new Set<string>();
 
   /** `order` is highest priority first. */
@@ -35,12 +34,23 @@ export class PromptSession {
   pass(id: string): void { this.#passed.add(id); this.#resolve(); }
 
   /** Release notes go first: nothing is asked until this launch's automatic
-   *  notes are known, and a launch whose notes were dismissed is an update. */
+   *  notes are known and out of the way. */
   notes(state: 'pending' | 'none' | 'dismissed'): void {
     if (state === 'pending' && this.#notes === 'settled') return;
     this.#notes = state === 'pending' ? 'pending' : 'settled';
-    if (state === 'dismissed') this.#updated = true;
     this.#resolve();
+  }
+
+  /** Asks a due prompt somewhere other than its banner, which then stays
+   *  away. False when this launch has asked something or it is not due. */
+  take(id: string): boolean {
+    const policy = this.order.find((candidate) => candidate.id === id);
+    const now = this.now();
+    if (!policy || this.current !== null || !this.#launched || !promptDue(this.#state, policy, now)) return false;
+    this.current = id;
+    this.hidden = true;
+    this.#save(withAsk(this.#state, id, now));
+    return true;
   }
 
   decline(): void { this.hidden = true; }
@@ -52,7 +62,7 @@ export class PromptSession {
     if (this.current !== null || !this.#launched || this.#notes !== 'settled') return;
     const now = this.now();
     for (const policy of this.order) {
-      if (this.#passed.has(policy.id) || !promptDue(this.#state, policy, now, this.#updated)) continue;
+      if (this.#passed.has(policy.id) || !promptDue(this.#state, policy, now)) continue;
       if (!this.#claimed.has(policy.id)) return;
       this.current = policy.id;
       this.#save(withAsk(this.#state, policy.id, now));

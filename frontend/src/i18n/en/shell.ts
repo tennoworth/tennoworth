@@ -82,7 +82,7 @@ export const SHELL = {
   'shell.sendFeedback': m('Send feedback', 'Button.', 18),
   'shell.estimated': m('Estimated guidance', 'Screen reader name of the notice.'),
   'shell.estimatedNote': m('Estimates apply your keep rules. Your current warframe.market listings are not subtracted until they are checked.', 'Notice.'),
-  'shell.coffee': m('Buy me a coffee', 'Link to a donation page.', 18),
+  'shell.support': m('Support TennoWorth', 'Link to the support page.', 18),
   'shell.noTradeables': m('No tradeable items found', 'Notice heading.'),
   'shell.savedKept': m('Showing your saved inventory. This scan did not replace its quantities.', 'Notice.'),
   'shell.scanAgain': m('Scan again', 'Button.'),

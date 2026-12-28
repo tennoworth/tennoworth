@@ -94,6 +94,8 @@ export const SETTINGS = {
   'settings.cancel': m('Cancel', 'Button.'),
   'settings.logoutFailed': m('Couldn’t sign out: {error}', 'Error.'),
   'settings.appearance': m('Appearance', 'Section heading and link.'),
+  'settings.seasonal': m('Seasonal look', 'Setting.'),
+  'settings.seasonalHelp': m('Small lights and a little snow from 20 December to 6 January, and a greeting at midnight on New Year’s Eve. Nothing on the page moves.', 'Setting help.'),
   'settings.colourMode': m('Colour mode', 'Setting.'),
   'settings.colourModeHelp': m("System follows your operating system's light/dark setting and changes with it; Light and Dark pin the app regardless.", 'Setting help.'),
   'settings.itemLists': m('Item lists', 'Setting.'),

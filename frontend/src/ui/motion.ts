@@ -1,6 +1,7 @@
 import { fromAction, type Attachment } from 'svelte/attachments';
 import { tick } from 'svelte';
 import { decodePage } from './decode';
+import { fireworks } from './fireworks';
 
 const OUT = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 const IN_OUT = 'cubic-bezier(0.6, 0, 0.2, 1)';
@@ -292,6 +293,16 @@ function roll(el: Element, delay: number): void {
   const start = setTimeout(() => { cancel = decodePage(el, 280, 20, (node) => /\d/.test(node.nodeValue ?? ''), /\d/); }, delay);
   const stop = setTimeout(settle, delay + 340);
   settlers.add(settle);
+}
+
+/** The New Year fireworks: one run over the finished screen. Returns its stop. */
+export function celebrate(canvas: HTMLCanvasElement): () => void {
+  if (!moves()) return () => {};
+  let stop = () => {};
+  const settle = () => { settlers.delete(settle); stop(); };
+  settlers.add(settle);
+  stop = fireworks(canvas, () => settlers.delete(settle));
+  return settle;
 }
 
 export function sweepScan(root: HTMLElement | undefined, before: Figures): void {
