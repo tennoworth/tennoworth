@@ -21,7 +21,12 @@
   let shown = $derived(active && (counting !== null || greeted !== null));
   let year = $derived(greeted ?? new Date().getFullYear() + 1);
 
-  onMount(() => { const end = newYear.start(); return () => { end(); stop(); }; });
+  onMount(() => { const end = newYear.start(); return () => { end(); stop(); session.hold(false); }; });
+  // A greeting that waits for a trade to finish keeps the banner from asking first.
+  $effect(() => { const waiting = newYear.begun !== null && !closed; untrack(() => session.hold(waiting)); });
+  // Midnight can pass with the app in the tray. The yearly ask is only used up
+  // once the player is at the window.
+  const present = () => { if (support) session.seen(); };
   $effect(() => {
     const begun = newYear.begun;
     if (begun === null || !active || visibility !== 'visible') return;
@@ -30,10 +35,12 @@
       if (closed) return;
       support = session.take(SUPPORT_PROMPT.id);
       greeted = begun;
+      if (document.hasFocus()) present();
       void tick().then(() => { if (sky) stop = celebrate(sky); });
     });
   });
   function close(): void {
+    present();
     stop();
     greeted = null;
     closed = true;
@@ -42,6 +49,7 @@
 </script>
 
 <svelte:document bind:visibilityState={visibility} />
+<svelte:window onfocus={present} onpointermove={support ? present : undefined} />
 
 <div class="sr-only" role="status">{#if greeted !== null && active}{t('newYear.title')}{/if}</div>
 {#if shown}
@@ -90,5 +98,9 @@
   .count { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
   p { margin: 0; line-height: var(--leading-body); }
   .actions { display: flex; flex-wrap: wrap; gap: var(--s2); }
-  .sky { position: fixed; inset: 0; z-index: var(--layer-chrome); width: 100vw; height: 100vh; pointer-events: none; }
+  .sky { position: fixed; inset: 0; z-index: var(--layer-chrome); width: 100%; height: 100%; pointer-events: none; }
+  :global(html[data-window-inset]) .sky {
+    inset: var(--window-inset-top) var(--window-inset-side) var(--window-inset-bottom);
+    width: calc(100% - 2 * var(--window-inset-side)); height: calc(100% - var(--window-inset-top) - var(--window-inset-bottom));
+  }
 </style>

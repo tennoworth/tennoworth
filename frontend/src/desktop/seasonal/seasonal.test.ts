@@ -3,6 +3,7 @@ import { cleanup, render, screen } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import NewYearCard from './NewYearCard.svelte';
 import { inSeason, SeasonalLook } from './season.svelte';
+import SupportPrompt from '../community/SupportPrompt.svelte';
 import { PromptSession } from '../prompts/prompt-session.svelte';
 import { PROMPT_ORDER } from '../prompts/policies';
 import type { SettingsStore } from '../../contracts/state-store';
@@ -30,8 +31,8 @@ describe('seasonal look', () => {
 });
 
 describe('New Year card', () => {
-  beforeEach(() => { vi.useFakeTimers(); });
-  afterEach(() => { cleanup(); vi.useRealTimers(); });
+  beforeEach(() => { vi.useFakeTimers(); vi.spyOn(document, 'hasFocus').mockReturnValue(true); });
+  afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
   const at = (hour: number, minute: number, second = 0, day = 31) => new Date(2026, 11, day, hour, minute, second);
   const OLD_PLAYER = { first_seen: new Date(2026, 5, 1).getTime(), launches: 30, prompts: {} };
   const card = () => screen.queryByRole('complementary', { name: 'New Year' });
@@ -90,6 +91,28 @@ describe('New Year card', () => {
     await missed.rerender({ session: missed.session, active: true });
     flushSync();
     expect(card()).toBeNull();
+  });
+
+  it('answers after a listing review with one ask, not a banner as well', async () => {
+    const waiting = open(at(23, 59), OLD_PLAYER, false);
+    const banner = render(SupportPrompt, { session: waiting.session, active: false });
+    waiting.session.pass('sharing-level-v1');
+    pass(10 * 60_000);
+    await banner.rerender({ session: waiting.session, active: true });
+    await waiting.rerender({ session: waiting.session, active: true });
+    flushSync();
+    expect(card()?.textContent).toContain('sell in 2026');
+    expect(screen.queryByRole('region', { name: 'Support TennoWorth' })).toBeNull();
+  });
+
+  it('uses the yearly ask up only once the player is at the window', () => {
+    vi.mocked(document.hasFocus).mockReturnValue(false);
+    const { record } = open(at(23, 59));
+    pass(60_000);
+    expect(card()?.textContent).toContain('sell in 2026');
+    expect(record()).toBeUndefined();
+    window.dispatchEvent(new Event('focus'));
+    expect(record()).toMatchObject({ asks: 1 });
   });
 
   it('does not greet an app opened after midnight, or closed during the countdown', () => {

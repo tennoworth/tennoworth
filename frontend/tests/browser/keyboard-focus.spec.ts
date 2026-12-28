@@ -29,11 +29,13 @@ test('dismissing a banner or prompt hands focus to the view', async ({ page }) =
   await expect(error).toHaveCount(0);
   await expect(heading(page)).toBeFocused();
 
+  // The support note keeps out of November and December.
+  await page.clock.setFixedTime(new Date(2027, 2, 1, 12));
   await shell(page, 'support-prompt');
   await page.getByRole('button', { name: 'Got it' }).focus();
   await page.keyboard.press('Enter');
   await expect(heading(page)).toBeFocused();
-  const notNow = page.getByRole('button', { name: 'Not now' });
+  const notNow = page.getByRole('button', { name: 'Not this year' });
   await notNow.focus();
   await page.keyboard.press('Enter');
   await expect(notNow).toHaveCount(0);

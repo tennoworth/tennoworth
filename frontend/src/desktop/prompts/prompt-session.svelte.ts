@@ -11,6 +11,8 @@ export class PromptSession {
   #claimed = new Set<string>();
   #notes: 'unknown' | 'pending' | 'settled' = 'unknown';
   #passed = new Set<string>();
+  #held = false;
+  #taken: string | null = null;
 
   /** `order` is highest priority first. */
   constructor(private store: SettingsStore, private order: readonly PromptPolicy[], private now: () => number = Date.now) {
@@ -41,16 +43,26 @@ export class PromptSession {
     this.#resolve();
   }
 
-  /** Asks a due prompt somewhere other than its banner, which then stays
-   *  away. False when this launch has asked something or it is not due. */
+  /** While something else is about to ask, no banner may. */
+  hold(on: boolean): void { this.#held = on; this.#resolve(); }
+
+  /** Asks a due prompt somewhere other than its banner, which then stays away
+   *  for this launch. It counts as an ask only once `seen` says the player was
+   *  there. False when this launch has asked something or it is not due. */
   take(id: string): boolean {
     const policy = this.order.find((candidate) => candidate.id === id);
     const now = this.now();
-    if (!policy || this.current !== null || !this.#launched || !promptDue(this.#state, policy, now)) return false;
+    if (!policy || this.current !== null || !this.#launched || this.#notes !== 'settled' || !promptDue(this.#state, policy, now)) return false;
     this.current = id;
     this.hidden = true;
-    this.#save(withAsk(this.#state, id, now));
+    this.#taken = id;
     return true;
+  }
+
+  seen(): void {
+    if (this.#taken === null) return;
+    this.#save(withAsk(this.#state, this.#taken, this.now()));
+    this.#taken = null;
   }
 
   decline(): void { this.hidden = true; }
@@ -59,7 +71,7 @@ export class PromptSession {
   finish(id: string): void { this.#save(withDone(this.#state, id)); }
 
   #resolve(): void {
-    if (this.current !== null || !this.#launched || this.#notes !== 'settled') return;
+    if (this.current !== null || this.#held || !this.#launched || this.#notes !== 'settled') return;
     const now = this.now();
     for (const policy of this.order) {
       if (this.#passed.has(policy.id) || !promptDue(this.#state, policy, now)) continue;

@@ -10,8 +10,8 @@ const GRID = 4;
 export function fireworks(canvas: HTMLCanvasElement, done: () => void): () => void {
   const pen = canvas.getContext('2d');
   if (!pen) { done(); return () => {}; }
-  canvas.width = innerWidth;
-  canvas.height = innerHeight;
+  canvas.width = canvas.clientWidth;
+  canvas.height = canvas.clientHeight;
   const { width, height } = canvas;
   const css = getComputedStyle(document.documentElement);
   const ink = css.getPropertyValue('--fg').trim();

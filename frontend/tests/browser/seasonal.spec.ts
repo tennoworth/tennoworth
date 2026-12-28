@@ -22,8 +22,17 @@ for (const mode of ['light', 'dark'] as const) test(`the seasonal look moves not
   await expect(page.locator('.lights')).toHaveCount(1);
   await page.waitForLoadState('networkidle');
   const festive = await boxes(page);
-  const snow = await page.locator('main.workspace .wrap.picks').evaluate((el) => getComputedStyle(el).borderImageSource);
-  expect(snow).toContain('svg');
+  const panel = (await page.locator('main.workspace .wrap.picks').boundingBox())!;
+  const above = { x: panel.x, y: panel.y - 8, width: 200, height: 7 };
+  const strip = () => page.screenshot({ clip: above, animations: 'disabled' });
+  const season = (on: boolean) => page.locator('.shell').evaluate((el, value) => el.toggleAttribute('data-season', value), on);
+  await page.waitForTimeout(600);
+  const snowy = await strip();
+  await season(false);
+  const bare = await strip();
+  await season(true);
+  expect(snowy.equals(bare)).toBe(false);
+  expect(snowy.equals(await strip())).toBe(true);
   expect(await page.evaluate(() => { const r = document.querySelector('.lights')!.getBoundingClientRect(); return document.elementFromPoint(r.x + 40, r.y + 5)?.closest('.lights'); })).toBeNull();
   await page.locator('.nav-item', { hasText: 'Settings' }).click();
   const choice = page.locator('.ui-setting-row', { hasText: 'Seasonal look' }).getByRole('checkbox');
@@ -32,6 +41,18 @@ for (const mode of ['light', 'dark'] as const) test(`the seasonal look moves not
   await expect(page.locator('.lights')).toHaveCount(0);
   await page.locator('.nav-item', { hasText: 'Sell' }).first().click();
   await expect.poll(() => boxes(page)).toEqual(festive);
+});
+
+test('a panel under snow keeps its keyboard focus ring', async ({ page }) => {
+  await open(page, new Date(2026, 11, 28, 12));
+  const table = page.getByRole('region', { name: 'Inventory allocation' });
+  await page.locator('summary:visible', { hasText: 'Quantity details' }).first().click();
+  await expect(table).toBeVisible();
+  await table.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(table).toBeFocused();
+  expect(await table.evaluate((el) => getComputedStyle(el).outlineWidth)).toBe('2px');
 });
 
 test('the seasonal look keeps to its dates', async ({ page }) => {

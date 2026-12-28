@@ -116,14 +116,35 @@ describe('prompt session', () => {
     const m = memory();
     const s = new PromptSession(m.store, [policy('a')], () => T0);
     expect(s.take('a')).toBe(false);
-    s.launch();
+    s.launch(); s.notes('pending');
+    expect(s.take('a')).toBe(false);
+    s.notes('dismissed');
     expect(s.take('a')).toBe(true);
-    s.notes('none'); s.claim('a');
+    s.claim('a');
     expect(s.hidden).toBe(true);
     expect(s.take('a')).toBe(false);
+    s.seen();
     const next = new PromptSession(m.store, [policy('a')], () => T0 + DAY);
     next.launch(); next.notes('none'); next.claim('a');
     expect(next.current).toBeNull();
+  });
+
+  it('spends nothing on an ask nobody saw', () => {
+    const m = memory();
+    const s = new PromptSession(m.store, [policy('a')], () => T0);
+    s.launch(); s.notes('none');
+    expect(s.take('a')).toBe(true);
+    const next = new PromptSession(m.store, [policy('a')], () => T0 + DAY);
+    next.launch(); next.notes('none'); next.claim('a');
+    expect(next.current).toBe('a');
+  });
+
+  it('shows no banner while another ask is held for the player', () => {
+    const s = new PromptSession(memory().store, [policy('a')], () => T0);
+    s.launch(); s.notes('none'); s.hold(true); s.claim('a');
+    expect(s.current).toBeNull();
+    s.hold(false);
+    expect(s.current).toBe('a');
   });
 
   it('leaves a prompt alone when this launch has already asked another', () => {

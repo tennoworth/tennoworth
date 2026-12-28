@@ -51,7 +51,8 @@ export async function installPreview() {
     )
     : null;
   let notes: import('../../contracts/update').UpdateNotesStatus = structuredClone(notesSample) as import('../../contracts/update').UpdateNotesStatus;
-  // `support-prompt` is a launch that installed an update: notes first, then the prompt.
+  // `support-prompt` is a launch that installed an update: notes first, then the
+  // prompt, which stays away in November and December.
   notes.auto_show = (scenario?.startsWith('update-notes') || scenario === 'support-prompt') ?? false;
   if (scenario === 'update-notes-single' || scenario === 'update-notes-unknown') {
     notes.releases = notes.releases.slice(0, 1); notes.changes = notes.releases[0].changes;

@@ -36,8 +36,8 @@
   :global(.shell[data-season]) { position: relative; }
   :global(.shell[data-season] main.workspace :is(.wrap, .general-banner.stacked):not(.wrap *)) {
     border-image: url('./snow-light.svg') 8 64 0 / 8px 64px 0 / 8px 0 0 repeat;
-    outline: 1px solid var(--border); outline-offset: -1px;
   }
+  :global(.shell[data-season] main.workspace :is(.wrap, .general-banner.stacked):not(.wrap *, :focus-visible)) { outline: 1px solid var(--border); outline-offset: -1px; }
   :global(html[data-mode='dark'] .shell[data-season] main.workspace :is(.wrap, .general-banner.stacked):not(.wrap *)) { border-image-source: url('./snow-dark.svg'); }
   @media (max-width: 900px) { .lights { display: none; } }
 </style>
