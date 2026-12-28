@@ -843,7 +843,9 @@ hosted and first-run pages) show their top ten with an in-place Show all; a
 search lifts the limit, and the dedicated desktop view shows everything.
 
 The site's strip names its links in the order the landing runs (Desktop app,
-Guides, Questions). Below 35rem it keeps two rows: the brand beside the market's
+Guides, Questions), then GitHub and Support, the page on helping the project.
+That page leaves out the selling-guide links, and a page that loads no market
+leaves out the market's age, which would only be the build's. Below 35rem it keeps two rows: the brand beside the market's
 age, then Baro's countdown beside one Menu ▾ holding the links; the tagline
 gives way there. Below 23rem, where the brand and the age no longer share a
 row, it takes three: the brand beside Menu, the age, then Baro. The menu is a

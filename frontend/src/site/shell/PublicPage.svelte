@@ -24,6 +24,9 @@
   // The build snapshot is the hydration boundary; replace its comparison atomically.
   // svelte-ignore state_referenced_locally
   let data = $state(initial);
+  // Pages about the app or the project quote no prices, so they load no market and state no age for it.
+  // svelte-ignore state_referenced_locally
+  const priceless = ['desktop', 'troubleshooting', 'support', 'not-found'].includes(kind);
   let status = $state('Dated build snapshot. Enable JavaScript to check for newer prices.');
   let enhanced = $state(false);
   let query = $state('');
@@ -46,7 +49,7 @@
   onMount(() => {
     now = Date.now();
     const clock = window.setInterval(() => { now = Date.now(); }, 60_000);
-    if (kind === 'desktop' || kind === 'troubleshooting' || kind === 'support' || kind === 'not-found') return () => window.clearInterval(clock);
+    if (priceless) return () => window.clearInterval(clock);
     enhanced = true;
     status = 'Checking for a newer snapshot…';
     let active = true;
@@ -77,7 +80,7 @@
 </script>
 <a class="skip-navigation" href="#public-content">Skip to content</a>
 <main data-shell class="landing public-page" id="public-content" tabindex="-1" {@attach followSelection()}>
-  <SiteHeader stamp={data.stamp} {now} support={kind === 'support'} />
+  <SiteHeader stamp={data.stamp} {now} market={!priceless} support={kind === 'support'} />
   {#if !decision && kind !== 'support'}<Links />{/if}
   <section class="ui-panel public-prose">
     <h1>{heading}</h1>
@@ -96,7 +99,7 @@
         <span class="fine">One-off or monthly, any amount. Opens the page of Prowly, who makes TennoWorth.</span>
       </div>
       <h2>What it pays for</h2>
-      <p>Keeping up with Warframe’s patches, fixes and features for Windows, Linux and Steam Deck by one developer, and hosting for the site and its market prices. A tip buys nothing extra. Everyone gets the same app.</p>
+      <p>Development tools, hosting for the site and its market prices, and one developer’s work on fixes, features and Warframe’s patches for Windows, Linux and Steam Deck. A tip buys nothing extra. Everyone gets the same app.</p>
       <p>Paid by mistake, or something went wrong? Message Prowly on Ko-fi or in the <a href="https://discord.gg/rTEsjdk8hy">Discord</a>.</p>
       <h2>Help without paying</h2>
       <ul>

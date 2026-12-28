@@ -1090,8 +1090,8 @@ html[data-look="yorha"] .summary .cell .k { font-weight: 500; letter-spacing: 0.
 .public-page { max-width: 76rem; margin-inline: auto; }
 .public-page > * { margin-block-end: 0; }
 .public-page .public-prose { padding: var(--inset); gap: var(--s3); }
-.public-prose > p, .public-prose > ol, .public-prose > dl { margin-block: 0; }
-.public-prose > p, .public-prose > ol, .public-prose > dl { max-width: 64rem; line-height: var(--leading-body); }
+.public-prose > p, .public-prose > :is(ol, ul), .public-prose > dl { margin-block: 0; }
+.public-prose > p, .public-prose > :is(ol, ul), .public-prose > dl { max-width: 64rem; line-height: var(--leading-body); }
 .public-prose p > .btn + a { margin-inline-start: var(--s2); }
 .public-prose h1 { margin-block: 0; font-size: var(--text-heading); }
 .public-prose h2 { margin-block: var(--s3) 0; padding: var(--s2) var(--s3); color: var(--rail-fg); background-color: var(--rail-bg); box-shadow: inset 0 2px 0 var(--rail-edge); font: 500 var(--text-caption)/1.6 var(--font-ui); letter-spacing: 0.16em; text-transform: uppercase; }

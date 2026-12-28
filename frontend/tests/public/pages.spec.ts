@@ -268,6 +268,25 @@ test('the support page works without JavaScript and is reached from the site str
   await context.close();
 });
 
+test('pages that load no market claim no age for it', async ({ page }) => {
+  await page.clock.setFixedTime(Date.now() + 3 * 86_400_000);
+  for (const path of ['/support/', '/desktop/', '/guides/warframe-market-items-not-selling/']) {
+    await page.goto(path);
+    await expect(page.getByRole('radio', { name: 'System' })).toBeVisible();
+    await expect(page.locator('header.statusbar .cell.market'), path).toHaveCount(0);
+  }
+  await page.goto('/tools/ducats-vs-platinum/');
+  await expect(page.locator('header.statusbar .cell.market')).toContainText('Stale');
+});
+
+test('the phone menu leads to the support page', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/desktop/');
+  await page.getByText('Menu', { exact: false }).first().click();
+  await page.locator('.site-menu').getByRole('link', { name: 'Support' }).click();
+  await expect(page).toHaveURL(/\/support\/$/);
+});
+
 test('the support page asks for no market data', async ({ page }) => {
   const requests: string[] = [];
   page.on('request', request => { if (request.url().endsWith('/market.json')) requests.push(request.url()); });

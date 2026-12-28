@@ -308,9 +308,6 @@ hosted site and a populated desktop preview without Warframe or credentials.
 Speak a language Warframe supports? [Translating](docs/translating.md) shows how
 to review the app's text in it, no developer tools needed.
 
-TennoWorth is free, with no ads and no paid features. If you want to help cover
-its costs, see [tennoworth.app/support](https://tennoworth.app/support/).
-
 The [architecture guide](docs/architecture.md) explains feature ownership and
 allowed dependencies. UI changes follow the [design system](docs/design-system.md)
 and its development-only `?styleguide` reference.

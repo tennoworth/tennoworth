@@ -11,6 +11,7 @@
   let {
     home = false,
     support = false,
+    market = true,
     stamp = null,
     now = null,
     loading = false,
@@ -22,6 +23,8 @@
     home?: boolean;
     /** The support page, which its own link then marks as current. */
     support?: boolean;
+    /** False on a page that loads no market, which would only show how old the build is. */
+    market?: boolean;
     stamp?: string | null;
     /** Null until the page runs, when the strip shows the snapshot's day instead of its age. */
     now?: number | null;
@@ -61,7 +64,7 @@
     {#if home}<h1 data-shell>TennoWorth</h1>{:else}<p data-shell class="brand-title"><a href="/">TennoWorth</a></p>{/if}
     {#if !home}<span data-shell class="sub">warframe.market prices, ranked by what actually sells</span>{/if}
   </div>
-  <div data-shell class="cell market">
+  {#if market}<div data-shell class="cell market">
     {#if failed}
       <span data-shell class="dot failed" role="img" aria-label="Market data failed to load"></span>
       <span data-shell>Market</span>
@@ -83,7 +86,7 @@
         <b data-shell>{day ?? '-'}</b>
       {/if}
     {/if}
-  </div>
+  </div>{/if}
   {#if baro && baro.phase !== 'unknown'}
     <div data-shell class="cell baro">
       <span data-shell class="ducat" aria-hidden="true">⌬</span>
