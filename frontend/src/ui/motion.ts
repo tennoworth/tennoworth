@@ -333,9 +333,11 @@ export function sweepScan(root: HTMLElement | undefined, before: Figures): void 
   const line = overlay('ink-scan');
   Object.assign(line.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px` });
   const dots = overlay('ink-dots');
-  document.body.append(line, dots);
+  Object.assign(dots.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${main.clientWidth}px`, height: `${box.height}px` });
+  document.body.append(line);
+  main.prepend(dots);
   play(line, [{ transform: 'none' }, { transform: `translateY(${box.height}px)` }], ms, { easing: 'linear' }, () => line.remove());
-  play(dots, [{ maskPosition: '0 -200px' }, { maskPosition: `0 ${box.bottom}px` }], ms + 160, { easing: 'linear' }, () => dots.remove());
+  play(dots, [{ maskPosition: '0 -200px' }, { maskPosition: `0 ${box.height}px` }], ms + 160, { easing: 'linear' }, () => dots.remove());
   const style = getComputedStyle(document.documentElement);
   const ink = { backgroundColor: style.getPropertyValue('--ink-bar'), color: style.getPropertyValue('--on-ink') };
   for (const el of changed) {

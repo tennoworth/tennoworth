@@ -24,6 +24,7 @@ for (const mode of ['light', 'dark'] as const) test(`the seasonal look moves not
   const festive = await boxes(page);
   const panel = (await page.locator('main.workspace .wrap.picks').boundingBox())!;
   const above = { x: panel.x, y: panel.y - 8, width: 200, height: 7 };
+  await page.addStyleTag({ content: '.snowfall { visibility: hidden; }' });
   const strip = () => page.screenshot({ clip: above, animations: 'disabled' });
   const season = (on: boolean) => page.locator('.shell').evaluate((el, value) => el.toggleAttribute('data-season', value), on);
   await page.waitForTimeout(600);
@@ -105,4 +106,44 @@ test('the yearly note keeps its actions under the text', async ({ page }) => {
     expect(first.y).toBeGreaterThanOrEqual(text.y + text.height);
     expect(Math.abs(first.x - text.x)).toBeLessThan(2);
   }
+});
+
+const snowed = (page: Page) => page.evaluate(() => {
+  const canvas = document.querySelector<HTMLCanvasElement>('canvas.snowfall')!;
+  return canvas.width && canvas.height ? canvas.toDataURL() : '';
+});
+
+test('snow falls behind the page only while the window has focus', async ({ page }) => {
+  await page.setViewportSize({ width: 1360, height: 880 });
+  await open(page, new Date(2026, 11, 28, 12));
+  const first = await snowed(page);
+  await expect.poll(async () => { await page.clock.runFor(500); return (await snowed(page)) !== first; }).toBe(true);
+  const layers = await page.evaluate(() => {
+    const canvas = document.querySelector<HTMLElement>('canvas.snowfall')!;
+    canvas.style.pointerEvents = 'auto';
+    const [sky, main, panel] = [canvas, document.querySelector('main.workspace')!, document.querySelector('main.workspace .wrap.picks')!].map((el) => el.getBoundingClientRect());
+    const over = document.elementFromPoint(panel.x + 60, panel.y + 20)!;
+    const under = document.elementFromPoint(panel.x - 8, panel.y + 20)!;
+    canvas.style.pointerEvents = '';
+    return { panel: !!over.closest('.wrap.picks'), ground: under === canvas || !!under.closest('.view-pane'), inside: sky.x === main.x && sky.y === main.y && sky.bottom <= main.bottom };
+  });
+  expect(layers).toEqual({ panel: true, ground: true, inside: true });
+  await page.evaluate(() => { document.hasFocus = () => false; dispatchEvent(new Event('blur')); });
+  const still = await snowed(page);
+  await page.clock.runFor(2_000);
+  expect(await snowed(page)).toBe(still);
+  await page.evaluate(() => { document.hasFocus = () => true; dispatchEvent(new Event('focus')); });
+  await page.clock.runFor(2_000);
+  expect(await snowed(page)).not.toBe(still);
+});
+
+test('no snow falls under reduced motion or with the seasonal look off', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, new Date(2026, 11, 28, 12));
+  await expect(page.locator('canvas.snowfall')).toBeHidden();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(page.locator('canvas.snowfall')).toBeVisible();
+  await page.locator('.nav-item', { hasText: 'Settings' }).click();
+  await page.locator('.ui-setting-row', { hasText: 'Seasonal look' }).getByRole('checkbox').uncheck();
+  await expect(page.locator('canvas.snowfall')).toHaveCount(0);
 });

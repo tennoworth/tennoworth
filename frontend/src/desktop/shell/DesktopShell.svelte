@@ -88,6 +88,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   import SharingPrompt from '../settings/SharingPrompt.svelte';
   import SupportPrompt from '../community/SupportPrompt.svelte';
   import NewYearCard from '../seasonal/NewYearCard.svelte';
+  import FallingSnow from '../seasonal/FallingSnow.svelte';
   import SeasonalLights from '../seasonal/SeasonalLights.svelte';
   import { inSeason, SeasonalLook } from '../seasonal/season.svelte';
   import { PromptSession } from '../prompts/prompt-session.svelte';
@@ -969,6 +970,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   {/if}
   {#if showWorkspace && festive}<SeasonalLights />{/if}
   <main id="workspace" tabindex="-1" aria-label={t('shell.currentView')} bind:this={workspaceElement} oncontextmenu={(event) => reportRef?.rowMenu(event)} data-shell class={[showWorkspace ? 'workspace' : 'landing', { 'reading-view': ['install', 'settings'].includes(effectiveView) }]} data-testid={!showWorkspace ? 'desktop-first-run' : undefined}>
+    {#if showWorkspace && festive}<FallingSnow />{/if}
     {@render generalBanners()}
     <svelte:boundary onerror={(_error, reset) => { resetWorkspace = reset; reportPageFailure('render_failed'); }}>
     {#if !showWorkspace}

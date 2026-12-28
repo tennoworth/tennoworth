@@ -14,6 +14,7 @@ async function record(page: Page) {
       for (const change of changes) for (const node of change.addedNodes) {
         const name = names.find((n: string) => node instanceof Element && node.classList.contains(n));
         if (name) w.inkSeen.push(name);
+        if (name === 'ink-dots') w.dotsIn = (node.parentElement as HTMLElement).id;
       }
     }).observe(document, { subtree: true, childList: true });
   }, OVERLAYS);
@@ -106,6 +107,7 @@ test('a scan that changed something sweeps once and shows the new numbers', asyn
   await expect.poll(() => seen(page)).toContain('ink-scan');
   await expect.poll(() => leftovers(page)).toBe(0);
   expect((await seen(page)).filter((name) => name === 'ink-scan')).toHaveLength(1);
+  expect(await page.evaluate(() => (window as any).dotsIn), 'the page paints its own ground, so the dots light inside it').toBe('workspace');
   expect(Number.parseInt(await own.innerText(), 10)).toBe(Number.parseInt(before, 10) + 7);
 });
 

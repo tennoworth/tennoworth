@@ -211,6 +211,7 @@ html[data-look="yorha"] {
   --shadow-offset: rgba(52, 48, 31, 0.16);
   --shadow-pop: 6px 6px 0 var(--shadow-offset);
   --dot: rgba(70, 66, 47, 0.16);
+  --snow: #F8F5E6;
   --hover: var(--panel-2);
   --hover-tint: var(--panel-2);
   --row-selected: color-mix(in srgb, var(--ink-bar) 10%, var(--panel));
@@ -266,6 +267,7 @@ html[data-look="yorha"][data-mode="dark"] {
   --scrim: rgba(30, 25, 19, 0.55);
   --shadow-offset: rgba(0, 0, 0, 0.4);
   --dot: rgba(211, 199, 166, 0.08);
+  --snow: var(--fg);
   color-scheme: dark;
 }
 
@@ -1240,7 +1242,7 @@ html[data-window-inset] ::backdrop {
 [data-ink-stamped] { position: relative; }
 .ink-scan { position: fixed; z-index: var(--layer-chrome); height: 2px; background: var(--fg); pointer-events: none; }
 .ink-dots {
-  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  position: fixed; pointer-events: none;
   background: radial-gradient(var(--fg) 1.2px, transparent 1.5px) 0 0 / 14px 14px;
   mask: linear-gradient(transparent, #000 70%, transparent) 0 0 / 100% 200px no-repeat;
 }
