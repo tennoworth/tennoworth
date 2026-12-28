@@ -113,21 +113,27 @@ const snowed = (page: Page) => page.evaluate(() => {
   return canvas.width && canvas.height ? canvas.toDataURL() : '';
 });
 
-test('snow falls behind the page only while the window has focus', async ({ page }) => {
+test('snow falls on open ground only, and only while the window has focus', async ({ page }) => {
   await page.setViewportSize({ width: 1360, height: 880 });
   await open(page, new Date(2026, 11, 28, 12));
   const first = await snowed(page);
   await expect.poll(async () => { await page.clock.runFor(500); return (await snowed(page)) !== first; }).toBe(true);
-  const layers = await page.evaluate(() => {
-    const canvas = document.querySelector<HTMLElement>('canvas.snowfall')!;
-    canvas.style.pointerEvents = 'auto';
-    const [sky, main, panel] = [canvas, document.querySelector('main.workspace')!, document.querySelector('main.workspace .wrap.picks')!].map((el) => el.getBoundingClientRect());
-    const over = document.elementFromPoint(panel.x + 60, panel.y + 20)!;
-    const under = document.elementFromPoint(panel.x - 8, panel.y + 20)!;
-    canvas.style.pointerEvents = '';
-    return { panel: !!over.closest('.wrap.picks'), ground: under === canvas || !!under.closest('.view-pane'), inside: sky.x === main.x && sky.y === main.y && sky.bottom <= main.bottom };
+  const landed = () => page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('canvas.snowfall')!;
+    const main = document.querySelector('main.workspace')!.getBoundingClientRect();
+    const sky = canvas.getBoundingClientRect();
+    const pen = canvas.getContext('2d')!;
+    const flakes = (box: DOMRect) => pen.getImageData(Math.ceil(box.x - sky.x), Math.ceil(box.y - sky.y), Math.floor(box.width) - 1, Math.floor(box.height) - 1).data.filter((value, i) => i % 4 === 3 && value).length;
+    const over = [...document.querySelectorAll('main.workspace :is(.wrap.picks, .wrap.results, .ui-notice, h2, .lede, button)')].filter((el) => el.checkVisibility()).map((el) => el.getBoundingClientRect()).filter((box) => box.y >= sky.y && box.bottom <= sky.bottom);
+    return { all: flakes(sky), covered: over.reduce((sum, box) => sum + flakes(box), 0), inside: sky.x === main.x && sky.y === main.y && sky.bottom <= main.bottom };
   });
-  expect(layers).toEqual({ panel: true, ground: true, inside: true });
+  for (let i = 0; i < 20; i++) {
+    await page.clock.runFor(1_000);
+    const { all, covered, inside } = await landed();
+    expect(all).toBeGreaterThan(0);
+    expect(covered).toBe(0);
+    expect(inside).toBe(true);
+  }
   await page.evaluate(() => { document.hasFocus = () => false; dispatchEvent(new Event('blur')); });
   const still = await snowed(page);
   await page.clock.runFor(2_000);

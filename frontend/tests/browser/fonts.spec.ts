@@ -80,18 +80,20 @@ test('text keeps its sharp edges on every main surface', async ({ playwright, br
     ${['pattern', 'font'].map(target => `<match target="${target}"><edit name="antialias" mode="assign" binding="strong"><bool>true</bool></edit><edit name="rgba" mode="assign" binding="strong"><const>rgb</const></edit></match>`).join('')}</fontconfig>`);
   const browser = await playwright.chromium.launch({ args: ['--enable-lcd-text'], env: { ...process.env as Record<string, string>, FONTCONFIG_FILE: config } });
   try {
-    for (const [height, deviceScaleFactor] of [[880, 1], [768, 1], [768, 1.5]] as const) {
-    const page = await browser.newPage({ baseURL, viewport: { width: 1360, height }, deviceScaleFactor, reducedMotion: 'reduce' });
+    for (const [height, deviceScaleFactor, season] of [[880, 1], [768, 1], [768, 1.5], [880, 1, '&season'], [768, 1.5, '&season']] as const) {
+    const page = await browser.newPage({ baseURL, viewport: { width: 1360, height }, deviceScaleFactor, reducedMotion: season ? 'no-preference' : 'reduce' });
     const surfaces = {
       '/?preview-desktop&sample': ['main.workspace h2', 'aside.sidebar .nav-item', '.scroll tbody tr'],
       '/': ['.statement', '.scroll tbody tr'],
     };
     for (const [route, selectors] of Object.entries(surfaces)) {
-      await page.goto(route);
+      if (season && !route.includes('preview-desktop')) continue;
+      await page.goto(route + (season ?? ''));
+      if (season) await expect(page.locator('canvas.snowfall')).toBeVisible();
       for (const selector of selectors) {
         const text = page.locator(selector).filter({ visible: true }).first();
         await expect(text).toBeVisible();
-        await page.addStyleTag({ content: '*, *::before, *::after { color: #ddd !important; border-color: #222 !important; box-shadow: none !important; } img, svg, canvas { visibility: hidden; } html[data-look] { --bg: #222 !important; --panel: #222 !important; --panel-2: #222 !important; --rail-bg: #222 !important; --row-selected: #222 !important; --ink-bar: #222 !important; --dot: transparent !important; --col-key: transparent !important; --col-key-head: #222 !important; }' });
+        await page.addStyleTag({ content: '*, *::before, *::after { color: #ddd !important; border-color: #222 !important; box-shadow: none !important; } img, svg, canvas:not(.snowfall) { visibility: hidden; } .snowfall { opacity: .01; } html[data-look] { --bg: #222 !important; --panel: #222 !important; --panel-2: #222 !important; --rail-bg: #222 !important; --row-selected: #222 !important; --ink-bar: #222 !important; --dot: transparent !important; --col-key: transparent !important; --col-key-head: #222 !important; }' });
         await expect.poll(async () => page.evaluate(async picture => {
           const image = new Image();
           image.src = `data:image/png;base64,${picture}`;
@@ -106,7 +108,7 @@ test('text keeps its sharp edges on every main surface', async ({ playwright, br
             if (Math.max(...channels) - Math.min(...channels) > 24) coloured++;
           }
           return coloured;
-        }, (await text.screenshot()).toString('base64')), `${route} ${selector} ${height}px at ${deviceScaleFactor}`).toBeGreaterThan(10);
+        }, (await text.screenshot()).toString('base64')), `${route} ${selector} ${height}px at ${deviceScaleFactor}${season ?? ''}`).toBeGreaterThan(10);
       }
     }
     await page.close();
