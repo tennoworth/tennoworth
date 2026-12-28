@@ -568,7 +568,7 @@ aside.sidebar nav { background: var(--panel); }
   @media (forced-colors: none) {
     aside.sidebar nav::after {
       content: ""; position: sticky; bottom: 0; z-index: 1; flex: none; display: block;
-      height: 2rem; margin-top: -2rem; pointer-events: none; opacity: 0;
+      height: var(--s6); margin-top: calc(-1 * var(--s6)); pointer-events: none; opacity: 0;
       background: linear-gradient(to top, var(--panel), transparent);
       animation: scroll-shade-b linear both;
       animation-timeline: scroll(nearest block);
