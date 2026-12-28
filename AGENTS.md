@@ -50,9 +50,8 @@ Before changing UI markup, styles, layout, or interaction states, read
 desktop app, hosted site, shared components, and in-game overlay variant; its
 rules take precedence over generic design suggestions. Verify affected surfaces
 in both themes at narrow, short, and wide sizes, and update the reference and
-living styleguide together when extending a pattern. This gate is repeated in
-`rust/AGENTS.md` and `frontend/AGENTS.md` on purpose, because each is read where
-UI work starts; it is the only rule these files repeat.
+living styleguide together when extending a pattern. `rust/AGENTS.md` and
+`frontend/AGENTS.md` repeat this gate on purpose.
 
 ## Repository is the public surface
 
@@ -88,8 +87,7 @@ merge to `main`, then `main` merges back into `develop` immediately. Fetching is
 not verification: confirm divergence with
 `git rev-list --left-right --count develop...github/develop`. Pull requests
 enter `develop` through its merge queue (`gh pr merge <n>`, never `--admin`), so
-each lands only after its gates pass on the current tip: two PRs that were each
-green have broken `develop` together. A red `develop` stops the line: the maintainer
+each lands only after its gates pass on the current tip. A red `develop` stops the line: the maintainer
 moves its fix to the front of the queue (or removes the entries ahead of it),
 since every group behind a red tip fails. Live ruleset IDs
 are in [docs/github-rulesets/](docs/github-rulesets/); check live settings when
@@ -97,54 +95,34 @@ a task depends on them.
 
 ## Multi-agent / delegation rules
 
-These exist because each has already gone wrong once:
-
-- **Repo-mutating agents run in isolated worktrees** under `.worktrees/`. If an
-  agent dies mid-task, launch a FRESH agent with worktree isolation - resuming
-  the dead one can silently drop it into the primary checkout. Verify
-  `git rev-parse --show-toplevel` before the first git write. Scratch (analysis
-  output, CI logs, helper binaries, tool caches) belongs in the worktree too.
-- **One branch per worktree, and the orchestrator stays out of them.** The
-  session coordinating a multi-agent run works from the main checkout and
-  changes nothing there; each agent that changes code gets its own worktree
-  for its one branch. A worktree shared by several branches once switched
-  branch under a running review and committed a test to the wrong branch.
+- **Repo-mutating agents run in isolated worktrees** under `.worktrees/`, one
+  branch each, scratch files included. The session coordinating them stays in
+  the main checkout and changes nothing there. If an agent dies mid-task, launch
+  a fresh one: resuming can drop it into the primary checkout. Verify
+  `git rev-parse --show-toplevel` before the first git write.
 - **One session owns a run.** Before working a plan, check that no other
-  session, local or remote, is already on it, and record that you are: two
-  orchestrators once built the same wave as six duplicate pull requests.
-- **A run must survive an agent dying.** Agents commit and push work in
-  progress early, concurrency stays bounded, and a long run resumes from what
-  finished instead of starting again.
-- **Hand agents absolute paths, not commands that compute them.** Isolated
-  sessions refuse compound commands such as `$(git rev-parse …)`.
-- **Never merge into `develop` locally**; it changes only through the merge
-  queue. Bringing `develop` into a feature branch, or `main` back into
-  `develop` after a hotfix (as a PR), happens in that branch's own worktree.
-- **Never background a git merge/push that assumes HEAD.** Guard with
-  `[ "$(git branch --show-current)" = "<branch>" ] && …` or use explicit refs.
-- **`git branch -d` checks ancestry against HEAD, not `develop`.** Confirm with
-  `git merge-base --is-ancestor <branch> develop` first.
-- **Clean up as you go**, following CONTRIBUTING's integration cleanup:
-  delete merged branches when authorized, remove their worktrees, prune.
-  Preserve uncommitted work and any checkout still in use.
-- **Verify the combined result in isolation** before integrating a large change,
-  and carry verified commits through Git rather than copying files.
+  session, local or remote, is on it, and record that you are. Agents commit and
+  push early, so a long run resumes from what finished.
+- **Hand agents absolute paths**: isolated sessions refuse compound commands such
+  as `$(git rev-parse …)`.
+- **Never merge into `develop` locally.** Bringing `develop` into a feature
+  branch, or `main` back after a hotfix (as a PR), happens in that branch's own
+  worktree. Never background a git command that assumes HEAD.
+- **Clean up as you go**, following CONTRIBUTING's integration cleanup. Confirm
+  with `git merge-base --is-ancestor <branch> develop` before deleting a branch,
+  because `git branch -d` checks HEAD. Preserve uncommitted work and any checkout
+  still in use.
 - **Keep large Rust gates off small temporary filesystems.** A workspace target
-  takes 4-9 GiB and `cargo test` writes SQLite files through `tempfile`; a full
-  tmpfs fails anywhere from ENOSPC to linker SIGBUS. Set `CARGO_TARGET_DIR` and
-  `TMPDIR` to task-specific directories on a large disk, reuse them within the
-  task only, and remove them afterwards (check with `du` and `df` - a later
-  Cargo command once recreated a "cleaned" target).
+  takes 4-9 GiB; a full tmpfs fails anywhere from ENOSPC to linker SIGBUS. Set
+  `CARGO_TARGET_DIR` and `TMPDIR` to task-specific directories on a large disk and
+  remove them afterwards.
 - **Heavy commands queue on one machine-wide lock.** The frontend's browser
   suites take it on their own; run Cargo test/clippy/build, `build:desktop`
-  and the probe through `bun scripts/gate-lock.ts -- <command>`. Every clone
-  and worktree shares the lock, so parallel agents wait instead of starving
-  each other's builds into timeouts that look like product failures.
-  `--status` names who holds it. Quick unit tests and type checks run unlocked.
+  and the probe through `bun scripts/gate-lock.ts -- <command>` (`--status`
+  names who holds it). Unit tests and type checks run unlocked.
 - **Classify sandbox failures before changing code.** Mock HTTP servers need
   localhost binds, which a sandbox rejects with `PermissionDenied`. Rerun with
-  loopback permission; do not weaken tests or treat EPERM/ENOSPC as product
-  failures.
+  loopback permission; do not weaken tests.
 
 ## Cross-cutting hygiene rules (apply everywhere)
 
@@ -154,26 +132,16 @@ These exist because each has already gone wrong once:
   side read them (`sell-priority/pick-floor.json` is the reference; a value that only
   has to match can be one JSON file, like `pacing.json`). Prefer one
   implementation: the desktop preview runs the native planners as WebAssembly.
-- **A gate must test CURRENT code.** A runner that only checks a built artifact
-  exists reports green against a stale one, so a gate that shells an artifact
-  includes its build (the pipeline gates shell `env!("CARGO_BIN_EXE_…")`).
-- **Ask what a value's gate can actually SEE.** A constant inside the stubbed
-  part of a test is unguarded however thorough the suite looks; the
-  `pacing.json` fixture exists because both sides stubbed the sleeper.
-- **Tests take time from an injected clock.** A test that reads the wall
-  clock passes until a run crosses midnight UTC, which turned `develop` red.
-- **A test you have never watched fail is not a gate.** Remove the behaviour it
-  protects and confirm it fails, then restore.
+- **A gate must be able to fail.** Remove the behaviour it protects, watch it
+  fail, then restore. It must build the artifact it checks, not find an old one,
+  and a constant inside the stubbed part of a test is unguarded.
+- **Tests take time from an injected clock**, never the wall clock.
 - **Walk the failure paths**: empty input, network error, malformed JSON,
   missing key, permission denied. Test the public contract, not the internals.
 - **Check the current tree before ranking work.** Logs and audits show
   symptoms; read the source to see whether the cause is still there.
-- **Use the actual dead-code gates**: knip for frontend exports, cargo shear for
-  Rust dependencies. Never add `@ts-nocheck` to production components.
-- **Confirm a pinned action SHA declares every input you pass.** An undeclared
-  input is silently ignored; read `action.yml` at the pinned commit.
-- **When measuring CI, drop skipped jobs** and compare the best run with the
-  median: a wide spread is usually a cache hit versus a miss.
+- **Confirm a pinned action SHA declares every input you pass**; an undeclared
+  one is silently ignored.
 - **Comments explain business logic, and nothing else.** Every kind counts:
   line, block, Rust doc, TSDoc, Svelte markup and `#` comments. A comment
   belongs only where it explains Warframe game rules and data, market and
@@ -189,8 +157,6 @@ These exist because each has already gone wrong once:
   SHAs, and comments a script or test reads.
 - **No backwards-compat shims** for code that hasn't shipped. Shipped stored
   data is different: see "Stored and host identifiers" in architecture.md.
-- **Edit existing files** in preference to creating new ones, and **match the
-  scope of the request.**
 - **Verify in the actual runtime.** Browser changes → the dev server or
   Playwright; native changes → run the app. Type checks and test suites verify
   code, not features.

@@ -97,22 +97,9 @@ movements.
 
 ## Svelte 5 rules - the non-obvious ones we've already hit
 
-### `$effect` cannot read and write the same state
-`$effect` tracks every reactive read inside its body as a dependency.
-If the effect then writes to that state, the write re-triggers the
-effect → infinite loop. We hit this concretely (Maximum update depth
-exceeded) when an init effect wrote `resolved` and then called
-`recomputeResults()` which read `resolved.owned`.
-
-**Rule:** for one-time initialization, use `onMount` (no reactivity
-tracking). Use `$effect` only when you genuinely want re-runs on
-state change - and even then, never write to anything the effect
-reads.
-
-### `$derived` must be pure
-No side effects, no writes, no mutations. If it computes a value, it
-goes in `$derived`. If it performs an action (including saving to
-localStorage), it goes in an event handler or `$effect`.
+### `$effect` never writes to anything it reads
+The write re-triggers the effect until Svelte stops it. For one-time
+initialization use `onMount`; keep `$derived` free of side effects.
 
 ### Attachments take a getter, not a value
 An attachment body tracks what it reads, so `{@attach helper(value)}` tears the
@@ -129,9 +116,7 @@ its label once.
 A component's `<style>` is bundled when the component is statically imported,
 not when it is mounted. A conditional `mount()` therefore does not stop
 `:global(html)`, `:global(body)`, or `:global(#app)` rules from affecting the
-normal app. The relic overlay once shipped `overflow: hidden` to the hosted
-landing this way and disabled scrolling at every viewport width.
-
+normal app.
 Standalone surfaces with document-level CSS must be dynamically imported and
 must gate those global selectors behind a surface-specific root class. Browser-
 check both the normal URL and the surface URL; a component test cannot observe
@@ -188,23 +173,16 @@ to `tests/fixtures/setting-keys.json` and `WEBVIEW_SETTINGS` in
 setting commands refuse any other key. A value native code validates or a
 listing relies on (the keep-copies count, protection, outcomes, sale
 auto-close) gets a typed command instead.
-`hydrate()` derives its key list from `LOCAL_SETTING_KEYS` (no separate
-literal), and `state-store.test.ts` pins the full set with a set-equality
-gate - add a key without its fixture and the suite fails, so the "extend
-the seam" rule can't drift.
+`state-store.test.ts` fails on a key without its fixture.
 
 IndexedDB DB:
 - `wfminv` / store `catalogs` / key `wfstat-items-v3` - slim
   `[uniqueName, {name, category}]` pairs from the baked
   `/wfstat-catalog.json` (v2 caches could hold localized names).
 
-**Always bump the version suffix in the key when the stored shape
-changes** so old data is silently invalidated. **And add the outgoing key to
-`RETIRED_KEYS` in `catalog-cache.ts` in the same edit** - bumping invalidates
-the old row but cannot delete it, because nothing reads a key it no longer
-knows. The v2→v3 bump shipped without this and left a dead multi-hundred-KB
-row in every existing user's IndexedDB, reachable by no code path until
-`purgeRetiredCaches()` was added. Invalidation is not reclamation.
+**Bump the version suffix in the key when the stored shape changes, and add the
+outgoing key to `RETIRED_KEYS` in `catalog-cache.ts` in the same edit**: nothing
+reads a key it no longer knows, so the old rows would stay on every player's disk.
 
 ---
 
@@ -280,11 +258,9 @@ never type an event name as a string literal.
 Encrypted snapshot import/export builds its payload in the webview
 (`domain/snapshot.ts::buildSnapshotPayload`) and encrypts/decrypts in Rust
 (`services/inventory/export.rs`; Tauri commands `encrypt_snapshot` /
-`decrypt_snapshot`). Preserve the `wfminv-encrypted-v1` envelope:
-PBKDF2-HMAC-SHA256 (600,000 iterations) and AES-256-GCM, fresh 16-byte salt and
-12-byte IV per export, ciphertext with its 16-byte tag appended. Shipped files
-are data: `tests/fixtures/encrypted-export/old-export.json` pins both
-decryption of a WebCrypto-produced file and the exact writer. The webview keeps
+`decrypt_snapshot`). Preserve the `wfminv-encrypted-v1` envelope: shipped
+files are data, and `tests/fixtures/encrypted-export/old-export.json` pins both
+reading and writing it. The webview keeps
 only the synchronous passphrase-floor check and format pre-screen, and maps
 native error codes to `t()` keys - never render Rust prose. No TS crypto copy,
 not even in the preview (its stub returns fixed plaintext). WFM JWT encryption
@@ -304,17 +280,11 @@ sets equal, and `scripts/sync-csp.ts` keeps every CSP copy in step. The `<meta h
 in `index.html` still ships script/connect/style protection as a
 belt-and-suspenders fallback.
 
-Allowed `connect-src` (hosted): `self`. The hosted site makes no
-loopback or third-party calls - the loopback entries were for the removed
-companion CLI. The policy also has private-dashboard copies in `admin.html` and
-`deploy/caddy/Caddyfile-admin`. All copies are
-**edited in ONE**: `scripts/sync-csp.ts`. Change the directives there,
-run `bun run csp` to rewrite all copies; `bun run build` fails via its
-prebuild `--check` if any copy drifted. (The meta copies deliberately
-omits `frame-ancestors` - browsers ignore it in meta tags.) `script-src`
-carries `'wasm-unsafe-eval'` on the site and desktop for the view rules
-module (WebAssembly compilation only, not `eval`); the dashboard copies keep
-plain `'self'`.
+Edit the directives only in `scripts/sync-csp.ts` and run `bun run csp`; the
+prebuild fails when a copy drifted. The hosted `connect-src` is `self`: the site
+makes no loopback or third-party calls. `script-src` carries
+`'wasm-unsafe-eval'` for the view rules module on the site and desktop; the
+dashboard copies keep plain `'self'`.
 
 **Desktop (Tauri) policy is a committed copy in
 `rust/tennoworth-desktop/tauri.conf.json`** (`app.security.csp`), generated
@@ -331,19 +301,14 @@ file's meta CSP so the webview enforces one policy rather than the
 intersection of two. Remote data, including everything from tennoworth.app,
 is fetched in Rust, so the desktop policy names no remote origin. The hosted
 copies stay byte-identical.
-`rust/tennoworth-desktop`'s `frontendDist` points at `dist-desktop`. The desktop
-build leaves out the website-only `public/` files (`SITE_ONLY_PUBLIC` in
-`vite.config.ts`). `scripts/check-admin-build.ts` requires the app to ship
-exactly the tracked `public/` entries minus those, plus `index.html` and
-`assets`.
+The desktop build leaves out the website-only `public/` files
+(`SITE_ONLY_PUBLIC` in `vite.config.ts`).
 
 ---
 
 ## Hygiene
 
-The shared hygiene rules - comments explain business logic only, no
-backwards-compat shims, edit existing files, match the scope of the request -
-are in the root instruction file. These are frontend-specific:
+The shared rules are in the root file. These are frontend-specific:
 
 - **No native `alert()` / `confirm()` in the SPA** - use the
   `Toast.svelte` corner stack and inline row-confirms. Browser-native
@@ -359,22 +324,10 @@ are in the root instruction file. These are frontend-specific:
   The app stays on the onboarding view until an inventory is loaded, so anything gated on a desktop session (the bulk
   List CTA, the orders panel) is invisible before that; the review modal is a
   `div[role="dialog"]`, not a `<dialog>`; use the fictional preview samples documented in CONTRIBUTING.md.
-- **Runtime evidence must be the real styled surface.** A component harness
-  without the app stylesheet can prove text exists but cannot prove responsive
-  behavior. Capture the actual hosted/desktop route at wide and narrow widths;
-  for horizontally scrolling tables, scroll far enough that the changed
-  columns are visible. Rails that wrap on mobile must override any global
-  fixed height with an auto/min height and padding - the Meta Drift year-gap
-  label once existed in the DOM but was clipped beneath a one-line rail.
-- **Show the change before and after.** `scripts/ui-compare.ts` (usage in
-  ../CONTRIBUTING.md, "Submit a pull request") serves the merge base and the
-  working tree side by side and captures the same views with the clock held,
-  so its changed-pixel panel shows only the change. It loads each view more
-  than once per side: a view counts as changed when the change produced a
-  rendering the base never did. A view whose base already varies between loads
-  is listed as unstable - a page bug worth its own fix - and a flicker seen only
-  after the change is marked uncertain. Run it on the URLs a UI
-  change touches, including the sample state that reaches the change, and
-  attach it with `--pr`; `scripts/check-ui-evidence.ts` asks for the images on a
-  ready pull request. They show the change; the responsive suite still proves
-  the behavior.
+- **Runtime evidence must be the real styled surface**, not a component harness
+  without the app stylesheet. Capture the actual route at wide and narrow
+  widths, and scroll a horizontal table until the changed columns are visible.
+- **Show the change before and after** with `scripts/ui-compare.ts` (usage in
+  ../CONTRIBUTING.md, "Submit a pull request"), on the URLs the change touches
+  and the sample state that reaches it. A view it lists as unstable already
+  varied before the change: a page bug worth its own fix.

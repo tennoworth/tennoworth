@@ -143,108 +143,39 @@ The fixture regression gates in `tests/` (`build_gate`, `scrape_gate`,
 `tests/fixtures/{scrape,build}` - cargo rebuilds the binary first, so a stale
 one cannot green them.
 
-`art` (`src/art.rs`) keeps the item pictures the site and the desktop show. It
-reads `market.json` and `item-art-sources.json` (which a live `build` saves
-beside the CSV from the warframestat list it already fetched) and describes
-every catalogue slug, not only the priced `items`: `items` changes with each
-sweep's volume, and a picture keyed on it went unlisted on an item's quiet
-day. It asks the
-Warframe wiki for 64px thumbnails (the lists) and the original uploads (the
-picture viewer), stores them content-named under `<publish>/item-art/`, and
-writes `<publish>/item-art.json`: `items` (slug → 64px path, which shipped
-desktops read), `large` (slug → large path) and the credit line. An original
-(up to 16 MiB) is decoded, scaled with Lanczos3 to fit 1024px square (never
-up), and stored as lossy WebP (quality 82, alpha kept; the `webp` crate, whose
-libwebp is vendored C built through cc); one that does not decode counts as
-missing. The state file keeps `files` (64px) in its shipped shape beside
-`large`. The wiki is someone else's site, and the art Digital Extremes': keep
-the request pattern polite - `/images/` paths only, one request a second, one
-per-run budget shared by both sizes (64px work first), conditional rechecks
-after a month, misses retried after a month, and a 429 or server error ends
-the run. The same step writes `<publish>/item-text.json` (slug → cleaned
-`description`, max-rank `stats`, `ranks` - every `levelStats` entry's
-lines, rank 0 first, only when there are two or more - and `drain`,
-warframestat's `baseDrain`: the cost at rank r is drain + r, and a negative
-drain (auras, stances) adds |drain| + r capacity; matched by game path, then
-name) from the sources file. A set with none of its own reads as its base item,
-ranks and drain included. A part without text gets `Part of <Item>.` and the
-item's description, never its stats or ranks: a chassis is not the frame. A
-relic's description gains a `Rewards: …` paragraph from `market.json`'s
-`relic_rewards`, common first, then uncommon, then rare. Every key but
-`items` is optional, so an older sources file or text file still reads; `clean_text` turns DE's `<DT_…>` and other markup into
-plain text. It makes no request. The resolver
-guesses the wiki's file names where warframestat records none (`<Name>.png`,
-`<Name>Mod.png` for mods) and pictures a part or set by the item its name
-starts with, dropping only the words in `COMPONENT_WORDS`. A guess never beats
-a file reached through a recorded one, so the parts pass runs before the name
-guess and prefers a recorded base. An item warframestat does not list yet is
-guessed from the name and category `path_to_info` carries for its WFM
-`gameRef`, and a new prime set by its `set_to_parts` name. Each slug gets an
-ordered list of candidates (`candidates`); `resolve` takes the first the
-state does not remember as a 404, so a wrong guess costs one request and the
-item moves to its next candidate on the following run, while a file already
-found keeps its place. When every candidate is a remembered 404, it takes the
-one asked longest ago, so the monthly retry walks them in turn. A slug takes
-one recorded file at most: sources sharing a name are different items (the
-Flawed mods), never a fallback, and a Flawed mod (a `Beginner` path segment)
-never pictures or describes the real one by name. A part only `path_to_info` names tries its
-base item before its own name. A name with `&` or `'` tries the bare
-spelling, then the one that keeps them, which is the wiki's usual form. It runs from
-its own daily `tennoworth-art.timer`, never the sweep. The timer fires within
-a random hour, so a run is skipped only when the last one was under 20 hours
-ago; and when a sweep holds the output directory, `art` waits up to 30 minutes
-for it, then leaves the day to the next run rather than failing. Credit the source once,
-in the app's and site's footers, not on each picture.
+`art` (`src/art.rs`) keeps the item pictures and texts the site and the desktop
+show; its tests hold how a file is chosen, scaled and retried. The wiki is
+someone else's site, and the art Digital Extremes': keep the request pattern
+polite (`/images/` paths only, one request a second, one per-run budget, a 429
+or server error ends the run) and credit the source once, in the app's and
+site's footers. It describes every catalogue slug, not only the priced `items`,
+because `items` changes with each sweep's volume. Shipped desktops read `items`
+in the published picture index, so its shape stays, and every other key of the text
+and sources files is optional. A guess never beats a recorded file, and a slug
+takes one recorded file at most: sources sharing a name are different items (the
+Flawed mods). It runs from its own daily `tennoworth-art.timer`, never the sweep,
+and waits up to 30 minutes for a sweep that holds the output directory.
 
-`--stats-cache <FILE> --stats-interval <6h>` (`src/scrape/stats_cache.rs`) reuses an
-item's statistics between sweeps while its book is still read every sweep. It
-refreshes on the policy that replay validated: first sight, an unusable cached
-entry, a reappearance after an absence, an empty book last time, or age at the
-interval. It also refreshes a young item every sweep: a series whose first
-trade is under a week old with fewer than seven traded days, or an untraded
-item that arrived in an already-cached catalogue under a week ago
-(`Entry::first_seen`; a bootstrap records no arrival, so a lost cache does not
-make every quiet item young). Never key youth on row count alone: about a
-third of the catalogue has no trades at all. The saved cache keeps an absent
-item's entry for 90 days, so an item missing from one sweep returns as a
-reappearance, not as a new arrival. Young refetches are capped at
-`YOUNG_REFETCH_CAP` (300) a sweep, stalest first (`StatsCacheConfig::young_cap`);
-the rest wait for the normal schedule and are counted as `young_deferred` on the
-metrics line. The run's summary and `sweep metrics:` line (`statistics_due[...]`)
-count statistics fetches by reason. It caches the derived figures (`StatsStage`), not the daily rows,
-writes the file only after a completed sweep, and treats a missing or foreign
-file as a full refresh, never a failure. A figure added to `StatsStage` takes
-`#[serde(default)]` so older entries read it as unknown until their next
-refresh; a figure whose meaning changes takes a new serde key the same way
-(`vol_28d_days`), rather than bumping `FORMAT`, which refetches every item.
-Statistics rows keep their UTC day (`StatsDay::day`) because WFM omits days
-without trades: count a window by date, never by rows. Production runs with a 24-hour
-interval (`deploy/bin/run-scrape.sh`); an empty `STATS_INTERVAL` restores fetching
-everything every sweep.
+`--stats-cache <FILE> --stats-interval <6h>` (`src/scrape/stats_cache.rs`) reuses
+an item's statistics between sweeps while its book is still read every sweep; its
+tests hold the refresh policy. Never key youth on row count alone: about a third
+of the catalogue has no trades at all. A figure added to `StatsStage` takes
+`#[serde(default)]`, and one whose meaning changes takes a new serde key, rather
+than bumping `FORMAT`, which refetches every item. WFM omits days without trades,
+so count a window by date (`StatsDay::day`), never by rows. Production runs with a
+24-hour interval (`deploy/bin/run-scrape.sh`); an empty `STATS_INTERVAL` restores
+fetching everything every sweep.
 
-The host check is host-only, next to the pipeline: `deploy/bin/host-check.sh`
-(with `tennoworth-host-check.service`/`.timer`, installed by
-`deploy/install-pipeline.sh`) runs hourly and fails when the sweep timer is
-not scheduled, the sweep unit failed, the sweep output is missing, the published
-snapshot's `updated_at` is over 8 hours old, ahead of the clock or unreadable
-(read through `tennoworth-pipeline stamp`, which applies the market contract),
-disk is under its floor, the installed binary is not the recorded revision's, or pipeline
-changes in the box's checkout of `main` have waited past a 24-hour grace for a
-deploy - the pipeline is installed only by hand. It never ends without a
-report: an absent field is reported as absent and failed.
+`deploy/bin/host-check.sh` runs hourly on the host. The pipeline is installed only
+by hand, so it also fails when pipeline changes on `main` have waited past 24
+hours for a deploy. It never ends without a report: an absent field is reported
+as absent and failed.
 
 ## Open wrong-number issues
 
-`tennoworth-pipeline open-reports --publish-dir <DIR>` writes
-`<DIR>/open-reports.json` from GitHub's issues API (unauthenticated, the
-pipeline's user agent, every page up to ten). An issue counts when it is
-open, labelled `wrong-number`, not a pull request, and its Item field ends
-in `(slug)` - the shape the desktop's Price looks wrong link writes; a
-hand-written item without a slug is left out. Only the number and the
-day it was opened are published: anyone can open such an issue, so its
-title is never shown. The run reads the label first, because a missing
-label makes the issues query answer an empty list. A failed read keeps the
-last file and exits 0 until that file is six hours old, so a short GitHub
-outage raises no alert but a broken job does. The form lives in
-`.github/ISSUE_TEMPLATE/wrong-number.yml`; a test reads it for the label and
-the Item field the job depends on.
+`tennoworth-pipeline open-reports` publishes only the number and the day of each
+open `wrong-number` issue whose Item field ends in `(slug)`: anyone can open one,
+so its title is never shown. It reads the label first, because a missing label
+makes the issues query answer an empty list. A failed read keeps the last file and
+exits 0 until that file is six hours old. A test reads
+`.github/ISSUE_TEMPLATE/wrong-number.yml` for the label and field the job needs.
