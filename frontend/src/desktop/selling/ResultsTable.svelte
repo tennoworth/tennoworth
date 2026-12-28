@@ -816,7 +816,7 @@
     </div>
   </section>
 {:else if picks}
-  <section class="wrap picks" aria-label={t('table.topPicks')}>
+  <section class="wrap picks" data-fold aria-label={t('table.topPicks')}>
     <div class="rail picks-head">
       <div class="picks-lines">{@render picksHead?.()}</div>
       <button
@@ -1246,6 +1246,7 @@
     color: inherit;
   }
   th.right button.sort { justify-content: flex-end; }
+  th button.sort:hover { text-decoration: underline; text-underline-offset: 3px; }
   th button.sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   tbody tr:hover td { background: var(--panel-2); }
   /* The price a row is about is ink 600; the sort key is ink 500; context

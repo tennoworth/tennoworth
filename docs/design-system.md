@@ -725,6 +725,8 @@ them, and no section waits for the reader to scroll to it.
 | The player sorts, filters or turns the page | Rows glide to their new place; rows new to the page fade in | 240 ms |
 | A listing went out | Ink crosses the pick and leaves its receipt, once the review closes | 430 ms |
 | A dialog opens | The rail draws and the body unrolls | 260 ms |
+| A fold-out opens or closes (`details`, or a `data-fold` box and its button) | The box unrolls or rolls up by height and what is below moves with it | 180 ms |
+| Pointer over any other button, link or fold-out title | Its hover colours fade in; tabs, segments and the sidebar stay immediate | 110 ms |
 | A checkbox is ticked or cleared | Ink fills the box from the left, then the tick draws; clearing drains it | up to 210 ms |
 | A Calendar kind is shown or hidden | Its filter's tone edge grows or drops, and the Board's tiles glide to their new place | 240 ms |
 | Pointer over an inverting button | Ink fills from the left and drains to the right | 110 ms |

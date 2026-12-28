@@ -22,7 +22,7 @@
   }
 </script>
 
-<section class="wrap tw" id="settings-{id}" tabindex="-1" aria-labelledby="set-{id}">
+<section class="wrap tw" data-fold id="settings-{id}" tabindex="-1" aria-labelledby="set-{id}">
   <div class="rail">
     <h3 id="set-{id}">{title}</h3>
     {#if open}{@render actions?.()}{/if}

@@ -59,7 +59,7 @@
           {const left = $derived(remaining(event, now))}
           {const reach = $derived(surface === 'desktop' ? reachWords(event) : null)}
           {const caveats = $derived(caveatsOf(event))}
-          <div class={['tile', { estimate: event.estimate }]} data-kind={event.kind}>
+          <div data-fold class={['tile', { estimate: event.estimate }]} data-kind={event.kind}>
             <button type="button" class="tile-head" aria-expanded={open === event.id} onclick={() => { open = open === event.id ? null : event.id; }}>
               <span class="date" aria-hidden="true"><span class="m">{ongoing ? t('cal.until') : utcPart(date, 'month')}</span><b>{new Date(date).getUTCDate()}</b><span class="m">{utcPart(date, 'weekday')}</span></span>
               <span class="what">
