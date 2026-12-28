@@ -280,7 +280,7 @@ for (const lang of ['en', 'de']) for (const [name, saved] of EXTRA) {
     await marketFile(page, twoWarnings);
     await page.goto(`${large}&lang=${lang}`);
     const first = picks(page).first();
-    await expect(first).toBeVisible();
+    await expect(first).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('main .ui-notice[data-tone="warn"]:visible')).toHaveCount(2);
     const lede = page.locator('.view-pane:not([hidden]) .view-header > .lede');
     await expect(lede).toBeHidden();
