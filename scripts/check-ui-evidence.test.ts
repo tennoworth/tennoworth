@@ -49,6 +49,11 @@ describe('hasEvidence', () => {
     expect(hasEvidence({ ...pr, body: null }, [])).toBe(false);
   });
 
+  test('reads past code that quotes comment or image markup', () => {
+    expect(hasEvidence({ ...pr, body: 'Strips `<!--` now.\n\nNo images: `Sell.svelte` only.' }, [])).toBe(true);
+    expect(hasEvidence({ ...pr, body: 'Write `![a](https://x/y.png)`.' }, [])).toBe(false);
+  });
+
   test('is not satisfied by the untouched template', () => {
     const body = readFileSync(new URL('../.github/pull_request_template.md', import.meta.url), 'utf8');
     expect(hasEvidence({ ...pr, body }, [])).toBe(false);
@@ -67,6 +72,7 @@ describe('missingEvidence', () => {
     expect(applies(pr)).toBe(true);
     expect(applies({ ...pr, draft: true })).toBe(false);
     expect(applies({ ...pr, base: { ref: 'main' } })).toBe(false);
+    expect(applies({ ...pr, base: { ref: 'feat/parent' } })).toBe(false);
   });
 
   test('finds a component past the first page of files', async () => {

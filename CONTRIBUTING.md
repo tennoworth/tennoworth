@@ -488,7 +488,7 @@ bun test scripts/release.test.ts scripts/deploy-layout.test.ts scripts/probe-rea
   scripts/check-public-endpoints.test.ts scripts/check-command-callers.test.ts scripts/gate-lock.test.ts \
   scripts/check-report-prices.test.ts \
   scripts/check-attribution.test.ts scripts/check-pr-metadata.test.ts \
-  scripts/check-ui-evidence.test.ts scripts/flaky-tests.test.ts \
+  scripts/check-ui-evidence.test.ts scripts/lib/pull-request.test.ts scripts/flaky-tests.test.ts \
   scripts/devctl.test.ts scripts/dev-desktop.test.ts
 bun scripts/check-public-surface.ts
 ```
@@ -521,9 +521,11 @@ sizes, and comments the views that changed, as before / after / changed-pixel
 images (`--route` repeats; without `--pr`, read `test-results/ui-compare/`). The
 `pr-metadata` check asks for these images, in the description or a comment, once
 a PR into `develop` that changes a component or stylesheet players see is
-marked ready; re-run it after posting them. When nothing visible changed, or
-another PR carries the images, write `No images: <reason>` in the description
-instead. For risky boundaries, explain recovery and failure behavior. Keep unrelated edits and generated data out of the diff.
+marked ready. After posting them, re-run it or edit the description, which starts
+it again. When nothing visible changed, or another PR carries the images, write
+`No images: <reason>` in the description instead. For risky boundaries, explain
+recovery and failure behavior. Keep unrelated edits and generated data out of
+the diff.
 
 Maintainers give every pull request, release and promotion ones included, an
 assignee, one type label (`bug`, `enhancement`, `documentation` or

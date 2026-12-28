@@ -42,5 +42,5 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          bun test scripts/check-ui-evidence.test.ts
+          bun test scripts/check-ui-evidence.test.ts scripts/lib/pull-request.test.ts
           bun scripts/check-ui-evidence.ts

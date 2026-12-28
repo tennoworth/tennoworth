@@ -44,6 +44,10 @@ publish unless the live `market.json` and `history.json` verify under it. If
 that step fails, fix the box's signing (`/etc/tennoworth/artifact-signing.key`,
 used by `run-scrape.sh`) rather than unsetting the variable.
 
+Before starting, settle what merged pull requests listed as not checked and
+blocking the release: the maintainer checks each one or waives it by name for
+this version, and the release's pull request says which.
+
 1. Merge the release's reviewed product work into `develop`.
 2. Create a release-preparation branch from the latest `develop`. Wait for the
    production scrape to finish, then copy its locked snapshot pair:

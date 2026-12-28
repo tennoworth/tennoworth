@@ -13,9 +13,11 @@ export interface PullRequest {
 
 export type Get = (path: string) => Promise<unknown>;
 
-export function githubGet(repository: string, token: string): Get {
-  return async (path) => {
-    const response = await fetch(`https://api.github.com/repos/${repository}${path}`, {
+const ATTEMPTS = 4;
+
+export function githubGet(repository: string, token: string, sleep: (ms: number) => Promise<unknown> = Bun.sleep): Get {
+  const request = (path: string) =>
+    fetch(`https://api.github.com/repos/${repository}${path}`, {
       headers: {
         Accept: 'application/vnd.github+json',
         Authorization: `Bearer ${token}`,
@@ -24,8 +26,20 @@ export function githubGet(repository: string, token: string): Get {
       },
       signal: AbortSignal.timeout(20_000),
     });
-    if (!response.ok) throw new Error(`GET ${path}: HTTP ${response.status}`);
-    return response.json();
+  return async (path) => {
+    for (let attempt = 1; ; attempt++) {
+      let failure: string;
+      try {
+        const response = await request(path);
+        if (response.ok) return await response.json();
+        failure = `HTTP ${response.status}`;
+        if (response.status < 500) attempt = ATTEMPTS;
+      } catch (error) {
+        failure = String(error);
+      }
+      if (attempt >= ATTEMPTS) throw new Error(`GET ${path}: ${failure}`);
+      await sleep(1000 * 2 ** attempt);
+    }
   };
 }
 

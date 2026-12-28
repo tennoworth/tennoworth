@@ -11,12 +11,12 @@ const WAIVER = /^\s*(?:[-*]\s+)?\**No images:\**[ \t]*[^\s*].*$/im;
 
 interface Comment { user?: { login: string } | null; body?: string | null }
 
-const visible = (text?: string | null) => (text ?? '').replace(/<!--[\s\S]*?(?:-->|$)/g, '');
+const visible = (text?: string | null) => (text ?? '').replace(/`[^`\n]+`/g, 'code').replace(/<!--[\s\S]*?(?:-->|$)/g, '');
 
 export const changesUi = (path: string) =>
   path.startsWith('frontend/src/') && !/^frontend\/src\/(admin|dev)\//.test(path) && /\.(svelte|css)$/.test(path);
 
-export const applies = (pr: PullRequest) => !pr.draft && pr.base?.ref !== 'main';
+export const applies = (pr: PullRequest) => !pr.draft && pr.base?.ref === 'develop';
 
 export function hasEvidence(pr: PullRequest, comments: Comment[]): boolean {
   const body = visible(pr.body);
@@ -44,7 +44,7 @@ async function main(): Promise<number> {
   }
   const { pr, get } = current;
   if (!applies(pr)) {
-    console.log(`check-ui-evidence: skipped for ${pr.draft ? 'a draft; it runs when the pull request is marked ready' : 'a pull request into main'}`);
+    console.log(`check-ui-evidence: skipped for ${pr.draft ? 'a draft; it runs when the pull request is marked ready' : `a pull request into ${pr.base?.ref}`}`);
     return 0;
   }
   const ui = await missingEvidence(pr, get);
@@ -53,7 +53,7 @@ async function main(): Promise<number> {
     for (const path of ui.slice(0, 10)) console.error(`  ${path}`);
     if (ui.length > 10) console.error(`  and ${ui.length - 10} more`);
     console.error(`From frontend/, run: bun scripts/ui-compare.ts --route '<changed URL>' --pr ${pr.number}`);
-    console.error('then re-run this check. If nothing visible changed, add "No images: <reason>" to the description.');
+    console.error('then re-run this check or edit the description, which starts it again. If nothing visible changed, add "No images: <reason>" to the description.');
     return 1;
   }
   console.log('check-ui-evidence: ok');
