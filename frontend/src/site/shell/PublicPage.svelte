@@ -46,7 +46,7 @@
   onMount(() => {
     now = Date.now();
     const clock = window.setInterval(() => { now = Date.now(); }, 60_000);
-    if (kind === 'desktop' || kind === 'troubleshooting' || kind === 'not-found') return () => window.clearInterval(clock);
+    if (kind === 'desktop' || kind === 'troubleshooting' || kind === 'support' || kind === 'not-found') return () => window.clearInterval(clock);
     enhanced = true;
     status = 'Checking for a newer snapshot…';
     let active = true;
@@ -77,8 +77,8 @@
 </script>
 <a class="skip-navigation" href="#public-content">Skip to content</a>
 <main data-shell class="landing public-page" id="public-content" tabindex="-1" {@attach followSelection()}>
-  <SiteHeader stamp={data.stamp} {now} />
-  {#if !decision}<Links />{/if}
+  <SiteHeader stamp={data.stamp} {now} support={kind === 'support'} />
+  {#if !decision && kind !== 'support'}<Links />{/if}
   <section class="ui-panel public-prose">
     <h1>{heading}</h1>
     {#if decision}<DecisionSummary answer={decision} buildStamp={initial.stamp} {enhanced} />{/if}
@@ -89,6 +89,21 @@
         <button class="btn primary lg" type="submit">Search</button>
       </form>
       <p>Or choose a selling guide above, or go to the <a href="/">homepage</a>.</p>
+    {:else if kind === 'support'}
+      <p>TennoWorth is free, has no ads and locks nothing. If it has helped you sell, you can help cover its costs and development. If you’d rather not, nothing changes.</p>
+      <div class="ui-toolbar">
+        <a class="btn primary lg" href="https://ko-fi.com/prowly" target="_blank" rel="noopener noreferrer">Support on Ko-fi ↗</a>
+        <span class="fine">One-off or monthly, any amount. Opens the page of Prowly, who makes TennoWorth.</span>
+      </div>
+      <h2>What it pays for</h2>
+      <p>Keeping up with Warframe’s patches, fixes and features for Windows, Linux and Steam Deck by one developer, and hosting for the site and its market prices. A tip buys nothing extra. Everyone gets the same app.</p>
+      <p>Paid by mistake, or something went wrong? Message Prowly on Ko-fi or in the <a href="https://discord.gg/rTEsjdk8hy">Discord</a>.</p>
+      <h2>Help without paying</h2>
+      <ul>
+        <li><a href="https://github.com/tennoworth/tennoworth/issues/new/choose">Report a wrong price or a bug</a></li>
+        <li><a href="https://github.com/tennoworth/tennoworth/blob/main/docs/translating.md">Translate the app</a></li>
+        <li><a href="https://discord.gg/rTEsjdk8hy">Join the Discord</a></li>
+      </ul>
     {:else if kind === 'desktop'}
       <p>Find the tradeable items you own that are worth a closer look. TennoWorth ranks your inventory, compares sets and parts, and helps you review your next sale.</p>
       <p>Free and open source for Windows, Linux and Steam Deck. No Overwolf. No TennoWorth account. Your inventory stays on your machine.</p>
@@ -231,7 +246,7 @@
   th button.sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   th[aria-sort="ascending"] { color: var(--fg); }
   .downloads { align-items: center; }
-  .downloads .fine { color: var(--muted); font-size: var(--text-caption); }
+  .fine { color: var(--muted); font-size: var(--text-caption); }
   .recent { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
   .note { color: var(--muted); font-size: var(--text-caption); }
   /* The ducat cost rides under the part's name: three columns fit a phone

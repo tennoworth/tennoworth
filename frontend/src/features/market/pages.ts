@@ -5,6 +5,8 @@ export const pages = [
   { path: '/tools/ducats-vs-platinum/', kind: 'ducats', title: 'Warframe Ducats vs Platinum Calculator', heading: 'Ducats or platinum?', description: 'Compare the platinum opportunity cost of turning Warframe Prime parts into ducats, with dated market prices and clear assumptions.' },
   { path: '/desktop/', kind: 'desktop', title: 'Warframe Inventory Tool for Windows, Linux & Steam Deck', heading: 'Your inventory. A clearer sell list.', description: 'A free, open-source Warframe inventory and selling tool for Windows, Linux and Steam Deck, with a controller layout for Gaming Mode. No Overwolf; inventory stays local.' },
 ] as const;
+/** Outside `pages`, which fills the selling-guide navigation. */
+export const supportPage = { path: '/support/', kind: 'support', title: 'Support TennoWorth', heading: 'Support TennoWorth', description: 'TennoWorth is free, with no ads and no paid features. How to help cover its costs and development, with or without money.' } as const;
 export const pilotSets = ['bo_prime_set', 'braton_prime_set', 'burston_prime_set'];
 export const itemPath = (slug: string) => `/items/${slug}/`;
 export const pilotItems = ['bo_prime_set', 'bo_prime_blueprint', 'bo_prime_handle', 'bo_prime_ornament', 'braton_prime_set', 'braton_prime_barrel', 'braton_prime_blueprint', 'braton_prime_receiver', 'braton_prime_stock', 'burston_prime_set', 'burston_prime_barrel', 'burston_prime_blueprint', 'burston_prime_receiver', 'burston_prime_stock'];

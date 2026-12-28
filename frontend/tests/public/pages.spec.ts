@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { pages, pilotItems, pilotSets, itemPath } from '../../src/features/market/pages';
+import { pages, pilotItems, pilotSets, itemPath, supportPage } from '../../src/features/market/pages';
 import { readFileSync } from 'node:fs';
 import { decisionAnswer, decisionText, formatStampUtc, priceText, publicData } from '../../src/site/pages/model';
 import { installNative } from '../../src/domain/native';
@@ -15,7 +15,7 @@ function builtBo() {
   return { answer, text: decisionText(answer), day: formatStampUtc(answer.stamp) };
 }
 
-const routes = ['/', ...pages.map(p => p.path), ...pilotItems.map(itemPath)];
+const routes = ['/', ...pages.map(p => p.path), supportPage.path, ...pilotItems.map(itemPath)];
 test('built public routes expose their answers, metadata and discoverable links', async ({ request }) => {
   const sitemap = await (await request.get('/sitemap.xml')).text();
   const links = new Set<string>();
@@ -25,7 +25,7 @@ test('built public routes expose their answers, metadata and discoverable links'
     const html = await response.text();
     expect(html).toContain(`<link rel="canonical" href="https://tennoworth.app${path}"`);
     expect(html).toMatch(/<h1[^>]*>[^<]+/);
-    expect(html).toContain('Sell Prime sets or parts?');
+    if (path !== supportPage.path) expect(html).toContain('Sell Prime sets or parts?');
     for (const [,link] of html.matchAll(/<a[^>]+href="(\/[^"]*)"/g)) links.add(link.split('#')[0]);
     expect(sitemap).toContain(`<loc>https://tennoworth.app${path}</loc>`);
   }
@@ -50,7 +50,7 @@ for (const mode of ['light', 'dark'] as const) for (const size of [{ width:320, 
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'warning' && message.text().includes('hydration')) errors.push(`${page.url()}: ${message.text()}`); });
-    for (const path of [...pages.map(page => page.path), itemPath(pilotItems[0])]) {
+    for (const path of [...pages.map(page => page.path), supportPage.path, itemPath(pilotItems[0])]) {
       await page.goto(path);
       await expect(page.getByRole('heading', { level:1 })).toHaveCount(1);
       await expect(page.getByRole('radio', { name: 'System' })).toBeVisible();
@@ -253,6 +253,27 @@ test('troubleshooting is a complete static answer without a market request', asy
   await expect(page.getByRole('radio', {name:'System'})).toBeVisible();
   await expect(page.getByRole('heading', {name:'2. Check that the listing is visible'})).toBeVisible();
   await expect(page.getByText('A check does not automatically reprice it.', {exact:false})).toBeVisible();
+  expect(requests).toEqual([]);
+});
+
+test('the support page works without JavaScript and is reached from the site strip', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const page = await context.newPage();
+  await page.goto('/desktop/');
+  await page.getByRole('navigation', { name: 'Site' }).getByRole('link', { name: 'Support' }).click();
+  await expect(page).toHaveURL(/\/support\/$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Support TennoWorth' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Support on Ko-fi' })).toHaveAttribute('href', 'https://ko-fi.com/prowly');
+  await expect(page.getByRole('navigation', { name: 'Site' }).getByRole('link', { name: 'Support' })).toHaveAttribute('aria-current', 'page');
+  await context.close();
+});
+
+test('the support page asks for no market data', async ({ page }) => {
+  const requests: string[] = [];
+  page.on('request', request => { if (request.url().endsWith('/market.json')) requests.push(request.url()); });
+  await page.goto('/support/');
+  await expect(page.getByRole('radio', { name: 'System' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Support on Ko-fi' })).toBeVisible();
   expect(requests).toEqual([]);
 });
 

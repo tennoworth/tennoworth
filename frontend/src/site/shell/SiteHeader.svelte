@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ago, humanWindow, marketFreshness } from '../../ui/format';
   import { formatStampUtc } from '../pages/model';
+  import { supportPage } from '../../features/market/pages';
   import { closeOnFocusOut } from '../../ui/keyboard-actions';
 
   // The site's one status strip, on the landing and on every guide page:
@@ -9,6 +10,7 @@
   // strip stays short and the page starts within the first screen.
   let {
     home = false,
+    support = false,
     stamp = null,
     now = null,
     loading = false,
@@ -18,6 +20,8 @@
   }: {
     /** The landing: its brand is the page heading and its links stay on the page. */
     home?: boolean;
+    /** The support page, which its own link then marks as current. */
+    support?: boolean;
     stamp?: string | null;
     /** Null until the page runs, when the strip shows the snapshot's day instead of its age. */
     now?: number | null;
@@ -114,11 +118,11 @@
     </svg>
     <span data-shell>GitHub</span>
   </a>
-  <a data-shell {onclick} class="project-link" href="https://ko-fi.com/prowly" target="_blank" rel="noopener noreferrer">
+  <a data-shell {onclick} class="project-link" href={supportPage.path} aria-current={support ? 'page' : undefined}>
     <svg data-shell viewBox="0 0 24 24" aria-hidden="true">
       <path data-shell d="M4 7 H17 V16 H6 L4 14 Z M17 9 H19 L21 11 V13 L19 15 H17 M7 10 L10 13 L14 9" />
     </svg>
-    <span data-shell>Buy me a coffee</span>
+    <span data-shell>Support</span>
   </a>
 {/snippet}
 
