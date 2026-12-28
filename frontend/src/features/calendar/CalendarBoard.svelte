@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   // What's next and how long until it, then tear-off tiles by week. The view
   // for a glance between missions.
   import { eventEnd, eventKey, type CalendarEvent } from '../../domain/calendar-events';
   import { t } from '../../i18n/i18n.svelte';
+  import { rowGlide } from '../../ui/motion';
   import EventDetail from './EventDetail.svelte';
   import { DAY, countdown, remaining, utcDay, utcPart, utcTime, weekStart } from './time';
   import { caveatsOf, reachWords, wordsOf } from './wording';
@@ -26,6 +28,11 @@
       events: events.filter(e => eventEnd(e) >= now && eventKey(e, now) >= from && eventKey(e, now) < to).sort((a, b) => eventKey(a, now) - eventKey(b, now)),
     }));
   });
+  // Turning a kind on or off moves the tiles around it to their new place.
+  const glides = [0, 1, 2].map(() => rowGlide());
+  let bodies = $state<HTMLElement[]>([]);
+  $effect.pre(() => { void columns; untrack(() => glides.forEach((glide, i) => glide.before(bodies[i]))); });
+  $effect(() => { void columns; untrack(() => glides.forEach((glide, i) => glide.after(bodies[i]))); });
 </script>
 
 <div class="board">
@@ -42,8 +49,8 @@
   </section>
 
   <div class="columns">
-    {#each columns as column (column.name)}
-      <section class="column" aria-label={column.name}>
+    {#each columns as column, i (column.name)}
+      <section class="column" bind:this={bodies[i]} aria-label={column.name}>
         <h3 class="col-h">{column.name} <span>{column.events.length}</span></h3>
         {#if !column.events.length}<p class="hint">{t('cal.nothing')}</p>{/if}
         {#each column.events as event (event.id)}

@@ -1249,6 +1249,20 @@ html[data-window-inset] ::backdrop {
   :root[data-motion] .pick-list:hover:not(:disabled) { background-color: var(--ink-bar); border-color: var(--ink-bar); color: var(--on-ink); }
   :root[data-motion] :is(.modal, dialog.cryptobox[open]:not(.item-art-viewer)) { animation: ink-unroll 260ms linear; }
 }
+@media (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  :root[data-motion] input[type="checkbox"]:not(:disabled) {
+    background: linear-gradient(var(--ink-bar), var(--ink-bar)) 0 0 / 0 100% no-repeat border-box;
+    transition: background-size 140ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 110ms;
+  }
+  :root[data-motion] input[type="checkbox"]:checked:not(:disabled) { background-size: 100% 100%; }
+  :root[data-motion] input[type="checkbox"]:not(:disabled)::before {
+    content: ""; width: 0.55em; height: 0.3em;
+    border: solid currentColor; border-width: 0 0 2px 2px;
+    transform: translateY(-15%) rotate(-45deg);
+    clip-path: inset(-2px 100% -2px -2px); transition: clip-path 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  :root[data-motion] input[type="checkbox"]:checked:not(:disabled)::before { clip-path: inset(-2px); transition-delay: 70ms; }
+}
 @keyframes ink-unroll {
   from { clip-path: inset(0 100% calc(100% - 3rem) 0); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
   38% { clip-path: inset(0 -8px calc(100% - 3rem) 0); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }

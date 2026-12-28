@@ -77,7 +77,7 @@
   <fieldset class="kinds">
     <legend class="sr-only">{t('cal.show')}</legend>
     {#each kinds as kind (kind)}
-      <label class="kind" data-kind={kind}><input type="checkbox" checked={!hidden.includes(kind)} onchange={(e) => toggle(kind, e.currentTarget.checked)} /><span class="swatch" aria-hidden="true"></span>{kindLabel(kind)}</label>
+      <label class="kind" data-kind={kind}><input type="checkbox" checked={!hidden.includes(kind)} onchange={(e) => toggle(kind, e.currentTarget.checked)} />{kindLabel(kind)}</label>
     {/each}
     <span class="hint">{t('cal.dashed')}</span>
   </fieldset>
@@ -100,8 +100,18 @@
 <style>
   .calendar { display: grid; gap: var(--s4); min-width: 0; }
   .kinds { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); border: 0; margin: 0; padding: 0; min-width: 0; }
-  .kind { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--ctl); padding: 0 var(--s3) 0 var(--s2); border: 1px solid var(--border); background: var(--panel); font-size: var(--text-caption); cursor: pointer; }
-  .swatch { width: .9rem; height: .6rem; background: var(--panel-2); border: 1px solid var(--border); border-left: 3px solid var(--k); }
+  .kind { position: relative; display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--ctl); padding: 0 var(--s3); border: 1px solid var(--border); background: var(--panel); font-size: var(--text-caption); cursor: pointer; user-select: none; -webkit-user-select: none; }
+  .kind::before { content: ""; position: absolute; inset: -1px auto -1px -1px; width: 3px; background: var(--k); transform-origin: bottom; }
+  .kind:hover { background: var(--hover); border-color: var(--fg); }
+  .kind:active { transform: translateY(1px); }
+  .kind:has(input:not(:checked)) { background: transparent; border-color: var(--hairline); color: var(--muted); }
+  .kind:has(input:not(:checked)):hover { border-color: var(--fg); color: var(--fg); }
+  .kind:has(input:not(:checked))::before { transform: scaleY(0); }
+  .kind:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .kind input:focus-visible { outline: 0; }
+  :global(:root[data-motion]) .kind { transition: background-color 110ms, border-color 110ms, color 110ms; }
+  :global(:root[data-motion]) .kind::before { transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @media (prefers-reduced-motion: reduce) { .kind:active { transform: none; } }
   .hint { color: var(--muted); font-size: var(--text-caption); }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

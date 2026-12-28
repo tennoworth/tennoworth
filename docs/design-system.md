@@ -725,6 +725,8 @@ them, and no section waits for the reader to scroll to it.
 | The player sorts, filters or turns the page | Rows glide to their new place; rows new to the page fade in | 240 ms |
 | A listing went out | Ink crosses the pick and leaves its receipt, once the review closes | 430 ms |
 | A dialog opens | The rail draws and the body unrolls | 260 ms |
+| A checkbox is ticked or cleared | Ink fills the box from the left, then the tick draws; clearing drains it | up to 210 ms |
+| A Calendar kind is shown or hidden | Its filter's tone edge grows or drops, and the Board's tiles glide to their new place | 240 ms |
 | Pointer over an inverting button | Ink fills from the left and drains to the right | 110 ms |
 
 - The screen holds its final state before anything plays. Each piece is an
@@ -1595,7 +1597,8 @@ Each kind has a 3px edge in its tone (`--k`), set once in `app.css` by
 `data-kind`. Kinds are not status, so the tones are ink, `--border`,
 `--muted`, `--vault` and `--routine`, never `--good`, `--warn` or `--bad`.
 Several kinds share a tone, so the tone only groups them and words name
-them: the filter legend's swatch sits beside the kind's name, Lanes labels
+them: each filter button carries the tone on its left edge beside the kind's
+name, and one that is off loses the edge and fades to `--muted`; Lanes labels
 each row, and month rules, the day panel and Board tiles carry the event's
 title. An
 estimated date is dashed and tagged "est.", never gets a countdown, and says
