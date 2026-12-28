@@ -86,7 +86,9 @@ for release preparation.
   starts the Rust jobs and a Rust-only one may skip the frontend's.
 - `check-attribution.ts` - refuses tool co-author trailers, generated-with
   lines and assistant links in a pull request's commit messages and body
-  (`attribution-check` in audit.yml). Locally:
+  (`attribution-check` in audit.yml). `pr-metadata.yml` runs it again with
+  `--body` when the description is edited. Both read the body from GitHub,
+  because a re-run job keeps the event it started with. Locally:
   `bun scripts/check-attribution.ts github/develop..HEAD`.
 - `gate-lock.ts` - runs a command once it holds a slot of the machine-wide
   lock in the user's cache directory (rule in ../AGENTS.md); the frontend's
@@ -100,6 +102,11 @@ for release preparation.
   none) and a `Desktop X.Y.Z` milestone (`pr-metadata.yml`). Pull requests
   from forks pass, and Dependabot's pass without the milestone; the labels are
   listed in ../CONTRIBUTING.md.
+- `check-ui-evidence.ts` - refuses a ready pull request into `develop` that
+  changes a component or stylesheet players see without images in its body or
+  comments, or a `No images: <reason>` line (`pr-metadata.yml`). A comment starts
+  no run, so it is re-run after the images are posted. It and `--body` above read
+  GitHub through `lib/pull-request.ts`.
 - `githooks/pre-push` - the opt-in hook ../CONTRIBUTING.md describes; keep
   it to checks that take seconds and need nothing the checkout may lack.
 - `ci-filters.test.ts` - holds the workflows' shape: the path filters, which

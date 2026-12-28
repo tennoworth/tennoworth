@@ -8,7 +8,9 @@ repository rulesets are in [github-rulesets/](github-rulesets/).
 ## Workflows
 
 `.github/workflows/` holds the release and verification workflows:
-`pr-metadata` (on every pull request event that changes its metadata; see
+`pr-metadata` (on every pull request event that changes its metadata or
+description, for the metadata, tool attribution and the images a visible change
+needs; not a required check; see
 [CONTRIBUTING.md](../CONTRIBUTING.md#submit-a-pull-request)),
 `release-desktop` (manual dispatch bound to an approved commit; its two builds
 are the reusable `release-build`, which `release-dry-run` also runs, unsigned

@@ -375,5 +375,6 @@ are in the root instruction file. These are frontend-specific:
   is listed as unstable - a page bug worth its own fix - and a flicker seen only
   after the change is marked uncertain. Run it on the URLs a UI
   change touches, including the sample state that reaches the change, and
-  attach it with `--pr`. It is review evidence, not a gate: the responsive
-  suite still proves the behavior.
+  attach it with `--pr`; `scripts/check-ui-evidence.ts` asks for the images on a
+  ready pull request. They show the change; the responsive suite still proves
+  the behavior.

@@ -85,12 +85,13 @@ limit is not a substitute for a change a reviewer can understand.
 
 ## Choose a contribution tier
 
-This section is the authoritative matrix for required contribution evidence.
+This section is the authoritative matrix for required contribution evidence. Use
+it to choose the checks; the PR does not state its tier.
 Tiers describe the consequences of a change, not contributor seniority. A PR
 that crosses boundaries takes the highest affected tier and the checks for every
 affected surface. A higher tier does not require unrelated platform or UI checks.
 
-| Tier | Typical work | Evidence to include |
+| Tier | Typical work | Evidence to obtain |
 |---|---|---|
 | 1 — Documentation | Explanations, setup, examples | Check links and execute changed commands where applicable |
 | 2 — Presentation | Feature components, accessibility, layout | Frontend checks and browser evidence in both themes at narrow, short, and wide sizes |
@@ -486,7 +487,8 @@ bun test scripts/release.test.ts scripts/deploy-layout.test.ts scripts/probe-rea
   scripts/ci-filters.test.ts scripts/cloudflare-web.test.ts scripts/third-party-notices.test.ts \
   scripts/check-public-endpoints.test.ts scripts/check-command-callers.test.ts scripts/gate-lock.test.ts \
   scripts/check-report-prices.test.ts \
-  scripts/check-attribution.test.ts scripts/check-pr-metadata.test.ts scripts/flaky-tests.test.ts \
+  scripts/check-attribution.test.ts scripts/check-pr-metadata.test.ts \
+  scripts/check-ui-evidence.test.ts scripts/flaky-tests.test.ts \
   scripts/devctl.test.ts scripts/dev-desktop.test.ts
 bun scripts/check-public-surface.ts
 ```
@@ -504,14 +506,24 @@ missing), the two failures CI
 most often reported for checks nobody ran locally. `git push --no-verify`
 skips it once.
 
-Open the PR against `develop`. Describe the user-visible problem, resulting
-behavior, checks run, and any verification still pending. For visual changes,
-include both themes and relevant sizes: from `frontend/`,
+Open the PR against `develop` and fill in its template. Describe the user-visible
+problem and the resulting behavior, and write "Closes #123" when the PR finishes
+an issue. Under "How it was checked", give what CI does not show, such as the
+test that failed before the fix or what was run in the real app; test counts
+repeat CI and go stale with the next commit. Under "Not checked", give each
+missing check a line that says whether it blocks the release. Maintainers carry
+the blocking ones to the release, where each is checked or waived by name.
+
+For visual changes, include both themes and relevant sizes: from `frontend/`,
 `bun scripts/ui-compare.ts --route '<changed URL>' --pr <n>` captures the
 merge base and your working tree in both themes at narrow, short and wide
 sizes, and comments the views that changed, as before / after / changed-pixel
-images (`--route` repeats; without `--pr`, read `test-results/ui-compare/`). For risky boundaries, explain recovery
-and failure behavior. Keep unrelated edits and generated data out of the diff.
+images (`--route` repeats; without `--pr`, read `test-results/ui-compare/`). The
+`pr-metadata` check asks for these images, in the description or a comment, once
+a PR into `develop` that changes a component or stylesheet players see is
+marked ready; re-run it after posting them. When nothing visible changed, or
+another PR carries the images, write `No images: <reason>` in the description
+instead. For risky boundaries, explain recovery and failure behavior. Keep unrelated edits and generated data out of the diff.
 
 Maintainers give every pull request, release and promotion ones included, an
 assignee, one type label (`bug`, `enhancement`, `documentation` or
