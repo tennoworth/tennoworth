@@ -112,14 +112,48 @@ describe('prompt session', () => {
     expect(s.current).toBe('a');
   });
 
-  it('counts a launch as an update only once its notes are dismissed', () => {
-    const update = policy('u', { firstOnUpdate: true });
-    const plain = new PromptSession(memory().store, [update], () => T0);
-    plain.launch(); plain.claim('u'); plain.notes('none');
-    expect(plain.current).toBeNull();
-    const updated = new PromptSession(memory().store, [update], () => T0);
-    updated.launch(); updated.claim('u'); updated.notes('pending'); updated.notes('dismissed');
-    expect(updated.current).toBe('u');
-    expect(promptDue(withAsk(launched(), 'u', T0), { ...update, gapDays: 0 }, T0 + GLOBAL_GAP_DAYS * DAY)).toBe(true);
+  it('asks a due prompt once somewhere other than its banner', () => {
+    const m = memory();
+    const s = new PromptSession(m.store, [policy('a')], () => T0);
+    expect(s.take('a')).toBe(false);
+    s.launch(); s.notes('pending');
+    expect(s.take('a')).toBe(false);
+    s.notes('dismissed');
+    expect(s.take('a')).toBe(true);
+    s.claim('a');
+    expect(s.hidden).toBe(true);
+    expect(s.take('a')).toBe(false);
+    s.seen();
+    const next = new PromptSession(m.store, [policy('a')], () => T0 + DAY);
+    next.launch(); next.notes('none'); next.claim('a');
+    expect(next.current).toBeNull();
+  });
+
+  it('spends nothing on an ask nobody saw', () => {
+    const m = memory();
+    const s = new PromptSession(m.store, [policy('a')], () => T0);
+    s.launch(); s.notes('none');
+    expect(s.take('a')).toBe(true);
+    const next = new PromptSession(m.store, [policy('a')], () => T0 + DAY);
+    next.launch(); next.notes('none'); next.claim('a');
+    expect(next.current).toBe('a');
+  });
+
+  it('shows no banner while another ask is held for the player', () => {
+    const s = new PromptSession(memory().store, [policy('a')], () => T0);
+    s.launch(); s.notes('none'); s.hold(true); s.claim('a');
+    expect(s.current).toBeNull();
+    s.hold(false);
+    expect(s.current).toBeNull();
+    s.claim('a');
+    expect(s.current).toBe('a');
+  });
+
+  it('leaves a prompt alone when this launch has already asked another', () => {
+    const s = new PromptSession(memory().store, [policy('a'), policy('b')], () => T0);
+    s.launch(); s.notes('none'); s.claim('a');
+    expect(s.current).toBe('a');
+    expect(s.take('b')).toBe(false);
+    expect(s.hidden).toBe(false);
   });
 });

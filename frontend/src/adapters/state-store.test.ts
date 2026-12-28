@@ -52,6 +52,7 @@ describe('LocalStorageStateStore - key/shape parity with the pre-store code', ()
     ['calendar', 'wfminv:calendar-v1', '{"view":"board","hidden":["deal"]}'],
     ['display', 'wfminv:display-v1', 'compact'],
     ['sidebar', 'wfminv:sidebar-v1', '{"width":240,"collapsed":true}'],
+    ['seasonal-look', 'wfminv:seasonal-look-v1', 'off'],
     ['relic-crack-anyway', 'wfminv:relic-crack-anyway-v1', '["meso_o2_relic"]'],
     ['kept-hidden-listings', 'wfminv:kept-hidden-listings-v1', '["meso_o2_relic"]'],
     ['relic-order', 'wfminv:relic-order-v1', 'stack'],

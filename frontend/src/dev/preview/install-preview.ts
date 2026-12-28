@@ -51,7 +51,8 @@ export async function installPreview() {
     )
     : null;
   let notes: import('../../contracts/update').UpdateNotesStatus = structuredClone(notesSample) as import('../../contracts/update').UpdateNotesStatus;
-  // `support-prompt` is a launch that installed an update: notes first, then the prompt.
+  // `support-prompt` is a launch that installed an update: notes first, then the
+  // prompt, which stays away in November and December.
   notes.auto_show = (scenario?.startsWith('update-notes') || scenario === 'support-prompt') ?? false;
   if (scenario === 'update-notes-single' || scenario === 'update-notes-unknown') {
     notes.releases = notes.releases.slice(0, 1); notes.changes = notes.releases[0].changes;
@@ -205,6 +206,8 @@ export async function installPreview() {
       pushPresence();
       return Promise.resolve(null);
     }
+    // The preview keeps one look all year; `&season` opts in to the festive one.
+    if (cmd === 'get_setting' && args?.key === 'seasonal-look' && !new URLSearchParams(location.search).has('season')) return Promise.resolve('off');
     if (cmd === 'update_notes') return Promise.resolve(structuredClone(notes));
     if (cmd === 'update_notes_can_present') return Promise.resolve(true);
     if (cmd === 'acknowledge_update_notes') { notes.auto_show = false; return Promise.resolve(null); }

@@ -10,8 +10,9 @@ export class PromptSession {
   #launched = false;
   #claimed = new Set<string>();
   #notes: 'unknown' | 'pending' | 'settled' = 'unknown';
-  #updated = false;
   #passed = new Set<string>();
+  #held = false;
+  #taken: string | null = null;
 
   /** `order` is highest priority first. */
   constructor(private store: SettingsStore, private order: readonly PromptPolicy[], private now: () => number = Date.now) {
@@ -35,12 +36,35 @@ export class PromptSession {
   pass(id: string): void { this.#passed.add(id); this.#resolve(); }
 
   /** Release notes go first: nothing is asked until this launch's automatic
-   *  notes are known, and a launch whose notes were dismissed is an update. */
+   *  notes are known and out of the way. */
   notes(state: 'pending' | 'none' | 'dismissed'): void {
     if (state === 'pending' && this.#notes === 'settled') return;
     this.#notes = state === 'pending' ? 'pending' : 'settled';
-    if (state === 'dismissed') this.#updated = true;
     this.#resolve();
+  }
+
+  /** While something else is about to ask, no banner may. Letting go asks
+   *  nothing by itself: a banner that is no longer on screen would use its ask
+   *  up unseen, so one asks when it next appears. */
+  hold(on: boolean): void { this.#held = on; }
+
+  /** Asks a due prompt somewhere other than its banner, which then stays away
+   *  for this launch. It counts as an ask only once `seen` says the player was
+   *  there. False when this launch has asked something or it is not due. */
+  take(id: string): boolean {
+    const policy = this.order.find((candidate) => candidate.id === id);
+    const now = this.now();
+    if (!policy || this.current !== null || !this.#launched || this.#notes !== 'settled' || !promptDue(this.#state, policy, now)) return false;
+    this.current = id;
+    this.hidden = true;
+    this.#taken = id;
+    return true;
+  }
+
+  seen(): void {
+    if (this.#taken === null) return;
+    this.#save(withAsk(this.#state, this.#taken, this.now()));
+    this.#taken = null;
   }
 
   decline(): void { this.hidden = true; }
@@ -49,10 +73,10 @@ export class PromptSession {
   finish(id: string): void { this.#save(withDone(this.#state, id)); }
 
   #resolve(): void {
-    if (this.current !== null || !this.#launched || this.#notes !== 'settled') return;
+    if (this.current !== null || this.#held || !this.#launched || this.#notes !== 'settled') return;
     const now = this.now();
     for (const policy of this.order) {
-      if (this.#passed.has(policy.id) || !promptDue(this.#state, policy, now, this.#updated)) continue;
+      if (this.#passed.has(policy.id) || !promptDue(this.#state, policy, now)) continue;
       if (!this.#claimed.has(policy.id)) return;
       this.current = policy.id;
       this.#save(withAsk(this.#state, policy.id, now));

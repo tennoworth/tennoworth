@@ -86,7 +86,7 @@
       </details>
       <details data-shell hidden={brief}>
         <summary data-shell>{t('faq.support.q')}</summary>
-        <p data-shell>{t('faq.support.a')}<a data-shell href="https://ko-fi.com/prowly" target="_blank" rel="noopener">ko-fi.com/prowly</a>{t('faq.support.after')}</p>
+        <p data-shell>{t('faq.support.a')}<a data-shell href="https://tennoworth.app/support/" target="_blank" rel="noopener">tennoworth.app/support</a>{t('faq.support.after')}</p>
       </details>
     </div>
   </section>
