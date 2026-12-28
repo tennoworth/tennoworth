@@ -883,7 +883,7 @@
     border-radius: var(--radius-ctl);
     user-select: none;
   }
-  .filter-disclosure > summary:hover { color: var(--fg); background: var(--panel-2); }
+  .filter-disclosure > summary:hover { color: var(--fg); background: var(--panel-2); text-decoration: none; }
   .filter-disclosure > summary::-webkit-details-marker { display: none; }
   .filter-disclosure > summary::before {
     content: '+';

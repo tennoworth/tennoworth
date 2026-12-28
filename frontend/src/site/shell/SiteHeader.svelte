@@ -130,6 +130,7 @@
   .site-menu > summary::-webkit-details-marker { display: none; }
   /* A menu keeps the trailing ▾, not the disclosure's leading ▸. */
   .site-menu > summary::before { content: none; }
+  .site-menu > summary:hover { text-decoration: none; }
   .site-menu > nav {
     position: absolute; right: 0; top: 100%; z-index: var(--layer-menu);
     display: flex; flex-direction: column; align-items: stretch; min-width: 12rem;

@@ -28,7 +28,6 @@
       events: events.filter(e => eventEnd(e) >= now && eventKey(e, now) >= from && eventKey(e, now) < to).sort((a, b) => eventKey(a, now) - eventKey(b, now)),
     }));
   });
-  // Turning a kind on or off moves the tiles around it to their new place.
   const glides = [0, 1, 2].map(() => rowGlide());
   let bodies = $state<HTMLElement[]>([]);
   $effect.pre(() => { void columns; untrack(() => glides.forEach((glide, i) => glide.before(bodies[i]))); });

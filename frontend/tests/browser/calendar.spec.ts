@@ -189,3 +189,13 @@ test('ticking a box under reduced motion is immediate', async ({ page }) => {
   expect(await filter.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
   await expect(filter.locator('input')).not.toBeChecked();
 });
+
+test('forced colours keep a kind filter still and its frame whole', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/?preview-desktop&sample');
+  await page.locator('.nav-item', { hasText: 'Calendar' }).click();
+  const filter = page.locator('.kind').first();
+  await filter.click();
+  expect(await filter.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+  expect(await filter.evaluate((el) => getComputedStyle(el, '::before').content)).toBe('none');
+});

@@ -202,7 +202,7 @@
     cursor: pointer; list-style: none; user-select: none;
     font-size: var(--text-caption); color: var(--muted); white-space: nowrap;
   }
-  .disc > summary:hover { color: var(--fg); }
+  .disc > summary:hover { color: var(--fg); text-decoration: none; }
   .disc > summary .lbl { width: auto; color: var(--fg); }
   .disc-body { padding: var(--s3) var(--inset) var(--s4); border-top: 1px var(--rule) var(--hairline); display: flex; flex-direction: column; gap: var(--s3); }
   .disc-body .ui-segmented { align-self: flex-start; }

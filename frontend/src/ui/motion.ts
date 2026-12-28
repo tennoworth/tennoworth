@@ -59,8 +59,6 @@ function play(el: Element, frames: Keyframe[], ms: number, options: KeyframeAnim
 }
 
 const folding = new WeakMap<Element, Animation>();
-/** Opens and closes a `details`, or a `data-fold` box through its own button,
- *  by height, so what stands below it moves with the edge. */
 function fold(event: Event): void {
   const from = event.target as Element | null;
   const box = from?.closest('summary')?.closest('details') ?? from?.closest('button[aria-expanded]')?.closest<HTMLElement>('[data-fold]');

@@ -709,8 +709,8 @@ owns all of it and `data-motion` on the root marks it as on. Gaming Mode, the
 reward overlay and the in-game notice stay still.
 
 The site uses the shared moments only: the waiting line, prices uncovered when
-they land, the ink block on tabs, row glide on the ducat table, dialogs and
-button ink. Prerendered words are readable at first paint, so nothing covers
+they land, the ink block on tabs, row glide on the ducat table, dialogs,
+fold-outs, checkboxes, button ink and hover fades. Prerendered words are readable at first paint, so nothing covers
 them, and no section waits for the reader to scroll to it.
 
 | Moment | What moves | Length |
@@ -734,8 +734,10 @@ them, and no section waits for the reader to scroll to it.
 - The screen holds its final state before anything plays. Each piece is an
   overlay that ignores the pointer and removes itself, so a dropped animation
   leaves the finished screen and every control works from the first instant.
-  A dialog's unroll is the one clip; a dialog that closes on a click outside
-  it (the item picture viewer) opens without it.
+  Three things move themselves instead of an overlay: a dialog's unroll, a
+  fold-out's height, and the ink inside a checkbox or button. A fold-out that
+  closes rolls up empty, because its content is already hidden. A dialog that
+  closes on a click outside it (the item picture viewer) opens without it.
 - A panel on its way is covered by its outline and placeholder rows, never a
   blank: a blank reads as "no data".
 - Changing the window's width settles everything at once.
