@@ -147,6 +147,10 @@ can trust it on every screen.
   swap does not re-wrap text and move the page. Re-measure them when a face or
   its weights change. Fonts are not preloaded: it did not reduce movement and
   held back the first paint by about 0.2 seconds on a slow phone link.
+- Text keeps the sharp (ClearType) edges Windows gives it only on an opaque
+  surface with nothing masking it. Do not put page text over a separately
+  composited layer (`will-change`, a transform), and leave no mask on a box
+  that is not fading right now. `fonts.spec.ts` checks the main surfaces.
 - Use relative text sizes and readable line heights. Never shrink text as a
   responsive escape hatch. `--text-caption` is the floor for anything read,
   units after a number included. Plex Mono is cut to 400–600 and synthetic
@@ -1214,9 +1218,11 @@ Estimates state.
 The page ground is a 14px dot grid in `--dot` on a bounded repeating tile.
 WebKit can stretch a page-sized gradient raster on long surfaces even when
 computed CSS matches Chromium, so keep the tile bounded and verify the actual
-rendering in both engines when changing the pattern. The pattern lives on a
-fixed, composited layer behind the page rather than on `body`, so scrolling
-the workspace does not re-raster it. `--grid` and `--hatch` remain for the
+rendering in both engines when changing the pattern. The page and the
+workspace each paint the pattern over an opaque `--bg` of their own, never on a
+separate layer behind them, which would cost their text its sharp edges. In the
+workspace the dots stay put while the content scrolls (the default
+`background-attachment`): with `local`, scrolling dropped frames in WebKitGTK. `--grid` and `--hatch` remain for the
 calendar's weekend and out-of-month cells.
 
 ### Visual and compact lists

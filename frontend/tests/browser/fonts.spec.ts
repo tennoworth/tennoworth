@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const LOCALES = resolve(import.meta.dirname, '../../src/i18n/locales');
@@ -66,5 +66,49 @@ test('Japanese, Korean and Chinese each ask for their own faces', async ({ page 
   for (const [index, face] of [[1, 'Noto Sans CJK JP'], [2, 'Noto Sans CJK KR'], [3, 'Noto Sans CJK SC'], [4, 'Noto Sans CJK TC']] as const) {
     expect(stacks[index].indexOf(face)).toBeGreaterThan(-1);
     expect(stacks[index].indexOf(face)).toBeLessThan(stacks[index].indexOf('system-ui'));
+  }
+});
+
+// Windows gives text coloured (ClearType) edges only on an opaque surface with
+// no mask over it. The same rule decides it on Linux once the system asks for
+// it, which the test does. With every colour set to a grey, colour in the
+// picture can only be those edges.
+test('text keeps its sharp edges on every main surface', async ({ playwright, browserName, baseURL }, testInfo) => {
+  test.skip(browserName !== 'chromium' || process.platform !== 'linux', 'Reads the choice from the Linux font configuration');
+  const config = testInfo.outputPath('fonts.conf');
+  writeFileSync(config, `<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><include>/etc/fonts/fonts.conf</include>
+    ${['pattern', 'font'].map(target => `<match target="${target}"><edit name="antialias" mode="assign" binding="strong"><bool>true</bool></edit><edit name="rgba" mode="assign" binding="strong"><const>rgb</const></edit></match>`).join('')}</fontconfig>`);
+  const browser = await playwright.chromium.launch({ args: ['--enable-lcd-text'], env: { ...process.env as Record<string, string>, FONTCONFIG_FILE: config } });
+  try {
+    const page = await browser.newPage({ baseURL, viewport: { width: 1360, height: 880 }, reducedMotion: 'reduce' });
+    const surfaces = {
+      '/?preview-desktop&sample': ['main.workspace h2', 'aside.sidebar .nav-item', '.scroll tbody tr'],
+      '/': ['.statement', '.scroll tbody tr'],
+    };
+    for (const [route, selectors] of Object.entries(surfaces)) {
+      await page.goto(route);
+      for (const selector of selectors) {
+        const text = page.locator(selector).filter({ visible: true }).first();
+        await expect(text).toBeVisible();
+        await page.addStyleTag({ content: '*, *::before, *::after { color: #ddd !important; border-color: #222 !important; box-shadow: none !important; } img, svg, canvas { visibility: hidden; } html[data-look] { --bg: #222 !important; --panel: #222 !important; --panel-2: #222 !important; --rail-bg: #222 !important; --row-selected: #222 !important; --ink-bar: #222 !important; --dot: transparent !important; --col-key: transparent !important; --col-key-head: #222 !important; }' });
+        await expect.poll(async () => page.evaluate(async picture => {
+          const image = new Image();
+          image.src = `data:image/png;base64,${picture}`;
+          await image.decode();
+          const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
+          const context = canvas.getContext('2d')!;
+          context.drawImage(image, 0, 0);
+          const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+          let coloured = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            const channels = [data[i], data[i + 1], data[i + 2]];
+            if (Math.max(...channels) - Math.min(...channels) > 24) coloured++;
+          }
+          return coloured;
+        }, (await text.screenshot()).toString('base64')), `${route} ${selector}`).toBeGreaterThan(10);
+      }
+    }
+  } finally {
+    await browser.close();
   }
 });

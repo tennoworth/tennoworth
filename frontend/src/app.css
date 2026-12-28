@@ -543,22 +543,26 @@ dialog.cryptobox footer {
    right edge fades out; scrolled to the end, or not scrollable at all, it does
    not. Only the right edge: the item column is pinned on the left. */
 @property --scroll-fade-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
-@keyframes scroll-fade-r { from { --scroll-fade-r: 3rem; } 92% { --scroll-fade-r: 3rem; } to { --scroll-fade-r: 0px; } }
+@keyframes scroll-fade-r {
+  from, 92% { --scroll-fade-r: 3rem; }
+  from, 99.9% { -webkit-mask-image: linear-gradient(to left, transparent, #000 var(--scroll-fade-r)); mask-image: linear-gradient(to left, transparent, #000 var(--scroll-fade-r)); }
+  to { --scroll-fade-r: 0px; -webkit-mask-image: none; mask-image: none; }
+}
 /* The same cue downwards, for the sidebar's view list on a short window. */
 @property --scroll-fade-b { syntax: '<length>'; inherits: false; initial-value: 0px; }
-@keyframes scroll-fade-b { from { --scroll-fade-b: 2rem; } 92% { --scroll-fade-b: 2rem; } to { --scroll-fade-b: 0px; } }
+@keyframes scroll-fade-b {
+  from, 92% { --scroll-fade-b: 2rem; }
+  from, 99.9% { -webkit-mask-image: linear-gradient(to top, transparent, #000 var(--scroll-fade-b)); mask-image: linear-gradient(to top, transparent, #000 var(--scroll-fade-b)); }
+  to { --scroll-fade-b: 0px; -webkit-mask-image: none; mask-image: none; }
+}
 @supports (animation-timeline: scroll()) {
   .scroll:has(> table) {
     animation: scroll-fade-r linear both;
     animation-timeline: scroll(self inline);
-    -webkit-mask-image: linear-gradient(to left, transparent, #000 var(--scroll-fade-r));
-    mask-image: linear-gradient(to left, transparent, #000 var(--scroll-fade-r));
   }
   aside.sidebar nav {
     animation: scroll-fade-b linear both;
     animation-timeline: scroll(self block);
-    -webkit-mask-image: linear-gradient(to top, transparent, #000 var(--scroll-fade-b));
-    mask-image: linear-gradient(to top, transparent, #000 var(--scroll-fade-b));
   }
 }
 .wrap.tw .body { padding: var(--s3) var(--inset); font-size: var(--text-caption); color: var(--muted); }
@@ -942,19 +946,11 @@ table.tw tr.busy td { color: var(--muted); }
    ========================================================================== */
 
 /* ---------- yorha ---------------------------------------------------------- */
-/* Paper ground: a dot grid in ink. It sits on its own fixed, composited layer: painted on body, every scroll
-   of the transparent workspace re-rastered the three gradients beneath it. */
-html[data-look="yorha"]:not(.relic-overlay-surface, .game-notice-surface) body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  will-change: transform;
-  /* A 14px dot grid. The tile is bounded because page-sized gradient rasters
-     can stretch in WebKit. */
-  background-image: radial-gradient(var(--dot) 1px, transparent 1.3px);
-  background-size: 14px 14px;
+/* Paper ground: a dot grid in ink. */
+html[data-look="yorha"]:not([data-window-inset], .relic-overlay-surface, .game-notice-surface) body,
+html[data-look="yorha"][data-window-inset]:not(.relic-overlay-surface, .game-notice-surface) #app,
+html[data-look="yorha"] main.workspace {
+  background: radial-gradient(var(--dot) 1px, transparent 1.3px) 0 0 / 14px 14px, var(--bg);
 }
 html[data-look="yorha"] body {
   font-size: var(--text-body);
@@ -1204,7 +1200,6 @@ html[data-window-inset] #app {
 }
 html[data-window-inset] .shell { height: 100%; }
 html[data-window-inset] .landing-loading { min-height: 100%; }
-html[data-look="yorha"][data-window-inset]:not(.relic-overlay-surface, .game-notice-surface) body::before,
 html[data-window-inset] ::backdrop {
   inset: var(--window-inset-top) var(--window-inset-side) var(--window-inset-bottom);
 }
