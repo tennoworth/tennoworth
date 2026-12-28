@@ -22,8 +22,8 @@
   let year = $derived(greeted ?? new Date().getFullYear() + 1);
 
   onMount(() => { const end = newYear.start(); return () => { end(); stop(); session.hold(false); }; });
-  // A greeting that waits for a trade to finish keeps the banner from asking first.
-  $effect(() => { const waiting = newYear.begun !== null && !closed; untrack(() => session.hold(waiting)); });
+  // A greeting on screen, or waiting for a trade to finish, keeps the banner away.
+  $effect(() => { const waiting = (newYear.begun !== null || greeted !== null) && !closed; untrack(() => session.hold(waiting)); });
   // Midnight can pass with the app in the tray. The yearly ask is only used up
   // once the player is at the window.
   const present = () => { if (support) session.seen(); };

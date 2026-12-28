@@ -144,6 +144,8 @@ describe('prompt session', () => {
     s.launch(); s.notes('none'); s.hold(true); s.claim('a');
     expect(s.current).toBeNull();
     s.hold(false);
+    expect(s.current).toBeNull();
+    s.claim('a');
     expect(s.current).toBe('a');
   });
 

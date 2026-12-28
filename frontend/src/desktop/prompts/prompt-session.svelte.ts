@@ -43,8 +43,10 @@ export class PromptSession {
     this.#resolve();
   }
 
-  /** While something else is about to ask, no banner may. */
-  hold(on: boolean): void { this.#held = on; this.#resolve(); }
+  /** While something else is about to ask, no banner may. Letting go asks
+   *  nothing by itself: a banner that is no longer on screen would use its ask
+   *  up unseen, so one asks when it next appears. */
+  hold(on: boolean): void { this.#held = on; }
 
   /** Asks a due prompt somewhere other than its banner, which then stays away
    *  for this launch. It counts as an ask only once `seen` says the player was

@@ -87,7 +87,10 @@ describe('New Year card', () => {
     expect(card()?.textContent).toContain('Happy New Year');
     cleanup();
     const missed = open(at(23, 59), OLD_PLAYER, false);
+    missed.session.pass('sharing-level-v1');
+    missed.session.claim('support-v1');
     pass(2 * 3_600_000);
+    expect(missed.record()).toBeUndefined();
     await missed.rerender({ session: missed.session, active: true });
     flushSync();
     expect(card()).toBeNull();
