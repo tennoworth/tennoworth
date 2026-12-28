@@ -100,9 +100,10 @@ test('the yearly note keeps its actions under the text', async ({ page }) => {
     if (page.url() === 'about:blank') await open(page, new Date(2027, 0, 9, 12), '');
     const note = page.getByRole('region', { name: 'Support TennoWorth' });
     await expect(note).toBeVisible();
-    const text = (await note.locator('p').boundingBox())!;
-    const first = (await note.getByRole('link', { name: 'Ways to support' }).boundingBox())!;
-    expect(first.y).toBeGreaterThanOrEqual(text.y + text.height);
-    expect(Math.abs(first.x - text.x)).toBeLessThan(2);
+    await expect.poll(() => note.evaluate((el) => {
+      const text = el.querySelector('p')!.getBoundingClientRect();
+      const first = [...el.querySelectorAll('a')].find((link) => link.textContent!.includes('Ways to support'))!.getBoundingClientRect();
+      return first.y >= text.bottom && Math.abs(first.x - text.x) < 2;
+    })).toBe(true);
   }
 });
