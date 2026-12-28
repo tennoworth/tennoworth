@@ -273,3 +273,34 @@ test('Gaming Mode stays still', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-layout', 'gaming');
   await expect(page.locator('html')).not.toHaveAttribute('data-motion', 'flow');
 });
+
+test('fold-outs open and close by height, and land at their full size', async ({ page }) => {
+  await stretch(page);
+  await openSell(page);
+  await nav(page, /^Settings/).click();
+  await expect(page.locator('#settings-selling')).toBeVisible();
+  await expect.poll(() => leftovers(page), { timeout: 15_000 }).toBe(0);
+  const heights = (selector: string, button: string) => page.locator(selector).first().evaluate(async (box, name) => {
+    const frame = () => new Promise(requestAnimationFrame);
+    const at = () => Math.round(box.getBoundingClientRect().height);
+    const start = at();
+    box.querySelector<HTMLElement>(name)!.click();
+    await frame(); await frame(); await frame();
+    const moving = at();
+    for (const a of box.getAnimations()) a.finish();
+    return { start, moving, end: at() };
+  }, button);
+  for (const [box, button] of [['#settings-selling', '.rail-toggle'], ['details.troubleshooting:visible', 'summary']] as const) {
+    const first = await heights(box, button);
+    const back = await heights(box, button);
+    for (const { start, moving, end } of [first, back]) {
+      expect(Math.abs(end - start), box).toBeGreaterThan(20);
+      expect(moving, box).toBeGreaterThan(Math.min(start, end));
+      expect(moving, box).toBeLessThan(Math.max(start, end));
+    }
+    expect(back.end, box).toBe(first.start);
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const still = await heights('#settings-selling', '.rail-toggle');
+  expect(still.moving).toBe(still.end);
+});

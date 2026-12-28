@@ -294,6 +294,8 @@ body {
   line-height: var(--leading-body);
 }
 a { color: var(--accent); }
+:where(a:hover) { text-decoration-thickness: 2px; }
+:where(summary:hover) { text-decoration: underline; text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Text entry already has a frame; an offset ring around it reads as two boxes.
    Draw the ring over the border so focus is one heavier frame. */
@@ -1248,6 +1250,23 @@ html[data-window-inset] ::backdrop {
   }
   :root[data-motion] .pick-list:hover:not(:disabled) { background-color: var(--ink-bar); border-color: var(--ink-bar); color: var(--on-ink); }
   :root[data-motion] :is(.modal, dialog.cryptobox[open]:not(.item-art-viewer)) { animation: ink-unroll 260ms linear; }
+}
+@media (forced-colors: none) and (prefers-reduced-motion: no-preference) {
+  :where(:root[data-motion]) :where(button, a, summary, .ui-select, label):where(:not(.nav-item, .ui-segmented *, [role="tab"], :disabled)) {
+    transition: background-color 110ms, color 110ms, border-color 110ms, filter 110ms;
+  }
+  :root[data-motion] input[type="checkbox"]:not(:disabled) {
+    background: linear-gradient(var(--ink-bar), var(--ink-bar)) 0 0 / 0 100% no-repeat border-box;
+    transition: background-size 140ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 110ms;
+  }
+  :root[data-motion] input[type="checkbox"]:checked:not(:disabled) { background-size: 100% 100%; }
+  :root[data-motion] input[type="checkbox"]:not(:disabled)::before {
+    content: ""; width: 0.55em; height: 0.3em;
+    border: solid currentColor; border-width: 0 0 2px 2px;
+    transform: translateY(-15%) rotate(-45deg);
+    clip-path: inset(-2px 100% -2px -2px); transition: clip-path 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  :root[data-motion] input[type="checkbox"]:checked:not(:disabled)::before { clip-path: inset(-2px); transition-delay: 70ms; }
 }
 @keyframes ink-unroll {
   from { clip-path: inset(0 100% calc(100% - 3rem) 0); animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }

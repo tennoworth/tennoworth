@@ -710,8 +710,8 @@ owns all of it and `data-motion` on the root marks it as on. Gaming Mode, the
 reward overlay and the in-game notice stay still.
 
 The site uses the shared moments only: the waiting line, prices uncovered when
-they land, the ink block on tabs, row glide on the ducat table, dialogs and
-button ink. Prerendered words are readable at first paint, so nothing covers
+they land, the ink block on tabs, row glide on the ducat table, dialogs,
+fold-outs, checkboxes, button ink and hover fades. Prerendered words are readable at first paint, so nothing covers
 them, and no section waits for the reader to scroll to it.
 
 | Moment | What moves | Length |
@@ -726,14 +726,20 @@ them, and no section waits for the reader to scroll to it.
 | The player sorts, filters or turns the page | Rows glide to their new place; rows new to the page fade in | 240 ms |
 | A listing went out | Ink crosses the pick and leaves its receipt, once the review closes | 430 ms |
 | A dialog opens | The rail draws and the body unrolls | 260 ms |
+| A fold-out opens or closes (`details`, or a `data-fold` box and its button) | The box unrolls or rolls up by height and what is below moves with it | 180 ms |
+| Pointer over any other button, link or fold-out title | Its hover colours fade in; tabs, segments and the sidebar stay immediate | 110 ms |
+| A checkbox is ticked or cleared | Ink fills the box from the left, then the tick draws; clearing drains it | up to 210 ms |
+| A Calendar kind is shown or hidden | Its filter's tone edge grows or drops, and the Board's tiles glide to their new place | 240 ms |
 | Midnight on New Year's Eve, with the app open | Square ink sparks burst over the window, shrinking as they fall; they ignore the pointer | about 5 s, once |
 | Pointer over an inverting button | Ink fills from the left and drains to the right | 110 ms |
 
 - The screen holds its final state before anything plays. Each piece is an
   overlay that ignores the pointer and removes itself, so a dropped animation
   leaves the finished screen and every control works from the first instant.
-  A dialog's unroll is the one clip; a dialog that closes on a click outside
-  it (the item picture viewer) opens without it.
+  Three things move themselves instead of an overlay: a dialog's unroll, a
+  fold-out's height, and the ink inside a checkbox or button. A fold-out that
+  closes rolls up empty, because its content is already hidden. A dialog that
+  closes on a click outside it (the item picture viewer) opens without it.
 - A panel on its way is covered by its outline and placeholder rows, never a
   blank: a blank reads as "no data".
 - Changing the window's width settles everything at once.
@@ -1602,7 +1608,8 @@ Each kind has a 3px edge in its tone (`--k`), set once in `app.css` by
 `data-kind`. Kinds are not status, so the tones are ink, `--border`,
 `--muted`, `--vault` and `--routine`, never `--good`, `--warn` or `--bad`.
 Several kinds share a tone, so the tone only groups them and words name
-them: the filter legend's swatch sits beside the kind's name, Lanes labels
+them: each filter button carries the tone on its left edge beside the kind's
+name, and one that is off loses the edge and fades to `--muted`; Lanes labels
 each row, and month rules, the day panel and Board tiles carry the event's
 title. An
 estimated date is dashed and tagged "est.", never gets a countdown, and says

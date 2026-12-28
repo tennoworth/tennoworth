@@ -20,7 +20,8 @@ export function startMotion(): () => void {
   let width = innerWidth;
   const resized = () => { if (innerWidth !== width) { width = innerWidth; settleMotion(); } };
   addEventListener('resize', resized);
-  return () => { removeEventListener('resize', resized); settleMotion(); on = false; delete document.documentElement.dataset.motion; };
+  document.addEventListener('click', fold, true);
+  return () => { removeEventListener('resize', resized); document.removeEventListener('click', fold, true); settleMotion(); on = false; delete document.documentElement.dataset.motion; };
 }
 
 function moves(): boolean {
@@ -56,6 +57,22 @@ function play(el: Element, frames: Keyframe[], ms: number, options: KeyframeAnim
   animation.addEventListener('finish', end);
   animation.addEventListener('cancel', end);
   return animation;
+}
+
+const folding = new WeakMap<Element, Animation>();
+function fold(event: Event): void {
+  const from = event.target as Element | null;
+  const box = from?.closest('summary')?.closest('details') ?? from?.closest('button[aria-expanded]')?.closest<HTMLElement>('[data-fold]');
+  if (!box || !moves()) return;
+  const was = box.getBoundingClientRect().height;
+  requestAnimationFrame(() => {
+    if (!box.isConnected || !moves()) return;
+    folding.get(box)?.cancel();
+    const now = box.getBoundingClientRect().height;
+    if (Math.abs(now - was) < 1) return;
+    const clip = { overflow: 'clip', overflowClipMargin: '8px' };
+    folding.set(box, play(box, [{ height: `${was}px`, ...clip }, { height: `${now}px`, ...clip }], 180));
+  });
 }
 
 const shown = (el: Element): boolean => {
