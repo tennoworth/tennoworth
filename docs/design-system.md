@@ -845,10 +845,11 @@ search lifts the limit, and the dedicated desktop view shows everything.
 The site's strip names its links in the order the landing runs (Desktop app,
 Guides, Questions), then GitHub and Support, the page on helping the project.
 That page leaves out the selling-guide links, and a page that loads no market
-leaves out the market's age, which would only be the build's. Below 35rem it keeps two rows: the brand beside the market's
-age, then Baro's countdown beside one Menu ▾ holding the links; the tagline
-gives way there. Below 23rem, where the brand and the age no longer share a
-row, it takes three: the brand beside Menu, the age, then Baro. The menu is a
+leaves out the market's age, which would only be the build's. Below 35rem the
+strip keeps two rows: the brand beside the market's age, then Baro's countdown
+beside one Menu ▾ holding the links; the tagline gives way there. Below 23rem,
+where the brand and the age no longer share a row, it takes three: the brand
+beside Menu, the age, then Baro. Without a market it is one row. The menu is a
 native disclosure, so it works without JavaScript; with it, Escape, a click
 outside or focus leaving closes it. While the snapshot loads the strip holds
 its final height, so the page does not move when the age arrives. Every page

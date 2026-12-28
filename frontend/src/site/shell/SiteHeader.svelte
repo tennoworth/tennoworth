@@ -160,13 +160,14 @@
        market under the brand until the age arrived, moving the page. */
     .cell.market :is(.word, .reserve) { display: none; }
     .cell.baro { flex: 1 1 auto; border-left: none; border-top: 1px var(--rule) var(--hairline); }
-    .site-menu { border-top: 1px var(--rule) var(--hairline); margin-left: auto; }
+    .site-menu { margin-left: auto; }
+    .cell.market ~ .site-menu { border-top: 1px var(--rule) var(--hairline); }
   }
   /* Below a typical phone the brand and the market no longer share a row, so
      Menu moves up beside the brand rather than taking a row of its own. */
   @media (max-width: 23rem) {
     .brand { order: -2; flex: 1 1 auto; }
-    .statusbar .site-menu { order: -1; border-top: none; }
+    .statusbar .cell.market ~ .site-menu { order: -1; border-top: none; }
     .cell.market { border-top: 1px var(--rule) var(--hairline); }
   }
 </style>
