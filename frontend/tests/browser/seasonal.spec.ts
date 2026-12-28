@@ -24,6 +24,7 @@ for (const mode of ['light', 'dark'] as const) test(`the seasonal look moves not
   const festive = await boxes(page);
   const panel = (await page.locator('main.workspace .wrap.picks').boundingBox())!;
   const above = { x: panel.x, y: panel.y - 8, width: 200, height: 7 };
+  await page.addStyleTag({ content: '.snowfall { visibility: hidden; }' });
   const strip = () => page.screenshot({ clip: above, animations: 'disabled' });
   const season = (on: boolean) => page.locator('.shell').evaluate((el, value) => el.toggleAttribute('data-season', value), on);
   await page.waitForTimeout(600);
@@ -100,9 +101,56 @@ test('the yearly note keeps its actions under the text', async ({ page }) => {
     if (page.url() === 'about:blank') await open(page, new Date(2027, 0, 9, 12), '');
     const note = page.getByRole('region', { name: 'Support TennoWorth' });
     await expect(note).toBeVisible();
-    const text = (await note.locator('p').boundingBox())!;
-    const first = (await note.getByRole('link', { name: 'Ways to support' }).boundingBox())!;
-    expect(first.y).toBeGreaterThanOrEqual(text.y + text.height);
-    expect(Math.abs(first.x - text.x)).toBeLessThan(2);
+    await expect.poll(() => note.evaluate((el) => {
+      const text = el.querySelector('p')!.getBoundingClientRect();
+      const first = [...el.querySelectorAll('a')].find((link) => link.textContent!.includes('Ways to support'))!.getBoundingClientRect();
+      return first.y >= text.bottom && Math.abs(first.x - text.x) < 2;
+    })).toBe(true);
   }
+});
+
+const snowed = (page: Page) => page.evaluate(() => {
+  const canvas = document.querySelector<HTMLCanvasElement>('canvas.snowfall')!;
+  return canvas.width && canvas.height ? canvas.toDataURL() : '';
+});
+
+test('snow falls on open ground only, and only while the window has focus', async ({ page }) => {
+  await page.setViewportSize({ width: 1360, height: 880 });
+  await open(page, new Date(2026, 11, 28, 12));
+  const first = await snowed(page);
+  await expect.poll(async () => { await page.clock.runFor(500); return (await snowed(page)) !== first; }).toBe(true);
+  const landed = () => page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('canvas.snowfall')!;
+    const main = document.querySelector('main.workspace')!.getBoundingClientRect();
+    const sky = canvas.getBoundingClientRect();
+    const pen = canvas.getContext('2d')!;
+    const flakes = (box: DOMRect) => pen.getImageData(Math.ceil(box.x - sky.x), Math.ceil(box.y - sky.y), Math.floor(box.width) - 1, Math.floor(box.height) - 1).data.filter((value, i) => i % 4 === 3 && value).length;
+    const over = [...document.querySelectorAll('main.workspace :is(.wrap.picks, .wrap.results, .ui-notice, h2, .lede, button)')].filter((el) => el.checkVisibility()).map((el) => el.getBoundingClientRect()).filter((box) => box.y >= sky.y && box.bottom <= sky.bottom);
+    return { all: flakes(sky), covered: over.reduce((sum, box) => sum + flakes(box), 0), inside: sky.x === main.x && sky.y === main.y && sky.bottom <= main.bottom };
+  });
+  for (let i = 0; i < 20; i++) {
+    await page.clock.runFor(1_000);
+    const { all, covered, inside } = await landed();
+    expect(all).toBeGreaterThan(0);
+    expect(covered).toBe(0);
+    expect(inside).toBe(true);
+  }
+  await page.evaluate(() => { document.hasFocus = () => false; dispatchEvent(new Event('blur')); });
+  const still = await snowed(page);
+  await page.clock.runFor(2_000);
+  expect(await snowed(page)).toBe(still);
+  await page.evaluate(() => { document.hasFocus = () => true; dispatchEvent(new Event('focus')); });
+  await page.clock.runFor(2_000);
+  expect(await snowed(page)).not.toBe(still);
+});
+
+test('no snow falls under reduced motion or with the seasonal look off', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, new Date(2026, 11, 28, 12));
+  await expect(page.locator('canvas.snowfall')).toBeHidden();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(page.locator('canvas.snowfall')).toBeVisible();
+  await page.locator('.nav-item', { hasText: 'Settings' }).click();
+  await page.locator('.ui-setting-row', { hasText: 'Seasonal look' }).getByRole('checkbox').uncheck();
+  await expect(page.locator('canvas.snowfall')).toHaveCount(0);
 });

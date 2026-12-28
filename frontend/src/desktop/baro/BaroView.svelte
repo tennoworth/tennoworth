@@ -67,8 +67,8 @@ import CalendarLink from '../../features/calendar/CalendarLink.svelte';
             </div>
           </div>
           <div data-shell class="row gap-sm">
-            {#if ducatStats?.count === 0 && ducatStats.heldBack}<button data-shell onclick={onkeep}>{t('keep.change')}</button>
-            {:else if ducatStats?.count !== 0 && inventory.resolved.owned.size}<button data-shell onclick={onducats}>{t('baro.openPreset')}</button>{#if minOwned > 1}<span data-shell class="muted">{t('baro.resetsMinOwned')}</span>{/if}{/if}
+            {#if ducatStats?.count === 0 && ducatStats.heldBack}<button data-shell class="btn" onclick={onkeep}>{t('keep.change')}</button>
+            {:else if ducatStats?.count !== 0 && inventory.resolved.owned.size}<button data-shell class="btn" onclick={onducats}>{t('baro.openPreset')}</button>{#if minOwned > 1}<span data-shell class="muted">{t('baro.resetsMinOwned')}</span>{/if}{/if}
           </div>
         </div>
       </section>

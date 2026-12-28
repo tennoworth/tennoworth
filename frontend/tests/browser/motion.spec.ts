@@ -14,6 +14,7 @@ async function record(page: Page) {
       for (const change of changes) for (const node of change.addedNodes) {
         const name = names.find((n: string) => node instanceof Element && node.classList.contains(n));
         if (name) w.inkSeen.push(name);
+        if (name === 'ink-dots') w.dotsIn = (node.parentElement as HTMLElement).id;
       }
     }).observe(document, { subtree: true, childList: true });
   }, OVERLAYS);
@@ -106,6 +107,7 @@ test('a scan that changed something sweeps once and shows the new numbers', asyn
   await expect.poll(() => seen(page)).toContain('ink-scan');
   await expect.poll(() => leftovers(page)).toBe(0);
   expect((await seen(page)).filter((name) => name === 'ink-scan')).toHaveLength(1);
+  expect(await page.evaluate(() => (window as any).dotsIn), 'the page paints its own ground, so the dots light inside it').toBe('workspace');
   expect(Number.parseInt(await own.innerText(), 10)).toBe(Number.parseInt(before, 10) + 7);
 });
 
@@ -272,4 +274,35 @@ test('Gaming Mode stays still', async ({ page }) => {
   await page.goto('/?preview-desktop&gaming&sample=session');
   await expect(page.locator('html')).toHaveAttribute('data-layout', 'gaming');
   await expect(page.locator('html')).not.toHaveAttribute('data-motion', 'flow');
+});
+
+test('fold-outs open and close by height, and land at their full size', async ({ page }) => {
+  await stretch(page);
+  await openSell(page);
+  await nav(page, /^Settings/).click();
+  await expect(page.locator('#settings-selling')).toBeVisible();
+  await expect.poll(() => leftovers(page), { timeout: 15_000 }).toBe(0);
+  const heights = (selector: string, button: string) => page.locator(selector).first().evaluate(async (box, name) => {
+    const frame = () => new Promise(requestAnimationFrame);
+    const at = () => Math.round(box.getBoundingClientRect().height);
+    const start = at();
+    box.querySelector<HTMLElement>(name)!.click();
+    await frame(); await frame(); await frame();
+    const moving = at();
+    for (const a of box.getAnimations()) a.finish();
+    return { start, moving, end: at() };
+  }, button);
+  for (const [box, button] of [['#settings-selling', '.rail-toggle'], ['details.troubleshooting:visible', 'summary']] as const) {
+    const first = await heights(box, button);
+    const back = await heights(box, button);
+    for (const { start, moving, end } of [first, back]) {
+      expect(Math.abs(end - start), box).toBeGreaterThan(20);
+      expect(moving, box).toBeGreaterThan(Math.min(start, end));
+      expect(moving, box).toBeLessThan(Math.max(start, end));
+    }
+    expect(back.end, box).toBe(first.start);
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const still = await heights('#settings-selling', '.rail-toggle');
+  expect(still.moving).toBe(still.end);
 });

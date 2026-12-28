@@ -60,7 +60,7 @@ The active look is `yorha`; the resolved modes are `light` and `dark`.
 |---|---|---|
 | Surfaces | `--bg`, `--panel`, `--panel-2` | Page, panel, and secondary surface |
 | Text | `--fg`, `--muted` | Primary and supporting readable content |
-| Decoration | `--faint`, `--hairline`, `--dot`, `--grid`, `--hatch` | Nonessential ornament only; `--faint` never colours readable text, missing-data dashes included |
+| Decoration | `--faint`, `--hairline`, `--dot`, `--snow`, `--grid`, `--hatch` | Nonessential ornament only; `--faint` never colours readable text, missing-data dashes included |
 | Boundaries | `--border`, `--rule`, `--rule-ink`, `--hairline` | Solid outer outlines in `--border`; inner dividers are a solid, faded line (`1px var(--rule) var(--hairline)`, or `var(--rule-ink)` where the default look wants the outline colour). A free-standing rule (no box to border) is a 1px background, which WebKit snaps to whole pixels. Dotted and dashed are kept for meaning, never separation: disabled controls, fact tags, estimated dates, add actions and data guides |
 | Emphasis | `--accent`, `--on-accent`, `--ink-bar`, `--on-ink`, `--on-ink-muted` | Use matching foreground/background pairs |
 | Title rails | `--rail-bg`, `--rail-fg`, `--rail-muted`, `--rail-edge`, `--rail-hover` | Panel, card, FAQ and dialog title rails. Light: the ink bar. Dark: a raised `--panel-2` band under a 2px rag rule, because the ink fill is reserved for selected state. `--rail-hover` is the hover fill of a control on a rail |
@@ -128,20 +128,38 @@ can trust it on every screen.
   outline, `--warn` handed to a custom property, a coloured direction class,
   or `--ducat`.
 
-- IBM Plex Sans Condensed (`--font-ui`) is for headings and short labels. Uppercase and
+- TennoWorth Sans Condensed (`--font-ui`) is for headings and short labels. Uppercase and
   tracking stay limited to short labels, not paragraphs or long item names.
-- IBM Plex Sans (`--font-body`) is for names, explanations, instructions, and
-  other reading. IBM Plex Mono (`--font-mono`) is for numerals, units attached
+- TennoWorth Sans (`--font-body`) is for names, explanations, instructions, and
+  other reading. TennoWorth Mono (`--font-mono`) is for numerals, units attached
   to numerals, IDs and hashes, and keyboard shortcuts only; status words use
   `--font-ui` and sentences use `--font-body`, even inside a mono table cell.
   Align comparable numeric columns consistently and keep units clear.
-- Until Plex Sans loads, `--font-body` draws with "IBM Plex Sans Fallback":
-  local Arial or Liberation Sans scaled to Plex's measured width (102.7%) and
-  line metrics, so the swap does not re-wrap text and move the page. Re-measure
-  it when the body face or its weights change.
+- The faces are cut from IBM Plex and carry our name, because its licence keeps
+  "Plex" for unmodified files.
+- Sans and Sans Condensed are one variable file at two widths, and Mono is
+  another; each has a Latin, an extended Latin and a Cyrillic part, so Polish,
+  Turkish, Russian and Ukrainian are drawn in Plex like English.
+  `fonts.spec.ts` fails when a translation uses a character none of them has.
+  Japanese, Korean and Chinese name their own system faces (`--font-script`,
+  keyed on `:lang`), because the same character is drawn differently in each.
+- Until Plex loads, `--font-body` and `--font-ui` draw with "TennoWorth Sans
+  Fallback" and "TennoWorth Sans Condensed Fallback": local Arial or Liberation
+  Sans scaled to Plex's measured width (102.7% and 86%) and line metrics, so the
+  swap does not re-wrap text and move the page. Re-measure them when a face or
+  its weights change. Fonts are not preloaded: it did not reduce movement and
+  held back the first paint by about 0.2 seconds on a slow phone link.
+- Text keeps the sharp (ClearType) edges Windows gives it only on an opaque
+  surface with nothing masking it. Do not put page text over a separately
+  composited layer (`will-change`, a transform). A scrolling pane needs a
+  solid background, and its dots scroll with it in Chromium (`local`), or its
+  text goes grey from 150% display scale. The sidebar's "more below" cue is
+  painted over the list, not masked out of it; a table that has columns
+  further right still uses a mask and is grey until scrolled to the end.
+  `fonts.spec.ts` checks the main surfaces at 100% and 150%.
 - Use relative text sizes and readable line heights. Never shrink text as a
   responsive escape hatch. `--text-caption` is the floor for anything read,
-  units after a number included. Plex Mono ships 400–600 only and synthetic
+  units after a number included. Plex Mono is cut to 400–600 and synthetic
   bold is off, so request 600 rather than 700; code, kbd and samp use the mono
   face at the size of the surrounding words. Exact semantic type-size consolidation belongs in
   the shared stylesheet, not a new per-panel scale.
@@ -383,13 +401,13 @@ narrow and enlarged layouts. This is a measured layout value, not a fixed spacer
 | Fields | Persistent accessible labels, units and constraints nearby, actionable validation; placeholders are not labels. Checkboxes and radios use the shared square box in `app.css` (checked is the ink inversion); components may size it, not recolour it. Text-entry focus draws over the field's own border so it reads as one frame. Number fields hide spinner arrows; arrow keys still step. A wheel over a focused number must not change it unseen: `{@attach steadyNumber}` (`ui/steady-number.ts`) scrolls the surface instead, never the page behind a dialog, since Chromium steps the number. Every number field uses it, and `design-system.test.ts` finds one that does not. Dropdowns are `Select.svelte`, never a native `<select>`: the platform draws a native select's field and list (a white GTK box and menu on Linux) and neither takes the theme. Its field is the text input's box with a trailing ▾; its list is a menu (`--panel-2`, ink outline, offset shadow) in the top layer, opening below the field or above it when that has more room, and scrolling within the window. The chosen option is the ink inversion and the option under the keyboard or pointer carries the row cursor's square. An option whose word does not explain itself takes a `hint`, a caption line under it in the list only. It keeps a native select's keys (arrows, Home/End, Page Up/Down, typing to jump, Enter, Space, Tab and Escape) and its name and value for assistive technology. Name it with `labelledby` or `label`, not a wrapping `<label>`, which would read the chosen option into the name. Option labels do not repeat the field label |
 | Mode selectors | Explicit selected state and accessible semantics; descriptions remain readable when the group wraps. Single-choice groups use `.ui-segmented` (joined, faded inner rules, wraps rather than scrolls); the selected option is always the ink inversion, whether it is marked with `aria-pressed`, `aria-checked` or `aria-selected`. Mode cards that carry descriptions keep the card shape but use the same selected fill, with a title that outranks the description |
 | Prompt banners | `PromptBanner.svelte` offers something optional that is safe to ignore, such as an opt-in or a support link. It uses the neutral panel with no toned edge, because an invitation is not a warning, and says that ignoring it changes nothing. Its title names the benefit, the body states what happens, and the actions are the accept action, an optional link to the full control, and Not now. A launch shows at most one prompt, never while that launch's automatic “What’s new” is pending or open, and asks are at least a week apart across prompts. Each prompt sets its own delay, launch minimum, gap and ask limit (`frontend/src/desktop/prompts/policies.ts`, highest priority first); showing it counts as an ask, so ignoring it equals Not now, and accepting retires it. The support note is yearly instead: it is due once every calendar year whatever the last answer was, never in November or December, so its dismissal reads Not this year and no control may promise it will not return. Its actions sit under the text (`stacked`), not at the far end of the row. The New Year card can take that year's ask in its place. A question whose answers include “nothing” passes `dismissible={false}` and has no Not now: it is answered in its body, then confirms with a link to Settings and Close. If saving the answer fails, it offers those two as well, because no answer could put it away. Prompts stay out of first run and active trading, and step aside on the view that already holds the full control. Select Prompt banner in the living styleguide's Data state control |
-| Seasonal look | From 20 December to 6 January, by the player's calendar, `desktop/seasonal/` hangs ink lights under the status strip and settles snow on the top edge of each outer panel. Decoration only: ink, `--border`, `--panel` and the snow's own white, no status colour, no layout change, no pointer target, and it is painted behind the panels. The strip of lights is dropped where the shell stacks. At midnight on New Year's Eve an open app counts down ten seconds in a corner card, then greets the player with that year's support note when it is due. The card never moves the page or takes focus, waits up to an hour for a trade or listing review to finish, and is skipped by an app opened after midnight. Settings, Appearance turns all of it off; Gaming Mode, the reward overlay and the hosted site have none of it. See it with `?preview-desktop&sample&season` |
+| Seasonal look | From 20 December to 6 January, by the player's calendar, `desktop/seasonal/` hangs ink lights under the status strip, settles snow on the top edge of each outer panel, and lets small square flakes fall over the open ground (drawn above the page and left out wherever a panel, control or word is, because a layer under text costs it its sharp edges; about one per 9,600 px², 20 steps a second, only while the window has focus). Decoration only: ink, `--border`, `--panel` and the snow's own white, no status colour, no layout change, no pointer target, and it is painted behind the panels. The strip of lights is dropped where the shell stacks. At midnight on New Year's Eve an open app counts down ten seconds in a corner card, then greets the player with that year's support note when it is due. The card never moves the page or takes focus, waits up to an hour for a trade or listing review to finish, and is skipped by an app opened after midnight. Settings, Appearance turns all of it off; Gaming Mode, the reward overlay and the hosted site have none of it. See it with `?preview-desktop&sample&season` |
 | Status and notices | Explain what happened, its consequence, and any next action; never rely on color or a transient toast alone for critical information. A live region is in the page before its first message, so that message is read out; a confirmation toast is polite and fades, an error toast is an alert and stays until dismissed or until the same action succeeds, one at a time (a new error replaces it; a batch such as Fix all reports its failures in one). A price check on an edit fades like a confirmation and brings back the error it covered. When a focused error goes, focus returns to the control it was about (the row's Fix, ✎ or Remove), or to the view if that is gone; it never moves to a toast that fades. A 3px left edge is reserved for meaning (toned notices, toned toasts, action-needed notes, Baro's visit window): dashed `--warn` for a caution, solid `--good` or `--bad` for a gain or a failure, solid ink for an action or the visit window. A toast with nothing gained or broken (no watch hit) is info and has no edge; never nest one edged surface in another. Stale market data is a caution: a dashed `--warn` chip in the header and a warn-toned notice, not a red dot; a stale inventory dot is a hollow dashed amber square, and a refresh that failed takes the filled red dot. The pending-batch banner's edge follows its phase: ink while a batch waits to resume, dashed amber only while some listings' outcome is unknown, red when resuming or saving failed |
 | Tables | Preserve meaningful columns and item identity; align comparable numbers. Every table fits its pane through the shared fit steps (see Fitting tables), so the page and the table do not scroll sideways at any supported width. Overlay scrollbars hide that a table scrolls, so a scroll box holding a table that still overflows (enlarged text) fades its right edge while more columns sit beyond it, and drops the fade at the end or when the table fits; the sidebar's view list fades its bottom edge the same way on a short window. Prefer content-sized columns (no `fixed` layout) where numbers and buttons have a natural width, so the item and prose columns take the rest. An item picture and its name sit together in `.item-id`, so a long name wraps beside the picture, not under it. Pictures carry no per-image credit; their source is credited in the Item lists setting, where pictures are turned on, and in the site footer. The price a row is about (`td.price`) is ink at 600 with a quiet unit; volume and other context stay muted. A sortable header is a button inside its `th`, which carries `aria-sort`, and its column is wide enough for the label plus the sort arrow. Column explanations live in one Column guide dialog beside the Columns menu, not in per-header popovers; Baro's board has one beside its count for Now and p/100d, whose headers carry the same text as tooltips. A menu that opens past the window's foot, as the Columns menu can, scrolls itself into view. The gap between a name and its tag belongs to the name, so a tag that wraps lines up under it; a tag or label is always one box, never split in two. A table's action column sits beside the item, so Top Picks keeps List and hide in view while price and reason scroll. Select Sell table in the living styleguide's Data state control for the production pattern |
 | Sparklines | `Sparkline.svelte` draws recent medians in ink, a dotted `--faint` rule at the 90-day median, and an ink endpoint dot whose height against that rule shows the move; direction is never coloured. The baseline shares the line's scale, so its distance from the line is honest. Sell's Top picks always show a Trend column beside Low ask, whatever the table's Columns choice, because the 7-day shape helps decide between selling now and waiting. To fit, it hides first (rank 1), before Vol 48h (rank 2) |
 | Meters | `Meter.svelte` shows a share of a whole: a short label, the value in words ("9 of 14"), and an `--ink-bar` fill on one square `--panel-2` track. The words carry the value; a share with nothing to judge yet keeps an empty track and says why ("too recent"). Used for Ledger listing outcomes, Baro's ducats from spares, and the update download (bytes of the size and the current speed, then "Installing" on a full track once the installer runs). Select Meters in the living styleguide's Data state control |
 | Range bars | A spread drawn on a shared scale: a `--muted` hairline from minimum to maximum over a dotted `--faint` track, and a 2px ink tick at the median. Every row in the column uses the same scale (Rivens' DE range column: 1p to 10,000p, logarithmic), so rows compare down the column. The values stay as text beside the bar, which is decorative to assistive technology. Rivens' Check offer draws DE's range, players' prices (the middle half, with a tick at their median) and the offer as one row each on that same scale, name and values beside each bar and a dotted guide at the offer; below 44rem of table width the text sits above its bar. Labels are never placed along the axis, where they collide or part from their marks |
-| Disclosures | `<details>` summaries share one glyph from `app.css`: ▸ closed, ▾ open, in the label face. Menus keep a trailing ▾; `+` marks add actions only. Rail section toggles pair the glyph with Show or Hide. Every caret and marker drawn as text (▸ ▾ ▲ ▼ △ ◂ ◈) comes from IBM Plex Math at the front of each stack, since Plex Sans and Mono have none; add a new shape to its subset (`public/fonts/LICENSES.md`) before using it |
+| Disclosures | `<details>` summaries share one glyph from `app.css`: ▸ closed, ▾ open, in the label face. Menus keep a trailing ▾; `+` marks add actions only. Rail section toggles pair the glyph with Show or Hide. Every caret and marker drawn as text (▸ ▾ ▲ ▼ △ ◂ ◈) comes from TennoWorth Math at the front of each stack, since the Sans and Mono have none; add a new shape to `SHAPES` in `scripts/build-fonts.py` and to its `unicode-range` in `app.css` before using it |
 | Dialogs and popovers | Stay within the viewport; provide reachable dismissal and actions, visible focus, and appropriate keyboard behavior. Footer actions sit at the bottom-right, secondary before primary. Popovers holding controls close on Escape and restore focus to their trigger; the Sell filters popover leads with a caption row and an outlined Close filters button over a hairline |
 | Review surfaces | Make consequential changes explicit, preserve edits, and distinguish existing state from proposed state |
 
@@ -710,8 +728,8 @@ owns all of it and `data-motion` on the root marks it as on. Gaming Mode, the
 reward overlay and the in-game notice stay still.
 
 The site uses the shared moments only: the waiting line, prices uncovered when
-they land, the ink block on tabs, row glide on the ducat table, dialogs and
-button ink. Prerendered words are readable at first paint, so nothing covers
+they land, the ink block on tabs, row glide on the ducat table, dialogs,
+fold-outs, checkboxes, button ink and hover fades. Prerendered words are readable at first paint, so nothing covers
 them, and no section waits for the reader to scroll to it.
 
 | Moment | What moves | Length |
@@ -726,21 +744,27 @@ them, and no section waits for the reader to scroll to it.
 | The player sorts, filters or turns the page | Rows glide to their new place; rows new to the page fade in | 240 ms |
 | A listing went out | Ink crosses the pick and leaves its receipt, once the review closes | 430 ms |
 | A dialog opens | The rail draws and the body unrolls | 260 ms |
+| A fold-out opens or closes (`details`, or a `data-fold` box and its button) | The box unrolls or rolls up by height and what is below moves with it | 180 ms |
+| Pointer over any other button, link or fold-out title | Its hover colours fade in; tabs, segments and the sidebar stay immediate | 110 ms |
+| A checkbox is ticked or cleared | Ink fills the box from the left, then the tick draws; clearing drains it | up to 210 ms |
+| A Calendar kind is shown or hidden | Its filter's tone edge grows or drops, and the Board's tiles glide to their new place | 240 ms |
 | Midnight on New Year's Eve, with the app open | Square ink sparks burst over the window, shrinking as they fall; they ignore the pointer | about 5 s, once |
 | Pointer over an inverting button | Ink fills from the left and drains to the right | 110 ms |
 
 - The screen holds its final state before anything plays. Each piece is an
   overlay that ignores the pointer and removes itself, so a dropped animation
   leaves the finished screen and every control works from the first instant.
-  A dialog's unroll is the one clip; a dialog that closes on a click outside
-  it (the item picture viewer) opens without it.
+  Three things move themselves instead of an overlay: a dialog's unroll, a
+  fold-out's height, and the ink inside a checkbox or button. A fold-out that
+  closes rolls up empty, because its content is already hidden. A dialog that
+  closes on a click outside it (the item picture viewer) opens without it.
 - A panel on its way is covered by its outline and placeholder rows, never a
   blank: a blank reads as "no data".
 - Changing the window's width settles everything at once.
 - A view hidden behind another never plays: its data is simply there on return.
 - Nothing new runs at rest. The app sits beside a game. The one exception is the
-  seasonal lights, which change every 1.6 s only while the app's own window is
-  focused.
+  seasonal look: its lights change every 1.6 s and its snow falls, only while
+  the app's own window is focused.
 - The block follows the saved mark (`aria-pressed`, `aria-checked`,
   `aria-selected`, `aria-current`), never a click, focus or arrow key. A choice
   that saves first moves once it is saved; a refused one does not move.
@@ -847,10 +871,13 @@ hosted and first-run pages) show their top ten with an in-place Show all; a
 search lifts the limit, and the dedicated desktop view shows everything.
 
 The site's strip names its links in the order the landing runs (Desktop app,
-Guides, Questions). Below 35rem it keeps two rows: the brand beside the market's
-age, then Baro's countdown beside one Menu ▾ holding the links; the tagline
-gives way there. Below 23rem, where the brand and the age no longer share a
-row, it takes three: the brand beside Menu, the age, then Baro. The menu is a
+Guides, Questions), then GitHub and Support, the page on helping the project.
+That page leaves out the selling-guide links, and a page that loads no market
+leaves out the market's age, which would only be the build's. Below 35rem the
+strip keeps two rows: the brand beside the market's age, then Baro's countdown
+beside one Menu ▾ holding the links; the tagline gives way there. Below 23rem,
+where the brand and the age no longer share a row, it takes three: the brand
+beside Menu, the age, then Baro. Without a market it is one row. The menu is a
 native disclosure, so it works without JavaScript; with it, Escape, a click
 outside or focus leaving closes it. While the snapshot loads the strip holds
 its final height, so the page does not move when the age arrives. Every page
@@ -1210,9 +1237,11 @@ Estimates state.
 The page ground is a 14px dot grid in `--dot` on a bounded repeating tile.
 WebKit can stretch a page-sized gradient raster on long surfaces even when
 computed CSS matches Chromium, so keep the tile bounded and verify the actual
-rendering in both engines when changing the pattern. The pattern lives on a
-fixed, composited layer behind the page rather than on `body`, so scrolling
-the workspace does not re-raster it. `--grid` and `--hatch` remain for the
+rendering in both engines when changing the pattern. The page and the
+workspace each paint the pattern over an opaque `--bg` of their own, never on a
+separate layer behind them, which would cost their text its sharp edges. In the
+workspace the dots stay put while the content scrolls (the default
+`background-attachment`): with `local`, scrolling dropped frames in WebKitGTK. `--grid` and `--hatch` remain for the
 calendar's weekend and out-of-month cells.
 
 ### Visual and compact lists
@@ -1599,7 +1628,8 @@ Each kind has a 3px edge in its tone (`--k`), set once in `app.css` by
 `data-kind`. Kinds are not status, so the tones are ink, `--border`,
 `--muted`, `--vault` and `--routine`, never `--good`, `--warn` or `--bad`.
 Several kinds share a tone, so the tone only groups them and words name
-them: the filter legend's swatch sits beside the kind's name, Lanes labels
+them: each filter button carries the tone on its left edge beside the kind's
+name, and one that is off loses the edge and fades to `--muted`; Lanes labels
 each row, and month rules, the day panel and Board tiles carry the event's
 title. An
 estimated date is dashed and tagged "est.", never gets a countdown, and says

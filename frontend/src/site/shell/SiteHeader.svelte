@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ago, humanWindow, marketFreshness } from '../../ui/format';
   import { formatStampUtc } from '../pages/model';
+  import { supportPage } from '../../features/market/pages';
   import { closeOnFocusOut } from '../../ui/keyboard-actions';
 
   // The site's one status strip, on the landing and on every guide page:
@@ -9,6 +10,8 @@
   // strip stays short and the page starts within the first screen.
   let {
     home = false,
+    support = false,
+    market = true,
     stamp = null,
     now = null,
     loading = false,
@@ -18,6 +21,10 @@
   }: {
     /** The landing: its brand is the page heading and its links stay on the page. */
     home?: boolean;
+    /** The support page, which its own link then marks as current. */
+    support?: boolean;
+    /** False on a page that loads no market, which would only show how old the build is. */
+    market?: boolean;
     stamp?: string | null;
     /** Null until the page runs, when the strip shows the snapshot's day instead of its age. */
     now?: number | null;
@@ -57,7 +64,7 @@
     {#if home}<h1 data-shell>TennoWorth</h1>{:else}<p data-shell class="brand-title"><a href="/">TennoWorth</a></p>{/if}
     {#if !home}<span data-shell class="sub">warframe.market prices, ranked by what actually sells</span>{/if}
   </div>
-  <div data-shell class="cell market">
+  {#if market}<div data-shell class="cell market">
     {#if failed}
       <span data-shell class="dot failed" role="img" aria-label="Market data failed to load"></span>
       <span data-shell>Market</span>
@@ -79,7 +86,7 @@
         <b data-shell>{day ?? '-'}</b>
       {/if}
     {/if}
-  </div>
+  </div>{/if}
   {#if baro && baro.phase !== 'unknown'}
     <div data-shell class="cell baro">
       <span data-shell class="ducat" aria-hidden="true">⌬</span>
@@ -114,11 +121,11 @@
     </svg>
     <span data-shell>GitHub</span>
   </a>
-  <a data-shell {onclick} class="project-link" href="https://ko-fi.com/prowly" target="_blank" rel="noopener noreferrer">
+  <a data-shell {onclick} class="project-link" href={supportPage.path} aria-current={support ? 'page' : undefined}>
     <svg data-shell viewBox="0 0 24 24" aria-hidden="true">
       <path data-shell d="M4 7 H17 V16 H6 L4 14 Z M17 9 H19 L21 11 V13 L19 15 H17 M7 10 L10 13 L14 9" />
     </svg>
-    <span data-shell>Buy me a coffee</span>
+    <span data-shell>Support</span>
   </a>
 {/snippet}
 
@@ -130,6 +137,7 @@
   .site-menu > summary::-webkit-details-marker { display: none; }
   /* A menu keeps the trailing ▾, not the disclosure's leading ▸. */
   .site-menu > summary::before { content: none; }
+  .site-menu > summary:hover { text-decoration: none; }
   .site-menu > nav {
     position: absolute; right: 0; top: 100%; z-index: var(--layer-menu);
     display: flex; flex-direction: column; align-items: stretch; min-width: 12rem;
@@ -153,13 +161,14 @@
        market under the brand until the age arrived, moving the page. */
     .cell.market :is(.word, .reserve) { display: none; }
     .cell.baro { flex: 1 1 auto; border-left: none; border-top: 1px var(--rule) var(--hairline); }
-    .site-menu { border-top: 1px var(--rule) var(--hairline); margin-left: auto; }
+    .site-menu { margin-left: auto; }
+    .cell.market ~ .site-menu { border-top: 1px var(--rule) var(--hairline); }
   }
   /* Below a typical phone the brand and the market no longer share a row, so
      Menu moves up beside the brand rather than taking a row of its own. */
   @media (max-width: 23rem) {
     .brand { order: -2; flex: 1 1 auto; }
-    .statusbar .site-menu { order: -1; border-top: none; }
+    .statusbar .cell.market ~ .site-menu { order: -1; border-top: none; }
     .cell.market { border-top: 1px var(--rule) var(--hairline); }
   }
 </style>

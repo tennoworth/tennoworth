@@ -20,7 +20,8 @@ export function startMotion(): () => void {
   let width = innerWidth;
   const resized = () => { if (innerWidth !== width) { width = innerWidth; settleMotion(); } };
   addEventListener('resize', resized);
-  return () => { removeEventListener('resize', resized); settleMotion(); on = false; delete document.documentElement.dataset.motion; };
+  document.addEventListener('click', fold, true);
+  return () => { removeEventListener('resize', resized); document.removeEventListener('click', fold, true); settleMotion(); on = false; delete document.documentElement.dataset.motion; };
 }
 
 function moves(): boolean {
@@ -56,6 +57,22 @@ function play(el: Element, frames: Keyframe[], ms: number, options: KeyframeAnim
   animation.addEventListener('finish', end);
   animation.addEventListener('cancel', end);
   return animation;
+}
+
+const folding = new WeakMap<Element, Animation>();
+function fold(event: Event): void {
+  const from = event.target as Element | null;
+  const box = from?.closest('summary')?.closest('details') ?? from?.closest('button[aria-expanded]')?.closest<HTMLElement>('[data-fold]');
+  if (!box || !moves()) return;
+  const was = box.getBoundingClientRect().height;
+  requestAnimationFrame(() => {
+    if (!box.isConnected || !moves()) return;
+    folding.get(box)?.cancel();
+    const now = box.getBoundingClientRect().height;
+    if (Math.abs(now - was) < 1) return;
+    const clip = { overflow: 'clip', overflowClipMargin: '8px' };
+    folding.set(box, play(box, [{ height: `${was}px`, ...clip }, { height: `${now}px`, ...clip }], 180));
+  });
 }
 
 const shown = (el: Element): boolean => {
@@ -316,9 +333,11 @@ export function sweepScan(root: HTMLElement | undefined, before: Figures): void 
   const line = overlay('ink-scan');
   Object.assign(line.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px` });
   const dots = overlay('ink-dots');
-  document.body.append(line, dots);
+  Object.assign(dots.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${main.clientWidth}px`, height: `${box.height}px` });
+  document.body.append(line);
+  main.prepend(dots);
   play(line, [{ transform: 'none' }, { transform: `translateY(${box.height}px)` }], ms, { easing: 'linear' }, () => line.remove());
-  play(dots, [{ maskPosition: '0 -200px' }, { maskPosition: `0 ${box.bottom}px` }], ms + 160, { easing: 'linear' }, () => dots.remove());
+  play(dots, [{ maskPosition: '0 -200px' }, { maskPosition: `0 ${box.height}px` }], ms + 160, { easing: 'linear' }, () => dots.remove());
   const style = getComputedStyle(document.documentElement);
   const ink = { backgroundColor: style.getPropertyValue('--ink-bar'), color: style.getPropertyValue('--on-ink') };
   for (const el of changed) {

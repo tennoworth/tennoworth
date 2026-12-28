@@ -88,6 +88,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   import SharingPrompt from '../settings/SharingPrompt.svelte';
   import SupportPrompt from '../community/SupportPrompt.svelte';
   import NewYearCard from '../seasonal/NewYearCard.svelte';
+  import FallingSnow from '../seasonal/FallingSnow.svelte';
   import SeasonalLights from '../seasonal/SeasonalLights.svelte';
   import { inSeason, SeasonalLook } from '../seasonal/season.svelte';
   import { PromptSession } from '../prompts/prompt-session.svelte';
@@ -1148,6 +1149,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/snippet}
     </svelte:boundary>
     {#if showWorkspace}<KeyLegend search={['sell', 'meta', 'orders', 'watches'].includes(effectiveView)} />{/if}
+    {#if showWorkspace && festive}<FallingSnow />{/if}
   </main>
   {#if showWorkspace}
   <!-- After main in source so a narrow window reaches its links at the page
