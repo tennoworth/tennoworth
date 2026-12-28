@@ -15,59 +15,70 @@ const off: SharingStatus = { level: 'nothing', available: true, chosen: false, c
 function transport(overrides: Partial<DesktopCapabilities> = {}): DesktopCapabilities {
   return { getSharing: async () => off, ...overrides } as unknown as DesktopCapabilities;
 }
-function session(saved: object | null = null, now = T0, updated = false) {
+function session(saved: object | null = null, now = T0) {
   const values = new Map<string, string>(saved ? [['prompts', JSON.stringify(saved)]] : []);
   const store: SettingsStore = { mode: 'local', hydrate: async () => {}, getSetting: key => values.get(key) ?? null, setSetting: async (key, value) => { values.set(key, value); } };
   const s = new PromptSession(store, PROMPT_ORDER, () => now);
   s.launch();
-  s.notes(updated ? 'dismissed' : 'none');
+  s.notes('none');
   return { session: s, saved: () => JSON.parse(values.get('prompts') ?? '{}') };
 }
 const invitation = () => screen.queryByRole('region', { name: 'Choose what you share' });
 const support = () => screen.queryByRole('region', { name: 'Support TennoWorth' });
 
 describe('support prompt', () => {
-  const used = { first_seen: T0 - 20 * DAY, launches: 6, prompts: {} };
-  const shown = (saved: object, now: number, updated: boolean) => {
-    const s = session(saved, now, updated);
+  const NEW_YEAR = new Date(2027, 0, 1, 9).getTime();
+  const used = { first_seen: NEW_YEAR - 90 * DAY, launches: 6, prompts: {} };
+  const shown = (saved: object, now: number) => {
+    const s = session(saved, now);
     s.session.pass('sharing-level-v1');
     render(SupportPrompt, { session: s.session, active: true });
     return s;
   };
+  const quiet = async () => { await new Promise(resolve => setTimeout(resolve, 0)); expect(support()).toBeNull(); cleanup(); };
 
-  it('is first asked on a launch that installed an update, after its notes', async () => {
-    shown(used, T0, false);
-    await new Promise(resolve => setTimeout(resolve, 0));
-    expect(support()).toBeNull();
-    cleanup();
-    const s = shown(used, T0, true);
-    await waitFor(() => expect(support()).not.toBeNull());
-    expect(s.saved().prompts['support-v1']).toEqual({ asks: 1, last_ask: T0 });
-  });
-
-  it('then asks once a year, update or not, for as long as the app is used', async () => {
-    const asked = (asks: number, at: number) => ({ ...used, last_ask: at, prompts: { 'support-v1': { asks, last_ask: at } } });
-    shown(asked(1, T0 - 364 * DAY), T0, true);
-    await new Promise(resolve => setTimeout(resolve, 0));
-    expect(support()).toBeNull();
-    cleanup();
-    shown(asked(9, T0 - 365 * DAY), T0, false);
+  it('leaves a new player alone for two weeks', async () => {
+    const spring = new Date(2027, 3, 20).getTime();
+    shown({ ...used, first_seen: spring - 13 * DAY }, spring);
+    await quiet();
+    shown({ ...used, first_seen: spring - 14 * DAY }, spring);
     await waitFor(() => expect(support()).not.toBeNull());
   });
 
-  it('links to Ko-fi and is not asked again after a click', async () => {
-    const s = shown(used, T0, true);
-    const link = await screen.findByRole('link', { name: 'Support on Ko-fi' });
-    expect(link.getAttribute('href')).toBe('https://ko-fi.com/prowly');
-    expect(screen.getByText(/Ignoring this changes nothing/)).toBeTruthy();
+  it('asks everyone again in the new year, whatever they answered before', async () => {
+    for (const record of [{ asks: 1, last_ask: new Date(2026, 9, 12).getTime(), done: true }, { asks: 1, last_ask: new Date(2026, 11, 10).getTime() }]) {
+      shown({ ...used, last_ask: record.last_ask, prompts: { 'support-v1': record } }, NEW_YEAR);
+      await waitFor(() => expect(support()).not.toBeNull());
+      cleanup();
+    }
+  });
+
+  it('asks once in a calendar year and never in its last two months', async () => {
+    const asked = { ...used, last_ask: NEW_YEAR, prompts: { 'support-v1': { asks: 2, last_ask: NEW_YEAR } } };
+    shown(asked, new Date(2027, 9, 31).getTime());
+    await quiet();
+    shown(used, new Date(2026, 10, 1).getTime());
+    await quiet();
+    shown(used, new Date(2026, 11, 31, 23).getTime());
+    await quiet();
+    shown(asked, new Date(2028, 0, 2).getTime());
+    await waitFor(() => expect(support()).not.toBeNull());
+  });
+
+  it('opens the support page, and a click does not end the yearly note', async () => {
+    const s = shown(used, NEW_YEAR);
+    const link = await screen.findByRole('link', { name: 'Ways to support ↗' });
+    expect(link.getAttribute('href')).toBe('https://tennoworth.app/support/');
+    expect(screen.getByText(/Every feature stays free either way/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Not this year' })).toBeTruthy();
     link.addEventListener('click', event => event.preventDefault());
     await fireEvent.click(link);
     expect(support()).toBeNull();
-    expect(s.saved().prompts['support-v1']).toMatchObject({ asks: 1, done: true });
+    expect(s.saved().prompts['support-v1']).toEqual({ asks: 1, last_ask: NEW_YEAR });
   });
 
   it('gives way to the sharing question on the same launch', async () => {
-    const s = session(used, T0, true);
+    const s = session(used, NEW_YEAR);
     render(SupportPrompt, { session: s.session, active: true });
     render(SharingPrompt, { transport: transport(), session: s.session, active: true, onsettings: () => {} });
     await waitFor(() => expect(invitation()).not.toBeNull());
@@ -75,7 +86,7 @@ describe('support prompt', () => {
   });
 
   it('shows once the sharing question does not apply', async () => {
-    const s = session(used, T0, true);
+    const s = session(used, NEW_YEAR);
     render(SupportPrompt, { session: s.session, active: true });
     render(SharingPrompt, { transport: transport({ getSharing: async () => ({ ...off, level: 'count', count: true }) }), session: s.session, active: true, onsettings: () => {} });
     await waitFor(() => expect(support()).not.toBeNull());
