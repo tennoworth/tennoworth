@@ -62,7 +62,8 @@ test('the seasonal look keeps to its dates', async ({ page }) => {
 
 for (const size of [{ width: 1360, height: 880 }, { width: 1200, height: 480 }, { width: 700, height: 800 }]) test(`midnight counts down and greets inside the window ${size.width}x${size.height}`, async ({ page }) => {
   await page.setViewportSize(size);
-  await open(page, new Date(2026, 11, 31, 23, 59, 30));
+  await open(page, new Date(2026, 11, 31, 23, 58));
+  await page.clock.pauseAt(new Date(2026, 11, 31, 23, 59, 30));
   const card = page.getByRole('complementary', { name: 'New Year' });
   await expect(card).toHaveCount(0);
   await page.clock.runFor(21_000);
