@@ -23,6 +23,10 @@ for release preparation.
   prebuild. `--raster` (`bun run icons` from `frontend/`) also rewrites the
   PNG/ICO/ICNS set and needs `rsvg-convert` and ImageMagick 7; CI cannot
   rasterise, so commit those files with their SVGs.
+- `build-fonts.py` - rebuilds `frontend/src/fonts` from IBM's pinned Plex
+  packages; `--check` compares only. It needs Python with fonttools and
+  brotli, so neither the build nor CI runs it: commit the fonts with it
+  (../frontend/public/fonts/LICENSES.md).
 - `flaky-tests.ts` - lists the browser tests that passed only on Playwright's
   CI retry, as warnings and in the `responsive` job summary.
 - `lib/repo.ts` - the repository root, `read`, `fail` and the git-index reader

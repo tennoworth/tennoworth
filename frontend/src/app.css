@@ -14,32 +14,27 @@
    these tokens so both modes can re-skin them.
    ========================================================================== */
 
-/* ---------- self-hosted fonts (public/fonts, OFL - see LICENSES.md) -------- */
-@font-face { font-family: "IBM Plex Sans Condensed"; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/ibm-plex-sans-condensed-400-latin.woff2) format("woff2"); }
-@font-face { font-family: "IBM Plex Sans Condensed"; font-style: normal; font-weight: 500; font-display: swap; src: url(/fonts/ibm-plex-sans-condensed-500-latin.woff2) format("woff2"); }
-@font-face { font-family: "IBM Plex Sans Condensed"; font-style: normal; font-weight: 600; font-display: swap; src: url(/fonts/ibm-plex-sans-condensed-600-latin.woff2) format("woff2"); }
-@font-face { font-family: "IBM Plex Sans Condensed"; font-style: normal; font-weight: 700; font-display: swap; src: url(/fonts/ibm-plex-sans-condensed-700-latin.woff2) format("woff2"); }
-@font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 100 700; font-display: swap; src: url(/fonts/ibm-plex-sans-var-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-/* Text drawn before IBM Plex Sans arrives: Arial (Liberation Sans on Linux)
-   scaled to Plex's width and line metrics, so the swap re-wraps no line. The
-   system font it replaces is up to 5% wider and moved the page ~28 px. */
-@font-face { font-family: "IBM Plex Sans Fallback"; src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Helvetica"), local("Arimo"); size-adjust: 102.7%; ascent-override: 99.8%; descent-override: 26.8%; line-gap-override: 0%; }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/ibm-plex-mono-400-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url(/fonts/ibm-plex-mono-500-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-/* Carets and markers the UI writes as text (▸ ▾ ▲ ▼ △ ◂ ◈). Plex Sans and
-   Mono have none, so each OS used to borrow them from a different system
-   font, at different sizes. IBM Plex Math draws them to match; it is first
-   in every stack, limited to these code points (see public/fonts/LICENSES.md). */
-@font-face { font-family: "IBM Plex Math"; font-style: normal; font-weight: 100 900; font-display: block; src: url(/fonts/ibm-plex-math-shapes.woff2) format("woff2"); unicode-range: U+25B2-25B4, U+25B6, U+25B8, U+25BA, U+25BC, U+25BE, U+25C0, U+25C2, U+25C8; }
-@font-face { font-family: "IBM Plex Mono"; font-style: normal; font-weight: 600; font-display: swap; src: url(/fonts/ibm-plex-mono-600-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+/* ---------- self-hosted fonts (OFL - see public/fonts/LICENSES.md) ------ */
+@font-face { font-family: "TennoWorth Sans"; font-style: normal; font-weight: 400 700; font-stretch: 100%; font-display: swap; src: url(./fonts/tennoworth-sans-latin.woff2?no-inline) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+0394, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2197, U+2212, U+2215, U+2248, U+2264-2265, U+2713, U+FEFF, U+FFFD; }
+@font-face { font-family: "TennoWorth Sans"; font-style: normal; font-weight: 400 700; font-stretch: 100%; font-display: swap; src: url(./fonts/tennoworth-sans-latin-ext.woff2?no-inline) format("woff2"); unicode-range: U+0100-0130, U+0132-0151, U+0154-024F, U+0259, U+1E9E, U+20A0-20AB, U+20AD-20C0; }
+@font-face { font-family: "TennoWorth Sans"; font-style: normal; font-weight: 400 700; font-stretch: 100%; font-display: swap; src: url(./fonts/tennoworth-sans-cyrillic.woff2?no-inline) format("woff2"); unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "TennoWorth Sans Condensed"; font-style: normal; font-weight: 400 700; font-stretch: 85%; font-display: swap; src: url(./fonts/tennoworth-sans-latin.woff2?no-inline) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+0394, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2197, U+2212, U+2215, U+2248, U+2264-2265, U+2713, U+FEFF, U+FFFD; }
+@font-face { font-family: "TennoWorth Sans Condensed"; font-style: normal; font-weight: 400 700; font-stretch: 85%; font-display: swap; src: url(./fonts/tennoworth-sans-latin-ext.woff2?no-inline) format("woff2"); unicode-range: U+0100-0130, U+0132-0151, U+0154-024F, U+0259, U+1E9E, U+20A0-20AB, U+20AD-20C0; }
+@font-face { font-family: "TennoWorth Sans Condensed"; font-style: normal; font-weight: 400 700; font-stretch: 85%; font-display: swap; src: url(./fonts/tennoworth-sans-cyrillic.woff2?no-inline) format("woff2"); unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "TennoWorth Mono"; font-style: normal; font-weight: 400 600; font-display: swap; src: url(./fonts/tennoworth-mono-latin.woff2?no-inline) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+0394, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2197, U+2212, U+2215, U+2248, U+2264-2265, U+2713, U+FEFF, U+FFFD; }
+@font-face { font-family: "TennoWorth Mono"; font-style: normal; font-weight: 400 600; font-display: swap; src: url(./fonts/tennoworth-mono-latin-ext.woff2?no-inline) format("woff2"); unicode-range: U+0100-0130, U+0132-0151, U+0154-024F, U+0259, U+1E9E, U+20A0-20AB, U+20AD-20C0; }
+@font-face { font-family: "TennoWorth Mono"; font-style: normal; font-weight: 400 600; font-display: swap; src: url(./fonts/tennoworth-mono-cyrillic.woff2?no-inline) format("woff2"); unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: "TennoWorth Math"; font-style: normal; font-weight: 100 900; font-display: block; src: url(./fonts/tennoworth-math-shapes.woff2?no-inline) format("woff2"); unicode-range: U+232C, U+25B2-25B4, U+25B6, U+25B8, U+25BA, U+25BC, U+25BE, U+25C0, U+25C2, U+25C8, U+2610-2611, U+2699, U+26A0; }
+@font-face { font-family: "TennoWorth Sans Fallback"; src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Helvetica"), local("Arimo"); size-adjust: 102.7%; ascent-override: 99.8%; descent-override: 26.8%; line-gap-override: 0%; }
+@font-face { font-family: "TennoWorth Sans Condensed Fallback"; src: local("Arial"), local("ArialMT"), local("Liberation Sans"), local("Helvetica"), local("Arimo"); size-adjust: 86%; ascent-override: 119.2%; descent-override: 32%; line-gap-override: 0%; }
 
 /* ---------- shared structural tokens (every look inherits, may override) --- */
 :root {
   /* Type. --font-ui carries headings / tracked labels; the fallback here
      points it at the body stack, and the look overrides it. */
-  --font-body: "IBM Plex Math", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-body: "TennoWorth Math", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-ui: var(--font-body);
-  --font-mono: "IBM Plex Math", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-mono: "TennoWorth Math", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --text-caption: 0.8125rem;
   --text-control: 0.875rem;
   --text-body: 0.9375rem;
@@ -205,9 +200,10 @@ html[data-look="yorha"] {
   --grid: rgba(70, 66, 47, 0.07);
   --hatch: rgba(70, 66, 47, 0.035);
   --scrim: rgba(70, 66, 47, 0.45);
-  --font-ui: "IBM Plex Math", "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
-  --font-body: "IBM Plex Math", "IBM Plex Sans", "IBM Plex Sans Fallback", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "IBM Plex Math", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-ui: "TennoWorth Math", "TennoWorth Sans Condensed", "TennoWorth Sans Condensed Fallback", var(--font-script), "Arial Narrow", system-ui, sans-serif;
+  --font-body: "TennoWorth Math", "TennoWorth Sans", "TennoWorth Sans Fallback", var(--font-script), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "TennoWorth Math", "TennoWorth Mono", "TennoWorth Sans", var(--font-script), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-script: "TennoWorth Math";
   --radius-lg: 0; --radius-panel: 0; --radius-ctl: 0; --radius-input: 0; --radius-tag: 0;
   --rule: solid;
   --rule-ink: var(--hairline);
@@ -221,6 +217,13 @@ html[data-look="yorha"] {
   --row-selected-hover: color-mix(in srgb, var(--ink-bar) 11%, var(--panel));
   color-scheme: light;
 }
+/* Plex has no Japanese, Korean or Chinese here, and the same character is drawn
+   differently in each: a Chinese font shows a Japanese reader the wrong forms.
+   Each language names its own faces, Windows' first, then Linux's. */
+html[data-look="yorha"]:lang(ja) { --font-script: "Yu Gothic UI", "Meiryo", "Noto Sans CJK JP", "Noto Sans JP"; }
+html[data-look="yorha"]:lang(ko) { --font-script: "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR"; }
+html[data-look="yorha"]:lang(zh-Hans) { --font-script: "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC"; }
+html[data-look="yorha"]:lang(zh-Hant) { --font-script: "Microsoft JhengHei UI", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans TC"; }
 /* yorha dark - "Oil & Rag": the same object with the roles swapped, seen on a
    workshop bench instead of a desk. Ground is a deep warm brown-black; the
    paper becomes the ink AND the one filled bar. Never blue-black, never grey.
@@ -542,22 +545,36 @@ dialog.cryptobox footer {
    right edge fades out; scrolled to the end, or not scrollable at all, it does
    not. Only the right edge: the item column is pinned on the left. */
 @property --scroll-fade-r { syntax: '<length>'; inherits: false; initial-value: 0px; }
-@keyframes scroll-fade-r { from { --scroll-fade-r: 3rem; } 92% { --scroll-fade-r: 3rem; } to { --scroll-fade-r: 0px; } }
+@keyframes scroll-fade-r {
+  from, 92% { --scroll-fade-r: 3rem; }
+  from, 99.9% { -webkit-mask-image: linear-gradient(to left, transparent, #000 var(--scroll-fade-r)); mask-image: linear-gradient(to left, transparent, #000 var(--scroll-fade-r)); }
+  to { --scroll-fade-r: 0px; -webkit-mask-image: none; mask-image: none; }
+}
 /* The same cue downwards, for the sidebar's view list on a short window. */
 @property --scroll-fade-b { syntax: '<length>'; inherits: false; initial-value: 0px; }
-@keyframes scroll-fade-b { from { --scroll-fade-b: 2rem; } 92% { --scroll-fade-b: 2rem; } to { --scroll-fade-b: 0px; } }
+@keyframes scroll-fade-b {
+  from, 92% { --scroll-fade-b: 2rem; }
+  to { --scroll-fade-b: 0px; }
+}
+@keyframes scroll-shade-b { from, 92% { opacity: 1; } to { opacity: 0; } }
+aside.sidebar nav { background: var(--panel); }
 @supports (animation-timeline: scroll()) {
   .scroll:has(> table) {
     animation: scroll-fade-r linear both;
     animation-timeline: scroll(self inline);
-    -webkit-mask-image: linear-gradient(to left, transparent, #000 var(--scroll-fade-r));
-    mask-image: linear-gradient(to left, transparent, #000 var(--scroll-fade-r));
   }
   aside.sidebar nav {
     animation: scroll-fade-b linear both;
     animation-timeline: scroll(self block);
-    -webkit-mask-image: linear-gradient(to top, transparent, #000 var(--scroll-fade-b));
-    mask-image: linear-gradient(to top, transparent, #000 var(--scroll-fade-b));
+  }
+  @media (forced-colors: none) {
+    aside.sidebar nav::after {
+      content: ""; position: sticky; bottom: 0; z-index: 1; flex: none; display: block;
+      height: var(--s6); margin-top: calc(-1 * var(--s6)); pointer-events: none; opacity: 0;
+      background: linear-gradient(to top, var(--panel), transparent);
+      animation: scroll-shade-b linear both;
+      animation-timeline: scroll(nearest block);
+    }
   }
 }
 .wrap.tw .body { padding: var(--s3) var(--inset); font-size: var(--text-caption); color: var(--muted); }
@@ -941,19 +958,14 @@ table.tw tr.busy td { color: var(--muted); }
    ========================================================================== */
 
 /* ---------- yorha ---------------------------------------------------------- */
-/* Paper ground: a dot grid in ink. It sits on its own fixed, composited layer: painted on body, every scroll
-   of the transparent workspace re-rastered the three gradients beneath it. */
-html[data-look="yorha"]:not(.relic-overlay-surface, .game-notice-surface) body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  will-change: transform;
-  /* A 14px dot grid. The tile is bounded because page-sized gradient rasters
-     can stretch in WebKit. */
-  background-image: radial-gradient(var(--dot) 1px, transparent 1.3px);
-  background-size: 14px 14px;
+/* Paper ground: a dot grid in ink. */
+html[data-look="yorha"]:not([data-window-inset], .relic-overlay-surface, .game-notice-surface) body,
+html[data-look="yorha"][data-window-inset]:not(.relic-overlay-surface, .game-notice-surface) #app,
+html[data-look="yorha"] main.workspace {
+  background: radial-gradient(var(--dot) 1px, transparent 1.3px) 0 0 / 14px 14px, var(--bg);
+}
+@supports (app-region: drag) {
+  html[data-look="yorha"] main.workspace { background-attachment: local, local; }
 }
 html[data-look="yorha"] body {
   font-size: var(--text-body);
@@ -1203,7 +1215,6 @@ html[data-window-inset] #app {
 }
 html[data-window-inset] .shell { height: 100%; }
 html[data-window-inset] .landing-loading { min-height: 100%; }
-html[data-look="yorha"][data-window-inset]:not(.relic-overlay-surface, .game-notice-surface) body::before,
 html[data-window-inset] ::backdrop {
   inset: var(--window-inset-top) var(--window-inset-side) var(--window-inset-bottom);
 }
