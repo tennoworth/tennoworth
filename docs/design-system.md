@@ -135,13 +135,21 @@ can trust it on every screen.
   to numerals, IDs and hashes, and keyboard shortcuts only; status words use
   `--font-ui` and sentences use `--font-body`, even inside a mono table cell.
   Align comparable numeric columns consistently and keep units clear.
-- Until Plex Sans loads, `--font-body` draws with "IBM Plex Sans Fallback":
-  local Arial or Liberation Sans scaled to Plex's measured width (102.7%) and
-  line metrics, so the swap does not re-wrap text and move the page. Re-measure
-  it when the body face or its weights change.
+- Sans and Sans Condensed are one variable file at two widths, and Mono is
+  another; each has a Latin, an extended Latin and a Cyrillic part, so Polish,
+  Turkish, Russian and Ukrainian are drawn in Plex like English.
+  `fonts.spec.ts` fails when a translation uses a character none of them has.
+  Japanese, Korean and Chinese name their own system faces (`--font-script`,
+  keyed on `:lang`), because the same character is drawn differently in each.
+- Until Plex loads, `--font-body` and `--font-ui` draw with "IBM Plex Sans
+  Fallback" and "IBM Plex Sans Condensed Fallback": local Arial or Liberation
+  Sans scaled to Plex's measured width (102.7% and 86%) and line metrics, so the
+  swap does not re-wrap text and move the page. Re-measure them when a face or
+  its weights change. Fonts are not preloaded: it did not reduce movement and
+  held back the first paint by about 0.2 seconds on a slow phone link.
 - Use relative text sizes and readable line heights. Never shrink text as a
   responsive escape hatch. `--text-caption` is the floor for anything read,
-  units after a number included. Plex Mono ships 400–600 only and synthetic
+  units after a number included. Plex Mono is cut to 400–600 and synthetic
   bold is off, so request 600 rather than 700; code, kbd and samp use the mono
   face at the size of the surrounding words. Exact semantic type-size consolidation belongs in
   the shared stylesheet, not a new per-panel scale.

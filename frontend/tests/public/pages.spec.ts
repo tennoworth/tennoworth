@@ -593,3 +593,12 @@ test('tags in the site app picture keep clear of the item names', async ({ page 
   expect(gaps.length).toBeGreaterThan(0);
   expect(Math.min(...gaps)).toBeGreaterThanOrEqual(7);
 });
+
+test('the landing loads each typeface once, from files a browser keeps', async ({ page }) => {
+  const fonts: string[] = [];
+  page.on('request', request => { if (request.resourceType() === 'font') fonts.push(new URL(request.url()).pathname); });
+  await page.goto('/');
+  await expect(page.locator('td.price').first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  expect(fonts.map(path => path.replace(/-[\w-]{8}\.woff2$/, '')).sort()).toEqual(['/assets/ibm-plex-math-shapes', '/assets/ibm-plex-mono-latin', '/assets/ibm-plex-sans-latin']);
+});
