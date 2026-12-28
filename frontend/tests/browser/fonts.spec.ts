@@ -31,7 +31,7 @@ async function platformFonts(page: Page, selector: string) {
   return (await session.send('CSS.getPlatformFontsForNode', { nodeId })).fonts;
 }
 
-test('every translated character outside the East Asian scripts is drawn in Plex', async ({ page, browserName }) => {
+test('every translated character outside the East Asian scripts is drawn in our own fonts', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Only Chromium names the font behind each glyph');
   await page.goto('/?styleguide');
   const characters = catalogCharacters();
@@ -40,20 +40,24 @@ test('every translated character outside the East Asian scripts is drawn in Plex
     for (const weight of weights) {
       await page.evaluate(({ characters, token, weight }) => {
         const probe = document.querySelector('#font-probe') ?? document.body.appendChild(Object.assign(document.createElement('p'), { id: 'font-probe' }));
-        // Spaced apart, so no pair joins into one glyph.
         probe.textContent = [...characters].join(' ');
         probe.setAttribute('style', `font-family: var(${token}); font-weight: ${weight}`);
       }, { characters, token, weight });
       await expect.poll(async () => (await platformFonts(page, '#font-probe')).filter(font => !font.isCustomFont).map(font => `${font.familyName}: ${font.glyphCount}`), `${token} ${weight}`).toEqual([]);
     }
   }
-  const widths = await page.evaluate(() => {
-    const probe = document.querySelector<HTMLElement>('#font-probe')!;
+});
+
+test('labels are drawn narrower than body text', async ({ page }) => {
+  await page.goto('/?styleguide');
+  const widths = await page.evaluate(async () => {
+    const probe = document.body.appendChild(Object.assign(document.createElement('span'), { textContent: 'Priority' }));
     probe.style.display = 'inline-block';
-    probe.textContent = 'Priority';
+    await document.fonts.ready;
     return ['--font-body', '--font-ui'].map(token => { probe.style.fontFamily = `var(${token})`; return probe.getBoundingClientRect().width; });
   });
   expect(widths[1] / widths[0]).toBeLessThan(0.93);
+  expect(await page.evaluate(() => ['TennoWorth Sans', 'TennoWorth Sans Condensed'].every(face => document.fonts.check(`16px "${face}"`, 'P')))).toBe(true);
 });
 
 test('Japanese, Korean and Chinese each ask for their own faces', async ({ page }) => {
@@ -69,10 +73,6 @@ test('Japanese, Korean and Chinese each ask for their own faces', async ({ page 
   }
 });
 
-// Windows gives text coloured (ClearType) edges only on an opaque surface with
-// no mask over it. The same rule decides it on Linux once the system asks for
-// it, which the test does. With every colour set to a grey, colour in the
-// picture can only be those edges.
 test('text keeps its sharp edges on every main surface', async ({ playwright, browserName, baseURL }, testInfo) => {
   test.skip(browserName !== 'chromium' || process.platform !== 'linux', 'Reads the choice from the Linux font configuration');
   const config = testInfo.outputPath('fonts.conf');
@@ -80,7 +80,8 @@ test('text keeps its sharp edges on every main surface', async ({ playwright, br
     ${['pattern', 'font'].map(target => `<match target="${target}"><edit name="antialias" mode="assign" binding="strong"><bool>true</bool></edit><edit name="rgba" mode="assign" binding="strong"><const>rgb</const></edit></match>`).join('')}</fontconfig>`);
   const browser = await playwright.chromium.launch({ args: ['--enable-lcd-text'], env: { ...process.env as Record<string, string>, FONTCONFIG_FILE: config } });
   try {
-    const page = await browser.newPage({ baseURL, viewport: { width: 1360, height: 880 }, reducedMotion: 'reduce' });
+    for (const [height, deviceScaleFactor] of [[880, 1], [768, 1], [768, 1.5]] as const) {
+    const page = await browser.newPage({ baseURL, viewport: { width: 1360, height }, deviceScaleFactor, reducedMotion: 'reduce' });
     const surfaces = {
       '/?preview-desktop&sample': ['main.workspace h2', 'aside.sidebar .nav-item', '.scroll tbody tr'],
       '/': ['.statement', '.scroll tbody tr'],
@@ -105,8 +106,10 @@ test('text keeps its sharp edges on every main surface', async ({ playwright, br
             if (Math.max(...channels) - Math.min(...channels) > 24) coloured++;
           }
           return coloured;
-        }, (await text.screenshot()).toString('base64')), `${route} ${selector}`).toBeGreaterThan(10);
+        }, (await text.screenshot()).toString('base64')), `${route} ${selector} ${height}px at ${deviceScaleFactor}`).toBeGreaterThan(10);
       }
+    }
+    await page.close();
     }
   } finally {
     await browser.close();

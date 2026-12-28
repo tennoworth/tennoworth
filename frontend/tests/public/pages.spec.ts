@@ -600,5 +600,5 @@ test('the landing loads each typeface once, from files a browser keeps', async (
   await page.goto('/');
   await expect(page.locator('td.price').first()).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  expect(fonts.map(path => path.replace(/-[\w-]{8}\.woff2$/, '')).sort()).toEqual(['/assets/ibm-plex-math-shapes', '/assets/ibm-plex-mono-latin', '/assets/ibm-plex-sans-latin']);
+  expect(fonts.map(path => path.replace(/-[\w-]{8}\.woff2$/, '')).sort()).toEqual(['/assets/tennoworth-math-shapes', '/assets/tennoworth-mono-latin', '/assets/tennoworth-sans-latin']);
 });

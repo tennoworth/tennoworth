@@ -20,19 +20,20 @@ SHA-256 it pins and checks:
     python3 -I scripts/build-fonts.py <empty directory>          # rebuild
     python3 -I scripts/build-fonts.py <empty directory> --check  # compare only
 
-The files are subsets, with the weight range cut to what the app uses; outlines
-and hinting are unchanged.
+All seven are modified versions of IBM Plex: subsets, with the weight range cut
+to what the app uses and the font renamed, because the license reserves the
+name "Plex". Outlines and hinting are unchanged.
 
 | File | Family · weights | Used for | Copyright |
 |---|---|---|---|
-| `ibm-plex-sans-{latin,latin-ext,cyrillic}.woff2` | IBM Plex Sans, variable 400-700, width 85-100 | body copy (`--font-body`) at width 100; labels and headings (`--font-ui`) at width 85, declared as IBM Plex Sans Condensed | © IBM Corp. |
-| `ibm-plex-mono-{latin,latin-ext,cyrillic}.woff2` | IBM Plex Mono, variable 400-600 | numerals / code (`--font-mono`) | © IBM Corp. |
-| `ibm-plex-math-shapes.woff2` | IBM Plex Math Regular, shapes only | carets, markers and ⚠, first in every stack | © IBM Corp. |
+| `tennoworth-sans-{latin,latin-ext,cyrillic}.woff2` | TennoWorth Sans, variable 400-700, width 85-100 | body copy (`--font-body`) at width 100; labels and headings (`--font-ui`) at width 85, declared as TennoWorth Sans Condensed | © IBM Corp. |
+| `tennoworth-mono-{latin,latin-ext,cyrillic}.woff2` | TennoWorth Mono, variable 400-600 | numerals / code (`--font-mono`) | © IBM Corp. |
+| `tennoworth-math-shapes.woff2` | TennoWorth Math Regular, shapes only | carets, markers and ⚠, first in every stack | © IBM Corp. |
 
 A browser downloads a script's file only when a page shows a character from it.
 To add a character, add it to the script's list and to the matching
 `unicode-range` in `src/app.css`. Japanese, Korean, Chinese and Thai use the
-reader's system fonts, named per language in `src/app.css`; so do ✎ ✗ and ⠿,
+reader's system fonts, named per language in `src/app.css`; so do ✎ ✕ ✗ and ⠿,
 which Plex does not draw.
 
 Full OFL text: https://openfontlicense.org/open-font-license-official-text/

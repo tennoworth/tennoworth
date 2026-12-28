@@ -42,14 +42,17 @@ SANS_AXES = {'wght': (400, 700)}
 MONO_AXES = {'wght': (400, 600)}
 TEXT_FEATURES = ['ccmp', 'kern', 'liga', 'locl', 'mark', 'mkmk', 'rvrn']
 
+# IBM's copyright, trademark and license entries stay as they are.
+LEGAL_NAMES = {0, 7, 13, 14}
+
 FILES = [
-    ('ibm-plex-sans-latin', 'plex-sans-variable', SANS_AXES, LATIN),
-    ('ibm-plex-sans-latin-ext', 'plex-sans-variable', SANS_AXES, LATIN_EXT),
-    ('ibm-plex-sans-cyrillic', 'plex-sans-variable', SANS_AXES, CYRILLIC),
-    ('ibm-plex-mono-latin', 'plex-mono-variable', MONO_AXES, LATIN),
-    ('ibm-plex-mono-latin-ext', 'plex-mono-variable', MONO_AXES, LATIN_EXT),
-    ('ibm-plex-mono-cyrillic', 'plex-mono-variable', MONO_AXES, CYRILLIC),
-    ('ibm-plex-math-shapes', 'plex-math', None, SHAPES),
+    ('tennoworth-sans-latin', 'plex-sans-variable', SANS_AXES, LATIN),
+    ('tennoworth-sans-latin-ext', 'plex-sans-variable', SANS_AXES, LATIN_EXT),
+    ('tennoworth-sans-cyrillic', 'plex-sans-variable', SANS_AXES, CYRILLIC),
+    ('tennoworth-mono-latin', 'plex-mono-variable', MONO_AXES, LATIN),
+    ('tennoworth-mono-latin-ext', 'plex-mono-variable', MONO_AXES, LATIN_EXT),
+    ('tennoworth-mono-cyrillic', 'plex-mono-variable', MONO_AXES, CYRILLIC),
+    ('tennoworth-math-shapes', 'plex-math', None, SHAPES),
 ]
 
 
@@ -87,6 +90,10 @@ def subset(data: bytes, axes: dict | None, unicodes: str) -> bytes:
     subsetter = Subsetter(options)
     subsetter.populate(unicodes=parse_unicodes(unicodes))
     subsetter.subset(font)
+    # The font licence reserves the name "Plex" for unmodified files.
+    for record in font['name'].names:
+        if record.nameID not in LEGAL_NAMES:
+            record.string = record.toUnicode().replace('IBM Plex', 'TennoWorth').replace('IBMPlex', 'TennoWorth')
     font.flavor = 'woff2'
     return saved(font)
 

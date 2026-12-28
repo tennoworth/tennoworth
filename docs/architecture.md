@@ -34,7 +34,7 @@ frontend/
                              styleguide/, testing/
   admin.html                 separate private dashboard entry (dist-admin)
   src/admin/                 box status, scheduled-job requests, announcements
-  src/fonts/                 the IBM Plex subsets (scripts/build-fonts.py)
+  src/fonts/                 fonts cut from IBM Plex (scripts/build-fonts.py)
   public/                    published market/catalog data and static assets
   tests/browser/             styled runtime and visual regression checks
 rust/

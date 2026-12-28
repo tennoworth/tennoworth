@@ -128,29 +128,35 @@ can trust it on every screen.
   outline, `--warn` handed to a custom property, a coloured direction class,
   or `--ducat`.
 
-- IBM Plex Sans Condensed (`--font-ui`) is for headings and short labels. Uppercase and
+- TennoWorth Sans Condensed (`--font-ui`) is for headings and short labels. Uppercase and
   tracking stay limited to short labels, not paragraphs or long item names.
-- IBM Plex Sans (`--font-body`) is for names, explanations, instructions, and
-  other reading. IBM Plex Mono (`--font-mono`) is for numerals, units attached
+- TennoWorth Sans (`--font-body`) is for names, explanations, instructions, and
+  other reading. TennoWorth Mono (`--font-mono`) is for numerals, units attached
   to numerals, IDs and hashes, and keyboard shortcuts only; status words use
   `--font-ui` and sentences use `--font-body`, even inside a mono table cell.
   Align comparable numeric columns consistently and keep units clear.
+- The faces are cut from IBM Plex and carry our name, because its licence keeps
+  "Plex" for unmodified files.
 - Sans and Sans Condensed are one variable file at two widths, and Mono is
   another; each has a Latin, an extended Latin and a Cyrillic part, so Polish,
   Turkish, Russian and Ukrainian are drawn in Plex like English.
   `fonts.spec.ts` fails when a translation uses a character none of them has.
   Japanese, Korean and Chinese name their own system faces (`--font-script`,
   keyed on `:lang`), because the same character is drawn differently in each.
-- Until Plex loads, `--font-body` and `--font-ui` draw with "IBM Plex Sans
-  Fallback" and "IBM Plex Sans Condensed Fallback": local Arial or Liberation
+- Until Plex loads, `--font-body` and `--font-ui` draw with "TennoWorth Sans
+  Fallback" and "TennoWorth Sans Condensed Fallback": local Arial or Liberation
   Sans scaled to Plex's measured width (102.7% and 86%) and line metrics, so the
   swap does not re-wrap text and move the page. Re-measure them when a face or
   its weights change. Fonts are not preloaded: it did not reduce movement and
   held back the first paint by about 0.2 seconds on a slow phone link.
 - Text keeps the sharp (ClearType) edges Windows gives it only on an opaque
   surface with nothing masking it. Do not put page text over a separately
-  composited layer (`will-change`, a transform), and leave no mask on a box
-  that is not fading right now. `fonts.spec.ts` checks the main surfaces.
+  composited layer (`will-change`, a transform). A scrolling pane needs a
+  solid background, and its dots scroll with it in Chromium (`local`), or its
+  text goes grey from 150% display scale. The sidebar's "more below" cue is
+  painted over the list, not masked out of it; a table that has columns
+  further right still uses a mask and is grey until scrolled to the end.
+  `fonts.spec.ts` checks the main surfaces at 100% and 150%.
 - Use relative text sizes and readable line heights. Never shrink text as a
   responsive escape hatch. `--text-caption` is the floor for anything read,
   units after a number included. Plex Mono is cut to 400–600 and synthetic
@@ -400,7 +406,7 @@ narrow and enlarged layouts. This is a measured layout value, not a fixed spacer
 | Sparklines | `Sparkline.svelte` draws recent medians in ink, a dotted `--faint` rule at the 90-day median, and an ink endpoint dot whose height against that rule shows the move; direction is never coloured. The baseline shares the line's scale, so its distance from the line is honest. Sell's Top picks always show a Trend column beside Low ask, whatever the table's Columns choice, because the 7-day shape helps decide between selling now and waiting. To fit, it hides first (rank 1), before Vol 48h (rank 2) |
 | Meters | `Meter.svelte` shows a share of a whole: a short label, the value in words ("9 of 14"), and an `--ink-bar` fill on one square `--panel-2` track. The words carry the value; a share with nothing to judge yet keeps an empty track and says why ("too recent"). Used for Ledger listing outcomes, Baro's ducats from spares, and the update download (bytes of the size and the current speed, then "Installing" on a full track once the installer runs). Select Meters in the living styleguide's Data state control |
 | Range bars | A spread drawn on a shared scale: a `--muted` hairline from minimum to maximum over a dotted `--faint` track, and a 2px ink tick at the median. Every row in the column uses the same scale (Rivens' DE range column: 1p to 10,000p, logarithmic), so rows compare down the column. The values stay as text beside the bar, which is decorative to assistive technology. Rivens' Check offer draws DE's range, players' prices (the middle half, with a tick at their median) and the offer as one row each on that same scale, name and values beside each bar and a dotted guide at the offer; below 44rem of table width the text sits above its bar. Labels are never placed along the axis, where they collide or part from their marks |
-| Disclosures | `<details>` summaries share one glyph from `app.css`: ▸ closed, ▾ open, in the label face. Menus keep a trailing ▾; `+` marks add actions only. Rail section toggles pair the glyph with Show or Hide. Every caret and marker drawn as text (▸ ▾ ▲ ▼ △ ◂ ◈) comes from IBM Plex Math at the front of each stack, since Plex Sans and Mono have none; add a new shape to its subset (`public/fonts/LICENSES.md`) before using it |
+| Disclosures | `<details>` summaries share one glyph from `app.css`: ▸ closed, ▾ open, in the label face. Menus keep a trailing ▾; `+` marks add actions only. Rail section toggles pair the glyph with Show or Hide. Every caret and marker drawn as text (▸ ▾ ▲ ▼ △ ◂ ◈) comes from TennoWorth Math at the front of each stack, since the Sans and Mono have none; add a new shape to `SHAPES` in `scripts/build-fonts.py` and to its `unicode-range` in `app.css` before using it |
 | Dialogs and popovers | Stay within the viewport; provide reachable dismissal and actions, visible focus, and appropriate keyboard behavior. Footer actions sit at the bottom-right, secondary before primary. Popovers holding controls close on Escape and restore focus to their trigger; the Sell filters popover leads with a caption row and an outlined Close filters button over a hairline |
 | Review surfaces | Make consequential changes explicit, preserve edits, and distinguish existing state from proposed state |
 

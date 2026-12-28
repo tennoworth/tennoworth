@@ -12,7 +12,7 @@ for (const theme of ['light', 'dark'] as const) {
       root: parseFloat(getComputedStyle(document.documentElement).fontSize),
       data: parseFloat(getComputedStyle(document.querySelector('.session-table')!).fontSize),
     }));
-    expect(type.family).toContain('IBM Plex Sans Condensed');
+    expect(type.family).toContain('TennoWorth Sans Condensed');
     expect(type.root).toBe(18);
     expect(type.data).toBeGreaterThanOrEqual(16);
     const modes = await page.getByRole('group', { name: 'Trade intent' }).boundingBox();
@@ -43,7 +43,7 @@ for (const theme of ['light', 'dark'] as const) {
       ui: getComputedStyle(document.documentElement).getPropertyValue('--font-ui'),
       caption: parseFloat(getComputedStyle(document.documentElement).fontSize) * parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--text-caption')),
     }));
-    expect(type.ui).toContain('IBM Plex Sans Condensed');
+    expect(type.ui).toContain('TennoWorth Sans Condensed');
     expect(type.caption).toBeGreaterThanOrEqual(14);
     await page.setViewportSize({ width: 320, height: 480 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);

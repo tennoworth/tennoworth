@@ -245,9 +245,9 @@
       {/each}
     </div>
     <div class="specimens ui-stack">
-      <h2>IBM Plex Sans Condensed / clear headings</h2>
-      <p>IBM Plex Sans / Long item names, explanations, and important caveats deserve enough space to read.</p>
-      <p class="numeric">IBM Plex Mono / 1,250 p · 36 trades · 12:45 UTC</p>
+      <h2>TennoWorth Sans Condensed / clear headings</h2>
+      <p>TennoWorth Sans / Long item names, explanations, and important caveats deserve enough space to read.</p>
+      <p class="numeric">TennoWorth Mono / 1,250 p · 36 trades · 12:45 UTC</p>
     </div>
   </section>
 
