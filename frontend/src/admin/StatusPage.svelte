@@ -244,12 +244,7 @@
   .status-page { display: grid; gap: var(--s4); min-width: 0; }
   h1 { margin: 0; font-size: var(--text-heading); }
   .summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .summary small { color: var(--muted); font-size: var(--text-caption); }
-  .summary strong.word { font-family: var(--font-ui); }
-  .word[data-tone="good"] { color: var(--good); }
-  .word[data-tone="warn"] { color: var(--warn); }
-  .word[data-tone="bad"] { color: var(--bad); }
-  .table-scroll { overflow-x: auto; margin-inline: calc(-1 * var(--inset)); }
+  .table-scroll { overflow-x: auto; margin: calc(-1 * var(--stack)) calc(-1 * var(--inset)) 0; }
   .status-table th, .status-table td.text { text-align: left; }
   .status-table th.num { text-align: right; }
   .status-table td { vertical-align: top; padding-block: var(--s1); }

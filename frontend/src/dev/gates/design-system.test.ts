@@ -280,10 +280,12 @@ describe('rail surfaces', () => {
     expect(new Set(lists).size, 'the rail rules must share one surface list').toBe(1);
   });
 
-  // Rails that hold no control yet; each names why it is left out.
+  // Rails with no control yet, or whose one control carries its own rail
+  // hover and ring; each names why it is left out.
   const railExceptions: { file: string; selector: string; why: string }[] = [
     { file: 'src/features/calendar/CalendarBoard.svelte', selector: '.ui-panel > header', why: 'Next up heading and its time only.' },
     { file: 'src/features/calendar/CalendarMonth.svelte', selector: '.day > header', why: 'The chosen day heading and "UTC" only.' },
+    { file: 'src/desktop/seasonal/NewYearCard.svelte', selector: 'header', why: 'Its close button sets the rail hover and ring itself.' },
     { file: 'src/ui/KeyboardNavigation.svelte', selector: 'dialog.keyboard-dialog header', why: 'The dialog is a dialog.cryptobox, listed as such.' },
   ];
   const sheets: [string, string][] = [['src/app.css', app], ...componentSheets];

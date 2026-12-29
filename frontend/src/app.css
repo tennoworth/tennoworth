@@ -1049,7 +1049,7 @@ html[data-look="yorha"] dialog.cryptobox header p { color: var(--rail-muted); }
    ink (1.4:1 on the bar), so the ring is the rail's foreground. Update notes
    opt out of the rail header and keep the paper one. A rule elsewhere that
    paints --rail-bg must name its surface here (design-system.test.ts). */
-html[data-look="yorha"] :is(.wrap.tw > .rail, .picks-head, .card > h3:first-child, .faq > h2, .public-prose h2, .modal > header, dialog.cryptobox:not(.update-notes) header, .mhead, .gm-rail, .keep-head, .routine-advice > summary, .language-picker .rail, .admin-page .ui-panel > header, .events > header) :focus-visible { outline-color: var(--rail-fg); }
+html[data-look="yorha"] :is(.wrap.tw > .rail, .picks-head, .card > h3:first-child, .faq > h2, .public-prose h2, .modal > header, dialog.cryptobox:not(.update-notes) header, .mhead, .gm-rail, .keep-head, .routine-advice > summary, .language-picker .rail, .admin-dashboard .ui-panel > header) :focus-visible { outline-color: var(--rail-fg); }
 html[data-look="yorha"] th.active { color: var(--fg); }
 html[data-look="yorha"] .picks-head { border-bottom-color: var(--hairline); }
 /* Freshness dot = 7px outlined square, filled by state. */
@@ -1149,8 +1149,8 @@ html[data-look="yorha"] .btn:not(.primary, .link, .ghost):hover:not(:disabled) {
    stays weak (:where) so a component's selected or focused state still wins;
    the .btn form has to outrank the inversion, the ghost fill and a rail's
    transparent resting fill. Same list as the focus ring rule above. */
-html[data-look="yorha"] :where(.wrap.tw > .rail, .picks-head, .card > h3:first-child, .faq > h2, .public-prose h2, .modal > header, dialog.cryptobox:not(.update-notes) header, .mhead, .gm-rail, .keep-head, .routine-advice > summary, .language-picker .rail, .admin-page .ui-panel > header, .events > header) button:hover:where(:not(:disabled)) { background: var(--rail-hover); color: var(--rail-fg); }
-html[data-look="yorha"] :is(.wrap.tw > .rail, .picks-head, .card > h3:first-child, .faq > h2, .public-prose h2, .modal > header, dialog.cryptobox:not(.update-notes) header, .mhead, .gm-rail, .keep-head, .routine-advice > summary, .language-picker .rail, .admin-page .ui-panel > header, .events > header) .btn:not(.link):hover:not(:disabled) { background: var(--rail-hover); color: var(--rail-fg); border-color: var(--rail-fg); }
+html[data-look="yorha"] :where(.wrap.tw > .rail, .picks-head, .card > h3:first-child, .faq > h2, .public-prose h2, .modal > header, dialog.cryptobox:not(.update-notes) header, .mhead, .gm-rail, .keep-head, .routine-advice > summary, .language-picker .rail, .admin-dashboard .ui-panel > header) button:hover:where(:not(:disabled)) { background: var(--rail-hover); color: var(--rail-fg); }
+html[data-look="yorha"] :is(.wrap.tw > .rail, .picks-head, .card > h3:first-child, .faq > h2, .public-prose h2, .modal > header, dialog.cryptobox:not(.update-notes) header, .mhead, .gm-rail, .keep-head, .routine-advice > summary, .language-picker .rail, .admin-dashboard .ui-panel > header) .btn:not(.link):hover:not(:disabled) { background: var(--rail-hover); color: var(--rail-fg); border-color: var(--rail-fg); }
 
 /* Item art for the Visual list display: an ink duotone that sits in the
    paper (multiply) or glows faintly from the bench (screen), never a colour
