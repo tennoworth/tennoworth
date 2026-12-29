@@ -54,7 +54,8 @@ export function readPromptState(store: SettingsStore): PromptState {
   return state;
 }
 
-export function promptDue(state: PromptState, policy: PromptPolicy, now: number): boolean {
+/** Whether the prompt is due by its own schedule, whatever else was asked. */
+export function ownDue(state: PromptState, policy: PromptPolicy, now: number): boolean {
   const record = state.prompts[policy.id] ?? { asks: 0 };
   const earlier = policy.replaces && state.prompts[policy.replaces.id];
   const refused = policy.replaces && earlier && !earlier.done && earlier.asks >= policy.replaces.asks;
@@ -65,9 +66,11 @@ export function promptDue(state: PromptState, policy: PromptPolicy, now: number)
   } else if (record.done || record.asks >= (refused ? 1 : policy.maxAsks)) return false;
   if (state.first_seen === undefined || now - state.first_seen < policy.delayDays * DAY) return false;
   if (state.launches < policy.minLaunches) return false;
-  if (state.last_ask !== undefined && now - state.last_ask < GLOBAL_GAP_DAYS * DAY) return false;
   return record.last_ask === undefined || now - record.last_ask >= policy.gapDays * DAY;
 }
+
+export const promptDue = (state: PromptState, policy: PromptPolicy, now: number): boolean =>
+  ownDue(state, policy, now) && (state.last_ask === undefined || now - state.last_ask >= GLOBAL_GAP_DAYS * DAY);
 
 export const withLaunch = (state: PromptState, now: number): PromptState =>
   ({ ...state, first_seen: state.first_seen ?? now, launches: state.launches + 1 });

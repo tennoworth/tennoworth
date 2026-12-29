@@ -1,5 +1,5 @@
 import type { SettingsStore } from '../../contracts/state-store';
-import { promptDue, readPromptState, withAsk, withDone, withLaunch, type PromptPolicy, type PromptState } from './prompts';
+import { ownDue, promptDue, readPromptState, withAsk, withDone, withLaunch, type PromptPolicy, type PromptState } from './prompts';
 
 /** One app launch's view of the optional prompts: at most one is asked, and
  *  showing it is what counts as an ask - ignoring it is the same as Not now. */
@@ -48,15 +48,18 @@ export class PromptSession {
    *  up unseen, so one asks when it next appears. */
   hold(on: boolean): void { this.#held = on; }
 
-  /** Asks a due prompt somewhere other than its banner, which then stays away
-   *  for this launch. It counts as an ask only once `seen` says the player was
-   *  there. False when this launch has asked something or it is not due. */
+  /** Asks a prompt inside something the player is shown anyway, so its own
+   *  schedule applies but not the week between asks, and another question may
+   *  be open. It counts as an ask only once `seen` says the player was there.
+   *  False when it is not due or this launch has already asked it. */
   take(id: string): boolean {
     const policy = this.order.find((candidate) => candidate.id === id);
     const now = this.now();
-    if (!policy || this.current !== null || !this.#launched || this.#notes !== 'settled' || !promptDue(this.#state, policy, now)) return false;
-    this.current = id;
-    this.hidden = true;
+    if (!policy || this.current === id || this.#taken === id || !this.#launched || this.#notes !== 'settled' || !ownDue(this.#state, policy, now)) return false;
+    if (this.current === null) {
+      this.current = id;
+      this.hidden = true;
+    }
     this.#taken = id;
     return true;
   }
