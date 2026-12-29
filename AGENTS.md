@@ -8,24 +8,16 @@ inventory locally (PC-only by nature), and its longer-term direction is a
 quiet, read-only in-game helper: it observes game events and suggests, and
 never injects input.
 
-Detailed rules live in per-domain files. Read the one for the area you are about
-to edit **before** you edit it, and update it in the same change that
-invalidates it:
+Detailed rules sit beside the code they cover. Before you edit an area, read its
+file and the ones above it, and update them in the change that invalidates them:
 
-- [`rust/AGENTS.md`](rust/AGENTS.md) - Rust workspace: crate boundaries,
-  cross-crate invariants, Rust hygiene.
-- [`rust/wfm-scrape/AGENTS.md`](rust/wfm-scrape/AGENTS.md) - DE ingest and the
-  host market pipeline.
-- [`rust/wfm-trading/AGENTS.md`](rust/wfm-trading/AGENTS.md) - authentication,
-  order semantics, pending-plan files.
-- [`rust/game-acquisition/AGENTS.md`](rust/game-acquisition/AGENTS.md) - process
-  detection and the memory scan.
-- [`rust/wfm-client/AGENTS.md`](rust/wfm-client/AGENTS.md) - WFM transport:
-  headers, user agent, request budgets, retry and backoff.
-- [`frontend/AGENTS.md`](frontend/AGENTS.md) - Svelte 5 + Vite frontend
-  (desktop, overlay, and informational site).
-- [`scripts/AGENTS.md`](scripts/AGENTS.md) - release, CSP, probe and
-  deployment tools, and how these instruction files are maintained.
+- [`rust/AGENTS.md`](rust/AGENTS.md) - Rust workspace. It links the files for
+  market rules, the desktop app, the host pipeline, trading, the memory scan and
+  WFM transport.
+- [`frontend/AGENTS.md`](frontend/AGENTS.md) - the Svelte frontend. It links the
+  files for adapters, orders and translated text.
+- [`scripts/AGENTS.md`](scripts/AGENTS.md) - release, CSP, probe and deployment
+  tools, and how these instruction files are maintained.
 
 `AGENTS.local.md` is a gitignored, machine-local overlay (host names, paths,
 environment quirks). Read it explicitly after the applicable instruction files
@@ -33,15 +25,12 @@ when it exists; a worktree reads the main checkout's copy. Never put that kind
 of detail in a tracked file.
 
 Maintainer material - knowledge, procedures, plans - lives in the **maintainer
-home**: the `.planning/` directory of the main checkout, a local Git repository
-of its own that this repository ignores. Its path is `.planning/` under the
-first entry of `git worktree list`. Read `knowledge/INDEX.md` there before
-maintainer work. When you learn a durable maintainer fact, record it in
-`.planning/knowledge/` following `.planning/README.md` (one fact per file,
-listed in the index, with a line in `.planning/knowledge/log.md`). Procedures are
-`skills/<task>/SKILL.md`; if a requested skill is missing, say so rather than
-substituting another. A contributor checkout has no maintainer home, and
-nothing here depends on it.
+home**: `.planning/` under the first entry of `git worktree list`, a local Git
+repository of its own that this one ignores. Read `knowledge/INDEX.md` there
+before maintainer work, and record durable maintainer facts there following its
+`README.md`. Procedures are `skills/<task>/SKILL.md`; if a requested skill is
+missing, say so rather than substituting another. A contributor checkout has no
+maintainer home, and nothing here depends on it.
 
 ## Required design reference for UI work
 
@@ -56,15 +45,11 @@ living styleguide together when extending a pattern. `rust/AGENTS.md` and
 ## Repository is the public surface
 
 The GitHub repo carries source, user documentation, packaging recipes and CI -
-nothing else. Research, audits, plans, and maintainer or host operations
-runbooks live in the maintainer home, never in `docs/` or another tracked path.
-A procedure CONTRIBUTING tells a contributor to follow belongs here; a note only
-the maintainer needs does not. `bun scripts/check-public-surface.ts` is the
-gate: it fails when ignored internal material is tracked, when a `docs/`
-document is linked from nowhere outside `docs/`, and when an image under
-`docs/` is referenced by no tracked file. If maintainer material reaches
-a commit, remove the commits and rebuild the branch - a removal commit leaves
-the text in history.
+nothing else. Research, audits, plans, and maintainer or host runbooks live in the
+maintainer home, never in a tracked path. A procedure CONTRIBUTING tells a
+contributor to follow belongs here. `bun scripts/check-public-surface.ts` is the
+gate. If maintainer material reaches a commit, rebuild the branch without it - a
+removal commit leaves the text in history.
 
 ## Where things live
 
@@ -78,20 +63,17 @@ shape, dependency direction, native responsibilities, and stored identifiers.
 required evidence and check commands. Use focused checks while editing and the
 complete applicable set before pushing.
 
-`develop` is the integration branch; `github` is the authoritative remote for
-maintainer checkouts and the only one to push from them. Branch off `develop`,
-open the PR against `develop`, and fetch before branching or pushing. `main` is
-production and auto-deploys: promotion requires explicit authorization and the
-path in [docs/releasing.md](docs/releasing.md). Hotfixes branch from `main`,
-merge to `main`, then `main` merges back into `develop` immediately. Fetching is
-not verification: confirm divergence with
-`git rev-list --left-right --count develop...github/develop`. Pull requests
-enter `develop` through its merge queue (`gh pr merge <n>`, never `--admin`), so
-each lands only after its gates pass on the current tip. A red `develop` stops the line: the maintainer
-moves its fix to the front of the queue (or removes the entries ahead of it),
-since every group behind a red tip fails. Live ruleset IDs
-are in [docs/github-rulesets/](docs/github-rulesets/); check live settings when
-a task depends on them.
+`develop` is the integration branch and `github` the only remote to push to from a
+maintainer checkout. Fetch, branch off `develop`, and open the PR against it.
+Pull requests enter through its merge queue (`gh pr merge <n>`, never `--admin`).
+A red `develop` stops the line: every group behind a red tip fails, so its fix
+goes to the front of the queue.
+
+`main` is production and auto-deploys: promotion requires explicit authorization
+and the path in [docs/releasing.md](docs/releasing.md). Hotfixes branch from
+`main`, merge to `main`, then `main` merges back into `develop` immediately.
+Ruleset copies are in [docs/github-rulesets/](docs/github-rulesets/); check the
+live settings when a task depends on them.
 
 ## Multi-agent / delegation rules
 
@@ -142,30 +124,23 @@ a task depends on them.
   symptoms; read the source to see whether the cause is still there.
 - **Confirm a pinned action SHA declares every input you pass**; an undeclared
   one is silently ignored.
-- **Comments explain business logic, and nothing else.** Every kind counts:
-  line, block, Rust doc, TSDoc, Svelte markup and `#` comments. A comment
-  belongs only where it explains Warframe game rules and data, market and
-  trading rules (WFM order semantics, pricing rationale, why a threshold has
-  its value, what the player sees), or a constraint a WFM, DE or game-side
-  contract imposes. Technical rationale - concurrency, platform quirks,
-  toolchain, test seams - goes in the commit message or pull request, into a
-  test that fails when it is broken, or, when no test can reach it, into the
-  domain `AGENTS.md` beside the code (`docs/ci.md` for
-  `.github/`); a comment that restates the code, explains mechanics or records
-  history does not stay. These are kept regardless: directives, lint
-  `reason`s, `// SAFETY:` notes, license headers, version labels beside pinned
-  SHAs, and comments a script or test reads.
+- **Comments explain business logic, and nothing else**, in every form: line,
+  block, Rust doc, TSDoc, markup and `#`. That means Warframe game rules and data,
+  market and trading rules (order semantics, why a threshold has its value, what
+  the player sees), and constraints a WFM, DE or game-side contract imposes.
+  Technical rationale goes in the commit message, into a test that fails when it
+  is broken, or, when no test can reach it, into the domain's `AGENTS.md`
+  (`docs/ci.md` for `.github/`). Kept regardless: directives, lint `reason`s,
+  `// SAFETY:` notes, license headers, version labels beside pinned SHAs, and
+  comments a script or test reads.
 - **No backwards-compat shims** for code that hasn't shipped. Shipped stored
   data is different: see "Stored and host identifiers" in architecture.md.
 - **Verify in the actual runtime.** Browser changes → the dev server or
   Playwright; native changes → run the app. Type checks and test suites verify
   code, not features.
-- **Automated assistance is invisible in project artifacts.** Never mention
-  an LLM, coding agent, assistant, model, vendor, or automated generation in
-  commit messages, authorship or co-author trailers, pull requests, issues,
-  reviews, changelogs, release notes, code comments, generated files, or any
-  other repository or collaboration artifact. Write every artifact solely in
-  terms of the change and its rationale, with ordinary human authorship. This
-  forbids provenance and self-attribution, not discussion of AI where AI is the
-  subject. `scripts/check-attribution.ts` gates commit messages and pull
-  request bodies.
+- **Automated assistance is invisible in project artifacts.** Never mention a
+  model, assistant, agent, vendor or automated generation in commits, trailers,
+  pull requests, issues, reviews, changelogs, release notes, comments, generated
+  files or any other artifact. Describe the change and its rationale, with ordinary
+  human authorship. AI may be discussed where it is the subject.
+  `scripts/check-attribution.ts` gates commit messages and pull request bodies.

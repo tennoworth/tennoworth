@@ -11,8 +11,7 @@ say:
 - `deploy-layout.test.ts` covers ../deploy/, whose scripts must preserve live
   data. On the host it lives under `/srv/wfm/data`, never in the checkout
   (../docs/architecture.md, "Data and failure boundaries").
-- `sync-csp.ts` writes every Content-Security-Policy copy; read "CSP & headers" in
-  ../frontend/AGENTS.md before changing it.
+- `sync-csp.ts`: see [CSP](#csp).
 - `build-icons.ts --raster`: CI cannot rasterise, so commit the PNG/ICO/ICNS files
   with their SVGs.
 - `lib/repo.ts` holds the repository root, `read`, `fail` and the git-index
@@ -42,10 +41,28 @@ say:
   minisign or the Tauri Linux packages uses the composite actions ../docs/ci.md
   lists, not `apt-get`.
 
+## CSP
+
+- Edit the directives only in `sync-csp.ts`, then run `bun run csp` from
+  `frontend/`. The prebuild fails when a copy drifted.
+- The hosted `connect-src` is `self`: the site calls no loopback or third party.
+  The desktop adds only the Tauri IPC scheme, because Rust fetches remote data.
+- `script-src` carries `'wasm-unsafe-eval'` for the view rules on the site and
+  desktop; the dashboard keeps plain `'self'`.
+- Cloudflare serves the site's headers from `public/_headers` and the box's Caddy
+  serves the same set for the data paths; `cloudflare-web.test.ts` keeps them equal.
+- The desktop policy is in `rust/tennoworth-desktop/tauri.conf.json`. `style-src` is
+  excluded from Tauri's rewriting (`dangerousDisableAssetCspModification`): a hash
+  there would switch off `'unsafe-inline'`, which Svelte's inline styles need.
+- The desktop build removes the hosted meta CSP, so the webview enforces one
+  policy, not the intersection of two.
+
 ## Maintaining the instruction files
 
 The `AGENTS.md` files are tracked project policy with one owner per rule: a
-file links to the owner instead of restating it. Keep a line only if someone
+file links to the owner instead of restating it. A domain's file sits beside its
+code and is linked from its parent's file, so an edit reads only what it needs;
+split one that covers two domains. Keep a line only if someone
 would get it wrong without it. A rule a test or script enforces, or a
 description of what the code does, does not belong here: delete the prose when
 the check lands. `check-agent-instructions.ts` verifies links, reachability and
