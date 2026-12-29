@@ -1,0 +1,183 @@
+{
+  "name": "a listing in the wrong version holds back no copies of the other (L3)",
+  "input": {
+    "recipes": {},
+    "orders": [
+      {
+        "id": "grip-c",
+        "slug": "grip",
+        "quantity": 3,
+        "subtype": "crafted",
+        "created_at": 0
+      },
+      {
+        "id": "stock-c",
+        "slug": "stock",
+        "quantity": 2,
+        "subtype": "crafted",
+        "created_at": 0
+      }
+    ],
+    "items": {
+      "grip": {
+        "subtypes": [
+          "crafted",
+          "blueprint"
+        ],
+        "scanned": true,
+        "named": true
+      },
+      "stock": {
+        "subtypes": [
+          "crafted",
+          "blueprint"
+        ],
+        "scanned": true,
+        "named": true
+      }
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "grip|blueprint",
+        "slug": "grip",
+        "count": 3,
+        "subtype": "blueprint",
+        "leveled": 0
+      },
+      {
+        "key": "stock|blueprint",
+        "slug": "stock",
+        "count": 3,
+        "subtype": "blueprint",
+        "leveled": 0
+      },
+      {
+        "key": "stock|crafted",
+        "slug": "stock",
+        "count": 2,
+        "subtype": "crafted",
+        "leveled": 0
+      }
+    ],
+    "evidence": {
+      "kind": "watched"
+    },
+    "started_at": 10000000,
+    "unresolved": 0
+  },
+  "expect": {
+    "kept_listings": [],
+    "items": {
+      "grip": {
+        "owned": 3,
+        "protected": 0,
+        "estimated": 3,
+        "listed": 0,
+        "available": 3
+      },
+      "stock": {
+        "owned": 5,
+        "protected": 0,
+        "estimated": 5,
+        "listed": 2,
+        "available": 3
+      }
+    },
+    "rows": {
+      "grip|blueprint": {
+        "identity": "listable",
+        "free": 3,
+        "own_listed": 0,
+        "estimated": 3
+      },
+      "stock|blueprint": {
+        "identity": "listable",
+        "free": 3,
+        "own_listed": 0,
+        "estimated": 3
+      },
+      "stock|crafted": {
+        "identity": "listable",
+        "free": 0,
+        "own_listed": 2,
+        "estimated": 2
+      }
+    },
+    "protectable": [
+      "grip",
+      "stock"
+    ],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "grip",
+            "quantity": 3,
+            "subtype": "blueprint"
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "grip",
+            "quantity": 4,
+            "subtype": "blueprint"
+          }
+        ],
+        "ok": false
+      },
+      {
+        "send": [
+          {
+            "slug": "grip",
+            "quantity": 1,
+            "subtype": "crafted"
+          }
+        ],
+        "ok": false
+      },
+      {
+        "send": [
+          {
+            "slug": "stock",
+            "quantity": 3,
+            "subtype": "blueprint"
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "stock",
+            "quantity": 2,
+            "subtype": "crafted"
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "stock",
+            "quantity": 3,
+            "subtype": "crafted"
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {}
+}

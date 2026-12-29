@@ -12,7 +12,7 @@ never add a second calculation beside it.
 - **An item sold in versions is never listed without one.** A part's version
   (blueprint or crafted) comes from its game path in `inventory::resolve_path`.
   `check_send` and `wfm-trading`'s `plan_subtype` both refuse a send that names
-  none; never fill in a default. Set counts and set verdicts read only rows
+  none; never fill in a default (a mod's `regular` card aside). Set counts and set verdicts read only rows
   without a subtype: no set in the snapshot has a part sold in versions, and one
   that did would need its version carried through both.
 - **What an item is worth has one owner: `math::sell_priority::sale_value`**, the

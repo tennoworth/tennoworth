@@ -1806,17 +1806,17 @@ mod tests {
                 })
             };
             let base = |slug: &str| {
-                let version = input
-                    .rows
-                    .iter()
-                    .find(|row| row.slug == slug)
-                    .and_then(|row| row.subtype.as_deref());
-                match version {
-                    _ if fish(slug) => format!("{FISH}{slug}Item"),
-                    Some("blueprint") => format!("/Lotus/Types/Recipes/Test/{slug}Blueprint"),
-                    Some("crafted") => format!("/Lotus/Types/Recipes/Test/{slug}"),
-                    _ => format!("/Lotus/Test/{slug}"),
+                if fish(slug) {
+                    format!("{FISH}{slug}Item")
+                } else {
+                    format!("/Lotus/Test/{slug}")
                 }
+            };
+            // A part's blueprint and the built part have a path each.
+            let part = |row: &market_domain::holdings::HeldRow| match row.subtype.as_deref()? {
+                "blueprint" => Some(format!("/Lotus/Types/Recipes/Test/{}Blueprint", row.slug)),
+                "crafted" => Some(format!("/Lotus/Types/Recipes/Test/{}", row.slug)),
+                _ => None,
             };
             // The rows a game scan can hold: a market item, a size priced apart.
             let native = |row: &market_domain::holdings::HeldRow| {
@@ -1839,7 +1839,14 @@ mod tests {
             let paths: serde_json::Map<_, _> = input
                 .items
                 .keys()
-                .map(|slug| (base(slug), serde_json::json!({"name": slug, "slug": slug})))
+                .map(|slug| (base(slug), slug))
+                .chain(
+                    input
+                        .rows
+                        .iter()
+                        .filter_map(|row| Some((part(row)?, &row.slug))),
+                )
+                .map(|(path, slug)| (path, serde_json::json!({"name": slug, "slug": slug})))
                 .collect();
             let sets: serde_json::Map<_, _> = input
                 .recipes
@@ -1876,19 +1883,16 @@ mod tests {
             )
             .unwrap();
             let size = |subtype: &str| {
-                market_domain::inventory::fish_size_index(subtype)
-                    .map_or("", |size| ["", "Medium", "Large"][size])
+                ["", "Medium", "Large"][market_domain::inventory::fish_size_index(subtype).unwrap()]
             };
             let scanned: Vec<_> = input
                 .rows
                 .iter()
                 .filter(|row| row.rank.is_none() && native(row))
                 .map(|row| SnapshotItem {
-                    slug: format!(
-                        "{}{}",
-                        base(&row.slug),
-                        row.subtype.as_deref().map_or("", size)
-                    ),
+                    slug: part(row).unwrap_or_else(|| {
+                        base(&row.slug) + row.subtype.as_deref().map_or("", size)
+                    }),
                     count: i64::from(row.count),
                     leveled: i64::from(row.leveled),
                 })

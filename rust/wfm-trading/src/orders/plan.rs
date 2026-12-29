@@ -869,17 +869,25 @@ pub fn index_existing_orders(decoded: &DecodedOrders) -> BTreeMap<OrderKey, Exis
     out
 }
 
+/// The variant of a mod that also comes as an Atragraph card. The two play the
+/// same and the scan cannot tell them apart, so a mod named without a variant
+/// is the regular one, as nearly every copy is.
+const REGULAR_MOD: &str = "regular";
+
 /// The subtype an order for this item carries: none for an item without
 /// versions, the only one for an item with one, else the one the item names.
-/// Never a guess between several.
+/// Never a guess between several, a mod's card aside.
 fn plan_subtype(item: &PlanItem, cat: &WfmCatalogItem) -> Result<Option<String>, String> {
     match (item.subtype.as_ref(), cat.subtypes.as_slice()) {
         (_, []) => Ok(None),
         (Some(named), listed) if listed.contains(named) => Ok(Some(named.clone())),
         (None, [only]) => Ok(Some(only.clone())),
+        (None, listed) if cat.max_rank.is_some() && listed.iter().any(|s| s == REGULAR_MOD) => {
+            Ok(Some(REGULAR_MOD.into()))
+        }
         (_, listed) => Err(format!(
             "{} is sold on warframe.market as {}, and this listing does not say which. \
-             Nothing was sent. List it on warframe.market instead.",
+             It was not sent. Scan again and list it from Sell, or list it on warframe.market.",
             cat.display_name,
             listed.join(" or ")
         )),
@@ -2209,6 +2217,24 @@ mod tests {
         assert!(result.message.unwrap().contains("divide quantity"));
         assert!(result.order_id.is_none());
         assert!(result.action.is_none());
+    }
+
+    /// Streamline, Vitality, Serration and others also come as Atragraph cards,
+    /// which no scan names.
+    #[test]
+    fn a_mod_with_an_atragraph_card_is_listed_as_the_regular_one() {
+        for listed in [["regular", "atragraph"], ["atragraph", "regular"]] {
+            let cat = cat("Streamline", Some(5), &listed);
+            let item = plan_item("streamline", Some(5), None);
+            assert_eq!(build_order_body(&item, &cat).unwrap()["subtype"], "regular");
+            let key = plan_item_key(&item, &cat).unwrap();
+            assert_eq!(key.subtype.as_deref(), Some("regular"));
+            let named = plan_item("streamline", Some(5), Some("atragraph"));
+            assert_eq!(
+                build_order_body(&named, &cat).unwrap()["subtype"],
+                "atragraph"
+            );
+        }
     }
 
     /// The refusal comes before the account's orders are read, so nothing

@@ -571,6 +571,28 @@ fn recipe<'a>(input: &'a HoldingsInput, set: &str) -> Result<&'a BTreeMap<String
     }
 }
 
+/// How many of the item's scanned copies an unranked order can use up. A
+/// blueprint listing takes no built part and a crafted one no blueprint, so
+/// such an order takes only copies held in its own version: one put up in the
+/// wrong version must not hold back the copies it does not describe.
+fn copies_taken(input: &HoldingsInput, order: &Listing) -> u32 {
+    let version = order
+        .subtype
+        .as_deref()
+        .filter(|s| crate::inventory::is_build_version(s) && !is_set(&order.slug))
+        .filter(|s| priced_variant(&input.items, &order.slug, s));
+    let Some(version) = version else {
+        return order.quantity;
+    };
+    order.quantity.min(sum(input
+        .rows
+        .iter()
+        .filter(|row| {
+            row.rank.is_none() && row.slug == order.slug && row.subtype.as_deref() == Some(version)
+        })
+        .map(|row| row.count.saturating_sub(unavailable(input, row)))))
+}
+
 fn listed(input: &HoldingsInput, orders: &[Listing]) -> Result<Listed, String> {
     let mut listed = Listed::default();
     for order in orders {
@@ -609,8 +631,9 @@ fn listed(input: &HoldingsInput, orders: &[Listing]) -> Result<Listed, String> {
         } else {
             &single
         };
+        let taken = copies_taken(input, order);
         for (part, count) in parts {
-            let quantity = order.quantity.checked_mul(*count).ok_or(LISTED_LIMIT)?;
+            let quantity = taken.checked_mul(*count).ok_or(LISTED_LIMIT)?;
             add(listed.items.entry(part.clone()).or_default(), quantity)?;
         }
     }
@@ -1124,7 +1147,7 @@ impl SendRefusal {
         match self {
             Self::Orders(message) | Self::Recipe(message) => message.clone(),
             Self::Identity => "Only confirmed items can be listed from here. Review the item identity before listing.".into(),
-            Self::UnknownVariant { slug } => format!("{slug}: warframe.market sells this in more than one version (blueprint or crafted, or by size), and the scan does not say which one you have. List it on warframe.market instead."),
+            Self::UnknownVariant { slug } => format!("{slug}: warframe.market sells this in more than one version (blueprint or crafted, or by size), and the scan does not say which one you have. Scan again and list it from Sell, or list it on warframe.market."),
             Self::NoScan => "Scan inventory before listing.".into(),
             Self::NoRankedCopies { slug, rank } => format!(
                 "{slug} rank {rank}: no confirmed ranked copies for this listing. Scan again."

@@ -511,6 +511,12 @@ fn fish_size(path: &str) -> Option<(String, usize)> {
 const BLUEPRINT: &str = "blueprint";
 const CRAFTED: &str = "crafted";
 
+/// Whether a subtype says blueprint or built part, rather than a relic's
+/// refinement or a fish's size.
+pub fn is_build_version(subtype: &str) -> bool {
+    [BLUEPRINT, CRAFTED].contains(&subtype)
+}
+
 const RECIPES_ROOT: &str = "/Lotus/Types/Recipes/";
 
 /// The version of a part a path is. The game keeps a part's blueprint and the
