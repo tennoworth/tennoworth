@@ -550,6 +550,9 @@ struct Listed {
     own: BTreeMap<String, u32>,
     own_variants: BTreeMap<String, BTreeMap<String, u32>>,
     ranked: BTreeMap<String, BTreeMap<u32, u32>>,
+    /// Of `ranked`, the orders a ranked row's send replaces: not an Atragraph
+    /// listing, which uses up copies but is another order.
+    own_ranked: BTreeMap<String, BTreeMap<u32, u32>>,
 }
 
 const LISTED_LIMIT: &str = "Listed quantity exceeds supported limits.";
@@ -597,15 +600,11 @@ fn listed(input: &HoldingsInput, orders: &[Listing]) -> Result<Listed, String> {
     let mut listed = Listed::default();
     for order in orders {
         if let Some(rank) = order.rank.filter(|rank| *rank > 0) {
-            add(
-                listed
-                    .ranked
-                    .entry(order.slug.clone())
-                    .or_default()
-                    .entry(rank)
-                    .or_default(),
-                order.quantity,
-            )?;
+            let own = order.subtype.is_none().then_some(&mut listed.own_ranked);
+            for ranks in std::iter::once(&mut listed.ranked).chain(own) {
+                let slot = ranks.entry(order.slug.clone()).or_default();
+                add(slot.entry(rank).or_default(), order.quantity)?;
+            }
             continue;
         }
         // A send replaces the order with its own subtype: none for most
@@ -1062,7 +1061,7 @@ fn share(
         let identity = identity(input, row);
         let own_listed = listed.map(|l| match (row.rank, row.subtype.as_deref()) {
             (Some(rank), _) => l
-                .ranked
+                .own_ranked
                 .get(&row.slug)
                 .and_then(|ranks| ranks.get(&rank))
                 .copied()

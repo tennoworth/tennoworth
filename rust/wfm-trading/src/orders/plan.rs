@@ -23,7 +23,7 @@ use crate::time::chrono_now_iso;
 use market_domain::limits::{
     MAX_PER_TRADE, MAX_PLAN_ITEMS, MAX_PLATINUM, MIN_PLATINUM, SLUG_MISMATCH_RATIO,
 };
-use market_domain::orders::{NormalizedOrder, OrderRow, OrderSide};
+use market_domain::orders::{NormalizedOrder, OrderRow, OrderSide, REGULAR_MOD};
 use market_domain::trade_session::listing_lot;
 
 /// Resets a plan-in-flight flag on scope exit (including early return and
@@ -868,11 +868,6 @@ pub fn index_existing_orders(decoded: &DecodedOrders) -> BTreeMap<OrderKey, Exis
     }
     out
 }
-
-/// The variant of a mod that also comes as an Atragraph card. The two play the
-/// same and the scan cannot tell them apart, so a mod named without a variant
-/// is the regular one, as nearly every copy is.
-const REGULAR_MOD: &str = "regular";
 
 /// The subtype an order for this item carries: none for an item without
 /// versions, the only one for an item with one, else the one the item names.

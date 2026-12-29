@@ -105,6 +105,11 @@ pub trait ItemConstraints {
     fn accepts(&self, item_id: &str, rank: Option<u64>, subtype: Option<&str>) -> bool;
 }
 
+/// The variant of a mod that also comes as an Atragraph card. The two play the
+/// same and the scan cannot tell them apart, so a mod named without a variant
+/// is the regular one, as nearly every copy is.
+pub const REGULAR_MOD: &str = "regular";
+
 /// One of the account's own sell orders, the single reading every surface
 /// projects from. Rank and subtype are kept as the market states them: a
 /// reader that buckets ranks differently says so in its projection
@@ -233,7 +238,8 @@ impl OwnSellOrder {
     /// of an item without ranks), so rank 0 becomes `None` here. This is the
     /// only place a read of the account's orders maps it. Other inputs map it on
     /// their own: the listings sent, holdings' own filters, the trade checks'
-    /// buckets.
+    /// buckets. A mod listed as [`REGULAR_MOD`] becomes one without a variant,
+    /// as its row and its send are; an Atragraph listing stays its own.
     pub fn holding(&self) -> Result<crate::holdings::Listing, String> {
         let rank = self
             .rank
@@ -241,10 +247,11 @@ impl OwnSellOrder {
             .map(u32::try_from)
             .transpose()
             .map_err(|_| "An existing order has an invalid rank.")?;
+        let regular = |subtype: &String| self.rank.is_some() && subtype == REGULAR_MOD;
         Ok(crate::holdings::Listing {
             id: self.id.clone(),
             slug: self.slug.clone(),
-            subtype: self.subtype.clone(),
+            subtype: self.subtype.clone().filter(|subtype| !regular(subtype)),
             rank,
             quantity: self.quantity,
             created_at: self.created_at,
@@ -273,6 +280,34 @@ mod tests {
 
     fn slug_of(item_id: &str) -> Option<String> {
         (item_id != "unknown").then(|| format!("{item_id}_slug"))
+    }
+
+    #[test]
+    fn a_regular_mod_listing_is_the_one_a_send_without_a_variant_replaces() {
+        let book = own_sell_book(
+            vec![
+                sell("a", "mod", Some(0), Some("regular")),
+                sell("b", "mod", Some(5), Some("regular")),
+                sell("c", "mod", Some(5), Some("atragraph")),
+                sell("d", "part", None, Some("blueprint")),
+            ],
+            slug_of,
+        );
+        let counted: Vec<_> = book
+            .holdings()
+            .unwrap()
+            .into_iter()
+            .map(|listing| (listing.rank, listing.subtype))
+            .collect();
+        assert_eq!(
+            counted,
+            [
+                (None, None),
+                (Some(5), None),
+                (Some(5), Some("atragraph".into())),
+                (None, Some("blueprint".into())),
+            ]
+        );
     }
 
     #[test]
