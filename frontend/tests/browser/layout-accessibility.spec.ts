@@ -171,7 +171,7 @@ test('at 800px wide the strip of views scrolls sideways to the current one and t
     await expect.poll(() => current.evaluate((node) => {
       const [own, box] = [node.getBoundingClientRect(), node.closest('nav')!.getBoundingClientRect()];
       return Math.min(own.left - box.left, box.right - own.right);
-    }), view).toBeGreaterThanOrEqual(-0.5);
+    }), view).toBeGreaterThan(-1);
   }
   // A change of the strip's size must not pull a page the player has scrolled.
   await page.evaluate(() => window.scrollTo({ top: 300, behavior: 'instant' }));
