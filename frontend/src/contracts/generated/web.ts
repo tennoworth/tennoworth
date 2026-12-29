@@ -494,11 +494,11 @@ export type HealthReport = { issues: Array<HealthIssue>, summary: HealthSummary,
  */
 ownedChecked: boolean,
 /**
- * Sell listings a live check answered for whose price stayed unjudged:
+ * Ids of the sell listings a live check answered for whose price stayed unjudged:
  * the rule starts from an average or median nobody has for that version.
  * A rule on the lowest ask with nobody else selling is no such gap.
  */
-unjudged: number, };
+unjudged: Array<string>, };
 
 export type HealthRequest = { orders: Array<HealthInput>, prefs: HealthPrefs, };
 
@@ -1005,8 +1005,8 @@ export type RelicTotals = {
  */
 expected: number,
 /**
- * The relics to sell intact that hardly anybody buys, at their asking
- * price: plat the player gets only if a buyer turns up.
+ * The relics to sell intact that hardly anybody buys, at what their rows
+ * count: plat the player gets only if a buyer turns up.
  */
 if_sold: number, };
 

@@ -591,13 +591,22 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   });
   let health: HealthIssue[] = $derived(healthReport.issues);
   let healthSummary = $derived(healthReport.summary);
-  // Sell listings without a live answer: one the last check could not price,
-  // or one listed since it.
-  let livePricesMissing = $derived(orders.filter((o) => {
-    if (o.side === 'buy' || itemSlug(o) === '') return false;
+  function liveUnread(o: OwnOrder): boolean {
     const live = liveForOrder(o);
     return !live || !!live.error;
-  }).length);
+  }
+  /** Why a live check says nothing about a sell listing's price: `unread` when
+   *  it could not price it, or it was listed since; `unjudged` when the
+   *  player's rule has no figure for that version, or the item is not in the
+   *  catalogue to be asked for. */
+  function unpriced(o: OwnOrder): 'unread' | 'unjudged' | null {
+    if (o.side === 'buy') return null;
+    if (itemSlug(o) === '') return 'unjudged';
+    if (liveTop.quotes.size === 0) return null;
+    return liveUnread(o) ? 'unread' : unjudgedIds.has(o.id) ? 'unjudged' : null;
+  }
+  let unjudgedIds = $derived(new Set(healthReport.unjudged));
+  let livePricesMissing = $derived(orders.filter((o) => o.side !== 'buy' && itemSlug(o) !== '' && liveUnread(o)).length);
   // Known while the account's orders are; a refresh under way keeps the last.
   let summary = $derived.by((): OrdersSummary | null =>
     readFrom > 0 && (phase === 'done' || phase === 'loading') ? { live: counts.sell, issues: counts.issues } : null);
@@ -729,17 +738,17 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   });
   let listedValue = $derived(orders.filter((o) => o.side !== 'buy').reduce((a, o) => a + (orderUnitPrice(o.platinum, o.per_trade) ?? 0) * o.quantity, 0));
 
-  // The fix queue: live/scan health issues first, then (only while no live
-  // check has run) the snapshot-drift fallback for the remaining sell orders.
-  // Once a live check has run, Listing health covers the same orders with
-  // exact figures, so the two never show together.
+  // The fix queue: live/scan health issues first, then the snapshot-drift
+  // fallback for the sell orders without a live price. Listing health covers
+  // the others with exact figures, so one order never shows both.
   type QueueRow =
     | { key: string; id: string; name: string; slug: string; kind: 'health'; h: HealthIssue }
     | { key: string; id: string; name: string; slug: string; kind: 'drift'; d: DriftRow };
   let queue = $derived.by((): QueueRow[] => {
     const rows: QueueRow[] = health.map((h) => ({ key: `h:${h.id}:${h.kind}`, id: h.id, name: h.name, slug: h.slug, kind: 'health', h }));
-    if (liveTop.quotes.size === 0) {
-      for (const d of drifted) rows.push({ key: `d:${d.id}`, id: d.id, name: d.name, slug: d.slug, kind: 'drift', d });
+    for (const d of drifted) {
+      const o = orderById(d.id);
+      if (o && liveUnread(o)) rows.push({ key: `d:${d.id}`, id: d.id, name: d.name, slug: d.slug, kind: 'drift', d });
     }
     return rows;
   });
@@ -926,10 +935,11 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     get measured() { return verdicts?.checked ?? { count: 0, of: 0 }; },
     /** Whether a listing was measured against a scan that is evidence. */
     get ownedChecked() { return healthReport.ownedChecked; },
+    /** Whether the last live check answered for any listing on sale. */
+    get livePricesRead() { return orders.some((o) => o.side !== 'buy' && !liveUnread(o)); },
     get livePricesMissing() { return livePricesMissing; },
-    /** Sell listings no live check can judge: the player's rule has no figure
-     *  for that version, or the item is not in the catalogue to be asked for. */
-    get pricesUnjudged() { return healthReport.unjudged + orders.filter((o) => o.side !== 'buy' && itemSlug(o) === '').length; },
+    get pricesUnjudged() { return orders.filter((o) => unpriced(o) === 'unjudged').length; },
+    unpriced,
     /** Why no listing was measured against the scan, when the app says. */
     get uncheckedWhy() { return uncheckedWhy; },
     /** The panel line for `uncheckedWhy`. */
@@ -946,7 +956,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     get counted() { return readFrom > 0; },
     /** Something judged the listings to sell, the only ones checked, or there
      *  are none: no issue then means none found. */
-    get issuesCounted() { return readFrom > 0 && (counts.sell === 0 || (verdicts?.checked.count ?? 0) > 0 || liveTop.quotes.size > 0); },
+    get issuesCounted() { return readFrom > 0 && (counts.sell === 0 || (verdicts?.checked.count ?? 0) > 0 || (liveTop.quotes.size > 0 && orders.some((o) => o.side !== 'buy' && unpriced(o) === null))); },
     get shown() { return shown; },
     get listedValue() { return listedValue; },
     get queue() { return queue; },

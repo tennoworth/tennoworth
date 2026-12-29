@@ -572,6 +572,39 @@ it('hints from the snapshot by the listed version, and not at all without its pr
   expect(c.drifted.map((row) => [row.id, row.suggested]).sort()).toEqual([['blueprint', 8], ['intact', 20]]);
 });
 
+it('keeps the snapshot hint of a listing the live check could not read', async () => {
+  const read = { slug: 'lith_a1_relic', rank: 0, subtype: 'intact', low_sell: 40, top_buy: null, sells: [40], buys: [] };
+  const unread = { slug: 'limb', rank: 0, subtype: 'blueprint', low_sell: null, top_buy: null, sells: [], buys: [], error: 'timed out' };
+  const { controller: c } = priced([intact, blueprint], [read, unread], versions, { basis: 'lowest-ask', offset: 0 });
+  await settle();
+  expect(c.queue.map((row) => row.id).sort()).toEqual(['blueprint', 'intact']);
+  await c.checkLive();
+  flushSync();
+  expect(c.queue.map((row) => [row.id, row.kind])).toEqual([['blueprint', 'drift']]);
+  expect([c.unpriced(blueprint), c.unpriced(intact)]).toEqual(['unread', null]);
+  expect(c.issuesCounted).toBe(true);
+});
+
+it('counts no issues while neither a scan nor a live price judged a listing', async () => {
+  const unread = { slug: 'limb', rank: 0, subtype: 'blueprint', low_sell: null, top_buy: null, sells: [], buys: [], error: 'timed out' };
+  const { controller: c } = priced([blueprint], [unread], versions);
+  await settle();
+  await c.checkLive();
+  flushSync();
+  expect(c.livePricesMissing).toBe(1);
+  expect(c.issuesCounted).toBe(false);
+});
+
+it('counts no issues when the only answered listing has no price to judge it by', async () => {
+  const quote = { slug: radiant.slug, rank: 0, subtype: 'radiant', low_sell: 40, top_buy: null, sells: [40], buys: [] };
+  const { controller: c } = priced([radiant], [quote], versions, { basis: 'median-90d', offset: 0 });
+  await settle();
+  await c.checkLive();
+  flushSync();
+  expect(c.pricesUnjudged).toBe(1);
+  expect(c.issuesCounted).toBe(false);
+});
+
 it('offers no Reprice to another version\'s price after a live check', async () => {
   const quote = (o: OwnOrder) => ({ slug: o.slug, rank: 0, subtype: o.subtype, low_sell: o.platinum, top_buy: null, sells: [o.platinum], buys: [] });
   const { controller: c, updateOrder } = priced([intact, radiant, crafted, blueprint], [intact, radiant, crafted, blueprint].map(quote), versions, { basis: 'median-90d', offset: 0 });

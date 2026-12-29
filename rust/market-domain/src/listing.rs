@@ -18,7 +18,7 @@ use crate::page::{self, deserialize_by_reading};
 use crate::trade_session::listing_trades;
 use serde::Serialize;
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use ts_rs::TS;
 
 /// How far off the reference price a listing must be before it is worth a
@@ -720,10 +720,10 @@ pub struct HealthReport {
     pub summary: HealthSummary,
     /// Whether any sell listing was measured against what the player owns.
     pub owned_checked: bool,
-    /// Sell listings a live check answered for whose price stayed unjudged:
+    /// Ids of the sell listings a live check answered for whose price stayed unjudged:
     /// the rule starts from an average or median nobody has for that version.
     /// A rule on the lowest ask with nobody else selling is no such gap.
-    pub unjudged: usize,
+    pub unjudged: Vec<String>,
 }
 
 /// A scan's stamp is written when its memory walk ends, and the walk takes
@@ -1019,15 +1019,24 @@ pub fn assess_listings(orders: &[HealthInput], prefs: &HealthPrefs) -> HealthRep
         .iter()
         .flat_map(|o| assess_listing(o, prefs))
         .collect();
+    // A live bid above the ask judges the price without the rule's figure.
+    let underbid: HashSet<&str> = issues
+        .iter()
+        .filter(|issue| issue.kind == HealthKind::Underbid)
+        .map(|issue| issue.id.as_str())
+        .collect();
+    let unjudged = orders
+        .iter()
+        .filter(|o| o.side == Some(OrderSide::Sell))
+        .filter(|_| prefs.rule.basis != Some(PriceBasis::LowestAsk))
+        .filter(|o| !underbid.contains(o.id.as_str()))
+        .filter(|o| live_read(o, prefs.rule).is_some_and(|read| read.target.is_none()))
+        .map(|o| o.id.clone())
+        .collect();
     HealthReport {
         summary: summarize(&issues),
         issues,
-        unjudged: orders
-            .iter()
-            .filter(|o| o.side == Some(OrderSide::Sell))
-            .filter(|_| prefs.rule.basis != Some(PriceBasis::LowestAsk))
-            .filter(|o| live_read(o, prefs.rule).is_some_and(|read| read.target.is_none()))
-            .count(),
+        unjudged,
         owned_checked: orders.iter().any(|o| {
             o.side == Some(OrderSide::Sell)
                 && o.verdict.as_ref().is_some_and(|v| v.scanned.is_some())
@@ -1711,6 +1720,7 @@ mod tests {
             .assess()
             .unwrap()
             .unjudged
+            .len()
         };
         let relic = json!({ "median_90d": 20, "vol": 9, "tags": ["relic"] });
         let book = json!({ "low_sell": 40, "sells": [40] });
@@ -1723,7 +1733,10 @@ mod tests {
             0
         );
         let failed = json!({ "sells": [], "error": "timed out" });
-        assert_eq!(unjudged("median-90d", failed, relic), 0);
+        assert_eq!(unjudged("median-90d", failed, relic.clone()), 0);
+        // A buyer bidding more than the ask says the price is too low.
+        let bid = json!({ "low_sell": 60, "sells": [60], "top_buy": 55 });
+        assert_eq!(unjudged("median-90d", bid, relic), 0);
     }
 
     #[test]

@@ -80,11 +80,11 @@
   let checked = $derived(controller.liveTop.phase === 'done');
   let verdict = $derived(fixable ? t('gaming.ordersIssues', { count: fixable })
     : controller.counts.issues ? t('gaming.ordersToCheck', { count: controller.counts.issues })
-    : !checked || !controller.counts.sell || controller.livePricesMissing ? ''
+    : !controller.counts.sell || controller.livePricesMissing ? ''
     : controller.pricesUnjudged ? t('orders.unjudged', { count: controller.pricesUnjudged })
-    : t('gaming.ordersFine'));
+    : checked ? t('gaming.ordersFine') : '');
   let liveProblem = $derived(controller.liveTop.phase === 'error' ? t('orders.liveFailed', { error: controller.liveTop.error ?? '' })
-    : checked && controller.livePricesMissing ? t('gaming.livePricesMissing', { count: controller.livePricesMissing }) : null);
+    : checked && controller.livePricesMissing ? t('orders.livePricesMissing', { count: controller.livePricesMissing }) : null);
   let retrying = $state<string | null>(null);
   let liveNotice = $derived(checking ? retrying : liveProblem);
   async function checkPrices() {
@@ -141,6 +141,7 @@
               <span class="gm-main">
                 <span class="gm-name">{issue.name}{#if tier}<span class="gm-sub">{' · '}{tier}</span>{/if}</span>
                 <span class="gm-sub">{controller.healthWhy(issue)}</span>
+                {#if listed}{@render noPrice(listed)}{/if}
               </span>
               <span class="gm-verb">{controller.healthConfirmId === issue.id ? t('orders.confirm') : controller.healthAction(issue)}</span>
             </button>
@@ -150,6 +151,7 @@
               <span class="gm-main">
                 <span class="gm-name">{issue.name}{#if tier}<span class="gm-sub">{' · '}{tier}</span>{/if}</span>
                 <span class="gm-sub">{controller.healthWhy(issue)}</span>
+                {#if listed}{@render noPrice(listed)}{/if}
               </span>
               <span class="gm-verb">{t('orders.action.keepRules')}</span>
             </button>
@@ -159,6 +161,7 @@
               <span class="gm-main">
                 <span class="gm-name">{issue.name}{#if tier}<span class="gm-sub">{' · '}{tier}</span>{/if}</span>
                 <span class="gm-sub">{controller.healthWhy(issue)}</span>
+                {#if listed}{@render noPrice(listed)}{/if}
               </span>
             </div>
           {/if}
@@ -180,6 +183,8 @@
 
 {#snippet showAll()}<button type="button" class="gm-action" data-show-all data-pad-default={unseen.length ? undefined : ''} onclick={onshowall}>{t('gaming.showAllOrders')}</button>{/snippet}
 
+{#snippet noPrice(order: OwnOrder)}{const why = $derived(controller.unpriced(order))}{#if why}<span class="gm-sub">{t(why === 'unread' ? 'orders.rowUnread' : 'orders.rowUnjudged')}</span>{/if}{/snippet}
+
 {#snippet listing(order: OwnOrder, first: boolean)}
   <li>
     <button type="button" class="gm-row" data-order={order.id} data-pad-default={first ? '' : undefined} disabled={controller.busyIds.has(order.id)} onclick={() => void toggle(order)}>
@@ -187,6 +192,7 @@
         <span class="gm-name">{controller.itemName(order)}{#if controller.itemTier(order)}<span class="gm-sub">{' · '}{controller.itemTier(order)}</span>{/if}</span>
         <span class="gm-sub mono">{t('gaming.priceQty', { price: order.platinum, quantity: order.quantity })}{#if order.visible === false}{' · '}{t('gaming.hidden')}{/if}</span>
         {#each controller.health.filter((issue) => issue.id === order.id) as issue (issue.kind)}<span class="gm-sub">{controller.healthWhy(issue)}</span>{/each}
+        {@render noPrice(order)}
       </span>
       <span class="gm-verb">{order.visible === false ? t('gaming.show') : t('gaming.hide')}</span>
     </button>

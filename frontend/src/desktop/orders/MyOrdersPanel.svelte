@@ -39,11 +39,12 @@
   // Listings listed or raised since the scan: the rest were measured, and
   // the line says how many whatever else it reports, as the Keep status does.
   let partlyChecked = $derived(controller.measured.of > 0 && controller.measured.count < controller.measured.of);
-  let liveAt = $derived(controller.liveTop.checkedAt == null || controller.liveTop.quotes.size === 0 ? null
+  let liveAt = $derived(controller.liveTop.checkedAt == null || !controller.livePricesRead ? null
     : new Date(controller.liveTop.checkedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
   // Live checks report in the status strip's activity cell too, so a check
   // started here is still visible from another view.
   let liveActivity: number | null = null;
+  const UNPRICED = { judged: () => '-', unread: () => t('orders.rowUnread'), unjudged: () => t('orders.rowUnjudged') };
   $effect(() => {
     const phase = controller.liveTop.phase;
     const { done, total } = controller.liveTop.progress;
@@ -58,6 +59,7 @@
         if (phase === 'error') activity.finish(id, t('orders.liveFailedStatus'), 'bad');
         // Only a session change resets a running check; its result was discarded.
         else if (phase === 'idle') activity.finish(id, t('orders.liveStopped'));
+        else if (controller.livePricesMissing) activity.finish(id, t('orders.liveMissing', { count: controller.livePricesMissing }), 'bad');
         else activity.finish(id, controller.counts.issues ? t('orders.liveToFix', { count: controller.counts.issues })
           : controller.pricesUnjudged ? t('orders.liveUnjudged', { count: controller.pricesUnjudged }) : t('orders.liveNoIssues'));
       }
@@ -154,12 +156,12 @@
       {:else if controller.phase === 'error'}{t('orders.couldNotLoad')}
       {:else if controller.counts.issues === 0 && controller.queue.length > 0}{t('orders.mayNeedAttention', { count: controller.queue.length })}
       {:else if controller.queue.length > 0}{t('orders.needAttention', { issues: controller.counts.issues, count: controller.orders.length })}{liveAt ? t('orders.livePricesFrom', { time: liveAt }) : ''}{#if partlyChecked}{t('orders.quantitiesSome', { count: controller.measured.count, total: controller.measured.of })}{/if}
-      {:else if controller.liveTop.quotes.size > 0}{#if controller.pricesUnjudged}{t('orders.unjudged', { count: controller.pricesUnjudged })}{liveAt ? t('orders.livePricesFrom', { time: liveAt }) : ''}{:else}{t('orders.noIssuesLive', { count: controller.orders.length })}{liveAt ? t('orders.at', { time: liveAt }) : ''}{/if}{#if partlyChecked}{t('orders.quantitiesSome', { count: controller.measured.count, total: controller.measured.of })}{/if}
+      {:else if controller.liveTop.quotes.size > 0}{#if controller.livePricesMissing}{t('orders.livePricesMissing', { count: controller.livePricesMissing })}{:else if controller.pricesUnjudged}{t('orders.unjudged', { count: controller.pricesUnjudged })}{liveAt ? t('orders.livePricesFrom', { time: liveAt }) : ''}{:else}{t('orders.noIssuesLive', { count: controller.orders.length })}{liveAt ? t('orders.at', { time: liveAt }) : ''}{/if}{#if partlyChecked}{t('orders.quantitiesSome', { count: controller.measured.count, total: controller.measured.of })}{/if}
       {:else if partlyChecked && controller.measured.count === 0}{t('orders.nothingFlagged')}{t('orders.quantitiesSome', { count: 0, total: controller.measured.of })}
       {:else if partlyChecked}{t('orders.noIssuesScanSome', { count: controller.measured.count, total: controller.measured.of })}
       {:else if controller.ownedChecked}{t('orders.noIssuesScan', { count: controller.measured.count })}
       {:else}{t('orders.nothingFlagged')}
-      {/if}{#if controller.uncheckedText} · {controller.uncheckedText}{/if}
+      {/if}{#if controller.phase === 'done' && controller.liveTop.quotes.size > 0 && controller.livePricesMissing && controller.queue.length > 0}{' · '}{t('orders.livePricesMissing', { count: controller.livePricesMissing })}{/if}{#if controller.uncheckedText} · {controller.uncheckedText}{/if}
     </span>{/if}
     <span class="grow"></span>
     {#if controller.healthSummary.overpriced + controller.healthSummary.underbid > 1}
@@ -254,6 +256,7 @@
             {const live = $derived(controller.liveTop.quotes.size > 0 ? controller.liveForOrder(o) : null)}
             {const issues = $derived(controller.queue.filter((q) => q.id === o.id))}
             {const confirming = $derived(controller.confirmId === o.id || (controller.healthConfirmId === o.id && issues.length > 0))}
+            {const unpriced = $derived(controller.unpriced(o))}
             {const editNote = $derived(controller.editingId === o.id ? controller.editNote : null)}
             <!-- Only a verdict the app can't vouch for is a caution: a quantity it
                  may have miscounted, or a drift read off the snapshot, where the
@@ -335,7 +338,9 @@
                       {#if q.d.slow_vol != null}<SlowToSell volume={q.d.slow_vol} tag />{/if}
                     </span>
                   {/if}
-                {:else}{#if !editNote}<span class="muted">-</span>{/if}{/each}
+                {/each}
+                <!-- A hint from the snapshot already says its price is not live. -->
+                {#if !editNote && !issues.some((q) => q.kind === 'drift') && (unpriced || !issues.length)}<span class="muted">{UNPRICED[unpriced ?? 'judged']()}</span>{/if}
                 {#if editNote}<span class="issue" id="order-edit-note">{editNote}</span>{/if}
               </td>
               <td>
@@ -367,7 +372,7 @@
     {#if controller.shown.length === 0}
       <div class="line"><span class="exp">{t('orders.noMatch')}</span> <button class="btn xs ghost" onclick={() => { controller.show = 'all'; controller.nameFilter = ''; }}>{t('orders.clear')}</button></div>
     {/if}
-    {#if controller.liveTop.quotes.size === 0 && controller.drifted.length > 0}
+    {#if controller.queue.some((q) => q.kind === 'drift')}
       <div class="line">
         <span class="exp">{t('orders.snapshotNote', { age: marketStaleness ?? t('orders.unknownTime') })}<button class="linkish" onclick={controller.checkLive} {@attach waiting(() => controller.liveTop.phase === 'running')}>{t('orders.checkLiveLink')}</button>{t('orders.forExact')}</span>
       </div>

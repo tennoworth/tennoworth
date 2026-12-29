@@ -250,7 +250,9 @@ it('says a failed check failed, keeps saying so through the retry, and only then
 
 it('does not call prices fine when the check answered for some listings only', async () => {
   priced([listing('barrel', 'Barrel'), listing('stock', 'Stock')], (q) => q.slug === 'stock' ? { error: 'timed out', low_sell: null, sells: [] } : {});
-  expect((await screen.findByRole('alert')).textContent).toContain('Live prices are missing for 1 listing.');
+  expect((await screen.findByRole('alert')).textContent).toContain('Live prices are missing for 1 listing');
+  expect(screen.getByRole('button', { name: /Stock/ }).textContent).toContain('live price not read');
+  expect(screen.getByRole('button', { name: /Barrel/ }).textContent).not.toContain('live price not read');
   expect(heading()).toBe('Orders 2 listings');
 });
 
@@ -278,4 +280,17 @@ it('does not call an item it cannot ask about a failed check, nor a good price',
   expect(heading()).toBe('Orders 2 listings · 1 has no price to compare');
   expect(screen.queryByRole('alert')).toBeNull();
   expect(live.calls).toBe(1);
+  expect(screen.getByRole('button', { name: /New item/ }).textContent).toContain('no price to compare');
+  expect(screen.getByRole('button', { name: /Barrel/ }).textContent).not.toContain('no price to compare');
+});
+
+it('says a price was not read beside a quantity to fix', async () => {
+  const order = listing('stock', 'Stock');
+  installTauri(vi.fn(async (cmd: string, args: { queries: object[] }) => {
+    if (cmd === 'order_verdicts') return { evidence: { kind: 'watched' }, orders: { [order.id]: verdict('excess', 2) }, checked: { count: 1, of: 1 }, watched_until: null };
+    return cmd === 'live_top_prices' ? args.queries.map((q) => ({ ...q, low_sell: null, top_buy: null, sells: [], buys: [], error: 'timed out' })) : null;
+  }), undefined);
+  const transport = { fetchOrders: vi.fn().mockResolvedValue(ordersRead([order])), updateOrder: vi.fn() } as unknown as DesktopCapabilities;
+  render(OrdersViewHarness, { props: { view: GamingOrders, input: { transport, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market }, active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(), onsignin: vi.fn() } });
+  await waitFor(() => expect(screen.getByRole('button', { name: /Stock/ }).textContent).toMatch(/live price not read.*Set qty/s));
 });

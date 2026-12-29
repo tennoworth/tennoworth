@@ -990,7 +990,12 @@ that check would accept; with a price rule of their own it reads "may be above
 your price rule" and its tooltip names the rule. Hint and verdict both read the
 figures of the version listed (a relic's refinement, a fish's size, blueprint or
 crafted); one the snapshot does not price, such as a radiant relic, gets no
-hint, and only the live asks for that version judge it.
+hint, and only the live asks for that version judge it. A live check that
+warframe.market answered for some listings only, or none, never reads as "no
+issues": the panel line and the activity cell say how many live prices are
+missing, those rows keep their snapshot hint or say "live price not read", and
+a listing with no price to judge it by says "no price to compare" in Health.
+Gaming Mode's rows carry the same two texts.
 What a listing holds is the desktop's verdict on it against the last scan.
 A verdict the app can vouch for (it watched every trade since the scan) is a
 fix, with the ink action edge on its row. One it cannot is advice: the

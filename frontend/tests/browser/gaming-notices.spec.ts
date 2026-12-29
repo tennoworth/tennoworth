@@ -16,6 +16,10 @@ async function answering(page: Page, first: Record<string, string>) {
       if (answer === 'fail') return Promise.reject({ code: 'wfm', message: 'It did not answer.' });
       if (answer === 'partly') return Promise.resolve(args.queries.map((q: any, i: number) => ({ ...q, sells: [], buys: [], low_sell: null, top_buy: null, error: i === 0 ? 'timed out' : null })));
       if (answer === 'alone') return Promise.resolve(args.queries.map((q: any) => ({ ...q, sells: [], buys: [], low_sell: null, top_buy: null, error: null })));
+      if (answer === 'slow') return invoke(command, args).then((read: any) => {
+        const slow = { orders: [{ id: 'slow', item_id: 'relic', slug: 'meso_v6_relic', name: 'Meso V6 Relic', side: 'sell', platinum: 120, quantity: 1, per_trade: null, visible: true, rank: null, subtype: 'intact' }], unread: [] };
+        return command === 'fetch_orders' ? slow : { ...read, account: { status: 'read', ...slow } };
+      });
       if (answer === 'none') return invoke(command, args).then((read: any) => {
         const none = { orders: [], unread: [] };
         return command === 'fetch_orders' ? none : { ...read, account: { status: 'read', ...none } };
@@ -122,7 +126,7 @@ for (const theme of ['light', 'dark'] as const) {
     await answer(page, 'live_top_prices', 'partly');
     await notice.getByRole('button', { name: 'Try again' }).focus();
     await page.keyboard.press('Enter');
-    await expect(notice).toContainText('Live prices are missing for 1 listing.');
+    await expect(notice).toContainText('Live prices are missing for 1 listing');
     await expect(head).not.toContainText('all priced well');
     await expect(notice.getByRole('button', { name: 'Try again' })).toBeFocused();
 
@@ -148,3 +152,20 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(head).not.toContainText('all priced well');
   });
 }
+
+// A screen reader's text beside a label is laid out off the table, so it must
+// scroll with it instead of widening the page.
+test('My orders stays within a phone width with a listing that is slow to sell', async ({ page }) => {
+  await answering(page, { fetch_orders: 'slow', protection_state: 'slow' });
+  await page.route('**/market.json', async (route) => {
+    const response = await route.fetch();
+    const market = await response.json();
+    Object.assign(market.items.meso_v6_relic, { avg: 50, low_sell: 50, low5_avg: 50, median_now: 50, median_90d: 50, vol: 0 });
+    await route.fulfill({ response, json: market });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?preview-desktop&sample=populated');
+  await page.locator('.sidebar').getByRole('button', { name: /^My orders/ }).click();
+  await expect(page.locator('.orders-table .tag.slow')).toBeAttached();
+  expect(await sideways(page)).toBe(true);
+});

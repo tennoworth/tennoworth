@@ -7055,11 +7055,20 @@ msgctxt "orders.liveNoIssues"
 msgid "Live check · no issues"
 msgstr "Verificação · sem problemas"
 
+#. Activity status: warframe.market did not answer for that many listings.
+#. Max 30 characters.
+#, fuzzy
+#| msgid "Live check · {count} not read"
+msgctxt "orders.liveMissing"
+msgid "{count, plural, one {# live price} other {# live prices}} missing"
+msgstr "Verificação · {count} não lidos"
+
 #. Activity status, instead of no issues: that many listings have no price to compare with.
 #. Max 30 characters.
 #, fuzzy
+#| msgid "Live check · {count} not judged"
 msgctxt "orders.liveUnjudged"
-msgid "Live check · {count} not judged"
+msgid "{count, plural, one {# price} other {# prices}} not judged"
 msgstr "Verificação · {count} sem base"
 
 #. View heading.
@@ -7180,6 +7189,24 @@ msgstr "{issues} de {count, plural, one {# anúncio precisa} other {# anúncios 
 msgctxt "orders.livePricesFrom"
 msgid " · live prices from {time}"
 msgstr " · preços ao vivo de {time}"
+
+#. Panel status, and an error beside a Try again button: warframe.market did not answer for these listings.
+#, fuzzy
+msgctxt "orders.livePricesMissing"
+msgid "Live prices are missing for {count, plural, one {# listing} other {# listings}}"
+msgstr "Faltam os preços ao vivo de {count, plural, one {# anúncio} other {# anúncios}}"
+
+#. On one listing, where its price would be judged: warframe.market did not answer for it.
+#, fuzzy
+msgctxt "orders.rowUnread"
+msgid "live price not read"
+msgstr "preço ao vivo não lido"
+
+#. On one listing, where its price would be judged: there is no price to judge it by.
+#, fuzzy
+msgctxt "orders.rowUnjudged"
+msgid "no price to compare"
+msgstr "sem preço para comparar"
 
 #. Status of the listings, on its own or after their count: the price could not be judged, because warframe.market does not know the item, or because the figure the player's own price rule starts from (an average or a median) is not known for that version of it.
 #, fuzzy
@@ -13071,12 +13098,26 @@ msgctxt "relic.expected"
 msgid "Expected"
 msgstr "Esperado"
 
+#. Summary label beside Expected, before an extra amount: they are the relics that are slow to sell.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "relic.ifSold"
+msgid "If they sell"
+msgstr "Se venderem"
+
+#. Tooltip. "Expected" is the total beside it.
+#, fuzzy
+#| msgid "The relics to sell intact that are slow to sell, at their asking price. Expected leaves them out, because a buyer may not turn up."
+msgctxt "relic.ifSoldHelp"
+msgid "The relics to sell intact that are slow to sell, at the price each row counts. Expected leaves them out, because a buyer may not turn up."
+msgstr "As relíquias para vender intactas que têm venda lenta, pelo preço que a linha conta. “Esperado” não as conta, porque pode não aparecer comprador."
+
 #. Tooltip.
 #, fuzzy
 #| msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
 msgctxt "relic.expectedHelp"
-msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, refining at the refined value less {threshold}p per trace, cracking the rest. Any single crack varies."
-msgstr "Seguindo a decisão de cada relíquia, ou a sua própria quando você escolheu abrir mesmo assim: vender intacta quando isso rende mais, refinar pelo valor refinado menos {threshold}p por traço e abrir o resto. Cada abertura varia."
+msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, refining at the refined value less {threshold}p per trace, cracking the rest. Relics that are slow to sell intact are left out. Any single crack varies."
+msgstr "Seguindo a decisão de cada relíquia, ou a sua própria quando você escolheu abrir mesmo assim: vender intacta quando isso rende mais, refinar pelo valor refinado menos {threshold}p por traço e abrir o resto. Cada abertura varia. As relíquias intactas de venda lenta ficam de fora."
 
 #. Status.
 #, fuzzy
@@ -13098,19 +13139,6 @@ msgstr "Refazer cálculos"
 
 #. Section heading.
 #, fuzzy
-#. Summary label beside Expected, before an extra amount: they are the relics that are slow to sell.
-#. Max 16 characters.
-#, fuzzy
-msgctxt "relic.ifSold"
-msgid "If they sell"
-msgstr "Se venderem"
-
-#. Tooltip. "Expected" is the total beside it.
-#, fuzzy
-msgctxt "relic.ifSoldHelp"
-msgid "The relics to sell intact that are slow to sell, at their asking price. Expected leaves them out, because a buyer may not turn up."
-msgstr "As relíquias para vender intactas que têm venda lenta, pelo preço pedido. “Esperado” não as conta, porque pode não aparecer comprador."
-
 msgctxt "relic.decisions"
 msgid "Relic decisions"
 msgstr "Decisões de relíquias"
@@ -18224,12 +18252,6 @@ msgstr ""
 msgctxt "gaming.ordersChecking"
 msgid "checking prices…"
 msgstr "verificando preços…"
-
-#. Orders error, with a Try again button: warframe.market answered for the other listings only.
-#, fuzzy
-msgctxt "gaming.livePricesMissing"
-msgid "Live prices are missing for {count, plural, one {# listing} other {# listings}}."
-msgstr "Faltam os preços ao vivo de {count, plural, one {# anúncio} other {# anúncios}}."
 
 #. Button and X legend.
 #. Max 24 characters.

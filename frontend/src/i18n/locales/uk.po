@@ -7055,11 +7055,20 @@ msgctxt "orders.liveNoIssues"
 msgid "Live check · no issues"
 msgstr "Перевірка · проблем немає"
 
+#. Activity status: warframe.market did not answer for that many listings.
+#. Max 30 characters.
+#, fuzzy
+#| msgid "Live check · {count} not read"
+msgctxt "orders.liveMissing"
+msgid "{count, plural, one {# live price} other {# live prices}} missing"
+msgstr "Перевірка · немає цін: {count}"
+
 #. Activity status, instead of no issues: that many listings have no price to compare with.
 #. Max 30 characters.
 #, fuzzy
+#| msgid "Live check · {count} not judged"
 msgctxt "orders.liveUnjudged"
-msgid "Live check · {count} not judged"
+msgid "{count, plural, one {# price} other {# prices}} not judged"
 msgstr "Перевірка · {count} без оцінки"
 
 #. View heading.
@@ -7180,6 +7189,24 @@ msgstr "{issues} з {count, plural, one {# лота потребують} few {#
 msgctxt "orders.livePricesFrom"
 msgid " · live prices from {time}"
 msgstr " · ціни наживо станом на {time}"
+
+#. Panel status, and an error beside a Try again button: warframe.market did not answer for these listings.
+#, fuzzy
+msgctxt "orders.livePricesMissing"
+msgid "Live prices are missing for {count, plural, one {# listing} other {# listings}}"
+msgstr "Немає поточних цін для {count, plural, one {# лота} few {# лотів} many {# лотів} other {# лота}}"
+
+#. On one listing, where its price would be judged: warframe.market did not answer for it.
+#, fuzzy
+msgctxt "orders.rowUnread"
+msgid "live price not read"
+msgstr "поточну ціну не отримано"
+
+#. On one listing, where its price would be judged: there is no price to judge it by.
+#, fuzzy
+msgctxt "orders.rowUnjudged"
+msgid "no price to compare"
+msgstr "немає ціни для порівняння"
 
 #. Status of the listings, on its own or after their count: the price could not be judged, because warframe.market does not know the item, or because the figure the player's own price rule starts from (an average or a median) is not known for that version of it.
 #, fuzzy
@@ -13071,12 +13098,26 @@ msgctxt "relic.expected"
 msgid "Expected"
 msgstr "Очікувано"
 
+#. Summary label beside Expected, before an extra amount: they are the relics that are slow to sell.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "relic.ifSold"
+msgid "If they sell"
+msgstr "Якщо куплять"
+
+#. Tooltip. "Expected" is the total beside it.
+#, fuzzy
+#| msgid "The relics to sell intact that are slow to sell, at their asking price. Expected leaves them out, because a buyer may not turn up."
+msgctxt "relic.ifSoldHelp"
+msgid "The relics to sell intact that are slow to sell, at the price each row counts. Expected leaves them out, because a buyer may not turn up."
+msgstr "Реліквії на продаж цілими, які рідко беруть, за ціною, врахованою в рядку. «Очікувано» їх не враховує: покупець може не знайтися."
+
 #. Tooltip.
 #, fuzzy
 #| msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
 msgctxt "relic.expectedHelp"
-msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, refining at the refined value less {threshold}p per trace, cracking the rest. Any single crack varies."
-msgstr "За рішенням для кожної реліквії або за вашим власним вибором, якщо ви вирішили все одно відкрити: продаж цілою там, де це вигідніше, покращення за покращеною вартістю мінус {threshold}p за одиницю Відлуння і відкриття решти. Кожне окреме відкриття може дати інше."
+msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, refining at the refined value less {threshold}p per trace, cracking the rest. Relics that are slow to sell intact are left out. Any single crack varies."
+msgstr "За рішенням для кожної реліквії або за вашим власним вибором, якщо ви вирішили все одно відкрити: продаж цілою там, де це вигідніше, покращення за покращеною вартістю мінус {threshold}p за одиницю Відлуння і відкриття решти. Кожне окреме відкриття може дати інше. Реліквії, які цілими рідко беруть, не враховано."
 
 #. Status.
 #, fuzzy
@@ -13098,19 +13139,6 @@ msgstr "Повторити обчислення"
 
 #. Section heading.
 #, fuzzy
-#. Summary label beside Expected, before an extra amount: they are the relics that are slow to sell.
-#. Max 16 characters.
-#, fuzzy
-msgctxt "relic.ifSold"
-msgid "If they sell"
-msgstr "Якщо куплять"
-
-#. Tooltip. "Expected" is the total beside it.
-#, fuzzy
-msgctxt "relic.ifSoldHelp"
-msgid "The relics to sell intact that are slow to sell, at their asking price. Expected leaves them out, because a buyer may not turn up."
-msgstr "Реліквії на продаж цілими, які рідко беруть, за ціною пропозиції. «Очікувано» їх не враховує: покупець може не знайтися."
-
 msgctxt "relic.decisions"
 msgid "Relic decisions"
 msgstr "Рішення щодо реліквій"
@@ -18224,12 +18252,6 @@ msgstr ""
 msgctxt "gaming.ordersChecking"
 msgid "checking prices…"
 msgstr "перевірка цін…"
-
-#. Orders error, with a Try again button: warframe.market answered for the other listings only.
-#, fuzzy
-msgctxt "gaming.livePricesMissing"
-msgid "Live prices are missing for {count, plural, one {# listing} other {# listings}}."
-msgstr "Немає поточних цін для {count, plural, one {# лота} few {# лотів} many {# лотів} other {# лота}}."
 
 #. Button and X legend.
 #. Max 24 characters.
