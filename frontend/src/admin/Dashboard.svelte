@@ -65,14 +65,14 @@
   const feedHost = $derived.by(() => {
     try { return feedCheck ? new URL(feedCheck.url).hostname : ''; } catch { return 'The local export'; }
   });
-  const feedStatus = $derived.by((): { tone: string; text: string } => {
-    if (feedCheckError) return { tone: 'warn', text: `Public feed not checked: ${feedCheckError}` };
-    if (!feedCheck) return { tone: '', text: dashboardState ? 'Checking the public feed…' : 'Public feed unchecked' };
+  const feedStatus = $derived.by((): { tone: string; word: string; text: string } => {
+    if (feedCheckError) return { tone: 'warn', word: 'Not checked', text: `Public feed not checked: ${feedCheckError}` };
+    if (!feedCheck) return { tone: '', word: dashboardState ? 'Checking…' : 'Unchecked', text: dashboardState ? 'Checking the public feed…' : 'Public feed unchecked' };
     const served = feedCheck.served_updated_at ? local(feedCheck.served_updated_at) : 'unknown';
-    if (feedCheck.state === 'live') return { tone: 'good', text: `${feedHost} serves this feed · checked ${clock(feedCheck.checked_at)}` };
-    if (feedCheck.state === 'behind') return { tone: 'warn', text: `${feedHost} still serves the feed from ${served}${confirming ? ' · rechecking' : ` · checked ${clock(feedCheck.checked_at)}`}` };
-    if (feedCheck.state === 'different') return { tone: 'bad', text: `${feedHost} serves a newer feed (${served}) than this publisher published` };
-    return { tone: 'warn', text: `Could not confirm ${feedHost}: ${feedCheck.error ?? 'no answer'}` };
+    if (feedCheck.state === 'live') return { tone: 'good', word: 'Live', text: `${feedHost} serves this feed · checked ${clock(feedCheck.checked_at)}` };
+    if (feedCheck.state === 'behind') return { tone: 'warn', word: 'Behind', text: `${feedHost} still serves the feed from ${served}${confirming ? ' · rechecking' : ` · checked ${clock(feedCheck.checked_at)}`}` };
+    if (feedCheck.state === 'different') return { tone: 'bad', word: 'Different', text: `${feedHost} serves a newer feed (${served}) than this publisher published` };
+    return { tone: 'warn', word: 'Unconfirmed', text: `Could not confirm ${feedHost}: ${feedCheck.error ?? 'no answer'}` };
   });
   $effect(() => {
     const draft = dirty || pending ? JSON.stringify({ selected, form, baseline, pending, suggested } satisfies SavedDraft) : null;
@@ -186,10 +186,23 @@
     <div class="vh-end"><button class="btn" onclick={refresh} disabled={busy}>Refresh status</button></div>
   </header>
   <section class="ui-summary-strip" aria-label="Publication status">
-    <span>{dashboardState ? `Signed in: ${dashboardState.actor}` : 'Loading private publisher…'}</span>
-    <span>{dashboardState ? `Revision ${dashboardState.snapshot.revision}` : 'Revision unavailable'}</span>
-    <span>{exportPending ? 'Export pending — last public feed remains in use' : dashboardState ? `Feed updated ${local(dashboardState.snapshot.feed.updated_at)}` : 'Feed unavailable'}</span>
-    <span class="feed-check" data-tone={feedStatus.tone || undefined} role="status">{feedStatus.text}</span>
+    <div>
+      <span class="k">Revision</span>
+      <strong class={{ word: !dashboardState }}>{dashboardState?.snapshot.revision ?? 'Unavailable'}</strong>
+      <small>{dashboardState ? `Signed in: ${dashboardState.actor}` : 'Loading private publisher…'}</small>
+    </div>
+    <div>
+      <span class="k">Feed updated</span>
+      {#if exportPending}
+        <strong class="word" data-tone="warn">Export pending</strong>
+        <small>Last public feed remains in use</small>
+      {:else}<strong class="word">{dashboardState ? local(dashboardState.snapshot.feed.updated_at) : 'Unavailable'}</strong>{/if}
+    </div>
+    <div>
+      <span class="k">Public feed</span>
+      <strong class="word" data-tone={feedStatus.tone || undefined}>{feedStatus.word}</strong>
+      <small role="status">{feedStatus.text}</small>
+    </div>
   </section>
   {#if error}<div class="ui-notice" data-tone="bad" role="alert">{error}</div>{/if}
   {#if receipt}<div class="ui-notice" data-tone={exportPending ? 'warn' : 'good'} role="status">{receipt}</div>{/if}
@@ -283,19 +296,12 @@
   .admin-page { width: min(100%, 76rem); margin: 0 auto; padding: var(--s4); display: grid; gap: var(--s4); }
   h1 { margin: 0; font-size: var(--text-heading); }
   .admin-workspace { display: grid; grid-template-columns: minmax(14rem, 1fr) minmax(0, 2fr); gap: var(--s4); align-items: start; }
-  .ui-panel > header { margin: calc(-1 * var(--s3)) calc(-1 * var(--inset)) 0; padding: var(--s3) var(--inset); background: var(--rail-bg); color: var(--rail-fg); border-bottom: 2px solid var(--rail-edge); }
-  .ui-panel > header button { background: transparent; border-color: var(--rail-fg); color: var(--rail-fg); }
-  .ui-panel > header button:disabled { background: transparent; color: var(--rail-muted); border: 1px dotted var(--rail-muted); }
-  .ui-panel > header span { color: var(--rail-muted); }
   fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: var(--s3); }
   .dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
   .message-choice { display: grid; gap: var(--s1); text-align: left; border: 1px solid var(--border); background: var(--panel-2); color: var(--fg); padding: var(--s3); cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
   .message-choice[aria-pressed="true"] { background: var(--ink-bar); color: var(--on-ink); }
   .message-choice span, .hint { font-size: var(--text-caption); }
   .hint, footer { color: var(--muted); }
-  .feed-check[data-tone="good"] { color: var(--good); }
-  .feed-check[data-tone="warn"] { color: var(--warn); }
-  .feed-check[data-tone="bad"] { color: var(--bad); }
   .suggestion { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2) var(--s3); align-items: center; padding-top: var(--s2); border-top: 1px var(--rule) var(--rule-ink); overflow-wrap: anywhere; }
   .suggestion:first-of-type { border-top: 0; padding-top: 0; }
   .suggestion small { display: block; color: var(--muted); font-size: var(--text-caption); }

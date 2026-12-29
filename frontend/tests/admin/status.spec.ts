@@ -74,3 +74,25 @@ for (const mode of ['light', 'dark'] as const) for (const width of [320, 768, 14
     await page.screenshot({ path: `test-results/admin/status-${mode}-${width}.png`, fullPage: true });
   });
 }
+
+for (const mode of ['light', 'dark'] as const) for (const route of ['status', 'announcements'] as const) {
+  test(`${route} titles every panel with a rail and insets its summary in ${mode}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: mode });
+    await page.goto(`/admin.html#${route}`);
+    const summary = page.getByRole('region', { name: route === 'status' ? 'Box summary' : 'Publication status' });
+    await expect(summary).toBeVisible();
+    const headers = page.locator('.ui-panel > header:visible');
+    await expect(headers.first()).toBeVisible();
+    const look = await headers.evaluateAll(all => all.map(header => {
+      const probe = document.body.appendChild(document.createElement('i'));
+      probe.style.background = 'var(--rail-bg)';
+      const rail = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return { title: header.textContent, filled: getComputedStyle(header).backgroundColor === rail };
+    }));
+    expect(look.length).toBeGreaterThan(2);
+    expect(look.filter(header => !header.filled)).toEqual([]);
+    const insets = await summary.evaluate(strip => [...strip.children].map(cell => parseFloat(getComputedStyle(cell).paddingLeft)));
+    expect(Math.min(...insets)).toBeGreaterThanOrEqual(8);
+  });
+}
