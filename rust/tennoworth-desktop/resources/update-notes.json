@@ -1,5 +1,5 @@
 {
-  "version": "0.10.119",
+  "version": "0.10.120",
   "coverage_since": "0.7.1",
   "releases": [
     {
@@ -3545,6 +3545,99 @@
           "title": "Links and folders open reliably on Linux",
           "body": "On some desktops, Post on GitHub froze until the browser closed and showing saved files failed to open the file manager. Both work now.",
           "platforms": [
+            "linux"
+          ],
+          "supersedes": []
+        }
+      ]
+    },
+    {
+      "version": "0.10.120",
+      "date": "2026-12-29",
+      "changes": [
+        {
+          "id": "sharp-text-windows",
+          "kind": "improved",
+          "title": "Sharper text on Windows",
+          "body": "The page background kept most text from getting Windows' sharp edges. Tables, the sidebar and headings now have them, at 100%, 125% and 150% display scale.",
+          "platforms": [
+            "windows"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "one-font-every-language",
+          "kind": "fixed",
+          "title": "One font in every language",
+          "body": "Russian, Ukrainian, Polish and Turkish were partly drawn in a different font, and some Russian headings overlapped. Japanese, Korean and Chinese now each use a font made for them.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "calendar-filters-answer",
+          "kind": "improved",
+          "title": "Calendar filters show what is on",
+          "body": "A filter fills when it is on and fades when it is off, and the events move to their new place. Double-clicking one no longer selects its text.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "sections-unroll",
+          "kind": "improved",
+          "title": "Sections open and close smoothly",
+          "body": "Fold-outs, Settings sections and Top picks unroll instead of jumping, and tick boxes draw their tick. Your system's reduced motion setting turns this off.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "controls-answer-pointer",
+          "kind": "fixed",
+          "title": "Every button answers the pointer",
+          "body": "Some buttons, links and column headings did nothing when you pointed at them. They all respond now.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "seasonal-look",
+          "kind": "improved",
+          "title": "Lights and snow until 6 January",
+          "body": "They stop moving when you click away from TennoWorth. Turn them off under Seasonal look in Settings, Appearance. Gaming Mode has none.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "new-year-countdown",
+          "kind": "improved",
+          "title": "A countdown on New Year's Eve",
+          "body": "If TennoWorth is open at midnight on 31 December, it counts down the last ten seconds and lights some fireworks. It waits if you are in a trade session or reviewing a listing.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "support-page",
+          "kind": "improved",
+          "title": "A page that says what support pays for",
+          "body": "The support link opens a page on tennoworth.app. The app now asks at most once a year, and nothing is locked behind it.",
+          "platforms": [
+            "windows",
             "linux"
           ],
           "supersedes": []
