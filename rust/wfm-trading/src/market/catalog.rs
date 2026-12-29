@@ -21,8 +21,8 @@ pub struct WfmCatalogItem {
     pub max_rank: Option<u32>,
     /// Items with variants (relics: intact/exc/fla/rad; veiled rivens:
     /// unrevealed/revealed) require a `subtype` on POST /v2/order, or WFM
-    /// answers `app.field.required`. The first listed is the default: the
-    /// lowest-value variant.
+    /// answers `app.field.required`. Their order means nothing: no entry is a
+    /// default.
     pub subtypes: Vec<String>,
 }
 

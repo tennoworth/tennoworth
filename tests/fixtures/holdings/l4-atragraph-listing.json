@@ -1,0 +1,103 @@
+{
+  "name": "an Atragraph listing uses up ranked copies but is not the row's own (L4)",
+  "input": {
+    "recipes": {},
+    "orders": [
+      {
+        "id": "r",
+        "slug": "streamline",
+        "rank": 5,
+        "quantity": 2,
+        "created_at": 0
+      },
+      {
+        "id": "a",
+        "slug": "streamline",
+        "rank": 5,
+        "quantity": 1,
+        "subtype": "atragraph",
+        "created_at": 0
+      }
+    ],
+    "items": {
+      "streamline": {
+        "subtypes": [],
+        "priced_rank": 5,
+        "ranked": true,
+        "scanned": true,
+        "named": true
+      }
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "streamline||5",
+        "slug": "streamline",
+        "rank": 5,
+        "count": 5,
+        "in_use": 0,
+        "subtype": null
+      }
+    ],
+    "evidence": {
+      "kind": "watched"
+    },
+    "started_at": 10000000,
+    "unresolved": 0
+  },
+  "expect": {
+    "kept_listings": [],
+    "items": {},
+    "ranked": {
+      "streamline": {
+        "5": {
+          "owned": 5,
+          "protected": 0,
+          "estimated": 5,
+          "listed": 3,
+          "available": 2
+        }
+      }
+    },
+    "rows": {
+      "streamline||5": {
+        "identity": "listable",
+        "free": 2,
+        "own_listed": 2,
+        "estimated": 5
+      }
+    },
+    "protectable": [],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "streamline",
+            "rank": 5,
+            "quantity": 4
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "streamline",
+            "rank": 5,
+            "quantity": 5
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {}
+}

@@ -503,7 +503,7 @@ median?: number | null, };
 
 export type HealthSummary = { overpriced: number, underbid: number, underpriced: number, excessQty: number, notOwned: number, keptQty: number, overListed: number, rankShort: number, total: number, };
 
-export type Identity = "listable" | "set" | "relic" | "not_in_market" | "unpriced_rank" | "unpriced_variant";
+export type Identity = "listable" | "set" | "relic" | "not_in_market" | "unpriced_rank" | "unpriced_variant" | "unknown_variant";
 
 export type IdentityRequest = { rows: Array<IdentityRow>, items: { [key in string]: SnapshotTiers }, };
 

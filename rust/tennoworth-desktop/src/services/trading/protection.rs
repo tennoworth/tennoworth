@@ -650,7 +650,7 @@ mod tests {
             }
             row
         };
-        // A crafted order is another listing: the send names no subtype.
+        // An order in a version the snapshot does not price is another listing.
         let held = listed(
             &market,
             &["receiver"],
