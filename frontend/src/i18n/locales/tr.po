@@ -16231,11 +16231,18 @@ msgctxt "report.public"
 msgid "Post on GitHub is public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
 msgstr "GitHub’da paylaşmak herkese açıktır: Herkes issue’yu okuyabilir ve yukarıdaki resmi aynen görebilir. Bir GitHub hesabın olmalı; yeni ve anonim bir hesap da olur. warframe.market adın ve oyun hesabın asla eklenmez."
 
-#. Fine print under the send buttons: who can read a report sent with Send, and for how long.
+#. Fine print above the send buttons: who gets a report sent with Send. A link, How reports are handled, follows.
 #, fuzzy
+#| msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
 msgctxt "report.private"
-msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
-msgstr "Gönder herkese açık değildir: rapor TennoWorth’ün sorumlusuna gider; sorumlu, sözlerini veya resmini sana sormadan asla herkese açık bir issue’ya kopyalamaz. Raporu Cloudflare taşır ve teknik olarak okuyabilir. Resimler ve Discord adın 90 gün sonra, geri kalanı bir yıl sonra silinir; sunucu yedekleri kopyaları daha uzun tutabilir."
+msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it."
+msgstr "Gönder herkese açık değildir: rapor TennoWorth’ün sorumlusuna gider; sorumlu, sözlerini veya resmini sana sormadan asla herkese açık bir issue’ya kopyalamaz. Raporu Cloudflare taşır ve teknik olarak okuyabilir."
+
+#. Link after the fine print about Send. Opens a page on who can read a report and how long it is kept.
+#, fuzzy
+msgctxt "report.handling"
+msgid "How reports are handled"
+msgstr "Raporlar nasıl işlenir"
 
 #. Label of the optional field for a name to reply to.
 #, fuzzy

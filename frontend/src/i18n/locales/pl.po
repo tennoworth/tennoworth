@@ -16231,11 +16231,18 @@ msgctxt "report.public"
 msgid "Post on GitHub is public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
 msgstr "Publikacja na GitHubie jest publiczna: każdy może przeczytać zgłoszenie i zobaczyć powyższy obraz dokładnie tak, jak tu. Potrzebujesz konta GitHub; nowe anonimowe wystarczy. Twoja nazwa z warframe.market i konto w grze nigdy nie są dołączane."
 
-#. Fine print under the send buttons: who can read a report sent with Send, and for how long.
+#. Fine print above the send buttons: who gets a report sent with Send. A link, How reports are handled, follows.
 #, fuzzy
+#| msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
 msgctxt "report.private"
-msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
-msgstr "Wysłanie nie jest publiczne: zgłoszenie trafia do opiekuna TennoWorth, który nigdy nie kopiuje twoich słów ani obrazu do publicznego zgłoszenia bez pytania. Przesyła je Cloudflare i technicznie mógłby je odczytać. Obrazy i twoja nazwa z Discorda są usuwane po 90 dniach, reszta po roku; kopie zapasowe serwera mogą przechowywać je dłużej."
+msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it."
+msgstr "Wysłanie nie jest publiczne: zgłoszenie trafia do opiekuna TennoWorth, który nigdy nie kopiuje twoich słów ani obrazu do publicznego zgłoszenia bez pytania. Przesyła je Cloudflare i technicznie mógłby je odczytać."
+
+#. Link after the fine print about Send. Opens a page on who can read a report and how long it is kept.
+#, fuzzy
+msgctxt "report.handling"
+msgid "How reports are handled"
+msgstr "Jak traktujemy zgłoszenia"
 
 #. Label of the optional field for a name to reply to.
 #, fuzzy

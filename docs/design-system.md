@@ -1474,7 +1474,9 @@ posts it as a public GitHub issue.
   least 560px and no wider than 2.4:1, so one cell keeps its row around it.
   Last comes an optional Discord name for a reply, with help text saying it goes
   only with Send and is deleted after 90 days. The footer's fine print says who
-  can read a sent report and for how long, then that Post on GitHub is public.
+  gets a sent report, with a link, How reports are handled, to the inbox guide
+  for who else can read it and how long it is kept, then that Post on GitHub is
+  public. Such details stay in that guide, not in the drawer.
   Save the report and Post on GitHub… sit before the primary Send, all off
   until a type is chosen.
 - **Send.** The button reads Sending… and the fields are inert while the report

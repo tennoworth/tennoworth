@@ -22,6 +22,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(sheet.getByRole('heading', { name: `Report · ${name}` })).toBeVisible();
     await expect(sheet.getByRole('button', { name: 'Wrong number', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await expect(sheet).toContainText('#812');
+    await expect(sheet.getByRole('link', { name: 'How reports are handled' })).toHaveAttribute('href', /docs\/feedback-inbox\.md#who-can-read-it$/);
     await expect(sheet).toContainText(`Price looks wrong: ${name}`);
     await sheet.getByRole('textbox', { name: /Note/ }).fill('sells for 7p');
     const link = new URL((await sheet.getByRole('link', { name: 'Post on GitHub…' }).getAttribute('href'))!);

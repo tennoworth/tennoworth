@@ -8,7 +8,7 @@
   import { createToastQueue } from '../../ui/toast-queue.svelte';
   import { capturedSnapshot, hasRecentProblems, reportText as diagnosticsText, type captureDiagnostics, type DiagnosticsCapture } from '../feedback/feedback';
   import {
-    alreadyReported, boxMark, collectRegions, commentText, cropRect, fileDate, issueLink, issueUrl, markOf, MAX_CONTACT, mayBeSlow, newReportRef, pointableRoot, privateRects, privateReport, regionsAt,
+    alreadyReported, boxMark, collectRegions, commentText, cropRect, fileDate, HANDLING_URL, issueLink, issueUrl, markOf, MAX_CONTACT, mayBeSlow, newReportRef, pointableRoot, privateRects, privateReport, regionsAt,
     reportCode, reportText, REPORT_TYPES, sendOutcome, windowRect, type Fact, type FactGroup, type IssueFields, type Mark, type Rect, type Region, type ReportType, type SendOutcome,
   } from './report';
 
@@ -701,7 +701,7 @@
         </div>
       </div>
       <footer>
-        <p class="fine">{t('report.private')}</p>
+        <p class="fine">{t('report.private')} <a href={HANDLING_URL} target="_blank" rel="noopener noreferrer">{t('report.handling')}</a></p>
         <p class="fine">{type ? t('report.public') : t('report.pickType')}</p>
         <p class="fine waiting" role="status">{waiting ? t('report.waiting') : ''}</p>
         {#if sendFailed}<p class="err" role="alert">{[t(`report.failed.${sendFailed.outcome}`, { code: sendFailed.code }), sendFailed.slow && t('report.failed.slow'), sendFailed.copy && t('report.failed.saved', { path: sendFailed.copy })].filter(Boolean).join(' ')}</p>{/if}

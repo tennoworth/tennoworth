@@ -60,10 +60,17 @@ or have it deleted.
 ## Who can read it
 
 No route returns a report, a list or a count. The maintainer reads the inbox on
-the host with the commands below. Text loses control characters and the marks
-that reorder a line before it is stored, because it is read in a terminal.
-Pictures are checked by their header and end marker and never decoded on the
-host, so open one as you would any file from a stranger.
+the host with the commands below, or has DeepSeek, an outside AI service,
+summarize a report. That sends DeepSeek the report's `kind`, `text` and
+`picture`, never its `contact`; a name typed in the note goes with the note.
+DeepSeek keeps its copy under its own terms: the times below, or deleting the
+report here, do not remove it. Other AI tools the maintainer uses may work from
+the summary, never from the player's words or picture.
+
+Text loses control characters and the marks that reorder a line before it is
+stored, because it is read in a terminal. Pictures are checked by their header
+and end marker and never decoded on the host, so open one as you would any file
+from a stranger.
 
 **A player's words or picture are never copied into a public issue without
 asking them.** An issue that comes out of a report is written in the
