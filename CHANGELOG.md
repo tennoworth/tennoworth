@@ -54,6 +54,40 @@ After editing, run `bun scripts/release.ts app-notes`. Release checks and fronte
 builds reject a stale bundle. Historical releases through 0.7.1 keep their original
 format; the app explicitly identifies incomplete coverage for older upgrades.
 
+## 0.10.120 - 2026-12-29
+
+# ❄️ TennoWorth Desktop 0.10.120
+
+TennoWorth Desktop 0.10.120 is ready.
+
+This release is for everyone, and most of all for anyone on Windows or using the app in another language. Text is sharper, every language is drawn in one font, and controls answer when you use them. It also brings some snow and a countdown for the New Year.
+
+## Changelog (8)
+
+### Reading
+
+- **Sharper text on Windows** The page background kept most text from getting Windows' sharp edges. Tables, the sidebar and headings now have them, at 100%, 125% and 150% display scale. <!-- app-note {"id":"sharp-text-windows","kind":"improved","platforms":["windows"]} -->
+- **One font in every language** Russian, Ukrainian, Polish and Turkish were partly drawn in a different font, and some Russian headings overlapped. Japanese, Korean and Chinese now each use a font made for them. <!-- app-note {"id":"one-font-every-language","kind":"fixed"} -->
+
+### Controls
+
+- **Calendar filters show what is on** A filter fills when it is on and fades when it is off, and the events move to their new place. Double-clicking one no longer selects its text. <!-- app-note {"id":"calendar-filters-answer","kind":"improved"} -->
+- **Sections open and close smoothly** Fold-outs, Settings sections and Top picks unroll instead of jumping, and tick boxes draw their tick. Your system's reduced motion setting turns this off. <!-- app-note {"id":"sections-unroll","kind":"improved"} -->
+- **Every button answers the pointer** Some buttons, links and column headings did nothing when you pointed at them. They all respond now. <!-- app-note {"id":"controls-answer-pointer","kind":"fixed"} -->
+
+### New Year
+
+- **Lights and snow until 6 January** They stop moving when you click away from TennoWorth. Turn them off under Seasonal look in Settings, Appearance. Gaming Mode has none. <!-- app-note {"id":"seasonal-look","kind":"improved"} -->
+- **A countdown on New Year's Eve** If TennoWorth is open at midnight on 31 December, it counts down the last ten seconds and lights some fireworks. It waits if you are in a trade session or reviewing a listing. <!-- app-note {"id":"new-year-countdown","kind":"improved"} -->
+
+### Supporting TennoWorth
+
+- **A page that says what support pays for** The support link opens a page on tennoworth.app. The app now asks at most once a year, and nothing is locked behind it. <!-- app-note {"id":"support-page","kind":"improved"} -->
+
+## Updating
+
+TennoWorth checks for updates automatically at launch and every 30 minutes while it is open. Downloads for Windows and Linux, including Steam Deck, are available in the assets below.
+
 ## 0.10.119 - 2026-12-27
 
 # 💬 TennoWorth Desktop 0.10.119

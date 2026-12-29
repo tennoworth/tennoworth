@@ -968,8 +968,8 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   </aside>
 
   {/if}
-  {#if showWorkspace && festive}<SeasonalLights />{/if}
   <main id="workspace" tabindex="-1" aria-label={t('shell.currentView')} bind:this={workspaceElement} oncontextmenu={(event) => reportRef?.rowMenu(event)} data-shell class={[showWorkspace ? 'workspace' : 'landing', { 'reading-view': ['install', 'settings'].includes(effectiveView) }]} data-testid={!showWorkspace ? 'desktop-first-run' : undefined}>
+    {#if showWorkspace && festive}<SeasonalLights />{/if}
     {@render generalBanners()}
     <svelte:boundary onerror={(_error, reset) => { resetWorkspace = reset; reportPageFailure('render_failed'); }}>
     {#if !showWorkspace}

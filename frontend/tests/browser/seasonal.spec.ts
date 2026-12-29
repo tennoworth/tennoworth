@@ -44,6 +44,20 @@ for (const mode of ['light', 'dark'] as const) test(`the seasonal look moves not
   await expect.poll(() => boxes(page)).toEqual(festive);
 });
 
+test('the lights show under the status strip and hang from the top of the page', async ({ page }) => {
+  await page.setViewportSize({ width: 1360, height: 600 });
+  await open(page, new Date(2026, 11, 28, 12));
+  await page.addStyleTag({ content: '.snowfall { visibility: hidden; }' });
+  const main = (await page.locator('main.workspace').boundingBox())!;
+  const strip = () => page.screenshot({ clip: { x: main.x, y: main.y, width: 400, height: 12 }, animations: 'disabled' });
+  const lit = await strip();
+  await page.locator('.lights').evaluate((el) => { (el as HTMLElement).style.visibility = 'hidden'; });
+  expect((await strip()).equals(lit)).toBe(false);
+  await page.locator('.lights').evaluate((el) => { (el as HTMLElement).style.visibility = ''; });
+  await page.locator('main.workspace').evaluate((el) => { el.scrollTop = 200; });
+  await expect(page.locator('.lights')).not.toBeInViewport();
+});
+
 test('a panel under snow keeps its keyboard focus ring', async ({ page }) => {
   await open(page, new Date(2026, 11, 28, 12));
   const table = page.getByRole('region', { name: 'Inventory allocation' });
