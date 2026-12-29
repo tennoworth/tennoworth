@@ -984,7 +984,10 @@ edge and does not count as needing a fix, and its button is Check live. Only
 a live check's verdict offers Reprice. It is judged by the player's own price rule,
 tolerance and muted checks, as the live check is, so it never questions a price
 that check would accept; with a price rule of their own it reads "may be above
-your price rule" and its tooltip names the rule.
+your price rule" and its tooltip names the rule. Hint and verdict both read the
+figures of the version listed (a relic's refinement, a fish's size, blueprint or
+crafted); one the snapshot does not price, such as a radiant relic, gets no
+hint, and only the live asks for that version judge it.
 What a listing holds is the desktop's verdict on it against the last scan.
 A verdict the app can vouch for (it watched every trade since the scan) is a
 fix, with the ink action edge on its row. One it cannot is advice: the

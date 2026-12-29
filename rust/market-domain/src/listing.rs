@@ -564,11 +564,16 @@ pub struct HealthInput {
     /// source of the quantity kinds; `null` when the listing was not judged.
     #[ts(optional)]
     pub verdict: Option<OrderQuantity>,
-    /// Raw snapshot entry the rank's stats and volume are resolved from.
+    /// Raw snapshot entry the stats and volume of the listing's own version
+    /// are resolved from.
     #[ts(optional, type = "unknown")]
     pub item: Option<Value>,
     #[ts(optional, type = "number")]
     pub rank: Option<f64>,
+    /// The version the listing names: a relic's refinement, a fish's size,
+    /// blueprint or crafted.
+    #[ts(optional = nullable)]
+    pub subtype: Option<String>,
 }
 
 impl HealthInput {
@@ -578,11 +583,13 @@ impl HealthInput {
     fn read(v: &Value, unreadable: &mut Vec<String>) -> Self {
         let per_trade = page::number(v, "perTrade");
         let rank = page::number(v, "rank");
+        let subtype = page::text(v, "subtype");
         let (stats, vol) = if let Some(item) = v.get("item") {
             if item.is_object() {
                 let bulk = per_trade.unwrap_or(1.0) > 1.0;
-                let evidence = crate::tiers::rank_evidence(Some(item), rank, bulk);
-                let vol = crate::tiers::market_at_rank(Some(item), rank)
+                let evidence =
+                    crate::tiers::order_evidence(Some(item), rank, subtype.as_deref(), bulk);
+                let vol = crate::tiers::market_for_order(Some(item), rank, subtype.as_deref())
                     .and_then(|tier| page::number(&tier, "vol"));
                 (Some(HealthStats::read(&evidence)), vol)
             } else {
@@ -616,6 +623,7 @@ impl HealthInput {
                 }),
             item: v.get("item").cloned(),
             rank,
+            subtype,
         }
     }
 }
@@ -1057,11 +1065,14 @@ pub struct DriftInput {
     #[ts(rename = "type")]
     pub side: Option<OrderSide>,
     pub m: Option<DriftMarket>,
-    /// Raw snapshot entry and rank to resolve `m` from.
+    /// Raw snapshot entry, rank and version to resolve `m` from. A version
+    /// the snapshot does not price leaves `m` empty, and the listing alone.
     #[ts(optional, type = "unknown")]
     pub item: Option<Value>,
     #[ts(optional, type = "number")]
     pub rank: Option<f64>,
+    #[ts(optional = nullable)]
+    pub subtype: Option<String>,
     /// Items per trade; `platinum` is one copy's share of the lot.
     #[ts(optional, type = "number | null")]
     pub per_trade: Option<f64>,
@@ -1071,10 +1082,13 @@ impl DriftInput {
     fn read(v: &Value) -> Self {
         let rank = page::number(v, "rank");
         let per_trade = page::number(v, "per_trade");
+        let subtype = page::text(v, "subtype");
         let m = match v.get("item") {
-            Some(item) if item.is_object() => crate::tiers::market_at_rank(Some(item), rank)
-                .map(|tier| crate::tiers::cached_unit(tier, per_trade.unwrap_or(1.0) > 1.0))
-                .map(|tier| DriftMarket::read(&tier)),
+            Some(item) if item.is_object() => {
+                crate::tiers::market_for_order(Some(item), rank, subtype.as_deref())
+                    .map(|tier| crate::tiers::cached_unit(tier, per_trade.unwrap_or(1.0) > 1.0))
+                    .map(|tier| DriftMarket::read(&tier))
+            }
             Some(_) => None,
             None => page::object(v, "m").map(DriftMarket::read),
         };
@@ -1087,6 +1101,7 @@ impl DriftInput {
             m,
             item: v.get("item").cloned(),
             rank,
+            subtype,
             per_trade,
         }
     }

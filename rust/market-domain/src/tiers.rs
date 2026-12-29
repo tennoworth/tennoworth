@@ -5,6 +5,7 @@
 //! functions with the raw snapshot entry the page holds.
 
 use crate::math::sell_priority::{reference_median, PricedEntry};
+use crate::orders::REGULAR_MOD;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use ts_rs::TS;
@@ -150,6 +151,63 @@ pub fn tier_for_row(
     }
 }
 
+/// Whether the item's own entry describes an order at `subtype`. The snapshot
+/// prices a relic intact and a mod as its regular card, and says nothing about
+/// a radiant relic or an Atragraph mod. An item priced version by version has
+/// no figure for an order that does not name its version.
+fn own_entry_describes(item: &Value, subtype: Option<&str>) -> bool {
+    let has = |key: &str, wanted: Option<&str>| {
+        item.get(key).and_then(Value::as_array).is_some_and(|all| {
+            all.iter()
+                .any(|value| wanted.is_none() || value.as_str() == wanted)
+        })
+    };
+    match subtype.filter(|subtype| !subtype.is_empty()) {
+        None => !has("subtypes", None),
+        Some("intact") => has("tags", Some("relic")),
+        Some(subtype) => subtype == REGULAR_MOD,
+    }
+}
+
+/// The snapshot figures for the version of the item an order lists, or `None`
+/// when the snapshot has none: another version's price is never this one's.
+pub fn market_for_order(
+    item: Option<&Value>,
+    rank: Option<f64>,
+    subtype: Option<&str>,
+) -> Option<Value> {
+    let entry = item.filter(|value| !value.is_null())?;
+    if priced_variant(item, subtype) {
+        variant_entry(item, subtype)
+    } else if own_entry_describes(entry, subtype) {
+        market_at_rank(item, rank)
+    } else {
+        None
+    }
+}
+
+/// The rule evidence for the version of the item an order lists. A refined
+/// relic or an Atragraph mod keeps only the plain one's median, which still
+/// judges troll asks as it does for a rank without figures: it is worth no
+/// less than the plain one. A crafted part can be worth less than its
+/// blueprint, so an item priced version by version lends nothing.
+pub fn order_evidence(
+    item: Option<&Value>,
+    rank: Option<f64>,
+    subtype: Option<&str>,
+    bulk: bool,
+) -> Value {
+    if let Some(entry) = market_for_order(item, rank, subtype) {
+        return snapshot_evidence(Some(&cached_unit(entry, bulk)));
+    }
+    let by_version = item
+        .and_then(|item| item.get("subtypes"))
+        .and_then(Value::as_array)
+        .is_some_and(|subtypes| !subtypes.is_empty());
+    let base = snapshot_evidence(item.filter(|_| !by_version));
+    serde_json::json!({"median": base.get("median").cloned().unwrap_or(Value::Null)})
+}
+
 /// The snapshot bases a rule starts from, plus the median the live-ask read
 /// judges outliers against: the clearing price's own reference, so the two
 /// cannot disagree about which ask is a troll.
@@ -199,8 +257,9 @@ pub fn rank_evidence(item: Option<&Value>, rank: Option<f64>, bulk: bool) -> Val
 /// One query to the view-rule resolver.
 #[derive(Debug, Clone, Deserialize, Serialize, TS)]
 pub struct MarketTierQuery {
-    /// `row` (ranked row or priced variant), `rank`, `unit` (bulk-book
-    /// normalisation), or `evidence` (a price rule's bases plus median).
+    /// `row` (ranked row or priced variant), `order` (the version an order
+    /// lists, and no other), `rank`, `unit` (bulk-book normalisation), or
+    /// `evidence` (a price rule's bases plus median).
     pub mode: String,
     /// The raw snapshot entry, or `null` when the item is off the market.
     #[serde(default)]
@@ -271,6 +330,12 @@ fn answer(mode: &str, query: &MarketTierQuery) -> MarketTierAnswer {
                 from_base: None,
             }
         }
+        "order" => MarketTierAnswer {
+            entry: market_for_order(item, query.rank, query.subtype.as_deref()),
+            evidence: None,
+            priced_variant: None,
+            from_base: None,
+        },
         "priced" => MarketTierAnswer {
             entry: None,
             evidence: None,
@@ -382,6 +447,58 @@ mod tests {
         assert_eq!(variant_entry(None, Some("large")), None);
         assert!(priced_variant(Some(&fish()), Some("large")));
         assert!(!priced_variant(Some(&fish()), Some("radiant")));
+    }
+
+    #[test]
+    fn an_order_reads_the_figures_of_its_own_version_only() {
+        let ask = |item: &Value, rank: Option<f64>, subtype: Option<&str>| {
+            market_for_order(Some(item), rank, subtype).map(|entry| entry["low_sell"].clone())
+        };
+        assert_eq!(ask(&fish(), None, Some("large")), Some(json!(11)));
+        // A size without a tier, and an order that names no size.
+        assert_eq!(ask(&fish(), None, Some("medium")), None);
+        assert_eq!(ask(&fish(), None, None), None);
+
+        let relic =
+            json!({ "low_sell": 20, "median_90d": 21, "price_basis": "unit", "tags": ["relic"] });
+        for own in [None, Some(""), Some("intact")] {
+            assert_eq!(ask(&relic, None, own), Some(json!(20)), "{own:?}");
+        }
+        for refined in ["exceptional", "flawless", "radiant"] {
+            assert_eq!(ask(&relic, None, Some(refined)), None, "{refined}");
+        }
+
+        let card =
+            json!({ "low_sell": 6, "tags": ["mod"], "ranked": { "rank": 5, "low_sell": 30 } });
+        assert_eq!(ask(&card, Some(5.0), Some("regular")), Some(json!(30)));
+        assert_eq!(ask(&card, Some(0.0), Some("regular")), Some(json!(6)));
+        assert_eq!(ask(&card, Some(3.0), Some("regular")), None);
+        assert_eq!(ask(&card, Some(5.0), Some("atragraph")), None);
+    }
+
+    #[test]
+    fn a_version_without_figures_borrows_a_troll_guard_only_from_a_plainer_one() {
+        let relic = json!({ "low_sell": 20, "low5_avg": 22, "avg": 21, "median_90d": 21, "price_basis": "unit", "tags": ["relic"] });
+        assert_eq!(
+            order_evidence(Some(&relic), None, Some("radiant"), false),
+            json!({"median": 21.0})
+        );
+        assert_eq!(
+            order_evidence(Some(&relic), None, Some("intact"), false)["avg48h"],
+            21
+        );
+        assert_eq!(
+            order_evidence(Some(&fish()), None, Some("medium"), false),
+            json!({"median": null})
+        );
+        assert_eq!(
+            order_evidence(Some(&fish()), None, Some("large"), false)["low5Avg"],
+            12
+        );
+        assert_eq!(
+            order_evidence(None, None, None, false),
+            json!({"median": null})
+        );
     }
 
     #[test]

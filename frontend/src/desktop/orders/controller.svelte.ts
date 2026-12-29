@@ -359,7 +359,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   let editNote = $derived.by((): string | null => {
     const o = orders.find((order) => order.id === editingId);
     if (!o || o.side === 'buy' || queue.some((q) => q.id === o.id && namesPrice(q))) return null;
-    const [tier] = resolveMarketTiers([{ mode: 'row', item: input.market?.items?.[itemSlug(o)] ?? null, subtype: o.subtype ?? undefined, rank: o.rank || undefined, bulk: false, apply_variant: false }]);
+    const [tier] = resolveMarketTiers([{ mode: 'order', item: input.market?.items?.[itemSlug(o)] ?? null, subtype: o.subtype ?? undefined, rank: o.rank || undefined, bulk: false, apply_variant: false }]);
     const [unit] = resolveMarketTiers([{ mode: 'unit', item: tier?.entry ?? null, bulk: (o.per_trade ?? 1) > 1, apply_variant: false }]);
     const book = unit?.entry as MarketItemEntry | undefined;
     const live = liveForOrder(o);
@@ -452,8 +452,8 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
 
   // Orders whose price has drifted from the input.market. Recomputed whenever the
   // orders list or the snapshot changes - repricing one row drops it out.
-  // A rank the snapshot does not describe has no reference and waits for
-  // Check live. The snapshot tier and bulk-book normalisation resolve natively.
+  // A rank or a version (a radiant relic) the snapshot does not describe has
+  // no reference and waits for Check live. The snapshot tier and bulk-book normalisation resolve natively.
   let drifted = $derived.by((): DriftRow[] => {
     const market = input.market;
     if (!market?.items) return [];
@@ -471,6 +471,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
             type: o.side,
             item: entry,
             rank: o.rank ?? undefined,
+            subtype: o.subtype,
             per_trade: o.per_trade,
           };
         })
@@ -581,6 +582,7 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
             verdict: judged[o.id],
             item: entry ?? null,
             rank: o.rank ?? undefined,
+            subtype: o.subtype,
           };
         })
         .filter((r) => r.slug !== '' && Number.isFinite(r.platinum)),

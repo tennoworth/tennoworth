@@ -295,9 +295,10 @@ export type DriftInput = { id: string, slug: string, name: string, platinum: num
  */
 type?: OrderSide | null, m?: DriftMarket | null,
 /**
- * Raw snapshot entry and rank to resolve `m` from.
+ * Raw snapshot entry, rank and version to resolve `m` from. A version
+ * the snapshot does not price leaves `m` empty, and the listing alone.
  */
-item?: unknown, rank?: number,
+item?: unknown, rank?: number, subtype?: string | null,
 /**
  * Items per trade; `platinum` is one copy's share of the lot.
  */
@@ -424,9 +425,15 @@ live?: LiveBook | null, stats?: HealthStats | null,
  */
 verdict?: OrderQuantity,
 /**
- * Raw snapshot entry the rank's stats and volume are resolved from.
+ * Raw snapshot entry the stats and volume of the listing's own version
+ * are resolved from.
  */
-item?: unknown, rank?: number, };
+item?: unknown, rank?: number,
+/**
+ * The version the listing names: a relic's refinement, a fish's size,
+ * blueprint or crafted.
+ */
+subtype?: string | null, };
 
 export type HealthIssue = { id: string, slug: string, name: string, kind: HealthKind,
 /**
@@ -669,8 +676,9 @@ from_base?: boolean, };
 
 export type MarketTierQuery = {
 /**
- * `row` (ranked row or priced variant), `rank`, `unit` (bulk-book
- * normalisation), or `evidence` (a price rule's bases plus median).
+ * `row` (ranked row or priced variant), `order` (the version an order
+ * lists, and no other), `rank`, `unit` (bulk-book normalisation), or
+ * `evidence` (a price rule's bases plus median).
  */
 mode: string,
 /**

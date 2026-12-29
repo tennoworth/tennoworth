@@ -555,6 +555,46 @@ it('prices a maxed listing from the snapshot max-rank tier, and no other rank', 
   expect(c.health).toEqual([expect.objectContaining({ id: 'maxed', kind: 'underpriced', suggestedLot: 26 })]);
 });
 
+// A radiant relic is worth more than the intact one the snapshot prices, and a
+// crafted part has a price of its own: neither is judged by the other version.
+const relicEntry = { price_basis: 'unit', tags: ['relic'], low5_avg: 21, low20_avg: 22, avg: 20, low_sell: 20, median_now: 20, median_90d: 20, top_buy: 0, vol: 40, ratio: 1, buys: 0, sells: 30 };
+const limbEntry = { price_basis: 'unit', tags: ['weapon'], low5_avg: 9, avg: 8, low_sell: 8, median_now: 8, median_90d: 8, top_buy: 0, vol: 40, ratio: 1, buys: 0, sells: 9, subtypes: ['crafted', 'blueprint'],
+  by_subtype: { blueprint: { low5_avg: 9, avg: 8, low_sell: 8, median_now: 8, median_90d: 8, vol: 40, sells: 9 }, crafted: { low5_avg: 30, avg: 30, low_sell: 30, median_now: 30, median_90d: 30, vol: 9, sells: 9 } } };
+const versions = { items: { lith_a1_relic: relicEntry, limb: limbEntry } };
+const intact: OwnOrder = { ...order, id: 'intact', slug: 'lith_a1_relic', name: 'Lith A1 Relic', platinum: 40, rank: null, subtype: 'intact' };
+const radiant: OwnOrder = { ...intact, id: 'radiant', subtype: 'radiant' };
+const crafted: OwnOrder = { ...order, id: 'crafted', slug: 'limb', name: 'Limb', platinum: 30, rank: null, subtype: 'crafted' };
+const blueprint: OwnOrder = { ...crafted, id: 'blueprint', subtype: 'blueprint' };
+
+it('hints from the snapshot by the listed version, and not at all without its price', async () => {
+  const { controller: c } = priced([intact, radiant, crafted, blueprint], [], versions, { basis: 'lowest-ask', offset: 0 });
+  await settle();
+  expect(c.drifted.map((row) => [row.id, row.suggested]).sort()).toEqual([['blueprint', 8], ['intact', 20]]);
+});
+
+it('offers no Reprice to another version\'s price after a live check', async () => {
+  const quote = (o: OwnOrder) => ({ slug: o.slug, rank: 0, subtype: o.subtype, low_sell: o.platinum, top_buy: null, sells: [o.platinum], buys: [] });
+  const { controller: c, updateOrder } = priced([intact, radiant, crafted, blueprint], [intact, radiant, crafted, blueprint].map(quote), versions, { basis: 'median-90d', offset: 0 });
+  await settle();
+  await c.checkLive();
+  flushSync();
+  expect(c.health.map((issue) => [issue.id, issue.suggestedLot]).sort()).toEqual([['blueprint', 8], ['intact', 20]]);
+  await c.fixAllPrices();
+  expect(updateOrder.mock.calls.map(([id]) => id).sort()).toEqual(['blueprint', 'intact']);
+});
+
+it('reads the sellers of the listed version beside a price being edited', async () => {
+  const crowded = { ...relicEntry, low5_avg: 20, low20_avg: 21, sells: 30 };
+  const { controller: c } = priced([intact, radiant], [], { items: { lith_a1_relic: crowded } }, { basis: 'lowest-ask', offset: 0 }, { muted: ['overpriced'] });
+  await settle();
+  c.startEdit(intact);
+  flushSync();
+  expect(c.editNote).toContain('20p');
+  c.startEdit(radiant);
+  flushSync();
+  expect(c.editNote).toBeNull();
+});
+
 it('leaves raising an underpriced listing out of Fix all prices', async () => {
   const market = { items: { primed_flow: { price_basis: 'unit', low5_avg: 25, avg: 25, low_sell: 25, top_buy: 0, vol: 40, ratio: 1, buys: 0, sells: 0 } } };
   const quote = { slug: 'primed_flow', rank: 0, low_sell: 25, top_buy: null, sells: [25], buys: [] };
