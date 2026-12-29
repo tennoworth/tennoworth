@@ -117,10 +117,8 @@ describe('prompt session', () => {
     const s = new PromptSession(m.store, [policy('a')], () => T0);
     expect(s.take('a')).toBe(false);
     s.launch(); s.notes('pending');
-    expect(s.take('a')).toBe(false);
-    s.notes('dismissed');
     expect(s.take('a')).toBe(true);
-    s.claim('a');
+    s.notes('dismissed'); s.claim('a');
     expect(s.hidden).toBe(true);
     expect(s.take('a')).toBe(false);
     s.seen();
@@ -159,6 +157,19 @@ describe('prompt session', () => {
     expect(s.hidden).toBe(false);
     s.seen();
     expect(readPromptState(m.store).prompts.b?.asks).toBe(1);
+    expect(s.take('b')).toBe(false);
+  });
+
+  it('asks again inside another surface when a new year comes in the same launch', () => {
+    let now = new Date(2026, 9, 25).getTime();
+    const s = new PromptSession(memory().store, [policy('b', { yearly: true })], () => now);
+    s.launch(); s.notes('none'); s.claim('b');
+    expect([s.current, s.hidden]).toEqual(['b', false]);
+    expect(s.take('b')).toBe(false);
+    now = new Date(2027, 0, 1).getTime();
+    expect(s.take('b')).toBe(true);
+    expect(s.hidden).toBe(true);
+    s.seen();
     expect(s.take('b')).toBe(false);
   });
 

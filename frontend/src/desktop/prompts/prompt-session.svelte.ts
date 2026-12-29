@@ -49,17 +49,15 @@ export class PromptSession {
   hold(on: boolean): void { this.#held = on; }
 
   /** Asks a prompt inside something the player is shown anyway, so its own
-   *  schedule applies but not the week between asks, and another question may
-   *  be open. It counts as an ask only once `seen` says the player was there.
+   *  schedule applies but not the week between asks, and another question or
+   *  unread release notes do not stop it. It counts as an ask only once `seen` says the player was there.
    *  False when it is not due or this launch has already asked it. */
   take(id: string): boolean {
     const policy = this.order.find((candidate) => candidate.id === id);
     const now = this.now();
-    if (!policy || this.current === id || this.#taken === id || !this.#launched || this.#notes !== 'settled' || !ownDue(this.#state, policy, now)) return false;
-    if (this.current === null) {
-      this.current = id;
-      this.hidden = true;
-    }
+    if (!policy || this.#taken === id || !this.#launched || !ownDue(this.#state, policy, now)) return false;
+    this.current ??= id;
+    if (this.current === id) this.hidden = true;
     this.#taken = id;
     return true;
   }
