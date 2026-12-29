@@ -143,6 +143,7 @@ const WEBVIEW_SETTINGS: &[&str] = &[
     "relic-crack-anyway",
     "relic-order",
     "routine-checklist",
+    "seasonal-look",
     "sell-columns",
     "sell-onboarding-dismissed",
     "settings-collapsed",

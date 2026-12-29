@@ -14,6 +14,8 @@ say:
 - `sync-csp.ts`: see [CSP](#csp).
 - `build-icons.ts --raster`: CI cannot rasterise, so commit the PNG/ICO/ICNS files
   with their SVGs.
+- `build-fonts.py` rebuilds `frontend/src/fonts`. It needs Python with fonttools and
+  brotli, so neither the build nor CI runs it: commit the fonts with it.
 - `lib/repo.ts` holds the repository root, `read`, `fail` and the git-index
   reader. Import them; a test that copies a script into a scratch tree copies
   `lib/` with it.

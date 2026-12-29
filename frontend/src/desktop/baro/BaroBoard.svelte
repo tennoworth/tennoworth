@@ -325,6 +325,7 @@
   .more {
     align-self: flex-start;
   }
+  .more:hover { background: var(--hover); border-color: var(--fg); }
   .scrap > summary {
     cursor: pointer;
     color: var(--muted);

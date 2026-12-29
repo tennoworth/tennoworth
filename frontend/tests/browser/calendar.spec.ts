@@ -152,3 +152,50 @@ test('Meta Drift sits in Library and is found the ways it was before', async ({ 
   await groups.nth(2).getByRole('button', { name: /^Meta Drift/ }).click();
   await expect(page.locator('main h2:visible').first()).toHaveText('Meta Drift');
 });
+
+test('a kind filter answers a click with motion, keeps its place and selects no text', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-28T12:00:00Z'));
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await page.goto('/?preview-desktop&sample');
+  await page.locator('.nav-item', { hasText: 'Calendar' }).click();
+  const routines = page.locator('.kind', { hasText: 'My routines' });
+  await expect(routines).toBeVisible();
+  await expect(page.locator('.tile[data-kind="routine"]').first()).toBeVisible();
+  await page.waitForTimeout(700);
+  const places = () => page.locator('.kind').evaluateAll((all) => all.map((el) => { const r = el.getBoundingClientRect(); return `${r.x},${r.y},${r.width}`; }));
+  const before = await places();
+  const moving = await routines.evaluate(async (label) => {
+    (label as HTMLElement).click();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const names = (el: Element) => el.getAnimations({ subtree: true }).map((a) => (a as CSSTransition).transitionProperty ?? 'glide');
+    return { filter: names(label), tiles: [...document.querySelectorAll('.tile')].flatMap(names) };
+  });
+  expect(moving.filter).toEqual(expect.arrayContaining(['background-size', 'clip-path', 'transform']));
+  expect(moving.tiles).toContain('glide');
+  await expect(page.locator('.tile[data-kind="routine"]')).toHaveCount(0);
+  await routines.dblclick();
+  expect(await page.evaluate(() => String(getSelection()))).toBe('');
+  await expect(routines.locator('input')).not.toBeChecked();
+  expect(await places()).toEqual(before);
+});
+
+test('ticking a box under reduced motion is immediate', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/?preview-desktop&sample');
+  await page.locator('.nav-item', { hasText: 'Calendar' }).click();
+  const filter = page.locator('.kind').first();
+  await filter.click();
+  expect(await filter.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+  await expect(filter.locator('input')).not.toBeChecked();
+});
+
+test('forced colours keep a kind filter still and its frame whole', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/?preview-desktop&sample');
+  await page.locator('.nav-item', { hasText: 'Calendar' }).click();
+  const filter = page.locator('.kind').first();
+  await filter.click();
+  expect(await filter.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+  expect(await filter.evaluate((el) => getComputedStyle(el, '::before').content)).toBe('none');
+});

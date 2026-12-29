@@ -87,8 +87,12 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   import GamingShell from '../gaming/GamingShell.svelte';
   import SharingPrompt from '../settings/SharingPrompt.svelte';
   import SupportPrompt from '../community/SupportPrompt.svelte';
+  import NewYearCard from '../seasonal/NewYearCard.svelte';
+  import FallingSnow from '../seasonal/FallingSnow.svelte';
+  import SeasonalLights from '../seasonal/SeasonalLights.svelte';
+  import { inSeason, SeasonalLook } from '../seasonal/season.svelte';
   import { PromptSession } from '../prompts/prompt-session.svelte';
-  import { PROMPT_ORDER } from '../prompts/policies';
+  import { PROMPT_ORDER, SUPPORT_URL } from '../prompts/policies';
   import RoutinesPanel from '../routines/RoutinesPanel.svelte';
   import { RoutineController } from '../routines/controller.svelte';
   import { resolveRivens } from '../../domain/rivens';
@@ -145,6 +149,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   onMount(() => updates.start());
   const filters = untrack(() => new FilterController(store, keepCopies));
   const prompts = untrack(() => new PromptSession(store, PROMPT_ORDER));
+  const seasonal = untrack(() => new SeasonalLook(store));
   const routines = untrack(() => new RoutineController(store));
   const sidebar = untrack(() => new SidebarLayout(store));
   let shellElement = $state<HTMLElement>();
@@ -457,6 +462,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   let trayHint = $derived(session.trayHint);
   let unreadNotifications = $derived(session.unreadNotifications);
   let displayNow = $derived(session.displayNow);
+  let festive = $derived(seasonal.enabled && inSeason(displayNow));
   // The Calendar's own kinds, so the count beside its link matches what it opens.
   let affectingDates = $derived(effectiveView === 'baro' || effectiveView === 'routines' ? affectingCount(inventory.market, inventory.resolved.owned, displayNow, savedCalendar(store, 'desktop').hidden, effectiveView === 'baro') : 0);
   // Bug reports ask for the version, so show it where people look for it.
@@ -854,7 +860,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 />
 {:else}
 <!-- Keep the banner region mounted while navigation or a scan changes the content. -->
-<div data-shell data-testid="desktop-mode" class={[showWorkspace ? 'shell' : 'desktop-landing', { 'own-chrome': !showWorkspace && isDesktopRuntime() }]} bind:this={shellElement} {@attach followSelection()} data-sidebar={showWorkspace && sidebar.collapsed ? 'rail' : undefined} style:--sidebar={showWorkspace ? (sidebar.collapsed ? 'var(--sidebar-rail)' : `${sidebar.width}px`) : undefined}>
+<div data-shell data-testid="desktop-mode" class={[showWorkspace ? 'shell' : 'desktop-landing', { 'own-chrome': !showWorkspace && isDesktopRuntime() }]} bind:this={shellElement} {@attach followSelection()} data-season={showWorkspace && festive ? 'winter' : undefined} data-sidebar={showWorkspace && sidebar.collapsed ? 'rail' : undefined} style:--sidebar={showWorkspace ? (sidebar.collapsed ? 'var(--sidebar-rail)' : `${sidebar.width}px`) : undefined}>
   <StatusStrip keyboardTools={firstRunKeyboard} bind:this={statusStripRef} inShell={showWorkspace} {inventory} {listing} {filters} {unresolvedCount} {unresolvedSummary} {inventoryFreshness} {inventoryStaleness} {inventoryTimestamp} {marketFreshness} {marketStaleness} {baroState} {unreadNotifications} {wfmLabel} {projectLinkAnchors} onexport={() => exportImportRef?.openExport()} onimport={() => exportImportRef?.pickImport()} onclear={() => workspace.clear()} onupdates={() => updates.check({ announce: true })} onfeedback={() => { feedbackFromMore = true; startReport(); }} onauth={(code) => wfmAuthDialogsRef?.open(code)} {presence} {activity} chrome={isDesktopRuntime() ? windowChrome : undefined} onpresencesettings={() => { settingsSection = 'account'; filters.setView('settings'); }} />
   {#if isDesktopRuntime() && !/Windows/.test(navigator.userAgent)}<ResizeEdges chrome={windowChrome} inset={!previewWindow} />{/if}
   {#if showWorkspace}
@@ -962,6 +968,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   </aside>
 
   {/if}
+  {#if showWorkspace && festive}<SeasonalLights />{/if}
   <main id="workspace" tabindex="-1" aria-label={t('shell.currentView')} bind:this={workspaceElement} oncontextmenu={(event) => reportRef?.rowMenu(event)} data-shell class={[showWorkspace ? 'workspace' : 'landing', { 'reading-view': ['install', 'settings'].includes(effectiveView) }]} data-testid={!showWorkspace ? 'desktop-first-run' : undefined}>
     {@render generalBanners()}
     <svelte:boundary onerror={(_error, reset) => { resetWorkspace = reset; reportPageFailure('render_failed'); }}>
@@ -1125,7 +1132,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('settings')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'settings')}>
-      <SettingsPanel {store} {pricing} active={effectiveView === 'settings'} onlanguage={changeLanguage} {updates} onwhatsnew={() => updateNotesRef?.open()} {theme} {transport} {autoScan} {appIcon} {presence} wfmStatus={listing.wfmStatus} onwfmlogout={() => listing.handleWfmLogout()} onwfmauth={(code) => wfmAuthDialogsRef?.open(code)} ongaminglayout={session.gamingMode ? () => chooseLayout('gaming') : undefined} section={settingsSection} onsectionshown={() => (settingsSection = null)} onfeedback={startReport} />
+      <SettingsPanel {store} {pricing} active={effectiveView === 'settings'} onlanguage={changeLanguage} {updates} onwhatsnew={() => updateNotesRef?.open()} {theme} {transport} {autoScan} {appIcon} {seasonal} {presence} wfmStatus={listing.wfmStatus} onwfmlogout={() => listing.handleWfmLogout()} onwfmauth={(code) => wfmAuthDialogsRef?.open(code)} ongaminglayout={session.gamingMode ? () => chooseLayout('gaming') : undefined} section={settingsSection} onsectionshown={() => (settingsSection = null)} onfeedback={startReport} />
     </div>
     {/if}
 
@@ -1142,6 +1149,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/snippet}
     </svelte:boundary>
     {#if showWorkspace}<KeyLegend search={['sell', 'meta', 'orders', 'watches'].includes(effectiveView)} />{/if}
+    {#if showWorkspace && festive}<FallingSnow />{/if}
   </main>
   {#if showWorkspace}
   <!-- After main in source so a narrow window reaches its links at the page
@@ -1192,11 +1200,11 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     </svg>
     <span data-shell class="label">Discord</span>
   </a>
-  <a data-shell class="project-link" href="https://ko-fi.com/prowly" target="_blank" rel="noopener noreferrer">
+  <a data-shell class="project-link" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">
     <svg data-shell viewBox="0 0 24 24" aria-hidden="true">
       <path data-shell d="M4 7 H17 V16 H6 L4 14 Z M17 9 H19 L21 11 V13 L19 15 H17 M7 10 L10 13 L14 9" />
     </svg>
-    <span data-shell class="label">{t('shell.coffee')}</span>
+    <span data-shell class="label">{t('shell.support')}</span>
   </a>
 {/snippet}
 
@@ -1303,5 +1311,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 {#if askLanguage && gameLanguage !== undefined}<LanguagePicker {gameLanguage} save={saveLanguage} ondone={() => (askLanguage = false)} />{/if}
 <ItemArtViewer loadText={(slug) => transport.itemText(slug)} copy={(text) => transport.copyText(text)} />
 <UpdateNotes bind:this={updateNotesRef} services={notesServices} ready={notesReady} blocked={outstanding > 0 || listing.resumePhase !== 'idle' || askLanguage} onautomatic={(state) => prompts.notes(state)} />
+
+{#if !gamingLayout && seasonal.enabled}<NewYearCard session={prompts} active={promptsActive} />{/if}
 
 {#snippet firstRunKeyboard()}<KeyboardNavigation desktop {store} />{/snippet}

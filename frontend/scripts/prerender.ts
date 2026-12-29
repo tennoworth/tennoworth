@@ -2,7 +2,7 @@ import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { build } from 'vite';
 import { pathToFileURL } from 'node:url';
-import { pages, pilotItems, itemPath } from '../src/features/market/pages';
+import { pages, pilotItems, itemPath, supportPage } from '../src/features/market/pages';
 import { activityCandidates, decisionAnswer, decisionText, ducatParts, publicData } from '../src/site/pages/model';
 import type { Market } from '../src/contracts/data';
 import { installNative as installScriptNative } from '../src/domain/native';
@@ -28,7 +28,7 @@ try {
   template = template.replace(/<noscript>[\s\S]*?<\/noscript>/g, '');
   const home = render(PublicHome);
   await writeFile(resolve(root, 'dist/index.html'), template.replace('<div id="app"></div>', `<div id="app">${home.body}</div>`));
-  const routes = [...pages, ...selected.map(slug => ({ path: itemPath(slug), kind: 'item', slug, title: `${initial.items.find(i => i.slug === slug)!.name} Prices & Selling Context`, heading: initial.items.find(i => i.slug === slug)!.name, description: `Dated ${initial.items.find(i => i.slug === slug)!.name} Warframe prices, recent median observations and selling context. Compare sets, parts and ducat value.` }))];
+  const routes = [...pages, supportPage, ...selected.map(slug => ({ path: itemPath(slug), kind: 'item', slug, title: `${initial.items.find(i => i.slug === slug)!.name} Prices & Selling Context`, heading: initial.items.find(i => i.slug === slug)!.name, description: `Dated ${initial.items.find(i => i.slug === slug)!.name} Warframe prices, recent median observations and selling context. Compare sets, parts and ducat value.` }))];
   // Dedicated routes render shared components before client chunks can load their CSS.
   const manifest = JSON.parse(await readFile(resolve(root, 'dist/.vite/manifest.json'), 'utf8')) as Record<string, { css?: string[]; imports?: string[] }>;
   const styles = new Set<string>();

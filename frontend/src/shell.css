@@ -66,6 +66,7 @@
   /* The workspace scrolls as a whole; flex shrinking can otherwise collapse
      overflow-hidden panels to a border in short windows. */
   main.workspace[data-shell] > * { flex-shrink: 0; }
+  :where(main.workspace > *) { position: relative; }
 
   /* ---- Status strip: one element on the landing and the shell ------- */
   .statusbar[data-shell] {
