@@ -17,6 +17,10 @@ say:
 - `lib/repo.ts` holds the repository root, `read`, `fail` and the git-index
   reader. Import them; a test that copies a script into a scratch tree copies
   `lib/` with it.
+- `check-admin-build.ts` runs after a build. It refuses the publisher UI in `dist`
+  or `dist-desktop`, and a website-only public file in the desktop build.
+- `check-announcements.ts` validates `frontend/public/announcements.json` in the
+  prebuild.
 - `devctl.ts` talks to `tennoworth-desktop/src/shell/devctl.rs` (feature
   `dev-harness`). No CI job builds with that feature, so the `start` call in
   `startup.rs` and the release refusal in `tennoworth-desktop/src/main.rs` are

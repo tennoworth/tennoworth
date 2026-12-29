@@ -38,9 +38,10 @@ both themes and narrow/short/wide layouts in the actual styled app.
   `market-domain/src/web.rs`) and call it through `src/domain/native.ts`. The
   desktop preview runs the native planners too, so it is no reason for a
   TypeScript copy.
-- The module is loaded before any surface mounts. A new entry point awaits it the
-  way `main.ts` does; a script or Playwright spec that imports a `domain/`
-  module directly installs it itself, as `scripts/prerender.ts` does.
+- The module is loaded before any player-facing surface mounts. A new entry point
+  awaits it the way `main.ts` does; `admin.html` does not load it, and its CSP does
+  not allow it. A script or Playwright spec that imports a `domain/` module
+  directly installs it itself, as `scripts/prerender.ts` does.
 - The hosted site's build leaves out the `desktop-views` ops: an op the site
   calls must not carry that gate.
 - Only `market_domain::inventory` in Rust maps a `/Lotus/...` path to an item. UI

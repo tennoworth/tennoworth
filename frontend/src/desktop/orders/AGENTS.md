@@ -36,8 +36,9 @@ Sell's receipts and the fix counts read it; no view fetches orders of its own.
 ## Sign-in
 
 - A surface that fetches on mount routes `needs_login` (opens the sign-in dialog)
-  and `needs_unlock` (opens the saved sign-in) through `onauthrequired`, and
-  refetches when `sessionEpoch` changes. Never show `humanError(e)` for them.
+  and `needs_unlock` (opens the saved sign-in) through `onauthrequired`. The
+  controller asks again through `onsession` when `sessionEpoch` changes; the
+  surface adds no refetch. Never show `humanError(e)` for those codes.
 - It asks once per session. After that it shows the state inline with its own
   Unlock and Sign in: a keyring that never answers would reopen the dialog on
   every visit.

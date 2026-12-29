@@ -25,9 +25,11 @@ capabilities from `src/contracts/`; shells choose the implementation here.
   `tests/fixtures/setting-keys.json` and `WEBVIEW_SETTINGS` in
   `rust/tennoworth-desktop/src/commands/settings.rs`. A value native code
   validates or a listing relies on gets a typed command instead.
-- When a stored shape changes, bump the version suffix in its key and add the old
-  key to `RETIRED_KEYS` in `catalog-cache.ts` in the same edit; nothing else ever
-  deletes the old rows.
+- When the IndexedDB catalog's shape changes, bump the version suffix in its key
+  and add the old key to `RETIRED_KEYS` in `catalog-cache.ts` in the same edit;
+  nothing else ever deletes the old rows.
+- A setting's `-vN` suffix does not reach the desktop, which stores it under the
+  bare `SettingKey`: its reader must accept the old shape.
 - Encrypted snapshots: the webview builds the payload and Rust encrypts it
   (`services/inventory/export.rs`). Shipped `wfminv-encrypted-v1` files are data,
   pinned by `tests/fixtures/encrypted-export/old-export.json`. No TypeScript crypto,
@@ -41,5 +43,5 @@ capabilities from `src/contracts/`; shells choose the implementation here.
 - Never type an event name as a literal: they are generated from Rust. Listen
   through `listenForTauriEvent`.
 - Listing and order commands reject with `{ code, message }` as `DesktopCmdError`.
-  `category` and `http_status` are set where the error is produced: branch on
-  them, never on message text.
+  Branch on `code`, never on message text. The optional `category` and
+  `http_status` are set where the error is produced, for diagnostics and feedback.
