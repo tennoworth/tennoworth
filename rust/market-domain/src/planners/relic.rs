@@ -79,6 +79,11 @@ pub struct RelicPlanEntry {
     /// refine, otherwise the plain crack.
     pub stack_value: f64,
     pub sell_now: f64,
+    /// The relic's own sales in 48 hours, for the slow to sell label; absent
+    /// when the snapshot does not say.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sell_vol: Option<f64>,
     pub moving_count: usize,
     pub total_rewards: usize,
     pub rewards: Vec<RelicPlanReward>,
@@ -278,6 +283,9 @@ pub fn relic_plan(r: &PlannerRequest) -> Vec<RelicPlanEntry> {
             epp_owned: epp * rec.count,
             stack_value: advised_value(epp, decision.as_ref()) * rec.count,
             sell_now,
+            sell_vol: entry(&r.market, &rec.slug)["vol"]
+                .as_f64()
+                .filter(|vol| vol.is_finite()),
             moving_count,
             total_rewards: table.len(),
             rewards,
@@ -381,6 +389,43 @@ mod tests {
         // The order the plan comes in stays one solo, unrefined crack.
         let sent: Vec<_> = plan.iter().map(|p| p.relic_slug.as_str()).collect();
         assert_eq!(sent, ["cracks", "refines", "sells"]);
+    }
+
+    #[test]
+    fn a_relic_carries_its_own_sales_and_an_unstated_count_is_not_zero() {
+        let owned =
+            |slug: &str| json!({ "slug": slug, "name": slug, "count": 1, "subtype": "intact" });
+        let table = json!([{ "reward_slug": "part", "reward_name": "part", "rarity": "rare", "chance": 10.0 }]);
+        let plan = relic_plan(
+            &serde_json::from_value(json!({
+                "owned": [owned("still"), owned("sells"), owned("unstated"), owned("unpriced")],
+                "market": {
+                    "items": {
+                        "part": { "low_sell": 100, "vol": 40 },
+                        "still": { "low_sell": 300, "vol": 0 },
+                        "sells": { "low_sell": 30, "vol": 12 },
+                        "unstated": { "low_sell": 30 },
+                    },
+                    "relic_rewards": { "still": table, "sells": table, "unstated": table, "unpriced": table },
+                },
+                "limit": 10,
+            }))
+            .unwrap(),
+        );
+        let mut sales: Vec<_> = plan
+            .iter()
+            .map(|p| (p.relic_slug.as_str(), p.sell_vol))
+            .collect();
+        sales.sort_by_key(|(slug, _)| *slug);
+        assert_eq!(
+            sales,
+            [
+                ("sells", Some(12.0)),
+                ("still", Some(0.0)),
+                ("unpriced", None),
+                ("unstated", None)
+            ]
+        );
     }
 
     #[test]

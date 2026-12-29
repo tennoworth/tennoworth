@@ -10,6 +10,7 @@ import type { MessageKey } from '../../i18n/en';
 import ItemArt from '../../ui/ItemArt.svelte';
 import LoadingRows from '../../ui/LoadingRows.svelte';
 import Missing from '../../ui/Missing.svelte';
+import SlowToSell from '../../ui/SlowToSell.svelte';
 import RetryNotice from '../../ui/RetryNotice.svelte';
 import { REFINE_WORTH_IT } from '../../contracts/generated/web';
 import type { RelicDecision } from '../../contracts/generated/domain';
@@ -164,6 +165,7 @@ function rarityInitial(rarity: string): string {
                 <td data-shell>×{p.owned}</td>
                 <td data-shell class="l decision">
                   <span data-shell class="tag solid">{cracking ? t('relic.cracking') : verdictWord(p.decision)}</span>
+                  {#if sellsIntact(p) && p.sell_vol != null}<SlowToSell volume={p.sell_vol} tag />{/if}
                   <!-- One button that changes its words, so focus stays on it. -->
                   {#if crackAnyway && overrulable(p)}
                     <button data-shell type="button" class="overrule" onclick={() => crackAnyway?.set(p.relic_slug, !cracking)}

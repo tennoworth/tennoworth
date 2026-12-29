@@ -740,6 +740,7 @@
         "epp_owned": 19.65,
         "stack_value": 19.65,
         "sell_now": 5,
+        "sell_vol": 2,
         "moving_count": 1,
         "total_rewards": 3,
         "rewards": [
@@ -777,6 +778,7 @@
         "epp_owned": 45.85,
         "stack_value": 45.85,
         "sell_now": 1,
+        "sell_vol": 8,
         "moving_count": 1,
         "total_rewards": 3,
         "rewards": [

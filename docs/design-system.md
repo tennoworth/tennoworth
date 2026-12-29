@@ -112,7 +112,8 @@ can trust it on every screen.
   48 hours (`sell_priority::slow_to_sell`). It is a fact, not a caution: about
   four items in ten carry it, so it is muted text and never amber.
   `ui/SlowToSell.svelte` draws it as a quiet line under a sales figure, or as a
-  dotted tag where no figure shows (Top picks, My orders); Baro's verdict tag
+  dotted tag where no figure shows (Top picks, My orders, a Sell intact decision
+  in Relics); Baro's verdict tag
   and Trade Session's reason use the same words. Its explanation gives the
   item's own sales and what to expect. The Played column shortens it to "slow";
   its "niche" means few players used an item that does sell, and a prime
