@@ -163,3 +163,50 @@ it('leaves the retry of failed advice for the first pick', async () => {
   await dismiss();
   expect(document.activeElement).toBe(pick());
 });
+
+const failed = { noTradeables: false, error: 'Warframe is not running.' };
+const notice = () => screen.queryByTestId('gaming-scan-notice');
+
+// Y scans from any section, so what became of the scan shows on all of them.
+it('says on every section that the last scan failed, and why', async () => {
+  const view = render(GamingShell, { props: { ...props, ready: true, pending: false } });
+  await settle();
+  expect(notice()).toBeNull();
+  await view.rerender({ scanProblem: failed });
+  screen.getAllByRole('tab')[2]!.click();
+  await settle();
+  expect(screen.getByRole('alert').textContent).toMatch(/couldn’t be refreshed.*last successful inventory.*Warframe is not running\./s);
+  await view.rerender({ scanProblem: { noTradeables: true, error: 'Nothing tradeable.' } });
+  expect(notice()!.textContent).toMatch(/No tradeable items found.*Nothing tradeable\..*did not replace its quantities/s);
+  expect(notice()!.getAttribute('data-tone')).toBeNull();
+});
+
+it('keeps the notice and the cursor through a retry, then goes on to the first pick', async () => {
+  let settleScan = () => {};
+  const onscan = vi.fn();
+  const onretryscan = vi.fn(() => new Promise<void>((done) => { settleScan = done; }));
+  const view = render(GamingShell, { props: { ...props, ready: true, pending: false, hidden, scanProblem: failed, onretryscan, onscan } });
+  await settle();
+  screen.getByRole('button', { name: 'Retry scan' }).focus();
+  await fireEvent.click(document.activeElement!);
+  await view.rerender({ scanning: true });
+  const busy = screen.getByRole('button', { name: 'Scanning…' });
+  expect(document.activeElement).toBe(busy);
+  await fireEvent.click(busy);
+  expect(onretryscan).toHaveBeenCalledOnce();
+  expect(onscan).not.toHaveBeenCalled();
+  await view.rerender({ scanning: false, scanProblem: null });
+  settleScan();
+  await settle();
+  await frame(); await frame();
+  expect(document.activeElement).toBe(pick());
+});
+
+it('dismisses the scan notice without leaving the cursor on another control’s action', async () => {
+  const ondismissscan = vi.fn(async () => { await view.rerender({ scanProblem: null }); });
+  const view = render(GamingShell, { props: { ...props, ready: true, pending: false, hidden, scanProblem: failed, ondismissscan } });
+  await settle();
+  await dismiss();
+  expect(ondismissscan).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(pick());
+});

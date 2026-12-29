@@ -1,0 +1,84 @@
+// What the controller layout says about data it cannot stand behind: how old
+// the scan is, old prices, a scan that failed, and prices not checked live.
+import { expect, test, type Page } from '@playwright/test';
+
+const SIZES = [{ width: 1280, height: 800 }, { width: 1200, height: 480 }, { width: 1920, height: 1080 }];
+
+/** Answers a command here instead of in the preview: `hang`, `fail`, or what
+ *  the function in `window.answers` returns. */
+async function answering(page: Page, first: Record<string, string>) {
+  await page.addInitScript((answers) => {
+    type Invoke = (command: string, args?: any) => Promise<unknown>;
+    (window as any).answers = answers;
+    const wrap = (invoke: Invoke): Invoke => (command, args) => {
+      const answer = (window as any).answers[command];
+      if (answer === 'hang') return new Promise(() => {});
+      if (answer === 'fail') return Promise.reject({ code: 'wfm', message: 'It did not answer.' });
+      if (answer === 'partly') return Promise.resolve(args.queries.map((q: any, i: number) => ({ ...q, sells: [], buys: [], low_sell: null, top_buy: null, error: i === 0 ? 'timed out' : null })));
+      if (answer === 'alone') return Promise.resolve(args.queries.map((q: any) => ({ ...q, sells: [], buys: [], low_sell: null, top_buy: null, error: null })));
+      return invoke(command, args);
+    };
+    for (const key of ['__TAURI_INTERNALS__', '__TAURI__']) {
+      let held: any;
+      Object.defineProperty(window, key, { configurable: true, get: () => held, set: (value) => {
+        held = value && { ...value, ...(value.invoke ? { invoke: wrap(value.invoke) } : {}), ...(value.core ? { core: { ...value.core, invoke: wrap(value.core.invoke) } } : {}) };
+      } });
+    }
+  }, first);
+}
+const answer = (page: Page, command: string, how: string | null) => page.evaluate(([command, how]) => { (window as any).answers[command!] = how; }, [command, how]);
+
+async function oldPrices(page: Page, days: number) {
+  await page.route('**/market.json', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), updated_at: new Date(Date.now() - days * 86_400_000).toISOString() } });
+  });
+}
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme}: Gaming Mode gives the scan's age, warns of old prices, and says when a scan failed`, async ({ page }, info) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.setViewportSize(SIZES[0]!);
+    await oldPrices(page, 9);
+    await answering(page, { scan_inventory: 'fail' });
+    await page.goto('/?preview-desktop&gaming&sample=session');
+    const status = page.locator('.gm-status');
+    await expect(status).toContainText(/Scanned (just now|\d+ (min|h|d) ago)/);
+    await expect(page.getByText('this market snapshot was updated 9 d ago')).toBeVisible();
+    const pick = page.locator('.gm-list .gm-row').first();
+    await expect(pick).toBeVisible();
+
+    // Y scans from any section, as Setup's button does; the failure shows on
+    // all of them.
+    await page.getByRole('tab', { name: 'Setup' }).click();
+    await page.getByRole('button', { name: /Scan inventory now/ }).click();
+    const notice = page.getByTestId('gaming-scan-notice');
+    await expect(notice).toBeVisible();
+    await page.getByRole('tab', { name: 'Ledger' }).click();
+    await expect(notice).toContainText('Your inventory couldn’t be refreshed');
+    await expect(notice).toContainText('It did not answer.');
+    await expect(status).toContainText('Last refresh failed');
+    await page.getByRole('tab', { name: 'Sell now' }).click();
+    for (const size of SIZES) {
+      await page.setViewportSize(size);
+      await expect(notice).toBeVisible();
+      await expect(page.getByText('this market snapshot was updated 9 d ago')).toBeVisible();
+      expect(await sideways(page)).toBe(true);
+      await page.screenshot({ path: info.outputPath(`scan-failed-${theme}-${size.width}x${size.height}.png`) });
+    }
+    await notice.getByRole('button', { name: 'Dismiss' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(notice).toHaveCount(0);
+    await expect(pick).toBeFocused();
+    await expect(status).toContainText('Last refresh failed');
+  });
+}
+
+test('Gaming Mode says nothing about prices that are current', async ({ page }) => {
+  await oldPrices(page, 0);
+  await page.goto('/?preview-desktop&gaming&sample=session');
+  await expect(page.locator('.gm-list .gm-row').first()).toBeVisible();
+  await expect(page.getByText('Prices may be outdated')).toHaveCount(0);
+  await expect(page.getByTestId('gaming-scan-notice')).toHaveCount(0);
+});

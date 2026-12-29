@@ -1,11 +1,12 @@
 <script lang="ts">
   import type { NoPicks } from '../selling/sell-workspace.svelte';
   import { SECTIONS, type Section } from './sections';
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import type { FilterController } from '../selling/filters.svelte';
   import SkippedPageNotice from '../shell/SkippedPageNotice.svelte';
   import { t } from '../../i18n/i18n.svelte';
   import { focusNextStep, focusSectionDefault, startNavigator } from './navigator';
+  import GamingScanNotice from './GamingScanNotice.svelte';
   import GamingSell from './GamingSell.svelte';
   import GamingRewards from './GamingRewards.svelte';
   import GamingOrders from './GamingOrders.svelte';
@@ -20,12 +21,13 @@
   import type { PriceRule } from '../../domain/price-rule';
   import type { OrdersController } from '../orders/controller.svelte';
   import type { HiddenListings } from '../orders/hidden-listings.svelte';
+  import type { Freshness } from '../../ui/format';
   import type { AutoScanController } from '../inventory/auto-scan.svelte';
 
   /** Sections whose rows name an item, so View opens its details. */
   const WITH_DETAILS: Section[] = ['sell', 'watches', 'ledger'];
 
-  let { ordersIssues, market, priceRule, bulkSlugs, liveListed, results, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, oncheck, adviceError, adviceRetrying, historyNote, calculationError, marketLoadError, marketReloading, onreloadmarket, onretry, tradeAllowance, scanning, scanText, wfmStatus, ordersUnlocking = false, autoScan, overlayPort, orders: ordersController, hidden, section = $bindable('sell'), onlist, onscan, onauth, onsignout, ondesktop, noPicks, onkeep, ondefaultview, filters }: {
+  let { ordersIssues, market, priceRule, bulkSlugs, liveListed, results, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, oncheck, adviceError, adviceRetrying, historyNote, calculationError, marketLoadError, marketReloading, marketFreshness, marketStaleness, onreloadmarket, onretry, tradeAllowance, scanning, scanText, scanProblem = null, onretryscan, ondismissscan, wfmStatus, ordersUnlocking = false, autoScan, overlayPort, orders: ordersController, hidden, section = $bindable('sell'), onlist, onscan, onauth, onsignout, ondesktop, noPicks, onkeep, ondefaultview, filters }: {
     filters: Pick<FilterController, 'skippedView'>;
     noPicks?: NoPicks;
     onkeep?: () => void;
@@ -51,11 +53,18 @@
     calculationError: string | null;
     marketLoadError: string | null;
     marketReloading: boolean;
+    marketFreshness?: Freshness;
+    /** Age of the price snapshot, e.g. "3 d ago"; null when unknown. */
+    marketStaleness?: string | null;
     onreloadmarket: () => void;
     onretry: () => void;
     tradeAllowance: TradeAllowance | null;
     scanning: boolean;
     scanText: string;
+    /** The last scan failed or found nothing to trade; kept while it is retried. */
+    scanProblem?: { noTradeables: boolean; error: string } | null;
+    onretryscan?: () => Promise<void>;
+    ondismissscan?: () => void;
     wfmStatus: { logged_in: boolean; unlocked: boolean } | null;
     autoScan: AutoScanController;
     overlayPort: {
@@ -125,6 +134,20 @@
     // instead of Close, so A copies rather than shutting what was just opened.
     requestAnimationFrame(() => document.querySelector<HTMLElement>('dialog.item-art-viewer[open] [data-pad-default]')?.focus({ preventScroll: true }));
   }
+  // The notice goes with the cursor on it. The control nearest to it may list
+  // every pick, so the cursor goes to the section's next step instead.
+  async function leavesNotice(act: () => unknown) {
+    await act();
+    await tick();
+    if (root && document.activeElement === document.body) focusNextStep(root);
+  }
+  // A scan clears its last failure as it starts; asked for as a retry, the
+  // notice stays until the scan settles, wherever it was started from.
+  function scan() {
+    if (scanning) return;
+    if (scanProblem && onretryscan) void leavesNotice(onretryscan);
+    else onscan();
+  }
   const step = (by: number) => show(SECTIONS[(SECTIONS.indexOf(section) + by + SECTIONS.length) % SECTIONS.length]);
 
   onMount(() => {
@@ -141,7 +164,7 @@
       prev: () => step(-1),
       next: () => step(1),
       menu: () => show('setup'),
-      scan: () => { if (!scanning) onscan(); },
+      scan,
       secondary: () => ({ sell, rewards, orders, watches, ledger: undefined, setup: undefined })[section]?.secondary(),
       details: () => { if (WITH_DETAILS.includes(section)) details(); },
     }, acted);
@@ -160,18 +183,18 @@
     <kbd class="gm-key small">LB</kbd>
     <GamingTabs {section} onshow={(next) => show(next)} />
     <kbd class="gm-key small">RB</kbd>
-    <p class="gm-status" role="status">{scanning ? t('gaming.scanning') : scanText}{#if wfmText} · {wfmText}{/if}</p>
+    <p class="gm-status" role="status">{scanning ? t('gaming.scanning') : scanText}{#if wfmText}{' · '}{wfmText}{/if}</p>
   </header>
-  <div class="gm-notices"><SkippedPageNotice {filters} gaming ondismissed={() => root && focusNextStep(root)} /><GamingOffer /></div>
+  <div class="gm-notices"><SkippedPageNotice {filters} gaming ondismissed={() => root && focusNextStep(root)} />{#if scanProblem}<GamingScanNotice problem={scanProblem} {hasInventory} {scanning} onretry={scan} ondismiss={() => void leavesNotice(() => ondismissscan?.())} />{/if}<GamingOffer /></div>
   <main class="gm-body">
-    <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {hidden} onopenhidden={() => show('orders', true)} {noPicks} {onkeep} {ondefaultview} {results} {market} {priceRule} {bulkSlugs} {liveListed} {ready} {pending} {hasInventory} {restoring} {canList} {blockReason} {actionLabel} {tradeAllowance} {adviceError} {adviceRetrying} {historyNote} {calculationError} {marketLoadError} {marketReloading} {onreloadmarket} {onlist} {oncheck} {onretry} /></div>
+    <div class="gm-pane" hidden={section !== 'sell'}><GamingSell bind:this={sell} {hidden} onopenhidden={() => show('orders', true)} {noPicks} {onkeep} {ondefaultview} {results} {market} {priceRule} {bulkSlugs} {liveListed} {ready} {pending} {hasInventory} {restoring} {canList} {blockReason} {actionLabel} {tradeAllowance} {adviceError} {adviceRetrying} {historyNote} {calculationError} {marketLoadError} {marketReloading} {marketFreshness} {marketStaleness} {onreloadmarket} {onlist} {oncheck} {onretry} /></div>
     <div class="gm-pane" hidden={section !== 'rewards'}><GamingRewards bind:this={rewards} settings={overlay} status={overlayStatus} onenable={() => void setOverlay(true)} /></div>
     <div class="gm-pane" hidden={section !== 'orders'}><GamingOrders bind:this={orders} controller={ordersController} active={section === 'orders'} {hidden} {hiddenOnly} onshowall={() => show('orders', false)} {wfmStatus} unlocking={ordersUnlocking} onconnect={connect} onsignin={() => onauth('needs_login')} /></div>
     <div class="gm-pane" hidden={section !== 'watches'}><GamingWatches bind:this={watches} active={section === 'watches'} oncount={(count) => (watchCount = count)} /></div>
     <div class="gm-pane" hidden={section !== 'ledger'}><GamingLedger {market} active={section === 'ledger'} /></div>
     <div class="gm-pane" hidden={section !== 'setup'}>
       <GamingSetup {scanning} {scanText} autoScanOn={autoScan.settings?.enabled ?? null} {overlay} {wfmStatus}
-        {onscan} onautoscan={(on) => { if (autoScan.settings) void autoScan.save({ ...autoScan.settings, enabled: on }); }}
+        onscan={scan} onautoscan={(on) => { if (autoScan.settings) void autoScan.save({ ...autoScan.settings, enabled: on }); }}
         onoverlay={(on) => void setOverlay(on)} onconnect={connect} {onsignout} {ondesktop} />
     </div>
   </main>

@@ -1809,6 +1809,14 @@ persists (`layout`).
   as Orders arms a fix, and Setup arms Sign out the same way. X checks every
   watch now. Adding a watch needs the item
   search, so it stays in the desktop layout and a tip says so.
+- The status in the rail gives the scan's age ("Scanned 3 h ago"), and adds
+  Last refresh failed until a scan works. Old prices take the desktop's warning
+  above the picks, as a `.gm-notice.caution-edge`. A scan that failed or found
+  nothing to trade shows the desktop's notice, with the reason, Retry scan and
+  Dismiss, between the rail and the section on every section, because Y scans
+  from all of them (`GamingScanNotice.svelte`); it stays through a retry, and
+  when it leaves with the cursor on it the cursor goes to the section's next
+  step.
 - When the prime calendar advice fails, Sell now shows the desktop layout's
   warning and Retry above the picks, as a `.gm-notice`, since the picks then
   include rows the advice would hold. A section's first focus is its default

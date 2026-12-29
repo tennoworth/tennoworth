@@ -666,9 +666,15 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   // and the focused Retry with it. The notice stays as it was until the scan
   // settles; focus then moves on only if the notice has gone.
   let retrying = $state<{ noTradeables: boolean; error: string } | null>(null);
+  /** What the last scan left to say, in both layouts: it found nothing to
+   *  trade, or it failed. */
+  let scanProblem = $derived.by((): { noTradeables: boolean; error: string } | null => retrying
+    ?? (inventory.noTradeables && inventory.pullError ? { noTradeables: true, error: inventory.pullError }
+      : inventory.error || inventory.pullError ? { noTradeables: false, error: inventory.pullError ?? inventory.error ?? '' } : null));
+  function dismissScanProblem(): void { inventory.error = null; inventory.pullError = null; }
   async function retryScan(): Promise<void> {
     if (inventory.pullingInventory) return;
-    retrying = { noTradeables: inventory.noTradeables && !!inventory.pullError, error: inventory.pullError ?? '' };
+    retrying = scanProblem;
     try {
       await inventory.pullInventory();
     } finally {
@@ -847,11 +853,12 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
 
 {#if gamingLayout}
 <GamingShell noPicks={workspace.noPicks ?? 'none'} onkeep={() => openKeepEditor()} ondefaultview={() => { if (workspace.noPicks === 'min-owned') filters.minOwned = 1; filters.applyPreset('default'); }}
-  ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} priceRule={pricing.rule} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} {results} ready={calculationsReady && !calculationError && !workspace.picksPending} pending={!guidanceUnavailable && (workspace.picksPending || (hasInventory && !inventory.market && !inventory.marketLoadError))} {hasInventory} {restoring} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} adviceError={filterState.adviceOnly ? null : advisorResult.error} adviceRetrying={advisorResult.phase === 'loading'} historyNote={workspace.historyNote} calculationError={guidanceUnavailable ? null : calculationError} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} onreloadmarket={() => void inventory.reloadMarket()} onretry={() => workspace.calculationEpoch += 1} {tradeAllowance}
-  scanning={inventory.pullingInventory} scanText={inventory.lastUpdated ? t('gaming.scannedAgo', { age: inventoryFreshness }) : restoring ? t('shell.loadingScan') : t('gaming.notScanned')}
+  ordersIssues={listing.ordersSummary?.issues ?? 0} market={inventory.market} priceRule={pricing.rule} {bulkSlugs} liveListed={(r) => workspace.listedFor(r)} {results} ready={calculationsReady && !calculationError && !workspace.picksPending} pending={!guidanceUnavailable && (workspace.picksPending || (hasInventory && !inventory.market && !inventory.marketLoadError))} {hasInventory} {restoring} canList={listingQuantitiesKnown} blockReason={workspace.listingBlockReason} actionLabel={listingActionLabel} oncheck={() => void checkListingRequirements()} adviceError={filterState.adviceOnly ? null : advisorResult.error} adviceRetrying={advisorResult.phase === 'loading'} historyNote={workspace.historyNote} calculationError={guidanceUnavailable ? null : calculationError} marketLoadError={inventory.marketLoadError} marketReloading={inventory.marketReloading} {marketFreshness} {marketStaleness} onreloadmarket={() => void inventory.reloadMarket()} onretry={() => workspace.calculationEpoch += 1} {tradeAllowance}
+  scanning={inventory.pullingInventory} scanText={inventory.lastUpdated ? `${t('gaming.scannedAgo', { age: inventoryStaleness ?? t('orders.unknownTime') })}${inventory.refreshFailed ? ` · ${t('strip.refreshFailed')}` : ''}` : restoring ? t('shell.loadingScan') : t('gaming.notScanned')}
   wfmStatus={listing.wfmStatus} {ordersUnlocking} {autoScan} overlayPort={transport}
   {orders} {hidden} bind:section={gamingSection}
   onlist={(rows) => void listing.openListingFlow(rows ? (Array.isArray(rows) ? rows : [rows]).map(forReview) : null)}
+  {scanProblem} onretryscan={retryScan} ondismissscan={dismissScanProblem}
   onscan={() => void inventory.pullInventory()}
   onauth={(code) => wfmAuthDialogsRef?.open(code)}
   onsignout={() => listing.handleWfmLogout()}
@@ -1213,30 +1220,30 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   {#if marketAccess.message}
     <div class="ui-notice" data-tone="warn" role="status">{marketAccess.message}</div>
   {/if}
-  {#if retrying ? retrying.noTradeables : inventory.noTradeables && inventory.pullError}
+  {#if scanProblem?.noTradeables}
     <section data-shell class="ui-notice ui-stack" data-tone="warn" role="status" aria-label={t('shell.noTradeables')}>
       <strong data-shell>{t('shell.noTradeables')}</strong>
-      <p data-shell>{retrying?.error ?? inventory.pullError}</p>
+      <p data-shell>{scanProblem.error}</p>
       {#if hasInventory}<p data-shell>{t('shell.savedKept')}</p>{/if}
       <div data-shell class="ui-toolbar">
         <button data-shell data-scan-retry class="btn" onclick={retryScan} {@attach busy(() => inventory.pullingInventory)}>{t('shell.scanAgain')}</button>
-        <button data-shell class="btn ghost" onclick={() => { inventory.pullError = null; focusLater(); }}>{t('shell.dismissScanNotice')}</button>
+        <button data-shell class="btn ghost" onclick={() => { dismissScanProblem(); focusLater(); }}>{t('shell.dismissScanNotice')}</button>
       </div>
     </section>
-  {:else if retrying || inventory.error || inventory.pullError}
+  {:else if scanProblem}
     <section data-shell class="ui-notice ui-stack" data-tone="bad" role="alert" aria-label={t('shell.inventoryUnavailable')}>
       <strong data-shell>{t('shell.refreshFailed')}</strong>
       <p data-shell>{t(hasInventory ? 'shell.showingLast' : 'shell.tryAgain')}</p>
       <details data-shell>
         <summary data-shell>{t('shell.technical')}</summary>
-        <p data-shell class="recovery-details">{retrying?.error || (inventory.pullError ?? inventory.error)}</p>
+        <p data-shell class="recovery-details">{scanProblem.error}</p>
       </details>
       <div data-shell class="ui-toolbar">
         <button data-shell data-scan-retry class="btn primary" onclick={retryScan} {@attach busy(() => inventory.pullingInventory)}>{t(inventory.pullingInventory ? 'shell.scanning' : 'shell.retryScan')}</button>
         <button data-shell class="btn" onclick={() => updates.check({ announce: true })}>{t('shell.checkUpdates')}</button>
         <button data-shell class="btn" onclick={() => filters.setView('settings')}>{t('shell.nav.settings')}</button>
         <button data-shell class="btn" onclick={reportBug}>{t('shell.reportBug')}</button>
-        <button data-shell class="btn ghost" onclick={() => { inventory.error = null; inventory.pullError = null; focusLater(); }}>{t('shell.dismissScanError')}</button>
+        <button data-shell class="btn ghost" onclick={() => { dismissScanProblem(); focusLater(); }}>{t('shell.dismissScanError')}</button>
       </div>
     </section>
   {/if}
