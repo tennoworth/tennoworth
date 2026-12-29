@@ -26,7 +26,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
-    "@sveltejs/ts-content-mapper": "^0.2.1",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@testing-library/svelte": "^5.4.2",
     "@types/node": "^26.6.12",
@@ -35,7 +35,7 @@
     "jsqr": "1.4.0",
     "knip": "^6.57.0",
     "svelte": "^5.63.0",
-    "svelte-check": "^4.8.1",
+    "svelte-check": "^4.8.2",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"
