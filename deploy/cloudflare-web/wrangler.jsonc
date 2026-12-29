@@ -1,6 +1,5 @@
-// The public website as an assets-only Worker: no Worker script, so every
-// request is a static asset or the built 404 page, with headers from
-// frontend/public/_headers.
+// The public website: every request is a static asset, with headers from
+// frontend/public/_headers, and the script answers only the paths no file does.
 //
 // No `routes` key on purpose: Wrangler rewrites the routes it manages on every
 // deploy. Routing lives in routes.json, so a deploy cannot move traffic.
@@ -11,11 +10,13 @@
   "name": "tennoworth-web",
   "account_id": "ad4c9a6bdd92d3f441cd041f2912a569",
   "compatibility_date": "2026-10-29",
+  "main": "src/missing.js",
   // No second public copy of the site: canonicals point at tennoworth.app.
   "workers_dev": false,
   "preview_urls": false,
   "assets": {
     "directory": "../../frontend/dist",
+    "binding": "ASSETS",
     "not_found_handling": "404-page",
     "html_handling": "auto-trailing-slash"
   }

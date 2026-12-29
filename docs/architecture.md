@@ -163,8 +163,10 @@ its homepage reads `market-home.json`, the snapshot without desktop-only
 fields, and its prerendered pages refresh from `market-public.json`, a slimmer
 copy. Both are written beside `market.json` and fall back to it while absent.
 
-The site's pages and assets are an assets-only Cloudflare Worker
-(`deploy/cloudflare-web`, deployed by `build-web`). Every path the box answers
+The site's pages and assets are a Cloudflare Worker (`deploy/cloudflare-web`,
+deployed by `build-web`). Files are served without running code; its script
+answers only a path no file does, so that a browser never keeps the 404 it can
+meet while a deploy spreads. Every path the box answers
 itself - the live data files, `wfm-policy.json`, `announcements.json`, the
 `/api/*` collectors and the removed package tombstones - is a Cloudflare route
 with no Worker, so it reaches the box through its tunnel unchanged.

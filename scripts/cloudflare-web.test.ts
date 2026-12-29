@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import missing from '../deploy/cloudflare-web/src/missing.js';
 
 // The site's static files are served by Cloudflare, while the box keeps the
 // live data and collector paths. Both halves are configured in this repository
@@ -61,7 +62,31 @@ test('a deploy cannot move traffic', () => {
   expect(wrangler.name).toBe(routes.worker);
   expect('routes' in wrangler || 'route' in wrangler).toBe(false);
   expect(wrangler.workers_dev).toBe(false);
-  expect(wrangler.main).toBeUndefined();
   expect(wrangler.assets.directory).toBe('../../frontend/dist');
   expect(wrangler.assets.not_found_handling).toBe('404-page');
+});
+
+// During a deploy some locations serve the new page while others do not have its
+// files yet. _headers marks everything under /assets/ immutable, the 404 page
+// included, so a browser that met such a gap would keep the 404 for a year. One
+// that already keeps it asks with its ETag, and a 304 would renew it.
+test('a missing file is never kept, and everything else passes through unchanged', async () => {
+  expect(wrangler.main).toBe('src/missing.js');
+  expect(wrangler.assets.binding).toBe('ASSETS');
+  expect(wrangler.assets.run_worker_first).toBeUndefined();
+  const kept = { 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Frame-Options': 'DENY' };
+  const answer = (status: number) =>
+    missing.fetch(new Request('https://tennoworth.app/assets/index-new.js', { headers: { 'If-None-Match': '"kept"' } }), {
+      ASSETS: {
+        fetch: async (asked: Request) => asked.headers.has('If-None-Match')
+          ? new Response(null, { status: 304, headers: kept })
+          : new Response('page', { status, headers: kept }),
+      },
+    });
+  const gone = await answer(404);
+  expect([gone.status, await gone.text()]).toEqual([404, 'page']);
+  expect(gone.headers.get('Cache-Control')).toBe('no-store');
+  expect(gone.headers.get('X-Frame-Options')).toBe('DENY');
+  const found = await answer(200);
+  expect([found.status, found.headers.get('Cache-Control')]).toEqual([200, kept['Cache-Control']]);
 });
