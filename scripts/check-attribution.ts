@@ -5,9 +5,11 @@
 // lives only in instructions is one forgotten reminder away from a merged
 // trailer.
 //
-// Usage: bun scripts/check-attribution.ts [<base>..<head>]
+// Usage: bun scripts/check-attribution.ts [<base>..<head> | --body]
 // Without a range it reads GITHUB_BASE_SHA/GITHUB_HEAD_SHA (set by the audit
-// workflow) and the pull request body from GITHUB_EVENT_PATH.
+// workflow). On a pull request event it also reads the current body from GitHub;
+// --body checks only that.
+import { currentPullRequest } from './lib/pull-request';
 
 const PATTERNS: Array<[RegExp, string]> = [
   [/^co-authored-by:.*\b(claude|anthropic|openai|chatgpt|gpt-?\d|copilot|codex|gemini|deepseek|cursor|devin|noreply@anthropic\.com)\b/im, 'tool co-author trailer'],
@@ -27,11 +29,23 @@ async function git(...args: string[]): Promise<string> {
   return out;
 }
 
-export function checkedBody(pr?: { user?: { login: string }; body?: string | null }): string {
+export function checkedBody(pr?: { user?: { login: string } | null; body?: string | null }): string {
   return pr?.user?.login === 'dependabot[bot]' ? '' : pr?.body ?? '';
 }
 
+export async function bodyProblems(current = currentPullRequest): Promise<string[]> {
+  const found = await current();
+  return findAttribution(checkedBody(found?.pr)).map((label) => `pull request body: ${label}`);
+}
+
 async function main(): Promise<number> {
+  if (process.argv[2] === '--body') {
+    if (!process.env.GITHUB_EVENT_PATH) {
+      console.error('check-attribution: --body needs GITHUB_EVENT_PATH and GITHUB_TOKEN');
+      return 2;
+    }
+    return report(await bodyProblems(), 'pull request body');
+  }
   const range = process.argv[2]
     ?? (process.env.GITHUB_BASE_SHA && process.env.GITHUB_HEAD_SHA
       ? `${process.env.GITHUB_BASE_SHA}..${process.env.GITHUB_HEAD_SHA}`
@@ -47,18 +61,17 @@ async function main(): Promise<number> {
     if (!sha) continue;
     for (const label of findAttribution(body ?? '')) problems.push(`${sha.slice(0, 10)}: ${label}`);
   }
-  const eventPath = process.env.GITHUB_EVENT_PATH;
-  if (eventPath) {
-    const event = await Bun.file(eventPath).json().catch(() => ({}));
-    const body = checkedBody(event?.pull_request);
-    for (const label of findAttribution(body)) problems.push(`pull request body: ${label}`);
-  }
+  problems.push(...await bodyProblems());
+  return report(problems, range);
+}
+
+function report(problems: string[], checked: string): number {
   if (problems.length) {
     console.error('check-attribution: remove tool attribution (AGENTS.md, "Automated assistance is invisible"):');
     for (const problem of problems) console.error(`  ${problem}`);
     return 1;
   }
-  console.log(`check-attribution: ok (${range})`);
+  console.log(`check-attribution: ok (${checked})`);
   return 0;
 }
 

@@ -221,9 +221,11 @@ jobs:
               - '.github/actions/**'
               # Read by every setup-bun step, so it reaches every job.
               - '.bun-version'
-              # Run by pr-metadata.yml, which tests it on every pull request.
+              # Run by pr-metadata.yml, which tests them on every pull request.
               - 'scripts/check-pr-metadata.ts'
               - 'scripts/check-pr-metadata.test.ts'
+              - 'scripts/check-ui-evidence.ts'
+              - 'scripts/check-ui-evidence.test.ts'
             instructions:
               - 'README.md'
               - 'scripts/ci-filters.test.ts'
@@ -748,6 +750,7 @@ jobs:
         env:
           GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           bun test scripts/check-attribution.test.ts
           bun scripts/check-attribution.ts

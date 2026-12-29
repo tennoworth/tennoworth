@@ -1,23 +1,21 @@
-## Change
+## What changes
 
-<!-- Describe the problem and resulting behavior. Link the issue if there is one;
-include acceptance examples and exclusions when they clarify the scope. -->
+<!-- The problem, what the player sees now, and what is left out. Write
+"Closes #123" when this finishes an issue. -->
 
-- [ ] Nothing maintainer-local here: research, findings, audits, plans and
-      runbooks live in `.planning/` (gitignored), never in this PR.
+## How it was checked
 
-## Evidence
+<!-- Only what CI does not show: the test that failed before the fix, what was run
+in the real app and on which platform. Leave out test counts. A visible change
+needs before / after images (CONTRIBUTING.md, "Submit a pull request"), or a line
+that starts "No images:" and says why. -->
 
-<!-- Choose tier 1–5 from CONTRIBUTING.md. Name affected surfaces/platforms,
-checks run and results, runtime evidence where applicable, and remaining gaps.
-Documentation-only changes need documentation checks, not application suites. -->
+## Not checked
 
-Tier:
+<!-- One line for each thing: what it is, and whether it blocks the release.
+"Nothing" is a valid answer. -->
 
-Validation:
+## Release
 
-## Release and recovery
-
-<!-- State whether this affects desktop, website, pipeline, or documentation only.
-For risky changes, explain migration/compatibility, failure recovery, and what to
-verify after release. Use “Not applicable” when there is no runtime impact. -->
+<!-- Only when something must ship first, stored data changes, or a person must
+check something after release. Say how to recover. Otherwise delete this section. -->

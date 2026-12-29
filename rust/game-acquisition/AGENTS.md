@@ -45,6 +45,11 @@ files on Linux, `OpenProcess` on Windows). The desktop's automatic scan uses
 it to show a refused grant while it waits for the game to load the inventory,
 since a walk before that finds no credentials.
 
+- `setcap` grants are wiped whenever the binary is replaced, so every rebuild
+  removes `cap_sys_ptrace`; say so in any run instructions.
+- Linux `/proc/<pid>/comm` truncates at 15 chars (`Warframe.x64.ex`); match the
+  prefix in `matches_warframe()`.
+
 ## DE inventory request
 
 `inventory.rs` sends `User-Agent: Warframe/<build>` to

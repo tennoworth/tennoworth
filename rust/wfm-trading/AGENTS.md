@@ -6,8 +6,9 @@ this file covers what the core does with it.
 
 ## Caps and pending plans
 
-- The listing caps are imported from `market_domain::limits` (cross-crate
-  invariant in ../AGENTS.md). `MAX_PLATINUM` is the WFM UI cap because maxed
+- The listing caps are imported from `market_domain::limits` (see "The listing
+  caps have one home" in
+  [`../market-domain/AGENTS.md`](../market-domain/AGENTS.md)). `MAX_PLATINUM` is the WFM UI cap because maxed
   arcanes legitimately trade at 1500-2500p; an earlier 999 cap silently blocked
   them. The slug-mismatch guard refuses a sell priced more than 3× below the
   item's reference (`reference_low_sell` on the wire: the clearing price, or the
