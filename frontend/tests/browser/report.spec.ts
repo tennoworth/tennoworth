@@ -348,6 +348,7 @@ for (const theme of ['light', 'dark'] as const) {
     const review = await reviewPrice(page);
     expect(await sentReports(page)).toEqual([]);
     await expect(review).toContainText('Send is not public');
+    await expect(review.getByRole('link', { name: 'How reports are handled' })).toHaveAttribute('href', /docs\/feedback-inbox\.md#who-can-read-it$/);
     await expect(review).toContainText('Post on GitHub is public');
     await review.getByRole('textbox', { name: /Note/ }).fill('it sells for 7p in chat');
     await review.getByRole('textbox', { name: /Discord name/ }).fill('tenno');

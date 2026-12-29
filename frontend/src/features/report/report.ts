@@ -406,6 +406,7 @@ export function reportText(fields: IssueFields, link?: string): string {
 
 /** The Discord name a player may leave for a reply, at most what the inbox keeps. */
 export const MAX_CONTACT = 64;
+export const HANDLING_URL = 'https://github.com/tennoworth/tennoworth/blob/main/docs/feedback-inbox.md#who-can-read-it';
 
 export function newReportRef(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, '0')).join('');

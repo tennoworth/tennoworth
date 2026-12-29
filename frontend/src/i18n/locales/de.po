@@ -16231,12 +16231,18 @@ msgctxt "report.public"
 msgid "Post on GitHub is public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
 msgstr "Auf GitHub posten ist öffentlich: Jeder kann das Issue lesen und das Bild oben genau so sehen. Du brauchst ein GitHub-Konto; ein neues anonymes reicht. Dein warframe.market-Name und dein Spielkonto werden nie mitgeschickt."
 
-#. Fine print under the send buttons: who can read a report sent with Send, and for how long.
+#. Fine print above the send buttons: who gets a report sent with Send. A link, How reports are handled, follows.
 #, fuzzy
 #| msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
 msgctxt "report.private"
-msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. The maintainer may have DeepSeek, an outside AI service, summarize the text and picture; DeepSeek keeps its copy under its own terms. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
-msgstr "Senden ist nicht öffentlich: Der Bericht geht an den Betreuer von TennoWorth, der deine Worte und dein Bild nie ohne deine Zustimmung in ein öffentliches Issue übernimmt. Cloudflare überträgt ihn und könnte ihn technisch lesen. Der Betreuer kann Text und Bild von DeepSeek, einem externen KI-Dienst, zusammenfassen lassen; DeepSeek bewahrt seine Kopie nach eigenen Bedingungen auf. Bilder und dein Discord-Name werden nach 90 Tagen gelöscht, der Rest nach einem Jahr; Server-Backups können Kopien länger behalten."
+msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it."
+msgstr "Senden ist nicht öffentlich: Der Bericht geht an den Betreuer von TennoWorth, der deine Worte und dein Bild nie ohne deine Zustimmung in ein öffentliches Issue übernimmt. Cloudflare überträgt ihn und könnte ihn technisch lesen."
+
+#. Link after the fine print about Send. Opens a page on who can read a report and how long it is kept.
+#, fuzzy
+msgctxt "report.handling"
+msgid "How reports are handled"
+msgstr "So wird mit Berichten umgegangen"
 
 #. Label of the optional field for a name to reply to.
 #, fuzzy
@@ -16784,10 +16790,9 @@ msgstr "Keine Website-Analyse. Das optionale Teilen der Desktop-Nutzung ist deak
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
-#| msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own."
 msgctxt "faq.local.sent"
-msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own. The maintainer may have DeepSeek, an outside AI service, summarize it."
-msgstr "Ein Bericht geht nur raus, wenn du ihn selbst sendest, postest oder kopierst. Senden bringt ihn über Cloudflare, das ihn technisch lesen könnte, zum Betreuer von TennoWorth und macht ihn nie öffentlich. Er enthält, was dir die Übersicht gezeigt hat; das können auch Items sein, die du besitzt. Der Betreuer kann ihn von DeepSeek, einem externen KI-Dienst, zusammenfassen lassen."
+msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own."
+msgstr "Ein Bericht geht nur raus, wenn du ihn selbst sendest, postest oder kopierst. Senden bringt ihn über Cloudflare, das ihn technisch lesen könnte, zum Betreuer von TennoWorth und macht ihn nie öffentlich. Er enthält, was dir die Übersicht gezeigt hat; das können auch Items sein, die du besitzt."
 
 #. Question.
 #, fuzzy

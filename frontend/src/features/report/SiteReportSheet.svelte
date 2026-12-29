@@ -4,7 +4,7 @@
   import type { MessageKey } from '../../i18n/en';
   import { formatLocale, t } from '../../i18n/i18n.svelte';
   import { busy, roving } from '../../ui/keyboard-actions';
-  import { alreadyReported, issueLink, issueUrl, MAX_CONTACT, newReportRef, privateReport, reportCode, reportText, REPORT_TYPES, rowFacts, sendOutcome, type Fact, type IssueFields, type ReportItem, type ReportType, type SendOutcome } from './report';
+  import { alreadyReported, HANDLING_URL, issueLink, issueUrl, MAX_CONTACT, newReportRef, privateReport, reportCode, reportText, REPORT_TYPES, rowFacts, sendOutcome, type Fact, type IssueFields, type ReportItem, type ReportType, type SendOutcome } from './report';
 
   // The site has no window picture: the page is public, and the figures in
   // the row say what the visitor saw.
@@ -261,7 +261,7 @@
         <p class="fine" id="site-report-contact-help">{t('report.contactHelp')}</p>
       </div>
       </div>
-      <p class="fine">{t('report.private')}</p>
+      <p class="fine">{t('report.private')} <a href={HANDLING_URL} target="_blank" rel="noopener noreferrer">{t('report.handling')}</a></p>
       <p class="fine">{t('report.site.public')}</p>
       {#if failed}<p class="err" role="alert">{t(`report.failed.${failed.outcome}`, { code: failed.code })}</p>{/if}
       <p class="fine" aria-live="polite">{#if copied === 'done'}{t('report.site.copied')} <a href="https://discord.gg/rTEsjdk8hy" target="_blank" rel="noopener noreferrer">Discord</a>{:else if copied === 'failed'}{t('report.site.copyFailed')}{/if}</p>

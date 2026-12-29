@@ -16231,12 +16231,18 @@ msgctxt "report.public"
 msgid "Post on GitHub is public: anyone can read the issue and see the picture above, exactly as shown. You need a GitHub account; a new anonymous one is fine. Your warframe.market name and game account are never included."
 msgstr "การโพสต์บน GitHub เป็นสาธารณะ: ทุกคนอ่าน issue และเห็นภาพด้านบนได้ตามนี้ทุกประการ ต้องมีบัญชี GitHub ใช้บัญชีใหม่แบบไม่ระบุตัวตนก็ได้ จะไม่ใส่ชื่อ warframe.market และบัญชีเกมของคุณ"
 
-#. Fine print under the send buttons: who can read a report sent with Send, and for how long.
+#. Fine print above the send buttons: who gets a report sent with Send. A link, How reports are handled, follows.
 #, fuzzy
 #| msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
 msgctxt "report.private"
-msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. The maintainer may have DeepSeek, an outside AI service, summarize the text and picture; DeepSeek keeps its copy under its own terms. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
-msgstr "การส่งไม่เป็นสาธารณะ: รายงานจะไปถึงผู้ดูแล TennoWorth ซึ่งจะไม่คัดลอกข้อความหรือภาพของคุณไปยัง issue สาธารณะโดยไม่ถามคุณก่อน โดย Cloudflare เป็นผู้ส่งต่อและในทางเทคนิคอาจอ่านได้ ผู้ดูแลอาจให้ DeepSeek ซึ่งเป็นบริการ AI ภายนอก สรุปข้อความและภาพ โดย DeepSeek จะเก็บสำเนาไว้ตามข้อกำหนดของตนเอง ภาพและชื่อ Discord ของคุณจะถูกลบหลัง 90 วัน ส่วนที่เหลือหลังหนึ่งปี ข้อมูลสำรองของเซิร์ฟเวอร์อาจเก็บสำเนาไว้นานกว่านั้น"
+msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it."
+msgstr "การส่งไม่เป็นสาธารณะ: รายงานจะไปถึงผู้ดูแล TennoWorth ซึ่งจะไม่คัดลอกข้อความหรือภาพของคุณไปยัง issue สาธารณะโดยไม่ถามคุณก่อน โดย Cloudflare เป็นผู้ส่งต่อและในทางเทคนิคอาจอ่านได้"
+
+#. Link after the fine print about Send. Opens a page on who can read a report and how long it is kept.
+#, fuzzy
+msgctxt "report.handling"
+msgid "How reports are handled"
+msgstr "วิธีจัดการรายงาน"
 
 #. Label of the optional field for a name to reply to.
 #, fuzzy
@@ -16784,10 +16790,9 @@ msgstr "ไม่มีการวิเคราะห์เว็บไซต
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
-#| msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own."
 msgctxt "faq.local.sent"
-msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own. The maintainer may have DeepSeek, an outside AI service, summarize it."
-msgstr "รายงานจะออกไปเมื่อคุณส่ง โพสต์ หรือคัดลอกเองเท่านั้น การส่งจะนำรายงานไปถึงผู้ดูแล TennoWorth ผ่าน Cloudflare ซึ่งในทางเทคนิคอาจอ่านได้ และจะไม่ทำให้เป็นสาธารณะ รายงานมีสิ่งที่หน้าตรวจทานแสดง ซึ่งอาจรวมถึงไอเทมที่คุณมี ผู้ดูแลอาจให้ DeepSeek ซึ่งเป็นบริการ AI ภายนอก สรุปรายงาน"
+msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own."
+msgstr "รายงานจะออกไปเมื่อคุณส่ง โพสต์ หรือคัดลอกเองเท่านั้น การส่งจะนำรายงานไปถึงผู้ดูแล TennoWorth ผ่าน Cloudflare ซึ่งในทางเทคนิคอาจอ่านได้ และจะไม่ทำให้เป็นสาธารณะ รายงานมีสิ่งที่หน้าตรวจทานแสดง ซึ่งอาจรวมถึงไอเทมที่คุณมี"
 
 #. Question.
 #, fuzzy
