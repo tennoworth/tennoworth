@@ -23,7 +23,7 @@
 </div>
 
 <style>
-  .lights { position: absolute; grid-column: 2; grid-row: 2; inset: 0 0 auto; height: 14px; pointer-events: none; }
+  .lights { position: absolute; inset: 0 0 auto; height: 14px; pointer-events: none; }
   svg { display: block; }
   .wire { fill: none; stroke: var(--border); }
   .bulb { fill: var(--fg); }
