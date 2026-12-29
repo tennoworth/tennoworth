@@ -2,14 +2,15 @@ import { test, expect, type Page } from '@playwright/test';
 import { storedSettings } from './stored-settings';
 
 const OLD_PLAYER = JSON.stringify({ first_seen: new Date(2026, 5, 1).getTime(), launches: 30, prompts: { 'sharing-level-v1': { asks: 1, done: true } } });
+const JUST_ASKED = JSON.stringify({ first_seen: new Date(2026, 5, 1).getTime(), launches: 30, last_ask: new Date(2026, 11, 27).getTime(), prompts: { 'sharing-level-v1': { asks: 1, done: true, last_ask: new Date(2026, 11, 27).getTime() } } });
 const boxes = (page: Page) => page.evaluate(() => [...document.querySelectorAll('main.workspace .view-header, main.workspace .wrap')].filter((el) => el.getClientRects().length).map((el) => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(); }));
 const inked = (page: Page) => page.evaluate(() => {
   const sky = document.querySelector<HTMLCanvasElement>('canvas.sky');
   if (!sky?.width) return 0;
   return sky.getContext('2d')!.getImageData(0, 0, sky.width, sky.height).data.filter((value, i) => i % 4 === 3 && value).length;
 });
-async function open(page: Page, now: Date, query = '&season') {
-  await storedSettings(page, { prompts: OLD_PLAYER });
+async function open(page: Page, now: Date, query = '&season', prompts = OLD_PLAYER) {
+  await storedSettings(page, { prompts });
   await page.clock.install({ time: now });
   await page.goto(`/?preview-desktop&sample${query}`);
   await expect(page.locator('main.workspace .wrap.picks')).toBeVisible();
@@ -98,6 +99,12 @@ for (const size of [{ width: 1360, height: 880 }, { width: 1200, height: 480 }, 
   await card.getByRole('button', { name: 'Not this year' }).click();
   await expect(card).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Support TennoWorth' })).toHaveCount(0);
+});
+
+test('the greeting carries the support note days after another question', async ({ page }) => {
+  await open(page, new Date(2026, 11, 31, 23, 59, 55), '&season', JUST_ASKED);
+  await page.clock.runFor(6_000);
+  await expect(page.getByRole('complementary', { name: 'New Year' }).getByRole('link', { name: 'Ways to support' })).toBeVisible();
 });
 
 test('reduced motion greets without fireworks', async ({ page }) => {

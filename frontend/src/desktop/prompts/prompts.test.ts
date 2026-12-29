@@ -117,10 +117,8 @@ describe('prompt session', () => {
     const s = new PromptSession(m.store, [policy('a')], () => T0);
     expect(s.take('a')).toBe(false);
     s.launch(); s.notes('pending');
-    expect(s.take('a')).toBe(false);
-    s.notes('dismissed');
     expect(s.take('a')).toBe(true);
-    s.claim('a');
+    s.notes('dismissed'); s.claim('a');
     expect(s.hidden).toBe(true);
     expect(s.take('a')).toBe(false);
     s.seen();
@@ -149,11 +147,43 @@ describe('prompt session', () => {
     expect(s.current).toBe('a');
   });
 
-  it('leaves a prompt alone when this launch has already asked another', () => {
-    const s = new PromptSession(memory().store, [policy('a'), policy('b')], () => T0);
+  it('asks inside another surface beside a question this launch already asked', () => {
+    const m = memory();
+    const s = new PromptSession(m.store, [policy('a'), policy('b')], () => T0);
     s.launch(); s.notes('none'); s.claim('a');
-    expect(s.current).toBe('a');
+    expect(s.take('b')).toBe(true);
     expect(s.take('b')).toBe(false);
+    expect(s.current).toBe('a');
     expect(s.hidden).toBe(false);
+    s.seen();
+    expect(readPromptState(m.store).prompts.b?.asks).toBe(1);
+    expect(s.take('b')).toBe(false);
+  });
+
+  it('asks again inside another surface when a new year comes in the same launch', () => {
+    let now = new Date(2026, 9, 25).getTime();
+    const s = new PromptSession(memory().store, [policy('b', { yearly: true })], () => now);
+    s.launch(); s.notes('none'); s.claim('b');
+    expect([s.current, s.hidden]).toEqual(['b', false]);
+    expect(s.take('b')).toBe(false);
+    now = new Date(2027, 0, 1).getTime();
+    expect(s.take('b')).toBe(true);
+    expect(s.hidden).toBe(true);
+    s.seen();
+    expect(s.take('b')).toBe(false);
+  });
+
+  it('asks inside another surface within a week of a different question, but keeps its own schedule', () => {
+    const asked = memory(JSON.stringify(withAsk(launched(), 'a', T0)));
+    const soon = new PromptSession(asked.store, [policy('b')], () => T0 + DAY);
+    soon.launch(); soon.notes('none'); soon.claim('b');
+    expect(soon.current).toBeNull();
+    expect(soon.take('b')).toBe(true);
+    const early = new PromptSession(memory(JSON.stringify(launched())).store, [policy('b', { delayDays: 14 })], () => T0 + DAY);
+    early.launch(); early.notes('none');
+    expect(early.take('b')).toBe(false);
+    const again = new PromptSession(memory(JSON.stringify(withAsk(launched(), 'b', T0))).store, [policy('b')], () => T0 + DAY);
+    again.launch(); again.notes('none');
+    expect(again.take('b')).toBe(false);
   });
 });
