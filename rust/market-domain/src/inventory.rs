@@ -466,7 +466,8 @@ pub struct ResolvedPath {
     pub slug: String,
     pub category: Option<String>,
     /// The warframe.market subtype the path is: a refined relic's refinement
-    /// (`intact`, …) or a fish's size (`small`, `adorned`, …).
+    /// (`intact`, …), a fish's size (`small`, `adorned`, …) or a weapon part's
+    /// version (`blueprint` or `crafted`).
     pub subtype: Option<String>,
 }
 
@@ -506,6 +507,24 @@ fn fish_size(path: &str) -> Option<(String, usize)> {
     Some((path.to_owned(), 0))
 }
 
+/// The two versions warframe.market sells some weapon parts in.
+const BLUEPRINT: &str = "blueprint";
+const CRAFTED: &str = "crafted";
+
+const RECIPES_ROOT: &str = "/Lotus/Types/Recipes/";
+
+/// The version of a part a path is. The game keeps a part's blueprint and the
+/// part it builds under one name in its recipe folder, the blueprint's closed
+/// by `Blueprint`: `…BowGripBlueprint` builds `…BowGrip`. Nothing outside that
+/// folder is told apart.
+fn build_version(path: &str) -> Option<&'static str> {
+    path.starts_with(RECIPES_ROOT)
+        .then(|| match path.ends_with("Blueprint") {
+            true => BLUEPRINT,
+            false => CRAFTED,
+        })
+}
+
 /// Resolve a DE item path to its market identity, or `None` when nothing
 /// tradeable matches. Order: pre-baked `path_to_info`, the catalog (retrying
 /// with a `Component`/`Blueprint` suffix trimmed), and finally a name guessed
@@ -514,7 +533,17 @@ fn fish_size(path: &str) -> Option<(String, usize)> {
 /// to [`slug_guess`]; callers that need a live market row check it themselves.
 pub fn resolve_path(path: &str, tables: &impl PathTables) -> Option<ResolvedPath> {
     let Some((small, size)) = fish_size(path) else {
-        return resolve_unsized(path, tables);
+        let mut resolved = resolve_unsized(path, tables)?;
+        if resolved.subtype.is_none() {
+            resolved.subtype = build_version(path)
+                .filter(|version| {
+                    tables
+                        .subtypes(&resolved.slug)
+                        .is_some_and(|subtypes| subtypes.iter().any(|s| s == version))
+                })
+                .map(str::to_owned);
+        }
+        return Some(resolved);
     };
     let mut resolved = resolve_unsized(&small, tables).or_else(|| resolve_unsized(path, tables))?;
     if let Some(subtypes) = tables.subtypes(&resolved.slug) {
@@ -530,7 +559,7 @@ pub fn resolve_path(path: &str, tables: &impl PathTables) -> Option<ResolvedPath
     Some(resolved)
 }
 
-/// [`resolve_path`] without a fish's size.
+/// [`resolve_path`] without a fish's size or a part's version.
 fn resolve_unsized(path: &str, tables: &impl PathTables) -> Option<ResolvedPath> {
     if let Some((name, slug, category)) = tables
         .path_info(path)

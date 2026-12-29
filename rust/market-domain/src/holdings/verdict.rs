@@ -399,8 +399,9 @@ fn measure(input: &HoldingsInput, order: &Listing) -> Option<Measure> {
             .or_else(|| absent_is_none(input, facts, true).then_some(0));
             Some(single(scanned, total, total))
         }
-        // Of the other priced variants, the scan names only fish sizes: a
-        // blueprint and its crafted item read as one subtype-less row.
+        // Of the other priced variants only fish sizes are judged: the
+        // market's data names one of a part's two paths, so the scan may not
+        // count the version this order is for.
         Some(size)
             if crate::inventory::fish_size_index(size).is_some()
                 && priced_variant(&input.items, slug, size) =>

@@ -1799,16 +1799,23 @@ mod tests {
             let input = &case.input;
             let name = &case.name;
             let fish = |slug: &str| {
-                input
-                    .items
-                    .get(slug)
-                    .is_some_and(|item| !item.subtypes.is_empty())
+                input.items.get(slug).is_some_and(|item| {
+                    item.subtypes
+                        .iter()
+                        .any(|s| market_domain::inventory::fish_size_index(s).is_some())
+                })
             };
             let base = |slug: &str| {
-                if fish(slug) {
-                    format!("{FISH}{slug}Item")
-                } else {
-                    format!("/Lotus/Test/{slug}")
+                let version = input
+                    .rows
+                    .iter()
+                    .find(|row| row.slug == slug)
+                    .and_then(|row| row.subtype.as_deref());
+                match version {
+                    _ if fish(slug) => format!("{FISH}{slug}Item"),
+                    Some("blueprint") => format!("/Lotus/Types/Recipes/Test/{slug}Blueprint"),
+                    Some("crafted") => format!("/Lotus/Types/Recipes/Test/{slug}"),
+                    _ => format!("/Lotus/Test/{slug}"),
                 }
             };
             // The rows a game scan can hold: a market item, a size priced apart.
@@ -1869,7 +1876,8 @@ mod tests {
             )
             .unwrap();
             let size = |subtype: &str| {
-                ["", "Medium", "Large"][market_domain::inventory::fish_size_index(subtype).unwrap()]
+                market_domain::inventory::fish_size_index(subtype)
+                    .map_or("", |size| ["", "Medium", "Large"][size])
             };
             let scanned: Vec<_> = input
                 .rows

@@ -40,7 +40,7 @@ pub struct HeldRow {
 /// [`HoldingsInput::items`] is not on the market.
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq, TS)]
 pub struct ItemFacts {
-    /// The variants priced apart (a fish's sizes).
+    /// The variants priced apart (a fish's sizes, a part's versions).
     #[serde(default)]
     pub subtypes: Vec<String>,
     /// The one rank above 0 the snapshot prices.
@@ -312,6 +312,8 @@ pub enum Identity {
     UnpricedRank,
     /// A subtype that is not a variant priced apart (a relic refinement).
     UnpricedVariant,
+    /// The market sells the item in variants and nothing says which this is.
+    UnknownVariant,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq, TS)]
@@ -480,6 +482,15 @@ fn identity(input: &HoldingsInput, row: &HeldRow) -> Identity {
     row_identity(&input.items, &row.slug, row.subtype.as_deref(), row.rank)
 }
 
+/// Whether an item the market sells in variants is named without saying which:
+/// a listing of it would offer buyers a guess.
+fn unnamed_variant(items: &BTreeMap<String, ItemFacts>, slug: &str, subtype: Option<&str>) -> bool {
+    subtype.is_none()
+        && items
+            .get(slug)
+            .is_some_and(|item| !item.subtypes.is_empty())
+}
+
 /// Whether a row of `slug` at `subtype` and `rank` can be listed, and if
 /// not, why.
 pub fn row_identity(
@@ -501,6 +512,9 @@ pub fn row_identity(
         if !item.subtypes.iter().any(|s| s == subtype) {
             return Identity::UnpricedVariant;
         }
+    }
+    if unnamed_variant(items, slug, subtype) {
+        return Identity::UnknownVariant;
     }
     match rank {
         Some(rank) if item.priced_rank != Some(rank) => Identity::UnpricedRank,
@@ -527,8 +541,8 @@ fn allocated_unranked(row: &HeldRow) -> bool {
 
 /// Copies already listed: unranked by slug, with set listings expanded into
 /// their parts, and ranked by slug and rank. `own` holds each unranked item's
-/// own orders without a subtype and `own_variants` its orders for a size
-/// priced apart, by size - the ones a listing send replaces; a set's stay
+/// own orders without a subtype and `own_variants` its orders for a variant
+/// priced apart, by variant - the ones a listing send replaces; a set's stay
 /// under the set, which no item row reads.
 #[derive(Debug, Default, PartialEq, Eq)]
 struct Listed {
@@ -573,8 +587,7 @@ fn listed(input: &HoldingsInput, orders: &[Listing]) -> Result<Listed, String> {
             continue;
         }
         // A send replaces the order with its own subtype: none for most
-        // items, the size for a fish size priced apart. A crafted or
-        // blueprint order is never sent, so it stays apart.
+        // items, the variant for one priced apart.
         let own = match order.subtype.as_deref() {
             None => Some(listed.own.entry(order.slug.clone()).or_default()),
             Some(subtype) if priced_variant(&input.items, &order.slug, subtype) => Some(
@@ -1079,6 +1092,10 @@ pub enum SendRefusal {
     Orders(String),
     /// A subtype that is not priced apart, or a ranked set.
     Identity,
+    /// An item the market sells in variants, sent without saying which.
+    UnknownVariant {
+        slug: String,
+    },
     Recipe(String),
     NoScan,
     NoRankedCopies {
@@ -1095,7 +1112,7 @@ pub enum SendRefusal {
     Over {
         slug: String,
     },
-    /// More of one size than that size's tradeable copies.
+    /// More of one variant than that variant's tradeable copies.
     RowOver {
         slug: String,
         subtype: Option<String>,
@@ -1107,6 +1124,7 @@ impl SendRefusal {
         match self {
             Self::Orders(message) | Self::Recipe(message) => message.clone(),
             Self::Identity => "Only confirmed items can be listed from here. Review the item identity before listing.".into(),
+            Self::UnknownVariant { slug } => format!("{slug}: warframe.market sells this in more than one version (blueprint or crafted, or by size), and the scan does not say which one you have. List it on warframe.market instead."),
             Self::NoScan => "Scan inventory before listing.".into(),
             Self::NoRankedCopies { slug, rank } => format!(
                 "{slug} rank {rank}: no confirmed ranked copies for this listing. Scan again."
@@ -1115,7 +1133,7 @@ impl SendRefusal {
             Self::NoInventory { slug } => format!("{slug}: no confirmed inventory for this listing."),
             Self::Over { slug } => format!("{slug}: the batch would list kept or already listed copies. Scan and review again."),
             Self::RowOver { slug, subtype } => match subtype {
-                Some(subtype) => format!("{slug} ({subtype}): the batch would list more copies than this size holds. Scan and review again."),
+                Some(subtype) => format!("{slug} ({subtype}): the batch would list more copies than the scan holds. Scan and review again."),
                 None => format!("{slug}: the batch would list more copies than the scan holds. Scan and review again."),
             },
         }
@@ -1146,6 +1164,14 @@ pub fn check_send(input: &HoldingsInput, sends: &[Send]) -> Result<(), SendRefus
             || (rank_of(send.rank).is_some() && is_set(&send.slug))
     }) {
         return Err(SendRefusal::Identity);
+    }
+    if let Some(send) = sends
+        .iter()
+        .find(|send| unnamed_variant(&input.items, &send.slug, send.subtype.as_deref()))
+    {
+        return Err(SendRefusal::UnknownVariant {
+            slug: send.slug.clone(),
+        });
     }
     let Some(orders) = &input.orders else {
         return Err(SendRefusal::Orders(
@@ -1364,7 +1390,16 @@ mod tests {
                     case.name
                 );
             }
-            let identity = row_identity(&items, "item", None, case.rank);
+            let variant = case.item.subtypes.first().map(String::as_str);
+            if variant.is_some() {
+                assert_eq!(
+                    row_identity(&items, "item", None, case.rank),
+                    Identity::UnknownVariant,
+                    "{}: sold in variants, named without one",
+                    case.name
+                );
+            }
+            let identity = row_identity(&items, "item", variant, case.rank);
             let tier = match identity {
                 Identity::Listable => Some(if case.rank.unwrap_or(0) == 0 {
                     "entry"

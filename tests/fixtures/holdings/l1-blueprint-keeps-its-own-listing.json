@@ -1,0 +1,113 @@
+{
+  "name": "a blueprint's send counts its own listing and must say blueprint (L1)",
+  "input": {
+    "recipes": {},
+    "orders": [
+      {
+        "id": "b",
+        "slug": "grip",
+        "quantity": 2,
+        "subtype": "blueprint",
+        "created_at": 0
+      }
+    ],
+    "items": {
+      "grip": {
+        "subtypes": [
+          "crafted",
+          "blueprint"
+        ],
+        "scanned": true,
+        "named": true
+      }
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "grip|blueprint",
+        "slug": "grip",
+        "count": 3,
+        "subtype": "blueprint",
+        "leveled": 0
+      }
+    ],
+    "evidence": {
+      "kind": "watched"
+    },
+    "started_at": 10000000,
+    "unresolved": 0
+  },
+  "expect": {
+    "kept_listings": [],
+    "items": {
+      "grip": {
+        "owned": 3,
+        "protected": 0,
+        "estimated": 3,
+        "listed": 2,
+        "available": 1
+      }
+    },
+    "rows": {
+      "grip|blueprint": {
+        "identity": "listable",
+        "free": 1,
+        "own_listed": 2,
+        "estimated": 3
+      }
+    },
+    "protectable": [
+      "grip"
+    ],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "grip",
+            "quantity": 3,
+            "subtype": "blueprint"
+          }
+        ],
+        "ok": true
+      },
+      {
+        "send": [
+          {
+            "slug": "grip",
+            "quantity": 4,
+            "subtype": "blueprint"
+          }
+        ],
+        "ok": false
+      },
+      {
+        "send": [
+          {
+            "slug": "grip",
+            "quantity": 1
+          }
+        ],
+        "ok": false
+      },
+      {
+        "send": [
+          {
+            "slug": "grip",
+            "quantity": 1,
+            "subtype": "crafted"
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {}
+}

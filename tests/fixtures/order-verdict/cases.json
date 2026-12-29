@@ -477,7 +477,7 @@
       }
     },
     {
-      "name": "a priced blueprint is never judged, since the scan names no blueprint",
+      "name": "a priced blueprint is never judged, since the scan may count only the other version",
       "input": {
         "rows": [
           {

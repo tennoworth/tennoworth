@@ -1,0 +1,142 @@
+{
+  "name": "a part or a set sold in versions is not listable while its version is unknown (L2)",
+  "input": {
+    "recipes": {
+      "bow_set": {
+        "parts": {
+          "grip": 1
+        }
+      }
+    },
+    "orders": [],
+    "items": {
+      "stock": {
+        "subtypes": [
+          "blueprint",
+          "crafted"
+        ],
+        "scanned": true,
+        "named": true
+      },
+      "bow_set": {
+        "subtypes": [
+          "crafted",
+          "blueprint"
+        ]
+      },
+      "grip": {
+        "subtypes": [],
+        "scanned": true,
+        "named": true
+      }
+    },
+    "scan": "latest",
+    "keep": {
+      "reserve_copies": 0,
+      "reserves": {},
+      "goal": null
+    },
+    "rows": [
+      {
+        "key": "stock|",
+        "slug": "stock",
+        "count": 2,
+        "subtype": null,
+        "leveled": 0
+      },
+      {
+        "key": "grip|",
+        "slug": "grip",
+        "count": 2,
+        "subtype": null,
+        "leveled": 0
+      }
+    ],
+    "evidence": {
+      "kind": "watched"
+    },
+    "started_at": 10000000,
+    "unresolved": 0
+  },
+  "expect": {
+    "kept_listings": [],
+    "items": {
+      "stock": {
+        "owned": 2,
+        "protected": 0,
+        "estimated": 2,
+        "listed": 0,
+        "available": 2
+      },
+      "grip": {
+        "owned": 2,
+        "protected": 0,
+        "estimated": 2,
+        "listed": 0,
+        "available": 2
+      }
+    },
+    "rows": {
+      "stock|": {
+        "identity": "unknown_variant",
+        "free": 0,
+        "own_listed": 0,
+        "estimated": 0
+      },
+      "grip|": {
+        "identity": "listable",
+        "free": 2,
+        "own_listed": 0,
+        "estimated": 2
+      }
+    },
+    "protectable": [
+      "grip",
+      "stock"
+    ],
+    "conflicts": false,
+    "unknown": 0,
+    "unchecked": 0,
+    "sends": [
+      {
+        "send": [
+          {
+            "slug": "stock",
+            "quantity": 1
+          }
+        ],
+        "ok": false
+      },
+      {
+        "send": [
+          {
+            "slug": "stock",
+            "quantity": 1,
+            "subtype": "blueprint"
+          }
+        ],
+        "ok": false
+      },
+      {
+        "send": [
+          {
+            "slug": "stock",
+            "quantity": 1,
+            "subtype": "crafted"
+          }
+        ],
+        "ok": false
+      },
+      {
+        "send": [
+          {
+            "slug": "bow_set",
+            "quantity": 1
+          }
+        ],
+        "ok": false
+      }
+    ]
+  },
+  "today_start": {}
+}

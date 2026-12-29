@@ -78,10 +78,9 @@ pub struct PlanItem {
     /// Optional rank (for mods / arcanes). When `None`, we use 0 if the
     /// catalog says the item supports ranks, and omit the field otherwise.
     pub rank: Option<u32>,
-    /// Optional subtype (relic refinement, veiled-riven state). When
-    /// `None`, we fall back to the catalog's first listed subtype (the
-    /// lowest-value default - "intact" for relics, "unrevealed" for
-    /// rivens). Omitting the field for items that require it returns 400.
+    /// The version of an item the catalog lists several of (blueprint or
+    /// crafted, a fish's size, a relic's refinement). Such an item is refused
+    /// without one: they sell at different prices to different buyers.
     #[serde(default)]
     pub subtype: Option<String>,
     /// What the review compared the price with: the item's clearing price in
@@ -383,7 +382,7 @@ fn observed_order(
 ) -> Option<ReviewedOrder> {
     let cat = unlocked.catalog.get(&item.slug)?;
     let existing = index_existing_orders(&decode_user_orders(unlocked, orders).ok()?);
-    observed_in(existing.get(&plan_item_key(item, cat)))
+    observed_in(existing.get(&plan_item_key(item, cat).ok()?))
 }
 
 fn observed_in(prior: Option<&ExistingOrder>) -> Option<ReviewedOrder> {
@@ -680,7 +679,11 @@ fn reconcile_item(
     let Some(cat) = catalog.get(&item.slug) else {
         return Reconciled::Unclear;
     };
-    let key = plan_item_key(item, cat);
+    // Earlier releases sent an item without a version as the catalog's first,
+    // so which listing the send touched is not in the journal.
+    let Ok(key) = plan_item_key(item, cat) else {
+        return Reconciled::Unclear;
+    };
     let live: Vec<&NormalizedOrder> = orders
         .orders
         .iter()
@@ -866,31 +869,38 @@ pub fn index_existing_orders(decoded: &DecodedOrders) -> BTreeMap<OrderKey, Exis
     out
 }
 
+/// The subtype an order for this item carries: none for an item without
+/// versions, the only one for an item with one, else the one the item names.
+/// Never a guess between several.
+fn plan_subtype(item: &PlanItem, cat: &WfmCatalogItem) -> Result<Option<String>, String> {
+    match (item.subtype.as_ref(), cat.subtypes.as_slice()) {
+        (_, []) => Ok(None),
+        (Some(named), listed) if listed.contains(named) => Ok(Some(named.clone())),
+        (None, [only]) => Ok(Some(only.clone())),
+        (_, listed) => Err(format!(
+            "{} is sold on warframe.market as {}, and this listing does not say which. \
+             Nothing was sent. List it on warframe.market instead.",
+            cat.display_name,
+            listed.join(" or ")
+        )),
+    }
+}
+
 /// The OrderKey this plan item will occupy on WFM. MUST mirror
 /// build_order_body's rank/subtype normalization - if the body would send
 /// rank 0 by default, the key says Some(0), so it collides with exactly the
 /// order WFM would reject as a duplicate.
-pub fn plan_item_key(item: &PlanItem, cat: &WfmCatalogItem) -> OrderKey {
+pub fn plan_item_key(item: &PlanItem, cat: &WfmCatalogItem) -> Result<OrderKey, String> {
     let rank = cat.max_rank.map(|_| u64::from(item.rank.unwrap_or(0)));
-    let subtype = if cat.subtypes.is_empty() {
-        None
-    } else {
-        Some(
-            item.subtype
-                .clone()
-                .filter(|s| cat.subtypes.contains(s))
-                .unwrap_or_else(|| cat.subtypes.first().cloned().unwrap_or_default()),
-        )
-    };
-    OrderKey {
+    Ok(OrderKey {
         item_id: cat.item_id.clone(),
         side: match item.order_type.as_str() {
             "buy" => OrderSide::Buy,
             _ => OrderSide::Sell,
         },
         rank,
-        subtype,
-    }
+        subtype: plan_subtype(item, cat)?,
+    })
 }
 
 // Constructs the JSON body for `POST /v2/order`. Per-field rules captured
@@ -902,10 +912,12 @@ pub fn plan_item_key(item: &PlanItem, cat: &WfmCatalogItem) -> OrderKey {
 //   - `rank` is required for items with `maxRank` in the catalog, and is
 //     `app.field.notAllowed` for items without it. Default to 0 (unranked).
 //   - `subtype` is required for items with `subtypes[]` in the catalog.
-//     Default to the first listed subtype - that's the lowest-value
-//     variant by WFM convention (intact relic, unrevealed riven) and
-//     matches what the user almost always wants to dump first.
-pub fn build_order_body(item: &PlanItem, cat: &WfmCatalogItem) -> serde_json::Value {
+//     Their order means nothing (Cinta parts list crafted first, Ambassador
+//     parts blueprint first), so an item that names none is refused.
+pub fn build_order_body(
+    item: &PlanItem,
+    cat: &WfmCatalogItem,
+) -> Result<serde_json::Value, String> {
     let mut body = serde_json::Map::new();
     body.insert("itemId".into(), serde_json::json!(cat.item_id));
     body.insert("type".into(), serde_json::json!(item.order_type));
@@ -932,15 +944,10 @@ pub fn build_order_body(item: &PlanItem, cat: &WfmCatalogItem) -> serde_json::Va
     if cat.max_rank.is_some() {
         body.insert("rank".into(), serde_json::json!(item.rank.unwrap_or(0)));
     }
-    if !cat.subtypes.is_empty() {
-        let chosen = item
-            .subtype
-            .clone()
-            .filter(|s| cat.subtypes.contains(s))
-            .unwrap_or_else(|| cat.subtypes.first().cloned().unwrap_or_default());
-        body.insert("subtype".into(), serde_json::json!(chosen));
+    if let Some(subtype) = plan_subtype(item, cat)? {
+        body.insert("subtype".into(), serde_json::json!(subtype));
     }
-    serde_json::Value::Object(body)
+    Ok(serde_json::Value::Object(body))
 }
 
 fn execute_one(
@@ -1002,6 +1009,10 @@ fn execute_one(
     if let Err(message) = validate_lot(item.quantity, item.per_trade, cat.bulk_tradable) {
         return mk_err(message);
     }
+    let key = match plan_item_key(item, cat) {
+        Ok(key) => key,
+        Err(message) => return mk_err(message),
+    };
 
     let unread = |error: anyhow::Error| ItemResult {
         slug: item.slug.clone(),
@@ -1019,7 +1030,7 @@ fn execute_one(
         Err(error) => return unread(error),
     };
     if let Some(reviewed) = &item.reviewed_order {
-        if !review_matches(reviewed, existing.get(&plan_item_key(item, cat))) {
+        if !review_matches(reviewed, existing.get(&key)) {
             return mk_err(
                 "Order state changed or is ambiguous. Review the batch again before posting."
                     .into(),
@@ -1038,7 +1049,7 @@ fn execute_one(
     // starts each quantity at the copies already on that order plus the ones
     // it adds, so overwrite price + quantity - never sum. Visibility is
     // left alone: the existing order keeps whatever the user chose on WFM.
-    if let Some(prior) = existing.get(&plan_item_key(item, cat)) {
+    if let Some(prior) = existing.get(&key) {
         if prior.ambiguous {
             return mk_err(
                 "More than one existing order matches this item; resolve it in My orders.".into(),
@@ -1098,7 +1109,10 @@ fn execute_one(
             "Lot total exceeds {MAX_PLATINUM}p; reduce price or units per trade."
         ));
     }
-    let body = build_order_body(item, cat);
+    let body = match build_order_body(item, cat) {
+        Ok(body) => body,
+        Err(message) => return mk_err(message),
+    };
 
     // Order creation is POST /v2/order, singular (/v2/me/orders answers 404 to
     // POST), verified against the WFM frontend's own call in May 2026. v2
@@ -2110,7 +2124,7 @@ mod tests {
             if !case.valid {
                 continue;
             }
-            let create = build_order_body(&item, &catalog);
+            let create = build_order_body(&item, &catalog).unwrap();
             let patch = build_order_patch(&item, &catalog, item.per_trade.unwrap_or(1));
             assert_eq!(
                 create.get("perTrade").and_then(|v| v.as_u64()),
@@ -2197,6 +2211,76 @@ mod tests {
         assert!(result.action.is_none());
     }
 
+    /// The refusal comes before the account's orders are read, so nothing
+    /// about such an item reaches the market.
+    #[test]
+    fn an_unnamed_version_is_refused_before_market_access() {
+        let unlocked = Unlocked {
+            jwt: "test".into(),
+            username: "test".into(),
+            ingame_name: None,
+            platform: "pc".into(),
+            catalog: std::sync::Arc::new(BTreeMap::from([(
+                "cinta_grip_blueprint".into(),
+                cat("Cinta Grip Blueprint", None, &["crafted", "blueprint"]),
+            )])),
+            id_to_item: std::sync::Arc::new(BTreeMap::new()),
+        };
+        // Even a regression must never send a unit test to WFM.
+        let http = wfm_client::blocking_client_builder()
+            .retry(reqwest::retry::never())
+            .redirect(wfm_client::redirect_policy())
+            .proxy(reqwest::Proxy::all("http://127.0.0.1:9").unwrap())
+            .timeout(Duration::from_millis(100))
+            .build()
+            .unwrap();
+        let mut reads = 0;
+        let mut run = |subtype| {
+            let result = execute_one(
+                &http,
+                &unlocked,
+                &plan_item("cinta_grip_blueprint", None, subtype),
+                &mut || {
+                    reads += 1;
+                    Ok(serde_json::json!({"data": []}))
+                },
+                &mut |_| Err("stop before sending".into()),
+            );
+            (result.status, result.message.unwrap(), reads)
+        };
+        let (status, message, reads) = run(None);
+        assert_eq!((status.as_str(), reads), (STATUS_ERROR, 0));
+        assert!(message.contains("crafted or blueprint"), "{message}");
+        assert_eq!(
+            run(Some("blueprint")),
+            (STATUS_ERROR.into(), "stop before sending".into(), 1)
+        );
+    }
+
+    /// An earlier release sent such an item as the catalog's first version and
+    /// did not record that, so its journal must not read as "not applied".
+    #[test]
+    fn a_resume_leaves_an_unconfirmed_send_without_a_version_to_the_player() {
+        let catalog = BTreeMap::from([(
+            "grip".to_owned(),
+            cat("grip", None, &["crafted", "blueprint"]),
+        )]);
+        let mut item = plan_item("grip", None, None);
+        item.reviewed_order = Some(ReviewedOrder::New);
+        let none =
+            crate::orders::decode::decode_orders(&serde_json::json!({"data": []}), &Unconstrained)
+                .unwrap();
+        assert!(matches!(
+            reconcile_item(&item, &catalog, &none),
+            Reconciled::Unclear
+        ));
+        item.subtype = Some("blueprint".into());
+        assert!(matches!(
+            reconcile_item(&item, &catalog, &none),
+            Reconciled::NotApplied
+        ));
+    }
+
     #[test]
     fn index_existing_orders_reads_both_response_shapes() {
         // Bucketed shape: type comes from the bucket name.
@@ -2257,34 +2341,25 @@ mod tests {
             subtype: None,
             reference_low_sell: None,
         };
-        let key = plan_item_key(&item, &ranked);
-        let body = build_order_body(&item, &ranked);
+        let key = plan_item_key(&item, &ranked).unwrap();
+        let body = build_order_body(&item, &ranked).unwrap();
         assert_eq!(key.rank, body.get("rank").and_then(|v| v.as_u64()));
         assert_eq!(key.subtype, None);
 
-        // Subtyped item, bogus requested subtype: both fall back to the
-        // catalog's first entry.
-        let relic = WfmCatalogItem {
+        // An item with one version needs none named: both sides send that one.
+        let single = WfmCatalogItem {
             item_id: "item-s".into(),
             bulk_tradable: true,
             session_supported: false,
             display_name: "Axi A1 Relic".into(),
             max_rank: None,
-            subtypes: vec!["intact".into(), "radiant".into()],
+            subtypes: vec!["intact".into()],
         };
-        let item = PlanItem {
-            inventory_snapshot_id: None,
-            subtype: Some("nonsense".into()),
-            ..item
-        };
-        let key = plan_item_key(&item, &relic);
-        let body = build_order_body(&item, &relic);
+        let key = plan_item_key(&item, &single).unwrap();
+        let body = build_order_body(&item, &single).unwrap();
         assert_eq!(key.rank, None);
-        assert_eq!(
-            key.subtype.as_deref(),
-            body.get("subtype").and_then(|v| v.as_str())
-        );
         assert_eq!(key.subtype.as_deref(), Some("intact"));
+        assert_eq!(body["subtype"], "intact");
     }
 
     fn cat(name: &str, max_rank: Option<u32>, subtypes: &[&str]) -> WfmCatalogItem {
@@ -2328,15 +2403,15 @@ mod tests {
             None,
             &["intact", "exceptional", "flawless", "radiant"],
         );
-        let item = plan_item("neo_b2_relic", None, None);
-        let body = build_order_body(&item, &cat);
+        let item = plan_item("neo_b2_relic", None, Some("intact"));
+        let body = build_order_body(&item, &cat).unwrap();
         assert_eq!(body["itemId"], "id-neo_b2_relic");
         assert_eq!(body["type"], "sell");
         assert_eq!(body["platinum"], 36);
         assert_eq!(body["quantity"], 3);
         assert_eq!(body["visible"], false);
         assert_eq!(body["perTrade"], 3);
-        assert_eq!(body["subtype"], "intact"); // default to first
+        assert_eq!(body["subtype"], "intact");
         assert!(
             body.get("rank").is_none(),
             "rank must be absent for non-rankable items"
@@ -2347,7 +2422,7 @@ mod tests {
     fn order_body_for_mod_includes_rank_omits_subtype() {
         let cat = cat("creeping_bullseye", Some(5), &[]);
         let item = plan_item("creeping_bullseye", None, None);
-        let body = build_order_body(&item, &cat);
+        let body = build_order_body(&item, &cat).unwrap();
         assert_eq!(body["rank"], 0); // default for unmaxed
         assert!(body.get("subtype").is_none());
     }
@@ -2356,7 +2431,7 @@ mod tests {
     fn order_body_respects_explicit_rank_for_mods() {
         let cat = cat("creeping_bullseye", Some(5), &[]);
         let item = plan_item("creeping_bullseye", Some(5), None);
-        let body = build_order_body(&item, &cat);
+        let body = build_order_body(&item, &cat).unwrap();
         assert_eq!(body["rank"], 5);
     }
 
@@ -2368,21 +2443,27 @@ mod tests {
             &["intact", "exceptional", "flawless", "radiant"],
         );
         let item = plan_item("neo_b2_relic", None, Some("radiant"));
-        let body = build_order_body(&item, &cat);
+        let body = build_order_body(&item, &cat).unwrap();
         assert_eq!(body["subtype"], "radiant");
     }
 
     #[test]
-    fn order_body_falls_back_to_first_when_user_subtype_invalid() {
-        // Don't silently send a bogus subtype WFM will reject.
-        let cat = cat(
-            "neo_b2_relic",
-            None,
-            &["intact", "exceptional", "flawless", "radiant"],
-        );
-        let item = plan_item("neo_b2_relic", None, Some("super-radiant"));
-        let body = build_order_body(&item, &cat);
-        assert_eq!(body["subtype"], "intact");
+    fn an_item_sold_in_versions_is_refused_without_one_in_either_catalog_order() {
+        for listed in [["crafted", "blueprint"], ["blueprint", "crafted"]] {
+            let cat = cat("Cinta Grip Blueprint", None, &listed);
+            for named in [None, Some("radiant"), Some("")] {
+                let item = plan_item("cinta_grip_blueprint", None, named);
+                let refused = build_order_body(&item, &cat).unwrap_err();
+                assert!(refused.contains("does not say which"), "{refused}");
+                assert_eq!(plan_item_key(&item, &cat).unwrap_err(), refused);
+            }
+            for named in listed {
+                let item = plan_item("cinta_grip_blueprint", None, Some(named));
+                assert_eq!(build_order_body(&item, &cat).unwrap()["subtype"], named);
+                let key = plan_item_key(&item, &cat).unwrap();
+                assert_eq!(key.subtype.as_deref(), Some(named));
+            }
+        }
     }
 
     #[test]
@@ -2395,9 +2476,9 @@ mod tests {
             None,
             &["intact", "exceptional", "flawless", "radiant"],
         );
-        let mut item = plan_item("neo_b2_relic", None, None);
+        let mut item = plan_item("neo_b2_relic", None, Some("intact"));
         item.quantity = 27;
-        let body = build_order_body(&item, &cat);
+        let body = build_order_body(&item, &cat).unwrap();
         assert_eq!(body["quantity"], 27);
         assert_eq!(body["perTrade"], 3);
         // Sanity: 27 must divide perfectly.
@@ -2410,9 +2491,9 @@ mod tests {
     #[test]
     fn order_body_per_trade_uses_quantity_when_quantity_under_cap() {
         let cat = cat("neo_b2_relic", None, &["intact"]);
-        let mut item = plan_item("neo_b2_relic", None, None);
+        let mut item = plan_item("neo_b2_relic", None, Some("intact"));
         item.quantity = 3;
-        let body = build_order_body(&item, &cat);
+        let body = build_order_body(&item, &cat).unwrap();
         assert_eq!(body["perTrade"], 3);
     }
 

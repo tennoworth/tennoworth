@@ -1362,6 +1362,152 @@
         "unresolved": {},
         "flat_count": 1
       }
+    },
+    {
+      "name": "a weapon part's path says blueprint or built part, whichever version the market lists first",
+      "request": {
+        "inventory": {
+          "Recipes": [
+            {
+              "ItemType": "/Lotus/Types/Recipes/Weapons/WeaponParts/DaxDuviriAsymmetricalLongBowGripBlueprint",
+              "ItemCount": 3
+            }
+          ],
+          "MiscItems": [
+            {
+              "ItemType": "/Lotus/Types/Recipes/Weapons/WeaponParts/CrpArSniperStock",
+              "ItemCount": 2
+            },
+            {
+              "ItemType": "/Lotus/Types/Items/MiscItems/OddStockBlueprint",
+              "ItemCount": 1
+            },
+            {
+              "ItemType": "/Lotus/Types/Recipes/Weapons/WeaponParts/OneVersion",
+              "ItemCount": 1
+            },
+            {
+              "ItemType": "/Lotus/Types/Recipes/Weapons/WeaponParts/PlainBarrel",
+              "ItemCount": 1
+            }
+          ]
+        },
+        "catalog": [],
+        "market": {
+          "catalog": {},
+          "path_to_info": {
+            "/Lotus/Types/Recipes/Weapons/WeaponParts/DaxDuviriAsymmetricalLongBowGripBlueprint": {
+              "name": "Cinta Grip Blueprint",
+              "slug": "cinta_grip_blueprint",
+              "category": "Primary"
+            },
+            "/Lotus/Types/Recipes/Weapons/WeaponParts/CrpArSniperStock": {
+              "name": "Ambassador Stock",
+              "slug": "ambassador_stock",
+              "category": "Primary"
+            },
+            "/Lotus/Types/Items/MiscItems/OddStockBlueprint": {
+              "name": "Odd Stock",
+              "slug": "odd_stock",
+              "category": "Primary"
+            },
+            "/Lotus/Types/Recipes/Weapons/WeaponParts/OneVersion": {
+              "name": "One Version",
+              "slug": "one_version",
+              "category": "Primary"
+            },
+            "/Lotus/Types/Recipes/Weapons/WeaponParts/PlainBarrel": {
+              "name": "Plain Barrel",
+              "slug": "plain_barrel",
+              "category": "Primary"
+            }
+          },
+          "subtypes": {
+            "cinta_grip_blueprint": [
+              "crafted",
+              "blueprint"
+            ],
+            "ambassador_stock": [
+              "blueprint",
+              "crafted"
+            ],
+            "odd_stock": [
+              "blueprint",
+              "crafted"
+            ],
+            "one_version": [
+              "blueprint",
+              "other"
+            ]
+          }
+        }
+      },
+      "expected": {
+        "owned": [
+          [
+            "ambassador_stock|crafted",
+            {
+              "count": 2,
+              "name": "Ambassador Stock",
+              "type": "Primary",
+              "slug": "ambassador_stock",
+              "subtype": "crafted",
+              "kept_lvl": null,
+              "leveled": 0
+            }
+          ],
+          [
+            "odd_stock|",
+            {
+              "count": 1,
+              "name": "Odd Stock",
+              "type": "Primary",
+              "slug": "odd_stock",
+              "subtype": null,
+              "kept_lvl": null,
+              "leveled": 0
+            }
+          ],
+          [
+            "one_version|",
+            {
+              "count": 1,
+              "name": "One Version",
+              "type": "Primary",
+              "slug": "one_version",
+              "subtype": null,
+              "kept_lvl": null,
+              "leveled": 0
+            }
+          ],
+          [
+            "plain_barrel|",
+            {
+              "count": 1,
+              "name": "Plain Barrel",
+              "type": "Primary",
+              "slug": "plain_barrel",
+              "subtype": null,
+              "kept_lvl": null,
+              "leveled": 0
+            }
+          ],
+          [
+            "cinta_grip_blueprint|blueprint",
+            {
+              "count": 3,
+              "name": "Cinta Grip Blueprint",
+              "type": "Primary",
+              "slug": "cinta_grip_blueprint",
+              "subtype": "blueprint",
+              "kept_lvl": null,
+              "leveled": 0
+            }
+          ]
+        ],
+        "unresolved": {},
+        "flat_count": 5
+      }
     }
   ]
 }
