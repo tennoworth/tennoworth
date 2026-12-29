@@ -59,7 +59,7 @@ jobs:
 
       # A prebuilt, checksum-verified cargo-about from the manifest at this
       # pinned commit; fallback is off so a missing prebuilt fails here.
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
           tool: cargo-about
           fallback: none
@@ -317,7 +317,7 @@ jobs:
 
       # A prebuilt, checksum-verified cargo-about from the manifest at this
       # pinned commit; fallback is off so a missing prebuilt fails here.
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
           tool: cargo-about
           fallback: none
