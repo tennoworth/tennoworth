@@ -188,18 +188,20 @@
   <section class="ui-summary-strip" aria-label="Publication status">
     <div>
       <span class="k">Revision</span>
-      <strong class="word">{dashboardState?.snapshot.revision ?? 'Unavailable'}</strong>
+      <strong class={{ word: !dashboardState }}>{dashboardState?.snapshot.revision ?? 'Unavailable'}</strong>
       <small>{dashboardState ? `Signed in: ${dashboardState.actor}` : 'Loading private publisher…'}</small>
     </div>
     <div>
       <span class="k">Feed updated</span>
-      <strong class="word">{dashboardState ? local(dashboardState.snapshot.feed.updated_at) : 'Unavailable'}</strong>
-      {#if exportPending}<small class="word" data-tone="warn">Export pending: last public feed remains in use</small>{/if}
+      {#if exportPending}
+        <strong class="word" data-tone="warn">Export pending</strong>
+        <small>Last public feed remains in use</small>
+      {:else}<strong class="word">{dashboardState ? local(dashboardState.snapshot.feed.updated_at) : 'Unavailable'}</strong>{/if}
     </div>
-    <div role="status">
+    <div>
       <span class="k">Public feed</span>
       <strong class="word" data-tone={feedStatus.tone || undefined}>{feedStatus.word}</strong>
-      <small>{feedStatus.text}</small>
+      <small role="status">{feedStatus.text}</small>
     </div>
   </section>
   {#if error}<div class="ui-notice" data-tone="bad" role="alert">{error}</div>{/if}

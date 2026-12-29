@@ -123,6 +123,19 @@ test('publication status says whether the public feed serves the newest revision
   await expect(strip).toContainText('Public feed not checked: No public feed is configured for this publisher.');
 });
 
+test('a feed that is not exported yet leads with that, not with its new time', async ({ page }) => {
+  await page.route('**/api/announcements', async route => {
+    const state = await (await route.fetch()).json();
+    state.snapshot.exported_revision = state.snapshot.feed_revision - 1;
+    await route.fulfill({ json: state });
+  });
+  await page.goto('/admin.html#announcements');
+  const strip = page.getByRole('region', { name: 'Publication status' });
+  await expect(strip.locator('strong', { hasText: 'Export pending' })).toHaveAttribute('data-tone', 'warn');
+  await expect(strip).toContainText('Last public feed remains in use');
+  await expect(strip.locator('strong', { hasText: /\d+:\d+/ })).toHaveCount(0);
+});
+
 test('calendar suggestions open as unsaved drafts and stay gone once saved or dismissed', async ({ page, request }) => {
   const hour = 3_600_000;
   const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
