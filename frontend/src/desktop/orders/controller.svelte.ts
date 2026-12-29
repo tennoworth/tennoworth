@@ -591,6 +591,13 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
   });
   let health: HealthIssue[] = $derived(healthReport.issues);
   let healthSummary = $derived(healthReport.summary);
+  // Sell listings without a live answer: one the last check could not price,
+  // or one listed since it.
+  let livePricesMissing = $derived(orders.filter((o) => {
+    if (o.side === 'buy' || itemSlug(o) === '') return false;
+    const live = liveForOrder(o);
+    return !live || !!live.error;
+  }).length);
   // Known while the account's orders are; a refresh under way keeps the last.
   let summary = $derived.by((): OrdersSummary | null =>
     readFrom > 0 && (phase === 'done' || phase === 'loading') ? { live: counts.sell, issues: counts.issues } : null);
@@ -919,6 +926,10 @@ export function createOrdersController(input: OrdersInput, services: Pick<Deskto
     get measured() { return verdicts?.checked ?? { count: 0, of: 0 }; },
     /** Whether a listing was measured against a scan that is evidence. */
     get ownedChecked() { return healthReport.ownedChecked; },
+    get livePricesMissing() { return livePricesMissing; },
+    /** Sell listings no live check can judge: the player's rule has no figure
+     *  for that version, or the item is not in the catalogue to be asked for. */
+    get pricesUnjudged() { return healthReport.unjudged + orders.filter((o) => o.side !== 'buy' && itemSlug(o) === '').length; },
     /** Why no listing was measured against the scan, when the app says. */
     get uncheckedWhy() { return uncheckedWhy; },
     /** The panel line for `uncheckedWhy`. */

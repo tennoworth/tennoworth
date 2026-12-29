@@ -492,7 +492,13 @@ export type HealthReport = { issues: Array<HealthIssue>, summary: HealthSummary,
 /**
  * Whether any sell listing was measured against what the player owns.
  */
-ownedChecked: boolean, };
+ownedChecked: boolean,
+/**
+ * Sell listings a live check answered for whose price stayed unjudged:
+ * the rule starts from an average or median nobody has for that version.
+ * A rule on the lowest ask with nobody else selling is no such gap.
+ */
+unjudged: number, };
 
 export type HealthRequest = { orders: Array<HealthInput>, prefs: HealthPrefs, };
 

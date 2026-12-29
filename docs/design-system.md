@@ -1804,6 +1804,13 @@ persists (`layout`).
   While the quiet attempt runs, Unlock reads Unlocking… and a press joins the
   attempt, opening the unlock dialog with its error the moment it fails;
   Sign in again is held until it ends.
+- Orders checks live prices by itself when it opens. Its heading says "all
+  priced well" only once a check has answered for every listing the player
+  sells: until then it says "checking prices…", with no listings it gives the
+  count alone, and a price nothing can judge (the player's rule has no figure for
+  that version) reads "has no price to compare", here and in My orders, instead
+  of a clean result. A check that failed, or answered for some listings only, is
+  a bad-toned `.gm-notice` with Try again that stays through the retry.
 - Watches lists each price watch as a row: its rule, today's price and when it
   last hit. A arms Remove and a second A removes; leaving the row disarms it,
   as Orders arms a fix, and Setup arms Sign out the same way. X checks every

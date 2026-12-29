@@ -134,15 +134,11 @@
     // instead of Close, so A copies rather than shutting what was just opened.
     requestAnimationFrame(() => document.querySelector<HTMLElement>('dialog.item-art-viewer[open] [data-pad-default]')?.focus({ preventScroll: true }));
   }
-  // The notice goes with the cursor on it. The control nearest to it may list
-  // every pick, so the cursor goes to the section's next step instead.
   async function leavesNotice(act: () => unknown) {
     await act();
     await tick();
     if (root && document.activeElement === document.body) focusNextStep(root);
   }
-  // A scan clears its last failure as it starts; asked for as a retry, the
-  // notice stays until the scan settles, wherever it was started from.
   function scan() {
     if (scanning) return;
     if (scanProblem && onretryscan) void leavesNotice(onretryscan);

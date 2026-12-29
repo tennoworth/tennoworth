@@ -58,7 +58,8 @@
         if (phase === 'error') activity.finish(id, t('orders.liveFailedStatus'), 'bad');
         // Only a session change resets a running check; its result was discarded.
         else if (phase === 'idle') activity.finish(id, t('orders.liveStopped'));
-        else activity.finish(id, controller.counts.issues ? t('orders.liveToFix', { count: controller.counts.issues }) : t('orders.liveNoIssues'));
+        else activity.finish(id, controller.counts.issues ? t('orders.liveToFix', { count: controller.counts.issues })
+          : controller.pricesUnjudged ? t('orders.liveUnjudged', { count: controller.pricesUnjudged }) : t('orders.liveNoIssues'));
       }
     });
   });
@@ -153,7 +154,7 @@
       {:else if controller.phase === 'error'}{t('orders.couldNotLoad')}
       {:else if controller.counts.issues === 0 && controller.queue.length > 0}{t('orders.mayNeedAttention', { count: controller.queue.length })}
       {:else if controller.queue.length > 0}{t('orders.needAttention', { issues: controller.counts.issues, count: controller.orders.length })}{liveAt ? t('orders.livePricesFrom', { time: liveAt }) : ''}{#if partlyChecked}{t('orders.quantitiesSome', { count: controller.measured.count, total: controller.measured.of })}{/if}
-      {:else if controller.liveTop.quotes.size > 0}{t('orders.noIssuesLive', { count: controller.orders.length })}{liveAt ? t('orders.at', { time: liveAt }) : ''}{#if partlyChecked}{t('orders.quantitiesSome', { count: controller.measured.count, total: controller.measured.of })}{/if}
+      {:else if controller.liveTop.quotes.size > 0}{#if controller.pricesUnjudged}{t('orders.unjudged', { count: controller.pricesUnjudged })}{liveAt ? t('orders.livePricesFrom', { time: liveAt }) : ''}{:else}{t('orders.noIssuesLive', { count: controller.orders.length })}{liveAt ? t('orders.at', { time: liveAt }) : ''}{/if}{#if partlyChecked}{t('orders.quantitiesSome', { count: controller.measured.count, total: controller.measured.of })}{/if}
       {:else if partlyChecked && controller.measured.count === 0}{t('orders.nothingFlagged')}{t('orders.quantitiesSome', { count: 0, total: controller.measured.of })}
       {:else if partlyChecked}{t('orders.noIssuesScanSome', { count: controller.measured.count, total: controller.measured.of })}
       {:else if controller.ownedChecked}{t('orders.noIssuesScan', { count: controller.measured.count })}

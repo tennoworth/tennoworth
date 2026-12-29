@@ -7055,6 +7055,13 @@ msgctxt "orders.liveNoIssues"
 msgid "Live check · no issues"
 msgstr "Live-Prüfung · keine Probleme"
 
+#. Activity status, instead of no issues: that many listings have no price to compare with.
+#. Max 30 characters.
+#, fuzzy
+msgctxt "orders.liveUnjudged"
+msgid "Live check · {count} not judged"
+msgstr "Live-Prüfung · {count} ohne Urteil"
+
 #. View heading.
 #, fuzzy
 msgctxt "orders.title"
@@ -7173,6 +7180,12 @@ msgstr "{issues} von {count, plural, one {# Angebot braucht} other {# Angeboten 
 msgctxt "orders.livePricesFrom"
 msgid " · live prices from {time}"
 msgstr " · Live-Preise von {time}"
+
+#. Status of the listings, on its own or after their count: the price could not be judged, because warframe.market does not know the item, or because the figure the player's own price rule starts from (an average or a median) is not known for that version of it.
+#, fuzzy
+msgctxt "orders.unjudged"
+msgid "{count, plural, one {# has no price to compare} other {# have no price to compare}}"
+msgstr "{count, plural, one {# ohne Vergleichspreis} other {# ohne Vergleichspreis}}"
 
 #. Panel status.
 #, fuzzy
@@ -18192,6 +18205,18 @@ msgstr "{count, plural, one {# zu prüfen} other {# zu prüfen}}"
 msgctxt "gaming.ordersFine"
 msgid "all priced well"
 msgstr ""
+
+#. Orders heading line, after the listing count, while live prices are read.
+#, fuzzy
+msgctxt "gaming.ordersChecking"
+msgid "checking prices…"
+msgstr "Preise werden geprüft…"
+
+#. Orders error, with a Try again button: warframe.market answered for the other listings only.
+#, fuzzy
+msgctxt "gaming.livePricesMissing"
+msgid "Live prices are missing for {count, plural, one {# listing} other {# listings}}."
+msgstr "Für {count, plural, one {# Angebot} other {# Angebote}} fehlen Live-Preise."
 
 #. Button and X legend.
 #. Max 24 characters.

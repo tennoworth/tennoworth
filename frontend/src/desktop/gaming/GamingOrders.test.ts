@@ -5,6 +5,7 @@ import { renderDesktop as render } from '../../dev/preview/render-desktop';
 import GamingOrders from './GamingOrders.svelte';
 import OrdersViewHarness from '../../dev/testing/OrdersViewHarness.svelte';
 import type { DesktopCapabilities } from '../../contracts/desktop';
+import type { HealthPrefs } from '../../domain/listing-health';
 import type { Market } from '../../contracts/data';
 import type { OrderQuantity, OwnOrder, QuantityKind } from '../../contracts/generated/desktop';
 import { installTauri, removeTauri } from '../../dev/testing/test-utils';
@@ -192,4 +193,89 @@ it('marks Unlock busy while the quiet attempt runs, and holds Sign in again', as
   await screen.findByRole('button', { name: 'Unlock warframe.market' });
   screen.getByRole('button', { name: 'Sign in again' }).click();
   expect(onsignin).toHaveBeenCalledOnce();
+});
+
+// "All priced well" is a claim about every price, so it waits for a live check
+// that answered for each of them.
+type Live = 'hang' | 'fail' | ((query: { slug: string; rank: number; subtype: string | null }) => Record<string, unknown>);
+function priced(orders: OwnOrder[], first: Live, healthPrefs?: HealthPrefs) {
+  const live = { answer: first, calls: 0 };
+  let release = () => {};
+  installTauri(vi.fn(async (cmd: string, args: { queries: { slug: string; rank: number; subtype: string | null }[] }) => {
+    if (cmd === 'order_verdicts') return { evidence: { kind: 'watched' }, orders: Object.fromEntries(orders.map((o) => [o.id, { ...verdict('kept', 3), kind: null }])), checked: { count: orders.length, of: orders.length }, watched_until: null };
+    if (cmd !== 'live_top_prices') return null;
+    live.calls += 1;
+    const { answer } = live;
+    if (answer === 'hang') await new Promise<void>((done) => { release = done; });
+    if (answer === 'fail') throw new DesktopCmdError('wfm', 'No answer.');
+    return args.queries.map((q) => ({ ...q, low_sell: 20, top_buy: null, sells: [20], buys: [], error: null, ...(typeof answer === 'function' ? answer(q) : {}) }));
+  }), undefined);
+  const transport = { fetchOrders: vi.fn().mockResolvedValue(ordersRead(orders)), updateOrder: vi.fn() } as unknown as DesktopCapabilities;
+  const view = render(OrdersViewHarness, { props: { view: GamingOrders,
+    input: { transport, healthPrefs, market: { items: {}, catalog: {}, set_to_parts: {} } as unknown as Market },
+    active: true, wfmStatus: { logged_in: true, unlocked: true }, onconnect: vi.fn(), onsignin: vi.fn(),
+  } });
+  return { live, view, release: () => release() };
+}
+const heading = () => screen.getByRole('heading', { name: 'Orders' }).parentElement!.textContent!.replace(/\s+/g, ' ').trim();
+
+it('says the prices are being checked until the live check answers, then that they are fine', async () => {
+  const { release } = priced([listing('barrel', 'Barrel')], 'hang');
+  await screen.findByText(/checking prices…/);
+  expect(heading()).toBe('Orders 1 listing · checking prices…');
+  release();
+  await screen.findByText(/all priced well/);
+  expect(heading()).toBe('Orders 1 listing · all priced well');
+});
+
+it('says a failed check failed, keeps saying so through the retry, and only then calls prices fine', async () => {
+  const { live, release } = priced([listing('barrel', 'Barrel')], 'fail');
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toContain('Live check failed: No answer.');
+  expect(heading()).toBe('Orders 1 listing');
+  live.answer = 'hang';
+  alert.closest('section')!.parentElement!.classList.add('gm-pane');
+  screen.getByRole('button', { name: 'Try again' }).focus();
+  document.activeElement!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  const busy = await screen.findByRole('button', { name: 'Checking… 0/1' });
+  expect(document.activeElement).toBe(busy);
+  expect(screen.getByRole('alert').textContent).toContain('Live check failed: No answer.');
+  expect(heading()).toBe('Orders 1 listing · checking prices…');
+  release();
+  await screen.findByText(/all priced well/);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(live.calls).toBe(2);
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /Barrel/ })));
+});
+
+it('does not call prices fine when the check answered for some listings only', async () => {
+  priced([listing('barrel', 'Barrel'), listing('stock', 'Stock')], (q) => q.slug === 'stock' ? { error: 'timed out', low_sell: null, sells: [] } : {});
+  expect((await screen.findByRole('alert')).textContent).toContain('Live prices are missing for 1 listing.');
+  expect(heading()).toBe('Orders 2 listings');
+});
+
+it('names a price the player\'s own rule cannot judge instead of calling it fine', async () => {
+  priced([listing('barrel', 'Barrel')], () => ({}), { rule: { basis: 'median-90d', offset: 0 }, tolerance: 0, muted: [] });
+  await screen.findByText(/1 has no price to compare/);
+  expect(heading()).toBe('Orders 1 listing · 1 has no price to compare');
+});
+
+it('counts listings without judging their prices when none is for sale', async () => {
+  const none = priced([], () => ({}));
+  await screen.findByText(/No listings yet/);
+  expect(heading()).toBe('Orders 0 listings');
+  expect(none.live.calls).toBe(0);
+  cleanup();
+  priced([{ ...listing('barrel', 'Barrel'), side: 'buy' }], () => ({}));
+  await waitFor(() => expect(heading()).toBe('Orders 1 listing'));
+});
+
+// An item missing from the catalogue has no market page to read, so asking
+// again would never bring a price for it.
+it('does not call an item it cannot ask about a failed check, nor a good price', async () => {
+  const { live } = priced([listing('barrel', 'Barrel'), { ...listing('new', 'New item'), slug: null }], () => ({}));
+  await screen.findByText(/1 has no price to compare/);
+  expect(heading()).toBe('Orders 2 listings · 1 has no price to compare');
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(live.calls).toBe(1);
 });

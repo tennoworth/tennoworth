@@ -50,6 +50,8 @@ export const GAMING = {
   'gaming.ordersIssues': m('{count, plural, one {# needs a fix} other {# need a fix}}', 'Orders heading line, after the listing count.'),
   'gaming.ordersToCheck': m('{count, plural, one {# to check} other {# to check}}', 'Orders heading line, after the listing count, when listings have advice but nothing one press fixes.'),
   'gaming.ordersFine': m('all priced well', 'Orders heading line, after the listing count, when nothing needs fixing.'),
+  'gaming.ordersChecking': m('checking prices…', 'Orders heading line, after the listing count, while live prices are read.'),
+  'gaming.livePricesMissing': m('Live prices are missing for {count, plural, one {# listing} other {# listings}}.', 'Orders error, with a Try again button: warframe.market answered for the other listings only.'),
   'gaming.fixAll': m('Fix all prices', 'Button and X legend.', 24),
   'gaming.ordersLocked': m('Unlock warframe.market to see your listings.', 'Orders while the saved sign-in is locked.'),
   'gaming.ordersSignedOut': m('Sign in to warframe.market to see your listings.', 'Orders while signed out.'),

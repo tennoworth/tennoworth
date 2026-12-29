@@ -235,6 +235,18 @@ describe('MyOrdersPanel listing health', () => {
     expect(rail).not.toMatch(/live prices from/);
   });
 
+  it('desktop: a price the player\'s rule has no figure for is not reported as a clean result', async () => {
+    installTauri(vi.fn(async (cmd: string, args: { queries: object[] }) => cmd === 'live_top_prices'
+      ? args.queries.map((q) => ({ ...q, sells: [20], buys: [], low_sell: 20, top_buy: null, error: null })) : verdictsInvoke(judged({}))(cmd)), undefined);
+    const activity = new ActivityLog();
+    renderPanel({ transport: makeTransport(), activity, healthPrefs: { rule: { basis: 'median-90d', offset: 0 }, tolerance: 0, muted: [] } });
+    await screen.findByText('Primed Flow');
+    await fireEvent.click(screen.getByRole('button', { name: 'Check live' }));
+    await waitFor(() => expect(document.querySelector('.orders .rail .exp')?.textContent).toMatch(/2 have no price to compare · live prices from \d/));
+    expect(document.querySelector('.orders .rail .exp')?.textContent).not.toMatch(/no issues/);
+    expect(activity.current?.label).toBe('Live check · 2 not judged');
+  });
+
   it('desktop: Check live asks for each sell listing\'s tier and Reprice matches the lowest other ask', async () => {
     const invoke = vi.fn(async (cmd: string, args: { queries: Array<{ slug: string; rank: number; subtype: string | null }> }) => {
       if (cmd !== 'live_top_prices') return null;

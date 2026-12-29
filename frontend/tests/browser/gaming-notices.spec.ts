@@ -16,6 +16,10 @@ async function answering(page: Page, first: Record<string, string>) {
       if (answer === 'fail') return Promise.reject({ code: 'wfm', message: 'It did not answer.' });
       if (answer === 'partly') return Promise.resolve(args.queries.map((q: any, i: number) => ({ ...q, sells: [], buys: [], low_sell: null, top_buy: null, error: i === 0 ? 'timed out' : null })));
       if (answer === 'alone') return Promise.resolve(args.queries.map((q: any) => ({ ...q, sells: [], buys: [], low_sell: null, top_buy: null, error: null })));
+      if (answer === 'none') return invoke(command, args).then((read: any) => {
+        const none = { orders: [], unread: [] };
+        return command === 'fetch_orders' ? none : { ...read, account: { status: 'read', ...none } };
+      });
       return invoke(command, args);
     };
     for (const key of ['__TAURI_INTERNALS__', '__TAURI__']) {
@@ -82,3 +86,65 @@ test('Gaming Mode says nothing about prices that are current', async ({ page }) 
   await expect(page.getByText('Prices may be outdated')).toHaveCount(0);
   await expect(page.getByTestId('gaming-scan-notice')).toHaveCount(0);
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme}: Orders calls prices good only after a live check answered for all of them`, async ({ page }, info) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await answering(page, { live_top_prices: 'hang' });
+    await page.setViewportSize(SIZES[0]!);
+    await page.goto('/?preview-desktop&gaming&sample=populated');
+    const head = page.locator('.gm-pane:not([hidden]) .gm-head');
+    const notice = page.locator('.gm-pane:not([hidden]) .gm-notice[data-tone="bad"]');
+    const visit = async () => {
+      await page.getByRole('tab', { name: 'Watches' }).click();
+      await page.getByRole('tab', { name: 'Orders' }).click();
+    };
+    const shots = async (name: string) => {
+      for (const size of SIZES) {
+        await page.setViewportSize(size);
+        expect(await sideways(page)).toBe(true);
+        await page.screenshot({ path: info.outputPath(`orders-${name}-${theme}-${size.width}x${size.height}.png`) });
+      }
+      await page.setViewportSize(SIZES[0]!);
+    };
+    await visit();
+    await expect(head).toContainText('checking prices…');
+    await expect(head).not.toContainText('all priced well');
+    await shots('checking');
+
+    await page.reload();
+    await answer(page, 'live_top_prices', 'fail');
+    await visit();
+    await expect(notice).toContainText('Live check failed: It did not answer.');
+    await expect(head).not.toContainText('all priced well');
+    await shots('failed');
+
+    await answer(page, 'live_top_prices', 'partly');
+    await notice.getByRole('button', { name: 'Try again' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(notice).toContainText('Live prices are missing for 1 listing.');
+    await expect(head).not.toContainText('all priced well');
+    await expect(notice.getByRole('button', { name: 'Try again' })).toBeFocused();
+
+    await answer(page, 'live_top_prices', 'alone');
+    await page.keyboard.press('Enter');
+    await expect(notice).toHaveCount(0);
+    await expect(head).toContainText('all priced well');
+    await expect(page.locator('.gm-pane:not([hidden]) .gm-list .gm-row').first()).toBeFocused();
+    await shots('fine');
+
+    // Neither an earlier check nor a listing since taken down speaks for a
+    // later look.
+    await answer(page, 'live_top_prices', 'fail');
+    await visit();
+    await expect(notice).toContainText('Live check failed');
+    await expect(head).not.toContainText('all priced well');
+    await answer(page, 'live_top_prices', 'alone');
+    await visit();
+    await expect(head).toContainText('all priced well');
+    for (const read of ['fetch_orders', 'protection_state']) await answer(page, read, 'none');
+    await visit();
+    await expect(head).toContainText('0 listings');
+    await expect(head).not.toContainText('all priced well');
+  });
+}

@@ -720,6 +720,10 @@ pub struct HealthReport {
     pub summary: HealthSummary,
     /// Whether any sell listing was measured against what the player owns.
     pub owned_checked: bool,
+    /// Sell listings a live check answered for whose price stayed unjudged:
+    /// the rule starts from an average or median nobody has for that version.
+    /// A rule on the lowest ask with nobody else selling is no such gap.
+    pub unjudged: usize,
 }
 
 /// A scan's stamp is written when its memory walk ends, and the walk takes
@@ -785,6 +789,56 @@ pub(crate) fn worth_repricing(gap: f64, listed: f64) -> bool {
     gap >= MIN_DRIFT_PLAT && gap / listed >= DRIFT_PCT
 }
 
+/// What a live check that answered says of a listing's price.
+struct LiveRead<'a> {
+    book: &'a LiveBook,
+    ask: LiveAskRead,
+    /// Where the player's rule puts the lot; `None` when nothing gives the
+    /// rule a figure to start from.
+    target: Option<LotTarget>,
+}
+
+fn live_read<'a>(o: &'a HealthInput, rule: PriceRule) -> Option<LiveRead<'a>> {
+    let book = o
+        .live
+        .as_ref()
+        .filter(|t| t.error.as_deref().is_none_or(str::is_empty))?;
+    let stats = o.stats.clone().unwrap_or_default();
+    let sells = book.sells.as_slice();
+    let ask = if sells.is_empty() {
+        LiveAskRead {
+            ask: book.low_sell,
+            ignored: None,
+        }
+    } else {
+        reasonable_lowest_ask(sells, stats.median)
+    };
+    let believable: &[f64] = match ask.ask {
+        None => &[],
+        Some(ask) => {
+            let from = sells.iter().position(|s| *s == ask).unwrap_or(0);
+            sells.get(from..).unwrap_or_default()
+        }
+    };
+    let live_low5 = (!believable.is_empty())
+        .then(|| believable.iter().fold(0.0, |a, b| a + b) / believable.len() as f64);
+    let evidence = PriceEvidence {
+        lowest_ask: ask.ask,
+        low5_avg: match stats.low5_avg {
+            Stated::Absent => live_low5,
+            Stated::Given(value) => value,
+        },
+        low20_avg: stats.low20_avg,
+        avg_48h: stats.avg_48h,
+        median_90d: stats.median_90d,
+    };
+    Some(LiveRead {
+        target: LotTarget::of(rule, &evidence, lot_size(o.per_trade)),
+        book,
+        ask,
+    })
+}
+
 /// The health verdicts for one listing. Only sell listings are assessed: a buy
 /// order is the player's own bid, and "someone asks less than your bid" is a
 /// purchase, not a problem.
@@ -809,43 +863,14 @@ pub fn assess_listing(o: &HealthInput, prefs: &HealthPrefs) -> Vec<HealthIssue> 
         certain: None,
     };
 
-    if let Some(t) = o
-        .live
-        .as_ref()
-        .filter(|t| t.error.as_deref().is_none_or(str::is_empty))
+    if let Some(LiveRead {
+        book: t,
+        ask: read,
+        target,
+    }) = live_read(o, prefs.rule)
     {
-        let stats = o.stats.clone().unwrap_or_default();
         let lot = lot_size(o.per_trade);
         let listed_lot = js_round(platinum * lot);
-        let sells = t.sells.as_slice();
-        let read = if sells.is_empty() {
-            LiveAskRead {
-                ask: t.low_sell,
-                ignored: None,
-            }
-        } else {
-            reasonable_lowest_ask(sells, stats.median)
-        };
-        let believable: &[f64] = match read.ask {
-            None => &[],
-            Some(ask) => {
-                let from = sells.iter().position(|s| *s == ask).unwrap_or(0);
-                sells.get(from..).unwrap_or_default()
-            }
-        };
-        let live_low5 = (!believable.is_empty())
-            .then(|| believable.iter().fold(0.0, |a, b| a + b) / believable.len() as f64);
-        let evidence = PriceEvidence {
-            lowest_ask: read.ask,
-            low5_avg: match stats.low5_avg {
-                Stated::Absent => live_low5,
-                Stated::Given(value) => value,
-            },
-            low20_avg: stats.low20_avg,
-            avg_48h: stats.avg_48h,
-            median_90d: stats.median_90d,
-        };
-        let target = LotTarget::of(prefs.rule, &evidence, lot);
         let priced = |kind, lot_price: f64| HealthIssue {
             suggested_lot: Some(lot_price),
             ..issue(kind, platinum, lot_price / lot)
@@ -997,6 +1022,12 @@ pub fn assess_listings(orders: &[HealthInput], prefs: &HealthPrefs) -> HealthRep
     HealthReport {
         summary: summarize(&issues),
         issues,
+        unjudged: orders
+            .iter()
+            .filter(|o| o.side == Some(OrderSide::Sell))
+            .filter(|_| prefs.rule.basis != Some(PriceBasis::LowestAsk))
+            .filter(|o| live_read(o, prefs.rule).is_some_and(|read| read.target.is_none()))
+            .count(),
         owned_checked: orders.iter().any(|o| {
             o.side == Some(OrderSide::Sell)
                 && o.verdict.as_ref().is_some_and(|v| v.scanned.is_some())
@@ -1667,6 +1698,32 @@ mod tests {
             ),
             json!([])
         );
+    }
+
+    #[test]
+    fn a_price_the_rule_has_no_figure_for_is_counted_apart_from_a_fair_one() {
+        let unjudged = |basis: &str, live: Value, item: Value| {
+            HealthRequest::read(&json!({
+                "orders": [{ "id": "o", "slug": "x", "name": "X", "platinum": 40, "quantity": 1, "type": "sell",
+                    "live": live, "item": item, "subtype": "radiant" }],
+                "prefs": { "rule": { "basis": basis, "offset": 0 }, "tolerance": 0, "muted": [] },
+            }))
+            .assess()
+            .unwrap()
+            .unjudged
+        };
+        let relic = json!({ "median_90d": 20, "vol": 9, "tags": ["relic"] });
+        let book = json!({ "low_sell": 40, "sells": [40] });
+        assert_eq!(unjudged("median-90d", book.clone(), relic.clone()), 1);
+        assert_eq!(unjudged("low5-avg", book.clone(), relic.clone()), 0);
+        assert_eq!(unjudged("lowest-ask", book, relic.clone()), 0);
+        // Nobody else sells it, and a check that failed is no answer.
+        assert_eq!(
+            unjudged("lowest-ask", json!({ "sells": [] }), relic.clone()),
+            0
+        );
+        let failed = json!({ "sells": [], "error": "timed out" });
+        assert_eq!(unjudged("median-90d", failed, relic), 0);
     }
 
     #[test]
