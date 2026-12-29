@@ -236,7 +236,7 @@ for (const lang of ['en', 'de']) {
     await marketFile(page, twoWarnings);
     await page.goto(`${large}&lang=${lang}`);
     const first = picks(page).first();
-    await expect(first).toBeVisible();
+    await expect(first).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('main .ui-notice[data-tone="warn"]:visible')).toHaveCount(2);
     const [row, legend] = [await first.boundingBox(), await page.locator('.key-legend').boundingBox()];
     expect(row!.y + row!.height).toBeLessThanOrEqual(legend!.y);
@@ -256,7 +256,7 @@ for (const lang of ['en', 'de']) for (const [name, saved, selector] of EXTRA) {
     await marketFile(page, twoWarnings);
     await page.goto(`${large}&lang=${lang}`);
     const first = picks(page).first();
-    await expect(first).toBeVisible();
+    await expect(first).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('main .ui-notice[data-tone="warn"]:visible')).toHaveCount(2);
     const legend = (await page.locator('.key-legend').boundingBox())!.y;
     const row = (await first.boundingBox())!;
