@@ -10,6 +10,7 @@
 //! Requests share the process-wide governor with listings, watches and login.
 //! The caller reports progress because validation and queued work add latency.
 
+use market_domain::limits::MAX_LIVE_QUERIES;
 use market_domain::listing;
 use wfm_client::governor::Kind;
 
@@ -380,8 +381,8 @@ pub fn fetch_live_tops(
     queries: &[LiveTopQuery],
     mut on_progress: impl FnMut(usize, usize),
 ) -> Result<Vec<LiveTop>> {
-    if queries.len() > 100 {
-        bail!("At most 100 live-price queries are allowed.");
+    if queries.len() > MAX_LIVE_QUERIES {
+        bail!("At most {MAX_LIVE_QUERIES} live-price queries are allowed.");
     }
     let client = browser_client(20)?;
     let total = queries.len();

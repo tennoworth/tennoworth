@@ -1947,6 +1947,8 @@ export const MAX_PLATINUM = 3000 as const;
 
 export const MAX_PROTECTED = 1000000 as const;
 
+export const MAX_LIVE_QUERIES = 100 as const;
+
 export const HIDE_RANKED_OFF = 11 as const;
 
 export const DEFAULT_MIN_PRICE = 5 as const;

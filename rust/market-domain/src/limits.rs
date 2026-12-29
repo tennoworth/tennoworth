@@ -39,6 +39,11 @@ pub const MAX_PLATINUM: u32 = 3000;
 /// each per-item reserve.
 pub const MAX_PROTECTED: u32 = 1_000_000;
 
+/// Prices one live check reads from WFM per call, at its three requests a
+/// second. Checking every price in the game is the market snapshot's job; a
+/// player with more listings than this has them read in turns.
+pub const MAX_LIVE_QUERIES: usize = 100;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -53,6 +58,7 @@ mod tests {
         assert_eq!(fixture["min_platinum"], MIN_PLATINUM);
         assert_eq!(fixture["max_platinum"], MAX_PLATINUM);
         assert_eq!(fixture["max_protected"], MAX_PROTECTED);
+        assert_eq!(fixture["max_live_queries"], MAX_LIVE_QUERIES);
         assert_eq!(fixture["max_lot"]["bulk"], max_lot(true));
         assert_eq!(fixture["max_lot"]["single"], max_lot(false));
     }

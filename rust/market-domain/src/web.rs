@@ -605,6 +605,10 @@ mod tests {
             ("MIN_PLATINUM", crate::limits::MIN_PLATINUM.to_string()),
             ("MAX_PLATINUM", crate::limits::MAX_PLATINUM.to_string()),
             ("MAX_PROTECTED", crate::limits::MAX_PROTECTED.to_string()),
+            (
+                "MAX_LIVE_QUERIES",
+                crate::limits::MAX_LIVE_QUERIES.to_string(),
+            ),
             ("HIDE_RANKED_OFF", sell_filter::HIDE_RANKED_OFF.to_string()),
             (
                 "DEFAULT_MIN_PRICE",

@@ -5,7 +5,7 @@
 import { MAX_PROTECTED } from '../contracts/generated/web';
 import { native } from './native';
 
-export { MAX_PLATINUM, MIN_PLATINUM, MAX_PLAN_ITEMS, MAX_PER_TRADE, MAX_PROTECTED } from '../contracts/generated/web';
+export { MAX_PLATINUM, MIN_PLATINUM, MAX_PLAN_ITEMS, MAX_PER_TRADE, MAX_PROTECTED, MAX_LIVE_QUERIES } from '../contracts/generated/web';
 
 /** Most copies one trade of an item may move (limits::max_lot). */
 export function maxLot(bulk: boolean): number {

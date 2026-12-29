@@ -8,6 +8,7 @@
 use std::sync::Arc;
 
 use market_domain::advisor::AdviceAnswer;
+use market_domain::limits::MAX_LIVE_QUERIES;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::poison::guard;
@@ -194,7 +195,7 @@ struct LiveTopProgress {
 /// platform is used so the prices match the market the user lists on (else `pc`),
 /// and the user's own orders are reported separately (`own_ask` / `own_bid`)
 /// instead of being counted as competition. Paced at WFM's 3 req/s ceiling and
-/// capped at 100 queries per call: a whole-inventory sweep is the scraper's job.
+/// capped at `MAX_LIVE_QUERIES` per call: a whole-inventory sweep is the scraper's job.
 /// A caller that passes no `request_id` gets no progress emitted.
 #[tauri::command]
 pub async fn live_top_prices(
@@ -203,12 +204,11 @@ pub async fn live_top_prices(
     queries: Vec<LiveTopQuery>,
     request_id: Option<u32>,
 ) -> Result<Vec<LiveTop>, CmdError> {
-    const MAX_QUERIES: usize = 100;
-    if queries.len() > MAX_QUERIES {
+    if queries.len() > MAX_LIVE_QUERIES {
         return Err(CmdError::of(
             "too_many",
             format!(
-                "{} items requested; the live-price check takes at most {MAX_QUERIES} at a time",
+                "{} items requested; the live-price check takes at most {MAX_LIVE_QUERIES} at a time",
                 queries.len()
             ),
         ));
