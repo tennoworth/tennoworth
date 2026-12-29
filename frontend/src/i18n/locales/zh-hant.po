@@ -13098,6 +13098,19 @@ msgstr "重新計算"
 
 #. Section heading.
 #, fuzzy
+#. Summary label beside Expected, before an extra amount: they are the relics that are slow to sell.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "relic.ifSold"
+msgid "If they sell"
+msgstr "若能賣出"
+
+#. Tooltip. "Expected" is the total beside it.
+#, fuzzy
+msgctxt "relic.ifSoldHelp"
+msgid "The relics to sell intact that are slow to sell, at their asking price. Expected leaves them out, because a buyer may not turn up."
+msgstr "建議完整出售但賣得慢的遺物，依上架價計算。可能沒有買家，因此不計入「預期值」。"
+
 msgctxt "relic.decisions"
 msgid "Relic decisions"
 msgstr "遺物建議"

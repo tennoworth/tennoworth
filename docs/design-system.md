@@ -953,7 +953,9 @@ Cracking anyway, the Intact rung is picked, the row and the Expected total
 count the crack, Why keeps the original advice, and the same button turns into "Fine, sell intact"
 (or "Fine, refine") so focus never moves. The choice is kept per relic on this
 device. Expected is what the row's decision brings: a refine counts at its
-refined value less the plat per trace it had to clear. Relics ranks by one solo crack; the rail's Per crack / Whole stack choice
+refined value less the plat per trace it had to clear. The Expected total leaves
+out relics to sell intact that are slow to sell, since a buyer may not turn up;
+their sum stands beside it as "If they sell +600p", only when there is one. Relics ranks by one solo crack; the rail's Per crack / Whole stack choice
 ranks by the Expected column instead, is remembered, and the lede and the rail
 name the order in force. Overruling a decision leaves its row in place, with the
 button under focus, until the player next opens the view or presses an order;

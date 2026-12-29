@@ -67,7 +67,7 @@ let ranked = $derived(byStack
   ? call({ op: 'rank_relic_stacks', input: relicPlan.map((p) => ({ stack_value: p.stack_value, epp_owned: p.epp_owned, crack_anyway: overrulable(p) && placedAs.has(p.relic_slug) })) }).map((i) => relicPlan[i]!)
   : relicPlan);
 let relicVisible = $derived(relicShowAll ? ranked : ranked.slice(0, RELIC_PREVIEW));
-let expectedTotal = $derived(relicPlan.reduce((n, p) => n + advisedValue(p), 0));
+let totals = $derived(call({ op: 'relic_totals', input: relicPlan.map((p) => ({ stack_value: p.stack_value, epp_owned: p.epp_owned, crack_anyway: crackingAnyway(p), sells: sellsIntact(p), sell_vol: p.sell_vol ?? null })) }));
 function rung(decision: RelicDecision | null | undefined, refinement: string) {
   return decision?.ladder.find((l) => l.refinement === refinement) ?? null;
 }
@@ -128,7 +128,8 @@ function rarityInitial(rarity: string): string {
           <div data-shell class="vh-end">
             <div data-shell class="ui-totals" role="group" aria-label={t('relic.summary')}>
               <div data-shell class="cell"><span data-shell class="k">{t('relic.title')}</span><span data-shell class="v">{relicPlan.length} · ×{ownedTotal}</span></div>
-              <div data-shell class="cell"><span data-shell class="k">{t('relic.expected')}</span><span data-shell class="v" title={t('relic.expectedHelp', { threshold: REFINE_WORTH_IT })}>≈{plat(expectedTotal)}<span data-shell class="unit">p</span></span></div>
+              <div data-shell class="cell"><span data-shell class="k">{t('relic.expected')}</span><span data-shell class="v" title={t('relic.expectedHelp', { threshold: REFINE_WORTH_IT })}>≈{plat(totals.expected)}<span data-shell class="unit">p</span></span></div>
+              {#if totals.if_sold > 0}<div data-shell class="cell"><span data-shell class="k">{t('relic.ifSold')}</span><span data-shell class="v" title={t('relic.ifSoldHelp')}>+{plat(totals.if_sold)}<span data-shell class="unit">p</span></span></div>{/if}
             </div>
           </div>
         {/if}

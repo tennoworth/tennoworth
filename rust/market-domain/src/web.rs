@@ -234,6 +234,10 @@ web_operations! {
         planners::set_picks(&input)
     ),
     #[cfg(feature = "desktop-views")]
+    RelicTotals: Vec<planners::RelicSale> => planners::RelicTotals = |input: Vec<planners::RelicSale>| Ok::<_, String>(
+        planners::relic_totals(&input)
+    ),
+    #[cfg(feature = "desktop-views")]
     RankRelicStacks: Vec<planners::RelicStack> => Vec<usize> = |input: Vec<planners::RelicStack>| Ok::<_, String>(
         planners::rank_relic_stacks(&input)
     ),

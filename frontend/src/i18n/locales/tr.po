@@ -13098,6 +13098,19 @@ msgstr "Hesaplamaları yeniden dene"
 
 #. Section heading.
 #, fuzzy
+#. Summary label beside Expected, before an extra amount: they are the relics that are slow to sell.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "relic.ifSold"
+msgid "If they sell"
+msgstr "Satılırsa"
+
+#. Tooltip. "Expected" is the total beside it.
+#, fuzzy
+msgctxt "relic.ifSoldHelp"
+msgid "The relics to sell intact that are slow to sell, at their asking price. Expected leaves them out, because a buyer may not turn up."
+msgstr "Sağlam satılması önerilen ama yavaş satılan relikler, istenen fiyattan. Alıcı çıkmayabileceği için “Beklenen” toplamına katılmaz."
+
 msgctxt "relic.decisions"
 msgid "Relic decisions"
 msgstr "Relik kararları"

@@ -13098,6 +13098,19 @@ msgstr "Повторить расчёты"
 
 #. Section heading.
 #, fuzzy
+#. Summary label beside Expected, before an extra amount: they are the relics that are slow to sell.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "relic.ifSold"
+msgid "If they sell"
+msgstr "Если купят"
+
+#. Tooltip. "Expected" is the total beside it.
+#, fuzzy
+msgctxt "relic.ifSoldHelp"
+msgid "The relics to sell intact that are slow to sell, at their asking price. Expected leaves them out, because a buyer may not turn up."
+msgstr "Реликвии на продажу целыми, которые редко берут, по цене предложения. «Ожидаемо» их не включает: покупатель может не найтись."
+
 msgctxt "relic.decisions"
 msgid "Relic decisions"
 msgstr "Решения по реликвиям"

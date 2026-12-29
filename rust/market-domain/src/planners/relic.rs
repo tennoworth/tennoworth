@@ -1,5 +1,7 @@
 use super::*;
 
+use crate::math::sell_priority::slow_to_sell;
+
 /// Plat per trace a refinement must clear to be recommended. Traces are farmed
 /// one relic at a time, so it has to be a real bar, not merely positive. The
 /// refinement ladder quotes it from the generated web bindings.
@@ -207,21 +209,54 @@ pub struct RelicStack {
     /// the plain crack.
     pub crack_anyway: bool,
 }
+impl RelicStack {
+    fn worth(&self) -> f64 {
+        if self.crack_anyway {
+            self.epp_owned
+        } else {
+            self.stack_value
+        }
+    }
+}
 /// The stacks from most to least valuable, as positions in `stacks`.
 pub fn rank_relic_stacks(stacks: &[RelicStack]) -> Vec<usize> {
-    let mut order: Vec<(usize, f64)> = stacks
-        .iter()
-        .map(|s| {
-            if s.crack_anyway {
-                s.epp_owned
-            } else {
-                s.stack_value
-            }
-        })
-        .enumerate()
-        .collect();
+    let mut order: Vec<(usize, f64)> = stacks.iter().map(RelicStack::worth).enumerate().collect();
     order.sort_by(|a, b| b.1.total_cmp(&a.1));
     order.into_iter().map(|(at, _)| at).collect()
+}
+/// An owned relic as the Expected total counts it.
+#[derive(Debug, Clone, Deserialize, TS)]
+pub struct RelicSale {
+    #[serde(flatten)]
+    #[ts(flatten)]
+    pub stack: RelicStack,
+    /// The row says to sell it intact.
+    pub sells: bool,
+    /// Its own sales in 48 hours; `None` when the snapshot does not say.
+    pub sell_vol: Option<f64>,
+}
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+pub struct RelicTotals {
+    /// What following every row brings, without the sales that may not happen.
+    pub expected: f64,
+    /// The relics to sell intact that hardly anybody buys, at what their rows
+    /// count: plat the player gets only if a buyer turns up.
+    pub if_sold: f64,
+}
+pub fn relic_totals(rows: &[RelicSale]) -> RelicTotals {
+    let mut totals = RelicTotals {
+        expected: 0.0,
+        if_sold: 0.0,
+    };
+    for row in rows {
+        let worth = row.stack.worth();
+        if row.sells && !row.stack.crack_anyway && row.sell_vol.is_some_and(slow_to_sell) {
+            totals.if_sold += worth;
+        } else {
+            totals.expected += worth;
+        }
+    }
+    totals
 }
 pub fn relic_plan(r: &PlannerRequest) -> Vec<RelicPlanEntry> {
     let mut out = Vec::new();
@@ -389,6 +424,36 @@ mod tests {
         // The order the plan comes in stays one solo, unrefined crack.
         let sent: Vec<_> = plan.iter().map(|p| p.relic_slug.as_str()).collect();
         assert_eq!(sent, ["cracks", "refines", "sells"]);
+    }
+
+    #[test]
+    fn a_sale_that_may_not_happen_is_left_out_of_the_expected_total() {
+        let row = |stack: f64, crack_anyway: bool, sells: bool, sell_vol: Option<f64>| RelicSale {
+            stack: RelicStack {
+                stack_value: stack,
+                epp_owned: 9.0,
+                crack_anyway,
+            },
+            sells,
+            sell_vol,
+        };
+        let total = |rows: &[RelicSale]| {
+            let t = relic_totals(rows);
+            (t.expected, t.if_sold)
+        };
+        assert_eq!(total(&[row(200.0, false, true, Some(4.0))]), (0.0, 200.0));
+        assert_eq!(total(&[row(200.0, false, true, Some(5.0))]), (200.0, 0.0));
+        // Not known to be slow, cracked rather than sold, and cracked by choice.
+        assert_eq!(total(&[row(200.0, false, true, None)]), (200.0, 0.0));
+        assert_eq!(total(&[row(200.0, false, false, Some(0.0))]), (200.0, 0.0));
+        assert_eq!(total(&[row(200.0, true, true, Some(0.0))]), (9.0, 0.0));
+        assert_eq!(
+            total(&[
+                row(200.0, false, true, Some(0.0)),
+                row(30.0, false, false, None)
+            ]),
+            (30.0, 200.0)
+        );
     }
 
     #[test]
