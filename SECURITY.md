@@ -198,11 +198,14 @@ The product crosses the following trust boundaries:
   before the review has shown it. A picture over the inbox's limit is made
   smaller first. If the inbox still cannot keep it, the report is sent once
   more without the picture, and the app says so. A sent report has no public
-  page. The maintainer reads it on the host, or has DeepSeek, a hosted AI
-  service, summarize it. DeepSeek then receives the report's type, text and
-  picture, but not a Discord name typed in its own field, and keeps what it
-  received under its own terms, not the times below. The maintainer never
-  copies your words or picture into a public issue without asking you.
+  page. The maintainer reads it on the host, or has DeepSeek, an outside AI
+  service, summarize it. DeepSeek then receives the type, the picture and all of
+  the report's text: your note, the item, the facts and any app state. It does
+  not receive a Discord name typed in its own field. DeepSeek keeps its copy
+  under its own terms: the deletion times below, or deleting the report here, do
+  not remove it. Other AI tools the maintainer uses may work from the summary,
+  never from your words or picture. The maintainer never copies your words or
+  picture into a public issue without asking you.
   Cloudflare carries the report and ends its encryption, so it could technically
   read the content and it sees your IP address, which the inbox does not store.
   Pictures and Discord names are deleted after 90 days and the rest after 365

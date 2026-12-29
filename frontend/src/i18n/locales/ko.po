@@ -16233,9 +16233,10 @@ msgstr "GitHub에 게시하면 공개됩니다. 누구나 이슈를 읽고 위 �
 
 #. Fine print under the send buttons: who can read a report sent with Send, and for how long.
 #, fuzzy
+#| msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
 msgctxt "report.private"
-msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
-msgstr "보내기는 공개되지 않습니다. 보고는 TennoWorth 관리자에게 전달되며, 관리자는 묻지 않고 작성한 글이나 이미지를 공개 이슈에 옮기지 않습니다. Cloudflare가 전송을 맡으며 기술적으로 내용을 읽을 수 있습니다. 이미지와 Discord 이름은 90일 뒤, 나머지는 1년 뒤에 삭제되며, 서버 백업에는 더 오래 남을 수 있습니다."
+msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. The maintainer may have DeepSeek, an outside AI service, summarize the text and picture; DeepSeek keeps its copy under its own terms. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "보내기는 공개되지 않습니다. 보고는 TennoWorth 관리자에게 전달되며, 관리자는 묻지 않고 작성한 글이나 이미지를 공개 이슈에 옮기지 않습니다. Cloudflare가 전송을 맡으며 기술적으로 내용을 읽을 수 있습니다. 관리자는 외부 AI 서비스인 DeepSeek에 글과 이미지의 요약을 맡길 수 있으며, DeepSeek는 자체 약관에 따라 사본을 보관합니다. 이미지와 Discord 이름은 90일 뒤, 나머지는 1년 뒤에 삭제되며, 서버 백업에는 더 오래 남을 수 있습니다."
 
 #. Label of the optional field for a name to reply to.
 #, fuzzy
@@ -16783,9 +16784,10 @@ msgstr "웹사이트 분석 도구는 없습니다. 선택 사항인 데스크�
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
+#| msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own."
 msgctxt "faq.local.sent"
-msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own."
-msgstr "보고는 직접 보내거나 게시하거나 복사할 때만 나갑니다. 보내기를 누르면 Cloudflare를 거쳐 TennoWorth 관리자에게 전달되며 공개되지 않습니다. Cloudflare는 기술적으로 내용을 읽을 수 있습니다. 검토 화면에 표시된 내용이 담기며, 보유한 아이템이 포함될 수 있습니다."
+msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own. The maintainer may have DeepSeek, an outside AI service, summarize it."
+msgstr "보고는 직접 보내거나 게시하거나 복사할 때만 나갑니다. 보내기를 누르면 Cloudflare를 거쳐 TennoWorth 관리자에게 전달되며 공개되지 않습니다. Cloudflare는 기술적으로 내용을 읽을 수 있습니다. 검토 화면에 표시된 내용이 담기며, 보유한 아이템이 포함될 수 있습니다. 관리자는 외부 AI 서비스인 DeepSeek에 보고의 요약을 맡길 수 있습니다."
 
 #. Question.
 #, fuzzy

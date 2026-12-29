@@ -60,10 +60,12 @@ or have it deleted.
 ## Who can read it
 
 No route returns a report, a list or a count. The maintainer reads the inbox on
-the host with the commands below, or has DeepSeek, a hosted AI service,
-summarize a report. That sends DeepSeek the report's type, text and picture,
-never its `contact`; a name typed in the note goes with the note. DeepSeek keeps
-what it received under its own terms, so the times below do not cover it.
+the host with the commands below, or has DeepSeek, an outside AI service,
+summarize a report. That sends DeepSeek the report's `kind`, `text` and
+`picture`, never its `contact`; a name typed in the note goes with the note.
+DeepSeek keeps its copy under its own terms: the times below, or deleting the
+report here, do not remove it. Other AI tools the maintainer uses may work from
+the summary, never from the player's words or picture.
 
 Text loses control characters and the marks that reorder a line before it is
 stored, because it is read in a terminal. Pictures are checked by their header

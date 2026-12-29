@@ -16233,9 +16233,10 @@ msgstr "Publicar no GitHub é público: qualquer pessoa pode ler a issue e ver a
 
 #. Fine print under the send buttons: who can read a report sent with Send, and for how long.
 #, fuzzy
+#| msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
 msgctxt "report.private"
-msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
-msgstr "Enviar não é público: o relato vai para o responsável pelo TennoWorth, que nunca copia suas palavras ou sua imagem para uma issue pública sem perguntar a você. A Cloudflare o transporta e tecnicamente poderia lê-lo. As imagens e seu nome do Discord são apagados após 90 dias, e o resto após um ano; os backups do servidor podem guardar cópias por mais tempo."
+msgid "Send is not public: the report goes to TennoWorth’s maintainer, who never copies your words or picture into a public issue without asking you. Cloudflare carries it and could technically read it. The maintainer may have DeepSeek, an outside AI service, summarize the text and picture; DeepSeek keeps its copy under its own terms. Pictures and your Discord name are deleted after 90 days, the rest after a year; server backups can keep copies longer."
+msgstr "Enviar não é público: o relato vai para o responsável pelo TennoWorth, que nunca copia suas palavras ou sua imagem para uma issue pública sem perguntar a você. A Cloudflare o transporta e tecnicamente poderia lê-lo. O responsável pode pedir ao DeepSeek, um serviço de IA externo, que resuma o texto e a imagem; o DeepSeek guarda a cópia dele segundo os próprios termos. As imagens e seu nome do Discord são apagados após 90 dias, e o resto após um ano; os backups do servidor podem guardar cópias por mais tempo."
 
 #. Label of the optional field for a name to reply to.
 #, fuzzy
@@ -16783,9 +16784,10 @@ msgstr "Sem análise de uso no site. O compartilhamento opcional de uso do deskt
 
 #. FAQ answer. Keep the tags and the technical names in <code>.
 #, fuzzy
+#| msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own."
 msgctxt "faq.local.sent"
-msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own."
-msgstr "Um relato só sai quando você mesmo o envia, publica ou copia. Enviar o leva ao responsável pelo TennoWorth pela Cloudflare, que tecnicamente poderia lê-lo, e nunca o torna público. Ele contém o que a revisão mostrou, o que pode incluir itens que você tem."
+msgid "A report leaves only when you send, post or copy it yourself. Send takes it to TennoWorth’s maintainer through Cloudflare, which could technically read it, and never makes it public. It holds what the review showed you, which can include items you own. The maintainer may have DeepSeek, an outside AI service, summarize it."
+msgstr "Um relato só sai quando você mesmo o envia, publica ou copia. Enviar o leva ao responsável pelo TennoWorth pela Cloudflare, que tecnicamente poderia lê-lo, e nunca o torna público. Ele contém o que a revisão mostrou, o que pode incluir itens que você tem. O responsável pode pedir ao DeepSeek, um serviço de IA externo, que o resuma."
 
 #. Question.
 #, fuzzy
