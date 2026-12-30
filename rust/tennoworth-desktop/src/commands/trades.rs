@@ -398,6 +398,33 @@ mod tests {
         assert!(open.snapshot_slugs.is_none());
     }
 
+    // The listing of a mod that also comes as an Atragraph card names its
+    // regular card; the batch must relist it with its lot and price.
+    #[test]
+    fn a_regular_card_listing_gives_the_batch_its_lot() {
+        let (db, market) = scanned();
+        let signed_in = signed_in("regular-card");
+        let state = session_state(&db, &market, Some(&signed_in), &Default::default(), |_| {
+            Ok(market_domain::orders::OwnSellBook {
+                orders: vec![market_domain::orders::OwnSellOrder {
+                    id: "o1".into(),
+                    slug: "test_part".into(),
+                    rank: Some(0),
+                    subtype: Some("regular".into()),
+                    quantity: 2,
+                    platinum: 10,
+                    per_trade: 2,
+                    visible: true,
+                    created_at: None,
+                }],
+                left_out: vec![],
+            })
+        })
+        .unwrap();
+        let copies = &state.copies["test_part"];
+        assert_eq!((copies.listed, copies.listed_per_trade), (Some(2), Some(2)));
+    }
+
     #[test]
     fn a_hidden_listing_is_not_counted_among_the_listings_using_trades() {
         let (db, market) = scanned();

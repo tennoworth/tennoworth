@@ -433,7 +433,11 @@ impl MarketData {
         let lots = orders
             .iter()
             .flat_map(|book| &book.orders)
-            .filter(|order| order.rank.unwrap_or(0) == 0 && order.subtype.is_none())
+            .filter(|order| {
+                order
+                    .holding()
+                    .is_ok_and(|held| held.rank.is_none() && held.subtype.is_none())
+            })
             .map(|order| {
                 (
                     order.slug.clone(),

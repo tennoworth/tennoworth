@@ -115,6 +115,41 @@ impl LiveTop {
     }
 }
 
+/// Whether an order is for the version `q` asks about; a mod asked for without
+/// one is the regular card, as its listing is.
+fn same_version(q: &LiveTopQuery, row: &serde_json::Value) -> bool {
+    let asked = q.subtype.as_deref().filter(|s| !s.is_empty());
+    match row.get("subtype").filter(|v| !v.is_null()) {
+        None => asked.is_none(),
+        Some(value) => value.as_str().is_some_and(|version| {
+            let ranked = row.get("rank").is_some_and(|rank| !rank.is_null());
+            asked == Some(version)
+                || market_domain::orders::row_version(ranked, Some(version)) == asked
+        }),
+    }
+}
+
+/// The question to ask again when an answer about a mod named no card and holds
+/// both. An Atragraph card is another product with its own price, and with five
+/// orders a side it can crowd the regular ones out of the answer.
+fn regular_card_query(q: &LiveTopQuery, body: &serde_json::Value) -> Option<LiveTopQuery> {
+    let data = wfm_client::unwrap_envelope(body);
+    let other_card = q.subtype.as_deref().is_none_or(str::is_empty)
+        && ["sell", "buy"]
+            .iter()
+            .filter_map(|side| data.get(side)?.as_array())
+            .flatten()
+            .any(|row| {
+                row.get("rank").is_some_and(|rank| !rank.is_null())
+                    && row.get("subtype").is_some_and(|v| !v.is_null())
+                    && !same_version(q, row)
+            });
+    other_card.then(|| LiveTopQuery {
+        subtype: Some(market_domain::orders::REGULAR_MOD.into()),
+        ..q.clone()
+    })
+}
+
 fn buyer_orders(q: &LiveTopQuery, data: &serde_json::Value, me: Option<&str>) -> Option<BuyerBook> {
     let rows = data.get("buy")?.as_array()?;
     let mut orders = Vec::new();
@@ -138,14 +173,11 @@ fn buyer_orders(q: &LiveTopQuery, data: &serde_json::Value, me: Option<&str>) ->
                 Some(value) => value.as_u64()?,
                 None => 0,
             };
-            let subtype = row.get("subtype").filter(|v| !v.is_null());
             if is_own_order(row, me)
                 || !row.get("visible")?.as_bool()?
                 || row.get("type")?.as_str()? != "buy"
                 || rank != u64::from(q.rank.unwrap_or(0))
-                || subtype.and_then(|v| v.as_str())
-                    != q.subtype.as_deref().filter(|s| !s.is_empty())
-                || subtype.is_some_and(|v| !v.is_string())
+                || !same_version(q, row)
                 || ["charges", "amberStars", "cyanStars"]
                     .iter()
                     .any(|k| row.get(k).is_some_and(|v| !v.is_null()))
@@ -332,30 +364,38 @@ fn fetch_one(
     q: &LiveTopQuery,
     me: Option<&str>,
 ) -> Result<LiveTop> {
-    fetch_one_at(client, top_url(q), platform, q, me)
+    answer(q, me, platform, |q| {
+        let url = top_url(q);
+        Ok(wfm_client::transport::read_json_observed(
+            wfm_client::wfm_headers(client.get(&url), platform),
+            Kind::Read,
+            wfm_client::transport::ReadKey {
+                url,
+                platform: platform.into(),
+                account: me.map(String::from),
+            },
+            std::time::Duration::from_secs(15),
+            false,
+        )?)
+    })
 }
 
-/// [`fetch_one`] with the URL spelled out, so a test can aim it at a local
-/// server instead of the live endpoint.
-fn fetch_one_at(
-    client: &Client,
-    url: String,
-    platform: &str,
+/// The answer to `q`, whose card stays unnamed in it: callers match an answer to
+/// their question.
+fn answer(
     q: &LiveTopQuery,
     me: Option<&str>,
+    platform: &str,
+    read: impl Fn(&LiveTopQuery) -> Result<wfm_client::transport::Observed>,
 ) -> Result<LiveTop> {
-    let observed = wfm_client::transport::read_json_observed(
-        wfm_client::wfm_headers(client.get(&url), platform),
-        Kind::Read,
-        wfm_client::transport::ReadKey {
-            url,
-            platform: platform.into(),
-            account: me.map(String::from),
-        },
-        std::time::Duration::from_secs(15),
-        false,
-    )?;
-    let mut top = parse_top(q, &observed.value, me)?;
+    let mut observed = read(q)?;
+    let mut asked = q.clone();
+    if let Some(regular) = regular_card_query(q, &observed.value) {
+        observed = read(&regular)?;
+        asked = regular;
+    }
+    let mut top = parse_top(&asked, &observed.value, me)?;
+    top.subtype.clone_from(&q.subtype);
     stamp_observed(&mut top, platform, &observed);
     Ok(top)
 }
@@ -517,6 +557,39 @@ mod tests {
         assert_eq!(book.orders[0].platinum, 24);
         assert_eq!(book.orders[0].quantity, 6);
         assert_eq!(book.orders[0].per_trade, 2);
+    }
+
+    #[test]
+    fn a_mod_with_an_atragraph_card_is_priced_as_the_regular_one() {
+        let order = |kind: &str, name: &str, platinum: u32, subtype: &str| {
+            json!({"id":name, "type":kind, "platinum":platinum, "quantity":1, "visible":true,
+                "rank":0, "subtype":subtype, "user":{"id":name, "ingameName":name, "slug":name,
+                "status":"ingame", "platform":"pc", "crossplay":true}})
+        };
+        // Unnamed, the market mixes the cards; named, it answers for one.
+        let read = |q: &LiveTopQuery| {
+            let body = match q.subtype.as_deref() {
+                None => json!({"data":{"sell":[order("sell", "a", 4, "atragraph")],
+                    "buy":[order("buy", "c", 90, "atragraph")]}}),
+                Some(card) => json!({"data":{"sell":[order("sell", "b", 9, card)],
+                    "buy":[order("buy", "d", 6, card)]}}),
+            };
+            Ok(wfm_client::transport::Observed {
+                value: body,
+                observed_at: std::time::UNIX_EPOCH,
+            })
+        };
+        let top = answer(&q("vitality", Some(0), None), None, "pc", read).unwrap();
+        assert_eq!((top.low_sell, top.top_buy), (Some(9.0), Some(6.0)));
+        assert_eq!(top.subtype, None);
+        assert_eq!(top.buyer_book.unwrap().orders[0].name, "d");
+        // Without another card in the answer there is nothing to ask again.
+        let plain = json!({"data":{"sell":[order("sell", "b", 9, "regular")],
+            "buy":[order("buy", "d", 6, "regular")]}});
+        let query = q("vitality", Some(0), None);
+        assert!(regular_card_query(&query, &plain).is_none());
+        let top = parse_top(&query, &plain, None).unwrap();
+        assert_eq!(top.buyer_book.unwrap().orders.len(), 1);
     }
 
     #[test]

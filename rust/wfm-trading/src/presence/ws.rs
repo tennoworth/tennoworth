@@ -117,7 +117,8 @@ pub fn parse_ws_event(text: &str) -> WsEvent {
 ///   - side "buy": someone BIDS at or above the threshold,
 ///   - side "sell": someone ASKS at or below the threshold,
 ///   - tier equality with the same defaults the poll uses (absent rank = 0,
-///     absent subtype = "").
+///     absent subtype = ""), a mod's regular card answering a watch without
+///     a subtype.
 ///
 /// Hidden orders never match - no buyer can act on them either.
 pub fn order_matches_watch(
@@ -133,7 +134,9 @@ pub fn order_matches_watch(
     if o.rank.unwrap_or(0) != watch_rank.unwrap_or(0) {
         return false;
     }
-    if o.subtype.as_deref().unwrap_or("") != watch_subtype.unwrap_or("") {
+    let asked = watch_subtype.filter(|s| !s.is_empty());
+    let named = o.subtype.as_deref().filter(|s| !s.is_empty());
+    if named != asked && market_domain::orders::row_version(o.rank.is_some(), named) != asked {
         return false;
     }
     match watch_side {
@@ -461,6 +464,23 @@ mod tests {
             None,
             Some("intact")
         ));
+    }
+
+    #[test]
+    fn a_watch_without_a_version_takes_a_mods_regular_card_only() {
+        let matches = |sold, asked| {
+            order_matches_watch(
+                &order("sell", 3, Some(0), Some(sold)),
+                "sell",
+                5,
+                None,
+                asked,
+            )
+        };
+        assert!(matches("regular", None));
+        assert!(matches("regular", Some("regular")));
+        assert!(!matches("atragraph", None));
+        assert!(matches("atragraph", Some("atragraph")));
     }
 
     #[test]

@@ -1,3 +1,4 @@
+import { orderVersion } from '../../domain/order-version';
 import { untrack, tick } from 'svelte';
   import { WfmAccessController } from './controller.svelte';
   import { LiveTopController } from './live-top.svelte';
@@ -318,7 +319,7 @@ export function createListingReview(input: ListingReviewInput, services: Pick<De
 
   /** The order a send for `row` replaces, from `orders`. */
   function orderFor(row: PlanRow, orders: OwnOrder[]): ReviewedOrder {
-    const matches = orders.filter(o => o.side === 'sell' && o.slug === row.slug && (o.rank ?? 0) === row.rank && (o.subtype ?? null) === row.subtype);
+    const matches = orders.filter(o => o.side === 'sell' && o.slug === row.slug && (o.rank ?? 0) === row.rank && orderVersion(o) === row.subtype);
     if (matches.length > 1) throw new Error(t('listing.orderAmbiguous', { item: row.name }));
     const prior = matches[0];
     if (prior && (typeof prior.id !== 'string' || typeof prior.visible !== 'boolean' || !Number.isSafeInteger(prior.platinum) || !Number.isSafeInteger(prior.quantity)

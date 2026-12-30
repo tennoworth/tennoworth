@@ -6,6 +6,7 @@
 import type { ItemResult } from '../../contracts/data';
 import type { OwnOrder, UnreadOrder } from '../../contracts/generated/desktop';
 import { orderUnitPrice } from '../../domain/order-prices';
+import { orderVersion } from '../../domain/order-version';
 
 /** The account's orders as last fetched. Marks order reads and sends in time. */
 export interface FetchedOrders {
@@ -168,7 +169,7 @@ export class ListingReceipts {
 }
 
 function isListing(order: OwnOrder, slug: string, subtype: string | null, rank: number): boolean {
-  return order.side !== 'buy' && order.slug === slug && (order.subtype ?? null) === subtype && (order.rank ?? 0) === rank;
+  return order.side !== 'buy' && order.slug === slug && orderVersion(order) === subtype && (order.rank ?? 0) === rank;
 }
 
 function receiptKey(slug: string, subtype: string | null, rank: number): string {
