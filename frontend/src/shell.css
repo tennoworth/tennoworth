@@ -888,6 +888,9 @@
   table.tw.relic-table th.l[data-shell] { width: auto; min-width: 0; }
   table.tw.relic-table .relic-name[data-shell] { width: 16%; min-width: 9rem; }
   table.tw.relic-table .why[data-shell] { width: 34%; min-width: 16rem; }
+  /* Why keeps room for its reason, so the middle rungs hide before it is
+     squeezed to a word a line. */
+  .scroll[data-fit="1"] > table.tw.relic-table th.why[data-shell] { min-width: 10rem; }
   .relic-table td.l.relic-name a[data-shell] { font-weight: 600; }
   .relic-table[data-shell] td.decision .tag.slow { margin-inline-start: 0; }
   /* The overrule sits under the decision as quiet text, so the advice stays

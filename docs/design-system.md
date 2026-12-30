@@ -1308,7 +1308,9 @@ measures and sets `data-fit`; shared rules in `app.css` do the rest.
 
 Rank by what the decision needs: context and trends hide before prices, and
 explanations before the numbers they explain (Relics hides its middle ladder
-rungs, then Why, and keeps Or sell beside a Sell intact decision). Sell's
+rungs, then Why, and keeps Or sell beside a Sell intact decision; its Why keeps
+10rem at step 1, so the rungs hide before the reason breaks into a word a line
+and the 1200px window shows at least five relics at 800px tall). Sell's
 inventory table has fixed column widths, so it works the same steps out from
 those widths instead of measuring; its columns carry the rank in `ColumnDef`.
 At the default 1200px window only Sell's Trend hides; at 960px Sell keeps Item,
