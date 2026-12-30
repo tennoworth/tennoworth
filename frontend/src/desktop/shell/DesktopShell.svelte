@@ -229,7 +229,6 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
   // An unresolved goal blocks listing with the orders read fine, so their
   // totals stay; any other estimate means the listings are not known.
   let listingsUnknown = $derived(estimatedGuidance && listingAction !== 'keep');
-  let availability = $derived(workspace.availability);
   let guidanceAvailability = $derived(workspace.guidanceAvailability);
   let guidanceOwned = $derived(workspace.guidanceOwned);
   let results = $derived(workspace.results);
@@ -1053,7 +1052,7 @@ import { ALLOWANCE_CHANGED_EVENT, ANNOUNCEMENTS_CHANGED_EVENT } from '../../cont
     {/if}
     {#if visited.has('session')}
     <div data-shell class="view-pane" hidden={!(effectiveView === 'session')}>
-      <TradeSessionPane marketNotice={marketBlocked ? marketNotice : undefined} pending={pendingBanner} batchSaved={!!listing.pendingPlan} {waitingSlugs} active={effectiveView === 'session'} sessionEpoch={listing.sessionEpoch} keep={keepSection} {listingBlockReason} onrecheck={checkListingRequirements} {listingActionLabel} owned={inventory.resolved.owned} market={inventory.market} advice={adviceMap} nativeFacts={workspace.sessionFacts.value} factsPhase={workspace.sessionFacts.phase} factsError={workspace.sessionFacts.error} onretryFacts={() => workspace.calculationEpoch += 1} {availability}
+      <TradeSessionPane marketNotice={marketBlocked ? marketNotice : undefined} pending={pendingBanner} batchSaved={!!listing.pendingPlan} {waitingSlugs} active={effectiveView === 'session'} sessionEpoch={listing.sessionEpoch} keep={keepSection} {listingBlockReason} onrecheck={checkListingRequirements} {listingActionLabel} owned={inventory.resolved.owned} market={inventory.market} advice={adviceMap} nativeFacts={workspace.sessionFacts.value} factsPhase={workspace.sessionFacts.phase} factsError={workspace.sessionFacts.error} onretryFacts={() => workspace.calculationEpoch += 1} availability={guidanceAvailability}
         scanning={inventory.pullingInventory} onscan={async () => { await inventory.pullInventory(); await protection.refresh(); }} onreview={(plan, request, state) => { if (!listingQuantitiesKnown) return; listing.openListingFlow(sessionReviewRows(plan.rows, {
           snapshotId: inventory.nativeSnapshotId, session: { snapshot_id: state.allowance.snapshot_id!, utc_day: state.allowance.utc_day, budget: request.budget },
         }), request); }} />

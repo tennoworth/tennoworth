@@ -70,8 +70,8 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
   let listingActionLabel = $derived(listingEligibilityActionLabel(eligibilityInputs));
   let listingAction = $derived(listingEligibilityAction(eligibilityInputs));
   // Each row's copies are native's share of its item's: a fish's sizes share
-  // the fish's, and the keep rules apply once per item.
-  let availability = $derived(new Map([...inventory.resolved.owned.keys()].map(key => [key, listingQuantitiesKnown ? holdings?.[key]?.free ?? 0 : 0])));
+  // the fish's, and the keep rules apply once per item. Until the listings are
+  // checked they are native's estimates, which nothing may send.
   let guidance = $derived(placeCopies(inventory.resolved.owned, holdings, unknownKeys, estimatedGuidance));
   let guidanceAvailability = $derived(guidance.copies);
   let guidanceOwned = $derived(guidance.placed);
@@ -240,7 +240,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
     void calculationEpoch;
     const run = getView() === 'session' ? scoreInput(calcInputs, 'session') : null;
     if (!run) { untrack(() => sessionFacts.clear()); return; }
-    const available = availability;
+    const available = guidanceAvailability;
     return untrack(() => sessionFacts.start(() => scoreInventoryNative(run.owned, run.market, run.reserve, false, available)));
   });
 
@@ -436,10 +436,10 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
     get estimatedGuidance() { return estimatedGuidance; },
     get listingActionLabel() { return listingActionLabel; },
     get listingAction() { return listingAction; },
-    /** Each part's listable copies before any set takes them. Trade Session
+    /** Each row's copies to sell, before any set takes its parts': confirmed
+     *  once the listings are checked, estimates until then. Trade Session
      *  reads these: it shares each part between its set and itself, where Sell
      *  has already moved a winning set's copies out of its parts. */
-    get availability() { return availability; },
     get guidanceAvailability() { return guidanceAvailability; },
     get guidanceOwned() { return guidanceOwned; },
     get availableOwned() { return availableOwned; },
@@ -494,7 +494,7 @@ export function createSellWorkspace({ inventory, filters, protection, listing, s
     get emptyReason() { return emptyReason; },
     get advisorResult() { return advisorResult; },
     get defaultFacts() { return defaultFacts; },
-    /** Facts for Trade Session: scored on `availability`, before any set takes its parts. */
+    /** Facts for Trade Session: scored on `guidanceAvailability`, before any set takes its parts. */
     get sessionFacts() { return sessionFacts; },
     get spareFacts() { return spareFacts; },
     get setResult() { return setResult; },

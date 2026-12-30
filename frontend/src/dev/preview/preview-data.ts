@@ -255,7 +255,7 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
         mastery_rank: scenario === 'unknown-trades' ? null : 24, observed_at: now - 120, utc_day: Math.floor(now / 86400), snapshot_id: 1,
         confidence: scenario === 'estimated-trades' ? 'estimated' : scenario === 'unknown-trades' ? 'unknown' : 'scanned',
         reason: null, monitoring: true },
-      bulk_slugs: scenario === 'logged-out' ? [] : ['arcane_energize'],
+      bulk_slugs: ['logged-out', 'locked', 'keyring-unavailable'].includes(scenario) ? [] : ['arcane_energize'],
     },
     riven_comps: [{
       id: 'sample-comp', price: 60, buyout_price: 60, starting_price: 60, top_bid: null,
@@ -278,9 +278,9 @@ export function createPreview(scenario: string, announcementFeed: AnnouncementFe
     wfm_auth_status: { logged_in: scenario !== 'logged-out', unlocked: scenario !== 'logged-out' && scenario !== 'locked' },
   };
   // Counted as the app counts them: the copies each item's own unranked
-  // listing holds, and the rest free. Signed out, the orders are unread.
+  // listing holds, and the rest free. Signed out or locked, the orders are unread.
   Object.assign(responses.trade_session_state as object, ((): { copies: Record<string, unknown>; orders_read: boolean; listings: number | null } => {
-    const read = scenario !== 'logged-out';
+    const read = !['logged-out', 'locked', 'keyring-unavailable'].includes(scenario);
     const orders = (responses.fetch_orders as Array<{ quantity: number; platinum: number; slug: string; rank?: number; subtype: string | null; side: string; per_trade: number | null; visible: boolean }>)
       .filter((o) => o.side === 'sell');
     const listedOn = (slug: string) => read ? orders.find((o) => o.slug === slug && !o.rank && !o.subtype) : undefined;

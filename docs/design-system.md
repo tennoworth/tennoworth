@@ -335,8 +335,14 @@ the item it is about. A row plans its whole listing: it starts from the copies
 the item's live order holds, says so under the name, and its lot covers them.
 The batch and its review word trades in one line, "N new trades · M for copies
 already listed · K left today", and the batch adds a muted count of live
-listings outside it. With the orders unread the batch goes on the estimates
-under a warn notice; when a listing changes under an open review, the review
+listings outside it. With the orders unread, or whenever listing is blocked (signed
+out, locked, a scan running, an unresolved goal), the batch goes on the estimates under a warn
+notice: the total says "estimated potential", each row "estimated sellable", and
+the trades are "about", without a count of copies already listed. An estimated
+batch kept on screen after the last trade stays labelled as estimated. Review batch
+stays off while listing is blocked, and once it opens until the batch is counted
+again. If the orders still cannot be read, the batch stays labelled as estimates
+and the review reads them before Send. When a listing changes under an open review, the review
 plans the batch again, says so in one status line, keeps what was typed on
 unchanged rows, and sends nothing in that click. A set is offered only when it
 sells better than its parts, the answer Sell and Set picks give

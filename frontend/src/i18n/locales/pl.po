@@ -4556,6 +4556,18 @@ msgctxt "session.summary"
 msgid "{listings, plural, one {# listing} other {# listings}} · {total}p potential"
 msgstr "{listings, plural, one {# oferta} few {# oferty} many {# ofert} other {# oferty}} · potencjalnie {total}p"
 
+#. Batch summary while the player's warframe.market listings are not checked, so the copies are estimates.
+#, fuzzy
+msgctxt "session.summaryEstimated"
+msgid "{listings, plural, one {# listing} other {# listings}} · {total}p estimated potential"
+msgstr "{listings, plural, one {# oferta} few {# oferty} many {# ofert} other {# oferty}} · szacunkowo {total}p"
+
+#. A batch's trades while the player's warframe.market listings are not checked.
+#, fuzzy
+msgctxt "session.tradeLineEstimated"
+msgid "{trades, plural, one {About # new trade} other {About # new trades}}"
+msgstr "{trades, plural, one {Około # nowej wymiany} few {Około # nowych wymian} many {Około # nowych wymian} other {Około # nowej wymiany}}"
+
 #. A batch's trades: those its added copies take, those of copies already on its listings, and the trades left today.
 #, fuzzy
 msgctxt "session.tradeLine"
@@ -4769,6 +4781,12 @@ msgstr "Powód"
 msgctxt "session.rowCounts"
 msgid "{sellable} confirmed sellable / {owned} owned · rank 0 where applicable"
 msgstr "potwierdzone na sprzedaż: {sellable} / posiadane: {owned} · ranga 0, gdzie dotyczy"
+
+#. Under an item name while the player's warframe.market listings are not checked.
+#, fuzzy
+msgctxt "session.rowCountsEstimated"
+msgid "{sellable} estimated sellable / {owned} owned · rank 0 where applicable"
+msgstr "szacunkowo na sprzedaż: {sellable} / posiadane: {owned} · ranga 0, gdzie dotyczy"
 
 #. Under a set name: its parts.
 #, fuzzy

@@ -76,10 +76,14 @@ fn session_state(
     let set_recipes: std::collections::BTreeMap<_, _> = market
         .session_recipes()
         .into_iter()
-        .filter(|(slug, _)| {
-            unlocked.and_then(|s| s.catalog.get(slug)).is_some_and(|c| {
+        .filter(|(slug, _)| match unlocked {
+            Some(s) => s.catalog.get(slug).is_some_and(|c| {
                 c.session_supported && c.max_rank.is_none() && c.subtypes.is_empty()
-            })
+            }),
+            // Signed out or locked the batch is an estimate, and it offers the
+            // sets the snapshot prices, as Sell does; the account's catalog
+            // decides once it is open.
+            None => market.is_plain_set(slug),
         })
         .collect();
     let supported_slugs = unlocked.map(|s| {
@@ -100,6 +104,7 @@ fn session_state(
         copies,
         bulk_slugs,
         supported_slugs,
+        snapshot_slugs: unlocked.is_none().then(|| market.session_items()),
         set_recipes,
     })
 }
@@ -117,6 +122,9 @@ pub struct TradeSessionState {
     pub listings: Option<u32>,
     pub bulk_slugs: Vec<String>,
     pub supported_slugs: Option<Vec<String>>,
+    /// The items an estimated batch may hold while the account is closed and
+    /// `supported_slugs` is unknown.
+    pub snapshot_slugs: Option<Vec<String>>,
 }
 
 /// Newest first; every stored trade without a `limit`.
@@ -349,6 +357,45 @@ mod tests {
         let state =
             session_state(&db, &market, None, &Default::default(), |_| unreachable!()).unwrap();
         assert!(!state.orders_read && state.allowance.remaining.is_some());
+    }
+
+    // The account's catalog says which sets it can list. Until it is open the
+    // estimates still offer them, or a set Sell sells whole goes in as parts.
+    #[test]
+    fn a_closed_account_plans_the_sets_the_snapshot_prices() {
+        let (db, _) = scanned();
+        let parts = serde_json::json!([
+            {"slug": "test_part", "quantity": 1}, {"slug": "other_part", "quantity": 1}
+        ]);
+        let market = serde_json::from_value(serde_json::json!({
+            "items": {"test_part": {"tags": ["prime", "component"]},
+                "other_part": {"tags": ["prime", "warframe", "blueprint"]},
+                "versioned_part": {"tags": ["component"], "subtypes": ["blueprint", "crafted"]},
+                "test_set": {"tags": ["prime", "set"]},
+                "versioned_set": {"subtypes": ["blueprint", "crafted"]}},
+            "set_to_parts": {"test_set": {"name": "Test", "parts": parts.clone()},
+                "versioned_set": {"name": "Versioned", "parts": parts}},
+            "path_to_info": {"/Lotus/TestPart": {"name": "Test Part", "slug": "test_part"}}
+        }))
+        .unwrap();
+        let closed =
+            session_state(&db, &market, None, &Default::default(), |_| unreachable!()).unwrap();
+        assert_eq!(closed.set_recipes.keys().collect::<Vec<_>>(), ["test_set"]);
+        assert!(closed.supported_slugs.is_none());
+        // A main blueprint is refused once the account opens, so it is not
+        // promised before.
+        assert_eq!(closed.snapshot_slugs.unwrap(), ["test_part"]);
+        // Open, the catalog decides: this one lists neither set.
+        let open = session_state(
+            &db,
+            &market,
+            Some(&signed_in("sets")),
+            &Default::default(),
+            |_| Err("unread".to_owned()),
+        )
+        .unwrap();
+        assert!(open.set_recipes.is_empty());
+        assert!(open.snapshot_slugs.is_none());
     }
 
     #[test]

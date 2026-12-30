@@ -70,17 +70,7 @@ fn parse_wfm_catalog(body: &serde_json::Value) -> Result<BTreeMap<String, WfmCat
                 .get("tags")
                 .and_then(|v| v.as_array())
                 .is_some_and(|tags| {
-                    tags.iter().filter_map(|v| v.as_str()).any(|tag| {
-                        matches!(
-                            tag,
-                            "mod"
-                                | "arcane_enhancement"
-                                | "component"
-                                | "primary"
-                                | "secondary"
-                                | "melee"
-                        )
-                    })
+                    market_domain::inventory::session_tags(tags.iter().filter_map(|v| v.as_str()))
                 });
             let set_identity = slug.ends_with("_set")
                 && max_rank.is_none()
