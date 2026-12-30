@@ -31,6 +31,24 @@ describe('RelicPlannerView', () => {
     expect(within(screen.getByRole('group', { name: 'Relics summary' })).getByText(/≈225/)).toBeTruthy();
   });
 
+  it('keeps the sale of a slow relic out of Expected and beside it, until the player cracks it', async () => {
+    const plan = [
+      { ...entry('Meso V6 Relic', 4, 10, 50, 'sell-intact'), sell_vol: 1 },
+      { ...entry('Axi S2 Relic', 2, 11, 20, 'sell-intact'), sell_vol: 40 },
+      { ...entry('Lith V20 Relic', 3, 10, 7, 'crack'), sell_vol: 0 },
+    ];
+    const relicResult = new DomainResult<RelicPlanEntry[]>(() => []);
+    relicResult.value = plan;
+    relicResult.phase = 'done';
+    const store = { getSetting: () => null, setSetting: async () => {} };
+    render(RelicPlannerView, { props: { relicResult, relicPlan: plan, relicSurfaceAge: null, onretry: () => {}, crackAnyway: new CrackAnyway(store as never) } });
+    const summary = () => screen.getByRole('group', { name: 'Relics summary' }).textContent!.replace(/\s+/g, ' ');
+    expect(summary()).toMatch(/Expected ?≈70 ?p.*If they sell ?\+200 ?p/);
+    await fireEvent.click(screen.getByRole('button', { name: /crack Meso V6 Relic anyway/ }));
+    expect(summary()).toMatch(/Expected ?≈110 ?p/);
+    expect(summary()).not.toMatch(/If they sell/);
+  });
+
   it('counts a refine at its refined value less its traces, and a plain crack when overruled', async () => {
     const radiant = { refinement: 'radiant' as const, ev: 30, traces: 100, gainOverIntact: 20, platPerTrace: 0.2 };
     const refine = entry('Lith R1 Relic', 10, 10, 0, 'refine');
@@ -60,6 +78,27 @@ describe('RelicPlannerView', () => {
     };
     expect(why(20)).toContain('Selling intact brings more than refining to Radiant once its 100 traces are counted at 0.15p each.');
     expect(why(31)).toContain('The relic clears more intact than its contents.');
+  });
+
+  // Meso E1 on 29 December: one seller at 300p and no sale in 48 hours.
+  it('marks a relic to sell intact as slow to sell when few are sold, and only that advice', async () => {
+    const sale = (name: string, sell_vol: number | undefined) => ({ ...entry(name, 1, 6.3, 225, 'sell-intact'), sell_vol });
+    const plan = [sale('Meso E1 Relic', 0), sale('Meso O2 Relic', 4), sale('Axi S1 Relic', 5), sale('Neo N1 Relic', undefined), { ...entry('Meso T7 Relic', 17, 5.3, 4, 'crack'), sell_vol: 0 }];
+    const relicResult = new DomainResult<RelicPlanEntry[]>(() => []);
+    relicResult.value = plan;
+    relicResult.phase = 'done';
+    const store = { getSetting: () => null, setSetting: async () => {} };
+    render(RelicPlannerView, { props: { relicResult, relicPlan: plan, relicSurfaceAge: null, onretry: () => {}, crackAnyway: new CrackAnyway(store as never) } });
+    const label = (name: string) => within(screen.getByRole('link', { name }).closest('tr')!).queryByTitle(/Expect to wait for a buyer/);
+    expect(label('Meso E1 Relic')?.textContent).toMatch(/^slow to sell/);
+    expect(label('Meso E1 Relic')?.title).toBe('No sales in 48 hours. Expect to wait for a buyer, and treat the price as a guess.');
+    expect(label('Meso O2 Relic')?.title).toContain('4 sales in 48 hours');
+    for (const name of ['Axi S1 Relic', 'Neo N1 Relic', 'Meso T7 Relic']) expect(label(name), name).toBeNull();
+    // The advice stays as it is.
+    expect(screen.getAllByText('Sell intact')).toHaveLength(4);
+    // Cracked anyway, it is not for sale.
+    await fireEvent.click(screen.getByRole('button', { name: /crack Meso E1 Relic anyway/ }));
+    expect(label('Meso E1 Relic')).toBeNull();
   });
 
   // Ivara Prime Blueprint on 24 December: 1.5 times a 6.6p median.

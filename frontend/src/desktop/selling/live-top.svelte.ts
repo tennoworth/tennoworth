@@ -2,6 +2,7 @@ import type { LiveTop, LiveTopQuery } from '../../contracts/desktop';
 import type { DesktopServices } from '../../contracts/services';
 import { LIVE_TOP_PROGRESS_EVENT } from '../../contracts/events';
 import { humanError } from '../../contracts/errors';
+import { MAX_LIVE_QUERIES } from '../../domain/limits';
 
 type Services = Pick<DesktopServices, 'desktopLiveTopPrices' | 'listenForTauriEvent'>;
 
@@ -23,6 +24,7 @@ export class LiveTopController {
   private disposed = false;
   private generation = 0;
   private requestId: number | null = null;
+  private finished = 0;
 
   constructor(private services: Services) {}
 
@@ -33,17 +35,25 @@ export class LiveTopController {
   async check(queries: LiveTopQuery[]): Promise<LiveTop[] | null> {
     if (this.disposed || this.phase === 'running' || queries.length === 0) return null;
     const generation = this.generation;
-    const requestId = ++lastRequestId;
-    this.requestId = requestId;
     this.phase = 'running';
     this.error = null;
-    this.progress = { done: 0, total: queries.length };
+    const all = queries.length;
+    let before = 0;
+    this.progress = { done: 0, total: all };
     try {
-      this.unlisten ??= this.services.listenForTauriEvent<{ request_id: number; done: number; total: number }>(LIVE_TOP_PROGRESS_EVENT, ({ request_id, done, total }) => {
-        if (!this.disposed && this.phase === 'running' && request_id === this.requestId) this.progress = { done, total };
+      this.unlisten ??= this.services.listenForTauriEvent<{ request_id: number; done: number; total: number }>(LIVE_TOP_PROGRESS_EVENT, ({ request_id, done }) => {
+        if (!this.disposed && this.phase === 'running' && request_id === this.requestId) this.progress = { done: this.finished + done, total: this.progress.total };
       });
-      const quotes = await this.services.desktopLiveTopPrices(queries, requestId);
-      if (this.disposed || generation !== this.generation) return null;
+      const quotes: LiveTop[] = [];
+      while (before < all) {
+        const batch = queries.slice(before, before + MAX_LIVE_QUERIES);
+        this.finished = before;
+        this.requestId = ++lastRequestId;
+        quotes.push(...await this.services.desktopLiveTopPrices(batch, this.requestId));
+        if (this.disposed || generation !== this.generation) return null;
+        before += batch.length;
+        if (before < all) this.progress = { done: before, total: all };
+      }
       const next = new Map(this.quotes);
       for (const quote of quotes) next.set(key(quote), quote);
       this.quotes = next;

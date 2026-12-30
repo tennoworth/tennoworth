@@ -889,6 +889,7 @@
   table.tw.relic-table .relic-name[data-shell] { width: 16%; min-width: 9rem; }
   table.tw.relic-table .why[data-shell] { width: 34%; min-width: 16rem; }
   .relic-table td.l.relic-name a[data-shell] { font-weight: 600; }
+  .relic-table[data-shell] td.decision .tag.slow { margin-inline-start: 0; }
   /* The overrule sits under the decision as quiet text, so the advice stays
      the louder of the two. */
   .relic-table td.decision .overrule[data-shell] {

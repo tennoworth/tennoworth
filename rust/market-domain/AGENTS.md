@@ -26,6 +26,9 @@ never add a second calculation beside it.
   follow it, and the send's wrong-item refusal compares with the clearing price,
   or the five-ask average when lower in a book of five asks or more. Never read
   `median_now` as today's price: it is the last traded day, however old.
+- **An order is judged by the version it names: `tiers::market_for_order`** and
+  `order_evidence`. A version the snapshot does not price has no figures; never
+  let the item's own entry stand in for it.
 - **Every ranking gets its advice from `sellables::AdviceSource`**: the tray and
   the evening digest directly, Sell, Set picks, Trade Session and Gaming Mode
   through the `sell_advice` command. It pairs the snapshot with the year of

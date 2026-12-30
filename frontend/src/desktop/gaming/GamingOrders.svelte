@@ -5,6 +5,7 @@
   import type { HiddenListings } from '../orders/hidden-listings.svelte';
   import type { OwnOrder } from '../../contracts/generated/desktop';
   import { busy } from '../../ui/keyboard-actions';
+  import { focusNextStep } from './navigator';
 
   let { controller, active, hidden, hiddenOnly = false, onshowall, wfmStatus, unlocking = false, onconnect, onsignin }: {
     controller: OrdersController;
@@ -34,7 +35,7 @@
     untrack(() => {
       if (checkedFor === load) return;
       checkedFor = load;
-      void controller.checkLive();
+      void checkPrices();
     });
   });
 
@@ -73,6 +74,26 @@
   });
   let priceFixes = $derived(controller.healthSummary.overpriced + controller.healthSummary.underbid > 0);
   let connected = $derived(!!wfmStatus?.unlocked);
+
+  // A price is only known to be right once a live check has answered for it.
+  let checking = $derived(controller.liveTop.phase === 'running');
+  let checked = $derived(controller.liveTop.phase === 'done');
+  let verdict = $derived(fixable ? t('gaming.ordersIssues', { count: fixable })
+    : controller.counts.issues ? t('gaming.ordersToCheck', { count: controller.counts.issues })
+    : !controller.counts.sell || controller.livePricesMissing ? ''
+    : controller.pricesUnjudged ? t('orders.unjudged', { count: controller.pricesUnjudged })
+    : checked ? t('gaming.ordersFine') : '');
+  let liveProblem = $derived(controller.liveTop.phase === 'error' ? t('orders.liveFailed', { error: controller.liveTop.error ?? '' })
+    : checked && controller.livePricesMissing ? t('orders.livePricesMissing', { count: controller.livePricesMissing }) : null);
+  let retrying = $state<string | null>(null);
+  let liveNotice = $derived(checking ? retrying : liveProblem);
+  async function checkPrices() {
+    const failed = liveProblem;
+    if (!checking) retrying = failed;
+    await controller.checkLive();
+    await tick();
+    if (failed && document.activeElement === document.body) focusNextStep(document.body);
+  }
   export function secondary() { if (!hiddenOnly && priceFixes && !controller.fixAllBusy) void controller.fixAllPrices(); }
 </script>
 
@@ -80,7 +101,7 @@
   <header class="gm-head">
     <h2 id="gm-orders-title">{t('gaming.orders')}</h2>
     {#if controller.phase === 'done'}
-      <p class="muted" role="status">{unseen.length ? t('sell.hiddenFromBuyers', { count: unseen.length }) : t('gaming.ordersCount', { count: controller.orders.length })} · {fixable ? t('gaming.ordersIssues', { count: fixable }) : controller.counts.issues ? t('gaming.ordersToCheck', { count: controller.counts.issues }) : t('gaming.ordersFine')}{#if controller.uncheckedText}{' · '}{controller.uncheckedText}{/if}{#if hiddenOnly && priceFixes}{' · '}{t('gaming.fixAllAfterShowAll')}{/if}</p>
+      <p class="muted" role="status">{unseen.length ? t('sell.hiddenFromBuyers', { count: unseen.length }) : t('gaming.ordersCount', { count: controller.orders.length })}{#if verdict}{' · '}{verdict}{/if}{#if checking}{' · '}{t('gaming.ordersChecking')}{/if}{#if controller.uncheckedText}{' · '}{controller.uncheckedText}{/if}{#if hiddenOnly && priceFixes}{' · '}{t('gaming.fixAllAfterShowAll')}{/if}</p>
       {#if hiddenOnly}{#if unseen.length}{@render showAll()}{/if}
       {:else if priceFixes}<button type="button" class="gm-action" disabled={controller.fixAllBusy} onclick={secondary}><kbd class="gm-key">X</kbd>{t('gaming.fixAll')}</button>{/if}
     {/if}
@@ -97,6 +118,12 @@
   {:else}
     <!-- A failed refresh keeps the orders already loaded and says so above them. -->
     {#if controller.phase === 'error'}{@render failed(t('orders.refreshFailed', { error: controller.error ?? '' }))}{/if}
+    {#if controller.phase === 'done' && liveNotice}
+      <div class="gm-notice" data-tone="bad" role="alert">
+        <p>{liveNotice}</p>
+        <button type="button" class="gm-action" data-pad-retry {@attach busy(() => checking)} onclick={checkPrices}>{checking ? t('orders.checkingLive', controller.liveTop.progress) : t('ui.retry')}</button>
+      </div>
+    {/if}
     {#if controller.unreadText}<p class="muted" role="status">{controller.unreadText}</p>{/if}
     {#if hiddenOnly && !unseen.length}
       <div class="gm-empty"><p>{t('gaming.noneHidden')}</p>{@render showAll()}</div>
@@ -114,6 +141,7 @@
               <span class="gm-main">
                 <span class="gm-name">{issue.name}{#if tier}<span class="gm-sub">{' · '}{tier}</span>{/if}</span>
                 <span class="gm-sub">{controller.healthWhy(issue)}</span>
+                {#if listed}{@render noPrice(listed)}{/if}
               </span>
               <span class="gm-verb">{controller.healthConfirmId === issue.id ? t('orders.confirm') : controller.healthAction(issue)}</span>
             </button>
@@ -123,6 +151,7 @@
               <span class="gm-main">
                 <span class="gm-name">{issue.name}{#if tier}<span class="gm-sub">{' · '}{tier}</span>{/if}</span>
                 <span class="gm-sub">{controller.healthWhy(issue)}</span>
+                {#if listed}{@render noPrice(listed)}{/if}
               </span>
               <span class="gm-verb">{t('orders.action.keepRules')}</span>
             </button>
@@ -132,6 +161,7 @@
               <span class="gm-main">
                 <span class="gm-name">{issue.name}{#if tier}<span class="gm-sub">{' · '}{tier}</span>{/if}</span>
                 <span class="gm-sub">{controller.healthWhy(issue)}</span>
+                {#if listed}{@render noPrice(listed)}{/if}
               </span>
             </div>
           {/if}
@@ -153,6 +183,8 @@
 
 {#snippet showAll()}<button type="button" class="gm-action" data-show-all data-pad-default={unseen.length ? undefined : ''} onclick={onshowall}>{t('gaming.showAllOrders')}</button>{/snippet}
 
+{#snippet noPrice(order: OwnOrder)}{const why = $derived(controller.unpriced(order))}{#if why}<span class="gm-sub">{t(why === 'unread' ? 'orders.rowUnread' : 'orders.rowUnjudged')}</span>{/if}{/snippet}
+
 {#snippet listing(order: OwnOrder, first: boolean)}
   <li>
     <button type="button" class="gm-row" data-order={order.id} data-pad-default={first ? '' : undefined} disabled={controller.busyIds.has(order.id)} onclick={() => void toggle(order)}>
@@ -160,6 +192,7 @@
         <span class="gm-name">{controller.itemName(order)}{#if controller.itemTier(order)}<span class="gm-sub">{' · '}{controller.itemTier(order)}</span>{/if}</span>
         <span class="gm-sub mono">{t('gaming.priceQty', { price: order.platinum, quantity: order.quantity })}{#if order.visible === false}{' · '}{t('gaming.hidden')}{/if}</span>
         {#each controller.health.filter((issue) => issue.id === order.id) as issue (issue.kind)}<span class="gm-sub">{controller.healthWhy(issue)}</span>{/each}
+        {@render noPrice(order)}
       </span>
       <span class="gm-verb">{order.visible === false ? t('gaming.show') : t('gaming.hide')}</span>
     </button>

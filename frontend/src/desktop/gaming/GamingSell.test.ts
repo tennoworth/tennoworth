@@ -69,6 +69,18 @@ it('says when the prime calendar advice failed and retries it', async () => {
   expect(onretry).toHaveBeenCalledOnce();
 });
 
+it('says above the picks that the prices are old, unless none loaded at all', async () => {
+  const { rerender } = render(GamingSell, { props: { ...props, marketFreshness: 'aging', marketStaleness: '20 h ago' } });
+  expect(screen.queryByText(/Prices may be outdated/)).toBeNull();
+  await rerender({ ...props, marketFreshness: 'stale', marketStaleness: '9 d ago' });
+  const notice = screen.getByText(/Prices may be outdated - this market snapshot was updated 9 d ago/);
+  expect(notice.compareDocumentPosition(screen.getByRole('button', { name: /Cheap Mod/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await rerender({ ...props, marketFreshness: 'stale', marketStaleness: null });
+  expect(screen.getByText(/updated at an unknown time/)).toBeTruthy();
+  await rerender({ ...props, marketFreshness: 'stale', marketLoadError: 'offline' });
+  expect(screen.queryByText(/Prices may be outdated/)).toBeNull();
+});
+
 // With the Sell / Wait preset the advice failure is the calculation's own
 // error: there are no picks to warn about, and "Working out what sells" would
 // never end. The error takes its place, with Retry.

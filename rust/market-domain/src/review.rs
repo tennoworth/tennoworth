@@ -980,6 +980,7 @@ mod tests {
             verdict: None,
             item: None,
             rank: None,
+            subtype: None,
         };
         let prefs = HealthPrefs {
             rule: PriceRule::read(&rule),

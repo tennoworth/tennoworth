@@ -4,6 +4,7 @@
   "min_platinum": 5,
   "max_platinum": 3000,
   "max_protected": 1000000,
+  "max_live_queries": 100,
   "max_lot": {
     "bulk": 6,
     "single": 1

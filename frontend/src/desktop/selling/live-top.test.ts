@@ -3,6 +3,7 @@ import type { LiveTop } from '../../contracts/desktop';
 import { DesktopCmdError } from '../../contracts/errors';
 import { LIVE_TOP_PROGRESS_EVENT } from '../../contracts/events';
 import { LiveTopController } from './live-top.svelte';
+import { MAX_LIVE_QUERIES } from '../../domain/limits';
 
 function quote(overrides: Partial<LiveTop> = {}): LiveTop {
   return { slug: 'flow', low_sell: 20, top_buy: 15, sells: [20], buys: [15], ...overrides };
@@ -98,6 +99,39 @@ describe('shared live top-of-book lifecycle', () => {
     expect(state.phase).toBe('done');
     expect(state.error).toBeNull();
     expect(state.get({ slug: 'odd' })?.error).toBe('Tier unavailable');
+  });
+
+  // WFM is asked for at most MAX_LIVE_QUERIES prices a call.
+  it('reads more listings than one call takes in turns, with one progress', async () => {
+    const { state, services, emit } = setup();
+    const queries = Array.from({ length: MAX_LIVE_QUERIES * 2 + 1 }, (_, i) => ({ slug: `item_${i}` }));
+    const calls: Array<{ asked: typeof queries; answer: ReturnType<typeof deferred<LiveTop[]>> }> = [];
+    services.desktopLiveTopPrices.mockImplementation((asked: typeof queries) => { const answer = deferred<LiveTop[]>(); calls.push({ asked, answer }); return answer.promise; });
+    const request = state.check(queries);
+    const all = queries.length;
+    for (const [turn, size] of [MAX_LIVE_QUERIES, MAX_LIVE_QUERIES, 1].entries()) {
+      await vi.waitFor(() => expect(calls).toHaveLength(turn + 1));
+      expect(calls[turn]!.asked).toHaveLength(size);
+      expect(state.progress).toEqual({ done: turn * MAX_LIVE_QUERIES, total: all });
+      emit(1, size);
+      expect(state.progress).toEqual({ done: turn * MAX_LIVE_QUERIES + 1, total: all });
+      expect(state.phase).toBe('running');
+      calls[turn]!.answer.resolve(calls[turn]!.asked.map((q) => quote(q)));
+    }
+    expect(await request).toHaveLength(all);
+    expect(state.phase).toBe('done');
+    for (const q of queries) expect(state.get(q)).toBeTruthy();
+  });
+
+  it('asks for nothing more once its context resets between turns', async () => {
+    const { state, services } = setup();
+    const first = deferred<LiveTop[]>();
+    services.desktopLiveTopPrices.mockReturnValue(first.promise);
+    const request = state.check(Array.from({ length: MAX_LIVE_QUERIES + 1 }, (_, i) => ({ slug: `item_${i}` })));
+    state.reset();
+    first.resolve([]);
+    expect(await request).toBeNull();
+    expect(services.desktopLiveTopPrices).toHaveBeenCalledTimes(1);
   });
 
   it('does not overlap requests on the shared progress channel', async () => {

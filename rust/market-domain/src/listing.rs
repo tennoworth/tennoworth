@@ -18,7 +18,7 @@ use crate::page::{self, deserialize_by_reading};
 use crate::trade_session::listing_trades;
 use serde::Serialize;
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use ts_rs::TS;
 
 /// How far off the reference price a listing must be before it is worth a
@@ -564,11 +564,16 @@ pub struct HealthInput {
     /// source of the quantity kinds; `null` when the listing was not judged.
     #[ts(optional)]
     pub verdict: Option<OrderQuantity>,
-    /// Raw snapshot entry the rank's stats and volume are resolved from.
+    /// Raw snapshot entry the stats and volume of the listing's own version
+    /// are resolved from.
     #[ts(optional, type = "unknown")]
     pub item: Option<Value>,
     #[ts(optional, type = "number")]
     pub rank: Option<f64>,
+    /// The version the listing names: a relic's refinement, a fish's size,
+    /// blueprint or crafted.
+    #[ts(optional = nullable)]
+    pub subtype: Option<String>,
 }
 
 impl HealthInput {
@@ -578,11 +583,13 @@ impl HealthInput {
     fn read(v: &Value, unreadable: &mut Vec<String>) -> Self {
         let per_trade = page::number(v, "perTrade");
         let rank = page::number(v, "rank");
+        let subtype = page::text(v, "subtype");
         let (stats, vol) = if let Some(item) = v.get("item") {
             if item.is_object() {
                 let bulk = per_trade.unwrap_or(1.0) > 1.0;
-                let evidence = crate::tiers::rank_evidence(Some(item), rank, bulk);
-                let vol = crate::tiers::market_at_rank(Some(item), rank)
+                let evidence =
+                    crate::tiers::order_evidence(Some(item), rank, subtype.as_deref(), bulk);
+                let vol = crate::tiers::market_for_order(Some(item), rank, subtype.as_deref())
                     .and_then(|tier| page::number(&tier, "vol"));
                 (Some(HealthStats::read(&evidence)), vol)
             } else {
@@ -616,6 +623,7 @@ impl HealthInput {
                 }),
             item: v.get("item").cloned(),
             rank,
+            subtype,
         }
     }
 }
@@ -712,6 +720,10 @@ pub struct HealthReport {
     pub summary: HealthSummary,
     /// Whether any sell listing was measured against what the player owns.
     pub owned_checked: bool,
+    /// Ids of the sell listings a live check answered for whose price stayed unjudged:
+    /// the rule starts from an average or median nobody has for that version.
+    /// A rule on the lowest ask with nobody else selling is no such gap.
+    pub unjudged: Vec<String>,
 }
 
 /// A scan's stamp is written when its memory walk ends, and the walk takes
@@ -777,6 +789,56 @@ pub(crate) fn worth_repricing(gap: f64, listed: f64) -> bool {
     gap >= MIN_DRIFT_PLAT && gap / listed >= DRIFT_PCT
 }
 
+/// What a live check that answered says of a listing's price.
+struct LiveRead<'a> {
+    book: &'a LiveBook,
+    ask: LiveAskRead,
+    /// Where the player's rule puts the lot; `None` when nothing gives the
+    /// rule a figure to start from.
+    target: Option<LotTarget>,
+}
+
+fn live_read<'a>(o: &'a HealthInput, rule: PriceRule) -> Option<LiveRead<'a>> {
+    let book = o
+        .live
+        .as_ref()
+        .filter(|t| t.error.as_deref().is_none_or(str::is_empty))?;
+    let stats = o.stats.clone().unwrap_or_default();
+    let sells = book.sells.as_slice();
+    let ask = if sells.is_empty() {
+        LiveAskRead {
+            ask: book.low_sell,
+            ignored: None,
+        }
+    } else {
+        reasonable_lowest_ask(sells, stats.median)
+    };
+    let believable: &[f64] = match ask.ask {
+        None => &[],
+        Some(ask) => {
+            let from = sells.iter().position(|s| *s == ask).unwrap_or(0);
+            sells.get(from..).unwrap_or_default()
+        }
+    };
+    let live_low5 = (!believable.is_empty())
+        .then(|| believable.iter().fold(0.0, |a, b| a + b) / believable.len() as f64);
+    let evidence = PriceEvidence {
+        lowest_ask: ask.ask,
+        low5_avg: match stats.low5_avg {
+            Stated::Absent => live_low5,
+            Stated::Given(value) => value,
+        },
+        low20_avg: stats.low20_avg,
+        avg_48h: stats.avg_48h,
+        median_90d: stats.median_90d,
+    };
+    Some(LiveRead {
+        target: LotTarget::of(rule, &evidence, lot_size(o.per_trade)),
+        book,
+        ask,
+    })
+}
+
 /// The health verdicts for one listing. Only sell listings are assessed: a buy
 /// order is the player's own bid, and "someone asks less than your bid" is a
 /// purchase, not a problem.
@@ -801,43 +863,14 @@ pub fn assess_listing(o: &HealthInput, prefs: &HealthPrefs) -> Vec<HealthIssue> 
         certain: None,
     };
 
-    if let Some(t) = o
-        .live
-        .as_ref()
-        .filter(|t| t.error.as_deref().is_none_or(str::is_empty))
+    if let Some(LiveRead {
+        book: t,
+        ask: read,
+        target,
+    }) = live_read(o, prefs.rule)
     {
-        let stats = o.stats.clone().unwrap_or_default();
         let lot = lot_size(o.per_trade);
         let listed_lot = js_round(platinum * lot);
-        let sells = t.sells.as_slice();
-        let read = if sells.is_empty() {
-            LiveAskRead {
-                ask: t.low_sell,
-                ignored: None,
-            }
-        } else {
-            reasonable_lowest_ask(sells, stats.median)
-        };
-        let believable: &[f64] = match read.ask {
-            None => &[],
-            Some(ask) => {
-                let from = sells.iter().position(|s| *s == ask).unwrap_or(0);
-                sells.get(from..).unwrap_or_default()
-            }
-        };
-        let live_low5 = (!believable.is_empty())
-            .then(|| believable.iter().fold(0.0, |a, b| a + b) / believable.len() as f64);
-        let evidence = PriceEvidence {
-            lowest_ask: read.ask,
-            low5_avg: match stats.low5_avg {
-                Stated::Absent => live_low5,
-                Stated::Given(value) => value,
-            },
-            low20_avg: stats.low20_avg,
-            avg_48h: stats.avg_48h,
-            median_90d: stats.median_90d,
-        };
-        let target = LotTarget::of(prefs.rule, &evidence, lot);
         let priced = |kind, lot_price: f64| HealthIssue {
             suggested_lot: Some(lot_price),
             ..issue(kind, platinum, lot_price / lot)
@@ -986,9 +1019,24 @@ pub fn assess_listings(orders: &[HealthInput], prefs: &HealthPrefs) -> HealthRep
         .iter()
         .flat_map(|o| assess_listing(o, prefs))
         .collect();
+    // A live bid above the ask judges the price without the rule's figure.
+    let underbid: HashSet<&str> = issues
+        .iter()
+        .filter(|issue| issue.kind == HealthKind::Underbid)
+        .map(|issue| issue.id.as_str())
+        .collect();
+    let unjudged = orders
+        .iter()
+        .filter(|o| o.side == Some(OrderSide::Sell))
+        .filter(|_| prefs.rule.basis != Some(PriceBasis::LowestAsk))
+        .filter(|o| !underbid.contains(o.id.as_str()))
+        .filter(|o| live_read(o, prefs.rule).is_some_and(|read| read.target.is_none()))
+        .map(|o| o.id.clone())
+        .collect();
     HealthReport {
         summary: summarize(&issues),
         issues,
+        unjudged,
         owned_checked: orders.iter().any(|o| {
             o.side == Some(OrderSide::Sell)
                 && o.verdict.as_ref().is_some_and(|v| v.scanned.is_some())
@@ -1057,11 +1105,14 @@ pub struct DriftInput {
     #[ts(rename = "type")]
     pub side: Option<OrderSide>,
     pub m: Option<DriftMarket>,
-    /// Raw snapshot entry and rank to resolve `m` from.
+    /// Raw snapshot entry, rank and version to resolve `m` from. A version
+    /// the snapshot does not price leaves `m` empty, and the listing alone.
     #[ts(optional, type = "unknown")]
     pub item: Option<Value>,
     #[ts(optional, type = "number")]
     pub rank: Option<f64>,
+    #[ts(optional = nullable)]
+    pub subtype: Option<String>,
     /// Items per trade; `platinum` is one copy's share of the lot.
     #[ts(optional, type = "number | null")]
     pub per_trade: Option<f64>,
@@ -1071,10 +1122,13 @@ impl DriftInput {
     fn read(v: &Value) -> Self {
         let rank = page::number(v, "rank");
         let per_trade = page::number(v, "per_trade");
+        let subtype = page::text(v, "subtype");
         let m = match v.get("item") {
-            Some(item) if item.is_object() => crate::tiers::market_at_rank(Some(item), rank)
-                .map(|tier| crate::tiers::cached_unit(tier, per_trade.unwrap_or(1.0) > 1.0))
-                .map(|tier| DriftMarket::read(&tier)),
+            Some(item) if item.is_object() => {
+                crate::tiers::market_for_order(Some(item), rank, subtype.as_deref())
+                    .map(|tier| crate::tiers::cached_unit(tier, per_trade.unwrap_or(1.0) > 1.0))
+                    .map(|tier| DriftMarket::read(&tier))
+            }
             Some(_) => None,
             None => page::object(v, "m").map(DriftMarket::read),
         };
@@ -1087,6 +1141,7 @@ impl DriftInput {
             m,
             item: v.get("item").cloned(),
             rank,
+            subtype,
             per_trade,
         }
     }
@@ -1652,6 +1707,36 @@ mod tests {
             ),
             json!([])
         );
+    }
+
+    #[test]
+    fn a_price_the_rule_has_no_figure_for_is_counted_apart_from_a_fair_one() {
+        let unjudged = |basis: &str, live: Value, item: Value| {
+            HealthRequest::read(&json!({
+                "orders": [{ "id": "o", "slug": "x", "name": "X", "platinum": 40, "quantity": 1, "type": "sell",
+                    "live": live, "item": item, "subtype": "radiant" }],
+                "prefs": { "rule": { "basis": basis, "offset": 0 }, "tolerance": 0, "muted": [] },
+            }))
+            .assess()
+            .unwrap()
+            .unjudged
+            .len()
+        };
+        let relic = json!({ "median_90d": 20, "vol": 9, "tags": ["relic"] });
+        let book = json!({ "low_sell": 40, "sells": [40] });
+        assert_eq!(unjudged("median-90d", book.clone(), relic.clone()), 1);
+        assert_eq!(unjudged("low5-avg", book.clone(), relic.clone()), 0);
+        assert_eq!(unjudged("lowest-ask", book, relic.clone()), 0);
+        // Nobody else sells it, and a check that failed is no answer.
+        assert_eq!(
+            unjudged("lowest-ask", json!({ "sells": [] }), relic.clone()),
+            0
+        );
+        let failed = json!({ "sells": [], "error": "timed out" });
+        assert_eq!(unjudged("median-90d", failed, relic.clone()), 0);
+        // A buyer bidding more than the ask says the price is too low.
+        let bid = json!({ "low_sell": 60, "sells": [60], "top_buy": 55 });
+        assert_eq!(unjudged("median-90d", bid, relic), 0);
     }
 
     #[test]

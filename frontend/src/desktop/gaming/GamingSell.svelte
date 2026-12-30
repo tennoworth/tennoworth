@@ -10,10 +10,10 @@
   import { listingPrice } from '../selling/listing-price';
   import type { HiddenListings } from '../orders/hidden-listings.svelte';
   import { hiddenNames } from '../selling/hidden-names';
-  import { plat } from '../../ui/format';
+  import { plat, type Freshness } from '../../ui/format';
   import { busy } from '../../ui/keyboard-actions';
 
-  let { hidden, onopenhidden, results, market, priceRule, bulkSlugs, liveListed = () => 0, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, tradeAllowance, adviceError, adviceRetrying, historyNote, calculationError, marketLoadError, marketReloading, onreloadmarket, onlist, oncheck, onretry, noPicks = 'none', onkeep, ondefaultview }: {
+  let { hidden, onopenhidden, results, market, priceRule, bulkSlugs, liveListed = () => 0, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, tradeAllowance, adviceError, adviceRetrying, historyNote, calculationError, marketLoadError, marketReloading, marketFreshness = 'unknown', marketStaleness = null, onreloadmarket, onlist, oncheck, onretry, noPicks = 'none', onkeep, ondefaultview }: {
     /** Why no pick shows, and the way out of the two the pad cannot reach. */
     noPicks?: NoPicks;
     onkeep?: () => void;
@@ -56,6 +56,9 @@
      *  without it. */
     marketLoadError: string | null;
     marketReloading: boolean;
+    marketFreshness?: Freshness;
+    /** Age of the price snapshot, e.g. "3 d ago"; null when unknown. */
+    marketStaleness?: string | null;
     onreloadmarket: () => void;
     /** Why the picks cannot be worked out (the Sell / Wait preset without its
      *  advice, for one), shown instead of a wait that would never end. */
@@ -137,6 +140,8 @@
       <p>{marketLoadError}</p>
       <button type="button" class="gm-action" data-pad-retry {@attach busy(() => marketReloading)} onclick={onreloadmarket}>{marketReloading ? t('sell.reloadingMarket') : t('sell.reloadMarket')}</button>
     </div>
+  {:else if hasInventory && marketFreshness === 'stale'}
+    <div class="gm-notice caution-edge" role="status"><p>{marketStaleness ? t('sell.stalePrices', { age: marketStaleness }) : t('sell.stalePricesUnknown')}</p></div>
   {/if}
   {#if hidden && hiddenShown}
     <div class="gm-notice" bind:this={hiddenLine} role="group" aria-label={t('sell.hiddenListings')} data-tone={hidden.problem === null ? undefined : 'bad'}>

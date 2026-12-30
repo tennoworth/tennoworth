@@ -112,7 +112,8 @@ can trust it on every screen.
   48 hours (`sell_priority::slow_to_sell`). It is a fact, not a caution: about
   four items in ten carry it, so it is muted text and never amber.
   `ui/SlowToSell.svelte` draws it as a quiet line under a sales figure, or as a
-  dotted tag where no figure shows (Top picks, My orders); Baro's verdict tag
+  dotted tag where no figure shows (Top picks, My orders, a Sell intact decision
+  in Relics); Baro's verdict tag
   and Trade Session's reason use the same words. Its explanation gives the
   item's own sales and what to expect. The Played column shortens it to "slow";
   its "niche" means few players used an item that does sell, and a prime
@@ -952,7 +953,9 @@ Cracking anyway, the Intact rung is picked, the row and the Expected total
 count the crack, Why keeps the original advice, and the same button turns into "Fine, sell intact"
 (or "Fine, refine") so focus never moves. The choice is kept per relic on this
 device. Expected is what the row's decision brings: a refine counts at its
-refined value less the plat per trace it had to clear. Relics ranks by one solo crack; the rail's Per crack / Whole stack choice
+refined value less the plat per trace it had to clear. The Expected total leaves
+out relics to sell intact that are slow to sell, since a buyer may not turn up;
+their sum stands beside it as "If they sell +600p", only when there is one. Relics ranks by one solo crack; the rail's Per crack / Whole stack choice
 ranks by the Expected column instead, is remembered, and the lede and the rail
 name the order in force. Overruling a decision leaves its row in place, with the
 button under focus, until the player next opens the view or presses an order;
@@ -984,7 +987,15 @@ edge and does not count as needing a fix, and its button is Check live. Only
 a live check's verdict offers Reprice. It is judged by the player's own price rule,
 tolerance and muted checks, as the live check is, so it never questions a price
 that check would accept; with a price rule of their own it reads "may be above
-your price rule" and its tooltip names the rule.
+your price rule" and its tooltip names the rule. Hint and verdict both read the
+figures of the version listed (a relic's refinement, a fish's size, blueprint or
+crafted); one the snapshot does not price, such as a radiant relic, gets no
+hint, and only the live asks for that version judge it. A live check that
+warframe.market answered for some listings only, or none, never reads as "no
+issues": the panel line and the activity cell say how many live prices are
+missing, those rows keep their snapshot hint or say "live price not read", and
+a listing with no price to judge it by says "no price to compare" in Health.
+Gaming Mode's rows carry the same two texts.
 What a listing holds is the desktop's verdict on it against the last scan.
 A verdict the app can vouch for (it watched every trade since the scan) is a
 fix, with the ink action edge on its row. One it cannot is advice: the
@@ -1800,11 +1811,26 @@ persists (`layout`).
   While the quiet attempt runs, Unlock reads Unlocking… and a press joins the
   attempt, opening the unlock dialog with its error the moment it fails;
   Sign in again is held until it ends.
+- Orders checks live prices by itself when it opens. Its heading says "all
+  priced well" only once a check has answered for every listing the player
+  sells: until then it says "checking prices…", with no listings it gives the
+  count alone, and a price nothing can judge (the player's rule has no figure for
+  that version) reads "has no price to compare", here and in My orders, instead
+  of a clean result. A check that failed, or answered for some listings only, is
+  a bad-toned `.gm-notice` with Try again that stays through the retry.
 - Watches lists each price watch as a row: its rule, today's price and when it
   last hit. A arms Remove and a second A removes; leaving the row disarms it,
   as Orders arms a fix, and Setup arms Sign out the same way. X checks every
   watch now. Adding a watch needs the item
   search, so it stays in the desktop layout and a tip says so.
+- The status in the rail gives the scan's age ("Scanned 3 h ago"), and adds
+  Last refresh failed until a scan works. Old prices take the desktop's warning
+  above the picks, as a `.gm-notice.caution-edge`. A scan that failed or found
+  nothing to trade shows the desktop's notice, with the reason, Retry scan and
+  Dismiss, between the rail and the section on every section, because Y scans
+  from all of them (`GamingScanNotice.svelte`); it stays through a retry, and
+  when it leaves with the cursor on it the cursor goes to the section's next
+  step.
 - When the prime calendar advice fails, Sell now shows the desktop layout's
   warning and Retry above the picks, as a `.gm-notice`, since the picks then
   include rows the advice would hold. A section's first focus is its default

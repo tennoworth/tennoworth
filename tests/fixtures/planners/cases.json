@@ -1021,6 +1021,7 @@
         "epp_owned": 19.65,
         "stack_value": 19.65,
         "sell_now": 5,
+        "sell_vol": 2,
         "moving_count": 1,
         "total_rewards": 3,
         "rewards": [
@@ -1058,6 +1059,7 @@
         "epp_owned": 45.85,
         "stack_value": 45.85,
         "sell_now": 1,
+        "sell_vol": 8,
         "moving_count": 1,
         "total_rewards": 3,
         "rewards": [
@@ -2368,6 +2370,7 @@
         "epp_owned": 76.68,
         "stack_value": 76.68,
         "sell_now": 6,
+        "sell_vol": 7,
         "moving_count": 2,
         "total_rewards": 3,
         "rewards": [
@@ -2441,6 +2444,7 @@
         "epp_owned": 178.92000000000002,
         "stack_value": 178.92000000000002,
         "sell_now": 1.5,
+        "sell_vol": 0,
         "moving_count": 2,
         "total_rewards": 3,
         "rewards": [
@@ -3679,6 +3683,7 @@
         "epp_owned": 21.36,
         "stack_value": 21.36,
         "sell_now": 7,
+        "sell_vol": 2,
         "moving_count": 1,
         "total_rewards": 3,
         "rewards": [
@@ -3759,6 +3764,7 @@
         "epp_owned": 49.839999999999996,
         "stack_value": 189,
         "sell_now": 27,
+        "sell_vol": 0,
         "moving_count": 1,
         "total_rewards": 3,
         "rewards": [
@@ -5036,6 +5042,7 @@
         "epp_owned": 46.800000000000004,
         "stack_value": 46.800000000000004,
         "sell_now": 4.5,
+        "sell_vol": 0,
         "moving_count": 2,
         "total_rewards": 3,
         "rewards": [
@@ -6253,6 +6260,7 @@
         "epp_owned": 76.38,
         "stack_value": 76.38,
         "sell_now": 9,
+        "sell_vol": 5,
         "moving_count": 2,
         "total_rewards": 3,
         "rewards": [
@@ -6290,6 +6298,7 @@
         "epp_owned": 178.22,
         "stack_value": 178.22,
         "sell_now": 4.5,
+        "sell_vol": 6,
         "moving_count": 2,
         "total_rewards": 3,
         "rewards": [
@@ -7549,6 +7558,7 @@
         "epp_owned": 45.99,
         "stack_value": 63,
         "sell_now": 21,
+        "sell_vol": 8,
         "moving_count": 1,
         "total_rewards": 3,
         "rewards": [
@@ -7629,6 +7639,7 @@
         "epp_owned": 107.31,
         "stack_value": 133,
         "sell_now": 19,
+        "sell_vol": 6,
         "moving_count": 1,
         "total_rewards": 3,
         "rewards": [
@@ -8966,6 +8977,7 @@
         "epp_owned": 48.06,
         "stack_value": 60,
         "sell_now": 20,
+        "sell_vol": 3,
         "moving_count": 2,
         "total_rewards": 3,
         "rewards": [
@@ -9046,6 +9058,7 @@
         "epp_owned": 112.14,
         "stack_value": 112.14,
         "sell_now": 8,
+        "sell_vol": 9,
         "moving_count": 2,
         "total_rewards": 3,
         "rewards": [
@@ -10389,6 +10402,7 @@
         "epp_owned": 69.72,
         "stack_value": 84,
         "sell_now": 28,
+        "sell_vol": 11,
         "moving_count": 3,
         "total_rewards": 3,
         "rewards": [
@@ -10469,6 +10483,7 @@
         "epp_owned": 162.68,
         "stack_value": 283.5,
         "sell_now": 40.5,
+        "sell_vol": 4,
         "moving_count": 3,
         "total_rewards": 3,
         "rewards": [
@@ -10714,6 +10729,7 @@
         "epp_owned": 43.92,
         "stack_value": 173.6,
         "sell_now": 2,
+        "sell_vol": 20,
         "moving_count": 2,
         "total_rewards": 2,
         "rewards": [

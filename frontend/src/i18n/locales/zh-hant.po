@@ -7055,6 +7055,22 @@ msgctxt "orders.liveNoIssues"
 msgid "Live check · no issues"
 msgstr "即時查詢 · 沒有問題"
 
+#. Activity status: warframe.market did not answer for that many listings.
+#. Max 30 characters.
+#, fuzzy
+#| msgid "Live check · {count} not read"
+msgctxt "orders.liveMissing"
+msgid "{count, plural, one {# live price} other {# live prices}} missing"
+msgstr "即時查詢 · {count} 筆未讀取"
+
+#. Activity status, instead of no issues: that many listings have no price to compare with.
+#. Max 30 characters.
+#, fuzzy
+#| msgid "Live check · {count} not judged"
+msgctxt "orders.liveUnjudged"
+msgid "{count, plural, one {# price} other {# prices}} not judged"
+msgstr "即時查詢 · {count} 筆無法判斷"
+
 #. View heading.
 #, fuzzy
 msgctxt "orders.title"
@@ -7173,6 +7189,30 @@ msgstr "{count, plural, other {# 筆上架單中有 {issues} 筆需要處理}} �
 msgctxt "orders.livePricesFrom"
 msgid " · live prices from {time}"
 msgstr " · 即時價格取自 {time}"
+
+#. Panel status, and an error beside a Try again button: warframe.market did not answer for these listings.
+#, fuzzy
+msgctxt "orders.livePricesMissing"
+msgid "Live prices are missing for {count, plural, one {# listing} other {# listings}}"
+msgstr "缺少 {count, plural, other {# 筆上架單}}的即時價格"
+
+#. On one listing, where its price would be judged: warframe.market did not answer for it.
+#, fuzzy
+msgctxt "orders.rowUnread"
+msgid "live price not read"
+msgstr "未讀取到即時價格"
+
+#. On one listing, where its price would be judged: there is no price to judge it by.
+#, fuzzy
+msgctxt "orders.rowUnjudged"
+msgid "no price to compare"
+msgstr "沒有可比較的價格"
+
+#. Status of the listings, on its own or after their count: the price could not be judged, because warframe.market does not know the item, or because the figure the player's own price rule starts from (an average or a median) is not known for that version of it.
+#, fuzzy
+msgctxt "orders.unjudged"
+msgid "{count, plural, one {# has no price to compare} other {# have no price to compare}}"
+msgstr "{count, plural, other {# 筆沒有可比較的價格}}"
 
 #. Panel status.
 #, fuzzy
@@ -13058,12 +13098,26 @@ msgctxt "relic.expected"
 msgid "Expected"
 msgstr "預期值"
 
+#. Summary label beside Expected, before an extra amount: they are the relics that are slow to sell.
+#. Max 16 characters.
+#, fuzzy
+msgctxt "relic.ifSold"
+msgid "If they sell"
+msgstr "若能賣出"
+
+#. Tooltip. "Expected" is the total beside it.
+#, fuzzy
+#| msgid "The relics to sell intact that are slow to sell, at their asking price. Expected leaves them out, because a buyer may not turn up."
+msgctxt "relic.ifSoldHelp"
+msgid "The relics to sell intact that are slow to sell, at the price each row counts. Expected leaves them out, because a buyer may not turn up."
+msgstr "建議完整出售但賣得慢的遺物，依各列所計的價格計算。可能沒有買家，因此不計入「預期值」。"
+
 #. Tooltip.
 #, fuzzy
 #| msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, cracking the rest. Refining gains are not included; any single crack varies."
 msgctxt "relic.expectedHelp"
-msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, refining at the refined value less {threshold}p per trace, cracking the rest. Any single crack varies."
-msgstr "依照每個遺物的建議（或你選擇直接開啟的判斷）：完整出售較划算的就出售，精煉的以精煉後價值減去每單位虛空光體 {threshold}p 計算，其餘開啟。每次開啟的結果都會有差異。"
+msgid "Following each relic’s decision, or your own call where you chose to crack anyway: selling intact where that clears more, refining at the refined value less {threshold}p per trace, cracking the rest. Relics that are slow to sell intact are left out. Any single crack varies."
+msgstr "依照每個遺物的建議（或你選擇直接開啟的判斷）：完整出售較划算的就出售，精煉的以精煉後價值減去每單位虛空光體 {threshold}p 計算，其餘開啟。每次開啟的結果都會有差異。完整出售時賣得慢的遺物不計入。"
 
 #. Status.
 #, fuzzy
@@ -18192,6 +18246,12 @@ msgstr "{count, plural, other {# 筆待檢查}}"
 msgctxt "gaming.ordersFine"
 msgid "all priced well"
 msgstr ""
+
+#. Orders heading line, after the listing count, while live prices are read.
+#, fuzzy
+msgctxt "gaming.ordersChecking"
+msgid "checking prices…"
+msgstr "正在查詢價格…"
 
 #. Button and X legend.
 #. Max 24 characters.

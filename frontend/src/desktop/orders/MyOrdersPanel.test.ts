@@ -235,6 +235,51 @@ describe('MyOrdersPanel listing health', () => {
     expect(rail).not.toMatch(/live prices from/);
   });
 
+  // Native answers a failed read per listing, so an outage still ends the check.
+  it.each([['all', 2], ['some', 1]] as const)('desktop: a live check that could not read %s prices is not reported as a clean result', async (_, missing) => {
+    installTauri(vi.fn(async (cmd: string, args: { queries: object[] }) => cmd === 'live_top_prices'
+      ? args.queries.map((q, i) => ({ ...q, sells: [], buys: [], low_sell: null, top_buy: null, error: i < missing ? 'timed out' : null })) : verdictsInvoke(judged({}))(cmd)), undefined);
+    const activity = new ActivityLog();
+    renderPanel({ transport: makeTransport(), activity });
+    await screen.findByText('Primed Flow');
+    await fireEvent.click(screen.getByRole('button', { name: 'Check live' }));
+    const rail = () => document.querySelector('.orders .rail .exp')?.textContent;
+    await waitFor(() => expect(rail()).toContain(`Live prices are missing for ${missing} listing`));
+    expect(rail()).not.toMatch(/no issues/);
+    expect(activity.current).toMatchObject({ label: `${missing} live price${missing === 1 ? '' : 's'} missing`, tone: 'bad' });
+    expect(screen.getAllByText('live price not read')).toHaveLength(missing);
+  });
+
+  it('desktop: an unread listing keeps its snapshot hint with the snapshot\'s age, and says so beside a quantity issue', async () => {
+    installTauri(vi.fn(async (cmd: string, args: { queries: object[] }) => cmd === 'live_top_prices'
+      ? args.queries.map((q) => ({ ...q, sells: [], buys: [], low_sell: null, top_buy: null, error: 'timed out' })) : verdictsInvoke(EXCESS)(cmd)), undefined);
+    const market = { items: { primed_flow: { price_basis: 'unit', low5_avg: 5, avg: 5, low_sell: 5, median_now: 5, median_90d: 5, top_buy: 0, vol: 40, ratio: 1, buys: 0, sells: 9 } }, catalog: {}, set_to_parts: {} };
+    renderPanel({ transport: makeTransport(), market: market as never, marketStaleness: '3 h ago' });
+    const row = (name: string) => screen.getByText(name).closest('tr')!.textContent;
+    await waitFor(() => expect(row('Primed Flow')).toContain('may be above market'));
+    await fireEvent.click(screen.getAllByRole('button', { name: 'Check live' })[0]!);
+    await waitFor(() => expect(row('Ash Prime Blueprint')).toMatch(/×3 → ×2.*live price not read/s));
+    const rail = document.querySelector('.orders .rail .exp')!.textContent;
+    expect(rail).toContain('Live prices are missing for 2 listings');
+    expect(rail, 'no live price was read, so none has a time').not.toMatch(/live prices from/);
+    expect(row('Primed Flow')).toContain('may be above market');
+    expect(row('Primed Flow')).not.toContain('live price not read');
+    expect(screen.getByText(/last market snapshot \(updated 3 h ago\)/)).toBeTruthy();
+  });
+
+  it('desktop: a price the player\'s rule has no figure for is not reported as a clean result', async () => {
+    installTauri(vi.fn(async (cmd: string, args: { queries: object[] }) => cmd === 'live_top_prices'
+      ? args.queries.map((q) => ({ ...q, sells: [20], buys: [], low_sell: 20, top_buy: null, error: null })) : verdictsInvoke(judged({}))(cmd)), undefined);
+    const activity = new ActivityLog();
+    renderPanel({ transport: makeTransport(), activity, healthPrefs: { rule: { basis: 'median-90d', offset: 0 }, tolerance: 0, muted: [] } });
+    await screen.findByText('Primed Flow');
+    await fireEvent.click(screen.getByRole('button', { name: 'Check live' }));
+    await waitFor(() => expect(document.querySelector('.orders .rail .exp')?.textContent).toMatch(/2 have no price to compare · live prices from \d/));
+    expect(document.querySelector('.orders .rail .exp')?.textContent).not.toMatch(/no issues/);
+    expect(activity.current?.label).toBe('2 prices not judged');
+    expect(screen.getAllByText('no price to compare')).toHaveLength(2);
+  });
+
   it('desktop: Check live asks for each sell listing\'s tier and Reprice matches the lowest other ask', async () => {
     const invoke = vi.fn(async (cmd: string, args: { queries: Array<{ slug: string; rank: number; subtype: string | null }> }) => {
       if (cmd !== 'live_top_prices') return null;
