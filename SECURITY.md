@@ -174,7 +174,7 @@ The product crosses the following trust boundaries:
 - **Relic reward screenshots stay local and ephemeral.** The overlay is off by
   default. After the user enables it, a reward log marker or retry shortcut
   captures the Warframe window (in Steam Gaming Mode through gamescope's
-  temporary file, deleted once read), crops the reward band, and runs
+  temporary file, deleted once read or when it arrives too late to use), crops the reward band, and runs
   Tesseract OCR in-process: the bundled English model, or for another game
   language a `tessdata_fast` 4.1.0 model downloaded once from Tesseract's
   release and loaded only when its pinned size and SHA-256 match. That download
