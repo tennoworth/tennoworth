@@ -253,7 +253,7 @@ async function openGamingHidden(page: Page, before = async () => {}) {
   await rememberOrders(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?preview-desktop&gaming&sample');
-  await expect(page.getByRole('button', { name: 'List Primed Flow on WFM' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'List Primed Flow · rank 0 on WFM' })).toBeFocused();
   await before();
   await page.evaluate(() => { (window as any).asked.asks = { pyrana_prime_set: 10 }; });
   for (const name of ['Arcane A', 'Arcane B', 'Arcane C', 'Arcane D']) await website(page, 'add', name.toLowerCase().replace(' ', '_'), 1, { name, visible: false });
@@ -351,7 +351,7 @@ for (const theme of ['light', 'dark'] as const) test(`${theme} Gaming Mode names
   await page.emulateMedia({ colorScheme: theme });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?preview-desktop&gaming&sample');
-  const pick = page.getByRole('button', { name: 'List Primed Flow on WFM' });
+  const pick = page.getByRole('button', { name: 'List Primed Flow · rank 0 on WFM' });
   await expect(pick).toBeFocused();
   await website(page, 'add', 'arcane_energize', 1, { name: 'Arcane Energize', visible: false });
   await reread(page);

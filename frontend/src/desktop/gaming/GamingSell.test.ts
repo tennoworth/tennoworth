@@ -59,6 +59,23 @@ it('quotes only the copies beyond a set that sells better whole', () => {
   expect(screen.getByText(/1 pick · 15p/)).toBeTruthy();
 });
 
+// Two rows of one item differ by its rank, size or version alone, and have
+// different prices; #848 lists weapon parts as the version the player holds.
+it.each([
+  [{ rank: 0 }, { rank: 5 }, 'rank 0', 'rank 5'],
+  [{ variant: 'small' }, { variant: 'large' }, 'small', 'large'],
+  [{ variant: 'blueprint' }, { variant: 'crafted' }, 'blueprint', 'crafted'],
+])('names two rows of one item apart: %o and %o', (first, second, one, two) => {
+  const results = [{ ...row, ...first }, { ...row, ...second, key: 'k2', low_sell: 60, clearing_price: 60 }];
+  render(GamingSell, { props: { ...props, results } });
+  for (const tier of [one, two]) {
+    const pick = screen.getByRole('button', { name: `List Cheap Mod · ${tier} on WFM` });
+    expect(pick.querySelector('.gm-name')!.textContent).toBe(`Cheap Mod · ${tier}`);
+    // The picture viewer opens the item, whichever row it was opened from.
+    expect(pick.dataset.itemName).toBe('Cheap Mod');
+  }
+});
+
 // Without the advisor, picks include rows it would hold; the pad layout says
 // so with Retry, as the desktop layout does.
 it('says when the prime calendar advice failed and retries it', async () => {

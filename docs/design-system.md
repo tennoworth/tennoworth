@@ -1803,7 +1803,9 @@ persists (`layout`).
   `--rail-hover`.
 - A pick in Sell now leads with what its copies are worth, the Stack value Sell
   shows; the line under it gives the count and the price the listing starts at
-  ("×4 · lists at 8p each"), which follows the player's price rule.
+  ("×4 · lists at 8p each"), which follows the player's price rule. The rank,
+  fish size or blueprint or crafted version follows the name in muted text and
+  in the row's accessible name, as in the Sell table.
 - Orders never opens a sign-in dialog, which would hold the pad on a section
   the player is stepping through. A locked session is opened quietly once per
   session; if that fails, the section says so and offers Unlock (the default

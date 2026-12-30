@@ -65,7 +65,7 @@ test('dismissing the skipped-page notice puts the cursor on the first pick', asy
   await page.setViewportSize({ width: 1280, height: 800 });
   await storedSettings(page, { view: 'meta', 'failed-start': 'meta' });
   await page.goto('/?preview-desktop&gaming&sample');
-  const pick = page.getByRole('button', { name: 'List Primed Flow on WFM' });
+  const pick = page.getByRole('button', { name: 'List Primed Flow · rank 0 on WFM' });
   await expect(pick).toBeVisible();
   await expect(page.getByRole('button', { name: /List all picks/ })).toBeVisible();
   await page.getByRole('button', { name: 'Dismiss' }).focus();
