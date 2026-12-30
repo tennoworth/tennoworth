@@ -10,7 +10,7 @@ const reread = (page: Page) => page.evaluate(() => (window as any).nativeEvent('
 
 /** Sends the Primed Flow pick: every free copy, unless `quantity` says fewer. */
 async function send(page: Page, quantity?: number) {
-  await page.getByRole('button', { name: 'List Primed Flow on WFM' }).click();
+  await page.getByRole('button', { name: 'List Primed Flow · rank 0 on WFM' }).click();
   const review = page.getByRole('dialog');
   if (quantity) await review.getByRole('spinbutton', { name: /^Quantity/ }).fill(String(quantity));
   await review.getByRole('button', { name: /^Send \d+ listings?$/ }).click();
@@ -24,13 +24,13 @@ test('listing every free copy leaves a way in Sell to show it to buyers', async 
   await rememberOrders(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?preview-desktop&sample');
-  await expect(page.getByRole('button', { name: 'List Primed Flow on WFM' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'List Primed Flow · rank 0 on WFM' })).toBeVisible();
   await expect(line(page)).toHaveCount(0);
   const before = await page.evaluate(() => (window as any).asked.fetch_orders);
   await send(page);
   // No copy is free, so the pick and its receipt are gone.
   await expect(page.locator('.rs.receipt')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'List Primed Flow on WFM' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'List Primed Flow · rank 0 on WFM' })).toHaveCount(0);
   await expect(line(page)).toContainText('1 listing is hidden from buyers');
   await expect(line(page)).toContainText('Primed Flow ×6 at 30p');
   await page.screenshot({ path: testInfo.outputPath('hidden-line.png') });
@@ -46,7 +46,7 @@ test('listing every free copy leaves a way in Sell to show it to buyers', async 
 test('a listing the player hides, or keeps hidden, is not brought up again', async ({ page }) => {
   await rememberOrders(page);
   await page.goto('/?preview-desktop&sample');
-  await expect(page.getByRole('button', { name: 'List Primed Flow on WFM' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'List Primed Flow · rank 0 on WFM' })).toBeVisible();
   await open(page, /^My orders/);
   await page.getByRole('button', { name: 'ON: Pyrana Prime Set is visible to buyers' }).click();
   await expect(page.getByRole('button', { name: /^OFF: Pyrana Prime Set/ })).toBeVisible();
@@ -75,7 +75,7 @@ test('a listing the player hides, or keeps hidden, is not brought up again', asy
 test('a listing that could not be shown stays on the line with the reason', async ({ page }, testInfo) => {
   await rememberOrders(page);
   await page.goto('/?preview-desktop&sample');
-  await expect(page.getByRole('button', { name: 'List Primed Flow on WFM' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'List Primed Flow · rank 0 on WFM' })).toBeVisible();
   await website(page, 'add', 'arcane_energize', 1, { name: 'Arcane Energize', visible: false });
   await website(page, 'add', 'primed_flow', 1, { visible: false });
   await reread(page);
@@ -107,7 +107,7 @@ test('the line says nothing while the listings are not known', async ({ page }) 
 test('My orders opens on the hidden listings when the line cannot name them all', async ({ page }, testInfo) => {
   await rememberOrders(page);
   await page.goto('/?preview-desktop&sample');
-  await expect(page.getByRole('button', { name: 'List Primed Flow on WFM' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'List Primed Flow · rank 0 on WFM' })).toBeVisible();
   for (const name of ['Arcane A', 'Arcane B', 'Arcane C', 'Arcane D']) await website(page, 'add', name.toLowerCase().replace(' ', '_'), 1, { name, visible: false });
   await reread(page);
   await expect(line(page)).toContainText('4 listings are hidden from buyers');
@@ -135,7 +135,7 @@ const shown = (page: Page) => page.evaluate(() => (window as any).asked.shown);
 test('a listing the scan proves wrong is left to My orders, also when that is learned at the press', async ({ page }) => {
   await rememberOrders(page);
   await page.goto('/?preview-desktop&sample');
-  await expect(page.getByRole('button', { name: 'List Primed Flow on WFM' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'List Primed Flow · rank 0 on WFM' })).toBeVisible();
   await website(page, 'add', 'sold_one', 1, { name: 'Sold One', visible: false });
   await website(page, 'add', 'good_one', 1, { name: 'Good One', visible: false });
   await setVerdicts(page, { 'web-sold_one': wrong('not_owned') });
@@ -153,7 +153,7 @@ test('a listing the scan proves wrong is left to My orders, also when that is le
 test('a press shows nothing whose price is not the one on the line', async ({ page }) => {
   await rememberOrders(page);
   await page.goto('/?preview-desktop&sample');
-  await expect(page.getByRole('button', { name: 'List Primed Flow on WFM' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'List Primed Flow · rank 0 on WFM' })).toBeVisible();
   await website(page, 'add', 'one', 1, { name: 'One', rank: 5, visible: false });
   await website(page, 'add', 'two', 1, { name: 'Two', visible: false });
   await reread(page);
@@ -169,7 +169,7 @@ test('a press shows nothing whose price is not the one on the line', async ({ pa
 test('nothing is offered before the listings are checked against the scan', async ({ page }) => {
   await rememberOrders(page);
   await page.goto('/?preview-desktop&sample');
-  await expect(page.getByRole('button', { name: 'List Primed Flow on WFM' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'List Primed Flow · rank 0 on WFM' })).toBeVisible();
   await setVerdicts(page, 'pending');
   await website(page, 'add', 'one', 1, { name: 'One', visible: false });
   await reread(page);
@@ -186,7 +186,7 @@ test('nothing is offered before the listings are checked against the scan', asyn
 test('a hide the market did not answer is still the player\'s own', async ({ page }) => {
   await rememberOrders(page);
   await page.goto('/?preview-desktop&sample');
-  await expect(page.getByRole('button', { name: 'List Primed Flow on WFM' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'List Primed Flow · rank 0 on WFM' })).toBeVisible();
   await open(page, /^My orders/);
   await page.evaluate(() => { (window as any).asked.timeout = true; });
   await page.getByRole('button', { name: 'ON: Pyrana Prime Set is visible to buyers' }).click();
@@ -216,7 +216,7 @@ test('a receipt on screen says it already; the line speaks once it does not', as
 test('losing the scan\'s word takes Make visible away, and a failed press reads the orders once', async ({ page }) => {
   await rememberOrders(page);
   await page.goto('/?preview-desktop&sample');
-  await expect(page.getByRole('button', { name: 'List Primed Flow on WFM' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'List Primed Flow · rank 0 on WFM' })).toBeVisible();
   await website(page, 'add', 'one', 1, { name: 'One', visible: false });
   await reread(page);
   const press = line(page).getByRole('button', { name: 'Make visible' });
@@ -237,7 +237,7 @@ test('losing the scan\'s word takes Make visible away, and a failed press reads 
 test('a resumed batch that adds copies brings a kept listing back', async ({ page }) => {
   await rememberOrders(page);
   await page.goto('/?preview-desktop&sample=batch-pending');
-  await expect(page.getByRole('button', { name: 'List Primed Flow on WFM' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'List Primed Flow · rank 0 on WFM' })).toBeVisible();
   await website(page, 'remove', 'primed_flow');
   await website(page, 'add', 'primed_flow', 1, { visible: false });
   await reread(page);

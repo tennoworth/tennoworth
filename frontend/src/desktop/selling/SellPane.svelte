@@ -2,6 +2,7 @@
   import ResultsTable from './ResultsTable.svelte';
   import SlowToSell from '../../ui/SlowToSell.svelte';
   import Select from '../../ui/Select.svelte';
+  import { tierText } from '../../ui/format';
   import { HIDE_RANKED_OFF, PRESET_NAMES, type PresetName } from '../../domain/presets';
   import { MAX_PLAN_ITEMS } from '../../domain/limits';
   import type { NoPicks } from './sell-workspace.svelte';
@@ -519,20 +520,21 @@
 
 {#snippet pickActionsCell(p: SellRow)}
   {const listed = $derived(listedReceipt(p))}
+  {const label = $derived([p.name, tierText(p.rank, p.variant)].filter(Boolean).join(' · '))}
   {#if isSnoozed(p)}
-    <span class="pick-actions"><button type="button" class="pick-list" data-pick={p.key ?? p.slug} onclick={() => undoSnooze(p.key ?? p.slug)} aria-label={t('sell.undoHiding', { item: p.name })}>{t('sell.undo')}</button></span>
+    <span class="pick-actions"><button type="button" class="pick-list" data-pick={p.key ?? p.slug} onclick={() => undoSnooze(p.key ?? p.slug)} aria-label={t('sell.undoHiding', { item: label })}>{t('sell.undo')}</button></span>
   {:else if listed}
     <span class="pick-actions">
-      {#if listed.visible === false && listed.orderId && onmakevisible}<button type="button" class="pick-list" data-pick={p.key ?? p.slug} onclick={() => void showListed(p, listed)} aria-label={t('sell.makeVisibleLabel', { item: p.name })}>{t('sell.makeVisible')}</button>{/if}
+      {#if listed.visible === false && listed.orderId && onmakevisible}<button type="button" class="pick-list" data-pick={p.key ?? p.slug} onclick={() => void showListed(p, listed)} aria-label={t('sell.makeVisibleLabel', { item: label })}>{t('sell.makeVisible')}</button>{/if}
     </span>
   {:else}
   <span class="pick-actions">
-    <button class="pick-list" data-pick={p.key ?? p.slug} disabled={!calculationReady || !canList} title={!canList ? listBlock?.reason : undefined} onclick={() => { if (calculationReady && canList) openListingFlow(p); }} aria-label={t('sell.listItem', { item: p.name })}>{t('sell.list')}</button>
+    <button class="pick-list" data-pick={p.key ?? p.slug} disabled={!calculationReady || !canList} title={!canList ? listBlock?.reason : undefined} onclick={() => { if (calculationReady && canList) openListingFlow(p); }} aria-label={t('sell.listItem', { item: label })}>{t('sell.list')}</button>
     <button
       type="button"
       class="pick-snooze"
       onclick={() => snoozePick(p.key ?? p.slug)}
-      aria-label={t('sell.hideItem', { item: p.name })}
+      aria-label={t('sell.hideItem', { item: label })}
       title={t('sell.hideForSession')}
     >×</button>
   </span>
