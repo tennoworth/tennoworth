@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import published from '../../public/announcements.json' with { type: 'json' };
+import { marketFile, ownInLargeSample } from './market-file';
 
 // Focus is never dropped to the page: each control that removes, hides or
 // disables itself hands focus on, and keyboard-only paths work end to end.
@@ -137,6 +138,14 @@ test('dismissing an order error returns focus to its price, not to a fading toas
 });
 
 test('Sell tag list closes on Escape from a tag, and a row badge list opens by its button', async ({ page }) => {
+  // A vaulted set well above its usual price says Sell now beside its name,
+  // which leaves its Set and Vaulted tags one place.
+  await marketFile(page, (market) => {
+    const price = (plat: number, usual = plat) => ({ avg: plat, low_sell: plat, low5_avg: plat, low20_avg: plat, top_buy: plat - 2, median_now: plat, median_90d: usual, medians_7d: Array(7).fill(plat), donch_top_90d: plat, donch_bot_90d: usual / 2, vol: 80, vol_28d: 50, buys: 5, sells: 20, ratio: 0.25 });
+    for (const part of ['blueprint', 'blade', 'handle']) ownInLargeSample(market, `guandao_prime_${part}`, price(8));
+    Object.assign(market.items.guandao_prime_set!, price(60, 50));
+    market.vault_status.guandao_prime_set = 'vaulted';
+  });
   await shell(page, 'large');
   const more = page.locator('.tagchips > button.tags-more');
   await more.focus();
@@ -147,7 +156,7 @@ test('Sell tag list closes on Escape from a tag, and a row badge list opens by i
   await expect(more).toBeFocused();
 
   await page.locator('.presets-row button', { hasText: 'Sets' }).click();
-  const badge = page.locator('.badge-overflow-btn').first();
+  const badge = page.locator('.fit-planned tbody tr', { hasText: 'Guandao Prime Set' }).locator('.badge-overflow-btn');
   await badge.scrollIntoViewIfNeeded();
   await badge.focus();
   await page.keyboard.press('Enter');
