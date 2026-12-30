@@ -54,6 +54,45 @@ After editing, run `bun scripts/release.ts app-notes`. Release checks and fronte
 builds reject a stale bundle. Historical releases through 0.7.1 keep their original
 format; the app explicitly identifies incomplete coverage for older upgrades.
 
+## 0.10.121 - 2026-12-30
+
+# 🔖 TennoWorth Desktop 0.10.121
+
+TennoWorth Desktop 0.10.121 is ready.
+
+This release is for everyone who sells with TennoWorth, and most of all for anyone who listed Cinta, Ambassador or Ghoulsaw parts. Those could go up as the wrong version. The app also stops calling prices good before it has checked them. Scan once after updating.
+
+## Changelog (10)
+
+### Selling
+
+- **Weapon parts are listed as the version you hold** Some parts sell both as a blueprint and as the built part, and the app could list the wrong one. It now reads which one you have, shows it after the name and prices it that way. If you hold one of these parts, listing waits until you scan again. <!-- app-note {"id":"part-version-listed","kind":"fixed"} -->
+- **Check your old listings of eight parts** If you listed any of these from the app, check on warframe.market that the listing says blueprint or crafted correctly: Cinta Upper Limb, Lower Limb, Grip and String, Ambassador Barrel, Receiver and Stock, and Ghoulsaw Blade. The app does not correct old listings. <!-- app-note {"id":"check-part-listings","kind":"action"} -->
+- **Trade Session shows estimates before you sign in** It said 0 listings and nothing to list, beside a Sell view full of items. It now plans a batch from the same estimates as Sell and says that they are estimates. <!-- app-note {"id":"trade-session-estimates","kind":"fixed"} -->
+- **Trade Session sells mods that have an Atragraph card** Serration, Vitality, Streamline and others were left out. They are listed as the regular card, and live prices no longer mix the two cards. <!-- app-note {"id":"atragraph-regular-card","kind":"fixed"} -->
+
+### My orders
+
+- **Each listing is compared with its own version** A radiant relic is no longer told to match the intact price, nor a crafted part the price of its blueprint. <!-- app-note {"id":"orders-own-version-price","kind":"fixed"} -->
+- **Missing live prices are no longer called no issues** My orders says how many prices warframe.market did not answer for, and which listings they belong to. The check also works with more than 100 listings. <!-- app-note {"id":"orders-missing-prices","kind":"fixed"} -->
+
+### Relics
+
+- **Relics that hardly sell are counted apart** They carry the Slow to sell label, and the Expected total shows them separately as what you get if they sell. The reasons also stay readable in a small window. <!-- app-note {"id":"slow-relics-apart","kind":"improved"} -->
+
+### Gaming Mode
+
+- **See how old your scan is** Gaming Mode shows the scan's age, warns about old prices and says when a scan failed. All priced well appears only after a live check, and Sell names the rank or version of each item. <!-- app-note {"id":"gaming-mode-scan-age","kind":"improved"} -->
+- **Late screenshots are deleted on Steam Deck** A screenshot for the relic overlay that arrived too late could stay in the temporary folder until the next one. It is now removed. <!-- app-note {"id":"gaming-mode-late-screenshot","kind":"fixed","platforms":["linux"]} -->
+
+### Feedback
+
+- **See how your report is handled** A link beside Send opens a page on who can read a private report, how long it is kept, and the outside AI service that may summarize it. <!-- app-note {"id":"report-handling-link","kind":"improved"} -->
+
+## Updating
+
+TennoWorth checks for updates automatically at launch and every 30 minutes while it is open. Downloads for Windows and Linux, including Steam Deck, are available in the assets below.
+
 ## 0.10.120 - 2026-12-29
 
 # ❄️ TennoWorth Desktop 0.10.120

@@ -1,5 +1,5 @@
 {
-  "version": "0.10.120",
+  "version": "0.10.121",
   "coverage_since": "0.7.1",
   "releases": [
     {
@@ -3636,6 +3636,121 @@
           "kind": "improved",
           "title": "A page that says what support pays for",
           "body": "The support link opens a page on tennoworth.app. The app now asks at most once a year, and nothing is locked behind it.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        }
+      ]
+    },
+    {
+      "version": "0.10.121",
+      "date": "2026-12-30",
+      "changes": [
+        {
+          "id": "part-version-listed",
+          "kind": "fixed",
+          "title": "Weapon parts are listed as the version you hold",
+          "body": "Some parts sell both as a blueprint and as the built part, and the app could list the wrong one. It now reads which one you have, shows it after the name and prices it that way. If you hold one of these parts, listing waits until you scan again.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "check-part-listings",
+          "kind": "action",
+          "title": "Check your old listings of eight parts",
+          "body": "If you listed any of these from the app, check on warframe.market that the listing says blueprint or crafted correctly: Cinta Upper Limb, Lower Limb, Grip and String, Ambassador Barrel, Receiver and Stock, and Ghoulsaw Blade. The app does not correct old listings.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "trade-session-estimates",
+          "kind": "fixed",
+          "title": "Trade Session shows estimates before you sign in",
+          "body": "It said 0 listings and nothing to list, beside a Sell view full of items. It now plans a batch from the same estimates as Sell and says that they are estimates.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "atragraph-regular-card",
+          "kind": "fixed",
+          "title": "Trade Session sells mods that have an Atragraph card",
+          "body": "Serration, Vitality, Streamline and others were left out. They are listed as the regular card, and live prices no longer mix the two cards.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "orders-own-version-price",
+          "kind": "fixed",
+          "title": "Each listing is compared with its own version",
+          "body": "A radiant relic is no longer told to match the intact price, nor a crafted part the price of its blueprint.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "orders-missing-prices",
+          "kind": "fixed",
+          "title": "Missing live prices are no longer called no issues",
+          "body": "My orders says how many prices warframe.market did not answer for, and which listings they belong to. The check also works with more than 100 listings.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "slow-relics-apart",
+          "kind": "improved",
+          "title": "Relics that hardly sell are counted apart",
+          "body": "They carry the Slow to sell label, and the Expected total shows them separately as what you get if they sell. The reasons also stay readable in a small window.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "gaming-mode-scan-age",
+          "kind": "improved",
+          "title": "See how old your scan is",
+          "body": "Gaming Mode shows the scan's age, warns about old prices and says when a scan failed. All priced well appears only after a live check, and Sell names the rank or version of each item.",
+          "platforms": [
+            "windows",
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "gaming-mode-late-screenshot",
+          "kind": "fixed",
+          "title": "Late screenshots are deleted on Steam Deck",
+          "body": "A screenshot for the relic overlay that arrived too late could stay in the temporary folder until the next one. It is now removed.",
+          "platforms": [
+            "linux"
+          ],
+          "supersedes": []
+        },
+        {
+          "id": "report-handling-link",
+          "kind": "improved",
+          "title": "See how your report is handled",
+          "body": "A link beside Send opens a page on who can read a private report, how long it is kept, and the outside AI service that may summarize it.",
           "platforms": [
             "windows",
             "linux"
