@@ -62,7 +62,7 @@ TennoWorth Desktop 0.10.121 is ready.
 
 This release is for everyone who sells with TennoWorth, and most of all for anyone who listed Cinta, Ambassador or Ghoulsaw parts. Those could go up as the wrong version. The app also stops calling prices good before it has checked them. Scan once after updating.
 
-## Changelog (10)
+## Changelog (11)
 
 ### Selling
 
@@ -84,6 +84,10 @@ This release is for everyone who sells with TennoWorth, and most of all for anyo
 
 - **See how old your scan is** Gaming Mode shows the scan's age, warns about old prices and says when a scan failed. All priced well appears only after a live check, and Sell names the rank or version of each item. <!-- app-note {"id":"gaming-mode-scan-age","kind":"improved"} -->
 - **Late screenshots are deleted on Steam Deck** A screenshot for the relic overlay that arrived too late could stay in the temporary folder until the next one. It is now removed. <!-- app-note {"id":"gaming-mode-late-screenshot","kind":"fixed","platforms":["linux"]} -->
+
+### Linux
+
+- **Updated Linux system libraries** Another program on your PC could cut TennoWorth off from system messages or make it use a lot of memory. The new versions fix that. <!-- app-note {"id":"zbus-5-19-2","kind":"fixed","platforms":["linux"]} -->
 
 ### Feedback
 
