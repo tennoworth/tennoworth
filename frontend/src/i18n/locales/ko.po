@@ -9867,9 +9867,10 @@ msgstr "로컬 화면 인식 사용"
 
 #. Setting help.
 #, fuzzy
+#| msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
 msgctxt "settings.recognitionHelp"
-msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
-msgstr "보상 이벤트나 다시 시도 단축키 이후에만 캡처합니다. 화면은 메모리에만 머물고 업로드되지 않습니다."
+msgid "Captures only after a reward event or your retry shortcut. Captures are never uploaded, and none are kept unless you turn on local diagnostics."
+msgstr "보상 이벤트나 다시 시도 단축키 이후에만 캡처합니다. 캡처는 절대 업로드되지 않으며, 로컬 진단을 켜지 않는 한 저장되지 않습니다."
 
 #. Group heading.
 #, fuzzy

@@ -9867,9 +9867,10 @@ msgstr "啟用本機畫面辨識"
 
 #. Setting help.
 #, fuzzy
+#| msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
 msgctxt "settings.recognitionHelp"
-msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
-msgstr "只在獎勵事件或你按下重試快速鍵後擷取。畫面只保留在記憶體中，絕不會上傳。"
+msgid "Captures only after a reward event or your retry shortcut. Captures are never uploaded, and none are kept unless you turn on local diagnostics."
+msgstr "只在獎勵事件或你按下重試快速鍵後擷取。擷取的畫面絕不會上傳，除非你開啟本機診斷，否則也不會保留任何畫面。"
 
 #. Group heading.
 #, fuzzy

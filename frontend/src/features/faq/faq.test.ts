@@ -4,6 +4,10 @@ import { EN } from '../../i18n/en';
 import { TRANSLATED } from '../../i18n/languages';
 import { parsePo } from '../../i18n/po';
 
+it('gives the same answer beside the overlay setting', () => {
+  expect(EN['settings.recognitionHelp'].text).toMatch(/never uploaded, and none are kept unless you turn on local diagnostics/);
+});
+
 // Players decide whether to turn the overlay on from this answer. It sends
 // them to the setting that keeps captures, so it names that setting as
 // Settings does, in every language.

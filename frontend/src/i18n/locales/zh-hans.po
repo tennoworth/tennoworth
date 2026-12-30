@@ -9867,9 +9867,10 @@ msgstr "启用本地屏幕识别"
 
 #. Setting help.
 #, fuzzy
+#| msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
 msgctxt "settings.recognitionHelp"
-msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
-msgstr "仅在奖励事件发生或你按下重试快捷键后截图。画面只保留在内存中，绝不会上传。"
+msgid "Captures only after a reward event or your retry shortcut. Captures are never uploaded, and none are kept unless you turn on local diagnostics."
+msgstr "仅在奖励事件发生或你按下重试快捷键后截图。截图绝不会上传，除非你开启本地诊断，否则也不会保留任何截图。"
 
 #. Group heading.
 #, fuzzy

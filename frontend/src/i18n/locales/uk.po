@@ -9867,9 +9867,10 @@ msgstr "Увімкнути локальне розпізнавання екра�
 
 #. Setting help.
 #, fuzzy
+#| msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
 msgctxt "settings.recognitionHelp"
-msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
-msgstr "Знімки робляться лише після події нагороди або за вашим скороченням повтору. Кадри зберігаються в пам’яті й ніколи не вивантажуються."
+msgid "Captures only after a reward event or your retry shortcut. Captures are never uploaded, and none are kept unless you turn on local diagnostics."
+msgstr "Знімки робляться лише після події нагороди або за вашим скороченням повтору. Вони ніколи не надсилаються й не зберігаються, якщо ви не ввімкнете локальну діагностику."
 
 #. Group heading.
 #, fuzzy

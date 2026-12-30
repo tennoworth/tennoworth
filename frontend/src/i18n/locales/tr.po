@@ -9867,9 +9867,10 @@ msgstr "Yerel ekran tanımayı etkinleştir"
 
 #. Setting help.
 #, fuzzy
+#| msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
 msgctxt "settings.recognitionHelp"
-msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
-msgstr "Yalnızca bir ödül olayından veya yeniden deneme kısayolundan sonra yakalar. Kareler bellekte kalır ve asla yüklenmez."
+msgid "Captures only after a reward event or your retry shortcut. Captures are never uploaded, and none are kept unless you turn on local diagnostics."
+msgstr "Yalnızca bir ödül olayından veya yeniden deneme kısayolundan sonra yakalar. Görüntüler asla yüklenmez ve yerel tanılamayı açmadığın sürece hiçbiri saklanmaz."
 
 #. Group heading.
 #, fuzzy

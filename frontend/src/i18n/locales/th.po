@@ -9867,9 +9867,10 @@ msgstr "เปิดใช้การจดจำหน้าจอในเค
 
 #. Setting help.
 #, fuzzy
+#| msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
 msgctxt "settings.recognitionHelp"
-msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
-msgstr "จับภาพเฉพาะหลังเหตุการณ์รางวัลหรือคีย์ลัดลองใหม่ของคุณ ภาพอยู่ในหน่วยความจำและไม่ถูกอัปโหลดเลย"
+msgid "Captures only after a reward event or your retry shortcut. Captures are never uploaded, and none are kept unless you turn on local diagnostics."
+msgstr "จับภาพเฉพาะหลังเหตุการณ์รางวัลหรือคีย์ลัดลองใหม่ของคุณ ภาพไม่ถูกอัปโหลดเลย และไม่มีการเก็บภาพไว้ เว้นแต่คุณจะเปิดการวินิจฉัยในเครื่อง"
 
 #. Group heading.
 #, fuzzy

@@ -9867,9 +9867,10 @@ msgstr "Activar el reconocimiento local de pantalla"
 
 #. Setting help.
 #, fuzzy
+#| msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
 msgctxt "settings.recognitionHelp"
-msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
-msgstr "Solo captura tras un evento de recompensa o tu atajo de reintento. Las imágenes se quedan en memoria y nunca se suben."
+msgid "Captures only after a reward event or your retry shortcut. Captures are never uploaded, and none are kept unless you turn on local diagnostics."
+msgstr "Solo captura tras un evento de recompensa o tu atajo de reintento. Las capturas nunca se suben y no se guarda ninguna, salvo que actives los diagnósticos locales."
 
 #. Group heading.
 #, fuzzy

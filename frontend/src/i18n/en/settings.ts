@@ -58,7 +58,7 @@ export const SETTINGS = {
   'settings.previewOverlay': m('Preview overlay', 'Button.'),
   'settings.scanRewards': m('Scan reward screen now', 'Button.'),
   'settings.recognition': m('Enable local screen recognition', 'Setting.'),
-  'settings.recognitionHelp': m('Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded.', 'Setting help.'),
+  'settings.recognitionHelp': m('Captures only after a reward event or your retry shortcut. Captures are never uploaded, and none are kept unless you turn on local diagnostics.', 'Setting help.'),
   'settings.detection': m('Detection', 'Group heading.'),
   'settings.autoDetect': m('Automatic reward detection', 'Setting.'),
   'settings.autoDetectHelp': m('Watches EE.log for “Got rewards”.', 'Setting help. Keep EE.log and “Got rewards” as they are: they are the game log.'),

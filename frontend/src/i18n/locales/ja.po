@@ -9867,9 +9867,10 @@ msgstr "ローカルの画面認識を有効にする"
 
 #. Setting help.
 #, fuzzy
+#| msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
 msgctxt "settings.recognitionHelp"
-msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
-msgstr "報酬イベントの後か、再試行ショートカットを押したときだけキャプチャします。画像はメモリ上にのみ保持され、アップロードされることはありません。"
+msgid "Captures only after a reward event or your retry shortcut. Captures are never uploaded, and none are kept unless you turn on local diagnostics."
+msgstr "報酬イベントの後か、再試行ショートカットを押したときだけキャプチャします。キャプチャがアップロードされることはなく、ローカル診断をオンにしない限り保存されることもありません。"
 
 #. Group heading.
 #, fuzzy
