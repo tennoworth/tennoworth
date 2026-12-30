@@ -83,6 +83,17 @@ pub fn ranked_tags(tags: &[String]) -> bool {
     })
 }
 
+/// Whether market `tags` name an item Trade Session can list: a mod, an
+/// arcane, a part or a whole weapon.
+pub fn session_tags<'a>(tags: impl IntoIterator<Item = &'a str>) -> bool {
+    tags.into_iter().any(|tag| {
+        matches!(
+            tag,
+            "mod" | "arcane_enhancement" | "component" | "primary" | "secondary" | "melee"
+        )
+    })
+}
+
 /// Whether a complete scan without a count of `slug` means the player has
 /// none: the scan reads the section the item is kept in ([`scan_reads`] of
 /// its market `tags`) and can put a count against it, which takes a slug a DE

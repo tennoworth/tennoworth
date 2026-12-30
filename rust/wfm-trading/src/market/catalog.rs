@@ -70,23 +70,18 @@ fn parse_wfm_catalog(body: &serde_json::Value) -> Result<BTreeMap<String, WfmCat
                 .get("tags")
                 .and_then(|v| v.as_array())
                 .is_some_and(|tags| {
-                    tags.iter().filter_map(|v| v.as_str()).any(|tag| {
-                        matches!(
-                            tag,
-                            "mod"
-                                | "arcane_enhancement"
-                                | "component"
-                                | "primary"
-                                | "secondary"
-                                | "melee"
-                        )
-                    })
+                    market_domain::inventory::session_tags(tags.iter().filter_map(|v| v.as_str()))
                 });
+            // Listed as the regular card, which nearly every copy is.
+            let regular_mod = max_rank.is_some()
+                && subtypes
+                    .iter()
+                    .any(|s| s == market_domain::orders::REGULAR_MOD);
             let set_identity = slug.ends_with("_set")
                 && max_rank.is_none()
                 && it.get("setRoot").and_then(|v| v.as_bool()) == Some(true);
             let session_supported = (supported_tag || set_identity)
-                && subtypes.is_empty()
+                && (subtypes.is_empty() || regular_mod)
                 && it
                     .get("setRoot")
                     .is_none_or(|v| v.is_null() || v.as_bool() == Some(false) || set_identity)
@@ -192,6 +187,19 @@ mod tests {
             let catalog = parse_wfm_catalog(&serde_json::json!({"data":[row]})).unwrap();
             assert!(!catalog["item"].session_supported, "{key}");
         }
+    }
+
+    #[test]
+    fn a_mod_with_an_atragraph_card_is_supported_as_the_regular_one() {
+        let supported = |row: serde_json::Value| {
+            parse_wfm_catalog(&serde_json::json!({"data":[row]})).unwrap()["vitality"]
+                .session_supported
+        };
+        let mut row = serde_json::json!({"id":"v","slug":"vitality","tags":["mod"],"maxRank":10,
+            "subtypes":["atragraph","regular"]});
+        assert!(supported(row.clone()));
+        row["subtypes"] = serde_json::json!(["unrevealed", "revealed"]);
+        assert!(!supported(row));
     }
 
     #[test]

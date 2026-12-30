@@ -4556,6 +4556,18 @@ msgctxt "session.summary"
 msgid "{listings, plural, one {# listing} other {# listings}} · {total}p potential"
 msgstr "{listings, plural, one {# inserzione} other {# inserzioni}} · {total}p potenziali"
 
+#. Batch summary while the player's warframe.market listings are not checked, so the copies are estimates.
+#, fuzzy
+msgctxt "session.summaryEstimated"
+msgid "{listings, plural, one {# listing} other {# listings}} · {total}p estimated potential"
+msgstr "{listings, plural, one {# inserzione} other {# inserzioni}} · {total}p potenziali stimati"
+
+#. A batch's trades while the player's warframe.market listings are not checked.
+#, fuzzy
+msgctxt "session.tradeLineEstimated"
+msgid "{trades, plural, one {About # new trade} other {About # new trades}}"
+msgstr "{trades, plural, one {Circa # nuovo scambio} other {Circa # nuovi scambi}}"
+
 #. A batch's trades: those its added copies take, those of copies already on its listings, and the trades left today.
 #, fuzzy
 msgctxt "session.tradeLine"
@@ -4769,6 +4781,12 @@ msgstr "Perché questo"
 msgctxt "session.rowCounts"
 msgid "{sellable} confirmed sellable / {owned} owned · rank 0 where applicable"
 msgstr "{sellable} vendibili confermati / {owned} posseduti · rango 0 dove applicabile"
+
+#. Under an item name while the player's warframe.market listings are not checked.
+#, fuzzy
+msgctxt "session.rowCountsEstimated"
+msgid "{sellable} estimated sellable / {owned} owned · rank 0 where applicable"
+msgstr "{sellable} vendibili stimati / {owned} posseduti · rango 0 dove applicabile"
 
 #. Under a set name: its parts.
 #, fuzzy
@@ -9849,9 +9867,10 @@ msgstr "Attiva il riconoscimento locale dello schermo"
 
 #. Setting help.
 #, fuzzy
+#| msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
 msgctxt "settings.recognitionHelp"
-msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
-msgstr "Cattura solo dopo un evento di ricompensa o la tua scorciatoia di riprova. Le immagini restano in memoria e non vengono mai caricate."
+msgid "Captures only after a reward event or your retry shortcut. Captures are never uploaded, and none are kept unless you turn on local diagnostics."
+msgstr "Cattura solo dopo un evento di ricompensa o la tua scorciatoia di riprova. Le catture non vengono mai caricate e nessuna viene conservata, a meno che tu non attivi la diagnostica locale."
 
 #. Group heading.
 #, fuzzy
@@ -16794,11 +16813,12 @@ msgctxt "faq.reads.a2"
 msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only access to a plain file on your computer, the same thing WFInfo and AlecaFrame have done for years. The same log tells it which account is logged in and when to check a trade or scan again. When the app starts, it reads the latest game session’s log from its beginning, so trades you made before opening it still reach the Ledger. Chat lines are skipped, and the log itself never leaves your machine. If the log isn’t there yet, the app keeps looking for it, and trade detection is off until it appears."
 msgstr "Per il rilevamento degli scambi (il Registro), l’app <b>legge anche il log di testo del gioco</b> (<code>EE.log</code>, il file che scrive Warframe stesso): sola lettura di un file di testo sul tuo computer, come fanno da anni WFInfo e AlecaFrame. Lo stesso log le dice quale account ha effettuato l’accesso e quando controllare uno scambio o ripetere la scansione. All’avvio, l’app legge dall’inizio il log dell’ultima sessione di gioco, così anche gli scambi fatti prima di aprirla arrivano nel Registro. Le righe della chat vengono saltate e il log non lascia mai il tuo computer. Se il log non c’è ancora, l’app continua a cercarlo e il rilevamento degli scambi resta disattivato finché non compare."
 
-#. FAQ answer. Keep the tags and the technical names in <code>.
+#. FAQ answer. Keep the tags and the technical names in <code>. The bold words are the name of a setting; use the same words as that setting.
 #, fuzzy
+#| msgid "If you explicitly enable the relic reward overlay, a reward log line or your retry shortcut captures the Warframe window and runs English OCR locally. The frame is cropped and held only in memory - never saved or uploaded. The overlay can use the existing cached snapshot offline; optional live pricing sends only the matched public item slug to warframe.market."
 msgctxt "faq.reads.a3"
-msgid "If you explicitly enable the relic reward overlay, a reward log line or your retry shortcut captures the Warframe window and runs English OCR locally. The frame is cropped and held only in memory - never saved or uploaded. The overlay can use the existing cached snapshot offline; optional live pricing sends only the matched public item slug to warframe.market."
-msgstr "Se attivi esplicitamente l’overlay delle ricompense delle reliquie, una riga di ricompensa nel log o la tua scorciatoia di riprova cattura la finestra di Warframe ed esegue l’OCR in inglese in locale. L’immagine viene ritagliata e tenuta solo in memoria, mai salvata o caricata. L’overlay può usare offline l’istantanea in cache; i prezzi dal vivo facoltativi inviano a warframe.market solo lo slug pubblico dell’oggetto riconosciuto."
+msgid "The relic reward overlay is off until you enable it. While it is on, a reward line in the game’s log or your retry shortcut captures the Warframe window, and the app reads the reward names on your computer, in the game’s language (except Thai) or the one you choose in Settings. The app comes with the English reading model only; for another language it downloads that one model from the Tesseract project on GitHub. Captures are never uploaded, and the app keeps none unless you turn on <b>Save local recognition diagnostics</b> in Settings. While that is on, the last ten scans are kept on your computer until you clear them, and their pictures can show player names. The overlay can work offline from saved prices; live prices, which you can turn off, send warframe.market only the public names of the items it recognized."
+msgstr "L’overlay delle ricompense delle reliquie è disattivato finché non lo attivi. Quando è attivo, una riga di ricompensa nel log del gioco o la tua scorciatoia di riprova cattura la finestra di Warframe, e l’app legge i nomi delle ricompense sul tuo computer, nella lingua del gioco (tranne il thailandese) o in quella che scegli nelle Impostazioni. L’app include solo il modello di lettura inglese; per un’altra lingua scarica quel singolo modello dal progetto Tesseract su GitHub. Le catture non vengono mai caricate e l’app non ne conserva nessuna, a meno che tu non attivi <b>Salva la diagnostica locale del riconoscimento</b> nelle Impostazioni. Finché è attiva, le ultime dieci scansioni restano sul tuo computer finché non le cancelli, e le loro immagini possono mostrare nomi di giocatori. L’overlay può funzionare offline con i prezzi salvati; i prezzi dal vivo, che puoi disattivare, inviano a warframe.market solo i nomi pubblici degli oggetti riconosciuti."
 
 #. Question.
 #, fuzzy

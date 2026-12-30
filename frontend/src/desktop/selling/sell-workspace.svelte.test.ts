@@ -83,8 +83,8 @@ describe('sell workspace', () => {
       const scored = services.scoreInventoryNative.mock.calls.find((call) => (call as unknown[])[0] instanceof Map && ((call as unknown[])[0] as Map<string, unknown>).has('ash_prime_set|'));
       expect(((scored as unknown[] | undefined)?.[4] as Map<string, number> | undefined)?.get('ash_prime_set|')).toBe(1);
     });
-    expect(ws().availability.get('ash_prime_blueprint|')).toBe(1);
-    expect(ws().availability.get('ash_prime_chassis|')).toBe(1);
+    expect(ws().guidanceAvailability.get('ash_prime_blueprint|')).toBe(1);
+    expect(ws().guidanceAvailability.get('ash_prime_chassis|')).toBe(1);
   });
 
   // Sell's facts cap each part at its copies after the set split, 0 for a
@@ -99,7 +99,7 @@ describe('sell workspace', () => {
       expect(ws().sessionFacts.phase).toBe('done');
     });
     // The session run is handed the workspace's own availability map.
-    const session = services.scoreInventoryNative.mock.calls.find((call) => (call as unknown[])[4] === ws().availability) as unknown[];
+    const session = services.scoreInventoryNative.mock.calls.find((call) => (call as unknown[])[4] === ws().guidanceAvailability) as unknown[];
     expect((session[4] as Map<string, number>).get('ash_prime_blueprint|')).toBe(1);
     expect((session[4] as Map<string, number>).get('ash_prime_chassis|')).toBe(1);
   });
@@ -339,7 +339,7 @@ describe('sell workspace', () => {
       expect(services.scoreInventoryNative.mock.calls.some((call) => ((call as unknown[])[0] as Map<string, unknown>).has('ash_prime_set|'))).toBe(true);
       expect(ws().sessionFacts.phase).toBe('done');
     });
-    expect(services.scoreInventoryNative.mock.calls.filter((call) => (call as unknown[])[4] === ws().availability)).toHaveLength(1);
+    expect(services.scoreInventoryNative.mock.calls.filter((call) => (call as unknown[])[4] === ws().guidanceAvailability)).toHaveLength(1);
   });
 
   // A scan holds a set only as its parts, so the set's own order is not on
@@ -419,7 +419,8 @@ describe('sell workspace over native holdings', () => {
     flushSync();
     expect(ws.listingBlockReason === null).toBe(open);
     for (const [key, row] of Object.entries(c.expect.rows)) {
-      expect(ws.availability.get(key), key).toBe(open ? row.free ?? 0 : 0);
+      // Trade Session plans on these: estimates, never zeros, while listing waits.
+      expect(ws.guidanceAvailability.get(key), key).toBe((row.identity === 'listable' ? open ? row.free : row.estimated : 0) ?? 0);
       expect(ws.listedFor({ key, slug: '' }), key).toBe(row.own_listed ?? 0);
       expect(ws.countedFor({ key, slug: '' }), key).toBe(row.own_listed);
     }

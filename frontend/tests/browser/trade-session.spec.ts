@@ -234,3 +234,27 @@ test('Top picks recount their trades when warframe.market locks', async ({ page 
   await expect(page.getByText('1–4 trades')).toBeVisible();
   await expect(page.locator('tr.pick-cut')).toHaveCount(0);
 });
+
+// Sell offers estimates while the account is closed; the session read the same
+// scan as "0 listings" and "Nothing to list".
+for (const [sample, step, theme] of [['logged-out', 'Sign in to warframe.market', 'light'], ['locked', 'Unlock warframe.market', 'dark']] as const) {
+  test(`${sample}: the batch goes on estimates and cannot be reviewed`, async ({ page }, info) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await page.goto(`/?preview-desktop&sample=${sample}`);
+    await page.locator('.sidebar').getByRole('button', { name: 'Trade Session', exact: true }).click();
+    const batch = page.getByRole('region', { name: 'Suggested batch' });
+    await expect(batch.getByRole('heading', { name: /^[1-9]\d* listings? · [1-9]\d*p estimated potential$/ })).toBeVisible();
+    await expect(batch.getByText(/^About [1-9]\d* new trades?$/)).toBeVisible();
+    await expect(batch).toContainText('estimated sellable');
+    await expect(batch).not.toContainText(/Nothing to list|confirmed sellable \/|already listed/);
+    await expect(batch.getByRole('button', { name: step })).toBeVisible();
+    await expect(batch.getByText('Orders not read - live listings not included')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Review batch', exact: true })).toBeDisabled();
+    for (const [width, height] of [[1200, 480], [1920, 1080], [320, 480]] as const) {
+      await page.setViewportSize({ width, height });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+      await batch.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: info.outputPath(`estimates-${theme}-${width}.png`) });
+    }
+  });
+}

@@ -1197,7 +1197,8 @@ pub fn refresh_candidates(request: RefreshRequest) -> Vec<SessionCandidate> {
             let live = request.orders.iter().find(|order| {
                 order.slug == candidate.slug
                     && order.rank.unwrap_or(0) == 0
-                    && order.subtype.as_ref().is_none_or(|s| s.is_empty())
+                    && crate::orders::row_version(order.rank.is_some(), order.subtype.as_deref())
+                        .is_none_or(str::is_empty)
             });
             let listed = live.map_or(0, |order| order.quantity);
             let free = copies

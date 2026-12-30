@@ -16,7 +16,7 @@ test('Sell counts the listings before My orders is opened', async ({ page }) => 
 /** Lists the Primed Flow pick and closes the review; its row says so. */
 async function listPick(page: Page, before?: () => Promise<unknown>) {
   await page.goto('/?preview-desktop&sample');
-  const pick = page.getByRole('button', { name: 'List Primed Flow on WFM' });
+  const pick = page.getByRole('button', { name: 'List Primed Flow · rank 0 on WFM' });
   await expect(pick).toBeVisible();
   await before?.();
   await pick.click();
@@ -46,7 +46,7 @@ test('Sell follows a listing changed or taken down outside the app, without My o
   await rememberOrders(page);
   const { pick, receipt } = await listPick(page);
   const before = (await readsOf(page)).fetch_orders;
-  const shown = page.getByRole('button', { name: 'Make Primed Flow visible to buyers' });
+  const shown = page.getByRole('button', { name: 'Make Primed Flow · rank 0 visible to buyers' });
   await expect(shown).toBeVisible();
 
   await page.evaluate(() => (window as any).website.edit('primed_flow', { platinum: 81, visible: true, per_trade: null }));
@@ -116,7 +116,7 @@ const ownListed = (page: Page) => page.locator('.view-pane:not([hidden]) tr', { 
 test('Sell counts what a resumed batch listed, without My orders', async ({ page }) => {
   await rememberOrders(page);
   await page.goto('/?preview-desktop&sample=batch-pending');
-  await expect(page.getByRole('button', { name: 'List Primed Flow on WFM' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'List Primed Flow · rank 0 on WFM' })).toBeVisible();
   await page.evaluate(() => (window as any).website.remove('primed_flow'));
   await native(page, 'inventory-changed');
   await expect(ownListed(page)).toHaveCount(0);
@@ -130,7 +130,7 @@ test('Sell counts what a resumed batch listed, without My orders', async ({ page
 test('signing out takes the account\'s listings off Sell', async ({ page }) => {
   await rememberOrders(page);
   await page.goto('/?preview-desktop&sample');
-  await expect(page.getByRole('button', { name: 'List Primed Flow on WFM' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'List Primed Flow · rank 0 on WFM' })).toBeVisible();
   await page.evaluate(() => (window as any).website.remove('primed_flow'));
   await page.evaluate(() => (window as any).website.add('primed_flow', 1));
   await native(page, 'inventory-changed');

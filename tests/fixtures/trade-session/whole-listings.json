@@ -1570,6 +1570,73 @@
           null
         ]
       ]
+    },
+    {
+      "name": "a mod's regular card is the row's own listing, its Atragraph card is not",
+      "request": {
+        "candidates": [
+          {
+            "key": "a",
+            "slug": "a",
+            "name": "a",
+            "owned": 4,
+            "sellable": 2,
+            "leveled": 0,
+            "type": "Mod",
+            "hold": false,
+            "bulk": false,
+            "market": {
+              "avg": 20,
+              "low_sell": 20,
+              "median_now": 20,
+              "median_90d": 20,
+              "vol": 300,
+              "top_buy": 0
+            },
+            "listed": 2,
+            "listed_per_trade": 1
+          }
+        ],
+        "copies": {
+          "a": {
+            "free": 1,
+            "estimated": 4,
+            "listed": 3,
+            "listed_per_trade": 1,
+            "holds": 4,
+            "hidden": true,
+            "cap": 4
+          }
+        },
+        "orders": [
+          {
+            "slug": "a",
+            "rank": 0,
+            "subtype": "atragraph",
+            "quantity": 1,
+            "per_trade": null,
+            "visible": false
+          },
+          {
+            "slug": "a",
+            "rank": 0,
+            "subtype": "regular",
+            "quantity": 3,
+            "per_trade": null,
+            "visible": false
+          }
+        ]
+      },
+      "expect": [
+        [
+          "a",
+          1,
+          3,
+          1,
+          true,
+          4
+        ]
+      ]
     }
   ]
 }

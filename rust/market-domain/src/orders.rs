@@ -110,6 +110,13 @@ pub trait ItemConstraints {
 /// is the regular one, as nearly every copy is.
 pub const REGULAR_MOD: &str = "regular";
 
+/// The version an order is matched to an inventory row by. An order naming a
+/// mod's [`REGULAR_MOD`] card is for the row without a version; an Atragraph
+/// card stays its own.
+pub fn row_version(ranked: bool, subtype: Option<&str>) -> Option<&str> {
+    subtype.filter(|subtype| !(ranked && *subtype == REGULAR_MOD))
+}
+
 /// One of the account's own sell orders, the single reading every surface
 /// projects from. Rank and subtype are kept as the market states them: a
 /// reader that buckets ranks differently says so in its projection
@@ -247,11 +254,10 @@ impl OwnSellOrder {
             .map(u32::try_from)
             .transpose()
             .map_err(|_| "An existing order has an invalid rank.")?;
-        let regular = |subtype: &String| self.rank.is_some() && subtype == REGULAR_MOD;
         Ok(crate::holdings::Listing {
             id: self.id.clone(),
             slug: self.slug.clone(),
-            subtype: self.subtype.clone().filter(|subtype| !regular(subtype)),
+            subtype: row_version(self.rank.is_some(), self.subtype.as_deref()).map(Into::into),
             rank,
             quantity: self.quantity,
             created_at: self.created_at,
@@ -280,6 +286,29 @@ mod tests {
 
     fn slug_of(item_id: &str) -> Option<String> {
         (item_id != "unknown").then(|| format!("{item_id}_slug"))
+    }
+
+    #[test]
+    fn a_listing_is_matched_by_the_version_its_row_carries() {
+        #[derive(serde::Deserialize)]
+        struct Case {
+            case: String,
+            rank: Option<u64>,
+            subtype: Option<String>,
+            version: Option<String>,
+        }
+        let cases: Vec<Case> = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/regular-mod-listing.json"
+        ))
+        .unwrap();
+        for case in cases {
+            let book = own_sell_book(
+                vec![sell("o", "item", case.rank, case.subtype.as_deref())],
+                slug_of,
+            );
+            let held = book.orders[0].holding().unwrap();
+            assert_eq!(held.subtype, case.version, "{}", case.case);
+        }
     }
 
     #[test]

@@ -4556,6 +4556,18 @@ msgctxt "session.summary"
 msgid "{listings, plural, one {# listing} other {# listings}} · {total}p potential"
 msgstr "{listings, plural, one {# ilan} other {# ilan}} · {total}p potansiyel"
 
+#. Batch summary while the player's warframe.market listings are not checked, so the copies are estimates.
+#, fuzzy
+msgctxt "session.summaryEstimated"
+msgid "{listings, plural, one {# listing} other {# listings}} · {total}p estimated potential"
+msgstr "{listings, plural, one {# ilan} other {# ilan}} · tahmini {total}p potansiyel"
+
+#. A batch's trades while the player's warframe.market listings are not checked.
+#, fuzzy
+msgctxt "session.tradeLineEstimated"
+msgid "{trades, plural, one {About # new trade} other {About # new trades}}"
+msgstr "{trades, plural, one {Yaklaşık # yeni takas} other {Yaklaşık # yeni takas}}"
+
 #. A batch's trades: those its added copies take, those of copies already on its listings, and the trades left today.
 #, fuzzy
 msgctxt "session.tradeLine"
@@ -4769,6 +4781,12 @@ msgstr "Neden bu öge"
 msgctxt "session.rowCounts"
 msgid "{sellable} confirmed sellable / {owned} owned · rank 0 where applicable"
 msgstr "{sellable} doğrulanmış satılabilir / {owned} sahip · uygun olduğunda rütbe 0"
+
+#. Under an item name while the player's warframe.market listings are not checked.
+#, fuzzy
+msgctxt "session.rowCountsEstimated"
+msgid "{sellable} estimated sellable / {owned} owned · rank 0 where applicable"
+msgstr "{sellable} tahmini satılabilir / {owned} sahip · uygun olduğunda rütbe 0"
 
 #. Under a set name: its parts.
 #, fuzzy
@@ -9849,9 +9867,10 @@ msgstr "Yerel ekran tanımayı etkinleştir"
 
 #. Setting help.
 #, fuzzy
+#| msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
 msgctxt "settings.recognitionHelp"
-msgid "Captures only after a reward event or your retry shortcut. Frames stay in memory and are never uploaded."
-msgstr "Yalnızca bir ödül olayından veya yeniden deneme kısayolundan sonra yakalar. Kareler bellekte kalır ve asla yüklenmez."
+msgid "Captures only after a reward event or your retry shortcut. Captures are never uploaded, and none are kept unless you turn on local diagnostics."
+msgstr "Yalnızca bir ödül olayından veya yeniden deneme kısayolundan sonra yakalar. Görüntüler asla yüklenmez ve yerel tanılamayı açmadığın sürece hiçbiri saklanmaz."
 
 #. Group heading.
 #, fuzzy
@@ -16794,11 +16813,12 @@ msgctxt "faq.reads.a2"
 msgid "For trade detection (the Ledger), the app also <b>reads the game’s own text log</b> (<code>EE.log</code>, the file Warframe itself writes) - read-only access to a plain file on your computer, the same thing WFInfo and AlecaFrame have done for years. The same log tells it which account is logged in and when to check a trade or scan again. When the app starts, it reads the latest game session’s log from its beginning, so trades you made before opening it still reach the Ledger. Chat lines are skipped, and the log itself never leaves your machine. If the log isn’t there yet, the app keeps looking for it, and trade detection is off until it appears."
 msgstr "Takas algılama (Defter) için uygulama ayrıca <b>oyunun kendi metin kaydını okur</b> (<code>EE.log</code>, Warframe'in kendisinin yazdığı dosya) - bilgisayarındaki düz bir dosyanın salt okunur okunması; WFInfo ve AlecaFrame'in yıllardır yaptığının aynısı. Aynı kayıt, hangi hesapla giriş yapıldığını ve bir takasın ne zaman kontrol edileceğini ya da ne zaman yeniden taranacağını da söyler. Uygulama başlarken son oyun oturumunun kaydını baştan okur; böylece uygulamayı açmadan önce yaptığın takaslar da Defter'e girer. Sohbet satırları atlanır ve kaydın kendisi bilgisayarından asla çıkmaz. Kayıt henüz yoksa uygulama aramaya devam eder ve kayıt bulunana kadar takas algılama kapalı kalır."
 
-#. FAQ answer. Keep the tags and the technical names in <code>.
+#. FAQ answer. Keep the tags and the technical names in <code>. The bold words are the name of a setting; use the same words as that setting.
 #, fuzzy
+#| msgid "If you explicitly enable the relic reward overlay, a reward log line or your retry shortcut captures the Warframe window and runs English OCR locally. The frame is cropped and held only in memory - never saved or uploaded. The overlay can use the existing cached snapshot offline; optional live pricing sends only the matched public item slug to warframe.market."
 msgctxt "faq.reads.a3"
-msgid "If you explicitly enable the relic reward overlay, a reward log line or your retry shortcut captures the Warframe window and runs English OCR locally. The frame is cropped and held only in memory - never saved or uploaded. The overlay can use the existing cached snapshot offline; optional live pricing sends only the matched public item slug to warframe.market."
-msgstr "Relik ödül katmanını açıkça etkinleştirirsen, bir ödül kaydı satırı veya yeniden deneme kısayolun Warframe penceresini yakalar ve İngilizce OCR'ı yerel olarak çalıştırır. Kare kırpılır ve yalnızca bellekte tutulur - asla kaydedilmez veya yüklenmez. Katman, mevcut önbellekteki veriyi çevrimdışı kullanabilir; isteğe bağlı canlı fiyatlandırma warframe.market'e yalnızca eşleşen herkese açık öge kısa adını gönderir."
+msgid "The relic reward overlay is off until you enable it. While it is on, a reward line in the game’s log or your retry shortcut captures the Warframe window, and the app reads the reward names on your computer, in the game’s language (except Thai) or the one you choose in Settings. The app comes with the English reading model only; for another language it downloads that one model from the Tesseract project on GitHub. Captures are never uploaded, and the app keeps none unless you turn on <b>Save local recognition diagnostics</b> in Settings. While that is on, the last ten scans are kept on your computer until you clear them, and their pictures can show player names. The overlay can work offline from saved prices; live prices, which you can turn off, send warframe.market only the public names of the items it recognized."
+msgstr "Relik ödül katmanı, sen etkinleştirene kadar kapalıdır. Açıkken, oyunun kaydındaki bir ödül satırı veya yeniden deneme kısayolun Warframe penceresini yakalar ve uygulama ödül adlarını bilgisayarında, oyunun dilinde (Tayca hariç) veya Ayarlar’da seçtiğin dilde okur. Uygulama yalnızca İngilizce okuma modeliyle gelir; başka bir dil için o tek modeli GitHub’daki Tesseract projesinden indirir. Görüntüler asla yüklenmez ve Ayarlar’da <b>Yerel tanıma tanılamasını kaydet</b> seçeneğini açmadığın sürece uygulama hiçbirini saklamaz. Bu açıkken son on tarama, sen temizleyene kadar bilgisayarında tutulur ve görüntülerinde oyuncu adları görünebilir. Katman kayıtlı fiyatlarla çevrimdışı çalışabilir; kapatabileceğin canlı fiyatlar warframe.market’e yalnızca tanınan ögelerin herkese açık adlarını gönderir."
 
 #. Question.
 #, fuzzy

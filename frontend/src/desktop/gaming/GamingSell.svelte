@@ -10,7 +10,7 @@
   import { listingPrice } from '../selling/listing-price';
   import type { HiddenListings } from '../orders/hidden-listings.svelte';
   import { hiddenNames } from '../selling/hidden-names';
-  import { plat, type Freshness } from '../../ui/format';
+  import { plat, tierText, type Freshness } from '../../ui/format';
   import { busy } from '../../ui/keyboard-actions';
 
   let { hidden, onopenhidden, results, market, priceRule, bulkSlugs, liveListed = () => 0, ready, pending, hasInventory, restoring = false, canList, blockReason, actionLabel, tradeAllowance, adviceError, adviceRetrying, historyNote, calculationError, marketLoadError, marketReloading, marketFreshness = 'unknown', marketStaleness = null, onreloadmarket, onlist, oncheck, onretry, noPicks = 'none', onkeep, ondefaultview }: {
@@ -175,10 +175,11 @@
   {:else}
     <ul class="gm-list" data-pad-scroll>
       {#each picks as p, index (p.key ?? p.slug)}
+        {const tier = $derived(tierText(p.rank, p.variant))}
         <li>
-          <button type="button" class="gm-row" data-pad-default={index === 0 && canList ? '' : undefined} aria-disabled={canList ? undefined : 'true'} data-item-slug={p.slug} data-item-name={p.name} onclick={() => choose(p)} aria-label={t('sell.listItem', { item: p.name })}>
+          <button type="button" class="gm-row" data-pad-default={index === 0 && canList ? '' : undefined} aria-disabled={canList ? undefined : 'true'} data-item-slug={p.slug} data-item-name={p.name} onclick={() => choose(p)} aria-label={t('sell.listItem', { item: tier ? `${p.name} · ${tier}` : p.name })}>
             <span class="gm-main">
-              <span class="gm-name">{p.name}</span>
+              <span class="gm-name">{p.name}{#if tier}<span class="gm-sub">{' · '}{tier}</span>{/if}</span>
               <span class="gm-sub">{pickReason(p)}</span>
             </span>
             <span class="gm-figs">

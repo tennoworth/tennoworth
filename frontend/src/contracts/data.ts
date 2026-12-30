@@ -635,6 +635,8 @@ export interface TradeSessionState {
   listings: number | null;
   bulk_slugs: string[];
   supported_slugs?: string[] | null;
+  /** What an estimated batch may hold while the account is closed and `supported_slugs` is unknown. */
+  snapshot_slugs?: string[] | null;
 }
 
 export interface SessionConstraint { snapshot_id: number; utc_day: number; budget: number }

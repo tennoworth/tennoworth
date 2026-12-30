@@ -105,6 +105,10 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
   const filters = { minPrice: 0, minOwned: 0, typeFilter: 'all', hideAtLvl: Infinity,
     activeTags: new Set<string>(), vaultOnly: false, ducatsOnly: false, minVol: 0,
     minMedian: 0, typesAny: [], sparesOnly: false, adviceOnly: false };
+  let listableSlugs = $derived.by(() => {
+    const slugs = sessionData?.supported_slugs ?? sessionData?.snapshot_slugs;
+    return slugs ? new Set(slugs) : undefined;
+  });
   // Trade Session sells unranked copies; ranked ones are listed from Sell.
   // Each item's copies are counted natively: those a send may add, and those
   // its own listing already holds, which the row starts from.
@@ -114,7 +118,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     ...(r.subtype ? {} : listedOn(r.slug)),
     type: r.type, hold: r.row_advice?.act === 'wait', waiting: waitingSlugs.has(r.slug),
     bulk: sessionData?.bulk_slugs.includes(r.slug) ?? false,
-    supported: sessionData?.supported_slugs == null ? undefined : sessionData.supported_slugs.includes(r.slug),
+    supported: listableSlugs?.has(r.slug),
     market: { ...market!.items[r.slug], ...livePrices[r.slug] },
   })));
   /** The copies a send may add to the item's listing; the estimate while the orders are unread. */
@@ -142,9 +146,15 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
       bulk: false, supported: true, components, market: { ...market.items[slug], ...livePrices[slug] } }));
     return [...parts, ...sets];
   });
+  // Signed out, locked or with listings unread, the batch is planned from the
+  // copies the scan leaves after the keep rules. What is already listed may
+  // hold some of them, so its figures read as estimates and nothing is sent.
+  let estimated = $derived(!!listingBlockReason || (!!sessionData && !sessionData.orders_read));
   let plan = $state<SessionPlan>({ rows: [], trades: 0, listed_trades: 0, other_listings: null, total: 0, excluded: [], target: null, shortfall: null });
   let planning = $state(false);
   let planningError = $state<string | null>(null);
+  /** Whether the shown plan was made from estimates, which a later read does not confirm. */
+  let planEstimated = $state(false);
   /** The request the shown plan was made from, which the review plans again with. */
   let planned: SessionRequest | null = null;
   $effect(() => {
@@ -152,11 +162,12 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     if (!sessionData) return;
     const input: SessionRequest = { candidates, mode, budget: budget ?? 0, target: target ?? null,
       remaining: sessionData.allowance.remaining ?? null, listings: sessionData.listings ?? null };
+    const fromEstimates = estimated;
     let cancelled = false;
     planning = true;
     planningError = null;
     void evaluateTradeSession({ ...input, remaining: input.remaining ?? undefined, listings: input.listings ?? undefined }).then(next => {
-      if (!cancelled) { plan = next; planned = input; }
+      if (!cancelled) { plan = next; planEstimated = fromEstimates; planned = input; }
     }).catch(e => {
       if (!cancelled) planningError = humanError(e);
     }).finally(() => {
@@ -165,9 +176,10 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     return () => { cancelled = true; };
   });
   let cap = $state(0);
-  let retained = $state<SessionPlan | null>(null);
-  $effect(() => { if (plan.rows.length > 0) retained = plan; });
-  let display = $derived(cap === 0 && retained ? retained : plan);
+  let retained = $state<{ plan: SessionPlan; estimated: boolean } | null>(null);
+  $effect(() => { if (plan.rows.length > 0) retained = { plan, estimated: planEstimated }; });
+  let display = $derived(cap === 0 && retained ? retained.plan : plan);
+  let displayEstimated = $derived(estimated || (cap === 0 && retained ? retained.estimated : planEstimated));
   // A comparison whose row leaves the batch, or comes back, moves to its new
   // place and fetches again; focus inside it follows to its title.
   let buyerInBatch = $derived(!!buyerSelection && display.rows.some((row) => row.key === buyerSelection?.key));
@@ -176,6 +188,19 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     untrack(() => { if (buyerSelection) focusLater(() => document.querySelector<HTMLElement>('.buyer-alternatives h3'), { ifDropped: true }); });
   });
   let allowance = $derived(sessionData?.allowance);
+  // Once listing opens, the estimates on screen are counted again before the
+  // batch can be reviewed; once it closes, they stop counting the account's
+  // orders. Orders that still cannot be read leave a batch of estimates, which
+  // its review counts against the account before anything is sent.
+  let recounting = $state(false);
+  let wasBlocked = untrack(() => !!listingBlockReason);
+  $effect.pre(() => {
+    const blocked = !!listingBlockReason;
+    untrack(() => {
+      if (blocked !== wasBlocked) { recounting = !blocked; void refresh(); }
+      wasBlocked = blocked;
+    });
+  });
   // An empty batch counts as 0 listings only once something was planned from
   // real quantities; a failed or pending read has no total to show.
   let planKnown = $derived(display.rows.length > 0 || (!!sessionData && !planning && !planningError && !factsError && factsPhase !== 'loading'));
@@ -214,7 +239,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
       error = null;
     } catch (e) {
       if (!disposed && current === request) error = humanError(e);
-    } finally { if (!disposed && current === request) loading = false; }
+    } finally { if (!disposed && current === request) { loading = false; recounting = false; } }
   }
 
   async function scan() { await onscan(); await refresh(); }
@@ -336,25 +361,25 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
     {:else}
     {#if !sessionData}<p class="muted" role="status">{t(error ? 'session.notLoaded' : 'session.updating')}</p>{/if}
     <div class="ui-toolbar">
-      {#if planKnown}<h3>{t('session.summary', { listings: display.rows.length, total: display.total.toLocaleString(formatLocale()) })}</h3>{/if}
+      {#if planKnown}<h3>{t(displayEstimated ? 'session.summaryEstimated' : 'session.summary', { listings: display.rows.length, total: display.total.toLocaleString(formatLocale()) })}</h3>{/if}
       <button class="btn ghost" onclick={refreshPrices} disabled={planning || !!planningError || !plan.rows.length || cap === 0} {@attach busy(() => liveBusy)}>
         {t(liveBusy ? 'session.checkingPrices' : 'session.checkPrices')}
       </button>
-      <button class="btn primary" disabled={!!listingBlockReason || batchSaved || loading || planning || !!planningError || !!error || !budgetFits(budget, cap) || !plan.rows.length || liveBusy}
+      <button class="btn primary" disabled={!!listingBlockReason || batchSaved || loading || recounting || planning || !!planningError || !!error || !budgetFits(budget, cap) || !plan.rows.length || liveBusy}
         aria-describedby={reviewBlock ? 'review-block' : undefined}
-        onclick={() => !listingBlockReason && !batchSaved && sessionData && planned && onreview(plan, planned, sessionData)}>{t('session.review')}</button>
+        onclick={() => !listingBlockReason && !batchSaved && !recounting && sessionData && planned && onreview(plan, planned, sessionData)}>{t('session.review')}</button>
       {#if reviewBlock}<span class="muted" id="review-block">{reviewBlock}</span>{/if}
     </div>
-    {#if planKnown}<p class="trade-line">{sessionTradeLine(display.trades, display.listed_trades, allowance?.remaining ?? null)}</p>{/if}
+    {#if planKnown}<p class="trade-line">{displayEstimated ? t('session.tradeLineEstimated', { trades: display.trades }) : sessionTradeLine(display.trades, display.listed_trades, allowance?.remaining ?? null)}</p>{/if}
     {/if}
     {#if !marketNotice && sessionData && !sessionData.orders_read}<p class="ui-notice" data-tone="warn" role="status">{t('session.ordersUnread')}</p>
     {:else if display.other_listings}<p class="muted">{t('session.otherListings', { count: display.other_listings })}</p>{/if}
     {#if display.rows.length}<p class="muted">{t('session.potentialNote', { age: market?.updated_at ? shortStamp(market.updated_at) : t('session.unknownAge') })}</p>{/if}
-    {#if planning}<p role="status">{t('session.updating')}</p>{/if}
+    {#if planning || recounting}<p role="status">{t('session.updating')}</p>{/if}
     {#if planningError}<p class="ui-notice" data-tone="bad" role="alert">{t('session.planError', { error: planningError })}</p>{/if}
     {#if priceNote}<p role="status">{priceNote}</p>{/if}
     {#if display.target != null}
-      <p class="ui-notice" data-tone={display.shortfall === 0 ? 'good' : undefined}>
+      <p class="ui-notice" data-tone={display.shortfall === 0 && !displayEstimated ? 'good' : undefined}>
         <span>{display.shortfall === 0 ? t('session.covered') : t('session.short', { amount: display.shortfall?.toLocaleString(formatLocale()) ?? '' })}</span>
       </p>
     {/if}
@@ -366,7 +391,7 @@ import { ALLOWANCE_CHANGED_EVENT } from '../../contracts/events';
           <tbody>
             {#each display.rows as row (row.key)}
               <tr data-report-item={row.slug} data-report-name={row.name}>
-                <td class="l">{row.name}<small>{t('session.rowCounts', { sellable: row.sellable, owned: row.owned })}</small>
+                <td class="l">{row.name}<small>{t(displayEstimated ? 'session.rowCountsEstimated' : 'session.rowCounts', { sellable: row.sellable, owned: row.owned })}</small>
                   {#if row.listed}
                     <!-- The relist moves the live order's price too, which the player should see before sending. -->
                     {const from = $derived(sessionData?.copies[row.slug]?.listed_platinum)}

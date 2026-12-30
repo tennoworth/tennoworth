@@ -1,0 +1,8 @@
+[
+  { "case": "an unranked mod sold as its regular card", "rank": 0, "subtype": "regular", "version": null },
+  { "case": "a ranked mod sold as its regular card", "rank": 5, "subtype": "regular", "version": null },
+  { "case": "an Atragraph card", "rank": 0, "subtype": "atragraph", "version": "atragraph" },
+  { "case": "a mod without cards", "rank": 0, "subtype": null, "version": null },
+  { "case": "a crafted part", "rank": null, "subtype": "crafted", "version": "crafted" },
+  { "case": "a version of an item without ranks", "rank": null, "subtype": "regular", "version": "regular" }
+]

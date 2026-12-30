@@ -153,6 +153,26 @@ impl MarketData {
             .is_some_and(|entry| entry.subtypes.iter().any(|s| s == subtype))
     }
 
+    /// The items Trade Session can list, as far as the snapshot tells: the
+    /// account's catalog also knows each one's variants and charges.
+    pub fn session_items(&self) -> Vec<String> {
+        self.items
+            .iter()
+            .filter(|(_, entry)| {
+                entry.subtypes.is_empty()
+                    && market_domain::inventory::session_tags(entry.tags.iter().map(String::as_str))
+            })
+            .map(|(slug, _)| slug.clone())
+            .collect()
+    }
+
+    /// A set sold in one version only: the snapshot prices no subtypes for it.
+    pub fn is_plain_set(&self, slug: &str) -> bool {
+        self.items
+            .get(slug)
+            .is_some_and(|entry| entry.subtypes.is_empty())
+    }
+
     pub fn set_recipe(&self, slug: &str) -> Result<BTreeMap<String, u32>, String> {
         let recipe = self
             .set_to_parts
@@ -413,7 +433,11 @@ impl MarketData {
         let lots = orders
             .iter()
             .flat_map(|book| &book.orders)
-            .filter(|order| order.rank.unwrap_or(0) == 0 && order.subtype.is_none())
+            .filter(|order| {
+                order
+                    .holding()
+                    .is_ok_and(|held| held.rank.is_none() && held.subtype.is_none())
+            })
             .map(|order| {
                 (
                     order.slug.clone(),

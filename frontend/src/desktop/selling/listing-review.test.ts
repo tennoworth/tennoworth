@@ -460,3 +460,15 @@ it('sends nothing while one of the account\'s listings cannot be read', async ()
   expect(c.ordersReady).toBe(false);
   expect(transport.submitPlan).not.toHaveBeenCalled();
 });
+
+it('relists a mod sold as its regular card, never its Atragraph one', async () => {
+  const listing = (subtype: string, quantity: number): OwnOrder => ({ ...order('vitality', quantity), id: `o-${subtype}`, rank: 0, subtype });
+  const { c, transport } = setup([offer('vitality', 3, { vitality: 1 }, { sellable: 1, listed: 2, listed_per_trade: 1 })],
+    { fetchOrders: vi.fn().mockResolvedValue(ordersRead([listing('atragraph', 1), listing('regular', 2)])) });
+  await settle();
+  expect(c.canSubmit).toBe(true);
+  await c.send();
+  expect(transport.submitPlan).toHaveBeenCalledWith([expect.objectContaining({
+    slug: 'vitality', quantity: 3, reviewed_order: expect.objectContaining({ state: 'existing', id: 'o-regular', quantity: 2 }),
+  })]);
+});

@@ -126,6 +126,7 @@ it('explains blocked review and restores the action without discarding the draft
   await fireEvent.click(screen.getByRole('button', { name: 'Review batch' }));
   expect(view.onreview).not.toHaveBeenCalled();
   await view.rerender({ listingBlockReason: null });
+  await waitFor(() => expect((screen.getByRole('button', { name: 'Review batch' }) as HTMLButtonElement).disabled).toBe(false));
   await fireEvent.click(screen.getByRole('button', { name: 'Review batch' }));
   expect(view.onreview).toHaveBeenCalledOnce();
 });
@@ -363,5 +364,89 @@ describe('whole listings', () => {
     }));
     expect(services.evaluateTradeSession.mock.calls.at(-1)?.[0].listings).toBeUndefined();
     expect(await screen.findByText('Orders not read - live listings not included')).toBeTruthy();
+  });
+
+  // Signed out or locked, the pane plans what the scan leaves to sell. Those
+  // figures ignore live listings, so they are named estimates, and opening the
+  // account counts them again before a review can start from them.
+  it('shows estimates while listing waits, and reviews only a batch counted since', async () => {
+    const unread = { allowance: { remaining: 8, snapshot_id: 'one' }, bulk_slugs: [], copies: { Initial: { free: null, estimated: 5, listed: null, listed_per_trade: null, holds: null } }, orders_read: false, listings: null };
+    const base = plan('Initial');
+    services.desktopTradeSessionState.mockResolvedValue(unread);
+    services.evaluateTradeSession.mockImplementation(async ({ candidates }) => ({ ...base, other_listings: null, rows: [{ ...base.rows[0]!, sellable: candidates[0].sellable, owned: 5 }] }));
+    const onreview = vi.fn();
+    const props = { owned, market, nativeFacts, advice: new Map(), scanning: false, onscan: async () => {}, onreview, availability: new Map([['Initial', 5]]), listingBlockReason: 'Sign in to check your listings.' as string | null };
+    const view = render(TradeSessionPane, { props });
+    const review = () => screen.getByRole('button', { name: 'Review batch' }) as HTMLButtonElement;
+    expect(await screen.findByText('1 listing · 10p estimated potential')).toBeTruthy();
+    expect(screen.getByText('About 1 new trade')).toBeTruthy();
+    expect(screen.getByText(/^5 estimated sellable \/ 5 owned/)).toBeTruthy();
+    expect(screen.queryByText(/confirmed sellable|already listed/)).toBeNull();
+    expect(review().disabled).toBe(true);
+    // The account opens: 3 of the 5 turn out to be listed.
+    const counted = deferred<unknown>();
+    services.desktopTradeSessionState.mockReturnValue(counted.promise);
+    await view.rerender({ ...props, listingBlockReason: null, availability: new Map([['Initial', 2]]) });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(review().disabled).toBe(true);
+    await fireEvent.click(review());
+    expect(onreview).not.toHaveBeenCalled();
+    counted.resolve({ ...unread, copies: { Initial: { free: 2, estimated: 5, listed: 3, listed_per_trade: 1, holds: 5 } }, orders_read: true, listings: 1 });
+    await waitFor(() => expect(review().disabled).toBe(false));
+    expect(screen.getByText(/^2 confirmed sellable \/ 5 owned/)).toBeTruthy();
+    expect(screen.getByText('1 listing · 10p potential')).toBeTruthy();
+    await fireEvent.click(review());
+    expect(onreview.mock.calls[0]![1]).toMatchObject({ listings: 1, candidates: [expect.objectContaining({ sellable: 2, listed: 3 })] });
+  });
+
+  const closedState = (remaining: number, read: boolean) => ({ allowance: { remaining, snapshot_id: 'one' }, bulk_slugs: [], orders_read: read, listings: read ? 1 : null,
+    copies: { Initial: read ? { free: 2, estimated: 5, listed: 3, listed_per_trade: 1, holds: 5 } : { free: null, estimated: 5, listed: null, listed_per_trade: null, holds: null } } });
+  const closedProps = (onreview = vi.fn()) => {
+    const base = plan('Initial');
+    services.evaluateTradeSession.mockImplementation(async ({ candidates, remaining }) => ({ ...base, other_listings: null, rows: remaining === 0 ? [] : [{ ...base.rows[0]!, sellable: candidates[0].sellable, owned: 5 }] }));
+    return { owned, market, nativeFacts, advice: new Map(), scanning: false, onscan: async () => {}, onreview, availability: new Map([['Initial', 5]]), listingBlockReason: 'Unlock.' as string | null };
+  };
+
+  it('leaves out of an estimated batch what the session cannot list', async () => {
+    services.desktopTradeSessionState.mockResolvedValue({ ...closedState(8, false), supported_slugs: null, snapshot_slugs: ['other'] });
+    render(TradeSessionPane, { props: closedProps() });
+    await waitFor(() => expect(services.evaluateTradeSession.mock.calls.at(-1)?.[0].candidates).toEqual([expect.objectContaining({ slug: 'Initial', supported: false })]));
+  });
+
+  it('keeps calling a batch estimated when the orders still cannot be read', async () => {
+    services.desktopTradeSessionState.mockResolvedValue(closedState(8, false));
+    const props = closedProps();
+    const view = render(TradeSessionPane, { props });
+    await screen.findByText('1 listing · 10p estimated potential');
+    await view.rerender({ ...props, listingBlockReason: null });
+    // The review reads the orders itself before it can send.
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Review batch' }) as HTMLButtonElement).disabled).toBe(false));
+    expect(screen.getByText('1 listing · 10p estimated potential')).toBeTruthy();
+    expect(screen.queryByText(/confirmed sellable/)).toBeNull();
+  });
+
+  it('never calls a kept estimate confirmed once the orders are read', async () => {
+    services.desktopTradeSessionState.mockResolvedValue(closedState(1, false));
+    const props = closedProps();
+    const view = render(TradeSessionPane, { props });
+    await screen.findByText(/^5 estimated sellable/);
+    // The last trade is made, then the account opens.
+    services.desktopTradeSessionState.mockResolvedValue(closedState(0, true));
+    await view.rerender({ ...props, listingBlockReason: null });
+    await screen.findByText(/No trades left today/);
+    await waitFor(() => expect(screen.queryByText('Updating suggested batch…')).toBeNull());
+    expect(screen.getByText(/^5 estimated sellable/)).toBeTruthy();
+    expect(screen.queryByText(/confirmed sellable|already listed/)).toBeNull();
+  });
+
+  it('counts again without the account as soon as it closes', async () => {
+    services.desktopTradeSessionState.mockResolvedValue(closedState(8, true));
+    const props = { ...closedProps(), listingBlockReason: null as string | null };
+    const view = render(TradeSessionPane, { props });
+    await screen.findByText(/^2 confirmed sellable/);
+    services.desktopTradeSessionState.mockResolvedValue(closedState(8, false));
+    await view.rerender({ ...props, listingBlockReason: 'Unlock.' });
+    expect(await screen.findByText(/^5 estimated sellable/)).toBeTruthy();
+    expect(screen.getByText('Orders not read - live listings not included')).toBeTruthy();
   });
 });

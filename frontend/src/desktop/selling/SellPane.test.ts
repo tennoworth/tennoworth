@@ -255,6 +255,13 @@ describe('SellPane', () => {
     expect(screen.getByText(/on heavy selling - fewer than half of drops like this recover/)).toBeTruthy();
   });
 
+  it.each([[{ rank: 5 }, 'rank 5'], [{ variant: 'large' }, 'large'], [{ variant: 'crafted' }, 'crafted']])('names the version in a pick\'s buttons: %o', async (over, tier) => {
+    renderPane({ results: [row(over)] });
+    expect(screen.getByRole('button', { name: `List Accelerated Blast · ${tier} on WFM` })).toBeTruthy();
+    await fireEvent.click(screen.getByRole('button', { name: `Hide Accelerated Blast · ${tier} for this session` }));
+    expect(await screen.findByRole('button', { name: `Undo hiding Accelerated Blast · ${tier}` })).toBeTruthy();
+  });
+
   it('hides a pick behind an Undo receipt that keeps its slot', async () => {
     renderPane();
     expect(screen.getByRole('button', { name: 'List Accelerated Blast on WFM' })).toBeTruthy();
