@@ -57,8 +57,12 @@ test('a row that waits stands after every row to list, with a quiet figure', asy
   await page.locator('.sidebar').getByRole('button', { name: /^Set picks/ }).click();
   const rows = page.locator('.set-table tbody tr');
   await expect(rows.filter({ hasText: 'Baza Prime' }).locator('.verb')).toContainText('Wait');
-  // A set to complete carries its wait as a badge beside the name.
-  const waits = await rows.evaluateAll((trs) => trs.map((tr) => !!tr.querySelector('.advice.wait') || !!tr.querySelector('.verb')?.textContent?.includes('Wait')));
+  // A set to complete carries its wait as a badge beside the name. So does a
+  // full set that waits while its spare parts are listed, and that row lists.
+  const waits = await rows.evaluateAll((trs) => trs.map((tr) => {
+    const verb = tr.querySelector('.verb')!;
+    return !!verb.textContent?.includes('Wait') || (!!tr.querySelector('.advice.wait') && !verb.querySelector('button'));
+  }));
   const firstWait = waits.indexOf(true);
   expect(firstWait).toBeGreaterThan(0);
   expect(waits.slice(firstWait).every(Boolean)).toBe(true);
