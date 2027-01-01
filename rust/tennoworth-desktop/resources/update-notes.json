@@ -3646,7 +3646,7 @@
     },
     {
       "version": "0.10.121",
-      "date": "2026-12-30",
+      "date": "2027-01-01",
       "changes": [
         {
           "id": "part-version-listed",
@@ -3747,7 +3747,7 @@
           "supersedes": []
         },
         {
-          "id": "zbus-5-19-2",
+          "id": "zbus-5-19-3",
           "kind": "fixed",
           "title": "Updated Linux system libraries",
           "body": "Another program on your PC could cut TennoWorth off from system messages or make it use a lot of memory. The new versions fix that.",

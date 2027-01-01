@@ -54,7 +54,7 @@ After editing, run `bun scripts/release.ts app-notes`. Release checks and fronte
 builds reject a stale bundle. Historical releases through 0.7.1 keep their original
 format; the app explicitly identifies incomplete coverage for older upgrades.
 
-## 0.10.121 - 2026-12-30
+## 0.10.121 - 2027-01-01
 
 # 🔖 TennoWorth Desktop 0.10.121
 
@@ -87,7 +87,7 @@ This release is for everyone who sells with TennoWorth, and most of all for anyo
 
 ### Linux
 
-- **Updated Linux system libraries** Another program on your PC could cut TennoWorth off from system messages or make it use a lot of memory. The new versions fix that. <!-- app-note {"id":"zbus-5-19-2","kind":"fixed","platforms":["linux"]} -->
+- **Updated Linux system libraries** Another program on your PC could cut TennoWorth off from system messages or make it use a lot of memory. The new versions fix that. <!-- app-note {"id":"zbus-5-19-3","kind":"fixed","platforms":["linux"]} -->
 
 ### Feedback
 
